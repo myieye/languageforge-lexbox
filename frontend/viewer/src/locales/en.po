@@ -4194,9 +4194,8 @@ msgstr "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-F
 
 #. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
 #: src/project/browse/SaveStatus.svelte
-#: src/project/browse/SaveStatus.svelte
-msgid "Saving…"
-msgstr "Saving…"
+msgid "Saving..."
+msgstr "Saving..."
 
 #. Search placeholder
 #: src/lib/entry-editor/EntryOrSensePicker.svelte

@@ -193,7 +193,7 @@
         </h2>
         <div class="flex shrink-0">
           <ReadonlyChip />
-          <SaveStatus />
+          {#key entry.id}<SaveStatus />{/key}
           {#if features.comments}
             <div class="relative">
               <Button
