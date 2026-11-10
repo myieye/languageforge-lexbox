@@ -3254,6 +3254,11 @@ msgstr ""
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Not logged in, unable to open file"
+
+#. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
+#: src/project/browse/SaveStatus.svelte
+#: src/project/browse/SaveStatus.svelte
+msgid "Not saved"
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
@@ -4173,6 +4178,12 @@ msgstr ""
 msgid "Save View"
 msgstr "보기 저장"
 
+#. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
+#: src/project/browse/SaveStatus.svelte
+#: src/project/browse/SaveStatus.svelte
+msgid "Saved"
+msgstr ""
+
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Saved for the team."
 msgstr ""
@@ -4183,6 +4194,11 @@ msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
+
+#. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
+#: src/project/browse/SaveStatus.svelte
+#: src/project/browse/SaveStatus.svelte
+msgid "Saving…"
 msgstr ""
 
 #. Search placeholder
@@ -5658,6 +5674,10 @@ msgstr ""
 msgid "You've passed every milestone. What an achievement!"
 msgstr "모든 이정표를 하나하나 달성하셨군요. 정말 대단한 성과입니다!"
 
+#: src/project/browse/SaveStatus.svelte
+msgid "Your changes are saved on this device."
+msgstr ""
+
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."
 msgstr ""
@@ -5677,6 +5697,9 @@ msgstr "여러분의 사전은 여기서 시작됩니다"
 #: src/lib/author/NameDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "Your name"
+
+#: src/project/browse/SaveStatus.svelte
+msgid "Your last change was not saved. Edit the field again to retry."
 msgstr ""
 
 #: src/lib/plugins/studio/StudioPreview.svelte
