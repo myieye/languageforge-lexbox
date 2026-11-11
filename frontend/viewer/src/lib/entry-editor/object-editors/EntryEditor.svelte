@@ -35,7 +35,6 @@
   import ObjectHeader from './ObjectHeader.svelte';
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
-  import OverrideFields from '$lib/views/OverrideFields.svelte';
 
   let {
     entry = $bindable(),
@@ -109,8 +108,7 @@
   });
 
   // Require only what the dialog shows, so the user can always fix what we flag: the key field if shown,
-  // else any shown field. With nothing to fill (e.g. a pictures-only view: pictures need a saved sense)
-  // a blank one is added.
+  // else any shown field. With no sense fields shown (an examples-only view) a blank one is added.
   function shown(fields: {fieldId: string, show: boolean}[], ...fieldIds: string[]): boolean {
     return fields.some(f => f.show && fieldIds.includes(f.fieldId));
   }
@@ -121,8 +119,9 @@
     if (shown(fields, 'gloss', 'definition')) {
       return writingSystemService.firstGloss(draftSense) || writingSystemService.firstDef(draftSense) ? [] : [$t`Gloss or Definition is required`];
     }
-    if (shown(fields, 'partOfSpeechId', 'semanticDomains')) {
-      return draftSense.partOfSpeechId || draftSense.semanticDomains.length ? [] : [$t`Fill in at least one field`];
+    if (shown(fields, 'partOfSpeechId', 'semanticDomains', 'pictures')) {
+      const filled = draftSense.partOfSpeechId || draftSense.semanticDomains.length || draftSense.pictures?.length;
+      return filled ? [] : [$t`Fill in at least one field`];
     }
     return [];
   }
@@ -304,10 +303,7 @@
     validate={validateSense}
     onsubmit={createSense}>
     {#if draftSense}
-      <!-- Pictures are saved straight to the API against an existing sense, so they can only be added once it exists -->
-      <OverrideFields overrides={{senseFields: viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures')}}>
-        <SenseEditorPrimitive bind:sense={draftSense} />
-      </OverrideFields>
+      <SenseEditorPrimitive bind:sense={draftSense} draft />
     {/if}
   </AddObjectDialog>
 {/if}

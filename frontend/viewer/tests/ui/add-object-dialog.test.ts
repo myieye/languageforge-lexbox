@@ -3,6 +3,11 @@ import {expect, test, type Locator} from '@playwright/test';
 import {DemoProjectPage} from './demo-project.page';
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 
+const TEST_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAAjklEQVR42u3QMQ0AAAgDsKlDGJoQiANOriZV0FQPhygQJEiQIEGCBAlCkCBBggQJEiQIQYIECRIkSJAgBAkSJEiQIEGCBCFIkCBBggQJEoQgQYIECRIkSBCCBAkSJEiQIEGCECRIkCBBggQJQpAgQYIECRIkCEGCBAkSJEiQIEEIEiRIkCBBggQhSJCgPwuoEXMcuO2DAAAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 /** Add Meaning / Add Example dialogs: what blocks a submit and what discards the draft. Saving is covered in entry-edit-persists. */
 test.describe('Add sense/example dialog', () => {
   let projectPage: DemoProjectPage;
@@ -68,16 +73,44 @@ test.describe('Add sense/example dialog', () => {
     await expectNoSenseAdded();
   });
 
-  test('a pictures-only view can add a blank sense to put a picture on', async ({page}) => {
+  test('a pictures-only view requires a picture', async ({page}) => {
     await useViewWithSenseFields('Pictures only', 'pictures');
 
     await projectPage.entryView.addSenseButton.click();
     const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('[data-field-id="pictures"]')).toBeVisible();
     await dialog.getByRole('button', {name: /add (sense|meaning)/i}).click();
+    await expect(dialog.getByText('Fill in at least one field')).toBeVisible();
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
     await expect(dialog).toBeHidden();
 
+    await expectNoSenseAdded();
+  });
+
+  test('a picture added in the dialog is saved with the new sense', async ({page}) => {
+    await useViewWithSenseFields('Pictures only', 'pictures');
+
+    await projectPage.entryView.addSenseButton.click();
+    const addDialog = page.getByRole('dialog', {name: /add (sense|meaning)/i});
+    await addDialog.locator('input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: TEST_PNG});
+    const pictureDialog = page.getByRole('dialog', {name: 'Add Picture'});
+    await pictureDialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(pictureDialog).toBeHidden();
+    await expect(addDialog.locator('[data-field-id="pictures"] img')).toHaveAttribute('src', /^blob:/);
+
+    // only in the draft so far
+    expect(await projectPage.api.getEntrySenseCount(entryId)).toBe(initialSenseCount);
+
+    await addDialog.getByRole('button', {name: /add (sense|meaning)/i}).click();
+    await expect(addDialog).toBeHidden();
+
     await projectPage.entryView.waitForEntrySaved();
-    expect(await projectPage.api.getEntrySenseCount(entryId)).toBe(initialSenseCount + 1);
+    const pictureCounts = await page.evaluate(async (id) => {
+      const entry = await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id);
+      return entry?.senses.map(s => s.pictures?.length ?? 0);
+    }, entryId);
+    expect(pictureCounts).toHaveLength(initialSenseCount + 1);
+    expect(pictureCounts?.at(-1)).toBe(1);
   });
 
   const cancelPaths: Record<string, (dialog: Locator) => Promise<void>> = {

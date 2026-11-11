@@ -20,8 +20,10 @@
     entryId: string;
     senseId: string;
     readonly?: boolean;
+    /** The sense isn't saved yet: changes only go to `pictures`, which is saved with the sense */
+    draft?: boolean;
   };
-  let {pictures = $bindable(), entryId, senseId, readonly = false}: Props = $props();
+  let {pictures = $bindable(), entryId, senseId, readonly = false, draft = false}: Props = $props();
 
   const api = useMiniLcmApi();
   const dialogsService = useDialogsService();
@@ -135,7 +137,8 @@
     try {
       const mediaUri = await uploadFile(file);
       if (!mediaUri) return false; // uploadFile already showed the error notification
-      const created = await api.createPicture(entryId, senseId, {...after, mediaUri});
+      const picture = {...after, mediaUri};
+      const created = draft ? picture : await api.createPicture(entryId, senseId, picture);
       pictures = [...pictures, created];
       return true;
     } finally {
@@ -160,7 +163,7 @@
     if (!before) return;
     busyAction = 'edit';
     try {
-      const newPicture = await api.updatePicture(entryId, senseId, before, after);
+      const newPicture = draft ? after : await api.updatePicture(entryId, senseId, before, after);
       pictures = pictures.map((p) => (p.id === after.id ? newPicture : p));
     } finally {
       busyAction = null;
@@ -174,7 +177,7 @@
       // Close the edit dialog (if open on this picture) *before* deleting so its close animation
       // has time to play; harmless when the delete came from the field/menu instead.
       editDialogOpen = false;
-      await api.deletePicture(entryId, senseId, pictureId);
+      if (!draft) await api.deletePicture(entryId, senseId, pictureId);
       pictures = pictures.filter((p) => p.id !== pictureId);
     } finally {
       busyAction = null;

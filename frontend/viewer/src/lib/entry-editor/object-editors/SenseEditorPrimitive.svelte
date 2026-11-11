@@ -17,6 +17,8 @@
   interface Props extends Omit<EditorSubGridProps, 'onchange'> {
     sense: ISense;
     readonly?: boolean;
+    /** The sense isn't saved yet */
+    draft?: boolean;
     onchange?: (sense: ISense, field: SenseFieldId) => void;
     partOfSpeechDescription?: Snippet;
     semanticDomainsDescription?: Snippet;
@@ -25,6 +27,7 @@
   const {
     sense = $bindable(),
     readonly = false,
+    draft = false,
     onchange,
     partOfSpeechDescription,
     semanticDomainsDescription,
@@ -103,7 +106,7 @@
   <Editor.Field.Root fieldId="pictures" class={cn(fields.pictures?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.sense.pictures.label)} helpId={entityConfig.sense.pictures.helpId} />
     <Editor.Field.Body>
-      <PicturesEditor bind:pictures={() => sense.pictures ?? [], (v) => (sense.pictures = v)} entryId={sense.entryId} senseId={sense.id} {readonly} />
+      <PicturesEditor bind:pictures={() => sense.pictures ?? [], (v) => (sense.pictures = v)} entryId={sense.entryId} senseId={sense.id} {readonly} {draft} />
     </Editor.Field.Body>
   </Editor.Field.Root>
 </Editor.SubGrid>
