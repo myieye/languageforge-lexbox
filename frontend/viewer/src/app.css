@@ -176,3 +176,14 @@
   text-decoration: underline dashed var(--muted-foreground);
   text-underline-offset: 4px;
 }
+
+/* Writing-system values sit on a rule, like a printed table, instead of in boxes. Unlayered so it beats the input utilities. */
+.ws-row :is(input:not([type]), input[type='text'], [role='textbox']) {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background-color: transparent;
+  padding-inline: 0.25rem;
+  &:not(:focus) {
+    box-shadow: none;
+  }
+}
