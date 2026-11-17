@@ -3461,6 +3461,10 @@ msgstr "Recording isn't available on this device."
 msgid "Records from the microphone"
 msgstr "Records from the microphone"
 
+#: src/lib/components/ThemePicker.svelte
+msgid "red"
+msgstr "red"
+
 #. Field label for citation source
 #. Source attribution for an example sentence (book title, page, URL, etc.)
 #. Identifies where the example was found/cited

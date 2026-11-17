@@ -3466,6 +3466,10 @@ msgstr ""
 msgid "Records from the microphone"
 msgstr ""
 
+#: src/lib/components/ThemePicker.svelte
+msgid "red"
+msgstr ""
+
 #. Field label for citation source
 #. Source attribution for an example sentence (book title, page, URL, etc.)
 #. Identifies where the example was found/cited
