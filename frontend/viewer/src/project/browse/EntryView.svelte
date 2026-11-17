@@ -164,8 +164,8 @@
 </script>
 
 {#snippet preview(entry: IEntry)}
-  <div class="md:pb-3">
-    <DictionaryEntry {entry} showLinks class="px-2 py-1">
+  <div class="max-md:px-2 pb-[18px]">
+    <DictionaryEntry {entry} showLinks>
       {#snippet actions()}
         <Toggle bind:pressed={() => sticky, (value) => void dictionaryPreviewStorage.set(value ? 'sticky' : 'show')}
           aria-label={$t`Toggle pinned`} class="aspect-square" size="sm">
@@ -185,7 +185,7 @@
         {/if}
         <!-- flex-1 truncates a long unbreakable headword so it can't push the actions off screen. -->
         <h2
-          class="ml-4 text-2xl md:text-4xl font-bold mb-2 min-w-0 flex-1 truncate max-md:text-center"
+          class="ml-4 md:ml-2 text-2xl md:text-[2.375rem] font-bold mb-2 md:mb-0 min-w-0 flex-1 truncate max-md:text-center"
           title={headwordTitle}>
           {#if bestHeadword}{bestHeadword}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
         </h2>

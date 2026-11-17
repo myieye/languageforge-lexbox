@@ -65,7 +65,7 @@
     <!-- Show the WS abbreviation if the headword we display does not match what the user is expecting -->
     {@const best = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, defaultWs)}
     {@const fallbackWs = best && best.ws.wsId !== defaultWs ? best.ws : undefined}
-    <h2 class="font-medium text-2xl flex min-w-0 justify-between items-center gap-2">
+    <h2 class="font-bold text-lg flex min-w-0 justify-between items-center gap-2">
       <span class="min-w-0 wrap-break-word">
         {#if fallbackWs}
           <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
@@ -75,15 +75,11 @@
       {@render badge?.()}
     </h2>
     {#if entry.senses.length}
-      <div class="flex justify-between items-end">
-        <div class="text-sm text-muted-foreground">
-          {sensePreview}
-        </div>
+      <div class="text-[0.9375rem]">
         {#if partOfSpeech}
-          <span class="text-sm italic text-muted-foreground whitespace-nowrap">
-            {partOfSpeechService.getLabel(partOfSpeech)}
-          </span>
+          <i class="text-muted-foreground">{partOfSpeechService.getLabel(partOfSpeech)}</i>
         {/if}
+        {sensePreview}
       </div>
     {/if}
   {/if}

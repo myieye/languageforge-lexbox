@@ -234,7 +234,7 @@
 
       <VList bind:this={vList}
             data={rows}
-            class="h-full p-0.5 md:pr-3 after:h-12 after:block"
+            class="h-full p-0.5 md:p-0 after:h-12 after:block"
             getKey={(row: ListRow) => row.key}
             bufferSize={450}>
         {#snippet children(row: ListRow)}
