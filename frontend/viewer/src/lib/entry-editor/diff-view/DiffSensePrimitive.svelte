@@ -46,6 +46,7 @@
     if (sense.partOfSpeech?.id === id) return sense.partOfSpeech;
     return partsOfSpeech.current.find((pos) => pos.id === id) ?? {id, name: {}, predefined: false};
   }
+  Editor.Field.setFieldOrder(() => senseFields);
 </script>
 
 {#if anchor}
@@ -56,7 +57,7 @@
 {/if}
 
 <!-- Hidden when empty, or its grid gap shows -->
-<Editor.SubGrid class={cn('gap-2', senseFields.some((field) => field.show) || 'hidden')} style="grid-template-areas: {objectTemplateAreas(senseFields)}">
+<Editor.SubGrid class={cn('gap-y-0', senseFields.some((field) => field.show) || 'hidden')} style="grid-template-areas: {objectTemplateAreas(senseFields)}">
   <Editor.Field.Root fieldId="gloss" class={cn(fields.gloss?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.sense.gloss.label)} helpId={entityConfig.sense.gloss.helpId} />
     <Editor.Field.Body subGrid>

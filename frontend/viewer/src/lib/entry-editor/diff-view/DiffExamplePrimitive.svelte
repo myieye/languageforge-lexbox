@@ -47,6 +47,7 @@
       after: (after?.translations ?? []).find((tr) => tr.id === id)?.text,
     }));
   });
+  Editor.Field.setFieldOrder(() => exampleFields);
 </script>
 
 {#if anchor}
@@ -57,7 +58,7 @@
 {/if}
 
 <!-- Hidden when empty, or its grid gap shows -->
-<Editor.SubGrid class={cn('gap-2', exampleFields.some((field) => field.show) || 'hidden')} style="grid-template-areas: {objectTemplateAreas(exampleFields)}">
+<Editor.SubGrid class={cn('gap-y-0', exampleFields.some((field) => field.show) || 'hidden')} style="grid-template-areas: {objectTemplateAreas(exampleFields)}">
   <Editor.Field.Root fieldId="sentence" class={cn(fields.sentence?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.example.sentence.label)} helpId={entityConfig.example.sentence.helpId} />
     <Editor.Field.Body subGrid>

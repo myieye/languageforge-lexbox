@@ -53,6 +53,7 @@
     const morphType = morphTypes.current.find((m) => m.kind === kind);
     return (morphType && writingSystemService.pickBestAlternative(morphType.name, 'analysis')) || kind;
   }
+  Editor.Field.setFieldOrder(() => layoutFields);
 </script>
 
 {#if anchor}
@@ -63,7 +64,7 @@
 {/if}
 
 <!-- Hidden when empty, or its grid gap shows -->
-<Editor.SubGrid class={cn('gap-2', layoutFields.some((field) => field.show) || 'hidden')} style="grid-template-areas: {objectTemplateAreas(layoutFields)}">
+<Editor.SubGrid class={cn('gap-y-0', layoutFields.some((field) => field.show) || 'hidden')} style="grid-template-areas: {objectTemplateAreas(layoutFields)}">
   <Editor.Field.Root fieldId="lexemeForm" class={cn(fields.lexemeForm?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.entry.lexemeForm.label)} helpId={entityConfig.entry.lexemeForm.helpId} />
     <Editor.Field.Body subGrid>
