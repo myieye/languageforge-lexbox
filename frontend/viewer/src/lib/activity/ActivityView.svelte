@@ -205,7 +205,7 @@
     onClose={scrollToSelected}
   >
     {#snippet master({select})}
-      <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
+      <div class="flex flex-col h-full p-2 md:p-4 md:pr-0 md:bg-band">
         <div class="md:mr-3">
           <ActivityFilter bind:filters>
             {#snippet trailing()}
@@ -236,7 +236,8 @@
                 <ListItem
                   onclick={() => select(row.commitId)}
                   selected={selectedRow?.commitId === row.commitId}
-                  class="mb-2 relative overflow-hidden">
+                  variant="ruled"
+                  class="relative overflow-hidden">
                   {#if summary.entries.length === 0}
                     <span>{row.changeName}</span>
                   {:else}

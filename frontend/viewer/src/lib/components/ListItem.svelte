@@ -11,6 +11,8 @@
     loading?: boolean;
     icon?: Snippet | IconClass;
     actions?: Snippet;
+    /** ruled: flat rows split by a rule; the selected row turns paper-white, so put the list on bg-band. */
+    variant?: 'card' | 'ruled';
   };
 </script>
 
@@ -27,6 +29,7 @@
     skeleton = false,
     disabled = false,
     loading = false,
+    variant = 'card',
     ...restProps
   }: ListItemProps = $props();
 </script>
@@ -44,6 +47,10 @@
     'dark:hover:bg-primary/25 aria-selected:dark:bg-primary/25',
     'disabled:pointer-events-none disabled:contrast-[0.8]',
     'transition-transform active:scale-97',
+    variant === 'ruled' && [
+      'rounded-none shadow-none hover:shadow-none border-b border-b-border border-l-4 bg-transparent active:scale-100',
+      'hover:bg-accent aria-selected:bg-background dark:hover:bg-accent aria-selected:dark:bg-background',
+    ],
     loading && 'animate-pulse',
     skeleton && 'cursor-default hover:bg-transparent pointer-events-none shadow-none',
     className,

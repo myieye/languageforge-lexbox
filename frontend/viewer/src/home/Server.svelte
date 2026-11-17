@@ -167,7 +167,7 @@
         </div>
       {/each}
       {#if canDownloadByCode}
-        <ListItem icon="i-mdi-download"
+        <ListItem icon="i-mdi-download" variant="ruled"
                 title={$t`Download unlisted project`}
                 disabled={loading}
                 onclick={getProjectByCode}>

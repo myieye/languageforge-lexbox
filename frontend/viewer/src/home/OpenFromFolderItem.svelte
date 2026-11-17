@@ -80,7 +80,7 @@
 </script>
 
 {#if platformFeatures.features.supportsFolderSync && hasFlag('folder-sync')}
-  <ListItem icon="i-mdi-folder-open-outline" class="mb-2" onclick={() => void openFromFolder()} {loading}>
+  <ListItem icon="i-mdi-folder-open-outline" variant="ruled" onclick={() => void openFromFolder()} {loading}>
     <span>{$t`Get project from folder...`}</span>
     <span class="text-sm text-muted-foreground">{$t`From a USB drive or shared folder`}</span>
   </ListItem>

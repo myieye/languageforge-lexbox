@@ -66,7 +66,7 @@
     {#if !loading}
       <div class="grid gap-x-6 gap-y-1 grow overflow-hidden"
            style="grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 2fr);">
-        <div class="h-full overflow-hidden rounded-md">
+        <div class="h-full overflow-hidden rounded-md bg-band">
           {#if !history || history.length === 0}
             <div class="p-4 text-center opacity-75">{$t`No history found`}</div>
           {:else}
@@ -76,7 +76,7 @@
               {#snippet children(row)}
                 <ListItem
                   onclick={() => selected = row}
-                  class="mb-2"
+                  variant="ruled"
                   selected={record === row}>
                   <span>{row.changeName}</span>
                   <div class="text-sm text-muted-foreground flex flex-wrap gap-x-2 justify-between">

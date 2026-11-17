@@ -229,7 +229,7 @@
               </Anchor>
             </DevContent>
             {#if !projects.some(p => p.name === exampleProjectName)}
-              <ListItem icon="i-mdi-book-plus-outline" class="mb-2" onclick={() => createDemoProject()} loading={createDemoProjectLoading}>
+              <ListItem icon="i-mdi-book-plus-outline" variant="ruled" onclick={() => createDemoProject()} loading={createDemoProjectLoading}>
                 <span>{$t`Create Example Project`}</span>
               </ListItem>
             {/if}

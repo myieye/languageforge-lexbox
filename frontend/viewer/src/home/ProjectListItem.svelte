@@ -19,13 +19,13 @@
 </script>
 
 {#if skeleton || !project}
-  <ListItem {...rest}
+  <ListItem {...rest} variant="ruled"
             class="animate-pulse hover:bg-muted/30 hover:dark:bg-muted dark:text-neutral-50/50 cursor-default text-neutral-500">
     <div class="h-4 dark:bg-neutral-50/50 bg-neutral-500 rounded-full w-32"></div>
     <div class="h-3 mt-3 dark:bg-neutral-50/50 bg-neutral-500 rounded-full w-20"></div>
   </ListItem>
 {:else}
-  <ListItem {...rest} class="mb-2">
+  <ListItem {...rest} variant="ruled">
     {#if subtitle}
       <span><ProjectTitle {project}/></span>
       <span class="text-sm text-muted-foreground">{subtitle}</span>

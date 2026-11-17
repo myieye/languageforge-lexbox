@@ -185,8 +185,6 @@
     return nextEntry;
   }
 
-  const rowClass = cn('rounded-none shadow-none hover:shadow-none border-b border-b-border border-l-4 bg-transparent active:scale-100',
-    'hover:bg-accent aria-selected:bg-background dark:hover:bg-accent aria-selected:dark:bg-background');
 </script>
 
 {#snippet newEntryFromSearchRow(className: string = '')}
@@ -250,12 +248,12 @@
             >
               {#snippet children(state)}
                 {#if state.loading || !state.current}
-                  <EntryRow class={rowClass} skeleton={true}/>
+                  <EntryRow variant="ruled" skeleton={true}/>
                 {:else}
                   {@const entry = state.current}
                   <EntryMenu {entry} contextMenu>
                     <EntryRow {entry}
-                              class={rowClass}
+                              variant="ruled"
                               selected={selectedEntryId === entry.id}
                               onclick={() => onSelectEntry(entry)}
                               sortWs={sort?.writingSystem}
