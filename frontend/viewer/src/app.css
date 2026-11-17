@@ -177,8 +177,8 @@
   text-underline-offset: 4px;
 }
 
-/* Writing-system values sit on a rule, like a printed table, instead of in boxes. Unlayered so it beats the input utilities. */
-.ws-row :is(input:not([type]), input[type='text'], [role='textbox']) {
+/* Editor values sit on a rule, like a printed table, instead of in boxes. Unlayered so it beats the input utilities. */
+[data-field-id] :is(input:not([type]), input[type='text'], [role='textbox'], [role='combobox']) {
   border-width: 0 0 1px;
   border-radius: 0;
   background-color: transparent;

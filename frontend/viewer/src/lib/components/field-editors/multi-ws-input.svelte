@@ -34,7 +34,7 @@
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}
     <div
-      class="ws-row grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline"
+      class="grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline"
       title={`${ws.name} (${ws.wsId})`}
     >
       <Label id={labelId} for={inputId} class="ws-label">{ws.abbreviation}</Label>
