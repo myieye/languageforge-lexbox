@@ -85,7 +85,7 @@ Theming is `mode-watcher`. Don't click the `ThemePicker` popover — set it dire
 
 (Only breaks if something first called `setMode`, which persists a preference that overrides system.)
 
-**Color theme** (`green`/`blue`/`rose`/`orange`/`violet`/`stone`; `blue` is the default) has no media query — set the `data-theme` attribute on `<html>` instead:
+**Color theme** (`red`/`green`/`blue`/`rose`/`orange`/`violet`/`stone`; `red` is the default) has no media query — set the `data-theme` attribute on `<html>` instead:
 - `document.documentElement.setAttribute('data-theme','violet')` (Browser MCP `javascript_tool`, or Playwright `page.evaluate`).
 - To survive a reload, set `localStorage['mode-watcher-theme']` before load.
 

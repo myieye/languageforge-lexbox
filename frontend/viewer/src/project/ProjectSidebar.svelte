@@ -242,7 +242,7 @@
     </Collapsible.Root>
   </Sidebar.Content>
   <Sidebar.Footer>
-      <div class="text-xs text-muted-foreground py-2 m-auto">
+      <div class="text-xs text-sidebar-foreground/70 py-2 m-auto">
         <div data-testid="app-version">FieldWorks Lite {config.appVersion}</div>
         <div data-testid="made-with" {@attach devModeToggle}>{$t`Made with ❤️ from 🇦🇹 🇹🇭 🇺🇸`}</div>
       </div>

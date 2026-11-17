@@ -1,7 +1,7 @@
 <script module lang="ts">
   import {msg} from 'svelte-i18n-lingui';
 
-  export const themes = [msg`green`, msg`blue`, msg`rose`, msg`orange`, msg`violet`, msg`stone`];
+  export const themes = [msg`red`, msg`green`, msg`blue`, msg`rose`, msg`orange`, msg`violet`, msg`stone`];
 </script>
 
 <script lang="ts">
@@ -19,7 +19,7 @@
     variant?: ButtonProps['variant'] & ('default' | 'ghost');
   } = $props();
 
-  const triggerClass = $derived(variant === 'ghost' ? 'text-primary' : undefined);
+  const triggerClass = $derived(variant === 'ghost' ? 'text-sidebar-foreground' : undefined);
 </script>
 
 <Popover.Root>
