@@ -42,9 +42,10 @@
 
   const senseFields = $derived(viewService.currentView.senseFields);
   const fields = $derived(fieldRecord(senseFields));
+  Editor.Field.setFieldOrder(() => senseFields);
 </script>
 
-<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(senseFields) } })}>
+<Editor.SubGrid {...mergeProps(rest, { class: 'gap-y-0', style: { gridTemplateAreas: objectTemplateAreas(senseFields) } })}>
   <Editor.Field.Root fieldId="gloss" class={cn(fields.gloss?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.sense.gloss.label)} helpId={entityConfig.sense.gloss.helpId} />
     <Editor.Field.Body subGrid>

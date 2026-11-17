@@ -3,3 +3,4 @@ import FieldRoot from './field-root.svelte';
 import FieldTitle from './field-title.svelte';
 
 export {FieldRoot as Root, FieldTitle as Title, FieldBody as Body};
+export {setFieldOrder} from './field-root.svelte';

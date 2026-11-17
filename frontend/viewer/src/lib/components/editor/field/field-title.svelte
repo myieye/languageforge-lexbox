@@ -30,7 +30,7 @@
   );
 </script>
 
-<span class="col-span-full me-2 mb-2 @3xl/editor:col-span-1 max-w-max" {title}>
+<span class="col-span-full me-2 mb-2 @3xl/editor:col-span-1 max-w-max text-sm font-semibold" {title}>
   <span id={stateProps.labelId}>{label}</span><span class="whitespace-nowrap"
     >&#8288;<!-- non-breaking space that glues the last word of the label to the help icon -->
     {#if helpId}

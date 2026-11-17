@@ -15,6 +15,12 @@
   }
 
   const fieldRootContext = new Context<FieldRootState>('Field.Root');
+  const fieldOrderContext = new Context<() => readonly {fieldId: string; show: boolean}[]>('Field.Order');
+
+  /** Fields read this to shade every other visible field, in view order rather than DOM order. */
+  export function setFieldOrder(getFields: () => readonly {fieldId: string; show: boolean}[]): void {
+    fieldOrderContext.set(getFields);
+  }
 
   export function usesFieldRoot(props: FieldRootState): FieldRootState {
     return fieldRootContext.set(props);
@@ -52,12 +58,23 @@
     ref = $bindable(null),
     ...restProps
   }: FieldRootProps = $props();
+
+  const getFieldOrder = fieldOrderContext.getOr(undefined);
+  const banded = $derived(
+    !!getFieldOrder &&
+      !!fieldId &&
+      getFieldOrder()
+        .filter((f) => f.show)
+        .findIndex((f) => f.fieldId === fieldId) %
+        2 ===
+        0,
+  );
 </script>
 
 <div
   style="grid-area: {fieldId}"
   data-field-id={fieldId}
-  class={cn('grid grid-cols-subgrid col-span-full items-baseline', className)}
+  class={cn('grid grid-cols-subgrid col-span-full items-baseline py-2 px-2', banded && 'bg-band', className)}
   {...restProps}
 >
   {@render children?.()}

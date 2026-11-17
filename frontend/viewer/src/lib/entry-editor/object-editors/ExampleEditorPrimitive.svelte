@@ -36,9 +36,10 @@
 
   const exampleFields = $derived(viewService.currentView.exampleFields);
   const fields = $derived(fieldRecord(exampleFields));
+  Editor.Field.setFieldOrder(() => exampleFields);
 </script>
 
-<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(exampleFields) } })}>
+<Editor.SubGrid {...mergeProps(rest, { class: 'gap-y-0', style: { gridTemplateAreas: objectTemplateAreas(exampleFields) } })}>
   <Editor.Field.Root fieldId="sentence" class={cn(fields.sentence?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.example.sentence.label)} helpId={entityConfig.example.sentence.helpId} />
     <Editor.Field.Body subGrid>

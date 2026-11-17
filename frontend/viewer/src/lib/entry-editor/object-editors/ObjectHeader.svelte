@@ -18,12 +18,12 @@
 </script>
 
 {#if type === 'sense'}
-  <div class={cn('col-span-full flex items-center py-2 mb-1', className)} {...restProps}>
-    <h2 class="text-lg text-muted-foreground">
+  <div class={cn('col-span-full flex items-center gap-3 pt-4 pb-1 mb-1 border-b-2 border-rule-strong', className)} {...restProps}>
+    <h2 class="flex items-baseline gap-3 font-bold">
+      {#if index}<span class="text-2xl text-primary tabular-nums">{index}</span>{/if}
       <span>{pt($t`Sense`, $t`Meaning`, viewService.currentView)}</span>
-      {#if index}<span>{index}</span>{/if}
     </h2>
-    <hr class="grow border-t-2 mx-4" />
+    <span class="grow"></span>
     {@render children?.()}
   </div>
 {:else if type === 'example'}

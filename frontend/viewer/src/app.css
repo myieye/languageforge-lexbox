@@ -166,3 +166,13 @@
 		display: none;
   }
 }
+
+@utility ws-label {
+  @apply text-sm font-semibold tracking-wide text-muted-foreground;
+  font-variant-caps: small-caps;
+}
+
+::spelling-error {
+  text-decoration: underline dashed var(--muted-foreground);
+  text-underline-offset: 4px;
+}
