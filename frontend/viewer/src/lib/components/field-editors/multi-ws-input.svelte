@@ -29,7 +29,7 @@
   const rootId = $props.id();
 </script>
 
-<div class="grid grid-cols-subgrid col-span-full gap-y-2">
+<div class="grid grid-cols-subgrid col-span-full gap-y-2 @lg/editor:gap-y-0">
   {#each visibleWritingSystems as ws, i (ws.wsId)}
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}

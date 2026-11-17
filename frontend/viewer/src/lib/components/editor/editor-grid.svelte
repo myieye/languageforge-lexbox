@@ -10,10 +10,10 @@
 
 <div
   class={cn(
-    'grid gap-4',
+    'grid gap-x-3 gap-y-4',
     '            grid-cols-[fit-content(70px)_1fr]',
     ' @lg/editor:grid-cols-[fit-content(70px)_1fr]',
-    '@3xl/editor:grid-cols-[180px_fit-content(80px)_1fr]',
+    '@2xl/editor:grid-cols-[140px_minmax(52px,max-content)_1fr] @2xl/editor:gap-x-0',
     className,
   )}
   {...restProps}

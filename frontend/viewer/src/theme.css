@@ -63,7 +63,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.912 0.007 88);
-  --input: oklch(0.88 0.008 88);
+  --input: oklch(0.846 0.01 87.5);
   --ring: oklch(0.42 0.147 28.1);
   --band: oklch(0.968 0.006 84.6);
   --rule-strong: oklch(0.213 0.017 265);

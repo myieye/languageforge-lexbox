@@ -168,8 +168,8 @@
 }
 
 @utility ws-label {
-  @apply text-sm font-semibold tracking-wide text-muted-foreground;
-  font-variant-caps: small-caps;
+  @apply text-sm font-bold tracking-wide text-muted-foreground;
+  font-variant-caps: all-small-caps;
 }
 
 ::spelling-error {
@@ -180,10 +180,23 @@
 /* Editor values sit on a rule, like a printed table, instead of in boxes. Unlayered so it beats the input utilities. */
 [data-field-id] :is(input:not([type]), input[type='text'], [role='textbox'], [role='combobox']) {
   border-width: 0 0 1px;
+  border-color: var(--border);
   border-radius: 0;
   background-color: transparent;
-  padding-inline: 0.25rem;
-  &:not(:focus) {
-    box-shadow: none;
+  min-height: 2.625rem;
+  padding-inline: 0.75rem;
+  font-size: 1.0625rem;
+  box-shadow: none;
+  &:focus,
+  &:focus-visible {
+    border-color: var(--ring);
+    box-shadow: inset 0 -1px 0 var(--ring);
+  }
+}
+
+/* Stacked layout: the WS label sits above the value, so line the value text up with it. */
+@container editor (width < 32rem) {
+  [data-field-id] :is(input:not([type]), input[type='text'], [role='textbox'], [role='combobox']) {
+    padding-inline: 0;
   }
 }

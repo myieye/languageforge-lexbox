@@ -74,7 +74,11 @@
 <div
   style="grid-area: {fieldId}"
   data-field-id={fieldId}
-  class={cn('grid grid-cols-subgrid col-span-full items-baseline py-2 px-2', banded && 'bg-band', className)}
+  class={cn(
+    'grid grid-cols-subgrid col-span-full items-baseline p-2 @2xl/editor:p-0 border-t border-input',
+    banded && 'bg-band',
+    className,
+  )}
   {...restProps}
 >
   {@render children?.()}

@@ -12,8 +12,8 @@
 
 <div
   class={cn(
-    'grid grid-cols-1 col-span-full @3xl/editor:col-start-2 @3xl/editor:col-end-4',
-    subGrid ? 'grid-cols-subgrid' : 'grid-cols-1',
+    'grid grid-cols-1 col-span-full @2xl/editor:col-end-4',
+    subGrid ? 'grid-cols-subgrid @2xl/editor:col-start-2' : 'grid-cols-1 @2xl/editor:col-start-3',
     className,
   )}
   {...restProps}
