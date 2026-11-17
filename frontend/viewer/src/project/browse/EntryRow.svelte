@@ -2,7 +2,6 @@
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
-  import Badge from '$lib/components/ui/badge/badge.svelte';
   import type {IEntry} from '$lib/dotnet-types';
   import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import type {WithoutChildrenOrChild} from 'bits-ui';
@@ -81,9 +80,9 @@
           {sensePreview}
         </div>
         {#if partOfSpeech}
-          <Badge variant="default" class="bg-primary/60 whitespace-nowrap">
+          <span class="text-sm italic text-muted-foreground whitespace-nowrap">
             {partOfSpeechService.getLabel(partOfSpeech)}
-          </Badge>
+          </span>
         {/if}
       </div>
     {/if}

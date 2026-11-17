@@ -99,7 +99,7 @@
     onClose={onClose}
   >
     {#snippet master({selectedId: masterSelectedId, select})}
-      <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
+      <div class="flex flex-col h-full p-2 md:p-4 md:pr-0 md:bg-band">
         <div class="md:mr-3">
           <SearchFilter bind:search bind:gridifyFilter bind:publication bind:semanticDomain bind:partOfSpeech bind:unreadComments />
           <div class="my-2 flex items-center gap-2">
