@@ -128,7 +128,7 @@
     {/snippet}
     {#snippet detail({selectedId: detailSelectedId, close, showClose})}
       {#if projectContext.maybeApi}
-        <div class="md:pt-6 md:pb-4 md:px-8 h-full">
+        <div class="md:pt-6 md:pb-4 md:px-5 h-full">
           <EntryView
             entryId={detailSelectedId}
             onClose={close}
