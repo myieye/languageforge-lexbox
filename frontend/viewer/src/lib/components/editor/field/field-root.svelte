@@ -75,7 +75,7 @@
   style="grid-area: {fieldId}"
   data-field-id={fieldId}
   class={cn(
-    'grid grid-cols-subgrid col-span-full items-baseline px-3 pt-2 @2xl/editor:p-0 border-b border-input',
+    'grid grid-cols-subgrid col-span-full items-baseline px-3 pt-2 @2xl/editor:pt-0 @2xl/editor:pe-0 @2xl/editor:-ms-3 border-b border-input',
     banded && 'bg-band',
     className,
   )}

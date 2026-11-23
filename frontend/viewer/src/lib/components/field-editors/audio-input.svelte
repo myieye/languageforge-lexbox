@@ -313,7 +313,6 @@
         variant="link"
         icon="i-mdi-microphone-plus"
         size="row"
-        class="text-muted-foreground hover:text-primary"
         iconProps={{class: 'size-5'}}
         onclick={() => (audioDialogOpen = true)}
       >
