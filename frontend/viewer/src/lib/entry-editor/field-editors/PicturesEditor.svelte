@@ -267,11 +267,11 @@
   {/if}
 
   {#if !readonly}
-    <!-- Right-aligned to match the "+ Component" button style. -->
-    <div class="flex flex-wrap justify-end gap-2">
+    <div class="flex flex-wrap gap-x-1">
       <Button
         icon="i-mdi-plus"
-        size="xs"
+        variant="link"
+        size="row"
         loading={busyAction === 'add'}
         disabled={busyAction !== null}
         onclick={() => fileInputElement?.click()}
@@ -281,7 +281,8 @@
       {#if platformFeatures.features.supportsImageCapture}
         <Button
           icon="i-mdi-camera"
-          size="xs"
+          variant="link"
+          size="row"
           loading={busyAction === 'add'}
           disabled={busyAction !== null}
           onclick={() => takePicture()}

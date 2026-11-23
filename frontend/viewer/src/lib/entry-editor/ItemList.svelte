@@ -28,7 +28,7 @@
       {...rest} />
   {/each}
   {#if !readonly}
-    <div class="grow text-right">
+    <div class="flex flex-wrap gap-x-1">
       {@render actions?.()}
     </div>
   {/if}

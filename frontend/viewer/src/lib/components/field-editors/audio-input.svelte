@@ -310,30 +310,38 @@
   {#if !audioId}
     {#if !readonly}
       <Button
-        variant="secondary"
+        variant="link"
         icon="i-mdi-microphone-plus"
-        size="sm"
+        size="row"
+        class="text-muted-foreground hover:text-primary"
         iconProps={{class: 'size-5'}}
         onclick={() => (audioDialogOpen = true)}
       >
         {$t`Add audio`}
       </Button>
     {:else}
-      <div class="text-muted-foreground p-1">
+      <div class="text-muted-foreground flex items-center min-h-[42px] px-3 @max-lg/editor:px-0">
         {$t`No audio`}
       </div>
     {/if}
   {:else if isNotFoundAudioId(audioId)}
-    <div class="text-muted-foreground p-1">
+    <div class="text-muted-foreground flex items-center min-h-[42px] px-3 @max-lg/editor:px-0">
       {$t`Audio file not included in Send & Receive`}
     </div>
   {:else}
-    <div class="flex space-x-3 items-center">
+    <div class="flex gap-2 items-center min-h-[42px] pointer-coarse:min-h-11 px-1">
       {#if loading}
         <!--for some reason using the same button for loading, play and pause doesn't work and pause is never shown-->
-        <Button loading size="icon-sm"></Button>
+        <Button loading variant="ghost" size="icon" class="text-primary"></Button>
       {:else}
-        <Button onclick={togglePlay} icon={playIcon} size="icon-sm"></Button>
+        <Button
+          onclick={togglePlay}
+          icon={playIcon}
+          variant="ghost"
+          size="icon"
+          class="text-primary"
+          aria-label={playing ? $t`Pause` : $t`Play`}
+        ></Button>
       {/if}
       {#if audioRuned}
         <Slider
@@ -367,7 +375,13 @@
         <ResponsiveMenu.Root>
           <ResponsiveMenu.Trigger>
             {#snippet child({props})}
-              <Button variant="secondary" icon="i-mdi-dots-vertical" size="icon-sm" {...props} />
+              <Button
+                variant="ghost"
+                icon="i-mdi-dots-vertical"
+                size="icon"
+                aria-label={$t`Audio options`}
+                {...props}
+              />
             {/snippet}
           </ResponsiveMenu.Trigger>
           <ResponsiveMenu.Content>

@@ -30,6 +30,8 @@
         sm: 'h-9 gap-1.5 rounded-md px-3 has-[>.icon-wrapper:first-child>:first-child[class*="i-mdi-"]]:ps-1.5 has-[>:last-child[class*="i-mdi-"]]:pe-1.5',
         lg: 'h-11 rounded-md px-8 has-[>.icon-wrapper:first-child>:first-child[class*="i-mdi-"]]:ps-6 has-[>:last-child[class*="i-mdi-"]]:pe-6',
         'extended-fab': 'h-14 ps-4 pe-5',
+        // A quiet action that fills one editor row, aligned with the row's value text.
+        row: 'justify-start h-auto min-h-[42px] pointer-coarse:min-h-11 px-3 @max-lg/editor:px-0 gap-1.5 text-base font-normal whitespace-normal text-start',
         icon: 'h-10 w-10 min-h-10 min-w-10 max-h-10 max-w-10',
         'icon-xs': 'h-8 w-8 min-h-8 min-w-8 max-h-8 max-w-8',
         'icon-sm': 'h-9 w-9 min-h-9 min-w-9 max-h-9 max-w-9',

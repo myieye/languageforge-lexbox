@@ -60,7 +60,7 @@
     <EntryOrSensePicker title={pt($t`Add complex form`, $t`Add part of`, viewService.currentView)} mode="only-entries" pick={(e) => addComplexForm(e)}
       {disableEntry}>
       {#snippet trigger({ props })}
-        <Button {...props} icon="i-mdi-plus" size="xs">
+        <Button {...props} icon="i-mdi-plus" variant="link" size="row">
           {pt($t`Complex Form`, $t`Part of`, viewService.currentView)}
         </Button>
       {/snippet}

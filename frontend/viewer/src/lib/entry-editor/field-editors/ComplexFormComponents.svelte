@@ -58,7 +58,7 @@
     <EntryOrSensePicker title={$t`Add component`} pick={(e) => addComponent(e)}
       {disableEntry} {disableSense}>
       {#snippet trigger({ props })}
-        <Button {...props} icon="i-mdi-plus" size="xs">
+        <Button {...props} icon="i-mdi-plus" variant="link" size="row">
           {$t`Component`}
         </Button>
       {/snippet}

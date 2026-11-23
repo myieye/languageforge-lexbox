@@ -621,6 +621,10 @@ msgstr "Sauti"
 msgid "Audio file not included in Send & Receive"
 msgstr "Faili la sauti halijajumuishwa katika Tuma & Pokea"
 
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Audio options"
+msgstr ""
+
 #. Noun for a media resource that is an audio recording, e.g. "Added audio recording" in the activity log
 #: src/lib/activity/ChangeSummary.svelte
 msgid "audio recording"
@@ -3157,6 +3161,10 @@ msgstr ""
 msgid "Paste the AI's reply or the plugin's HTML here"
 msgstr ""
 
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Pause"
+msgstr ""
+
 #. Sync status
 #. Status badge: Changes exist locally but haven't been synced yet
 #: src/project/sync/FwLiteSyncView.svelte
@@ -3222,6 +3230,10 @@ msgstr "Imebandikwa"
 #: src/lib/updates/UpdateDialog.svelte
 msgid "Platform"
 msgstr "Jukwaa"
+
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Play"
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Play & learn"

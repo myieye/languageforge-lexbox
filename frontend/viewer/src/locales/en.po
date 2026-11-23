@@ -616,6 +616,10 @@ msgstr "Audio"
 msgid "Audio file not included in Send & Receive"
 msgstr "Audio file not included in Send & Receive"
 
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Audio options"
+msgstr "Audio options"
+
 #. Noun for a media resource that is an audio recording, e.g. "Added audio recording" in the activity log
 #: src/lib/activity/ChangeSummary.svelte
 msgid "audio recording"
@@ -3152,6 +3156,10 @@ msgstr "Paste the AI's reply"
 msgid "Paste the AI's reply or the plugin's HTML here"
 msgstr "Paste the AI's reply or the plugin's HTML here"
 
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Pause"
+msgstr "Pause"
+
 #. Sync status
 #. Status badge: Changes exist locally but haven't been synced yet
 #: src/project/sync/FwLiteSyncView.svelte
@@ -3217,6 +3225,10 @@ msgstr "Pinned"
 #: src/lib/updates/UpdateDialog.svelte
 msgid "Platform"
 msgstr "Platform"
+
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Play"
+msgstr "Play"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Play & learn"
