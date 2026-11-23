@@ -274,7 +274,7 @@
     {#if showSenses && !readonly && canAddSense}
       <hr class="col-span-full grow border-t-4">
       {#if IsMobile.value && !modalMode}
-        <FabContainer class="sticky col-span-full mt-2">
+        <FabContainer class="sticky col-span-full mt-2 px-4">
           <!-- sticky isn't working in the new entry dialog. I think that's fine/good. -->
           <AddSenseFab onclick={addSense} />
         </FabContainer>

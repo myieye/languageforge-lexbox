@@ -50,15 +50,17 @@
   const rootId = $props.id();
 </script>
 
-<div class="grid grid-cols-subgrid col-span-full gap-y-2 @lg/editor:gap-y-0">
+<div class="grid grid-cols-subgrid col-span-full">
   {#each visibleWritingSystems as ws, i (ws.wsId)}
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}
     <div
-      class="ws-row grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline"
+      class="ws-row grid @lg/editor:grid-cols-subgrid col-span-full items-baseline"
       title={`${ws.name} (${ws.wsId})`}
     >
-      <Label id={labelId} for={inputId} class="ws-label">{ws.abbreviation}</Label>
+      <Label id={labelId} for={inputId} class="ws-label @max-lg/editor:pt-2 @max-lg/editor:pb-1"
+        >{ws.abbreviation}</Label
+      >
       {#if !ws.isAudio}
         <StompSafeLcmRichTextEditor
           bind:value={value[ws.wsId]}

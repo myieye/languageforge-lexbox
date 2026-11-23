@@ -194,8 +194,8 @@
   }
 }
 
-.ws-row:not(:last-child) :is(input:not([type]), input[type='text'], [role='textbox']) {
-  border-bottom-color: var(--border);
+.ws-row:not(:last-child) > :last-child {
+  border-bottom: 1px solid var(--border);
 }
 
 /* Stacked layout: the WS label sits above the value, so line the value text up with it. */
