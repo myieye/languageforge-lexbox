@@ -177,10 +177,11 @@
   text-underline-offset: 4px;
 }
 
-/* Editor values sit on a rule, like a printed table, instead of in boxes. Unlayered so it beats the input utilities. */
+/* Editor values read like a printed table: no boxes, a rule only between WS rows (the field's own rule closes the last one).
+   Unlayered so it beats the input utilities. */
 [data-field-id] :is(input:not([type]), input[type='text'], [role='textbox'], [role='combobox']) {
   border-width: 0 0 1px;
-  border-color: var(--border);
+  border-color: transparent;
   border-radius: 0;
   background-color: transparent;
   min-height: 2.625rem;
@@ -189,9 +190,12 @@
   box-shadow: none;
   &:focus,
   &:focus-visible {
-    border-color: var(--ring);
-    box-shadow: inset 0 -1px 0 var(--ring);
+    box-shadow: inset 0 -2px 0 var(--ring);
   }
+}
+
+.ws-row:not(:last-child) :is(input:not([type]), input[type='text'], [role='textbox']) {
+  border-bottom-color: var(--border);
 }
 
 /* Stacked layout: the WS label sits above the value, so line the value text up with it. */

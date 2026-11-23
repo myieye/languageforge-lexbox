@@ -254,7 +254,7 @@
               {@render preview(entry)}
             </div>
           {/if}
-          <div class="max-md:p-2 md:pt-1 md:pb-2 md:px-2">
+          <div class="max-md:py-2 md:pt-1 md:pb-2 md:px-2">
             {#key entry.id}
               <EntryEditor
                 bind:this={editor}

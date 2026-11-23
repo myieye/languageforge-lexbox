@@ -76,13 +76,7 @@
     </ResizablePane>
   </IfOnce>
   {#if !IsMobile.value}
-    <ResizableHandle
-      class="w-[3px] bg-transparent border-x border-rule-strong"
-      {leftPane}
-      {rightPane}
-      withHandle
-      resetTo={defaultLayout}
-    />
+    <ResizableHandle class="bg-input" {leftPane} {rightPane} withHandle resetTo={defaultLayout} />
   {/if}
   {#if urlState.showDetail}
     <ResizablePane bind:this={rightPane} defaultSize={defaultLayout[1]} collapsible collapsedSize={0} minSize={15}>

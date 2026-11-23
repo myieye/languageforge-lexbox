@@ -262,7 +262,7 @@
             </Editor.SubGrid>
           {/if}
           {#if showExamples && !readonly && canAddExample}
-            <div class="col-span-full flex justify-end mt-4">
+            <div class="col-span-full flex justify-end mt-4 @max-2xl/editor:px-3">
               <Button onclick={() => addExample(sense)} icon="i-mdi-plus" size="xs">
                 {$t`Add Example`}
               </Button>
@@ -279,7 +279,7 @@
           <AddSenseFab onclick={addSense} />
         </FabContainer>
       {:else}
-        <div class="col-span-full flex justify-end">
+        <div class="col-span-full flex justify-end @max-2xl/editor:px-3">
           <AddSenseButton onclick={addSense} />
         </div>
       {/if}

@@ -18,7 +18,7 @@
 </script>
 
 {#if type === 'sense'}
-  <div class={cn('relative col-span-full flex items-center gap-3 pb-2 -mb-px border-b-2 border-rule-strong', className)} {...restProps}>
+  <div class={cn('col-span-full flex items-center gap-3 pb-2 border-b-2 border-rule-strong @max-2xl/editor:px-3', className)} {...restProps}>
     <h2 class="flex items-baseline gap-3 font-bold">
       {#if index}<span class="text-2xl text-primary tabular-nums">{index}</span>{/if}
       <span>{pt($t`Sense`, $t`Meaning`, viewService.currentView)}</span>

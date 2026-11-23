@@ -100,7 +100,7 @@
   >
     {#snippet master({selectedId: masterSelectedId, select})}
       <div class="flex flex-col h-full p-2 md:p-0 md:bg-band">
-        <div class="md:px-4 md:pt-3.5">
+        <div class="md:px-4 md:pt-3.5 md:bg-background md:border-b md:border-input">
           <SearchFilter bind:search bind:gridifyFilter bind:publication bind:semanticDomain bind:partOfSpeech bind:unreadComments />
           <div class="my-2 flex items-center gap-2">
             <SortMenu bind:value={sort}
