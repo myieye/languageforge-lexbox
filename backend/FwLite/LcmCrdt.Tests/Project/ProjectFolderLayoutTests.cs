@@ -74,6 +74,15 @@ public class ProjectFolderLayoutTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ListProjects_IgnoresProjectFoldersWhenTheyAreOff()
+    {
+        await NewProjectsService(useProjectFolders: true).CreateProject(new("Nested", "nested"));
+        await _services!.DisposeAsync();
+
+        NewProjectsService(useProjectFolders: false).ListProjects().Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task ProjectFolderWinsOverFlatFileWithTheSameCode()
     {
         var service = NewProjectsService(useProjectFolders: true);

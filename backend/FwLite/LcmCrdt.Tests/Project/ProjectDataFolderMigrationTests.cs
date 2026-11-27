@@ -214,6 +214,74 @@ public class ProjectDataFolderMigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public void LaterStart_RetiresADatabaseWhoseRenameFailed()
+    {
+        var legacyDb = Path.Join(LegacyRoot, "proj.sqlite");
+        CreateEmptyDb(legacyDb);
+        Migrate().Should().BeTrue();
+        // as if a backup tool had held the file during the migration
+        File.Move(legacyDb + ProjectDataFolderMigration.RetiredDbExtension, legacyDb);
+
+        MigrateKeepingLease().Outcome.Should().Be(ProjectDataFolderMigration.MigrationOutcome.AlreadyMigrated);
+
+        File.Exists(legacyDb).Should().BeFalse();
+        File.Exists(legacyDb + ProjectDataFolderMigration.RetiredDbExtension).Should().BeTrue();
+    }
+
+    [Fact]
+    public void LaterStart_LeavesADatabaseRecreatedAfterTheMigration()
+    {
+        var legacyDb = Path.Join(LegacyRoot, "proj.sqlite");
+        CreateEmptyDb(legacyDb);
+        Migrate().Should().BeTrue();
+        // e.g. downloaded again by a downgraded version
+        CreateEmptyDb(legacyDb);
+
+        MigrateKeepingLease().Outcome.Should().Be(ProjectDataFolderMigration.MigrationOutcome.AlreadyMigrated);
+
+        File.Exists(legacyDb).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ReadOnlyLeaseFile_DoesNotBlockTheMigration()
+    {
+        CreateEmptyDb(Path.Join(LegacyRoot, "proj.sqlite"));
+        // like one an elevated start created: other users can only read it
+        Directory.CreateDirectory(Path.GetDirectoryName(LeaseFile)!);
+        File.WriteAllText(LeaseFile, "");
+        File.SetAttributes(LeaseFile, FileAttributes.ReadOnly);
+        try
+        {
+            Migrate().Should().BeTrue();
+        }
+        finally
+        {
+            File.SetAttributes(LeaseFile, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public async Task ReadOnlyMediaFile_IsMigrated()
+    {
+        var legacyMedia = Path.Join(LegacyRoot, LcmCrdtConfig.LocalResourcesCacheDirName, "proj");
+        Directory.CreateDirectory(legacyMedia);
+        var legacyFile = Path.Join(legacyMedia, "a.png");
+        await File.WriteAllTextAsync(legacyFile, "a");
+        File.SetAttributes(legacyFile, FileAttributes.ReadOnly);
+        await CreateDbWithLocalResources(Path.Join(LegacyRoot, "proj.sqlite"), "proj/a.png");
+        try
+        {
+            Migrate().Should().BeTrue();
+        }
+        finally
+        {
+            File.SetAttributes(legacyFile, FileAttributes.Normal);
+        }
+
+        (await File.ReadAllTextAsync(Path.Join(LcmCrdtConfig.ProjectFolderResourcesPath(TargetRoot, "proj"), "a.png"))).Should().Be("a");
+    }
+
+    [Fact]
     public async Task TargetThatWasNotMigrated_IsLeftAlone()
     {
         CreateEmptyDb(Path.Join(LegacyRoot, "proj.sqlite"));

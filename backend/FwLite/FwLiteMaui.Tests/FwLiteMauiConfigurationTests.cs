@@ -74,6 +74,17 @@ public class FwLiteMauiConfigurationTests : IDisposable
     }
 
     [Fact]
+    public void SettingsFile_CannotMoveTheProjectDataDirectory()
+    {
+        File.WriteAllText(SettingsFilePath, """{ "FwLiteMaui": { "OverrideProjectDataDir": "D:/elsewhere", "MaxLogFileCount": 5 } }""");
+
+        var config = Build().GetSection("FwLiteMaui").Get<FwLiteMauiConfig>()!;
+
+        config.OverrideProjectDataDir.Should().BeNull();
+        config.MaxLogFileCount.Should().Be(5);
+    }
+
+    [Fact]
     public void ResolveProjectDataDir_FollowsBaseDataDir_AfterBinding()
     {
         var first = Path.Combine(_dataDir, "first");

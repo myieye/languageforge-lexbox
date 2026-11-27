@@ -22,8 +22,21 @@ public record ProjectDataLocation(string Root, bool UseProjectFolders, IDisposab
     {
         var projectDataDir = config.ResolveProjectDataDir();
         if (projectDataDir == config.BaseDataDir) return new(config.BaseDataDir, UseProjectFolders: false);
+        // only MSIX installs have data to move out of the package folder; elsewhere an override is just another folder
+        if (!OperatingSystem.IsWindows() || FwLiteMauiKernel.IsPortableApp) return new(projectDataDir, UseProjectFolders: false);
         var result = TryMigrate(config.BaseDataDir, projectDataDir, logger, OnMigrationCopyStarting);
-        if (result.Outcome != MigrationOutcome.AlreadyMigrated) analytics.Track(MigrationEvent, MigrationProperties(result));
+        if (result.Outcome != MigrationOutcome.AlreadyMigrated)
+        {
+            // this runs while the app is built, so a bad analytics setting must not stop it from starting
+            try
+            {
+                analytics.Track(MigrationEvent, MigrationProperties(result));
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "Failed to track {Event}", MigrationEvent);
+            }
+        }
         return result.Migrated
             ? new(projectDataDir, UseProjectFolders: true)
             : new(config.BaseDataDir, UseProjectFolders: false, result.LegacyLease);

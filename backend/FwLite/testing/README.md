@@ -78,6 +78,7 @@ on launch.
 
 ## Cleanup
 - Uninstall the test app: menu `5` (or `Get-AppxPackage FwLiteDesktopTest | Remove-AppxPackage`).
+- Its projects survive uninstall: delete `C:\ProgramData\SIL\FieldWorks Lite (FwLiteDesktopTest)`.
 - Clear env vars: menu `10`.
 - Remove the cert (optional): delete the `CN=FwLiteTestCert` cert from `Cert:\CurrentUser\My`,
   `Cert:\LocalMachine\Root`, and `Cert:\LocalMachine\TrustedPeople`, then delete

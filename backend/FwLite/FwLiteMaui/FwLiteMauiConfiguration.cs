@@ -18,6 +18,7 @@ public static class FwLiteMauiConfiguration
     private const string MsalLogCategory = "FwLiteShared.Auth.LoggerAdapter";
     private const string DefaultLogLevelKey = "Logging:LogLevel:Default";
     private const string BaseDataDirKey = "FwLiteMaui:BaseDataDir";
+    private const string OverrideProjectDataDirKey = "FwLiteMaui:OverrideProjectDataDir";
 
     public static void AddFwLiteMauiConfiguration(this ConfigurationManager configuration)
     {
@@ -53,7 +54,9 @@ public static class FwLiteMauiConfiguration
         //the file was looked up in this directory, so it must not move the directory: otherwise the data dir, the
         //log and the file the troubleshoot dialog edits would all point somewhere other than the file that was loaded
         builder.AddInMemoryCollection([
-            new KeyValuePair<string, string?>(BaseDataDirKey, Path.GetDirectoryName(Path.GetFullPath(settingsFilePath)))
+            new KeyValuePair<string, string?>(BaseDataDirKey, Path.GetDirectoryName(Path.GetFullPath(settingsFilePath))),
+            //env only: from the file, which the troubleshoot dialog edits, it would hide every project in one save
+            new KeyValuePair<string, string?>(OverrideProjectDataDirKey, null),
         ]);
         builder.AddEnvironmentVariables();
     }

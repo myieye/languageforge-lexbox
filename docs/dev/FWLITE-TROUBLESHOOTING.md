@@ -87,3 +87,6 @@ On an installed Windows app (MSIX, not the portable zip) projects are not in the
 (or the app data directory if moving the projects failed); logs and the settings file stay in the app data directory.
 If it shows the app data directory, the projects are still there and uninstalling deletes them: sync them to
 Lexbox first, and check `app.log` for why the move failed.
+
+Setting `FwLiteMaui__BaseDataDir` on an installed Windows app also moves where projects are read from (flat, no
+move), so the projects in ProgramData no longer show. Don't use it there just to move the logs.

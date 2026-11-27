@@ -76,12 +76,12 @@ public static class ProjectDataFolderMigration
         legacyRoot = Path.GetFullPath(legacyRoot);
         targetRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetRoot));
         var targetName = Path.GetFileName(targetRoot);
+        var parent = Path.GetDirectoryName(targetRoot);
         FileStream migrationLock;
-        string parent;
         try
         {
             if (IsMigrated(targetRoot, legacyRoot, logger)) return new(MigrationOutcome.AlreadyMigrated);
-            parent = Path.GetDirectoryName(targetRoot) ?? throw new ArgumentException($"'{targetRoot}' has no parent folder", nameof(targetRoot));
+            if (parent is null) throw new ArgumentException($"'{targetRoot}' has no parent folder", nameof(targetRoot));
             Directory.CreateDirectory(parent);
             migrationLock = AcquireMigrationLock(parent, targetName, logger);
         }
@@ -89,7 +89,10 @@ public static class ProjectDataFolderMigration
         {
             // e.g. no write access to the parent folder, which blocks every other instance's migration too
             logger.LogError(e, "Failed to prepare data migration to {TargetRoot}, keeping data in {LegacyRoot}", targetRoot, legacyRoot);
-            return new(MigrationOutcome.Failed) { Error = e };
+            // e.g. another instance finished migrating while this one waited for the lock
+            if (File.Exists(Path.Combine(targetRoot, MarkerFileName))) return new(MigrationOutcome.AlreadyMigrated);
+            if (parent is null) return new(MigrationOutcome.Failed) { Error = e };
+            return UseLegacy(MigrationOutcome.Failed, parent, targetName, logger) with { Error = e };
         }
 
         using (migrationLock)
@@ -181,9 +184,17 @@ public static class ProjectDataFolderMigration
 
     private static MigrationResult UseLegacy(MigrationOutcome outcome, string parent, string targetName, ILogger logger)
     {
-        var lease = OpenLegacyLease(parent, targetName, FileShare.ReadWrite);
-        if (lease is null) logger.LogWarning("Failed to take the legacy data folder lease");
-        return new(outcome, lease);
+        try
+        {
+            var lease = OpenLegacyLease(parent, targetName, FileShare.ReadWrite);
+            if (lease is null) logger.LogWarning("Failed to take the legacy data folder lease");
+            return new(outcome, lease);
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Failed to take the legacy data folder lease");
+            return new(outcome);
+        }
     }
 
     /// <summary>
@@ -195,13 +206,10 @@ public static class ProjectDataFolderMigration
     {
         try
         {
-            return new FileStream(Path.Combine(parent, targetName + ".legacy-in-use.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, share);
+            // read access only: the file may have been created by an elevated start and be read-only to this user
+            return new FileStream(Path.Combine(parent, targetName + ".legacy-in-use.lock"), FileMode.OpenOrCreate, FileAccess.Read, share);
         }
-        catch (IOException)
-        {
-            return null;
-        }
-        catch (UnauthorizedAccessException)
+        catch (IOException e) when (IsSharingViolation(e))
         {
             return null;
         }
@@ -209,13 +217,42 @@ public static class ProjectDataFolderMigration
 
     private static bool IsMigrated(string targetRoot, string legacyRoot, ILogger logger)
     {
-        if (!File.Exists(Path.Combine(targetRoot, MarkerFileName))) return false;
-        if (Directory.Exists(legacyRoot) && Directory.EnumerateFiles(legacyRoot, "*.sqlite").Any())
+        var markerPath = Path.Combine(targetRoot, MarkerFileName);
+        if (!File.Exists(markerPath)) return false;
+        var legacyDbs = Directory.Exists(legacyRoot) ? Directory.GetFiles(legacyRoot, "*.sqlite") : [];
+        if (legacyDbs.Length == 0) return true;
+
+        var migrated = ReadMigratedProjects(markerPath, logger);
+        var createdLater = 0;
+        foreach (var legacyDb in legacyDbs)
+        {
+            // a migrated db whose rename failed or was interrupted; with a .migrated sibling it was created later
+            if (migrated.Contains(Path.GetFileNameWithoutExtension(legacyDb)) && !File.Exists(legacyDb + RetiredDbExtension))
+                TryRetireLegacyDatabase(legacyDb, logger);
+            else
+                createdLater++;
+        }
+
+        if (createdLater > 0)
         {
             // e.g. a downgraded version created projects in the legacy folder; they are not migrated twice
-            logger.LogError("{LegacyRoot} contains projects created after data was migrated to {TargetRoot}; they are not shown", legacyRoot, targetRoot);
+            logger.LogError("{LegacyRoot} contains {Count} projects created after data was migrated to {TargetRoot}; they are not shown", legacyRoot, createdLater, targetRoot);
         }
         return true;
+    }
+
+    private static HashSet<string> ReadMigratedProjects(string markerPath, ILogger logger)
+    {
+        try
+        {
+            var marker = JsonSerializer.Deserialize<Marker>(File.ReadAllText(markerPath));
+            return new(marker?.Projects ?? [], StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Failed to read the data migration marker {Marker}", markerPath);
+            return [];
+        }
     }
 
     private static FileStream AcquireMigrationLock(string parent, string targetName, ILogger logger)
@@ -254,22 +291,23 @@ public static class ProjectDataFolderMigration
 
     private static int RetireLegacyDatabases(string legacyRoot, string[] projects, ILogger logger)
     {
-        var failures = 0;
-        foreach (var code in projects)
+        return projects.Count(code => !TryRetireLegacyDatabase(Path.Combine(legacyRoot, $"{code}.sqlite"), logger));
+    }
+
+    /// <summary>Retried on later starts (see <see cref="IsMigrated"/>).</summary>
+    private static bool TryRetireLegacyDatabase(string legacyDb, ILogger logger)
+    {
+        try
         {
-            var legacyDb = Path.Combine(legacyRoot, $"{code}.sqlite");
-            try
-            {
-                File.Move(legacyDb, legacyDb + RetiredDbExtension);
-            }
-            catch (Exception e)
-            {
-                // an older version could still open and sync it, forking sync with the migrated copy
-                logger.LogError(e, "Failed to retire migrated database {LegacyDb}", legacyDb);
-                failures++;
-            }
+            File.Move(legacyDb, legacyDb + RetiredDbExtension);
+            return true;
         }
-        return failures;
+        catch (Exception e)
+        {
+            // an older version could still open and sync it, forking sync with the migrated copy
+            logger.LogError(e, "Failed to retire migrated database {LegacyDb}", legacyDb);
+            return false;
+        }
     }
 
     private sealed record CopyResult(string[] Projects, long Bytes, int MediaLeftBehind);
@@ -312,9 +350,9 @@ public static class ProjectDataFolderMigration
 
     private static long EnsureFreeSpace(string staging, string[] legacyDbs, string legacyCache)
     {
-        var needed = legacyDbs.Sum(db => FileLength(db) + FileLength(db + "-wal"));
-        if (Directory.Exists(legacyCache))
-            needed += new DirectoryInfo(legacyCache).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
+        // only the media of projects with a database is copied
+        var needed = legacyDbs.Sum(db => FileLength(db) + FileLength(db + "-wal")
+            + DirectorySize(Path.Combine(legacyCache, Path.GetFileNameWithoutExtension(db))));
         var available = new DriveInfo(Path.GetPathRoot(staging)!).AvailableFreeSpace;
         // headroom so a migration doesn't leave the disk full
         const long headroom = 200L * 1024 * 1024;
@@ -324,6 +362,10 @@ public static class ProjectDataFolderMigration
     }
 
     private static long FileLength(string path) => File.Exists(path) ? new FileInfo(path).Length : 0;
+
+    private static long DirectorySize(string dir) => Directory.Exists(dir)
+        ? new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length)
+        : 0;
 
     /// <summary>
     /// The project list reads names, ids and servers from this cache without opening each project. Its keys are
@@ -345,7 +387,9 @@ public static class ProjectDataFolderMigration
                 if (entry is not null && newDbPaths.TryGetValue(dbPath, out var newDbPath))
                     entries[newDbPath] = entry.DeepClone();
             }
-            File.WriteAllText(Path.Combine(staging, LcmCrdtConfig.DefaultProjectCacheFileName), entries.ToJsonString());
+            var stagedCacheFile = Path.Combine(staging, LcmCrdtConfig.DefaultProjectCacheFileName);
+            File.WriteAllText(stagedCacheFile, entries.ToJsonString());
+            FlushToDisk(stagedCacheFile);
         }
         catch (Exception e)
         {
@@ -415,8 +459,22 @@ public static class ProjectDataFolderMigration
         var stagedDb = LcmCrdtConfig.ProjectFolderDbPath(staging, code);
         using var connection = Open(stagedDb, SqliteOpenMode.ReadWrite);
         if (!TableExists(connection, "LocalResource")) return 0;
+        var rows = ReadLocalResources(connection);
+        // one transaction: a commit per row costs an fsync each, seconds per thousand rows
+        using var transaction = connection.BeginTransaction();
+        using var update = connection.CreateCommand();
+        update.CommandText = "UPDATE LocalResource SET LocalPath = @path WHERE Id = @id";
+        var idParam = update.Parameters.Add("@id", SqliteType.Text);
+        var pathParam = update.Parameters.Add("@path", SqliteType.Text);
+        void SetLocalPath(string id, string path)
+        {
+            idParam.Value = id;
+            pathParam.Value = path;
+            update.ExecuteNonQuery();
+        }
+
         var leftInLegacy = 0;
-        foreach (var (id, localPath) in ReadLocalResources(connection))
+        foreach (var (id, localPath) in rows)
         {
             var legacyPath = Path.GetFullPath(localPath, legacyCache);
             if (!legacyPath.StartsWith(legacyMedia, StringComparison.OrdinalIgnoreCase))
@@ -424,7 +482,7 @@ public static class ProjectDataFolderMigration
                 // the app only stores media in the project's cache folder, but anything else in the legacy folder is lost on uninstall
                 if (legacyPath.StartsWith(AsDirectoryPrefix(legacyRoot), StringComparison.OrdinalIgnoreCase)) leftInLegacy++;
                 // relative rows would otherwise resolve against the new cache root
-                SetLocalPath(connection, id, legacyPath);
+                SetLocalPath(id, legacyPath);
                 continue;
             }
 
@@ -432,21 +490,13 @@ public static class ProjectDataFolderMigration
             // a file that was already missing before the migration can't be expected to be copied
             if (File.Exists(legacyPath) && !File.Exists(Path.Combine(stagedMedia, file)))
                 throw new InvalidDataException($"Media file '{file}' referenced by '{stagedDb}' was not copied");
-            SetLocalPath(connection, id, string.Join('/', code, LcmCrdtConfig.ProjectResourcesDirName, file.Replace(Path.DirectorySeparatorChar, '/')));
+            SetLocalPath(id, string.Join('/', code, LcmCrdtConfig.ProjectResourcesDirName, file.Replace(Path.DirectorySeparatorChar, '/')));
         }
 
+        transaction.Commit();
         if (leftInLegacy > 0)
             logger.LogWarning("{Count} media files referenced by {StagedDb} are outside the project's media folder and were not migrated", leftInLegacy, stagedDb);
         return leftInLegacy;
-    }
-
-    private static void SetLocalPath(SqliteConnection connection, string id, string path)
-    {
-        using var update = connection.CreateCommand();
-        update.CommandText = "UPDATE LocalResource SET LocalPath = @path WHERE Id = @id";
-        update.Parameters.AddWithValue("@id", id);
-        update.Parameters.AddWithValue("@path", path);
-        update.ExecuteNonQuery();
     }
 
     private static List<(string Id, string LocalPath)> ReadLocalResources(SqliteConnection connection)
@@ -500,6 +550,9 @@ public static class ProjectDataFolderMigration
         {
             var destFile = Path.Combine(dest, Path.GetRelativePath(source, file));
             File.Copy(file, destFile);
+            // File.Copy keeps ReadOnly, which would block the flush and deleting a failed staging folder
+            File.SetAttributes(destFile, File.GetAttributes(destFile) & ~FileAttributes.ReadOnly);
+            FlushToDisk(destFile);
             var expected = new FileInfo(file).Length;
             var actual = new FileInfo(destFile).Length;
             if (expected != actual)
@@ -509,7 +562,19 @@ public static class ProjectDataFolderMigration
 
     private static void WriteMarker(string root, Marker marker)
     {
-        File.WriteAllText(Path.Combine(root, MarkerFileName), JsonSerializer.Serialize(marker));
+        var path = Path.Combine(root, MarkerFileName);
+        File.WriteAllText(path, JsonSerializer.Serialize(marker));
+        FlushToDisk(path);
+    }
+
+    /// <summary>
+    /// NTFS journals the rename that publishes the new root but not file contents, so after a power cut copied
+    /// files could read back as zeros while the legacy databases are already retired. SQLite flushes the databases itself.
+    /// </summary>
+    private static void FlushToDisk(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Write);
+        stream.Flush(flushToDisk: true);
     }
 
     private static void DeleteStagingFolders(string parent, string targetName, ILogger logger)

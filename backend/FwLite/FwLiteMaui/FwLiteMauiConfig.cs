@@ -44,7 +44,7 @@ public class FwLiteMauiConfig
     /// <para>
     /// This is the intended location, not necessarily the one in use: if migrating existing data here fails, the
     /// app keeps using <see cref="BaseDataDir"/> (see <see cref="ProjectDataLocation"/>). Read the folder in use
-    /// from <c>LcmCrdtConfig.ProjectPath</c> or <c>HarmonyConfig</c>, never from this property.
+    /// from <c>LcmCrdtConfig.ProjectPath</c>.
     /// </para>
     /// </summary>
     //a method, not a property: configuration binding reads every settable property and writes the value back,
@@ -62,19 +62,29 @@ public class FwLiteMauiConfig
     /// <summary>
     /// C:\ProgramData\SIL\FieldWorks Lite\{profile folder}, next to FieldWorks' own C:\ProgramData\SIL\FieldWorks.
     /// MSIX only redirects AppData writes, so this folder survives uninstall. One folder per Windows user because
-    /// the project db holds per-user state (login, role). Other accounts can read it (ProgramData's default ACL).
+    /// the project db holds per-user state (login, role). Other accounts can read it, and can change it where
+    /// FieldWorks gave all users full control of C:\ProgramData\SIL; that is accepted.
     /// Keyed by the C:\Users\{profile folder} name, not the user name: renaming an account keeps its profile
     /// folder, and a local and a domain account with the same name get different ones.
+    /// Other package identities (the update test harness) get their own folder, so they never share a user's projects.
     /// </summary>
     public static string WindowsProjectDataDir()
     {
         var userFolder = Path.GetFileName(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         if (string.IsNullOrEmpty(userFolder)) userFolder = Environment.UserName;
+        var appFolder = "FieldWorks Lite";
+#if WINDOWS
+        var identity = Windows.ApplicationModel.Package.Current.Id.Name;
+        if (identity != ProductionPackageIdentity) appFolder += $" ({identity})";
+#endif
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             "SIL",
-            "FieldWorks Lite",
+            appFolder,
             userFolder);
     }
+
+    /// <summary>The Identity Name in Platforms/Windows/Package.appxmanifest.</summary>
+    public const string ProductionPackageIdentity = "FwLiteDesktop";
 
     public int MaxLogFileSize { get; set; } = 50 * 1024 * 1024;
     public int MaxLogFileCount { get; set; } = 2;

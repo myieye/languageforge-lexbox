@@ -113,15 +113,16 @@ public partial class CrdtProjectsService(
     }
 
     /// <summary>
-    /// Finds projects in both layouts: <c>projects/{code}/{code}.sqlite</c> and the legacy flat <c>{code}.sqlite</c>.
-    /// When a code exists in both, the project folder wins.
+    /// Finds flat <c>{code}.sqlite</c> projects and, with <see cref="LcmCrdtConfig.UseProjectFolders"/>,
+    /// <c>projects/{code}/{code}.sqlite</c> ones too. When a code exists in both, the project folder wins.
     /// </summary>
     private IEnumerable<(string code, string dbPath)> EnumerateProjectDbFiles()
     {
         var projectPath = config.Value.ProjectPath;
         var seenCodes = new HashSet<string>();
         var projectFoldersDir = Path.Combine(projectPath, LcmCrdtConfig.ProjectFoldersDirName);
-        if (Directory.Exists(projectFoldersDir))
+        // without the flag a projects folder isn't ours, e.g. in a folder FwLiteWeb was started from
+        if (config.Value.UseProjectFolders && Directory.Exists(projectFoldersDir))
         {
             foreach (var dir in Directory.EnumerateDirectories(projectFoldersDir))
             {
