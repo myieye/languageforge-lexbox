@@ -3,13 +3,13 @@
   import type {IActivityChangeType} from '$lib/dotnet-types';
   import ResponsivePopup from '$lib/components/responsive-popup/responsive-popup.svelte';
   import {Button} from '$lib/components/ui/button';
-  import {Checkbox} from '$lib/components/ui/checkbox';
   import {Input} from '$lib/components/ui/input';
   import {Icon} from '$lib/components/ui/icon';
   import {SvelteSet} from 'svelte/reactivity';
   import {watch} from 'runed';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
-  import {DONE_LABEL, OPEN_MULTI_TRIGGER, OPEN_TRIGGER} from '$lib/components/ui/select/select-list';
+  import OptionIndicator from '$lib/components/ui/select/option-indicator.svelte';
+  import {DONE_LABEL, LONG_LIST, OPEN_MULTI_TRIGGER, OPEN_TRIGGER, OPTION_ROW} from '$lib/components/ui/select/select-list';
   import {cn} from '$lib/utils';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -114,6 +114,33 @@
     apply(new Set());
   }
 
+  // The Reset button disappears once nothing is selected, so focus must move somewhere that stays
+  function resetFromList() {
+    reset();
+    (searchRef ?? triggerRef)?.focus();
+  }
+
+  let triggerRef = $state<HTMLElement | null>(null);
+  let searchRef = $state<HTMLElement | null>(null);
+  let listRef = $state<HTMLElement | null>(null);
+  const showSearch = $derived(changeTypes.length >= LONG_LIST);
+  const rowClass = 'flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm hover:bg-accent focus-visible:bg-accent outline-none';
+
+  // Up/Down step through rows like the other selects; Tab still works since every row is a button
+  function moveFocus(e: KeyboardEvent, step: 1 | -1) {
+    const rows = [...(listRef?.querySelectorAll<HTMLElement>('[data-row]') ?? [])];
+    const index = rows.indexOf(e.target as HTMLElement);
+    // From the search box (index -1) Down goes to the first row; Up from the first row goes back to it
+    const next = index === -1 ? rows[0] : (rows[index + step] ?? (step === -1 ? searchRef : undefined));
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+  }
+  function onListKeydown(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown') moveFocus(e, 1);
+    else if (e.key === 'ArrowUp') moveFocus(e, -1);
+  }
+
   // Trigger summary: nothing selected → plain label; exactly one leaf (or exactly one whole group) → its
   // name; anything else → a count. Never truncated name lists.
   const triggerLabel = $derived.by(() => {
@@ -133,35 +160,33 @@
 {#snippet sectionRows(section: Section)}
   {@const types = visibleTypes(section)}
   {@const count = selectedCount(types)}
+  {@const state = count === 0 ? false : count === types.length ? true : 'some'}
   {#if types.length}
-    <div class="flex items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-accent">
-      <Checkbox
-        checked={count === types.length}
-        indeterminate={count > 0 && count < types.length}
-        onCheckedChange={() => toggleSection(types)}
-        aria-label={section.label} />
-      <button type="button" class="flex grow items-center gap-1 text-start text-sm font-medium"
-        onclick={() => toggleSection(types)}>
-        <span class="grow">{section.label}</span>
-        {#if count > 0 && count < types.length}
-          <span class="text-xs text-muted-foreground">{count}/{types.length}</span>
-        {/if}
-      </button>
-      <button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
-        aria-label={section.label}
+    <div class="flex items-center">
+      <button type="button" class="flex w-9 shrink-0 self-stretch items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+        aria-label={$t`Show ${section.label} types`}
         aria-expanded={isExpanded(section)}
         onclick={() => expanded.has(section.id) ? expanded.delete(section.id) : expanded.add(section.id)}>
-        <Icon icon={isExpanded(section) ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'} class="size-4" />
+        <Icon icon={isExpanded(section) ? 'i-mdi-chevron-down' : 'i-mdi-chevron-right'} class="size-4" />
+      </button>
+      <button type="button" role="checkbox" aria-checked={state === 'some' ? 'mixed' : state}
+        class={cn(OPTION_ROW, rowClass, 'grow font-medium')} data-row onkeydown={onListKeydown}
+        onclick={() => toggleSection(types)}>
+        <span class="grow">{section.label}</span>
+        {#if state === 'some'}
+          <span class="text-xs font-normal text-muted-foreground">{count}/{types.length}</span>
+        {/if}
+        <OptionIndicator {state} />
       </button>
     </div>
     {#if isExpanded(section)}
       {#each types as ct (ct.key)}
-        <div class="flex items-center gap-2 rounded-sm py-1.5 pe-2 ps-7 hover:bg-accent">
-          <Checkbox checked={selectedSet.has(ct.key)} onCheckedChange={() => toggleType(ct.key)} aria-label={typeLabel(ct)} />
-          <button type="button" class="grow text-start text-sm" onclick={() => toggleType(ct.key)}>
-            {typeLabel(ct)}
-          </button>
-        </div>
+        <button type="button" role="checkbox" aria-checked={selectedSet.has(ct.key)}
+          class={cn(OPTION_ROW, rowClass, 'w-full ps-14')} data-row onkeydown={onListKeydown}
+          onclick={() => toggleType(ct.key)}>
+          <span class="grow">{typeLabel(ct)}</span>
+          <OptionIndicator state={selectedSet.has(ct.key)} />
+        </button>
       {/each}
     {/if}
   {/if}
@@ -172,7 +197,7 @@
   <ResponsivePopup bind:open title={IsMobile.value ? $t`Activity type` : undefined}
     contentProps={IsMobile.value ? undefined : {class: 'w-80 p-0', align: 'start'}}>
     {#snippet trigger({props})}
-      <Button {...props} variant="outline"
+      <Button {...props} bind:ref={triggerRef} variant="outline"
         class={cn('group min-w-0 grow justify-between font-normal', OPEN_TRIGGER, OPEN_MULTI_TRIGGER,
           active && 'rounded-e-none border-e-0 border-primary/50 font-medium')}>
         <span class="truncate">{triggerLabel}</span>
@@ -182,11 +207,14 @@
         <Icon icon="i-mdi-chevron-down" class="size-4 shrink-0 opacity-50 group-aria-expanded:hidden" />
       </Button>
     {/snippet}
-    <div class="flex max-h-96 flex-col">
-      <div class="p-2 pb-1">
-        <Input type="search" placeholder={$t`Search activity types`} bind:value={search} />
-      </div>
-      <div class="min-h-0 grow overflow-y-auto p-1" role="group" aria-label={$t`Activity type`}>
+    <div class="flex flex-col {IsMobile.value ? 'max-h-[70vh]' : 'max-h-96'}">
+      {#if showSearch}
+        <div class="p-2 pb-1">
+          <Input bind:ref={searchRef} type="search" placeholder={$t`Search activity types`} bind:value={search}
+            onkeydown={(e) => { if (e.key === 'ArrowDown') moveFocus(e, 1); }} />
+        </div>
+      {/if}
+      <div bind:this={listRef} class="min-h-0 grow overflow-y-auto p-1" role="group" aria-label={$t`Activity type`}>
         {#each sections as section (section.id)}
           {@render sectionRows(section)}
         {/each}
@@ -194,9 +222,16 @@
           <div class="p-3 text-center text-sm text-muted-foreground">{$t`No matching activity types`}</div>
         {/if}
       </div>
-      {#if active}
+      {#if IsMobile.value}
+        <div class="flex gap-2 border-t pt-3">
+          {#if active}
+            <Button variant="ghost" onclick={resetFromList}>{$t`Reset`}</Button>
+          {/if}
+          <Button class="grow" onclick={() => open = false}>{$t`Done`}</Button>
+        </div>
+      {:else if active}
         <div class="border-t p-1">
-          <Button variant="ghost" size="sm" class="w-full" onclick={reset}>{$t`Reset`}</Button>
+          <Button variant="ghost" size="sm" class="w-full" onclick={resetFromList}>{$t`Reset`}</Button>
         </div>
       {/if}
     </div>
@@ -204,7 +239,7 @@
   {#if active}
     <!-- Clear the whole filter without opening the popover (PatternFly active-filter convention). -->
     <Button variant="outline" size="icon" class="shrink-0 rounded-s-none border-primary/50"
-      aria-label={$t`Clear activity type filter`} onclick={reset}>
+      aria-label={$t`Clear activity type filter`} onclick={() => { reset(); triggerRef?.focus(); }}>
       <Icon icon="i-mdi-close" class="size-4" />
     </Button>
   {/if}

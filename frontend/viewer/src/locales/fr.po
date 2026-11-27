@@ -4099,6 +4099,7 @@ msgid "Requires"
 msgstr ""
 
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/lib/activity/ChangeTypeFilter.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Reset"
 msgstr "Réinitialiser"
@@ -4474,6 +4475,11 @@ msgstr "Afficher"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Show {0} more..."
 msgstr "Afficher {0} plus..."
+
+#. Screen-reader label for the expand button on a group in the Activity type filter. {0} is the group name, e.g. "Words" or "Comments".
+#: src/lib/activity/ChangeTypeFilter.svelte
+msgid "Show {0} types"
+msgstr ""
 
 #. Link-style button after the hint "This view shows only whole words and phrases." Removes the morph type filter.
 #: src/project/browse/SearchFilter.svelte
