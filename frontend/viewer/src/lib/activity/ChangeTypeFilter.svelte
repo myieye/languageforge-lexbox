@@ -163,7 +163,7 @@
   {@const state = count === 0 ? false : count === types.length ? true : 'some'}
   {#if types.length}
     <div class="flex items-center">
-      <button type="button" class="flex w-9 shrink-0 self-stretch items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+      <button type="button" class="flex w-11 md:w-9 shrink-0 self-stretch items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
         aria-label={$t`Show ${section.label} types`}
         aria-expanded={isExpanded(section)}
         onclick={() => expanded.has(section.id) ? expanded.delete(section.id) : expanded.add(section.id)}>
@@ -182,7 +182,7 @@
     {#if isExpanded(section)}
       {#each types as ct (ct.key)}
         <button type="button" role="checkbox" aria-checked={selectedSet.has(ct.key)}
-          class={cn(OPTION_ROW, rowClass, 'w-full ps-14')} data-row onkeydown={onListKeydown}
+          class={cn(OPTION_ROW, rowClass, 'w-full ps-16 md:ps-14')} data-row onkeydown={onListKeydown}
           onclick={() => toggleType(ct.key)}>
           <span class="grow">{typeLabel(ct)}</span>
           <OptionIndicator state={selectedSet.has(ct.key)} />
