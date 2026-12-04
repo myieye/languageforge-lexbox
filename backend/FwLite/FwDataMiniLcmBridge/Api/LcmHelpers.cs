@@ -279,8 +279,9 @@ internal static class LcmHelpers
 
     /// <summary>
     /// Mirrors FLEx's morph type picker: switching between a stem and an affix type replaces the
-    /// lexeme form's class and converts the entry's MSAs, keeping the form text and parts of speech.
-    /// Unlike FLEx, it doesn't remove complex form data when switching to a root type.
+    /// lexeme form's class and converts the entry's MSAs, keeping the form text and each sense's part of speech.
+    /// Unlike FLEx, it doesn't remove complex form data when switching to a root type, and it can't ask before
+    /// dropping grammatical info FW Lite doesn't show (inflection classes, stem names, infix positions).
     /// </summary>
     internal static void SetMorphType(ILexEntry lexEntry, MorphTypeKind morphType, LcmCache cache)
     {
@@ -295,10 +296,17 @@ internal static class LcmHelpers
         if (toAffix == form is IMoStemAllomorph)
         {
             var obsoleteMsas = lexEntry.MorphoSyntaxAnalysesOC.Where(msa => msa is IMoStemMsa == toAffix).ToList();
+            var partsOfSpeech = lexEntry.AllSenses.ToDictionary(s => s, s => s.MorphoSyntaxAnalysisRA?.GetPartOfSpeech());
             var newForm = cache.CreateLexemeForm(morphType);
             lexEntry.ReplaceMoForm(form, newForm);
             newForm.MorphTypeRA = FindMorphType(cache, morphType);
             lexEntry.ReplaceObsoleteMsas(obsoleteMsas);
+            // A derivational affix shows its "attaches to" part of speech, but LCM keeps "changes to"
+            foreach (var (sense, partOfSpeech) in partsOfSpeech)
+            {
+                if (sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeech() != partOfSpeech)
+                    sense.MorphoSyntaxAnalysisRA?.SetMsaPartOfSpeech(partOfSpeech);
+            }
         }
         else
         {
