@@ -851,6 +851,50 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task DerivationalAffixChangedToStemInCrdt_KeepsPartOfSpeech()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var attachesTo = await fwdataApi.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "attaches-to" } } });
+        var changesTo = await fwdataApi.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "changes-to" } } });
+        var entry = await fwdataApi.CreateEntry(new()
+        {
+            LexemeForm = { { "en", "ness" } },
+            MorphType = MorphTypeKind.Suffix,
+            Senses = [new Sense { Gloss = { { "en", "probe" } } }],
+        });
+        var cache = fwdataApi.Cache;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Set MSA", "Set MSA", cache.ServiceLocator.ActionHandler, () =>
+        {
+            var lexEntry = cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(entry.Id);
+            var partsOfSpeech = cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>();
+            var msa = cache.ServiceLocator.GetInstance<IMoDerivAffMsaFactory>().Create();
+            lexEntry.MorphoSyntaxAnalysesOC.Add(msa);
+            msa.FromPartOfSpeechRA = partsOfSpeech.GetObject(attachesTo.Id);
+            msa.ToPartOfSpeechRA = partsOfSpeech.GetObject(changesTo.Id);
+            lexEntry.SensesOS[0].MorphoSyntaxAnalysisRA = msa;
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var crdtEntry = (await crdtApi.GetEntry(entry.Id))!;
+        var edited = crdtEntry.Copy();
+        edited.MorphType = MorphTypeKind.Stem;
+        await crdtApi.UpdateEntry(crdtEntry, edited);
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        using var _ = new AssertionScope();
+        (await fwdataApi.GetEntry(entry.Id))!.MorphType.Should().Be(MorphTypeKind.Stem);
+        // FwData shows a derivational affix's "attaches to" part of speech; LCM keeps "changes to" when making it a stem
+        (await fwdataApi.GetEntry(entry.Id))!.Senses.Single().PartOfSpeechId.Should().Be(attachesTo.Id);
+        (await crdtApi.GetEntry(entry.Id))!.Senses.Single().PartOfSpeechId.Should().Be(attachesTo.Id);
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task StemChangedToSuffixInFlex_SyncsMorphTypeAndKeepsPartOfSpeech()
     {
         var crdtApi = _fixture.CrdtApi;
