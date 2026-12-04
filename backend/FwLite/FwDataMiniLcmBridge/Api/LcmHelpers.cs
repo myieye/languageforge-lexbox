@@ -273,9 +273,44 @@ internal static class LcmHelpers
     {
         lexEntry.LexemeFormOA = cache.CreateLexemeForm(morphType);
         //must be done after the IMoForm is set on the LexemeForm property
-        var lcmMorphType = ToLcmMorphTypeId(morphType) ?? ToLcmMorphTypeId(MorphTypeKind.Stem);
-        lexEntry.LexemeFormOA.MorphTypeRA = cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(lcmMorphType!.Value);
+        lexEntry.LexemeFormOA.MorphTypeRA = FindMorphType(cache, morphType);
         return lexEntry.LexemeFormOA;
+    }
+
+    /// <summary>
+    /// Mirrors FLEx's morph type picker: switching between a stem and an affix type replaces the
+    /// lexeme form's class and converts the entry's MSAs, keeping the form text and parts of speech.
+    /// Unlike FLEx, it doesn't remove complex form data when switching to a root type.
+    /// </summary>
+    internal static void SetMorphType(ILexEntry lexEntry, MorphTypeKind morphType, LcmCache cache)
+    {
+        var form = lexEntry.LexemeFormOA;
+        if (form is null)
+        {
+            SetLexemeForm(lexEntry, morphType, cache);
+            return;
+        }
+
+        var toAffix = IsAffixMorphType(morphType);
+        if (toAffix == form is IMoStemAllomorph)
+        {
+            var obsoleteMsas = lexEntry.MorphoSyntaxAnalysesOC.Where(msa => msa is IMoStemMsa == toAffix).ToList();
+            var newForm = cache.CreateLexemeForm(morphType);
+            lexEntry.ReplaceMoForm(form, newForm);
+            newForm.MorphTypeRA = FindMorphType(cache, morphType);
+            lexEntry.ReplaceObsoleteMsas(obsoleteMsas);
+        }
+        else
+        {
+            form.MorphTypeRA = FindMorphType(cache, morphType);
+        }
+    }
+
+    // Unknown maps to no morph type, which is how FLEx stores entries made without one (e.g. Rapid Data Entry)
+    private static IMoMorphType? FindMorphType(LcmCache cache, MorphTypeKind morphType)
+    {
+        var lcmMorphType = ToLcmMorphTypeId(morphType);
+        return lcmMorphType is null ? null : cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(lcmMorphType.Value);
     }
 
     internal static string GetSemanticDomainCode(ICmSemanticDomain semanticDomain)

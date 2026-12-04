@@ -44,7 +44,7 @@ public record UpdateEntryProxy : Entry
     public override MorphTypeKind MorphType
     {
         get => throw new NotImplementedException();
-        set => Console.WriteLine("setting MorphType not implemented"); // Not throwing, for now
+        set => LcmHelpers.SetMorphType(_lcmEntry, value, _lexboxLcmApi.Cache);
     }
 
     public override List<Sense> Senses

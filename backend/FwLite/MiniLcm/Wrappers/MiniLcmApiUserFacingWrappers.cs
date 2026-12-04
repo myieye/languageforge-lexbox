@@ -11,7 +11,8 @@ namespace MiniLcm.Wrappers;
 public class MiniLcmApiUserFacingWrappers(
     MiniLcmApiQueryNormalizationWrapperFactory readNormalization,
     MiniLcmApiWriteNormalizationWrapperFactory writeNormalization,
-    MiniLcmApiValidationWrapperFactory validation)
+    MiniLcmApiValidationWrapperFactory validation,
+    MiniLcmApiComplexFormDefaultsWrapperFactory complexFormDefaults)
 {
     public IMiniLcmApi Apply(IMiniLcmApi api, IProjectIdentifier project, params IMiniLcmWrapperFactory[] innerWrappers)
     {
@@ -22,6 +23,6 @@ public class MiniLcmApiUserFacingWrappers(
         // but the uniformity is simpler and the normaliser creates new instances when it normalises.
         // We want that behaviour to always be in place for simplicity.
         // FwData is desktop-only, so the redundant pass is inconsequential cost-wise.
-        return api.WrapWith([readNormalization, validation, writeNormalization, .. innerWrappers], project);
+        return api.WrapWith([readNormalization, validation, writeNormalization, complexFormDefaults, .. innerWrappers], project);
     }
 }
