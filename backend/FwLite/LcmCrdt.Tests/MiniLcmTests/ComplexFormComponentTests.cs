@@ -1,3 +1,5 @@
+using FluentAssertions.Execution;
+
 namespace LcmCrdt.Tests.MiniLcmTests;
 
 public class ComplexFormComponentTests : ComplexFormComponentTestsBase
@@ -54,5 +56,23 @@ public class ComplexFormComponentTests : ComplexFormComponentTestsBase
 
         created.MaybeId.Should().NotBeNull();
         created.Id.Should().NotBe(providedId);
+    }
+
+    [Fact]
+    public async Task SubmittedComponentThatIsDropped_LeavesTheEntryUnchanged()
+    {
+        var root = await Api.CreateEntry(new() { LexemeForm = { { "en", "root" } }, MorphType = MorphTypeKind.Root });
+        var parent = await Api.CreateEntry(new() { LexemeForm = { { "en", "parent" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(parent, root));
+        var defaults = new MiniLcm.Wrappers.MiniLcmApiComplexFormDefaultsWrapper(BaseApi);
+
+        // a cycle, which CRDT drops instead of throwing
+        await defaults.SubmitCreateComplexFormComponent(ComplexFormComponent.FromEntries(root, parent));
+
+        var entry = await Api.GetEntry(root.Id);
+        using var _ = new AssertionScope();
+        entry!.Components.Should().BeEmpty();
+        entry.ComplexFormTypes.Should().BeEmpty();
+        entry.MorphType.Should().Be(MorphTypeKind.Root);
     }
 }
