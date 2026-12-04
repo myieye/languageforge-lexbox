@@ -444,6 +444,11 @@ msgstr "Thêm thành phần"
 msgid "Add entry"
 msgstr ""
 
+#. Heading for one step in a plugin's batch of changes awaiting approval; {0} is the headword of the entry being added
+#: src/lib/plugins/plugin-api-adapter.ts
+msgid "Add entry “{0}”"
+msgstr ""
+
 #. Button to add example sentence
 #. Adds sentence/phrase showing how a word is used in context
 #. Each example can have translation and source reference
@@ -522,6 +527,11 @@ msgstr "Thêm Từ"
 msgid "Add your first entry to start building your dictionary."
 msgstr "Hãy thêm mục từ đầu tiên để bắt đầu xây dựng từ điển của bạn."
 
+#. In a plugin's change preview, after a field path like "Sense 2 Example 1": this item is new
+#: src/lib/plugins/plugin-api-adapter.ts
+msgid "added"
+msgstr ""
+
 #. Badge or screen-reader marker in the activity change preview: this change created the item, or added the highlighted text or value
 #: src/lib/activity/ActivityChangeHeader.svelte
 #: src/lib/activity/ActivityView.svelte
@@ -571,8 +581,12 @@ msgid "Address, e.g. 192.168.137.1"
 msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Advanced: settings file"
-msgstr "Nâng cao: tệp cài đặt"
+msgid "Adds more detail to the log file, including sign-in details. Turn it off when support has what they need."
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Advanced"
+msgstr ""
 
 #. Group header in morph type lists. Affixes are bound morphemes added to a stem (prefix, suffix, infix...).
 #: src/project/data/morph-type-groups.ts
@@ -713,6 +727,10 @@ msgstr ""
 msgid "Are you sure you want to delete {0}?"
 msgstr "Bạn có chắc chắn muốn xóa {0}?"
 
+#: src/project/browse/ReadonlyChip.svelte
+msgid "Ask a project manager if you need edit access."
+msgstr ""
+
 #: src/lib/plugins/studio/StudioSidePanel.svelte
 msgid "Ask AI"
 msgstr ""
@@ -761,6 +779,8 @@ msgstr "Âm thanh đã được lưu và tải lên Lexbox"
 msgid "Audio saved locally"
 msgstr "Âm thanh đã được lưu cục bộ"
 
+#: src/home/CreateProjectDialog.svelte
+#: src/home/CreateProjectDialog.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Author"
 msgstr "Tác giả"
@@ -923,6 +943,11 @@ msgstr ""
 msgid "Change entry"
 msgstr ""
 
+#. Heading for one step in a plugin's batch of changes awaiting approval; {0} is the headword of the entry being changed
+#: src/lib/plugins/plugin-api-adapter.ts
+msgid "Change entry “{0}”"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "Change it before adding"
 msgstr ""
@@ -1001,11 +1026,14 @@ msgid "Classic FieldWorks Projects"
 msgstr "Dự án FieldWorks Classic"
 
 #. Button to clear selection
-#: src/lib/components/field-editors/multi-select.svelte
-#: src/lib/components/field-editors/select.svelte
 #: src/lib/components/field-editors/select.svelte
 msgid "clear"
 msgstr "xóa"
+
+#: src/lib/components/field-editors/multi-select.svelte
+#: src/lib/components/field-editors/select.svelte
+msgid "Clear filter"
+msgstr ""
 
 #. Activity-log line. {0} = field label (e.g. "Gloss", "Definition"). Means the field's value was erased.
 #: src/lib/activity/ChangeSummary.svelte
@@ -1019,7 +1047,6 @@ msgid "Clitics"
 msgstr ""
 
 #. Button to close popup
-#: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/ui/button/x-button.svelte
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateSummaryPill.svelte
@@ -1180,6 +1207,10 @@ msgstr "Cuộc trò chuyện"
 msgid "Copied to clipboard"
 msgstr "Đã sao chép vào khay nhớ tạm"
 
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Copy path"
+msgstr ""
+
 #. Button
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy version"
@@ -1219,8 +1250,20 @@ msgstr ""
 msgid "Couldn't load this plugin"
 msgstr ""
 
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Couldn't open the folder. Copy its path from this dialog instead."
+msgstr ""
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Couldn't reach the other device. Check that you're on its Wi-Fi network, then try again."
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Couldn't rebuild search index"
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Couldn't rebuild snapshots"
 msgstr ""
 
 #: src/project/sync/wifi-sync-messages.ts
@@ -1286,6 +1329,10 @@ msgstr ""
 msgid "Created {0} {1}"
 msgstr ""
 
+#: src/lib/components/field-editors/multi-select.svelte
+msgid "Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list"
+msgstr ""
+
 #. Read aloud by screen readers on the project switcher row of the project that is open now
 #: src/project/ProjectDropdown.svelte
 msgid "Current"
@@ -1346,11 +1393,6 @@ msgstr "Bảng điều khiển"
 #: src/project/dashboard/DashboardView.svelte
 msgid "Dashboard failed to load"
 msgstr "Không thể tải trang tổng quan"
-
-#. Field label
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Data Directory"
-msgstr "Thư mục dữ liệu"
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Decline"
@@ -1450,11 +1492,20 @@ msgstr ""
 msgid "Description"
 msgstr ""
 
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Detailed logging"
+msgstr ""
+
 #. Tab in the activity change preview: technical details of the change
 #: src/lib/activity/ActivityItem.svelte
 #: src/lib/plugins/studio/StudioSidePanel.svelte
 msgid "Details"
 msgstr "Chi tiết"
+
+#. Shown under "No words found" when the "Match diacritics exactly" search setting is on. Diacritics are accent and tone marks on letters, e.g. á, à, ã.
+#: src/project/browse/EntriesList.svelte
+msgid "Diacritics must match exactly."
+msgstr ""
 
 #. Page header/section title
 #: src/home/HomeView.svelte
@@ -1512,6 +1563,9 @@ msgstr ""
 
 #. Tab label
 #. Also in the Tasks list: status label on a field whose task is complete.
+#: src/lib/components/field-editors/multi-select.svelte
+#: src/lib/components/field-editors/multi-select.svelte
+#: src/lib/components/ui/select/select-trigger.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TaskView.svelte
 msgid "Done"
@@ -1729,8 +1783,20 @@ msgid "Entries missing..."
 msgstr "Các mục còn thiếu..."
 
 #: src/project/dashboard/DashboardView.svelte
+msgid "Entries with a part of speech"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
 msgid "Entries with examples"
 msgstr "Các mục có ví dụ"
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with grammatical info."
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with semantic domains"
+msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Entries with senses"
@@ -1853,6 +1919,10 @@ msgstr "Câu ví dụ"
 msgid "Example sentences"
 msgstr "Các câu ví dụ"
 
+#: src/project/dashboard/DashboardView.svelte
+msgid "Example translations"
+msgstr ""
+
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Example, not in this project"
 msgstr ""
@@ -1892,8 +1962,8 @@ msgid "Export files to this device"
 msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Failed to change verbose logging"
-msgstr "Không thể thay đổi chế độ ghi nhật ký chi tiết"
+msgid "Failed to change detailed logging"
+msgstr ""
 
 #. Error message when copy fails
 #: src/lib/components/ui/button/copy-button.svelte
@@ -1933,33 +2003,14 @@ msgstr "Không tải được các tệp phương tiện"
 msgid "Failed to load metadata"
 msgstr "Không tải được siêu dữ liệu"
 
-#. Error message
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Failed to open data directory, use the path in the text field instead"
-msgstr "Mở thư mục dữ liệu thất bại, hãy sử dụng đường dẫn trong trường văn bản thay thế"
-
 #. Error message with URL
 #: src/lib/services/url-opener.ts
 msgid "Failed to open URL: {0}"
 msgstr "Mở URL thất bại: {0}"
 
-#. Error toast when snapshot regeneration fails in the Troubleshoot dialog
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Failed to regenerate Harmony snapshots"
-msgstr "Không thể tạo lại các bản chụp nhanh của Harmony"
-
-#. Error toast when search index regeneration fails in the Troubleshoot dialog
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Failed to regenerate search index"
-msgstr "Không thể tạo lại chỉ mục tìm kiếm"
-
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Failed to save file"
 msgstr "Không thể lưu tệp"
-
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Failed to save settings"
-msgstr "Không thể lưu cài đặt"
 
 #. Error notification
 #: src/lib/services/sync-status-service.ts
@@ -2015,7 +2066,6 @@ msgid "FieldWorks Lite users will automatically receive changes that were made i
 msgstr "Người dùng FieldWorks Lite sẽ tự động nhận các thay đổi được thực hiện trong FieldWorks Classic. Người dùng FieldWorks Classic sẽ thấy các thay đổi từ FieldWorks Lite sau khi họ thực hiện Gửi/Nhận."
 
 #. Field label in Troubleshoot and Update dialogs. "FieldWorks Lite" is a product name — do not translate.
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/updates/UpdateDialog.svelte
 msgid "FieldWorks Lite version"
 msgstr "Phiên bản FieldWorks Lite"
@@ -2171,6 +2221,10 @@ msgstr "Hoàn tất"
 msgid "Folder path"
 msgstr ""
 
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Folders"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "Follow-up prompt downloaded. Attach it in the same AI chat, then paste its reply below."
 msgstr ""
@@ -2308,11 +2362,6 @@ msgstr "xanh"
 msgid "Handle content with cultural care"
 msgstr ""
 
-#. Success toast after rebuilding Harmony snapshot/projected tables from commit history
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Harmony snapshots regenerated successfully"
-msgstr "Các bản chụp nhanh Harmony đã được tạo lại thành công"
-
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Hasn't asked to join"
 msgstr ""
@@ -2400,6 +2449,11 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "If you add it"
+msgstr ""
+
+#. Button that turns off the "Match diacritics exactly" search setting, so searching "a" also finds á, à, ã.
+#: src/project/browse/EntriesList.svelte
+msgid "Ignore diacritics"
 msgstr ""
 
 #. Dev-mode only icon button tooltip on a Classic FieldWorks project list item. Imports the fwdata project into FwLite.
@@ -2504,10 +2558,9 @@ msgstr "Tìm hiểu thêm"
 msgid "Leave"
 msgstr ""
 
-#. Placeholder for the release channel text box. Production has no feature flags.
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Leave empty for production"
-msgstr "Để trống cho phiên bản sản xuất"
+msgid "Leave this empty unless support gives you a value."
+msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Leave without saving?"
@@ -2648,6 +2701,10 @@ msgstr "Đăng nhập để xem dự án"
 msgid "Logout"
 msgstr "Đăng xuất"
 
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Logs and settings"
+msgstr ""
+
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Louw-Nida codes"
 msgstr ""
@@ -2699,6 +2756,11 @@ msgstr "Quản lý"
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Manual update is required. Please follow the instructions provided."
 msgstr "Cần thực hiện cập nhật thủ công. Vui lòng làm theo các hướng dẫn được cung cấp."
+
+#. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
+#: src/project/browse/SearchFilter.svelte
+msgid "Match diacritics exactly"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "sense"
@@ -3136,8 +3198,7 @@ msgstr "Không tìm thấy từ nào"
 
 #. Selection option for optional fields
 #. Dropdown option: No value is selected (e.g. no part of speech or semantic domains)
-#: src/lib/components/field-editors/multi-select.svelte
-#: src/lib/components/field-editors/select.svelte
+#: src/lib/components/field-editors/badge-list.svelte
 #: src/lib/components/field-editors/select.svelte
 #: src/lib/components/field-editors/select.svelte
 msgid "None"
@@ -3240,15 +3301,13 @@ msgstr ""
 msgid "Oldest first"
 msgstr "Xếp theo thứ tự từ cũ nhất"
 
-#. Warning in regenerate-snapshots confirm dialog: operation is slow and must not be interrupted
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "On large projects this may take a long time. Do not close the app or interrupt the process."
-msgstr "Đối với các dự án quy mô lớn, quá trình này có thể mất nhiều thời gian. Xin đừng tắt ứng dụng hoặc làm gián đoạn quá trình này."
+msgid "On large projects this may take a long time. Do not close the app until it finishes."
+msgstr ""
 
-#. Warning in regenerate-search-index confirm dialog: operation may be slow
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "On large projects this may take a while. Do not close the app or interrupt the process."
-msgstr "Với các dự án quy mô lớn, quá trình này có thể mất một lúc. Xin đừng đóng ứng dụng hoặc làm gián đoạn quá trình này."
+msgid "On large projects this may take a while. Do not close the app until it finishes."
+msgstr ""
 
 #. Explanation of sync behavior
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3263,6 +3322,10 @@ msgstr ""
 msgid "Only allow it if the plugin needs to go online, for example to look up words or download pictures."
 msgstr ""
 
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Only change these when support asks you to."
+msgstr ""
+
 #. Small note under the list item "Add and change entries" (heading "A plugin can"). "it" is the plugin.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Only if editing was turned on for it, and only with your approval"
@@ -3274,13 +3337,9 @@ msgstr ""
 
 #. Button to open downloaded project
 #: src/home/Server.svelte
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open"
 msgstr "Mở"
-
-#. Button
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Open Data Directory"
-msgstr "Mở Thư mục Dữ liệu"
 
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
@@ -3301,6 +3360,10 @@ msgstr "Mở trong trình duyệt"
 msgid "Open in FieldWorks"
 msgstr "Mở trong FieldWorks"
 
+#: src/lib/updates/UpdateDialog.svelte
+msgid "Open in Google Play"
+msgstr ""
+
 #. Menu option
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
@@ -3308,10 +3371,9 @@ msgstr "Mở trong FieldWorks"
 msgid "Open in new Window"
 msgstr "Mở trong cửa sổ mới"
 
-#. Button
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Open Log file"
-msgstr "Mở tệp nhật ký"
+msgid "Open log file"
+msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "Opened {0} from the folder. You can remove the drive."
@@ -3402,10 +3464,6 @@ msgstr ""
 msgid "Paste or upload"
 msgstr ""
 
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Paste settings from support here. Saving replaces the file and applies it immediately; leave it empty to remove the file. Log file size and count only change after a restart."
-msgstr "Dán các thiết lập từ phần hỗ trợ vào đây. Khi lưu, tệp sẽ được ghi đè và các thiết lập sẽ được áp dụng ngay lập tức; để trống ô này để xóa tệp. Kích thước và số lượng tệp nhật ký chỉ thay đổi sau khi khởi động lại."
-
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Paste the AI's reply"
@@ -3413,6 +3471,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/PasteBox.svelte
 msgid "Paste the AI's reply or the plugin's HTML here"
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Paste the settings support sent you. Saving replaces the whole file and applies it right away. Save it empty to go back to the defaults. Changes to log file size or count need a restart."
 msgstr ""
 
 #. Sync status
@@ -3486,7 +3548,6 @@ msgid "Pinned"
 msgstr "Đã ghim"
 
 #. Field label for operating system/platform
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/updates/UpdateDialog.svelte
 msgid "Platform"
 msgstr "Nền tảng"
@@ -3628,10 +3689,19 @@ msgstr "Dự án {0} không tìm thấy trên {1}"
 msgid "Project {0} on {1} is not yet set up for FieldWorks Lite"
 msgstr "Dự án {0} trên {1} chưa được thiết lập cho FieldWorks Lite"
 
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Projects"
+msgstr ""
+
 #. Second line under the "Your name" field. "Lexbox" is a product name — do not translate.
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "Projects that sync with Lexbox use your Lexbox account name instead."
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Projects, logs and settings"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
@@ -3686,6 +3756,8 @@ msgstr ""
 #: src/lib/plugins/PluginsView.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/ProjectDropdown.svelte
+#: src/project/browse/ReadonlyChip.svelte
+#: src/project/browse/ReadonlyChip.svelte
 msgid "Read-only"
 msgstr "Chỉ đọc"
 
@@ -3695,6 +3767,35 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "Reads the dictionary, never changes it"
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Rebuild"
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Rebuild search index"
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Rebuild search index?"
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Rebuild snapshots"
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Rebuild snapshots?"
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Rebuilding search index. This may take a while. Do not close the app."
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Rebuilding snapshots. This may take a long time. Do not close the app."
 msgstr ""
 
 #. Heading above the tiles of recently opened tasks in the Tasks list.
@@ -3765,7 +3866,6 @@ msgid "Reference"
 msgstr "Tham chiếu"
 
 #. Help text in dropdown
-#: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 msgid "Refine your filter to see more..."
 msgstr "Tinh chỉnh bộ lọc để xem thêm..."
@@ -3779,42 +3879,6 @@ msgstr "Làm mới"
 #: src/home/Server.svelte
 msgid "Refresh Projects"
 msgstr "Làm mới Dự án"
-
-#. Confirm button in the regenerate-snapshots warning dialog (Troubleshoot)
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Regenerate"
-msgstr "Tạo lại"
-
-#. Troubleshoot dialog button: rebuilds Harmony snapshot/projected tables from commit history
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Regenerate Harmony snapshots"
-msgstr "Tạo lại các bản chụp nhanh Harmony"
-
-#. Alert dialog title before starting Harmony snapshot regeneration
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Regenerate Harmony snapshots?"
-msgstr "Tạo lại các bản chụp nhanh Harmony?"
-
-#. Troubleshoot dialog button: rebuilds the FTS entry search index from dictionary data
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Regenerate search index"
-msgstr "Tạo lại chỉ mục tìm kiếm"
-
-#. Alert dialog title before starting search index regeneration
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Regenerate search index?"
-msgstr "Tạo lại chỉ mục tìm kiếm?"
-
-#. Blocking progress message while Harmony snapshots are being rebuilt
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Regenerating Harmony snapshots. This may take a long time — do not close the app."
-msgstr "Đang tạo lại các bản chụp nhanh Harmony. Quá trình này có thể mất nhiều thời gian — xin đừng đóng ứng dụng."
-
-#. Blocking progress message while the entry search index is being rebuilt
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Regenerating search index. This may take a while — do not close the app."
-msgstr "Đang tạo lại chỉ mục tìm kiếm. Quá trình này có thể mất một lúc — xin đừng đóng ứng dụng."
 
 #. Field label in Troubleshoot. Takes the names of release channels or feature flags, separated by commas or spaces. Empty means the production channel (no preview flags).
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -3855,6 +3919,11 @@ msgstr "Xóa âm thanh"
 
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Remove from project"
+msgstr ""
+
+#. In a plugin's change preview, after a field path like "Sense 2": this item will be deleted
+#: src/lib/plugins/plugin-api-adapter.ts
+msgid "removed"
 msgstr ""
 
 #. Badge or screen-reader marker in the activity change preview: this change removed the item (e.g. a component link between two entries), or the struck-through text or value
@@ -3911,6 +3980,10 @@ msgstr ""
 #. Activity-log line for a sense-picture change. A leading chip shows the sense (subject). Paired with "Added picture", "Removed picture", "Updated picture".
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Reordered pictures"
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Repair current project"
 msgstr ""
 
 #. Button to overwrite audio file
@@ -4083,10 +4156,9 @@ msgstr "Tìm # hoặc #"
 msgid "Search Dictionaries"
 msgstr "Tìm từ điển"
 
-#. Success toast after rebuilding the FTS entry search index
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Search index regenerated successfully"
-msgstr "Chỉ mục tìm kiếm đã được tạo lại thành công"
+msgid "Search index rebuilt"
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "See all {0} examples"
@@ -4253,6 +4325,10 @@ msgid "Settings"
 msgstr "Cài đặt"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Settings file"
+msgstr ""
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Settings saved and applied"
 msgstr "Cài đặt đã được lưu và áp dụng"
 
@@ -4266,10 +4342,9 @@ msgstr "Shadcn Sandbox # #"
 msgid "Share ideas and vote on new features or improvements."
 msgstr "Chia sẻ ý tưởng và bỏ phiếu cho các tính năng hoặc cải tiến mới."
 
-#. Button
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Share Log file"
-msgstr "Chia sẻ tệp nhật ký"
+msgid "Share log file"
+msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Share on {0} ({1})"
@@ -4381,6 +4456,10 @@ msgstr "Bỏ qua"
 msgid "Small custom apps that work with this project's dictionary — shared with the whole team."
 msgstr ""
 
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Snapshots rebuilt"
+msgstr ""
+
 #. Info popover on the sync dialog, for users whose role can't sync with FieldWorks Classic
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Some people may work on this project in FieldWorks Classic. Changes only move between FieldWorks Lite and FieldWorks Classic when someone with permission syncs them."
@@ -4451,11 +4530,13 @@ msgstr ""
 
 #. Button to confirm selection
 #: src/lib/components/SubmitOrCancel.svelte
-#: src/lib/components/field-editors/multi-select.svelte
-#: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Submit"
 msgstr "Gửi"
+
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Support files"
+msgstr ""
 
 #. Button or tab label
 #: src/project/sync/FwClassicSyncView.svelte
@@ -4836,15 +4917,13 @@ msgstr ""
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 msgstr "Dự án này hiện đã mở trong FieldWorks. Để tiếp tục làm việc trong FieldWorks Lite, đóng dự án trong FieldWorks và nhấp Mở lại."
 
-#. Warning in regenerate-snapshots confirm dialog: explains what the operation does
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "This rebuilds snapshot and projected tables from commit history."
-msgstr "Thao tác này sẽ tái tạo các bảng snapshot và bảng dự báo từ lịch sử các lần cam kết."
+msgid "This rebuilds the project's stored data from its history of changes."
+msgstr ""
 
-#. Warning in regenerate-search-index confirm dialog: explains what the operation does
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "This rebuilds the full-text search index from dictionary entries."
-msgstr "Quá trình này sẽ xây dựng lại chỉ mục tìm kiếm toàn văn từ các mục từ điển."
+msgid "This rebuilds the search index from the dictionary entries."
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
@@ -5110,9 +5189,8 @@ msgstr ""
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/components/field-editors/badge-list.svelte
 #: src/lib/components/field-editors/multi-select.svelte
-#: src/lib/components/field-editors/multi-select.svelte
-#: src/lib/components/field-editors/select.svelte
 #: src/lib/components/field-editors/select.svelte
 #: src/lib/components/field-editors/select.svelte
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
@@ -5171,6 +5249,10 @@ msgstr ""
 msgid "Updates"
 msgstr "Cập nhật"
 
+#: src/lib/updates/UpdateDialog.svelte
+msgid "Updates come from Google Play."
+msgstr ""
+
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "Upload file"
 msgstr ""
@@ -5226,10 +5308,6 @@ msgstr ""
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "Uses the internet"
 msgstr ""
-
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Verbose logging"
-msgstr "Ghi nhật ký chi tiết"
 
 #. Section heading in custom view writing system picker.
 #. Labels the vernacular language writing systems (the language being documented).
@@ -5312,6 +5390,11 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "What would you like to see here?"
 msgstr "Bạn muốn xem gì ở đây?"
+
+#. Help text under the "Match diacritics exactly" switch. You may replace the example letters with ones that fit your language.
+#: src/project/browse/SearchFilter.svelte
+msgid "When off, a, á, à and ã count as the same letter."
+msgstr ""
 
 #. External link button text for help
 #: src/home/Server.svelte
@@ -5412,10 +5495,6 @@ msgstr ""
 msgid "Works on phones"
 msgstr ""
 
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Writes detailed logs, including sign-in diagnostics, to the log file. Turn it off again once support has what they need."
-msgstr "Ghi nhật ký chi tiết, bao gồm các thông tin chẩn đoán về quá trình đăng nhập, vào tệp nhật ký. Hãy tắt tính năng này lại sau khi bộ phận hỗ trợ đã có đủ thông tin cần thiết."
-
 #. Standalone singular noun used as {0} in "Reordered {0}" when naming one item, e.g. "Reordered writing system" plus a chip with its name. Paired with plural "writing systems".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -5472,6 +5551,14 @@ msgstr "Có vẻ như bạn đang ở chế độ ngoại tuyến. Bạn có th�
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "You are running the latest version."
 msgstr "Bạn đang sử dụng phiên bản mới nhất."
+
+#: src/project/browse/ReadonlyChip.svelte
+msgid "You can read and comment on this project, but not change it."
+msgstr ""
+
+#: src/project/browse/ReadonlyChip.svelte
+msgid "You can read this project, but not change it."
+msgstr ""
 
 #. Permission error
 #: src/home/Server.svelte
