@@ -68,8 +68,10 @@ public partial class MiniLcmApiComplexFormDefaultsWrapper(IMiniLcmApi api) : IMi
         return bare;
     }
 
-    private async Task ApplyDefaults(Entry complexForm)
+    private async Task ApplyDefaults(Entry bareEntry)
     {
+        // CRDT can drop a submitted component, e.g. one that would make a cycle
+        if (await _api.GetEntry(bareEntry.Id) is not { Components.Count: > 0 } complexForm) return;
         if (await _api.GetComplexFormType(UnspecifiedComplexFormTypeId) is not null)
             await _api.AddComplexFormType(complexForm.Id, UnspecifiedComplexFormTypeId);
         if (StemFor(complexForm.MorphType) is { } stem)
