@@ -182,9 +182,8 @@ public class FwDataEntrySyncTests(ExtraWritingSystemsSyncFixture fixture) : Entr
         return fixture.FwDataApi;
     }
 
-    // this will notify us when we start syncing MorphType (if that ever happens)
     [Fact]
-    public async Task FwDataApiDoesNotUpdateMorphType()
+    public async Task FwDataApiUpdatesMorphType()
     {
         // arrange
         var entry = await Api.CreateEntry(new()
@@ -201,7 +200,7 @@ public class FwDataEntrySyncTests(ExtraWritingSystemsSyncFixture fixture) : Entr
         // assert
         var actual = await Api.GetEntry(entry.Id);
         actual.Should().NotBeNull();
-        actual.MorphType.Should().Be(MorphTypeKind.BoundStem);
+        actual.MorphType.Should().Be(MorphTypeKind.Suffix);
     }
 
     [Fact]
@@ -408,8 +407,6 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
                 .For(e => e.ComplexForms).Exclude(c => c.ComponentHeadword);
             if (currentApiType == ApiType.FwData)
             {
-                // does not support changing MorphType yet (see UpdateEntryProxy.MorphType)
-                options = options.Excluding(e => e.MorphType);
                 // FwData re-renumbers via ILexEntryRepository.CorrectHomographNumbers, so a randomly
                 // generated HomographNumber won't survive round-trip.
                 options = options.Excluding(e => e.HomographNumber);
