@@ -26,6 +26,7 @@ public partial class MiniLcmApiComplexFormDefaultsWrapper(IMiniLcmApi api) : IMi
 
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
+        if (options?.IncludeComplexFormsAndComponents == false) return await _api.CreateEntry(entry, options);
         if (entry.Components.Count > 0 && entry.ComplexFormTypes.Count == 0)
         {
             entry = entry.Copy();
