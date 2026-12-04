@@ -49,6 +49,15 @@ public partial class MiniLcmApiComplexFormDefaultsWrapper(IMiniLcmApi api) : IMi
         return created;
     }
 
+    // The editor adds components through UpdateEntry, whose diff calls this
+    public async Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent,
+        BetweenPosition<ComplexFormComponent>? position = null)
+    {
+        var newComplexForm = await BareEntries([complexFormComponent.ComplexFormEntryId]);
+        await _api.SubmitCreateComplexFormComponent(complexFormComponent, position);
+        foreach (var complexForm in newComplexForm) await ApplyDefaults(complexForm);
+    }
+
     private async Task<List<Entry>> BareEntries(IEnumerable<Guid> entryIds)
     {
         var bare = new List<Entry>();
