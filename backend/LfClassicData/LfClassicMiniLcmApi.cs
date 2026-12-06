@@ -379,6 +379,16 @@ public class LfClassicMiniLcmApi(string projectCode, ProjectDbContext dbContext,
         return await ToEntry(entry);
     }
 
+    public async Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)
+    {
+        var entries = new List<Entry>();
+        foreach (var id in ids.Distinct())
+        {
+            if (await GetEntry(id) is { } entry) entries.Add(entry);
+        }
+        return [..entries];
+    }
+
     public async Task<Sense?> GetSense(Guid entryId, Guid id)
     {
         var entry = await Entries.Find(e => e.Guid == entryId).FirstOrDefaultAsync();
