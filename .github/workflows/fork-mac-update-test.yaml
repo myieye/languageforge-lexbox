@@ -124,7 +124,7 @@ jobs:
           FwLite__UpdateCheckCondition: Always
           FWLITE_VELOPACK_FEED: http://localhost:8765/feed
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")"
           EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
           LOG_DIRS=("$HOME/Library/Containers/$BUNDLE_ID" "$HOME/Library/Application Support/$BUNDLE_ID")
@@ -143,7 +143,7 @@ jobs:
           sleep 3
           stop
           echo "::group::After run 1"
-          grep -rhs -D skip -iE 'update|velopack' "$RUNNER_TEMP/run1.log" "${LOG_DIRS[@]}" | tail -40
+          grep -rhs -D skip -iE 'update|velopack' "$RUNNER_TEMP/run1.log" "${LOG_DIRS[@]}" | tail -40 || true
           echo "::endgroup::"
           found 'downloaded; restart to apply' || { echo "::error::v1 never downloaded the update"; exit 1; }
 
