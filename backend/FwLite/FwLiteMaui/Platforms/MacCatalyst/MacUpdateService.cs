@@ -32,9 +32,10 @@ public sealed class MacUpdateService(ILogger<MacUpdateService> logger, GlobalEve
             if (!string.IsNullOrEmpty(testFeed))
             {
                 logger.LogInformation("Using Velopack test feed {Feed}", testFeed);
-                return new UpdateManager(testFeed);
+                return new UpdateManager(new SimpleWebSource(testFeed, new NativeHandlerFileDownloader()));
             }
-            return new UpdateManager(new GithubSource(RepoUrl, accessToken: null, prerelease: false));
+            return new UpdateManager(new GithubSource(RepoUrl, accessToken: null, prerelease: false,
+                new NativeHandlerFileDownloader()));
         }
         catch (Exception e)
         {
@@ -103,4 +104,14 @@ public sealed class MacUpdateService(ILogger<MacUpdateService> logger, GlobalEve
         updateManager.ApplyUpdatesAndRestart(update);
         return Task.CompletedTask;
     }
+}
+
+/// <summary>
+/// Velopack's default handler sets MaxAutomaticRedirections = 10, which Apple's NSUrlSessionHandler rejects
+/// ("It's not possible to lower the max number of automatic redirections"), so every download throws.
+/// NSUrlSession follows redirects and decompresses on its own.
+/// </summary>
+internal sealed class NativeHandlerFileDownloader : HttpClientFileDownloader
+{
+    protected override HttpClientHandler CreateHttpClientHandler() => new();
 }
