@@ -27,6 +27,13 @@ public sealed class MacUpdateService(ILogger<MacUpdateService> logger, GlobalEve
     {
         try
         {
+            //tmp/mac-update-test only: point Velopack at a local feed
+            var testFeed = Environment.GetEnvironmentVariable("FWLITE_VELOPACK_FEED");
+            if (!string.IsNullOrEmpty(testFeed))
+            {
+                logger.LogInformation("Using Velopack test feed {Feed}", testFeed);
+                return new UpdateManager(testFeed);
+            }
             return new UpdateManager(new GithubSource(RepoUrl, accessToken: null, prerelease: false));
         }
         catch (Exception e)
