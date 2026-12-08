@@ -314,6 +314,21 @@ describe('EntryLoaderService', () => {
       await vi.waitFor(() => expect(service.loading).toBe(false));
       expect(service.error).toBeUndefined();
     });
+
+    it('runs a failed query again on retry', async () => {
+      const entries = makeEntries(3);
+      const {api, service, setQuery} = await createService(entries);
+      const failure = new Error('boom');
+      api.countEntries.mockRejectedValueOnce(failure);
+      setQuery({search: 'abc'});
+      await vi.waitFor(() => expect(service.error).toBe(failure));
+
+      service.retry();
+      // well before the data-change delay
+      await vi.waitFor(() => expect(service.loading).toBe(false), {timeout: 400});
+      expect(service.error).toBeUndefined();
+      expect(service.results?.query.search).toBe('abc');
+    });
   });
 
   describe('data change refresh', () => {

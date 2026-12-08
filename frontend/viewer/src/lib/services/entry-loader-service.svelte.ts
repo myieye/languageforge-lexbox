@@ -106,6 +106,11 @@ export class EntryLoaderService {
     this.#refreshAfter(DATA_CHANGE_DEBOUNCE_MS);
   }
 
+  /** Runs the query again now, e.g. after it failed. */
+  retry(): void {
+    this.#refreshAfter(0);
+  }
+
   /** Loads the batch that holds this row, unless it is loaded or loading already. A failure shows only through `error`. */
   async loadRow(index: number): Promise<void> {
     const results = this.#results;

@@ -25,6 +25,7 @@
   import {useWritingSystemService} from '$project/data';
   import {useFeatures} from '$lib/services/feature-service';
   import {useDelayedIndicator} from '$lib/utils/delayed-indicator.svelte';
+  import {pt} from '$lib/views/view-text';
   import {SelectedEntryFollower} from './selected-entry-follower.svelte';
   import ShowSelectedButton from './ShowSelectedButton.svelte';
 
@@ -43,6 +44,8 @@
     previewDictionary = false,
     disableNewEntry = false,
     entryCount = $bindable(null),
+    userFilterActive = false,
+    onClearFilters,
   }: {
     search?: string;
     selectedEntryId?: string;
@@ -60,6 +63,8 @@
     previewDictionary?: boolean,
     disableNewEntry?: boolean,
     entryCount?: number | null,
+    userFilterActive?: boolean,
+    onClearFilters?: () => void,
   } = $props();
   const projectContext = useProjectContext();
   const miniLcmApi = $derived(projectContext.maybeApi);
@@ -295,9 +300,14 @@
     </div>
   {/if}
   {#if entryLoader?.error}
-    <div class="flex items-center justify-center h-full text-muted-foreground gap-2">
-      <Icon icon="i-mdi-alert-circle-outline" />
-      <p>{$t`Failed to load entries`}</p>
+    <div class="flex flex-col items-center justify-center h-full gap-4 px-4">
+      <div class="flex items-center gap-2 text-muted-foreground">
+        <Icon icon="i-mdi-alert-circle-outline" />
+        <p>{$t`Failed to load entries`}</p>
+      </div>
+      <Button variant="outline" icon="i-mdi-refresh" loading={entryLoader.querying} onclick={() => entryLoader?.retry()}>
+        {$t`Try again`}
+      </Button>
     </div>
   {:else}
     <div class={cn('h-full transition-opacity', dimResults && 'opacity-60')}>
@@ -305,6 +315,16 @@
         <EntriesListEmptyState
           showDiacriticsHint={matchDiacritics && !!shownSearch}
           onIgnoreDiacritics={() => matchDiacritics = false}>
+          {#if userFilterActive && onClearFilters}
+            <div class="flex flex-col items-center gap-2 text-center">
+              <p class="text-sm text-muted-foreground">
+                {pt($t`Filters might be hiding some entries`, $t`Filters might be hiding some words`, viewService.currentView)}
+              </p>
+              <Button variant="outline" icon="i-mdi-filter-remove-outline" onclick={onClearFilters}>
+                {$t`Clear filters`}
+              </Button>
+            </div>
+          {/if}
           {#if canCreateFromSearch}
             {@render newEntryFromSearchRow('max-w-md')}
           {/if}
