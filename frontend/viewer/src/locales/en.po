@@ -3259,6 +3259,12 @@ msgstr "Not logged in, unable to download"
 msgid "Not logged in, unable to open file"
 msgstr "Not logged in, unable to open file"
 
+#. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
+#: src/project/browse/SaveStatus.svelte
+#: src/project/browse/SaveStatus.svelte
+msgid "Not saved"
+msgstr "Not saved"
+
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
@@ -4177,6 +4183,12 @@ msgstr "Save for the team"
 msgid "Save View"
 msgstr "Save View"
 
+#. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
+#: src/project/browse/SaveStatus.svelte
+#: src/project/browse/SaveStatus.svelte
+msgid "Saved"
+msgstr "Saved"
+
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Saved for the team."
 msgstr "Saved for the team."
@@ -4188,6 +4200,11 @@ msgstr "Saving turns off \"Always allow\" on this device, so the new version ask
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
 msgstr "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
+
+#. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
+#: src/project/browse/SaveStatus.svelte
+msgid "Saving..."
+msgstr "Saving..."
 
 #. Search placeholder
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
@@ -5669,6 +5686,10 @@ msgstr "You're offline and this plugin's file isn't on this device yet. Connect 
 msgid "You've passed every milestone. What an achievement!"
 msgstr "You've passed every milestone. What an achievement!"
 
+#: src/project/browse/SaveStatus.svelte
+msgid "Your changes are saved on this device."
+msgstr "Your changes are saved on this device."
+
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."
 msgstr "Your changes to this plugin will be lost."
@@ -5689,6 +5710,10 @@ msgstr "Your dictionary starts here"
 #: src/lib/author/NameDialog.svelte
 msgid "Your name"
 msgstr "Your name"
+
+#: src/project/browse/SaveStatus.svelte
+msgid "Your last change was not saved. Edit the field again to retry."
+msgstr "Your last change was not saved. Edit the field again to retry."
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Your plugin will run here"
