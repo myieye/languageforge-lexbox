@@ -106,6 +106,16 @@ public class LcmMediaService(
         return new(File.OpenRead(localResource.LocalPath), Path.GetFileName(localResource.LocalPath));
     }
 
+    /// <summary>
+    /// Downloads the file unless this device has it already or it was never uploaded (added on a device that hasn't
+    /// reached Lexbox since), joining a download of it that's already running.
+    /// </summary>
+    public async Task DownloadIfMissing(Guid fileId)
+    {
+        if (await resourceService.GetResource(fileId) is not { Local: false, Remote: true }) return;
+        await GetOrStartDownload(fileId);
+    }
+
     // Single-flight download starter. Uses the *value* overload of GetOrAdd, not the factory
     // overload: ConcurrentDictionary may invoke a factory more than once under contention, and an
     // async factory with side effects would start a separate DownloadResource on each invocation —

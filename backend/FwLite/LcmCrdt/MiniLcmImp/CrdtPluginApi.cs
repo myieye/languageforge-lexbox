@@ -1,7 +1,9 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
+using LcmCrdt.MediaServer;
 using LinqToDB.Async;
+using Microsoft.Extensions.Logging;
 using MiniLcm.Exceptions;
 using SIL.Harmony.Changes;
 
@@ -10,7 +12,9 @@ namespace LcmCrdt.MiniLcmImp;
 public class CrdtPluginApi(
     MiniLcmRepositoryFactory repoFactory,
     HarmonyChangeWriter harmonyChangeWriter,
-    CurrentProjectService projectService)
+    CurrentProjectService projectService,
+    LcmMediaService mediaService,
+    ILogger<CrdtPluginApi> logger)
 {
     public async IAsyncEnumerable<Plugin> GetPlugins()
     {
@@ -51,6 +55,25 @@ public class CrdtPluginApi(
         await using var repo = await repoFactory.CreateRepoAsync();
         _ = await repo.GetPlugin(id) ?? throw NotFoundException.ForType<Plugin>(id);
         await harmonyChangeWriter.AddChange(new DeleteChange<Plugin>(id));
+    }
+
+    /// <summary>
+    /// Downloads the plugin files this device doesn't have, so a plugin works offline without having been opened
+    /// online first. A file that fails is skipped, so it can't block the rest.
+    /// </summary>
+    public async Task DownloadMissingFiles()
+    {
+        foreach (var plugin in await GetPlugins().ToArrayAsync())
+        {
+            try
+            {
+                await mediaService.DownloadIfMissing(plugin.MediaUri.FileId);
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "Failed to download the file of plugin {PluginId}", plugin.Id);
+            }
+        }
     }
 
     private void AssertManagerRoleForPluginWrite()
