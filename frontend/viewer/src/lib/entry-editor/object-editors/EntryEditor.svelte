@@ -147,7 +147,12 @@
   }
 
   async function deleteSense(sense: ISense) {
-    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), senseLabelIn(entry, sense))) return;
+    const n = entry.senses.indexOf(sense) + 1;
+    // Unnamed: "Sense 2", as in its header, not the bare "2" a sense label would give
+    const confirmed = writingSystemService.viewFirstGlossOrDef(sense, viewService.currentView)
+      ? await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), senseLabelIn(entry, sense))
+      : await dialogService.promptDelete(pt($t`Sense ${n}`, $t`Meaning ${n}`, viewService.currentView));
+    if (!confirmed) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
@@ -159,7 +164,12 @@
   }
 
   async function deleteExample(sense: ISense, example: IExampleSentence) {
-    if (!await dialogService.promptDelete($t`Example sentence`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
+    const name = writingSystemService.firstSentenceOrTranslationVal(example);
+    const n = sense.exampleSentences.indexOf(example) + 1;
+    const confirmed = name
+      ? await dialogService.promptDelete($t`Example sentence`, name)
+      : await dialogService.promptDelete($t`Example ${n}`);
+    if (!confirmed) return;
     sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
     ondelete?.({entry, sense, example});
     entry = entry; // examples are not updated without this

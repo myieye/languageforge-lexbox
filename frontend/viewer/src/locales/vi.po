@@ -723,6 +723,7 @@ msgid "Apply changes"
 msgstr ""
 
 #. Confirmation prompt
+#. {0} is the item, sometimes followed by a colon and its name (e.g. "Sense 2" or "Sense: a small round fruit")
 #: src/lib/entry-editor/DeleteDialog.svelte
 msgid "Are you sure you want to delete {0}?"
 msgstr "Bạn có chắc chắn muốn xóa {0}?"
@@ -1916,6 +1917,11 @@ msgstr ""
 msgid "Example"
 msgstr "Ví dụ"
 
+#. Names an empty example sentence in the delete dialog ("Delete Example 1"). {0} is the example number, as shown in the example header.
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Example {0}"
+msgstr ""
+
 #. Field label in the activity change-preview diff for a custom view: which example-sentence fields it shows.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Example fields"
@@ -2805,7 +2811,9 @@ msgstr ""
 msgid "Meaning"
 msgstr "Ý nghĩa"
 
-#. Subtitle of the Add Example and Add complex form dialogs when the meaning has no gloss or definition. {0} is its number.
+#. Relevant view: Lite
+#. Classic view equivalent: "Sense {0}"
+#. Names a meaning with no gloss or definition: the subtitle of the Add Example and Add complex form dialogs, and the delete dialog ("Delete Meaning 2"). {0} is the meaning number, as shown in the meaning header.
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Meaning {0}"
@@ -4316,7 +4324,9 @@ msgstr ""
 msgid "Sense"
 msgstr "Ý nghĩa (sense)"
 
-#. Subtitle of the Add Example and Add complex form dialogs when the sense has no gloss or definition. {0} is its number.
+#. Relevant view: Classic
+#. Lite view equivalent: "Meaning {0}"
+#. Names a sense with no gloss or definition: the subtitle of the Add Example and Add complex form dialogs, and the delete dialog ("Delete Sense 2"). {0} is the sense number, as shown in the sense header.
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Sense {0}"
