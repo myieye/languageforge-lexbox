@@ -2816,6 +2816,7 @@ msgstr "Maana"
 #. Names a meaning with no gloss or definition: the subtitle of the Add Example and Add complex form dialogs, and the delete dialog ("Delete Meaning 2"). {0} is the meaning number, as shown in the meaning header.
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Meaning {0}"
 msgstr ""
 
@@ -3270,6 +3271,7 @@ msgstr ""
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Not logged in, unable to open file"
+msgstr ""
 
 #. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
 #: src/project/browse/SaveStatus.svelte
@@ -4209,12 +4211,13 @@ msgstr ""
 msgid "Saving turns off \"Always allow\" on this device, so the new version asks before its first change."
 msgstr ""
 
-#: src/project/sync/WifiSyncSection.svelte
-msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
-
 #. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
 #: src/project/browse/SaveStatus.svelte
 msgid "Saving..."
+msgstr ""
+
+#: src/project/sync/WifiSyncSection.svelte
+msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
 msgstr ""
 
 #. Search placeholder
@@ -4328,6 +4331,7 @@ msgstr "Kwa maana"
 #. Lite view equivalent: "Meaning {0}"
 #. Names a sense with no gloss or definition: the subtitle of the Add Example and Add complex form dialogs, and the delete dialog ("Delete Sense 2"). {0} is the sense number, as shown in the sense header.
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Sense {0}"
 msgstr ""
@@ -5716,15 +5720,16 @@ msgstr ""
 msgid "Your dictionary starts here"
 msgstr "Kamusi yako inaanza hapa"
 
+#: src/project/browse/SaveStatus.svelte
+msgid "Your last change was not saved. Edit the field again to retry."
+msgstr ""
+
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte
 #: src/home/HomeView.svelte
 #: src/lib/author/NameDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "Your name"
-
-#: src/project/browse/SaveStatus.svelte
-msgid "Your last change was not saved. Edit the field again to retry."
 msgstr ""
 
 #: src/lib/plugins/studio/StudioPreview.svelte
