@@ -238,6 +238,34 @@ describe('EntryLoaderService', () => {
       expect(api.getEntries).toHaveBeenCalledTimes(2); // batch 0 with the first load, then batch 1
     });
 
+    it('deduplicates concurrent index lookups for the same entry', async () => {
+      const entries = makeEntries(3 * BATCH_SIZE);
+      const {api, service} = await createService(entries);
+      const id = `e${2 * BATCH_SIZE}`;
+
+      const indexes = await Promise.all([service.getOrLoadEntryIndex(id), service.getOrLoadEntryIndex(id)]);
+
+      expect(indexes).toEqual([2 * BATCH_SIZE, 2 * BATCH_SIZE]);
+      expect(api.getEntryIndex).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not share an index lookup across a refresh', async () => {
+      const entries = makeEntries(3 * BATCH_SIZE);
+      const {api, service} = await createService(entries);
+      const id = `e${2 * BATCH_SIZE}`;
+      const staleQuery = deferred<number>();
+      api.getEntryIndex.mockReturnValueOnce(staleQuery.promise);
+      const first = service.getOrLoadEntryIndex(id);
+      const previousResults = service.results;
+      service.refreshSoon();
+      await vi.waitFor(() => expect(service.results).not.toBe(previousResults));
+
+      expect(await service.getOrLoadEntryIndex(id)).toBe(2 * BATCH_SIZE);
+      staleQuery.resolve(2 * BATCH_SIZE);
+      expect(await first).toBe(-1);
+      expect(api.getEntryIndex).toHaveBeenCalledTimes(2);
+    });
+
     it('deduplicates concurrent requests for the same batch', async () => {
       const entries = makeEntries(2 * BATCH_SIZE);
       const {api, service} = await createService(entries);
