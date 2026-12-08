@@ -1,8 +1,5 @@
-<script lang="ts" module>
-  export type CommentFilter = 'any' | 'unread' | 'unresolved';
-</script>
-
 <script lang="ts">
+  import type {CommentFilter} from './filter-types';
   import * as Select from '$lib/components/ui/select';
   import {t} from 'svelte-i18n-lingui';
 
