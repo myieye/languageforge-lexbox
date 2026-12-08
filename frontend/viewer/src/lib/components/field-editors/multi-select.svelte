@@ -34,7 +34,7 @@
   import {onDestroy, tick, untrack} from 'svelte';
   import {SvelteMap, SvelteSet} from 'svelte/reactivity';
   import {StompGuard} from '../stomp/stomp-guard.svelte';
-  import {useIdleService} from '$lib/services/idle-service';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
   import {onEditorCommit} from '../editor/editor-root.svelte';
 
   type Value = ReadonlyDeep<MutableValue>;
