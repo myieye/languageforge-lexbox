@@ -29,7 +29,7 @@
   import {T, t} from 'svelte-i18n-lingui';
   import {VList} from 'virtua/svelte';
   import ActivityItemChangePreview from './ActivityItemChangePreview.svelte';
-  import {formatJsonForUi} from './utils';
+  import {formatJsonForUi, pluginOf} from './utils';
   import AuthorLabel from './AuthorLabel.svelte';
   import type {HTMLAttributes} from 'svelte/elements';
   import {cn} from '$lib/utils';
@@ -76,7 +76,7 @@
         <span>
           <span>
             {$t`Author:`}
-            <AuthorLabel class="font-semibold" authorId={activity.metadata.authorId} authorName={activity.metadata.authorName} />
+            <AuthorLabel class="font-semibold" authorId={activity.metadata.authorId} authorName={activity.metadata.authorName} plugin={pluginOf(activity.metadata)} />
           </span>
           {#if activity.changes.length > 1}
             <span>{$t`– (${activity.changes.length} changes)`}</span>

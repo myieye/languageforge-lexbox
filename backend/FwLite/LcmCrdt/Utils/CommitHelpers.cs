@@ -10,6 +10,9 @@ public static class CommitHelpers
     public const string TemplateProp = "Template";
     // Author of the commits FwHeadless's merge writes. Mirrored by FIELDWORKS_AUTHOR_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string FieldWorksAuthorName = "FieldWorks";
+    // Mirrored by pluginOf in frontend/viewer/src/lib/activity/utils.ts
+    public const string PluginIdProp = "PluginId";
+    public const string PluginNameProp = "PluginName";
 
     public static DateTimeOffset? SyncDate(this CommitBase commit)
     {
@@ -33,5 +36,18 @@ public static class CommitHelpers
         metadata.AuthorId = SystemAuthorId;
         metadata.AuthorName = null;
         metadata[TemplateProp] = "true";
+    }
+
+    /// <summary>
+    /// Records the plugin that made a change; the user who approved it stays the author.
+    /// The name is stored, not looked up later, so activity shows the plugin as it was when it ran.
+    /// </summary>
+    public static Action<CommitMetadata> StampAsPlugin(Plugin plugin)
+    {
+        return metadata =>
+        {
+            metadata[PluginIdProp] = plugin.Id.ToString();
+            metadata[PluginNameProp] = plugin.Name;
+        };
     }
 }

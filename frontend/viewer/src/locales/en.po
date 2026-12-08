@@ -3614,6 +3614,10 @@ msgstr "Plugin wants to change an entry"
 msgid "Plugin wants to make {0}"
 msgstr "Plugin wants to make {0}"
 
+#: src/lib/activity/AuthorLabel.svelte
+msgid "Plugin: {0}"
+msgstr "Plugin: {0}"
+
 #: src/lib/activity/ChangeSummary.svelte
 msgid "plugins"
 msgstr "plugins"
@@ -5396,6 +5400,15 @@ msgstr "Vernacular writing systems"
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Version"
 msgstr "Version"
+
+#. # is the name of a plugin (a small tool made by the team) that the person named just before used to make this change, e.g. 'Pat via Word importer'
+#: src/lib/activity/AuthorLabel.svelte
+msgid "via #"
+msgstr "via #"
+
+#: src/lib/activity/AuthorLabel.svelte
+msgid "via a plugin"
+msgstr "via a plugin"
 
 #. Button label
 #: src/project/browse/ViewPicker.svelte
