@@ -240,8 +240,9 @@ export class WritingSystemService {
     const viewAnalysis = this.viewAnalysis(view).filter(ws => !ws.isAudio);
     return this.first(sense.gloss, viewAnalysis)
       || this.first(sense.definition, viewAnalysis)
-      || this.firstGloss(sense)
-      || this.firstDef(sense);
+      || this.first(sense.gloss, this.analysisNoAudio)
+      || this.first(sense.definition, this.analysisNoAudio)
+      || '';
   }
 
   firstSentenceOrTranslationVal(example: IExampleSentence | undefined): string {
