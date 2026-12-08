@@ -110,7 +110,7 @@ test('task drawer: Next again while moving to the next entry does not save the s
       id, lexemeForm: {seh: '!!doublesave'}, citationForm: {}, note: {}, literalMeaning: {},
       senses: [{id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
       components: [], complexForms: [], complexFormTypes: [], publishIn: [],
-    } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false, allowExistingIds: false});
   });
 
   await page.getByRole('row', {name: /doublesave/}).click();
@@ -145,7 +145,7 @@ test('task drawer: a ticked semantic domain is saved by Next and dropped by Skip
         id, lexemeForm: {seh: headword}, citationForm: {}, note: {}, literalMeaning: {},
         senses: [{id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
         components: [], complexForms: [], complexFormTypes: [], publishIn: [],
-      } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+      } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false, allowExistingIds: false});
       ids.push(id);
     }
     return ids;

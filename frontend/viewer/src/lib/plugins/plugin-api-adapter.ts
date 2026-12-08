@@ -433,7 +433,7 @@ export class PluginApiAdapter implements PluginApiMethods {
       operation: {kind: 'createEntry', entry, summary: describeEntry(resolvePartsOfSpeech(entry, posNames))},
       identifiedBy: entry,
       apply: async () => (await this.withHeadwords([
-        await this.api.createEntry(entry, {includeComplexFormsAndComponents: false, autoAddMainPublication: true}),
+        await this.api.createEntry(entry, {includeComplexFormsAndComponents: false, autoAddMainPublication: true, allowExistingIds: false}),
       ]))[0],
     };
   }

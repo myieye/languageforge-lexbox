@@ -1,3 +1,5 @@
+using MiniLcm.Exceptions;
+
 namespace LcmCrdt.Tests.MiniLcmTests;
 
 public class CreateEntryTests : CreateEntryTestsBase
@@ -26,5 +28,18 @@ public class CreateEntryTests : CreateEntryTestsBase
         var entry = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "test" } }, PublishIn = [] }, CreateEntryOptions.WithMainPublication);
 
         entry.PublishIn.Should().BeEmpty();
+    }
+
+    // CRDT-only: Harmony keeps deleted objects, FwData forgets them, so only CRDT can tell a deleted id from an unused one.
+    [Fact]
+    public async Task CreateEntry_RejectsIdOfDeletedEntry()
+    {
+        var deleted = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "deleted" } } });
+        await Api.DeleteEntry(deleted.Id);
+
+        var act = () => Api.CreateEntry(new Entry { Id = deleted.Id, LexemeForm = { { "en", "new" } } });
+
+        await act.Should().ThrowAsync<DuplicateObjectException>();
+        (await Api.GetEntry(deleted.Id)).Should().BeNull();
     }
 }

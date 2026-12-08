@@ -126,6 +126,25 @@ public class CrdtEntrySyncTests(ExtraWritingSystemsSyncFixture fixture) : EntryS
 
     #endregion
 
+    // Chorus can bring back an entry that CRDT deleted, so FwData has it and the snapshot doesn't.
+    [Fact]
+    public async Task SyncFull_EntryAddedWithIdDeletedInCrdt_RecreatesIt()
+    {
+        var entry = await Api.CreateEntry(new()
+        {
+            Id = Guid.NewGuid(),
+            LexemeForm = { { "en", "victim" } },
+            Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "gloss" } } }]
+        });
+        await Api.DeleteEntry(entry.Id);
+
+        await EntrySync.SyncFull([], [entry], Api);
+
+        var actual = await Api.GetEntry(entry.Id);
+        actual.Should().NotBeNull();
+        actual.Senses.Should().ContainSingle().Which.Id.Should().Be(entry.Senses[0].Id);
+    }
+
     #region Complex form component referencing an entry deleted in CRDT
 
     // Component adds and reorders touching an entry CRDT deleted are moot and must be skipped, not throw and wedge the whole sync.

@@ -28,7 +28,7 @@ test.describe('Multi-select save', () => {
         complexFormTypes: [],
         publishIn: [],
         homographNumber: 0,
-      }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+      }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false, allowExistingIds: false});
       return id;
     }, {hw: headword, morphType: MorphTypeKind.Stem});
   }

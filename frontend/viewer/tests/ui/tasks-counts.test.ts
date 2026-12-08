@@ -51,7 +51,7 @@ test('task counts follow entry changes in the open task, on the list afterwards 
         publishIn: [],
         homographNumber: 0,
       };
-      if (announce) await api.createEntry(entry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+      if (announce) await api.createEntry(entry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false, allowExistingIds: false});
       else (api as unknown as {_entries: unknown[]})._entries.push(entry);
     }, {morphType: MorphTypeKind.Stem, announce});
   }

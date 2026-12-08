@@ -48,8 +48,7 @@ public abstract class SenseTestsBase : MiniLcmTestBase
     }
 
     /// <summary>
-    /// Tests that a deleted sense can be recreated.
-    /// This is necessary if Chorus recreates a sense due to a merge conflict.
+    /// Sync recreates a deleted sense through SubmitCreateSense when Chorus brings it back in a merge.
     /// </summary>
     [Fact]
     public async Task RecreateDeletedSense()
@@ -61,9 +60,21 @@ public abstract class SenseTestsBase : MiniLcmTestBase
         var deleted = await Api.GetSense(_entryId, _senseId);
         deleted.Should().BeNull();
 
-        var recreated = await Api.CreateSense(_entryId, initial);
+        await Api.SubmitCreateSense(_entryId, initial);
+        var recreated = await Api.GetSense(_entryId, _senseId);
         recreated.Should().NotBeNull();
         recreated.Should().BeEquivalentTo(initial);
+    }
+
+    [Fact]
+    public async Task CreateSense_RejectsIdInUse()
+    {
+        var initial = await Api.GetSense(_entryId, _senseId);
+
+        var act = () => Api.CreateSense(_entryId, new Sense { Id = _senseId, Gloss = { { "en", "new" } } });
+
+        await act.Should().ThrowAsync<DuplicateObjectException>();
+        (await Api.GetSense(_entryId, _senseId)).Should().BeEquivalentTo(initial);
     }
 
     [Fact]
