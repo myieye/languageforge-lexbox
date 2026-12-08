@@ -10,6 +10,7 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import type {ReadonlyDeep} from 'type-fest';
   import {senseInEntry} from '../sense-ref';
+  import {useLinkedEntries} from '../linked-entries.svelte';
 
   type Props = {
     /** All of the entry's complex forms; only the ones linked to `sense` (or, without it, to the whole entry) are shown */
@@ -36,6 +37,7 @@
   }
 
   const shown = $derived(value.filter(isShownHere));
+  const linkedEntries = useLinkedEntries(() => shown.map(cf => cf.complexFormEntryId));
 
   function setShown(newShown: IComplexFormComponent[]) {
     value = [...value.filter(cf => !isShownHere(cf)), ...newShown];
@@ -66,6 +68,13 @@
     return undefined;
   });
 
+  function complexFormHeadword(cf: IComplexFormComponent): string | undefined {
+    const complexForm = linkedEntries.get(cf.complexFormEntryId);
+    return complexForm
+      ? writingSystemService.viewBestHeadwordWithHomograph(complexForm, viewService.currentView)
+      : cf.complexFormHeadword;
+  }
+
   function disableEntry(e: IEntry): false | { reason: string } {
     if (e.id === entry.id) return { reason: pt($t`Current Entry`, $t`Current Word`, viewService.currentView) };
     if (entry.components.some((c) => c.componentEntryId === e.id)) return { reason: pt($t`Component`, $t`Part`, viewService.currentView) };
@@ -76,7 +85,7 @@
 </script>
 
 <EntryOrSenseItemList bind:items={() => shown, setShown} {readonly} onchange={() => onchange?.(value)}
-  getEntryId={(e) => e.complexFormEntryId} getHeadword={(e) => e.complexFormHeadword}>
+  getEntryId={(e) => e.complexFormEntryId} getHeadword={complexFormHeadword}>
   {#snippet actions()}
     <EntryOrSensePicker title={pt($t`Add complex form`, $t`Add part of`, viewService.currentView)} description={pickerDescription}
       mode="only-entries" pick={(e) => addComplexForm(e)} {disableEntry}>
