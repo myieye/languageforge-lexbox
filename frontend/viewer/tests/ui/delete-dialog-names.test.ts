@@ -24,7 +24,7 @@ test.describe('Delete dialog names what is being deleted', () => {
       await expect(dialog).toBeHidden();
     }
 
-    await expectPrompt(0, /^Are you sure you want to delete (Sense|Meaning): a small round fruit\?$/);
+    await expectPrompt(0, /^Are you sure you want to delete (Sense|Meaning): 1 · a small round fruit\?$/);
     // Long sentences are cut short
     await expectPrompt(1, /^Are you sure you want to delete Example sentence: Ndimbalemba tsamba yakulapha [^…]+…\?$/);
     await expectPrompt(2, /^Are you sure you want to delete (Sense|Meaning) 2\?$/);
