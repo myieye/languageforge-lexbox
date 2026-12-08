@@ -104,7 +104,7 @@
 
   async function restore() {
     if (!entry) return;
-    const restoredEntry = await miniLcmApi.createEntry(entry, createEntryOptions.asIs);
+    const restoredEntry = await miniLcmApi.createEntry(entry, {...createEntryOptions.asIs, allowExistingIds: true});
     setEntry(restoredEntry);
   }
 

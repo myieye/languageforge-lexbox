@@ -28,7 +28,7 @@ test.describe('Homograph numbers', () => {
           complexFormTypes: [],
           publishIn: [],
           homographNumber,
-        }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+        }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false, allowExistingIds: false});
       }
     }, {hw: headword, morphType: MorphTypeKind.Stem});
     // Only part of the headword, so the "create from search" row can't match it.

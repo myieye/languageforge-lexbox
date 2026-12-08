@@ -342,8 +342,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
     }
 
     /// <summary>
-    /// Tests that a deleted entry can be recreated.
-    /// This is necessary if Chorus recreates an entry due to a merge conflict.
+    /// Restore recreates a deleted entry with its old ids, and so does sync when Chorus brings one back in a merge.
     /// </summary>
     [Fact]
     public async Task RecreateDeletedEntry()
@@ -355,7 +354,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         var deleted = await Api.GetEntry(Entry1Id);
         deleted.Should().BeNull();
 
-        var recreated = await Api.CreateEntry(initial);
+        var recreated = await Api.CreateEntry(initial, new CreateEntryOptions(AllowExistingIds: true));
         recreated.Should().NotBeNull();
         recreated.Should().BeEquivalentTo(initial);
     }

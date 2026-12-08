@@ -311,6 +311,19 @@ public class MiniLcmRepository(
         return await EntityFrameworkQueryableExtensions.AnyAsync(dbContext.Set<ObjectSnapshot>(), s => s.EntityId == entityId);
     }
 
+    /// <summary>
+    /// Rejects ids that an entity has or had. A create with such an id doesn't make a new object: Harmony skips
+    /// the create of a live entity but still applies its child creates, and brings a deleted entity back.
+    /// </summary>
+    public async Task ThrowIfInUse(IReadOnlyCollection<Guid> entityIds)
+    {
+        if (entityIds.Count == 0) return;
+        var usedId = await EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(dbContext.Set<ObjectSnapshot>()
+            .Where(s => entityIds.Contains(s.EntityId))
+            .Select(s => (Guid?)s.EntityId));
+        if (usedId is { } id) throw DuplicateObjectException.ForId(id);
+    }
+
     // pictures live in the sense's jsonb column, so finding the owner means searching every sense's pictures
     public async Task<Sense?> GetPictureOwner(Guid pictureId)
     {
