@@ -440,8 +440,7 @@ public class MiniLcmJsInvokable(
         return result;
     }
 
-    // The plugin id is a parameter, not state set by a separate call, so the stamp covers only this
-    // write and never a user edit made while it runs.
+    // The plugin id is a parameter, not state set by a separate call, so the stamp can't reach a user edit made while a plugin write runs.
     [JSInvokable]
     public async Task<Entry> CreateEntryForPlugin(Guid pluginId, Entry entry, CreateEntryOptions options)
     {

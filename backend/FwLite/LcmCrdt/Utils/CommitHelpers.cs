@@ -39,8 +39,8 @@ public static class CommitHelpers
     }
 
     /// <summary>
-    /// Records the plugin that made a change; the user who approved it stays the author.
-    /// The name is stored, not looked up later, so activity shows the plugin as it was when it ran.
+    /// The user who approved the change stays the author. The name is stored, not looked up later,
+    /// so activity shows the plugin as it was when it ran.
     /// </summary>
     public static Action<CommitMetadata> StampAsPlugin(Plugin plugin)
     {

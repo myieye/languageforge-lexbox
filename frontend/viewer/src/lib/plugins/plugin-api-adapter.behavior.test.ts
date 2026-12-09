@@ -806,12 +806,17 @@ describe('plugin attribution', () => {
     const photo = await adapter.handle('capturePhoto', [{}]) as PendingCapture;
     await adapter.handle('createEntry', [{lexemeForm: {seh: 'x'}, senses: [{pictures: [{mediaUri: photo.id, caption: {}}]}]}]);
     await adapter.handle('updateEntry', [makeEntry(), makeEntry({lexemeForm: {seh: 'yumba'}})]);
+    await adapter.handle('applyChanges', [[
+      {type: 'createEntry', entry: {lexemeForm: {seh: 'y'}}},
+      {type: 'updateEntry', before: makeEntry(), after: makeEntry({lexemeForm: {seh: 'nyumba2'}})},
+    ]]);
 
-    expect(api.saveFileForPlugin).toHaveBeenCalledExactlyOnceWith(PLUGIN_ID, photo.data, expect.anything());
-    expect(api.createEntryForPlugin).toHaveBeenCalledExactlyOnceWith(PLUGIN_ID, expect.anything(), expect.anything());
-    expect(api.updateEntryForPlugin).toHaveBeenCalledExactlyOnceWith(PLUGIN_ID, expect.anything(), expect.anything());
+    expect(api.saveFileForPlugin.mock.calls).toEqual([[PLUGIN_ID, photo.data, expect.anything()]]);
+    expect(api.createEntryForPlugin.mock.calls.map(([pluginId]) => pluginId)).toEqual([PLUGIN_ID, PLUGIN_ID]);
+    expect(api.updateEntryForPlugin.mock.calls.map(([pluginId]) => pluginId)).toEqual([PLUGIN_ID, PLUGIN_ID]);
+    // Every plain call came through a forwarder, so none skipped the stamp.
     expect(api.saveFile).toHaveBeenCalledTimes(1);
-    expect(api.createEntry).toHaveBeenCalledTimes(1);
-    expect(api.updateEntry).toHaveBeenCalledTimes(1);
+    expect(api.createEntry).toHaveBeenCalledTimes(2);
+    expect(api.updateEntry).toHaveBeenCalledTimes(2);
   });
 });

@@ -3619,10 +3619,6 @@ msgstr ""
 msgid "Plugin wants to make {0}"
 msgstr ""
 
-#: src/lib/activity/AuthorLabel.svelte
-msgid "Plugin: {0}"
-msgstr ""
-
 #: src/lib/activity/ChangeSummary.svelte
 msgid "plugins"
 msgstr ""

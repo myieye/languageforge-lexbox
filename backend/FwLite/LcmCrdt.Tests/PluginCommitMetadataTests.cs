@@ -53,9 +53,10 @@ public class PluginCommitMetadataTests : IAsyncLifetime
     public async Task CreateEntryForPlugin_StampsThePluginAndKeepsTheUserAsAuthor()
     {
         var entry = await _invokable.CreateEntryForPlugin(_plugin.Id, NewEntry("apple"), new CreateEntryOptions());
+        var userEntry = await _invokable.CreateEntry(NewEntry("typed afterwards"), new CreateEntryOptions());
 
-        var commits = await CommitsFor(entry.Id);
-        commits.Should().NotBeEmpty().And.AllSatisfy(AssertStampedByPlugin);
+        (await CommitsFor(entry.Id)).Should().NotBeEmpty().And.AllSatisfy(AssertStampedByPlugin);
+        (await CommitsFor(userEntry.Id)).Should().NotBeEmpty().And.AllSatisfy(AssertNotStamped);
     }
 
     [Fact]

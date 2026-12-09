@@ -3614,10 +3614,6 @@ msgstr "Plugin wants to change an entry"
 msgid "Plugin wants to make {0}"
 msgstr "Plugin wants to make {0}"
 
-#: src/lib/activity/AuthorLabel.svelte
-msgid "Plugin: {0}"
-msgstr "Plugin: {0}"
-
 #: src/lib/activity/ChangeSummary.svelte
 msgid "plugins"
 msgstr "plugins"

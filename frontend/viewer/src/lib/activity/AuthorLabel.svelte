@@ -39,7 +39,7 @@
     <Icon icon="i-mdi-account-circle" class="size-4 shrink-0 {authorColors.colorFor({authorId, authorName}).icon}" />
   {/if}
   {#if plugin}
-    <span class="inline-flex min-w-0 items-center gap-1 font-normal" title={pluginName ? $t`Plugin: ${pluginName}` : undefined}>
+    <span class="inline-flex min-w-0 items-center gap-1 font-normal" title={pluginName}>
       {#if pluginName}
         <T msg="via #" cmt="# is the name of a plugin (a small tool made by the team) that the person named just before used to make this change, e.g. 'Pat via Word importer'"><bdi class="min-w-0 truncate">{pluginName}</bdi></T>
       {:else}
