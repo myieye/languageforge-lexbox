@@ -182,7 +182,9 @@
     if (!photoDialogOpen) finishPhoto(photoRequest, null);
   });
 
-  function cancelCaptureDialogs() {
+  function cancelRunDialogs() {
+    pendingWrite?.resolve(false);
+    pendingWrite = undefined;
     finishAudio(audioRequest, null);
     finishPhoto(photoRequest, null);
   }
@@ -284,11 +286,11 @@
   }
   const host = $derived(plugin.host);
 
-  // Captures and a running recording belong to one run of the plugin: closing, reloading or
-  // stopping it throws them away unsaved.
+  // Captures, a running recording and write requests belong to one run of the plugin: closing,
+  // reloading or stopping it throws them away unsaved.
   function endRun(adapter: PluginApiAdapter) {
     adapter.dispose();
-    untrack(cancelCaptureDialogs);
+    untrack(cancelRunDialogs);
   }
   $effect(() => {
     const adapter = plugin.adapter;
