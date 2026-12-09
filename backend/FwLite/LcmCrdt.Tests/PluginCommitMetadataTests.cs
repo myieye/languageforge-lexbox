@@ -45,7 +45,7 @@ public class PluginCommitMetadataTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        _invokable.Dispose();
+        _invokable?.Dispose();
         await _fixture.DisposeAsync();
     }
 
@@ -140,6 +140,7 @@ public class PluginCommitMetadataTests : IAsyncLifetime
         private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+#pragma warning disable VSTHRD003 // our own TaskCompletionSources
         public Task Opened => _opened.Task;
         public void Resume() => _resume.SetResult();
         public long Length => _bytes.Length;
@@ -150,6 +151,7 @@ public class PluginCommitMetadataTests : IAsyncLifetime
             await _resume.Task;
             return new MemoryStream(_bytes);
         }
+#pragma warning restore VSTHRD003
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => throw new NotSupportedException();
