@@ -59,7 +59,7 @@ public class CrdtPluginApi(
 
     /// <summary>
     /// Downloads the plugin files this device doesn't have, so a plugin works offline without having been opened
-    /// online first. A file that fails is skipped, so it can't block the rest.
+    /// online first. A file that fails is logged and skipped.
     /// </summary>
     public async Task DownloadMissingFiles()
     {

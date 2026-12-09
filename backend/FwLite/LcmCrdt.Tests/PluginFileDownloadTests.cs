@@ -76,26 +76,37 @@ public class PluginFileDownloadTests : IAsyncLifetime
     [Fact]
     public async Task DownloadMissingFiles_SkipsFilesAlreadyOnThisDevice()
     {
-        await AddSyncedPlugin("<p>synced</p>");
+        var plugin = await AddSyncedPlugin("<p>synced</p>");
         await PluginApi.DownloadMissingFiles();
 
         await PluginApi.DownloadMissingFiles();
 
-        _server.Requests.Should().ContainSingle();
+        _server.Requests.Should().Equal(plugin.MediaUri.FileId);
     }
 
     [Fact]
     public async Task DownloadMissingFiles_KeepsGoingAfterAFileFails()
     {
-        // added first so it's tried first
-        var missingOnServer = await AddSyncedPlugin("<p>missing</p>");
-        _server.Files.TryRemove(missingOnServer.MediaUri.FileId, out _);
+        var missingOnServer = new[] { await AddSyncedPlugin("<p>missing 1</p>"), await AddSyncedPlugin("<p>missing 2</p>") };
+        foreach (var missing in missingOnServer) _server.Files.TryRemove(missing.MediaUri.FileId, out _);
         var plugin = await AddSyncedPlugin("<p>synced</p>");
 
         await PluginApi.DownloadMissingFiles();
 
-        _server.Requests.Should().Contain(missingOnServer.MediaUri.FileId);
+        // both failures were tried, whatever the order
+        _server.Requests.Should().Contain(missingOnServer.Select(p => p.MediaUri.FileId));
         (await CachedHtml(plugin.MediaUri)).Should().Be("<p>synced</p>");
+    }
+
+    [Fact]
+    public async Task DownloadIfMissing_SkipsAFileNotOnTheServerYet()
+    {
+        var fileId = Guid.NewGuid();
+        await _fixture.DataModel.AddChange(ClientId, new CreateRemoteResourcePendingUploadChange<LcmFileMetadata>(fileId));
+
+        await MediaService.DownloadIfMissing(fileId);
+
+        _server.Requests.Should().BeEmpty();
     }
 
     [Fact]

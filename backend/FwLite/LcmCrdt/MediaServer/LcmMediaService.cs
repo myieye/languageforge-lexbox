@@ -107,8 +107,8 @@ public class LcmMediaService(
     }
 
     /// <summary>
-    /// Downloads the file unless this device has it already or it was never uploaded (added on a device that hasn't
-    /// reached Lexbox since), joining a download of it that's already running.
+    /// Downloads the file unless this device has it or it isn't on the server yet, joining a download of it that's
+    /// already running.
     /// </summary>
     public async Task DownloadIfMissing(Guid fileId)
     {

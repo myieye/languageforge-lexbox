@@ -115,7 +115,8 @@ public class SyncService(
             // restarts it now that we know auth + network are healthy. If it's already running, the cache
             // short-circuits and this is effectively a no-op.
             _ = TryEnsureProjectChangeListener(project);
-            DownloadPluginFilesInBackground(currentProjectService.Project);
+            // Nothing else brings a new plugin file, and it keeps a failing download from retrying on every edit
+            if (syncResults.MissingFromLocal.Length > 0) DownloadPluginFilesInBackground(currentProjectService.Project);
             //need to await this, otherwise the database connection will be closed before the notifications are sent
             if (!skipNotifications) await syncResultsProcessor.SendNotifications(syncResults);
             return syncResults;
@@ -168,8 +169,8 @@ public class SyncService(
         }
     }
 
-    // Not awaited, so a slow download can't hold up the sync, and in a scope of its own because BackgroundSyncService
-    // disposes the sync's scope as soon as the sync returns.
+    // Task.Run and a scope of its own keep this off the sync: SQLite runs even async calls synchronously, and
+    // BackgroundSyncService disposes the sync's scope as soon as the sync returns.
     private void DownloadPluginFilesInBackground(CrdtProject project)
     {
         _ = Task.Run(async () =>
@@ -182,7 +183,7 @@ public class SyncService(
             }
             catch (Exception e)
             {
-                logger.LogWarning(e, "Failed to download plugin files after sync");
+                logger.LogWarning(e, "Failed to download plugin files for {ProjectName}", project.Name);
             }
         });
     }
