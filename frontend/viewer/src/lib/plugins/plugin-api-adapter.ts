@@ -402,7 +402,8 @@ export class PluginApiAdapter implements PluginApiMethods {
     this.#disposed = true;
     const session = this.#recording;
     this.#recording = undefined;
-    if (session && !session.result) {
+    // Also a take that's still stopping: its stop may be waiting on the start, and the app isn't told once the view closed.
+    if (session) {
       clearTimeout(session.timer);
       this.callbacks.discardRecording();
     }
@@ -506,6 +507,7 @@ export class PluginApiAdapter implements PluginApiMethods {
       let stopped: Promise<File>;
       try {
         await session.started;
+        this.#requireOpen();
         if (reason) this.callbacks.recordingStopped(reason);
         stopped = this.callbacks.stopRecording();
       } finally {

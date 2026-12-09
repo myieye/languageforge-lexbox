@@ -154,7 +154,7 @@ test('a plugin stopped for leaving its frame no longer asks to write', async ({p
   }));
   await projectCard(page, title).getByRole('button', {name: 'Run'}).click();
   const frame = page.frameLocator(`iframe[title="${title}"]`);
-  await frame.locator('#add').click();
+  await frame.getByRole('button', {name: 'Add'}).click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toBeVisible();
 

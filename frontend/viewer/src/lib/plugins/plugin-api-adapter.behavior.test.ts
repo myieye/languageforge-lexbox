@@ -700,6 +700,23 @@ describe('startRecording and stopRecording', () => {
     expect(api.saveFile).not.toHaveBeenCalled();
   });
 
+  it('closing the view while a stop waits on the start discards the take and reports nothing', async () => {
+    const capture = makeCaptureCallbacks();
+    let finishStart!: () => void;
+    capture.startRecording.mockReturnValue(new Promise<void>(resolve => finishStart = resolve));
+    const adapter = makeAdapter({permissions: ['microphone'], capture});
+    const started = adapter.handle('startRecording', [{}]);
+    await vi.waitFor(() => expect(capture.startRecording).toHaveBeenCalled());
+    adapter.stopActiveRecording('hidden');
+    adapter.dispose();
+    finishStart();
+    await started;
+    await new Promise(resolve => setTimeout(resolve));
+    expect(capture.discardRecording).toHaveBeenCalledTimes(1);
+    expect(capture.recordingStopped).not.toHaveBeenCalled();
+    expect(capture.stopRecording).not.toHaveBeenCalled();
+  });
+
   it('closing the view while the app is still starting leaves no timer or recording behind', async () => {
     vi.useFakeTimers();
     const capture = makeCaptureCallbacks();

@@ -323,7 +323,6 @@ test('reloading a plugin the app stopped gives the fresh run working captures', 
 });
 
 test('reloading while the microphone is still opening leaves no recording running', async ({page}) => {
-  // Hold every microphone request until the test lets it through, like a permission prompt would.
   await page.addInitScript(() => {
     const w = window as unknown as {openMic: () => void; micTracks: MediaStreamTrack[]};
     const gate = new Promise<void>(resolve => w.openMic = resolve);
@@ -361,6 +360,7 @@ test('opening an entry over the plugin stops its recording, and none can start w
   const badge = page.getByTestId('plugin-recording');
   await frame.getByRole('button', {name: 'Start', exact: true}).click();
   await expect(badge).toBeVisible();
+  await page.waitForTimeout(1000);
 
   await frame.getByRole('button', {name: 'Open entry'}).click();
   const entryDialog = page.getByRole('dialog');

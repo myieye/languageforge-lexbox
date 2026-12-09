@@ -88,9 +88,12 @@
   // Write approvals are serialized so a plugin firing several writes shows one dialog at a time.
   let pendingWrite = $state<{operation: PluginWriteOperation; resolve: (approved: boolean) => void}>();
   let confirmQueue: Promise<unknown> = Promise.resolve();
+  // A write still queued when its run ends is declined, not shown to the next run.
+  let endedRuns = 0;
   function confirmWrite(operation: PluginWriteOperation): Promise<boolean> {
+    const run = endedRuns;
     const result = confirmQueue.then(() => new Promise<boolean>(resolve => {
-      if (stopped) {
+      if (stopped || run !== endedRuns) {
         resolve(false);
         return;
       }
@@ -298,6 +301,7 @@
   // Captures, a running recording and write requests belong to one run of the plugin: closing,
   // reloading or stopping it throws them away unsaved.
   function endRun(adapter: PluginApiAdapter) {
+    endedRuns++;
     adapter.dispose();
     untrack(cancelRunDialogs);
   }
