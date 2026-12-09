@@ -220,6 +220,14 @@ msgstr "{num, plural, one {# new FieldWorks Classic commit} other {# new FieldWo
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 
+#: src/lib/plugins/PluginSandbox.svelte
+msgid "{num, plural, one {# new picture} other {# new pictures}}"
+msgstr "{num, plural, one {# new picture} other {# new pictures}}"
+
+#: src/lib/plugins/PluginSandbox.svelte
+msgid "{num, plural, one {# new recording} other {# new recordings}}"
+msgstr "{num, plural, one {# new recording} other {# new recordings}}"
+
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# unread comment} other {# unread comments}}"
@@ -2494,6 +2502,18 @@ msgstr "In this project"
 msgid "Include subdomains"
 msgstr "Include subdomains"
 
+#. Second line of a notification after a trusted plugin saved a change, e.g. "Includes 1 new recording"
+#. {0} = a count of new recordings or new pictures the change saved, e.g. "2 new pictures"
+#: src/lib/plugins/PluginSandbox.svelte
+msgid "Includes {0}"
+msgstr "Includes {0}"
+
+#. Second line of a notification after a trusted plugin saved a change that attached both kinds of media
+#. {0} = count of new recordings, e.g. "1 new recording"; {1} = count of new pictures, e.g. "2 new pictures"
+#: src/lib/plugins/PluginSandbox.svelte
+msgid "Includes {0} and {1}"
+msgstr "Includes {0} and {1}"
+
 #. Filter section label in the browse filter panel. Below it is a dropdown to filter entries that are missing a specific field (e.g., missing gloss or definition).
 #: src/project/browse/SearchFilter.svelte
 msgid "Incomplete entries"
@@ -3887,6 +3907,7 @@ msgstr "Recording isn't available on this device."
 msgid "Recording started"
 msgstr "Recording started"
 
+#. Short notification: the app ended a plugin's microphone recording because the plugin opened an entry over itself
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "Recording stopped"
 msgstr "Recording stopped"

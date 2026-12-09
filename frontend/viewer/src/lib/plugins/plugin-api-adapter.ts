@@ -313,6 +313,7 @@ export class PluginApiAdapter implements PluginApiMethods {
     await this.#confirm({
       kind: 'batch',
       count: prepared.length,
+      newMedia: countNewMedia(prepared.flatMap(p => p.captures)),
       summary: buildBatchSummary(prepared.map(p => ({
         operation: p.operation,
         headword: computeHeadword(p.identifiedBy, vernacular, morphTokens),
@@ -670,7 +671,7 @@ export class PluginApiAdapter implements PluginApiMethods {
     const captures = this.#referencedCaptures(entry);
     const posNames = await partOfSpeechNames([entry]);
     return {
-      operation: {kind: 'createEntry', entry, summary: describeEntry(resolvePartsOfSpeech(entry, posNames))},
+      operation: {kind: 'createEntry', entry, summary: describeEntry(resolvePartsOfSpeech(entry, posNames)), newMedia: countNewMedia(captures)},
       identifiedBy: entry,
       captures,
       apply: async saved => (await this.withHeadwords([
@@ -705,7 +706,7 @@ export class PluginApiAdapter implements PluginApiMethods {
     const summary = diffSummary(resolvePartsOfSpeech(current, posNames), resolvePartsOfSpeech(after, posNames));
     if (summary.length === 0) return null;
     return {
-      operation: {kind: 'updateEntry', before, after, summary},
+      operation: {kind: 'updateEntry', before, after, summary, newMedia: countNewMedia(captures)},
       identifiedBy: current,
       captures,
       apply: async saved => (await this.withHeadwords([await this.api.updateEntry(before, replaceStrings(after, saved))]))[0],
@@ -802,6 +803,12 @@ function replaceStrings<T>(value: T, replacements: ReadonlyMap<string, string>):
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceStrings(item, replacements)])) as T;
   }
   return value;
+}
+
+function countNewMedia(captureIds: string[]): PluginWriteOperation['newMedia'] {
+  const unique = new Set(captureIds);
+  const recordings = [...unique].filter(id => id.startsWith(`${PENDING_CAPTURE_PREFIX}audio:`)).length;
+  return {recordings, pictures: unique.size - recordings};
 }
 
 function asMicrophoneError(error: unknown): unknown {

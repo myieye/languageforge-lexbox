@@ -378,3 +378,27 @@ test('opening an entry over the plugin stops its recording, and none can start w
   await frame.getByRole('button', {name: 'Stop', exact: true}).click();
   await expect(frame.getByTestId('status')).toHaveText(/^captured:audio:audio\/flac:[1-9]\d*$/, {timeout: 30000});
 });
+
+test('a trusted write says which captures it saved', async ({page}) => {
+  const frame = await runCapturePlugin(page);
+  // A 1x1 PNG.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  async function capturePhoto() {
+    await frame.getByRole('button', {name: 'Photo', exact: true}).click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('dialog', {name: 'Add picture'}).getByRole('button', {name: 'Choose file'}).click();
+    await (await chooser).setFiles({name: 'photo.png', mimeType: 'image/png', buffer: png});
+    await expect(frame.getByTestId('status')).toHaveText(/^captured:picture:/);
+  }
+
+  await capturePhoto();
+  await frame.getByRole('button', {name: 'Attach photo'}).click();
+  await page.getByRole('alertdialog').getByRole('button', {name: 'Always allow for this plugin'}).click();
+  await expect(frame.getByTestId('status')).toHaveText(/^attached:/);
+
+  await capturePhoto();
+  await frame.getByRole('button', {name: 'Attach photo'}).click();
+  await expect(frame.getByTestId('status')).toHaveText(/^attached:/);
+  const toast = page.locator('[data-sonner-toast]', {hasText: `“${PLUGIN}” changed an entry`});
+  await expect(toast).toContainText('Includes 1 new picture');
+});

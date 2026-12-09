@@ -77,6 +77,14 @@
     }
   }
 
+  function describeNewMedia({recordings, pictures}: PluginWriteOperation['newMedia']): string | undefined {
+    if (!recordings && !pictures) return undefined;
+    const recordingsText = $plural(recordings, {one: '# new recording', other: '# new recordings'});
+    const picturesText = $plural(pictures, {one: '# new picture', other: '# new pictures'});
+    if (recordings && pictures) return $t`Includes ${recordingsText} and ${picturesText}`;
+    return $t`Includes ${recordings ? recordingsText : picturesText}`;
+  }
+
   // Write approvals are serialized so a plugin firing several writes shows one dialog at a time.
   let pendingWrite = $state<{operation: PluginWriteOperation; resolve: (approved: boolean) => void}>();
   let confirmQueue: Promise<unknown> = Promise.resolve();
@@ -89,7 +97,7 @@
       if (writesTrusted && writeMode === 'live') {
         // Trusted plugins skip the dialog, but every write still surfaces — ambient disclosure
         // is what keeps "Always allow" honest.
-        AppNotification.display(describeOperation(operation), {timeout: 'long'});
+        AppNotification.display(describeOperation(operation), {timeout: 'long', description: describeNewMedia(operation.newMedia)});
         resolve(true);
         return;
       }

@@ -758,6 +758,21 @@ describe('writes that attach a pending capture', () => {
     expect(api.saveFile).not.toHaveBeenCalled();
   });
 
+  it('tells the confirm step how many new recordings and pictures a batch attaches', async () => {
+    let confirmed: PluginWriteOperation | undefined;
+    const {adapter, audio} = await adapterWithCapture({confirmWrite: op => {
+      confirmed = op;
+      return Promise.resolve(true);
+    }});
+    const photo = await adapter.handle('capturePhoto', [{}]) as PendingCapture;
+    await adapter.handle('applyChanges', [[
+      {type: 'createEntry', entry: {lexemeForm: {seh: 'a', [AUDIO_WS]: audio.id}}},
+      {type: 'createEntry', entry: {lexemeForm: {seh: 'b', [AUDIO_WS]: audio.id}, senses: [{pictures: [{mediaUri: photo.id, caption: {}}]}]}},
+      {type: 'createEntry', entry: {lexemeForm: {seh: 'c'}}},
+    ]]);
+    expect(confirmed?.newMedia).toEqual({recordings: 1, pictures: 1});
+  });
+
   it('applies nothing when a later operation\'s upload fails, and a retry uploads again', async () => {
     const saveFile = vi.fn()
       .mockResolvedValueOnce({result: UploadFileResult.SavedLocally, mediaUri: 'saved/first'})

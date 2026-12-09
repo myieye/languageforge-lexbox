@@ -123,9 +123,10 @@ projects. For `fwlite` (SDK + adapter):
    an absolute one: WebRTC is outside CSP. The consent card says "not allowed", not "can't".
 3. Consent per content hash (name + description + HTML) before first run on each device.
 4. Reads are open (same data the user can already see). Writes need the declared `edit` permission
-   and are user-approved per operation — or auto-approved with ambient notifications once the user
-   picks "Always allow for this plugin" (hash-pinned, per project, per device, revocable from the
-   plugin card and the run toolbar). A plugin refused three times in a row is stopped.
+   and are user-approved per operation — or auto-approved with ambient notifications (which count
+   any new recordings and pictures) once the user picks "Always allow for this plugin"
+   (hash-pinned, per project, per device, revocable from the plugin card and the run toolbar). A
+   plugin refused three times in a row is stopped.
 5. Write previews are complete and honest: full recursive diffs against the entry's REAL current
    state (compare-and-swap), no silent truncation, bidi/control characters stripped.
 6. Only project managers can add/edit/delete plugins (enforced in `CrdtPluginApi`).
