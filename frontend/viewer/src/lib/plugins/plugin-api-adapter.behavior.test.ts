@@ -9,6 +9,7 @@ const ENTRY_ID = '11111111-1111-4111-8111-111111111111';
 const SENSE_ID = '22222222-2222-4222-8222-222222222222';
 const NOUN_ID = '33333333-3333-4333-8333-333333333333';
 const VERB_ID = '44444444-4444-4444-8444-444444444444';
+const PLUGIN_ID = '55555555-5555-4555-8555-555555555555';
 
 function makeEntry(overrides: Partial<IEntry> = {}): IEntry {
   return {
@@ -30,7 +31,7 @@ function makeEntry(overrides: Partial<IEntry> = {}): IEntry {
 
 // Kept un-cast so assertions read vi.fn properties directly (the adapter casts when consuming).
 function makeApi(overrides: Partial<Record<string, unknown>> = {}) {
-  return {
+  const api = {
     getWritingSystems: vi.fn(() => Promise.resolve({vernacular: [{wsId: 'seh', isAudio: false}], analysis: []})),
     getMorphTypes: vi.fn(() => Promise.resolve([])),
     getPartsOfSpeech: vi.fn(() => Promise.resolve([
@@ -38,11 +39,18 @@ function makeApi(overrides: Partial<Record<string, unknown>> = {}) {
       {id: VERB_ID, name: {en: 'Verb'}, predefined: true},
     ])),
     getEntry: vi.fn(() => Promise.resolve<IEntry | null>(makeEntry())),
-    createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
+    createEntry: vi.fn((entry: IEntry, _options?: unknown) => Promise.resolve(entry)),
     updateEntry: vi.fn((_before: IEntry, after: IEntry) => Promise.resolve(after)),
     saveFile: vi.fn((_file: Blob, metadata: {filename: string}) =>
       Promise.resolve({result: UploadFileResult.SavedLocally, mediaUri: `saved/${metadata.filename}`})),
     ...overrides,
+  };
+  // The adapter writes through the *ForPlugin methods; they forward to the plain mocks, which the tests assert on.
+  return {
+    createEntryForPlugin: vi.fn((_pluginId: string, entry: IEntry, options: unknown) => api.createEntry(entry, options)),
+    updateEntryForPlugin: vi.fn((_pluginId: string, before: IEntry, after: IEntry) => api.updateEntry(before, after)),
+    saveFileForPlugin: vi.fn((_pluginId: string, file: Blob, metadata: {filename: string}) => api.saveFile(file, metadata)),
+    ...api,
   };
 }
 type MockApi = ReturnType<typeof makeApi>;
@@ -83,6 +91,7 @@ function makeAdapter(options: {
     (options.api ?? makeApi()) as unknown as IMiniLcmJsInvokable,
     options.storage ?? new PluginStorage('test-project', 'test-plugin'),
     {
+      pluginId: PLUGIN_ID,
       permissions: options.permissions ?? ['edit'],
       capabilities: {microphone: true, ...(options.capabilities ?? {comments: true, history: true})},
       writeMode: options.writeMode,
@@ -787,5 +796,27 @@ describe('writes that attach a pending capture', () => {
     await expect(async () => await adapter.handle('createEntry', [{lexemeForm: {[AUDIO_WS]: audio.id}}]))
       .rejects.toMatchObject({code: 'invalid-args', message: 'The file is too big to save'});
     expect(api.createEntry).not.toHaveBeenCalled();
+  });
+});
+
+describe('plugin attribution', () => {
+  it('sends every write and capture upload with the running plugin\'s id', async () => {
+    const api = makeApi();
+    const adapter = makeAdapter({api});
+    const photo = await adapter.handle('capturePhoto', [{}]) as PendingCapture;
+    await adapter.handle('createEntry', [{lexemeForm: {seh: 'x'}, senses: [{pictures: [{mediaUri: photo.id, caption: {}}]}]}]);
+    await adapter.handle('updateEntry', [makeEntry(), makeEntry({lexemeForm: {seh: 'yumba'}})]);
+    await adapter.handle('applyChanges', [[
+      {type: 'createEntry', entry: {lexemeForm: {seh: 'y'}}},
+      {type: 'updateEntry', before: makeEntry(), after: makeEntry({lexemeForm: {seh: 'nyumba2'}})},
+    ]]);
+
+    expect(api.saveFileForPlugin.mock.calls).toEqual([[PLUGIN_ID, photo.data, expect.anything()]]);
+    expect(api.createEntryForPlugin.mock.calls.map(([pluginId]) => pluginId)).toEqual([PLUGIN_ID, PLUGIN_ID]);
+    expect(api.updateEntryForPlugin.mock.calls.map(([pluginId]) => pluginId)).toEqual([PLUGIN_ID, PLUGIN_ID]);
+    // Every plain call came through a forwarder, so none skipped the stamp.
+    expect(api.saveFile).toHaveBeenCalledTimes(1);
+    expect(api.createEntry).toHaveBeenCalledTimes(2);
+    expect(api.updateEntry).toHaveBeenCalledTimes(2);
   });
 });

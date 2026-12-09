@@ -23,6 +23,7 @@
     emptyActivityLoad,
     hasActiveServerSideFilters,
     MIN_VISIBLE_FILTERED,
+    pluginOf,
     serverQueryKey,
     toServerQuery,
     type ActivityFilters,
@@ -285,7 +286,7 @@
                     </span>
                   {/if}
                   <div class="mt-2 text-sm text-muted-foreground flex flex-wrap gap-x-2 justify-between items-center">
-                    <AuthorLabel class="min-w-0" authorId={row.metadata.authorId} authorName={row.metadata.authorName} />
+                    <AuthorLabel class="min-w-0" authorId={row.metadata.authorId} authorName={row.metadata.authorName} plugin={pluginOf(row.metadata)} />
                     <span class="flex items-center gap-1">
                       {#if !row.metadata.extraMetadata['SyncDate']}
                         <Icon

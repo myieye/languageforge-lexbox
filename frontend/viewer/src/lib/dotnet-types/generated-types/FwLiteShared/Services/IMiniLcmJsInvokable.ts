@@ -25,11 +25,11 @@ import type {SubjectType} from '../../MiniLcm/Models/SubjectType';
 import type {IUserComment} from '../../MiniLcm/Models/IUserComment';
 import type {ThreadStatus} from '../../MiniLcm/Models/ThreadStatus';
 import type {ICreateEntryOptions} from '../../MiniLcm/ICreateEntryOptions';
+import type {IUploadFileResponse} from '../../MiniLcm/Media/IUploadFileResponse';
+import type {ILcmFileMetadata} from '../../MiniLcm/Media/ILcmFileMetadata';
 import type {IComplexFormComponent} from '../../MiniLcm/Models/IComplexFormComponent';
 import type {IPicture} from '../../MiniLcm/Models/IPicture';
 import type {IReadFileResponseJs} from './IReadFileResponseJs';
-import type {IUploadFileResponse} from '../../MiniLcm/Media/IUploadFileResponse';
-import type {ILcmFileMetadata} from '../../MiniLcm/Media/ILcmFileMetadata';
 
 export interface IMiniLcmJsInvokable
 {
@@ -90,6 +90,9 @@ export interface IMiniLcmJsInvokable
 	markAllCommentsRead() : Promise<void>;
 	createEntry(entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;
 	updateEntry(before: IEntry, after: IEntry) : Promise<IEntry>;
+	createEntryForPlugin(pluginId: string, entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;
+	updateEntryForPlugin(pluginId: string, before: IEntry, after: IEntry) : Promise<IEntry>;
+	saveFileForPlugin(pluginId: string, streamReference: Blob | ArrayBuffer | Uint8Array, metadata: ILcmFileMetadata) : Promise<IUploadFileResponse>;
 	deleteEntry(id: string) : Promise<void>;
 	createComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<IComplexFormComponent>;
 	deleteComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<void>;

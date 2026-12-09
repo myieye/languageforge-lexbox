@@ -594,6 +594,19 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(after);
   }
 
+  // The demo keeps no commits, so there is nowhere to record the plugin.
+  createEntryForPlugin(_pluginId: string, entry: IEntry, options: ICreateEntryOptions): Promise<IEntry> {
+    return this.createEntry(entry, options);
+  }
+
+  updateEntryForPlugin(_pluginId: string, before: IEntry, after: IEntry): Promise<IEntry> {
+    return this.updateEntry(before, after);
+  }
+
+  saveFileForPlugin(_pluginId: string, file: Blob | ArrayBuffer | Uint8Array, metadata: ILcmFileMetadata): Promise<IUploadFileResponse> {
+    return this.saveFile(file, metadata);
+  }
+
   createSense(entryGuid: string, sense: ISense): Promise<ISense> {
     const entry = this._entries.find(e => e.id === entryGuid);
     if (!entry) throw new Error(`Entry ${entryGuid} not found`);

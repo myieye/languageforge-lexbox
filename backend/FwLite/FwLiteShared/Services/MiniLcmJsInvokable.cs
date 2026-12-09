@@ -1,8 +1,10 @@
 using FwLiteShared.Sync;
 using LcmCrdt;
+using LcmCrdt.Utils;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using MiniLcm;
+using MiniLcm.Exceptions;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.Wrappers;
@@ -16,7 +18,8 @@ public class MiniLcmJsInvokable(
     IProjectIdentifier project,
     ILogger<MiniLcmJsInvokable> logger,
     MiniLcmApiNotifyWrapperFactory notificationWrapperFactory,
-    MiniLcmApiUserFacingWrappers userFacingWrappers
+    MiniLcmApiUserFacingWrappers userFacingWrappers,
+    CommitMetadataInterceptor commitMetadataInterceptor
     ) : IDisposable
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
@@ -435,6 +438,41 @@ public class MiniLcmJsInvokable(
         var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
         OnDataChanged();
         return result;
+    }
+
+    // The plugin id is a parameter, not state set by a separate call, so the stamp can't reach a user edit made while a plugin write runs.
+    [JSInvokable]
+    public async Task<Entry> CreateEntryForPlugin(Guid pluginId, Entry entry, CreateEntryOptions options)
+    {
+        var createdEntry = await WriteAsPlugin(pluginId, () => _wrappedApi.CreateEntry(entry, options));
+        OnDataChanged();
+        return createdEntry;
+    }
+
+    [JSInvokable]
+    public async Task<Entry> UpdateEntryForPlugin(Guid pluginId, Entry before, Entry after)
+    {
+        var result = await WriteAsPlugin(pluginId, () => _wrappedApi.UpdateEntry(before, after));
+        OnDataChanged();
+        return result;
+    }
+
+    [JSInvokable]
+    public async Task<UploadFileResponse> SaveFileForPlugin(Guid pluginId, IJSStreamReference streamReference, LcmFileMetadata metadata)
+    {
+        return await WriteAsPlugin(pluginId, () => SaveFile(streamReference, metadata));
+    }
+
+    private async Task<T> WriteAsPlugin<T>(Guid pluginId, Func<Task<T>> write)
+    {
+        return await Task.Run(async () =>
+        {
+            var plugin = await _wrappedApi.GetPlugin(pluginId) ?? throw NotFoundException.ForType<Plugin>(pluginId);
+            using (commitMetadataInterceptor.Intercept(CommitHelpers.StampAsPlugin(plugin)))
+            {
+                return await write();
+            }
+        });
     }
 
     [JSInvokable]

@@ -31,7 +31,7 @@
    * The caller owns `docUrl` (see createPluginDocUrl) and revokes it.
    */
   interface Props {
-    /** Keys the plugin's storage; any stable id works for a draft. */
+    /** Keys the plugin's storage and, when live, is recorded on its writes; any stable id works for a draft. */
     pluginId: string;
     pluginName: string;
     docUrl: string;
@@ -243,6 +243,7 @@
       // A preview leaves no saved state behind: its storage lives as long as this host.
       new PluginStorage(projectContext.projectCode, pluginId, writeMode === 'preview' ? createMemoryStorageBackend() : undefined),
       {
+        pluginId,
         permissions: manifest.permissions,
         capabilities: {comments: !!features.comments, history: !!features.history, microphone: recordingSupported},
         writeMode,

@@ -1,4 +1,5 @@
 import {ActivitySort, type IActivityAuthor, type IActivityQuery, type IProjectActivity} from '$lib/dotnet-types';
+import type {ICommitMetadata} from '$lib/dotnet-types/generated-types/SIL/Harmony/Core/ICommitMetadata';
 import type {ChangeType} from '$lib/dotnet-types/generated-types/LcmCrdt/ChangeType';
 import {gt} from 'svelte-i18n-lingui';
 
@@ -10,6 +11,14 @@ export const FIELDWORKS_AUTHOR_KEY = authorFilterKey({authorName: 'FieldWorks'})
 export const SYSTEM_AUTHOR_KEY = '00000000-0000-0000-0000-000000000001';
 export const ALL_CHANGE_TYPES = '__all__';
 export const MIN_VISIBLE_FILTERED = 20;
+
+export type CommitPlugin = {id: string; name?: string};
+
+// Mirrors PluginIdProp and PluginNameProp in backend/FwLite/LcmCrdt/Utils/CommitHelpers.cs
+export function pluginOf(metadata: ICommitMetadata): CommitPlugin | undefined {
+  const id = metadata.extraMetadata['PluginId'];
+  return id ? {id, name: metadata.extraMetadata['PluginName']} : undefined;
+}
 
 export type ActivityLoad = {
   items: IProjectActivity[];

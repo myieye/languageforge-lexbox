@@ -172,6 +172,8 @@ function isPluginApiMethod(method: string): method is keyof PluginApiMethods {
 }
 
 export interface PluginApiConfig {
+  /** Writes are recorded as made by this plugin, so in `live` mode it must be the saved plugin's id. */
+  pluginId: string;
   /** Permissions the running plugin declared (parsed from its actual HTML). */
   permissions: PluginPermission[];
   /** Optional features this host/project supports. */
@@ -274,7 +276,7 @@ export class PluginApiAdapter implements PluginApiMethods {
     const mimeType = asNonEmptyString((metadata as {mimeType?: unknown}).mimeType, 'mimeType');
     // A stored file is real data with nothing to show first, so a preview can't fake it.
     if (this.#isPreview) throw new PluginApiException('preview', 'Files are not saved while previewing a plugin');
-    return await this.api.saveFile(data, {filename, mimeType, extraFields: {}});
+    return await this.api.saveFileForPlugin(this.config.pluginId, data, {filename, mimeType, extraFields: {}});
   }
 
   async createEntry(input: unknown): Promise<PluginEntry> {
@@ -670,7 +672,7 @@ export class PluginApiAdapter implements PluginApiMethods {
       identifiedBy: entry,
       captures,
       apply: async saved => (await this.withHeadwords([
-        await this.api.createEntry(replaceStrings(entry, saved), {includeComplexFormsAndComponents: false, autoAddMainPublication: true}),
+        await this.api.createEntryForPlugin(this.config.pluginId, replaceStrings(entry, saved), {includeComplexFormsAndComponents: false, autoAddMainPublication: true}),
       ]))[0],
     };
   }
@@ -704,7 +706,7 @@ export class PluginApiAdapter implements PluginApiMethods {
       operation: {kind: 'updateEntry', before, after, summary},
       identifiedBy: current,
       captures,
-      apply: async saved => (await this.withHeadwords([await this.api.updateEntry(before, replaceStrings(after, saved))]))[0],
+      apply: async saved => (await this.withHeadwords([await this.api.updateEntryForPlugin(this.config.pluginId, before, replaceStrings(after, saved))]))[0],
     };
   }
 }

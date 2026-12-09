@@ -125,6 +125,9 @@ projects. For `fwlite` (SDK + adapter):
    and are user-approved per operation — or auto-approved with ambient notifications once the user
    picks "Always allow for this plugin" (hash-pinned, per project, per device, revocable from the
    plugin card and the run toolbar). A plugin refused three times in a row is stopped.
+   Its writes and the capture uploads they carry go through `*ForPlugin` methods, which stamp the
+   commits with the plugin's id and name (`CommitHelpers.StampAsPlugin`); the user stays the
+   author, and Activity shows `<user> via <plugin>`.
 5. Write previews are complete and honest: full recursive diffs against the entry's REAL current
    state (compare-and-swap), no silent truncation, bidi/control characters stripped.
 6. Only project managers can add/edit/delete plugins (enforced in `CrdtPluginApi`).

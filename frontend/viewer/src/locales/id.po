@@ -5402,6 +5402,15 @@ msgstr "Sistem penulisan bahasa daerah"
 msgid "Version"
 msgstr ""
 
+#. # is the name of a plugin (a small tool made by the team) that the person named just before used to make this change, e.g. 'Pat via Word importer'
+#: src/lib/activity/AuthorLabel.svelte
+msgid "via #"
+msgstr ""
+
+#: src/lib/activity/AuthorLabel.svelte
+msgid "via a plugin"
+msgstr ""
+
 #. Button label
 #: src/project/browse/ViewPicker.svelte
 msgid "View"
