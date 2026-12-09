@@ -246,7 +246,7 @@
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
             <EntityListItemActions {i}
                 items={entry.senses}
-                getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
+                getDisplayName={(sense) => writingSystemService.viewFirstGlossOrDef(sense, viewService.currentView)}
                 {readonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
                 ondelete={() => deleteSense(sense)} id={sense.id} />
