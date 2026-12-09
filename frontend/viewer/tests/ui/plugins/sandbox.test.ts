@@ -1,6 +1,6 @@
 import {expect, test as base} from '@playwright/test';
 import {
-  addPluginViaStudio, enablePlugins, openNewPluginStudio, pasteIntoStudio, pluginHtml, previewInStudio, startRequestSink, type RequestSink,
+  addPluginViaStudio, enablePlugins, openNewPluginStudio, pasteIntoStudio, pluginHtml, previewInStudio, projectCard, startRequestSink, type RequestSink,
 } from './plugin-helpers';
 
 const test = base.extend<{sink: RequestSink}>({
@@ -152,7 +152,7 @@ test('a plugin stopped for leaving its frame no longer asks to write', async ({p
       '</script>',
     ].join('\n'),
   }));
-  await page.locator('[data-slot="card"]', {hasText: title}).getByRole('button', {name: 'Run'}).click();
+  await projectCard(page, title).getByRole('button', {name: 'Run'}).click();
   const frame = page.frameLocator(`iframe[title="${title}"]`);
   await frame.locator('#add').click();
   const dialog = page.getByRole('alertdialog');

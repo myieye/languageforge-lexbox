@@ -129,6 +129,7 @@
   let entryDialogId = $state<string>();
   let entryDialogMode = $state<'view' | 'edit'>('view');
   function openEntryDialog(id: string, mode: 'view' | 'edit') {
+    leaveFullscreen();
     entryDialogId = id;
     entryDialogMode = mode;
     entryDialogOpen = true;
@@ -268,8 +269,8 @@
         discardRecording,
         recordingStopped: (reason) => {
           if (reason === 'limit') AppNotification.display($t`Recording stopped at its time limit`, {timeout: 'short'});
-          // Hidden while the app is in view: the plugin opened an entry over itself.
-          else if (reason === 'hidden' && !document.hidden) AppNotification.display($t`Recording stopped`, {timeout: 'short'});
+          // The user can see the app, so tell them why the badge went (e.g. the plugin opened an entry over itself).
+          else if (reason === 'hidden' && document.visibilityState === 'visible') AppNotification.display($t`Recording stopped`, {timeout: 'short'});
           pluginHost.recordingStopped(reason);
         },
         pluginCovered: () => entryDialogOpen,

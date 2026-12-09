@@ -28,6 +28,7 @@ test.beforeEach(async ({page}) => {
 });
 
 const AUDIO_WS = 'seh-Zxxx-x-audio';
+const ONE_PIXEL_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const PLUGIN = 'Capture test';
 
 const captureHtml = pluginHtml(PLUGIN, {
@@ -255,6 +256,7 @@ test('hiding the app stops a headless recording', async ({page}) => {
   });
   await expect(frame.getByTestId('events')).toHaveText('hidden;');
   await expect(page.getByTestId('plugin-recording')).toBeHidden();
+  await expect(page.getByText('Recording stopped', {exact: true})).toBeHidden();
 });
 
 test('capturePhoto takes a picked file, and the picture is saved only with the approved write', async ({page}) => {
@@ -266,11 +268,9 @@ test('capturePhoto takes a picked file, and the picture is saved only with the a
   await expect(dialog.getByTestId('capture-label')).toHaveText('nyumba');
   const chooser = page.waitForEvent('filechooser');
   await dialog.getByRole('button', {name: 'Choose file'}).click();
-  // A 1x1 PNG.
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-  await (await chooser).setFiles({name: 'photo.png', mimeType: 'image/png', buffer: png});
+  await (await chooser).setFiles({name: 'photo.png', mimeType: 'image/png', buffer: ONE_PIXEL_PNG});
   await expect(dialog).toBeHidden();
-  await expect(frame.getByTestId('status')).toHaveText(`captured:picture:image/png:${png.length}`);
+  await expect(frame.getByTestId('status')).toHaveText(`captured:picture:image/png:${ONE_PIXEL_PNG.length}`);
   expect(await saveFileCalls(page)).toBe(0);
 
   await frame.getByRole('button', {name: 'Attach photo'}).click();
@@ -343,12 +343,13 @@ test('reloading while the microphone is still opening leaves no recording runnin
   await expect(reloaded.getByTestId('entry')).not.toBeEmpty({timeout: 15000});
 
   await page.evaluate(() => (window as unknown as {openMic: () => void}).openMic());
-  await page.waitForTimeout(1000);
+  function trackStates() {
+    return page.evaluate(() => (window as unknown as {micTracks: MediaStreamTrack[]}).micTracks.map(track => track.readyState));
+  }
+  // The recorder opens the microphone twice: once to warm it up, once to record.
+  await expect.poll(trackStates).toHaveLength(2);
+  await expect.poll(trackStates).toEqual(['ended', 'ended']);
   await expect(page.getByTestId('plugin-recording')).toBeHidden();
-  const tracks = await page.evaluate(() =>
-    (window as unknown as {micTracks: MediaStreamTrack[]}).micTracks.map(track => track.readyState));
-  expect(tracks.length).toBeGreaterThan(0);
-  expect(tracks).not.toContain('live');
 
   await reloaded.getByRole('button', {name: 'Start', exact: true}).click();
   await expect(reloaded.getByTestId('status')).toHaveText('recording');
@@ -369,7 +370,7 @@ test('opening an entry over the plugin stops its recording, and none can start w
   await expect(page.getByText('Recording stopped', {exact: true})).toBeVisible();
 
   // The dialog blocks clicks, not the plugin's own script.
-  await frame.locator('#start').dispatchEvent('click');
+  await frame.getByRole('button', {name: 'Start', exact: true}).dispatchEvent('click');
   await expect(frame.getByTestId('status')).toHaveText(/^error:invalid-state:/);
   await expect(badge).toBeHidden();
 
@@ -381,13 +382,11 @@ test('opening an entry over the plugin stops its recording, and none can start w
 
 test('a trusted write says which captures it saved', async ({page}) => {
   const frame = await runCapturePlugin(page);
-  // A 1x1 PNG.
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   async function capturePhoto() {
     await frame.getByRole('button', {name: 'Photo', exact: true}).click();
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('dialog', {name: 'Add picture'}).getByRole('button', {name: 'Choose file'}).click();
-    await (await chooser).setFiles({name: 'photo.png', mimeType: 'image/png', buffer: png});
+    await (await chooser).setFiles({name: 'photo.png', mimeType: 'image/png', buffer: ONE_PIXEL_PNG});
     await expect(frame.getByTestId('status')).toHaveText(/^captured:picture:/);
   }
 
@@ -399,6 +398,19 @@ test('a trusted write says which captures it saved', async ({page}) => {
   await capturePhoto();
   await frame.getByRole('button', {name: 'Attach photo'}).click();
   await expect(frame.getByTestId('status')).toHaveText(/^attached:/);
-  const toast = page.locator('[data-sonner-toast]', {hasText: `“${PLUGIN}” changed an entry`});
-  await expect(toast).toContainText('Includes 1 new picture');
+  await expect(page.getByText(`“${PLUGIN}” changed an entry`)).toBeVisible();
+  await expect(page.getByText('Includes 1 new picture')).toBeVisible();
+});
+
+test('a fullscreen plugin that opens an entry leaves fullscreen, so the entry shows', async ({page}) => {
+  const frame = await runCapturePlugin(page);
+  await frame.getByRole('button', {name: 'Start', exact: true}).click();
+  await expect(page.getByTestId('plugin-recording')).toBeVisible();
+  await page.getByRole('button', {name: 'Fullscreen', exact: true}).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+
+  await frame.getByRole('button', {name: 'Open entry'}).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByText('Recording stopped', {exact: true})).toBeVisible();
 });

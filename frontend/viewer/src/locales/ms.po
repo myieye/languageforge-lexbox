@@ -2507,13 +2507,13 @@ msgstr ""
 msgid "Include subdomains"
 msgstr "Sertakan subdomain"
 
-#. Second line of a notification after a trusted plugin saved a change, e.g. "Includes 1 new recording"
-#. {0} = a count of new recordings or new pictures the change saved, e.g. "2 new pictures"
+#. Second line of the notification shown when a trusted plugin changes the dictionary, e.g. "Includes 1 new recording"
+#. {0} = a count of new recordings or new pictures the change adds, e.g. "2 new pictures"
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "Includes {0}"
 msgstr ""
 
-#. Second line of a notification after a trusted plugin saved a change that attached both kinds of media
+#. Second line of the notification shown when a trusted plugin's change adds both new recordings and new pictures
 #. {0} = count of new recordings, e.g. "1 new recording"; {1} = count of new pictures, e.g. "2 new pictures"
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "Includes {0} and {1}"
@@ -3912,7 +3912,7 @@ msgstr ""
 msgid "Recording started"
 msgstr ""
 
-#. Short notification: the app ended a plugin's microphone recording because the plugin opened an entry over itself
+#. Short notification: the app ended a plugin's microphone recording, e.g. because the plugin opened an entry over itself
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "Recording stopped"
 msgstr ""
