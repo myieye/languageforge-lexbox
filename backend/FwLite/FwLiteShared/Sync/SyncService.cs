@@ -177,8 +177,8 @@ public class SyncService(
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                // Not SetupProjectContext: the sync already migrated the db and cached its ProjectData, which a
-                // refresh from here could overwrite with an older copy.
+                // Not SetupProjectContext: a project that syncs already has a migrated db and cached ProjectData,
+                // which a refresh from here could overwrite with an older copy.
                 scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContextForNewDb(project);
                 await scope.ServiceProvider.GetRequiredService<CrdtPluginApi>().DownloadMissingFiles();
             }

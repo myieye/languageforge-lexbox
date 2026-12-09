@@ -138,6 +138,8 @@ public class LcmMediaService(
         catch (Exception e)
         {
             tcs.SetException(e);
+            // This caller rethrows e itself, and a fault nobody joined would be logged as an unobserved task exception
+            _ = tcs.Task.Exception;
             throw;
         }
         finally

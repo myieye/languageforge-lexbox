@@ -100,6 +100,30 @@ public class PluginFileDownloadTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DownloadIfMissing_LeavesNoUnobservedExceptionWhenItFails()
+    {
+        var fileId = (await AddServerFile("<p>missing</p>")).FileId;
+        _server.Files.TryRemove(fileId, out _);
+        var unobserved = new ConcurrentQueue<Exception>();
+        EventHandler<UnobservedTaskExceptionEventArgs> onUnobserved = (_, e) => unobserved.Enqueue(e.Exception);
+        TaskScheduler.UnobservedTaskException += onUnobserved;
+        try
+        {
+            var download = () => MediaService.DownloadIfMissing(fileId);
+            await download.Should().ThrowAsync<Exception>();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= onUnobserved;
+        }
+
+        // the app logs unobserved exceptions as errors, which are reported to Mixpanel
+        unobserved.Should().NotContain(e => e.ToString().Contains(fileId.ToString()));
+    }
+
+    [Fact]
     public async Task DownloadIfMissing_SkipsAFileNotOnTheServerYet()
     {
         var fileId = Guid.NewGuid();
@@ -209,7 +233,7 @@ public class PluginFileDownloadTests : IAsyncLifetime
         public ConcurrentQueue<Guid> Requests { get; } = new();
         public Task Hold { get; set; } = Task.CompletedTask;
 
-        public Task<bool> WaitForRequest(TimeSpan timeout) => _requestsReceived.WaitAsync(timeout);
+        public async Task<bool> WaitForRequest(TimeSpan timeout) => await _requestsReceived.WaitAsync(timeout);
 
         public async Task<HttpResponseMessage> DownloadFile(Guid fileId)
         {
