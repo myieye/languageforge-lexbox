@@ -255,8 +255,7 @@ public abstract class ExampleSentenceTestsBase : MiniLcmTestBase
     }
 
     /// <summary>
-    /// Tests that a deleted example-sentence can be recreated.
-    /// This is necessary if Chorus recreates an example-sentence due to a merge conflict.
+    /// Sync recreates a deleted example sentence through SubmitCreateExampleSentence when Chorus brings it back in a merge.
     /// </summary>
     [Fact]
     public async Task RecreateDeletedExampleSentence()
@@ -268,8 +267,21 @@ public abstract class ExampleSentenceTestsBase : MiniLcmTestBase
         var deleted = await Api.GetExampleSentence(_entryId, _senseId, _exampleSentenceId);
         deleted.Should().BeNull();
 
-        var recreated = await Api.CreateExampleSentence(_entryId, _senseId, initial);
+        await Api.SubmitCreateExampleSentence(_entryId, _senseId, initial);
+        var recreated = await Api.GetExampleSentence(_entryId, _senseId, _exampleSentenceId);
         recreated.Should().NotBeNull();
         recreated.Should().BeEquivalentTo(initial);
+    }
+
+    [Fact]
+    public async Task CreateExampleSentence_RejectsIdInUse()
+    {
+        var initial = await Api.GetExampleSentence(_entryId, _senseId, _exampleSentenceId);
+
+        var act = () => Api.CreateExampleSentence(_entryId, _senseId,
+            new ExampleSentence { Id = _exampleSentenceId, Sentence = { { "en", new RichString("new", "en") } } });
+
+        await act.Should().ThrowAsync<DuplicateObjectException>();
+        (await Api.GetExampleSentence(_entryId, _senseId, _exampleSentenceId)).Should().BeEquivalentTo(initial);
     }
 }

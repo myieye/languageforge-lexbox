@@ -37,7 +37,7 @@ test.describe('Missing filter', () => {
         complexFormTypes: [],
         publishIn: [],
         homographNumber: 0,
-      }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+      }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false, allowExistingIds: false});
       return id;
     }, {hw: headword, withSense, morphType: MorphTypeKind.Stem});
   }

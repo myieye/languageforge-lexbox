@@ -129,6 +129,7 @@ public class CrdtEntryApi(
     {
         options ??= CreateEntryOptions.WithMainPublication;
         await using var repo = await repoFactory.CreateRepoAsync();
+        if (!options.AllowExistingIds) await repo.ThrowIfInUse(CreatedIds.Of(entry));
 
         // This is our primitive logic for now:
         // If 0, we assume the caller did not specify a number, so we're responsible

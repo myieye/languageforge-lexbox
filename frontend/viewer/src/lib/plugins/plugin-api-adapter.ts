@@ -670,7 +670,7 @@ export class PluginApiAdapter implements PluginApiMethods {
       identifiedBy: entry,
       captures,
       apply: async saved => (await this.withHeadwords([
-        await this.api.createEntry(replaceStrings(entry, saved), {includeComplexFormsAndComponents: false, autoAddMainPublication: true}),
+        await this.api.createEntry(replaceStrings(entry, saved), {includeComplexFormsAndComponents: false, autoAddMainPublication: true, allowExistingIds: false}),
       ]))[0],
     };
   }

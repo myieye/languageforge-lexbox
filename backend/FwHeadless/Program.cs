@@ -33,6 +33,8 @@ builder.Services.AddExceptionHandler(options =>
             return StatusCodes.Status400BadRequest;
         if (exception is MiniLcm.Exceptions.NotFoundException)
             return StatusCodes.Status404NotFound;
+        if (exception is MiniLcm.Exceptions.DuplicateObjectException)
+            return StatusCodes.Status409Conflict;
         return StatusCodes.Status500InternalServerError;
     };
 });

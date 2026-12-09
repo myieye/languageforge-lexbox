@@ -126,6 +126,25 @@ public class CrdtEntrySyncTests(ExtraWritingSystemsSyncFixture fixture) : EntryS
 
     #endregion
 
+    // Chorus can bring back an entry that CRDT deleted, so FwData has it and the snapshot doesn't.
+    [Fact]
+    public async Task SyncFull_EntryAddedWithIdDeletedInCrdt_RecreatesIt()
+    {
+        var entry = await Api.CreateEntry(new()
+        {
+            Id = Guid.NewGuid(),
+            LexemeForm = { { "en", "victim" } },
+            Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "gloss" } } }]
+        });
+        await Api.DeleteEntry(entry.Id);
+        var expected = entry.Copy();
+
+        await EntrySync.SyncFull([], [entry], Api);
+
+        var actual = await Api.GetEntry(entry.Id);
+        actual.Should().BeEquivalentTo(expected);
+    }
+
     #region Complex form component referencing an entry deleted in CRDT
 
     // Component adds and reorders touching an entry CRDT deleted are moot and must be skipped, not throw and wedge the whole sync.
@@ -369,7 +388,8 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
         var expected = after.Copy();
 
         // Don't auto-add the main publication when staging data: the sync path under test (EntrySync) never does.
-        var asIsEntryOptions = CreateEntryOptions.AsIs;
+        // The round trip deletes entries and then creates them again with the same ids.
+        var asIsEntryOptions = CreateEntryOptions.AsIs with { AllowExistingIds = true };
         if (roundTripApi is not null)
         {
             // round-tripping ensures we're dealing with realistic data

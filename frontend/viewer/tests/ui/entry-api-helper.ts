@@ -82,7 +82,7 @@ export class EntryApiHelper {
         publishIn: [],
         homographNumber: 0,
       };
-      const created = await api.createEntry(newEntry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+      const created = await api.createEntry(newEntry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false, allowExistingIds: false});
       return {id: created.id, headword: newHeadword};
     }, {idx: targetIndex, order: DEFAULT_ORDER, morphType: MorphTypeKind.Unknown});
   }
@@ -104,7 +104,7 @@ export class EntryApiHelper {
         complexFormTypes: [],
         publishIn: [],
         homographNumber: 0,
-      }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+      }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false, allowExistingIds: false});
       return {id: created.id};
     }, {forms: lexemeForm, morphType: MorphTypeKind.Stem});
   }
@@ -126,7 +126,7 @@ export class EntryApiHelper {
         publishIn: [],
         homographNumber: 0,
       };
-      const created = await api.createEntry(newEntry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+      const created = await api.createEntry(newEntry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false, allowExistingIds: false});
       return {id: created.id, headword: hw};
     }, {hw: headword, morphType: MorphTypeKind.Unknown});
   }
