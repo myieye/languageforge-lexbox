@@ -306,6 +306,7 @@
   EntityType: Plugin
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      ApiVersion (int) Required
       Contexts (string[]) Required
         Annotations: 
           Relational:ColumnType: jsonb

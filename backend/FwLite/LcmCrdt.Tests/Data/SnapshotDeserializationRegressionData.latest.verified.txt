@@ -8110,21 +8110,22 @@
     "$type": "MiniLcmCrdtAdapter",
     "Obj": {
       "$type": "Plugin",
-      "Id": "d7508a83-9d61-1061-6a59-46ac11ca7a2d",
+      "Id": "59da3cce-26c8-1aaf-4bde-b79d518b857b",
       "DeletedAt": null,
-      "Name": "Vietnam",
-      "Description": "solution",
+      "Name": "copy",
+      "Description": "seamless",
       "MediaUri": "sil-media://not-found/00000000-0000-0000-0000-000000000000",
-      "FileSize": 2316938097468463916,
+      "FileSize": 5372169511675328511,
       "Permissions": [
-        "Plastic"
+        "system"
       ],
       "Contexts": [
-        "Yemeni Rial"
+        "indexing"
       ],
       "Requires": [
-        "Money Market Account"
-      ]
+        "Grocery, Jewelery \u0026 Shoes"
+      ],
+      "ApiVersion": -163155879
     }
   }
 ]

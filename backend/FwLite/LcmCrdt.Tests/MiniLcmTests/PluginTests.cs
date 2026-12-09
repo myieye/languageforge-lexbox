@@ -34,6 +34,7 @@ public class PluginTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFi
             Permissions = ["edit"],
             Contexts = ["entry"],
             Requires = ["history"],
+            ApiVersion = 2,
         };
     }
 
@@ -69,6 +70,7 @@ public class PluginTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFi
         fetched.Permissions.Should().Equal("edit");
         fetched.Contexts.Should().Equal("entry");
         fetched.Requires.Should().Equal("history");
+        fetched.ApiVersion.Should().Be(2);
     }
 
     [Fact]
@@ -124,6 +126,7 @@ public class PluginTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFi
             Permissions = ["edit", "internet"],
             Contexts = [],
             Requires = ["comments"],
+            ApiVersion = 3,
         });
 
         var fetched = await Api.GetPlugin(created.Id);
@@ -134,6 +137,7 @@ public class PluginTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFi
         fetched.Permissions.Should().Equal("edit", "internet");
         fetched.Contexts.Should().BeEmpty();
         fetched.Requires.Should().Equal("comments");
+        fetched.ApiVersion.Should().Be(3);
     }
 
     [Fact]

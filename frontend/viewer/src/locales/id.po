@@ -752,6 +752,10 @@ msgstr ""
 msgid "Ask questions and get help on our community forum."
 msgstr "Ajukan pertanyaan dan dapatkan bantuan di forum komunitas kami."
 
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "Ask the AI to fix it"
+msgstr ""
+
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "Ask the AI to remove it"
@@ -826,6 +830,7 @@ msgstr "Kembali"
 msgid "Back to all tasks"
 msgstr ""
 
+#: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginRunView.svelte
@@ -996,6 +1001,11 @@ msgstr ""
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Changing the same field twice, for example, can result in two commits but only one change that needs to be applied to FieldWorks Classic. Commits can also consist of multiple changes."
 msgstr "Mengubah bidang yang sama dua kali, misalnya, dapat menghasilkan dua komit namun hanya satu perubahan yang perlu diterapkan ke FieldWorks Classic. Commit juga dapat terdiri dari beberapa perubahan."
+
+#: src/lib/plugins/PluginRunView.svelte
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "Check for updates"
+msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
@@ -1772,6 +1782,10 @@ msgstr ""
 msgid "Edits without asking"
 msgstr ""
 
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "Either the AI made a mistake, or the plugin was made for a newer version of FieldWorks Lite."
+msgstr ""
+
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "Empty comment"
 msgstr "Komentar kosong"
@@ -2069,6 +2083,10 @@ msgstr ""
 #: src/home/HomeView.svelte
 msgid "FieldWorks Lite collects usage data to help us improve it."
 msgstr "FieldWorks Lite mengumpulkan data penggunaan untuk membantu kami menyempurnakannya."
+
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "FieldWorks Lite doesn't recognize part of this plugin"
+msgstr ""
 
 #: src/lib/notifications/NotificationOutlet.svelte
 msgid "FieldWorks Lite has been updated. Restart to finish installing."
@@ -2731,6 +2749,11 @@ msgstr ""
 msgid "Louw-Nida codes"
 msgstr ""
 
+#. {0} and {1} are whole numbers: the plugin API version the plugin was written for, and the one this app has.
+#: src/lib/plugins/PluginNeedsNewerAppReasons.svelte
+msgid "Made for plugin API {0}. This FieldWorks Lite has plugin API {1}."
+msgstr ""
+
 #. Footer text in the project sidebar. The emoji flags are the countries of origin of the development team — do not translate.
 #: src/project/ProjectSidebar.svelte
 msgid "Made with ❤️ from 🇦🇹 🇹🇭 🇺🇸"
@@ -2981,6 +3004,15 @@ msgstr "Nama harus diisi"
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Needs {0}, which this project doesn't support, so it may not work properly"
+msgstr ""
+
+#. {0} is the feature name exactly as the plugin wrote it, for example "camera". Keep it as is.
+#: src/lib/plugins/PluginConsentCard.svelte
+msgid "Needs a feature this version of FieldWorks Lite doesn't have ({0}), so it may not work properly"
+msgstr ""
+
+#: src/lib/plugins/PluginsView.svelte
+msgid "Needs a newer version of FieldWorks Lite"
 msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
@@ -4968,6 +5000,10 @@ msgid "This plugin isn't on this device yet"
 msgstr ""
 
 #: src/lib/plugins/PluginRunView.svelte
+msgid "This plugin needs a newer version of FieldWorks Lite"
+msgstr ""
+
+#: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "This plugin no longer exists."
 msgstr ""
@@ -5215,6 +5251,15 @@ msgstr "Terjadi kesalahan yang tidak diketahui saat membuat proyek"
 msgid "Unknown error downloading {0}"
 msgstr "Kesalahan pengunduhan yang tidak diketahui {0}"
 
+#. {0} is the permission name exactly as the plugin wrote it, for example "Edit" or "camera". Keep it as is.
+#: src/lib/plugins/PluginNeedsNewerAppReasons.svelte
+msgid "Unknown permission: {0}"
+msgstr ""
+
+#: src/lib/plugins/PluginNeedsNewerAppReasons.svelte
+msgid "Unknown plugin API version"
+msgstr ""
+
 #. Error placeholder
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Unknown server"
@@ -5295,6 +5340,10 @@ msgstr "Pembaruan sedang diunduh di latar belakang. Silakan mulai ulang aplikasi
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Update failed to install."
 msgstr "Pembaruan gagal diinstal."
+
+#: src/lib/plugins/PluginRunView.svelte
+msgid "Update FieldWorks Lite on this device, then try again. If that doesn't help, ask a project manager to check the plugin."
+msgstr ""
 
 #. Error message when update is blocked by permissions
 #: src/lib/updates/UpdateDialogContent.svelte

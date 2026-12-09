@@ -16,5 +16,6 @@ export interface IPlugin extends IObjectWithId
 	permissions: string[];
 	contexts: string[];
 	requires: string[];
+	apiVersion: number;
 }
 /* eslint-enable */

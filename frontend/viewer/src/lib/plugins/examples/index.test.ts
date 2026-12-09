@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {parsePluginManifest} from '../plugin-manifest';
+import {needsNewerApp, parsePluginManifest} from '../plugin-manifest';
 import {examplePlugins, examplePluginsByPrimaryFunction, listedExamplePlugins} from './index';
 
 describe('example plugin registry', () => {
@@ -27,6 +27,12 @@ describe('example plugin registry', () => {
       expect(manifest.permissions.includes('internet'), `${example.key}: internet`).toBe(capabilities.has('internet'));
       expect(manifest.contexts.includes('entry'), `${example.key}: entry-menu`).toBe(capabilities.has('entry-menu'));
       expect(manifest.permissions.includes('microphone'), `${example.key}: microphone`).toBe(capabilities.has('microphone'));
+    }
+  });
+
+  it('runs on this app: no newer plugin API and no unknown permissions', {timeout: 30_000}, async () => {
+    for (const example of examplePlugins) {
+      expect(needsNewerApp(parsePluginManifest(await example.loadHtml())), example.key).toBe(false);
     }
   });
 

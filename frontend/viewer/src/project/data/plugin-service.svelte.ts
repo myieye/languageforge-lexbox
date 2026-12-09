@@ -4,7 +4,7 @@ import {ReadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/Re
 import {UploadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/UploadFileResult';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import type {DetachedResourceReturn} from '$project/detached-resource';
-import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
+import {manifestToStored, parsePluginManifest} from '$lib/plugins/plugin-manifest';
 import type {PluginContext} from '$lib/plugins/plugin-api-types';
 import {
   computePluginHash,
@@ -158,7 +158,6 @@ export class PluginService {
     htmlBytes: Uint8Array | undefined,
     existing?: {previous: IPlugin; previousHtml: string},
   ): Promise<{plugin: IPlugin; uploadedHtmlDigest?: ArrayBuffer}> {
-    const manifest = parsePluginManifest(draft.html);
     let mediaUri = existing?.previous.mediaUri;
     let fileSize = existing?.previous.fileSize;
     let uploadedHtmlDigest: ArrayBuffer | undefined;
@@ -190,9 +189,7 @@ export class PluginService {
         description: draft.description,
         mediaUri: mediaUri!,
         fileSize: fileSize ?? 0,
-        permissions: manifest.permissions,
-        contexts: manifest.contexts,
-        requires: manifest.requires,
+        ...manifestToStored(parsePluginManifest(draft.html)),
       },
     };
   }

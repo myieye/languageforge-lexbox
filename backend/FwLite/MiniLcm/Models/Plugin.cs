@@ -35,6 +35,13 @@ public record Plugin : IObjectWithId<Plugin>
     public string[] Contexts { get; set; } = [];
     public string[] Requires { get; set; } = [];
 
+    /// <summary>
+    /// The plugin API version the plugin was written for (<c>fwlite-plugin-api</c> meta; 1 when it
+    /// doesn't say, so plugins saved before this field read as 1). An app with an older API lists
+    /// the plugin as needing a newer FW Lite.
+    /// </summary>
+    public int ApiVersion { get; set; } = 1;
+
     public Guid[] GetReferences()
     {
         return [];

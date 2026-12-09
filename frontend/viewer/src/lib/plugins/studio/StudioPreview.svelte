@@ -9,8 +9,11 @@
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import EntryOrSensePicker from '$lib/entry-editor/EntryOrSensePicker.svelte';
   import {createPluginDocUrl} from '../plugin-srcdoc';
+  import {needsNewerApp} from '../plugin-manifest';
   import PluginSandbox from '../PluginSandbox.svelte';
   import PluginConsentCard from '../PluginConsentCard.svelte';
+  import PluginNeedsNewerAppReasons from '../PluginNeedsNewerAppReasons.svelte';
+  import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import PluginRecordingBadge, {type ActiveRecording} from '../PluginRecordingBadge.svelte';
   import {useStudio} from './plugin-studio.svelte';
 
@@ -27,10 +30,13 @@
   let phoneWidth = $state(false);
   let recording = $state<ActiveRecording>();
 
+  let updateDialogOpen = $state(false);
+  const blocked = $derived(!!studio.previewDoc && needsNewerApp(studio.previewDoc.manifest));
+
   let docUrl = $state<string>();
   $effect(() => {
     const doc = studio.previewDoc;
-    if (!doc) {
+    if (!doc || blocked) {
       docUrl = undefined;
       return;
     }
@@ -107,6 +113,24 @@
       <div class="absolute inset-0 grid place-items-center text-muted-foreground">
         <Icon icon="i-mdi-loading" class="animate-spin size-8" />
       </div>
+    {:else if blocked && studio.previewDoc}
+      <div class="absolute inset-0 grid place-items-center overflow-y-auto p-6">
+        <div class="max-w-sm space-y-3 text-center" data-testid="plugin-needs-newer-app">
+          <Icon icon="i-mdi-alert-outline" class="size-10 text-amber-500" />
+          <div class="font-medium">{$t`FieldWorks Lite doesn't recognize part of this plugin`}</div>
+          <p class="text-sm text-muted-foreground">
+            {$t`Either the AI made a mistake, or the plugin was made for a newer version of FieldWorks Lite.`}
+          </p>
+          <PluginNeedsNewerAppReasons manifest={studio.previewDoc.manifest} />
+          <div class="flex flex-wrap justify-center gap-2">
+            <Button variant="outline" loading={studio.buildingChangePrompt} onclick={() => void studio.askToFixUnsupported()}>
+              {$t`Ask the AI to fix it`}
+            </Button>
+            <Button variant="ghost" onclick={() => updateDialogOpen = true}>{$t`Check for updates`}</Button>
+          </div>
+        </div>
+      </div>
+      <UpdateDialog bind:open={updateDialogOpen} />
     {:else if studio.needsConsent}
       <PluginConsentCard pluginName={title} manifest={studio.previewDoc?.manifest} onApprove={() => studio.approveSaved()} onGoBack={() => void studio.leave()} />
     {:else if docUrl && studio.previewDoc && (!needsEntry || previewEntry)}

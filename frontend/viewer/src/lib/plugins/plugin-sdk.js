@@ -66,7 +66,8 @@
   }
 
   window.fwlite = {
-    apiVersion: 1,
+    /** The plugin API version of this app, after ready. */
+    get apiVersion() { return context && context.apiVersion; },
     /** Resolves once the host has connected. All API calls implicitly wait for this. */
     ready: ready,
     get project() { return context && context.project; },

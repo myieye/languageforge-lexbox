@@ -19,6 +19,7 @@ public class EditPluginChange : EditChange<Plugin>, ISelfNamedType<EditPluginCha
         Permissions = plugin.Permissions;
         Contexts = plugin.Contexts;
         Requires = plugin.Requires;
+        ApiVersion = plugin.ApiVersion;
     }
 
     [JsonConstructor]
@@ -33,6 +34,7 @@ public class EditPluginChange : EditChange<Plugin>, ISelfNamedType<EditPluginCha
     public string[] Permissions { get; set; } = [];
     public string[] Contexts { get; set; } = [];
     public string[] Requires { get; set; } = [];
+    public int ApiVersion { get; set; } = 1;
 
     public override ValueTask ApplyChange(Plugin entity, IChangeContext context)
     {
@@ -43,6 +45,7 @@ public class EditPluginChange : EditChange<Plugin>, ISelfNamedType<EditPluginCha
         entity.Permissions = Permissions;
         entity.Contexts = Contexts;
         entity.Requires = Requires;
+        entity.ApiVersion = ApiVersion;
         return ValueTask.CompletedTask;
     }
 }

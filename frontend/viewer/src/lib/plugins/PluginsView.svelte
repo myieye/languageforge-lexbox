@@ -12,6 +12,7 @@
   import {type IPlugin} from '$lib/dotnet-types';
   import {sizeKb, usePluginService} from '$project/data/plugin-service.svelte';
   import {downloadPluginHtml} from './studio/studio-files';
+  import {manifestFromStored, needsNewerApp} from './plugin-manifest';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {AppNotification} from '$lib/notifications/notifications';
   import type {IconClass} from '$lib/icon-class';
@@ -235,6 +236,12 @@
                 </Card.Title>
                 {#if plugin.description?.trim()}
                   <p class="text-sm text-muted-foreground line-clamp-2">{plugin.description}</p>
+                {/if}
+                {#if needsNewerApp(manifestFromStored(plugin))}
+                  <p class="flex items-center gap-2 text-sm">
+                    <Icon icon="i-mdi-alert" class="text-amber-500" />
+                    {$t`Needs a newer version of FieldWorks Lite`}
+                  </p>
                 {/if}
                 <Card.Description class="flex flex-wrap items-center gap-2">
                   <span>{$t`${sizeKb(plugin.fileSize)} KB`}</span>
