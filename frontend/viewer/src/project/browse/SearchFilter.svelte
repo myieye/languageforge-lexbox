@@ -9,91 +9,71 @@
   import {formatNumber} from '$lib/components/ui/format';
   import ViewT from '$lib/views/ViewT.svelte';
   import {Input} from '$lib/components/ui/input';
-  import OpFilter, {type Op} from './filter/OpFilter.svelte';
+  import OpFilter from './filter/OpFilter.svelte';
+  import {fieldFilterClause} from './filter/field-filter';
   import WsSelect from './filter/WsSelect.svelte';
-  import FieldSelect, {type SelectedField} from './filter/FieldSelect.svelte';
-  import MissingSelect, {type MissingOption} from './filter/MissingSelect.svelte';
+  import FieldSelect from './filter/FieldSelect.svelte';
+  import MissingSelect from './filter/MissingSelect.svelte';
   import SemanticDomainSelect from './filter/SemanticDomainSelect.svelte';
   import PartOfSpeechSelect from './filter/PartOfSpeechSelect.svelte';
   import PublicationSelect from './filter/PublicationSelect.svelte';
   import MorphTypeSelect from './filter/MorphTypeSelect.svelte';
-  import CommentSelect, {type CommentFilter} from './filter/CommentSelect.svelte';
-  import {sameFilter, toGridify, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
+  import CommentSelect from './filter/CommentSelect.svelte';
+  import {sameFilter, toGridify, viewDefaultMorphTypeFilter} from './filter/morph-type-filter';
   import {watch} from 'runed';
   import {Icon} from '$lib/components/ui/icon';
   import Label from '$lib/components/ui/label/label.svelte';
-  import type {ISemanticDomain, IPartOfSpeech, IPublication} from '$lib/dotnet-types';
   import {Switch} from '$lib/components/ui/switch';
   import ResponsivePopup from '$lib/components/responsive-popup/responsive-popup.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {Button, XButton} from '$lib/components/ui/button';
   import Hotkey from '$lib/components/hotkey/hotkey.svelte';
   import {useFeatures} from '$lib/services/feature-service';
+  import {useBrowseState} from './browse-state.svelte';
 
   const uid = $props.id();
   const features = useFeatures();
   const stats = useProjectStats();
   const viewService = useViewService();
   const wsService = useWritingSystemService();
+  const browseState = useBrowseState();
 
   let {
-    search = $bindable(),
     matchDiacritics = $bindable(false),
     gridifyFilter = $bindable(undefined),
-    semanticDomain = $bindable(),
-    partOfSpeech = $bindable(),
-    publication = $bindable(),
-    unreadComments = $bindable(false),
+    userFilterActive = $bindable(false),
   }: {
-    search: string;
     matchDiacritics?: boolean;
     gridifyFilter?: string;
-    semanticDomain?: ISemanticDomain;
-    partOfSpeech?: IPartOfSpeech;
-    publication?: IPublication;
-    unreadComments?: boolean;
+    userFilterActive?: boolean;
   } = $props();
 
   let inputRef = $state<HTMLInputElement | null>(null);
   let morphTypeTrigger = $state<HTMLElement | null>(null);
-  let missingField = $state<MissingOption | null>(null);
-  let selectedField = $state<SelectedField | null>(null);
-  let selectedWs = $state<string[]>(wsService.vernacularNoAudio.map(ws => ws.wsId));
-  let fieldFilterValue = $state('');
-  let filterOp = $state<Op>('contains')
-  let includeSubDomains = $state(false);
-  let userFilterActive = $state(false);
   let filterActive = $state(false);
-  // unreadComments is shared with the toolbar's unread badge, so it holds the 'unread' choice
-  let otherCommentFilter = $state<Exclude<CommentFilter, 'unread'> | null>(null);
-  const commentFilter = $derived<CommentFilter | null>(unreadComments ? 'unread' : otherCommentFilter);
-  function setCommentFilter(value: CommentFilter | null) {
-    unreadComments = value === 'unread';
-    otherCommentFilter = value === 'unread' ? null : value;
-  }
-  watch(() => unreadComments, (unread) => {
-    if (unread) otherCommentFilter = null;
-  });
+  const fieldWritingSystems = $derived(browseState.selectedField
+    ? wsService.pickWritingSystems(browseState.selectedField.ws).map(ws => ws.wsId)
+    : []);
+  const selectedWs = $derived(browseState.selectedWs?.filter(ws => fieldWritingSystems.includes(ws)) ?? fieldWritingSystems);
 
   function focusSearch() {
     inputRef?.focus();
     inputRef?.select();
   }
 
-  function viewDefaultMorphTypes(): MorphTypeFilter {
-    return viewDefaultMorphTypeFilter(viewService.currentView.base);
-  }
-
+  const viewBase = $derived(viewService.currentView.base);
+  const morphTypes = $derived(browseState.morphTypes(viewBase));
   // Views act as presets: switching view base replaces the morph type filter, even one the user cleared
-  let morphTypes = $state<MorphTypeFilter>(viewDefaultMorphTypes());
-  watch(() => viewService.currentView.base, () => {
-    morphTypes = viewDefaultMorphTypes();
+  watch(() => viewBase, () => {
+    browseState.setMorphTypes(viewBase, viewDefaultMorphTypeFilter(viewBase));
   }, {lazy: true});
 
-  const morphTypesAtDefault = $derived(sameFilter(morphTypes, viewDefaultMorphTypes()));
+  const morphTypesAtDefault = $derived(sameFilter(morphTypes, viewDefaultMorphTypeFilter(viewBase)));
   const showLiteMorphHint = $derived(morphTypesAtDefault && viewService.currentView.base === ViewBase.FwLite);
 
   $effect(() => {
+    const {missingField, selectedField, fieldFilterValue, filterOp, semanticDomain, includeSubDomains,
+      partOfSpeech, publication, commentFilter} = browseState;
     let newFilter: string[] = [];
     switch (missingField?.id) {
       case 'examples': newFilter.push('Senses.ExampleSentences=null'); break;
@@ -104,22 +84,8 @@
       case 'publication': newFilter.push('PublishIn=null'); break;
     }
 
-    if (selectedField && fieldFilterValue && selectedWs?.length > 0) {
-      let op: string;
-      switch (filterOp) {
-        case 'starts-with': op = '^'; break;
-        case 'contains': op = '=*'; break;
-        case 'ends-with': op = '$'; break;
-        case 'equals': op = '='; break;
-        case 'not-equals': op = '!='; break;
-      }
-      let fieldFilter = [];
-      let escapedValue = escapeGridifyValue(fieldFilterValue);
-      for (let ws of selectedWs) {
-        fieldFilter.push(`${selectedField.id}[${ws}]${op}${escapedValue}`);
-      }
-      //construct a filter like LexemeForm[en]=value|LexemeForm[fr]=value
-      newFilter.push('(' + fieldFilter.join('|') + ')')
+    if (selectedField && fieldFilterValue && selectedWs.length > 0) {
+      newFilter.push(fieldFilterClause(selectedField.id, selectedWs, filterOp, fieldFilterValue, matchDiacritics));
     }
 
     if (semanticDomain) {
@@ -150,30 +116,7 @@
     gridifyFilter = newFilter.join(', ');
   });
 
-
-  function escapeGridifyValue(v: string) {
-    //from https://alirezanet.github.io/Gridify/guide/filtering#escaping
-    return v.replace(/([(),|\\]|\/i)/g, '\\$1');
-  }
-
-  const canReset = $derived(userFilterActive || !!search || fieldFilterValue !== '' || !morphTypesAtDefault);
-
-  function resetFilters() {
-    search = '';
-    missingField = null;
-    // null tells FieldSelect to fall back to its default field; WsSelect then reacts to the
-    // wsType change and repopulates selectedWs with the full writing-system set.
-    selectedField = null;
-    selectedWs = wsService.vernacularNoAudio.map(ws => ws.wsId);
-    fieldFilterValue = '';
-    filterOp = 'contains';
-    includeSubDomains = false;
-    semanticDomain = undefined;
-    partOfSpeech = undefined;
-    publication = undefined;
-    setCommentFilter(null);
-    morphTypes = viewDefaultMorphTypes();
-  }
+  const canReset = $derived(userFilterActive || !!browseState.search || browseState.fieldFilterValue !== '' || !morphTypesAtDefault);
 
   let filtersExpanded = $state(false);
 </script>
@@ -194,10 +137,10 @@
 
 <div class="flex items-center gap-0.5">
   <Sidebar.Trigger icon="i-mdi-menu" class="aspect-square p-0" />
-  <ComposableInput bind:value={search} bind:inputRef inputProps={{ 'aria-label': $t`Filter` }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
+  <ComposableInput bind:value={browseState.search} bind:inputRef inputProps={{ 'aria-label': $t`Filter` }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
     {#snippet after()}
-      {#if search}
-        <XButton onclick={() => search = ''} class="bg-transparent"/>
+      {#if browseState.search}
+        <XButton onclick={() => browseState.search = ''} class="bg-transparent"/>
       {/if}
       <ResponsivePopup
         bind:open={filtersExpanded}
@@ -208,7 +151,7 @@
         }}
       >
         {#snippet titleActions()}
-          <Button variant="ghost" size="sm" icon="i-mdi-filter-remove-outline" onclick={resetFilters} disabled={!canReset} title={$t`Reset to view defaults`}>
+          <Button variant="ghost" size="sm" icon="i-mdi-filter-remove-outline" onclick={() => browseState.resetFilters()} disabled={!canReset} title={$t`Reset to view defaults`}>
             {$t`Reset`}
           </Button>
         {/snippet}
@@ -226,44 +169,44 @@
           </div>
           <div class="flex flex-col">
             <Label id="{uid}-morph-type-label" class="p-2">{$t`Morph type`}</Label>
-            <MorphTypeSelect bind:value={morphTypes} bind:triggerRef={morphTypeTrigger} labelledBy="{uid}-morph-type-label"
+            <MorphTypeSelect bind:value={() => morphTypes, (v) => browseState.setMorphTypes(viewBase, v)} bind:triggerRef={morphTypeTrigger} labelledBy="{uid}-morph-type-label"
               describedBy={showLiteMorphHint ? `${uid}-lite-morph-hint` : undefined} />
             {#if showLiteMorphHint}
               <p id="{uid}-lite-morph-hint" class="flex gap-1 text-xs text-muted-foreground mt-1 px-1">
                 <Icon icon="i-mdi-information-outline" class="size-3.5 shrink-0 mt-px" />
                 <span>
                   {$t`This view shows only whole words and phrases.`}
-                  <button type="button" class="underline hover:text-foreground" onclick={() => { morphTypes = 'all'; morphTypeTrigger?.focus(); }}>{$t`Show all`}</button>
+                  <button type="button" class="underline hover:text-foreground" onclick={() => { browseState.setMorphTypes(viewBase, 'all'); morphTypeTrigger?.focus(); }}>{$t`Show all`}</button>
                 </span>
               </p>
             {/if}
           </div>
           <div class="flex flex-col">
             <Label class="p-2">{$t`Semantic domain`}</Label>
-            <SemanticDomainSelect bind:value={semanticDomain} />
+            <SemanticDomainSelect bind:value={browseState.semanticDomain} />
             <Switch
               class="mt-1.5"
-              disabled={!semanticDomain}
-              bind:checked={includeSubDomains}
+              disabled={!browseState.semanticDomain}
+              bind:checked={browseState.includeSubDomains}
               label={$t`Include subdomains`}
             />
           </div>
           <div class="flex flex-col">
             <Label class="p-2">{pt($t`Grammatical info.`, $t`Part of speech`, viewService.currentView)}</Label>
-            <PartOfSpeechSelect bind:value={partOfSpeech} />
+            <PartOfSpeechSelect bind:value={browseState.partOfSpeech} />
           </div>
           <div class="flex flex-col">
             <Label class="p-2">{$t`Publication`}</Label>
-            <PublicationSelect bind:value={publication} />
+            <PublicationSelect bind:value={browseState.publication} />
           </div>
           <div class="flex flex-col">
             <Label class="p-2">{$t`Incomplete entries`}</Label>
-            <MissingSelect bind:value={missingField} />
+            <MissingSelect bind:value={browseState.missingField} />
           </div>
           {#if features.comments}
             <div class="flex flex-col">
               <Label id="{uid}-comments-label" class="p-2">{$t`Comments`}</Label>
-              <CommentSelect bind:value={() => commentFilter, setCommentFilter} labelledBy="{uid}-comments-label" />
+              <CommentSelect bind:value={browseState.commentFilter} labelledBy="{uid}-comments-label" />
             </div>
           {/if}
           <div class="flex flex-col">
@@ -271,14 +214,14 @@
             <div class="flex flex-col gap-2 items-stretch">
               <div class="flex flex-row gap-2 flex-1">
                 <!-- Field Picker -->
-                <FieldSelect bind:value={selectedField} />
+                <FieldSelect bind:value={browseState.selectedField} />
                 <!-- Writing System Picker -->
-                <WsSelect bind:value={selectedWs} wsType={selectedField?.ws} />
+                <WsSelect bind:value={() => selectedWs, (v) => browseState.selectedWs = v} wsType={browseState.selectedField?.ws} />
               </div>
               <div class="flex flex-row gap-2 flex-1">
-                <OpFilter bind:value={filterOp} />
+                <OpFilter bind:value={browseState.filterOp} />
                 <Input
-                  bind:value={fieldFilterValue}
+                  bind:value={browseState.fieldFilterValue}
                   placeholder={$t`Filter for...`}
                   class="flex-1"
                 />

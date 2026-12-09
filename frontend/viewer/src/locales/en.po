@@ -1030,6 +1030,11 @@ msgstr "clear"
 msgid "Clear filter"
 msgstr "Clear filter"
 
+#. Button under an empty Browse list. Turns off all filters but keeps the search text
+#: src/project/browse/EntriesList.svelte
+msgid "Clear filters"
+msgstr "Clear filters"
+
 #. Activity-log line. {0} = field label (e.g. "Gloss", "Definition"). Means the field's value was erased.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -1329,6 +1334,8 @@ msgid "Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list"
 msgstr "Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list"
 
 #. Read aloud by screen readers on the project switcher row of the project that is open now
+#. Also a badge in the manage custom views dialog, on the view that is in use now
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
 #: src/project/ProjectDropdown.svelte
 msgid "Current"
 msgstr "Current"
@@ -1374,6 +1381,10 @@ msgstr "Custom view"
 msgid "custom views"
 msgstr "custom views"
 
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Custom views are shared with everyone in this project. Each person chooses which view they use."
+msgstr "Custom views are shared with everyone in this project. Each person chooses which view they use."
+
 #. Theme option
 #: src/lib/components/ThemePicker.svelte
 msgid "Dark"
@@ -1414,6 +1425,8 @@ msgstr "Delete"
 #. Dialog title with item name
 #: src/lib/entry-editor/DeleteDialog.svelte
 #: src/lib/entry-editor/DeleteDialog.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "Delete {0}"
 msgstr "Delete {0}"
 
@@ -1498,7 +1511,7 @@ msgid "Details"
 msgstr "Details"
 
 #. Shown under "No words found" when the "Match diacritics exactly" search setting is on. Diacritics are accent and tone marks on letters, e.g. á, à, ã.
-#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesListEmptyState.svelte
 msgid "Diacritics must match exactly."
 msgstr "Diacritics must match exactly."
 
@@ -1673,6 +1686,11 @@ msgstr "e.g. th, sw"
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Edit"
 msgstr "Edit"
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Edit {0}"
+msgstr "Edit {0}"
 
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "Edit comment"
@@ -2190,6 +2208,20 @@ msgid "Filters"
 msgstr "Filters"
 
 #. Relevant view: Classic
+#. Lite view equivalent: "Filters might be hiding some words"
+#. Hint under "No entries found" when the user has filters turned on
+#: src/project/browse/EntriesList.svelte
+msgid "Filters might be hiding some entries"
+msgstr "Filters might be hiding some entries"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Filters might be hiding some entries"
+#. Hint under "No words found" when the user has filters turned on
+#: src/project/browse/EntriesList.svelte
+msgid "Filters might be hiding some words"
+msgstr "Filters might be hiding some words"
+
+#. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
 #. Search field placeholder in picker
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
@@ -2452,7 +2484,7 @@ msgid "If you add it"
 msgstr "If you add it"
 
 #. Button that turns off the "Match diacritics exactly" search setting, so searching "a" also finds á, à, ã.
-#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesListEmptyState.svelte
 msgid "Ignore diacritics"
 msgstr "Ignore diacritics"
 
@@ -2666,6 +2698,7 @@ msgid "loading..."
 msgstr "loading..."
 
 #: src/lib/media-manager/MediaManagerView.svelte
+#: src/project/browse/EntriesList.svelte
 msgid "Loading..."
 msgstr "Loading..."
 
@@ -3072,10 +3105,9 @@ msgstr "No audio"
 msgid "No authors"
 msgstr "No authors"
 
-#. Empty state message in the manage custom views dialog when none exist.
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "No custom views yet."
-msgstr "No custom views yet."
+msgid "No custom views yet. Create one to choose which fields and writing systems are shown."
+msgstr "No custom views yet. Create one to choose which fields and writing systems are shown."
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "No devices found. Make sure you're on the same Wi-Fi network."
@@ -3088,7 +3120,7 @@ msgstr "No Dictionaries found"
 #. Relevant view: Classic
 #. Lite view equivalent: "No words found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
-#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesListEmptyState.svelte
 msgid "No entries found"
 msgstr "No entries found"
 
@@ -3197,7 +3229,7 @@ msgstr "No visible changes"
 #. Relevant view: Lite
 #. Classic view equivalent: "No entries found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
-#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesListEmptyState.svelte
 msgid "No words found"
 msgstr "No words found"
 
@@ -3282,6 +3314,10 @@ msgstr "Now runs from an entry's menu"
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "Now uses the internet"
 msgstr "Now uses the internet"
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Now using {0}"
+msgstr "Now using {0}"
 
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Observer"
@@ -4400,6 +4436,11 @@ msgstr "Show fewer examples"
 msgid "Show or hide captions"
 msgstr "Show or hide captions"
 
+#. Floating button over the entries list, shown when the selected entry is off screen. Scrolls back to it.
+#: src/project/browse/ShowSelectedButton.svelte
+msgid "Show selected"
+msgstr "Show selected"
+
 #. Button in the activity view's change preview. It also shows the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
 msgid "Show unchanged fields"
@@ -5048,6 +5089,7 @@ msgstr "Try {0}"
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/project/browse/EntriesList.svelte
 msgid "Try again"
 msgstr "Try again"
 
@@ -5299,6 +5341,15 @@ msgstr "Uploading pictures is not supported here"
 #: src/project/SyncDialog.svelte
 msgid "USB Drive / Folder"
 msgstr "USB Drive / Folder"
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Use"
+msgstr "Use"
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Use {0}"
+msgstr "Use {0}"
 
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte

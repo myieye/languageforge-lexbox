@@ -1035,6 +1035,11 @@ msgstr "padam"
 msgid "Clear filter"
 msgstr ""
 
+#. Button under an empty Browse list. Turns off all filters but keeps the search text
+#: src/project/browse/EntriesList.svelte
+msgid "Clear filters"
+msgstr ""
+
 #. Activity-log line. {0} = field label (e.g. "Gloss", "Definition"). Means the field's value was erased.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -1334,6 +1339,8 @@ msgid "Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list"
 msgstr ""
 
 #. Read aloud by screen readers on the project switcher row of the project that is open now
+#. Also a badge in the manage custom views dialog, on the view that is in use now
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
 #: src/project/ProjectDropdown.svelte
 msgid "Current"
 msgstr ""
@@ -1379,6 +1386,10 @@ msgstr "Paparan tersuai"
 msgid "custom views"
 msgstr ""
 
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Custom views are shared with everyone in this project. Each person chooses which view they use."
+msgstr ""
+
 #. Theme option
 #: src/lib/components/ThemePicker.svelte
 msgid "Dark"
@@ -1419,6 +1430,8 @@ msgstr "Hapus"
 #. Dialog title with item name
 #: src/lib/entry-editor/DeleteDialog.svelte
 #: src/lib/entry-editor/DeleteDialog.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "Delete {0}"
 msgstr "Hapus {0}"
 
@@ -1503,7 +1516,7 @@ msgid "Details"
 msgstr "Butiran"
 
 #. Shown under "No words found" when the "Match diacritics exactly" search setting is on. Diacritics are accent and tone marks on letters, e.g. á, à, ã.
-#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesListEmptyState.svelte
 msgid "Diacritics must match exactly."
 msgstr ""
 
@@ -1678,6 +1691,11 @@ msgstr "contohnya th, sw"
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Edit"
 msgstr "Sunting"
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Edit {0}"
+msgstr ""
 
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "Edit comment"
@@ -2195,6 +2213,20 @@ msgid "Filters"
 msgstr "Penapis"
 
 #. Relevant view: Classic
+#. Lite view equivalent: "Filters might be hiding some words"
+#. Hint under "No entries found" when the user has filters turned on
+#: src/project/browse/EntriesList.svelte
+msgid "Filters might be hiding some entries"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Filters might be hiding some entries"
+#. Hint under "No words found" when the user has filters turned on
+#: src/project/browse/EntriesList.svelte
+msgid "Filters might be hiding some words"
+msgstr ""
+
+#. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
 #. Search field placeholder in picker
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
@@ -2457,7 +2489,7 @@ msgid "If you add it"
 msgstr ""
 
 #. Button that turns off the "Match diacritics exactly" search setting, so searching "a" also finds á, à, ã.
-#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesListEmptyState.svelte
 msgid "Ignore diacritics"
 msgstr ""
 
@@ -2671,6 +2703,7 @@ msgid "loading..."
 msgstr "memuat..."
 
 #: src/lib/media-manager/MediaManagerView.svelte
+#: src/project/browse/EntriesList.svelte
 msgid "Loading..."
 msgstr "Memuat..."
 
@@ -3077,10 +3110,9 @@ msgstr "Tiada audio"
 msgid "No authors"
 msgstr "Tiada pengarang"
 
-#. Empty state message in the manage custom views dialog when none exist.
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "No custom views yet."
-msgstr "Tiada paparan tersuai lagi."
+msgid "No custom views yet. Create one to choose which fields and writing systems are shown."
+msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "No devices found. Make sure you're on the same Wi-Fi network."
@@ -3093,7 +3125,7 @@ msgstr "Tiada Kamus ditemui"
 #. Relevant view: Classic
 #. Lite view equivalent: "No words found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
-#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesListEmptyState.svelte
 msgid "No entries found"
 msgstr "Tiada entri ditemui"
 
@@ -3202,7 +3234,7 @@ msgstr ""
 #. Relevant view: Lite
 #. Classic view equivalent: "No entries found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
-#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesListEmptyState.svelte
 msgid "No words found"
 msgstr "Tiada perkataan ditemui"
 
@@ -3286,6 +3318,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "Now uses the internet"
+msgstr ""
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Now using {0}"
 msgstr ""
 
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
@@ -4405,6 +4441,11 @@ msgstr ""
 msgid "Show or hide captions"
 msgstr "Tunjukkan atau sembunyikan kapsyen"
 
+#. Floating button over the entries list, shown when the selected entry is off screen. Scrolls back to it.
+#: src/project/browse/ShowSelectedButton.svelte
+msgid "Show selected"
+msgstr ""
+
 #. Button in the activity view's change preview. It also shows the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
 msgid "Show unchanged fields"
@@ -5053,6 +5094,7 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/project/browse/EntriesList.svelte
 msgid "Try again"
 msgstr "Cuba lagi"
 
@@ -5303,6 +5345,15 @@ msgstr "Memuat naik gambar tidak disokong di sini."
 
 #: src/project/SyncDialog.svelte
 msgid "USB Drive / Folder"
+msgstr ""
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Use"
+msgstr ""
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Use {0}"
 msgstr ""
 
 #. List item under the heading "A plugin can't"; it completes that sentence.
