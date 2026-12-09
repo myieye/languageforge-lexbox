@@ -182,6 +182,7 @@ test('plugin writes require user approval and apply after it', async ({page}) =>
 
 test('a fullscreen plugin that asks to write leaves fullscreen, so the request shows', async ({page}) => {
   await addPluginViaStudio(page, writeButtonPlugin('Fullscreen write'));
+  test.skip(!await page.evaluate(() => document.fullscreenEnabled), 'no Fullscreen API in this browser');
   await projectCard(page, 'Fullscreen write').getByRole('button', {name: 'Run'}).click();
   const frame = page.frameLocator('iframe[title="Fullscreen write"]');
   await page.getByRole('button', {name: 'Fullscreen', exact: true}).click();
