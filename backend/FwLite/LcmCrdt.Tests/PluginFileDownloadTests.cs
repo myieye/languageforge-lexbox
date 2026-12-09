@@ -7,6 +7,7 @@ using LcmCrdt.MiniLcmImp;
 using LcmCrdt.RemoteSync;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using MiniLcm.Media;
 using MiniLcm.Project;
 using Refit;
@@ -134,20 +135,52 @@ public class PluginFileDownloadTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DownloadMissingFiles_SharesTheDownloadWithAPluginOpenedMeanwhile()
+    public async Task DownloadMissingFiles_WaitsBeforeRetryingAFailedFile()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var pluginApi = ActivatorUtilities.CreateInstance<CrdtPluginApi>(_fixture.GetService<IServiceProvider>(), time);
+        var plugin = await AddSyncedPlugin("<p>synced</p>");
+        _server.Files.TryRemove(plugin.MediaUri.FileId, out var html);
+        await pluginApi.DownloadMissingFiles();
+
+        await pluginApi.DownloadMissingFiles();
+        _server.Requests.Should().ContainSingle();
+
+        _server.Files[plugin.MediaUri.FileId] = html!;
+        time.Advance(CrdtPluginApi.RetryFailedDownloadAfter);
+        await pluginApi.DownloadMissingFiles();
+        (await CachedHtml(plugin.MediaUri)).Should().Be("<p>synced</p>");
+    }
+
+    [Fact]
+    public Task DownloadMissingFiles_SharesTheDownloadWithAPluginOpenedMeanwhile() =>
+        AssertDownloadMissingFilesSharesTheDownloadWith(async fileId => (await MediaService.GetFileStream(fileId)).Stream!.Dispose());
+
+    [Fact]
+    public Task DownloadMissingFiles_SharesTheDownloadWithTheMediaManager() =>
+        AssertDownloadMissingFilesSharesTheDownloadWith(fileId => MediaService.DownloadResources([fileId]));
+
+    private async Task AssertDownloadMissingFilesSharesTheDownloadWith(Func<Guid, Task> download)
     {
         var plugin = await AddSyncedPlugin("<p>synced</p>");
         var release = new TaskCompletionSource();
         _server.Hold = release.Task;
-        var downloadMissing = PluginApi.DownloadMissingFiles();
-        (await _server.WaitForRequest(TimeSpan.FromSeconds(10))).Should().BeTrue();
+        try
+        {
+            var downloadMissing = PluginApi.DownloadMissingFiles();
+            (await _server.WaitForRequest(TimeSpan.FromSeconds(10))).Should().BeTrue();
 
-        var open = MediaService.GetFileStream(plugin.MediaUri.FileId);
-        // a second download reaches the server right away; sharing the first one never does
-        (await _server.WaitForRequest(TimeSpan.FromMilliseconds(500))).Should().BeFalse();
-        release.SetResult();
-        (await open).Stream!.Dispose();
-        await downloadMissing;
+            var other = download(plugin.MediaUri.FileId);
+            // a second download reaches the server right away; sharing the first one never does
+            (await _server.WaitForRequest(TimeSpan.FromMilliseconds(500))).Should().BeFalse();
+            release.SetResult();
+            await other;
+            await downloadMissing;
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
 
         _server.Requests.Should().ContainSingle();
         (await CachedHtml(plugin.MediaUri)).Should().Be("<p>synced</p>");

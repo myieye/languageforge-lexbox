@@ -356,7 +356,7 @@ public class LcmMediaService(
             MaxDegreeOfParallelism = 3
         }, async (resourceId, cancellationToken) =>
         {
-            await resourceService.DownloadResource(resourceId, this);
+            await GetOrStartDownload(resourceId);
         });
     }
 

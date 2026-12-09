@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using LcmCrdt.Changes;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
@@ -14,7 +15,8 @@ public class CrdtPluginApi(
     HarmonyChangeWriter harmonyChangeWriter,
     CurrentProjectService projectService,
     LcmMediaService mediaService,
-    ILogger<CrdtPluginApi> logger)
+    ILogger<CrdtPluginApi> logger,
+    TimeProvider timeProvider)
 {
     public async IAsyncEnumerable<Plugin> GetPlugins()
     {
@@ -57,20 +59,29 @@ public class CrdtPluginApi(
         await harmonyChangeWriter.AddChange(new DeleteChange<Plugin>(id));
     }
 
+    public static readonly TimeSpan RetryFailedDownloadAfter = TimeSpan.FromMinutes(5);
+    private static readonly ConcurrentDictionary<Guid, DateTimeOffset> FailedDownloads = new();
+
     /// <summary>
     /// Downloads the plugin files this device doesn't have, so a plugin works offline without having been opened
-    /// online first. A file that fails is logged and skipped.
+    /// online first. A file that fails is logged and skipped, and not retried for <see cref="RetryFailedDownloadAfter"/>:
+    /// this runs after every sync, so after every edit.
     /// </summary>
     public async Task DownloadMissingFiles()
     {
         foreach (var plugin in await GetPlugins().ToArrayAsync())
         {
+            var fileId = plugin.MediaUri.FileId;
+            if (FailedDownloads.TryGetValue(fileId, out var failedAt)
+                && timeProvider.GetUtcNow() - failedAt < RetryFailedDownloadAfter) continue;
             try
             {
-                await mediaService.DownloadIfMissing(plugin.MediaUri.FileId);
+                await mediaService.DownloadIfMissing(fileId);
+                FailedDownloads.TryRemove(fileId, out _);
             }
             catch (Exception e)
             {
+                FailedDownloads[fileId] = timeProvider.GetUtcNow();
                 logger.LogWarning(e, "Failed to download the file of plugin {PluginId}", plugin.Id);
             }
         }

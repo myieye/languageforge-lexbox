@@ -115,8 +115,7 @@ public class SyncService(
             // restarts it now that we know auth + network are healthy. If it's already running, the cache
             // short-circuits and this is effectively a no-op.
             _ = TryEnsureProjectChangeListener(project);
-            // Nothing else brings a new plugin file, and it keeps a failing download from retrying on every edit
-            if (syncResults.MissingFromLocal.Length > 0) DownloadPluginFilesInBackground(currentProjectService.Project);
+            DownloadPluginFilesInBackground(currentProjectService.Project);
             //need to await this, otherwise the database connection will be closed before the notifications are sent
             if (!skipNotifications) await syncResultsProcessor.SendNotifications(syncResults);
             return syncResults;
