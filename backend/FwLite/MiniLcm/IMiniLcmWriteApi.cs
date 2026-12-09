@@ -65,7 +65,7 @@ public interface IMiniLcmWriteApi
     #region Entry
     /// <summary>
     /// Creates an entry. With null <paramref name="options"/> the main publication is auto-added
-    /// (<see cref="CreateEntryOptions.WithMainPublication"/>); pass <see cref="CreateEntryOptions.AsIs"/> to keep publications as given (sync/import do this).
+    /// (<see cref="CreateEntryOptions.WithMainPublication"/>); pass <see cref="CreateEntryOptions.AsIs"/> to keep publications as given (import does; sync uses <see cref="CreateEntryOptions.ForSync"/>).
     /// Throws <see cref="Exceptions.DuplicateObjectException"/> if the entry, a sense or an example sentence has an id that's already in use,
     /// unless <see cref="CreateEntryOptions.AllowExistingIds"/>.
     /// </summary>

@@ -49,7 +49,7 @@ public static class MiniLcmRouteDocs
         "Every morph type in the project, e.g. root, stem or prefix, with the prefix and postfix tokens written around forms of that type.");
 
     public static readonly MiniLcmRouteDoc CreateEntry = new("Create an entry",
-        "Creates the entry as given, including its senses, example sentences, complex forms and components, and adds it to the main publication. Ids may be supplied by the caller. Returns the created entry with a `Location` header.");
+        "Creates the entry as given, including its senses, example sentences, complex forms and components, and adds it to the main publication. Ids may be supplied by the caller, but one that's already in use, even by a deleted object, gets a 409. Returns the created entry with a `Location` header.");
 
     public static readonly MiniLcmRouteDoc UpdateEntry = new("Update an entry",
         "Applies the difference between `before` (the entry as the caller last read it) and `after` (the entry as it should be now), so concurrent edits to other fields are kept. Both ids must match the route id. Returns the entry as stored.");

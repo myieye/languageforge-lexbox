@@ -1184,7 +1184,7 @@ public class FwDataMiniLcmApi(
         return await GetEntry(entry.Id) ?? throw new InvalidOperationException("Entry was not created");
     }
 
-    // LCM doesn't reject a reused entry id itself. It keeps no trace of deleted objects, so unlike CRDT this only catches live ones.
+    // LCM accepts a reused entry id without complaint. It keeps no trace of deleted objects, so unlike CRDT this only catches live ones.
     private void ThrowIfInUse(IEnumerable<Guid> ids)
     {
         foreach (var id in ids)
