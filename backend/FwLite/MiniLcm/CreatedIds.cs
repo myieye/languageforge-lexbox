@@ -23,7 +23,7 @@ public static class CreatedIds
         var unique = new HashSet<Guid>();
         foreach (var id in ids)
         {
-            if (id != Guid.Empty && !unique.Add(id)) throw DuplicateObjectException.ForId(id);
+            if (id != Guid.Empty && !unique.Add(id)) throw new DuplicateObjectException($"Id {id} is given to more than one object");
         }
         return unique;
     }

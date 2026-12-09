@@ -875,7 +875,7 @@ paths:
       tags:
         - Lexicon
       summary: Create an entry
-      description: "Creates the entry as given, including its senses, example sentences, complex forms and components, and adds it to the main publication. Ids may be supplied by the caller, but one that's already in use, even by a deleted object, gets a 409. Returns the created entry with a `Location` header.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
+      description: "Creates the entry as given, including its senses, example sentences, complex forms and components, and adds it to the main publication. Ids may be supplied by the caller, but an entry, sense or example sentence id that's already in use, even by a deleted object, gets a 409. Returns the created entry with a `Location` header.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
       parameters:
         - name: projectId
           in: path
