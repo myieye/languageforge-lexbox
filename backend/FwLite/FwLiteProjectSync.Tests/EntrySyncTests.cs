@@ -141,8 +141,7 @@ public class CrdtEntrySyncTests(ExtraWritingSystemsSyncFixture fixture) : EntryS
         await EntrySync.SyncFull([], [entry], Api);
 
         var actual = await Api.GetEntry(entry.Id);
-        actual.Should().NotBeNull();
-        actual.Senses.Should().ContainSingle().Which.Id.Should().Be(entry.Senses[0].Id);
+        actual.Should().BeEquivalentTo(entry);
     }
 
     #region Complex form component referencing an entry deleted in CRDT

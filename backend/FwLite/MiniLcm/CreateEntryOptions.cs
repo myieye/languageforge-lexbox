@@ -7,7 +7,7 @@ public record CreateEntryOptions(
     bool IncludeComplexFormsAndComponents = true,
     bool AutoAddMainPublication = false,
     /// <summary>
-    /// Accept entry, sense and example sentence ids already used by a live or deleted object.
+    /// Accept entry, sense and example sentence ids already in use (on CRDT that includes deleted objects).
     /// Only for recreating objects with their old ids (Restore, sync).
     /// </summary>
     bool AllowExistingIds = false
