@@ -142,16 +142,30 @@ public class PluginTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFi
     }
 
     [Fact]
-    public async Task EditFromAnAppWithoutApiVersion_KeepsTheStoredOne()
+    public async Task RenameFromAnAppWithoutApiVersion_KeepsTheStoredOne()
     {
-        var created = await CreatePluginAsManager("My Plugin");
+        await SetCurrentUser(ManagerUserId, UserProjectRole.Manager);
+        var created = await Api.CreatePlugin(NewPlugin("My Plugin") with { ApiVersion = 2 });
 
         await fixture.DataModel.AddChange(Guid.NewGuid(),
             new EditPluginChange(created.Id, created with { Name = "Renamed" }) { ApiVersion = null });
 
         var fetched = await Api.GetPlugin(created.Id);
         fetched!.Name.Should().Be("Renamed");
-        fetched.ApiVersion.Should().Be(created.ApiVersion);
+        fetched.ApiVersion.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task NewFileFromAnAppWithoutApiVersion_IsApi1()
+    {
+        await SetCurrentUser(ManagerUserId, UserProjectRole.Manager);
+        var created = await Api.CreatePlugin(NewPlugin("My Plugin") with { ApiVersion = 2 });
+        var newFile = new MediaUri(Guid.NewGuid(), "test.lexbox.org");
+
+        await fixture.DataModel.AddChange(Guid.NewGuid(),
+            new EditPluginChange(created.Id, created with { MediaUri = newFile }) { ApiVersion = null });
+
+        (await Api.GetPlugin(created.Id))!.ApiVersion.Should().Be(1);
     }
 
     [Fact]
