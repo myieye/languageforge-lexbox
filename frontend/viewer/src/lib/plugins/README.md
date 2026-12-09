@@ -3,13 +3,15 @@
 A plugin is **one self-contained HTML file**, written by a project member (usually with AI help),
 that runs inside FW Lite and works with the open project's dictionary data. The `Plugin` CRDT
 entity carries only metadata (name, description, extracted manifest, file reference); the HTML
-itself is stored as a **media resource** — the same Harmony `RemoteResource` path audio and
-pictures use — so the bytes upload/download on demand and work offline once cached. FieldWorks
-sees them under `LinkedFiles/Plugins`, but they are not ordinary linked files: FLExBridge's
-send/receive only includes `AudioVisual`, `Others` and `Pictures`, so a FLEx user's S/R won't
-record edits to them. Plugin files are immutable: each edit uploads a new content-named file and
-repoints the entity, so synced/cached copies can never go stale. The replaced file is deleted from
-the CRDT, but its server copy stays until sillsdev/harmony#168.
+itself is stored as a **media resource** (the same Harmony `RemoteResource` path audio and
+pictures use), so the bytes upload and download like any media file. Unlike pictures, a device
+downloads every plugin's file it lacks after each sync with Lexbox (`SyncService`), so plugins
+work offline without being opened online first. FieldWorks sees them under `LinkedFiles/Plugins`,
+but they are not ordinary linked files: FLExBridge's send/receive only includes `AudioVisual`,
+`Others` and `Pictures`, so a FLEx user's S/R won't record edits to them. Plugin files are
+immutable: each edit uploads a new content-named file and repoints the entity, so synced/cached
+copies can never go stale. The replaced file is deleted from the CRDT, but its server copy stays
+until sillsdev/harmony#168.
 
 ## Architecture
 

@@ -6,7 +6,9 @@ using LexCore.Sync;
 using LcmCrdt;
 using LcmCrdt.Data;
 using LcmCrdt.MediaServer;
+using LcmCrdt.MiniLcmImp;
 using LcmCrdt.RemoteSync;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MiniLcm;
@@ -27,7 +29,8 @@ public class SyncService(
     IOptions<AuthConfig> authOptions,
     ILogger<SyncService> logger,
     SyncRepository syncRepository,
-    SyncResultsProcessor syncResultsProcessor)
+    SyncResultsProcessor syncResultsProcessor,
+    IServiceScopeFactory scopeFactory)
 {
     public async Task<SyncResults> SafeExecuteSync(bool skipNotifications = false)
     {
@@ -112,6 +115,7 @@ public class SyncService(
             // restarts it now that we know auth + network are healthy. If it's already running, the cache
             // short-circuits and this is effectively a no-op.
             _ = TryEnsureProjectChangeListener(project);
+            DownloadPluginFilesInBackground(currentProjectService.Project);
             //need to await this, otherwise the database connection will be closed before the notifications are sent
             if (!skipNotifications) await syncResultsProcessor.SendNotifications(syncResults);
             return syncResults;
@@ -162,6 +166,27 @@ public class SyncService(
         {
             logger.LogWarning(e, "Failed to (re)start project change listener after sync");
         }
+    }
+
+    // Task.Run and a scope of its own keep this off the sync: SQLite runs even async calls synchronously, and
+    // BackgroundSyncService disposes the sync's scope as soon as the sync returns.
+    private void DownloadPluginFilesInBackground(CrdtProject project)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                // Not SetupProjectContext: a project that syncs already has a migrated db and cached ProjectData,
+                // which a refresh from here could overwrite with an older copy.
+                scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContextForNewDb(project);
+                await scope.ServiceProvider.GetRequiredService<CrdtPluginApi>().DownloadMissingFiles();
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "Failed to download plugin files for {ProjectName}", project.Name);
+            }
+        });
     }
 
     public async Task<ProjectSyncStatus> GetSyncStatus()

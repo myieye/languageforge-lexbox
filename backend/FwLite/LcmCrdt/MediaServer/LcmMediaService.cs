@@ -106,6 +106,16 @@ public class LcmMediaService(
         return new(File.OpenRead(localResource.LocalPath), Path.GetFileName(localResource.LocalPath));
     }
 
+    /// <summary>
+    /// Downloads the file unless this device has it or it isn't on the server yet, joining a download of it that's
+    /// already running.
+    /// </summary>
+    public async Task DownloadIfMissing(Guid fileId)
+    {
+        if (await resourceService.GetResource(fileId) is not { Local: false, Remote: true }) return;
+        await GetOrStartDownload(fileId);
+    }
+
     // Single-flight download starter. Uses the *value* overload of GetOrAdd, not the factory
     // overload: ConcurrentDictionary may invoke a factory more than once under contention, and an
     // async factory with side effects would start a separate DownloadResource on each invocation —
@@ -128,6 +138,8 @@ public class LcmMediaService(
         catch (Exception e)
         {
             tcs.SetException(e);
+            // This caller rethrows e itself, and a fault nobody joined would be logged as an unobserved task exception
+            _ = tcs.Task.Exception;
             throw;
         }
         finally
@@ -346,7 +358,7 @@ public class LcmMediaService(
             MaxDegreeOfParallelism = 3
         }, async (resourceId, cancellationToken) =>
         {
-            await resourceService.DownloadResource(resourceId, this);
+            await GetOrStartDownload(resourceId);
         });
     }
 

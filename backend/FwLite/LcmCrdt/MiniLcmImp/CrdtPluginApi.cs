@@ -1,7 +1,10 @@
+using System.Collections.Concurrent;
 using LcmCrdt.Changes;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
+using LcmCrdt.MediaServer;
 using LinqToDB.Async;
+using Microsoft.Extensions.Logging;
 using MiniLcm.Exceptions;
 using SIL.Harmony.Changes;
 
@@ -10,7 +13,10 @@ namespace LcmCrdt.MiniLcmImp;
 public class CrdtPluginApi(
     MiniLcmRepositoryFactory repoFactory,
     HarmonyChangeWriter harmonyChangeWriter,
-    CurrentProjectService projectService)
+    CurrentProjectService projectService,
+    LcmMediaService mediaService,
+    ILogger<CrdtPluginApi> logger,
+    TimeProvider timeProvider)
 {
     public async IAsyncEnumerable<Plugin> GetPlugins()
     {
@@ -51,6 +57,34 @@ public class CrdtPluginApi(
         await using var repo = await repoFactory.CreateRepoAsync();
         _ = await repo.GetPlugin(id) ?? throw NotFoundException.ForType<Plugin>(id);
         await harmonyChangeWriter.AddChange(new DeleteChange<Plugin>(id));
+    }
+
+    public static readonly TimeSpan RetryFailedDownloadAfter = TimeSpan.FromMinutes(5);
+    private static readonly ConcurrentDictionary<Guid, long> FailedDownloads = new();
+
+    /// <summary>
+    /// Downloads the plugin files this device doesn't have, so a plugin works offline without having been opened
+    /// online first. A file that fails is logged and skipped, and not retried for <see cref="RetryFailedDownloadAfter"/>:
+    /// this runs after every sync, so after every edit.
+    /// </summary>
+    public async Task DownloadMissingFiles()
+    {
+        foreach (var plugin in await GetPlugins().ToArrayAsync())
+        {
+            var fileId = plugin.MediaUri.FileId;
+            if (FailedDownloads.TryGetValue(fileId, out var failedAt)
+                && timeProvider.GetElapsedTime(failedAt) < RetryFailedDownloadAfter) continue;
+            try
+            {
+                await mediaService.DownloadIfMissing(fileId);
+                FailedDownloads.TryRemove(fileId, out _);
+            }
+            catch (Exception e)
+            {
+                FailedDownloads[fileId] = timeProvider.GetTimestamp();
+                logger.LogWarning(e, "Failed to download the file of plugin {PluginId}", plugin.Id);
+            }
+        }
     }
 
     private void AssertManagerRoleForPluginWrite()
