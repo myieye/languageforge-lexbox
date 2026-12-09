@@ -58,8 +58,8 @@ flowchart LR
   file) and re-parsed from the actual HTML wherever it matters for safety. A plugin with a newer `api`
   or a permission this app doesn't know (a newer one, or a typo like `Edit`) doesn't run: the run page
   and the studio preview say it needs a newer FieldWorks Lite. An unknown `requires` token is a
-  consent-card warning, like an unmet one. Unknown permissions and requirements are stored on the
-  entity, so the plugin list can flag the plugin too.
+  consent-card warning, like an unmet one. Unknown permissions are stored on the entity, so the
+  plugin list can flag the plugin too.
 - **`plugin-service.svelte.ts`** owns persistence: uploading the HTML as a content-hash-named media
   file, building the entity, fetching HTML back (with offline/error outcomes), and carrying
   device-local grants across local edits.

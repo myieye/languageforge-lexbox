@@ -57,7 +57,8 @@ describe('parsePluginManifest', () => {
   it.each([
     ['1', 1],
     [' 2 ', 2],
-    ['2.0', 2],
+    ['2.0', 0],
+    ['1.5', 0],
     ['', 1],
     ['two', 0],
     ['0', 0],
@@ -92,7 +93,7 @@ describe('needsNewerApp', () => {
 });
 
 describe('stored manifests', () => {
-  it('store unknown permissions and requirements so other devices see them', () => {
+  it('store unknown permissions so other devices can flag the plugin', () => {
     const manifest = parsePluginManifest(html(
       apiMeta('3') +
       '<meta name="fwlite-plugin-permissions" content="edit camera">' +
@@ -103,21 +104,16 @@ describe('stored manifests', () => {
       apiVersion: 3,
       permissions: ['edit', 'camera'],
       contexts: ['entry'],
-      requires: ['history', 'blockchain'],
+      requires: ['history'],
     });
-    expect(manifestFromStored(stored)).toEqual(manifest);
+    expect(manifestFromStored(stored)).toEqual({...manifest, unknownRequires: []});
   });
 
-  it('trim unknown tokens to what the backend accepts', () => {
-    const long = 'x'.repeat(80);
+  it('store only unknown permissions the backend accepts', () => {
     const many = Array.from({length: 30}, (_, i) => `token${i}`);
     const manifest = parsePluginManifest(html(
-      `<meta name="fwlite-plugin-permissions" content="edit ${long}">` +
-      `<meta name="fwlite-plugin-requires" content="history ${many.join(' ')}">`));
-    const stored = manifestToStored(manifest);
-    expect(stored.permissions).toEqual(['edit', 'x'.repeat(50)]);
-    expect(stored.requires).toEqual(['history', ...many.slice(0, 5)]);
-    expect(needsNewerApp(manifestFromStored(stored))).toBe(true);
+      `<meta name="fwlite-plugin-permissions" content="edit ${'x'.repeat(51)} caméra ${many.join(' ')}">`));
+    expect(manifestToStored(manifest).permissions).toEqual(['edit', ...many.slice(0, 5)]);
   });
 
   it('reads an entity a newer client wrote as needing a newer app', () => {
@@ -139,14 +135,20 @@ describe('compareManifests', () => {
     const before = parsePluginManifest(html('<meta name="fwlite-plugin-permissions" content="edit"><meta name="fwlite-plugin-contexts" content="entry">'));
     const after = parsePluginManifest(html('<meta name="fwlite-plugin-permissions" content="edit internet"><meta name="fwlite-plugin-requires" content="history">'));
     expect(compareManifests(before, after)).toEqual({
-      added: {permissions: ['internet'], contexts: [], requires: ['history']},
-      removed: {permissions: [], contexts: ['entry'], requires: []},
+      added: {permissions: ['internet'], contexts: [], requires: ['history'], unknownPermissions: []},
+      removed: {permissions: [], contexts: ['entry'], requires: [], unknownPermissions: []},
     });
+  });
+
+  it('flags an unknown permission only in the version that adds it', () => {
+    const before = parsePluginManifest(html('<meta name="fwlite-plugin-permissions" content="camera">'));
+    const after = parsePluginManifest(html('<meta name="fwlite-plugin-permissions" content="camera Edit">'));
+    expect(compareManifests(before, after).added.unknownPermissions).toEqual(['Edit']);
   });
 
   it('reports nothing for the same declarations', () => {
     const manifest = parsePluginManifest(html('<meta name="fwlite-plugin-permissions" content="edit">'));
-    const none = {permissions: [], contexts: [], requires: []};
+    const none = {permissions: [], contexts: [], requires: [], unknownPermissions: []};
     expect(compareManifests(manifest, manifest)).toEqual({added: none, removed: none});
   });
 });

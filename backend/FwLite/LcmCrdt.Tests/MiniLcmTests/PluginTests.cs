@@ -1,3 +1,4 @@
+using LcmCrdt.Changes;
 using FluentValidation;
 using MiniLcm.Media;
 using MiniLcm.Tests;
@@ -138,6 +139,19 @@ public class PluginTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFi
         fetched.Contexts.Should().BeEmpty();
         fetched.Requires.Should().Equal("comments");
         fetched.ApiVersion.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task EditFromAnAppWithoutApiVersion_KeepsTheStoredOne()
+    {
+        var created = await CreatePluginAsManager("My Plugin");
+
+        await fixture.DataModel.AddChange(Guid.NewGuid(),
+            new EditPluginChange(created.Id, created with { Name = "Renamed" }) { ApiVersion = null });
+
+        var fetched = await Api.GetPlugin(created.Id);
+        fetched!.Name.Should().Be("Renamed");
+        fetched.ApiVersion.Should().Be(created.ApiVersion);
     }
 
     [Fact]

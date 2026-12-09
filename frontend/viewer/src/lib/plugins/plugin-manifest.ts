@@ -41,23 +41,19 @@ export function parsePluginManifest(html: string): PluginManifest {
   };
 }
 
-/**
- * Unknown permissions and requirements are stored too, so an app that doesn't know them can still
- * list the plugin as needing a newer FieldWorks Lite. Unknown contexts are dropped: a plugin is
- * simply not offered where this app doesn't know to offer it.
- */
+/** Unknown permissions are stored too, so the plugin list can flag the plugin as needing a newer FieldWorks Lite. */
 export function manifestToStored(manifest: PluginManifest): StoredManifest {
   return {
     apiVersion: manifest.apiVersion,
     permissions: [...manifest.permissions, ...fitForStorage(manifest.unknownPermissions)],
     contexts: manifest.contexts,
-    requires: [...manifest.requires, ...fitForStorage(manifest.unknownRequires)],
+    requires: manifest.requires,
   };
 }
 
-// PluginValidator caps a list at 20 tokens of 50 characters. One unknown token is enough to flag the plugin.
+// One is enough to flag the plugin; printable ASCII and these caps always pass PluginValidator.
 function fitForStorage(unknownTokens: string[]): string[] {
-  return [...new Set(unknownTokens.map(token => token.slice(0, 50)))].slice(0, 5);
+  return unknownTokens.filter(token => /^[!-~]{1,50}$/.test(token)).slice(0, 5);
 }
 
 /** Reads a manifest off a saved plugin entity, which a newer FieldWorks Lite may have written. */
@@ -89,10 +85,9 @@ export function isSupportedApiVersion(apiVersion: number): boolean {
 
 function parseApiVersion(content: string): number {
   if (!content.trim()) return 1;
-  // parseInt, so a "2.0" still reads as 2 and is refused rather than run as 1.
-  const version = Number.parseInt(content, 10);
+  const version = /^\s*\d+\s*$/.test(content) ? Number(content) : 0;
   // The entity stores an int.
-  return Number.isNaN(version) || version < 1 || version > 0x7fffffff ? 0 : version;
+  return version > 0x7fffffff ? 0 : version;
 }
 
 function metaContent(doc: Document, metaName: string): string {
@@ -110,7 +105,7 @@ function splitTokens<T extends string>(tokens: string[], known: readonly T[]): {
   };
 }
 
-type ManifestTokens = Pick<PluginManifest, 'permissions' | 'contexts' | 'requires'>;
+type ManifestTokens = Pick<PluginManifest, 'permissions' | 'contexts' | 'requires' | 'unknownPermissions'>;
 
 export interface ManifestChanges {
   added: ManifestTokens;
@@ -127,11 +122,13 @@ export function compareManifests(before: PluginManifest, after: PluginManifest):
       permissions: difference(after.permissions, before.permissions),
       contexts: difference(after.contexts, before.contexts),
       requires: difference(after.requires, before.requires),
+      unknownPermissions: difference(after.unknownPermissions, before.unknownPermissions),
     },
     removed: {
       permissions: difference(before.permissions, after.permissions),
       contexts: difference(before.contexts, after.contexts),
       requires: difference(before.requires, after.requires),
+      unknownPermissions: difference(before.unknownPermissions, after.unknownPermissions),
     },
   };
 }
