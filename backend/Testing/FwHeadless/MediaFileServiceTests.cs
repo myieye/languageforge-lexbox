@@ -1,13 +1,26 @@
+using System.Text.Json;
 using Chorus.VcsDrivers.Mercurial;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless;
+using FwHeadless.Controllers;
 using FwHeadless.Media;
+using FwHeadless.Models;
 using FwHeadless.Services;
+using LcmCrdt;
+using LcmCrdt.Changes;
+using LexBoxApi.Services;
+using LexCore.Sync;
 using LexData;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm.Media;
+using MiniLcm.Models;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
 using SIL.LCModel;
 using SIL.Progress;
 using Testing.Fixtures;
@@ -26,6 +39,8 @@ public class MediaFileServiceTests : IDisposable
     private readonly LexBoxDbContext _lexBoxDbContext;
     private readonly Guid _projectId = SeedingData.Sena3ProjId;
     private readonly HgRepository _hgRepository;
+    private readonly List<Guid> _addedCommitIds = [];
+    private const string FwFileContent = "test";
 
     public MediaFileServiceTests(TestingServicesFixture testing)
     {
@@ -54,6 +69,7 @@ public class MediaFileServiceTests : IDisposable
     {
         Directory.Delete(_fwHeadlessConfig.ProjectStorageRoot, true);
         _lexBoxDbContext.Files.ExecuteDelete();
+        _lexBoxDbContext.Set<ServerCommit>().Where(c => _addedCommitIds.Contains(c.Id)).ExecuteDelete();
     }
 
     private async Task<MediaFile> AddFile(string fileName)
@@ -65,7 +81,7 @@ public class MediaFileServiceTests : IDisposable
 
     private void AddFwFile(string fileName)
     {
-        File.WriteAllText(Path.Join(_cache.LangProject.LinkedFilesRootDir, fileName), "test");
+        File.WriteAllText(Path.Join(_cache.LangProject.LinkedFilesRootDir, fileName), FwFileContent);
     }
 
     //the Filename stored in the db for a linked file: its path relative to the project folder
@@ -395,6 +411,145 @@ public class MediaFileServiceTests : IDisposable
         var path = _adapter.PathFromMediaUri(new MediaUri(mediaFile.Id, "test"), _cache);
         path.Should().Be(FullFilePath(mediaFile));
         Directory.EnumerateFiles(_cache.LangProject.LinkedFilesRootDir).Should().Contain(path);
+    }
+
+    private static readonly JsonSerializerOptions SyncJsonOptions = MakeSyncJsonOptions();
+
+    private static JsonSerializerOptions MakeSyncJsonOptions()
+    {
+        var config = new HarmonyConfig();
+        LcmCrdtKernel.ConfigureCrdt(config);
+        return config.MakeLcmCrdtSyncJsonOptions();
+    }
+
+    private async Task AddCommit(IChange change, Guid? projectId = null)
+    {
+        await AddCommit(change.EntityId, JsonSerializer.SerializeToElement(change, SyncJsonOptions), projectId);
+    }
+
+    private async Task AddCommit(Guid entityId, ServerJsonChange change, Guid? projectId = null)
+    {
+        var commitId = Guid.NewGuid();
+        var commit = new ServerCommit(commitId)
+        {
+            ClientId = Guid.NewGuid(),
+            HybridDateTime = new HybridDateTime(DateTimeOffset.UtcNow, 0),
+            ChangeEntities = [new ChangeEntity<ServerJsonChange> { Index = 0, CommitId = commitId, EntityId = entityId, Change = change }]
+        };
+        await new CrdtCommitService(_lexBoxDbContext).AddCommits(projectId ?? _projectId, new[] { commit }.ToAsyncEnumerable());
+        _addedCommitIds.Add(commitId);
+    }
+
+    private static Plugin PluginFor(MediaFile file) =>
+        new() { Id = Guid.NewGuid(), Name = "Plugin", MediaUri = new MediaUri(file.Id, "lexbox.org") };
+
+    private async Task<MediaFile> AddPluginFile(string fileName)
+    {
+        var file = await AddFile(fileName);
+        var plugin = PluginFor(file);
+        await AddCommit(new CreatePluginChange(plugin.Id, plugin));
+        return file;
+    }
+
+    private static HttpContext RequestWithManagedProject(string? managedProjectHeader)
+    {
+        var context = new DefaultHttpContext();
+        if (managedProjectHeader is not null) context.Request.Headers[MediaFileApi.ManagedProjectHeader] = managedProjectHeader;
+        return context;
+    }
+
+    // header values a caller who can't manage the file's project gets past Lexbox, or might forge
+    public static TheoryData<string?> NotTheFilesManager => [null, Guid.NewGuid().ToString(), "not-a-guid"];
+
+    [Fact]
+    public async Task IsPluginFile_TrueForEveryFileAPluginInItsProjectPointedAt()
+    {
+        var first = await AddFile("first.html");
+        var second = await AddFile("second.html");
+        var oddlyWritten = await AddFile("odd.html");
+        var otherProjects = await AddFile("other-project.html");
+        var other = await AddFile("other.html");
+        var plugin = PluginFor(first);
+        await AddCommit(new CreatePluginChange(plugin.Id, plugin));
+        await AddCommit(new EditPluginChange(plugin.Id, plugin with { MediaUri = new MediaUri(second.Id, "lexbox.org") }));
+        await AddCommit(Guid.NewGuid(), new ServerJsonChange
+        {
+            Type = PluginChangeTypes.Create,
+            ExtensionData = new() { ["MediaUri"] = JsonSerializer.SerializeToElement($"sil-media://lexbox.org/{oddlyWritten.Id:N}") }
+        });
+        var otherProjectsPlugin = PluginFor(otherProjects);
+        await AddCommit(new CreatePluginChange(otherProjectsPlugin.Id, otherProjectsPlugin), SeedingData.ElawaProjId);
+
+        (await _service.IsPluginFile(_projectId, first.Id)).Should().BeTrue();
+        (await _service.IsPluginFile(_projectId, second.Id)).Should().BeTrue();
+        (await _service.IsPluginFile(_projectId, oddlyWritten.Id)).Should().BeTrue();
+        (await _service.IsPluginFile(_projectId, otherProjects.Id)).Should().BeFalse();
+        (await _service.IsPluginFile(_projectId, other.Id)).Should().BeFalse();
+    }
+
+    [Theory]
+    [MemberData(nameof(NotTheFilesManager))]
+    public async Task DeleteFile_RefusesAPluginFile(string? managedProjectHeader)
+    {
+        var file = await AddPluginFile("plugin.html");
+
+        var result = await MediaFileController.DeleteFile(file.Id, RequestWithManagedProject(managedProjectHeader),
+            new OptionsWrapper<FwHeadlessConfig>(_fwHeadlessConfig), _service, _lexBoxDbContext);
+
+        result.Result.Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        File.Exists(FullFilePath(file)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DeleteFile_DeletesAPluginFileForItsProjectsManager()
+    {
+        var file = await AddPluginFile("plugin.html");
+
+        var result = await MediaFileController.DeleteFile(file.Id, RequestWithManagedProject(_projectId.ToString()),
+            new OptionsWrapper<FwHeadlessConfig>(_fwHeadlessConfig), _service, _lexBoxDbContext);
+
+        result.Result.Should().BeOfType<Ok>();
+        File.Exists(FullFilePath(file)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DeleteFile_DeletesAnOrdinaryFileForAnyone()
+    {
+        var file = await AddFile("audio.wav");
+
+        var result = await MediaFileController.DeleteFile(file.Id, RequestWithManagedProject(null),
+            new OptionsWrapper<FwHeadlessConfig>(_fwHeadlessConfig), _service, _lexBoxDbContext);
+
+        result.Result.Should().BeOfType<Ok>();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UploadOntoAPluginFile_ReplacesItOnlyForItsProjectsManager(bool viaPost)
+    {
+        var file = await AddPluginFile("plugin.html");
+        const string replacedHtml = "<script>replaced</script>";
+        async Task<IResult> Upload(string? managedProjectHeader)
+        {
+            await using var replacement = SimpleStream(replacedHtml);
+            var formFile = new FormFile(replacement, 0, replacement.Length, "file", "plugin.html") { Headers = new HeaderDictionary() };
+            var request = RequestWithManagedProject(managedProjectHeader);
+            var config = new OptionsWrapper<FwHeadlessConfig>(_fwHeadlessConfig);
+            var result = viaPost
+                ? await MediaFileController.PostFile(_projectId, file.Id, "plugin.html", formFile, null, request, config, _service, _lexBoxDbContext)
+                : await MediaFileController.PutFile(file.Id, _projectId, "plugin.html", formFile, null, request, config, _service, _lexBoxDbContext);
+            return result.Result;
+        }
+
+        foreach (var notTheManager in NotTheFilesManager)
+        {
+            (await Upload(notTheManager)).Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        }
+        (await File.ReadAllTextAsync(FullFilePath(file))).Should().Be(FwFileContent);
+
+        (await Upload(_projectId.ToString())).Should().BeOfType<Ok<PostFileResult>>();
+        (await File.ReadAllTextAsync(FullFilePath(file))).Should().Be(replacedHtml);
     }
 
     [Fact]

@@ -42,7 +42,7 @@ public class MediaFileRequirementHandler(IHttpContextAccessor httpContextAccesso
         context.Succeed(requirement);
     }
 
-    private static async ValueTask<Guid?> GetProjectId(HttpRequest request)
+    internal static async ValueTask<Guid?> GetProjectId(HttpRequest request)
     {
         // FwHeadless serves file routes by id alone, so a caller-supplied projectId must not stand in for the file's own project
         if (GetFileId(request) is {} fileId)

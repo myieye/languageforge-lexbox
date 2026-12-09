@@ -112,6 +112,11 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         return await dbContext.Files.FindAsync(fileId);
     }
 
+    public async Task<bool> IsPluginFile(Guid projectId, Guid fileId)
+    {
+        return (await dbContext.PluginFileIds(projectId)).Contains(fileId);
+    }
+
     public string FilePath(MediaFile mediaFile)
     {
         return Path.Join(config.Value.GetFwDataFolder(mediaFile.ProjectId), mediaFile.Filename);

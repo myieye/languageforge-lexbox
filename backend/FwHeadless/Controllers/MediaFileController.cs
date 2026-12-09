@@ -7,6 +7,7 @@ using Microsoft.Net.Http.Headers;
 using System.Globalization;
 using FwHeadless.Media;
 using LexCore.Exceptions;
+using LexCore.Sync;
 using Microsoft.AspNetCore.Mvc;
 using MimeMapping;
 
@@ -65,14 +66,17 @@ public static class MediaFileController
         return TypedResults.PhysicalFile(filePath, contentType, Path.GetFileName(mediaFile.Filename), mediaFile.UpdatedDate, entityTag, enableRangeProcessing: true);
     }
 
-    public static async Task<Results<Ok, NotFound>> DeleteFile(
+    public static async Task<Results<Ok, NotFound, ProblemHttpResult>> DeleteFile(
         Guid fileId,
+        HttpContext httpContext,
         IOptions<FwHeadlessConfig> config,
         MediaFileService mediaFileService,
         LexBoxDbContext lexBoxDb)
     {
         var mediaFile = await mediaFileService.FindMediaFileAsync(fileId);
         if (mediaFile is null) return TypedResults.NotFound();
+        if (await IsPluginFileCallerCantManage(mediaFile.Id, mediaFile.ProjectId, httpContext, mediaFileService))
+            return PluginFileNeedsManagerProblem();
         await mediaFileService.DeleteMediaFile(mediaFile);
         return TypedResults.Ok();
     }
@@ -139,6 +143,7 @@ public static class MediaFileController
         catch (UploadedFilesCannotBeMovedToNewProjects) { return TypedResults.BadRequest(FileUploadErrorMessage.UploadedFilesCannotBeMovedToNewProjects); }
         catch (ProjectFolderNotFoundInFwHeadless) { return TypedResults.BadRequest(FileUploadErrorMessage.ProjectFolderNotFoundInFwHeadless); }
         catch (InvalidFilename) { return TypedResults.BadRequest(FileUploadErrorMessage.InvalidFilename); }
+        catch (PluginFileNeedsManager) { return PluginFileNeedsManagerProblem(); }
         catch (FileTooLarge)
         {
             var detail = $"Max upload size is {config.Value.MaxUploadFileSizeBytes.ToString(NumberFormatInfo.InvariantInfo)} bytes, try reducing image quality or downsampling audio";
@@ -172,6 +177,16 @@ public static class MediaFileController
 
         return null;
     }
+
+    private static async Task<bool> IsPluginFileCallerCantManage(Guid fileId, Guid projectId, HttpContext httpContext, MediaFileService mediaFileService)
+    {
+        var callerManagesProject = Guid.TryParse(httpContext.Request.Headers[MediaFileApi.ManagedProjectHeader], out var managedProjectId)
+                                   && managedProjectId == projectId;
+        return !callerManagesProject && await mediaFileService.IsPluginFile(projectId, fileId);
+    }
+
+    private static ProblemHttpResult PluginFileNeedsManagerProblem() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "Only project managers can replace or delete a plugin's file");
 
     private static async Task<bool> AddEntityTagMetadataIfNotPresent(MediaFile mediaFile, string filePath)
     {
@@ -268,6 +283,8 @@ public static class MediaFileController
             {
                 throw new UploadedFilesCannotBeMovedToNewProjects();
             }
+            if (await IsPluginFileCallerCantManage(mediaFile.Id, mediaFile.ProjectId, httpContext, mediaFileService))
+                throw new PluginFileNeedsManager();
             if (mediaFile.Metadata is null) mediaFile.Metadata = metadata;
             else mediaFile.Metadata.Merge(metadata);
         }
