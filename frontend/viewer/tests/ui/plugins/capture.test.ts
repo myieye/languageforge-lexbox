@@ -42,6 +42,7 @@ const captureHtml = pluginHtml(PLUGIN, {
 <button id="attach-audio">Attach audio</button>
 <button id="attach-photo">Attach photo</button>
 <button id="poke">Poke</button>
+<button id="open-entry">Open entry</button>
 <div id="status" data-testid="status">idle</div>
 <div id="caps" data-testid="caps"></div>
 <div id="events" data-testid="events"></div>
@@ -89,6 +90,7 @@ const captureHtml = pluginHtml(PLUGIN, {
         await fwlite.updateEntry(before, after);
       })();
     });
+    on('open-entry', function () { return fwlite.openEntry(entry.id, {mode: 'view'}); });
     on('attach-audio', function () {
       return attach(function (after) { after.lexemeForm['${AUDIO_WS}'] = capture.id; },
         function (updated) { return updated.lexemeForm['${AUDIO_WS}']; });
@@ -351,4 +353,28 @@ test('reloading while the microphone is still opening leaves no recording runnin
   await reloaded.getByRole('button', {name: 'Start', exact: true}).click();
   await expect(reloaded.getByTestId('status')).toHaveText('recording');
   await expect(page.getByTestId('plugin-recording')).toBeVisible();
+});
+
+test('opening an entry over the plugin stops its recording, and none can start while the entry shows', async ({page}) => {
+  const frame = await runCapturePlugin(page);
+  const badge = page.getByTestId('plugin-recording');
+  await frame.getByRole('button', {name: 'Start', exact: true}).click();
+  await expect(badge).toBeVisible();
+
+  await frame.getByRole('button', {name: 'Open entry'}).click();
+  const entryDialog = page.getByRole('dialog');
+  await expect(entryDialog).toBeVisible();
+  await expect(badge).toBeHidden();
+  await expect(frame.getByTestId('events')).toHaveText('hidden;');
+  await expect(page.getByText('Recording stopped', {exact: true})).toBeVisible();
+
+  // The dialog blocks clicks, not the plugin's own script.
+  await frame.locator('#start').dispatchEvent('click');
+  await expect(frame.getByTestId('status')).toHaveText(/^error:invalid-state:/);
+  await expect(badge).toBeHidden();
+
+  await page.keyboard.press('Escape');
+  await expect(entryDialog).toBeHidden();
+  await frame.getByRole('button', {name: 'Stop', exact: true}).click();
+  await expect(frame.getByTestId('status')).toHaveText(/^captured:audio:audio\/flac:[1-9]\d*$/, {timeout: 30000});
 });

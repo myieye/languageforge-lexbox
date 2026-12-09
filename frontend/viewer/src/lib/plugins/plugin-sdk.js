@@ -140,8 +140,9 @@
      * Records with your own UI (needs <meta name="fwlite-plugin-permissions" content="microphone">).
      * Resolves once recording has started; the app shows a Recording badge with a Stop button.
      * Recording ends after options.maxSeconds (default and max 60), when the user presses Stop on
-     * the badge, or when the plugin is hidden; onRecordingStopped then fires and stopRecording()
-     * still resolves to the take. Starting while recording rejects with code 'invalid-state'.
+     * the badge, or when the plugin is hidden (also by an entry it opens with openEntry);
+     * onRecordingStopped then fires and stopRecording() still resolves to the take. Starting
+     * while recording rejects with code 'invalid-state'.
      */
     startRecording: function (options) { return call('startRecording', [options || {}]); },
     stopRecording: function () { return call('stopRecording', []); },

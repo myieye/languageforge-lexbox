@@ -258,8 +258,11 @@
         discardRecording,
         recordingStopped: (reason) => {
           if (reason === 'limit') AppNotification.display($t`Recording stopped at its time limit`, {timeout: 'short'});
+          // Hidden while the app is in view: the plugin opened an entry over itself.
+          else if (reason === 'hidden' && !document.hidden) AppNotification.display($t`Recording stopped`, {timeout: 'short'});
           pluginHost.recordingStopped(reason);
         },
+        pluginCovered: () => entryDialogOpen,
       },
       projectContext.historyService,
     );

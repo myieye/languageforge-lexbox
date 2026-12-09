@@ -3893,6 +3893,10 @@ msgid "Recording started"
 msgstr ""
 
 #: src/lib/plugins/PluginSandbox.svelte
+msgid "Recording stopped"
+msgstr ""
+
+#: src/lib/plugins/PluginSandbox.svelte
 msgid "Recording stopped at its time limit"
 msgstr ""
 

@@ -38,6 +38,8 @@ export interface PluginHostCallbacks {
   discardRecording(): void;
   /** The app ended a recording the plugin started; it collects the result with `stopRecording`. */
   recordingStopped(reason: RecordingStopReason): void;
+  /** An entry the plugin opened is showing over it. */
+  pluginCovered(): boolean;
 }
 
 /** Entries handed to plugins carry a computed, read-only `headword` for convenience. */
@@ -324,6 +326,8 @@ export class PluginApiAdapter implements PluginApiMethods {
   }
 
   openEntry(id: string, mode: OpenEntryMode): Promise<void> {
+    // The entry would cover the recording badge. Navigating away closes the view, which discards the take.
+    if (mode !== 'navigate') this.stopActiveRecording('hidden');
     this.callbacks.openEntry(id, mode);
     return Promise.resolve();
   }
@@ -518,9 +522,9 @@ export class PluginApiAdapter implements PluginApiMethods {
     });
   }
 
-  /** Hiding the view stops a recording (see stopActiveRecording), so a hidden plugin can't start another. */
+  /** Hiding or covering the view stops a recording (see stopActiveRecording), so a plugin can't start another then. */
   #requireVisible(): void {
-    if (document.hidden) throw new PluginApiException('invalid-state', 'Recording needs the plugin to be visible');
+    if (document.hidden || this.callbacks.pluginCovered()) throw new PluginApiException('invalid-state', 'Recording needs the plugin to be visible');
   }
 
   #dropUncollectedRecording(): void {

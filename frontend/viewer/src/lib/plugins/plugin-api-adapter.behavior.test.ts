@@ -59,6 +59,7 @@ function makeCaptureCallbacks() {
     stopRecording: vi.fn(() => Promise.resolve(HEADLESS_TAKE)),
     discardRecording: vi.fn(),
     recordingStopped: vi.fn(),
+    pluginCovered: vi.fn(() => false),
   };
 }
 type CaptureCallbacks = ReturnType<typeof makeCaptureCallbacks>;
@@ -609,6 +610,21 @@ describe('startRecording and stopRecording', () => {
     } finally {
       hidden.mockRestore();
     }
+  });
+
+  it('an entry opened over the view stops the recording; navigating away leaves it to the view closing', async () => {
+    const capture = makeCaptureCallbacks();
+    const adapter = makeAdapter({permissions: ['microphone'], capture});
+    await adapter.handle('startRecording', [{}]);
+    await adapter.handle('openEntry', [ENTRY_ID, {mode: 'navigate'}]);
+    await adapter.handle('openEntry', [ENTRY_ID, {mode: 'window'}]);
+    await vi.waitFor(() => expect(capture.recordingStopped).toHaveBeenCalledWith('hidden'));
+    expect(capture.recordingStopped).toHaveBeenCalledTimes(1);
+    await expect(adapter.handle('stopRecording', [])).resolves.toMatchObject({mimeType: 'audio/flac'});
+
+    capture.pluginCovered.mockReturnValue(true);
+    await expect(async () => await adapter.handle('startRecording', [{}])).rejects.toMatchObject({code: 'invalid-state'});
+    expect(capture.startRecording).toHaveBeenCalledTimes(1);
   });
 
   it('starts the next take only after the app was told to stop the last one, and keeps the last take', async () => {
