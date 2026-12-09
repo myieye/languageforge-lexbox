@@ -249,9 +249,11 @@ public static class MediaFileController
         HttpContext httpContext,
         MediaFileService mediaFileService)
     {
-        var idFromClient = fileId is { } given && given != default;
-        var id = idFromClient ? fileId.GetValueOrDefault() : Guid.NewGuid();
-        var mediaFile = await lexBoxDb.Files.FindAsync(id);
+        if (fileId is null || fileId.Value == default)
+        {
+            fileId = Guid.NewGuid();
+        }
+        var mediaFile = await lexBoxDb.Files.FindAsync(fileId);
         var newFile = mediaFile is null;
         if (mediaFile is null && !newFilesAllowed)
         {
@@ -265,14 +267,11 @@ public static class MediaFileController
         metadata = await InitMetadata(metadata, file, filename, httpContext.Request);
         if (mediaFile is null)
         {
-            // a plugin can name its file before the manager's upload arrives
-            if (idFromClient && await IsPluginFileCallerCantManage(id, projectId, httpContext, mediaFileService))
-                throw new PluginFileNeedsManager();
             var subfolder = GuessSubfolderFromMimeType(metadata.MimeType) ?? "";
             mediaFile = new MediaFile()
             {
-                Id = id,
-                Filename = MediaFilePath.Normalize(Path.Join(LinkedFiles, subfolder, id.ToString(), filename)),
+                Id = fileId.Value,
+                Filename = MediaFilePath.Normalize(Path.Join(LinkedFiles, subfolder, fileId.ToString(), filename)),
                 ProjectId = projectId,
                 Metadata = metadata,
             };

@@ -299,12 +299,11 @@ public class ProjectService(
         catch (Exception) { } // Never allow this to throw
     }
 
-    public async Task<ProjectRole?> LookupProjectRole(Guid projectId, Guid userId)
+    public async Task<bool> IsManagerOrOrgAdmin(Guid projectId, Guid userId)
     {
-        return await dbContext.ProjectUsers
-            .Where(u => u.ProjectId == projectId && u.UserId == userId)
-            .Select(u => (ProjectRole?)u.Role)
-            .FirstOrDefaultAsync();
+        return await dbContext.Projects.Where(p => p.Id == projectId).AnyAsync(p =>
+            p.Users.Any(u => u.UserId == userId && u.Role == ProjectRole.Manager)
+            || p.Organizations.Any(o => o.Members.Any(m => m.UserId == userId && m.Role == OrgRole.Admin)));
     }
 
     public async ValueTask<bool?> LookupProjectConfidentiality(Guid projectId)

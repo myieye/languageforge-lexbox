@@ -49,4 +49,18 @@ public class PermissionServiceTests(TestingServicesFixture testing)
         (await permissionService.CanManageProject(member.ProjectId)).Should().Be(roleInToken == ProjectRole.Manager);
         (await permissionService.CanManageProjectNow(member.ProjectId)).Should().Be(roleInDb == ProjectRole.Manager);
     }
+
+    [Fact]
+    public async Task CanManageProjectNow_CountsAnOwningOrgsAdminFromTheDatabase()
+    {
+        var orgAdmin = await LexBoxDbContext.Set<OrgMember>()
+            .Where(m => m.Role == OrgRole.Admin)
+            .SelectMany(m => m.Organization!.Projects
+                .Where(p => !p.Users.Any(u => u.UserId == m.UserId && u.Role == ProjectRole.Manager))
+                .Select(p => new { m.UserId, ProjectId = p.Id }))
+            .FirstAsync();
+        var permissionService = PermissionServiceFor(orgAdmin.UserId, new AuthUserProject(ProjectRole.Editor, orgAdmin.ProjectId));
+
+        (await permissionService.CanManageProjectNow(orgAdmin.ProjectId)).Should().BeTrue();
+    }
 }

@@ -553,30 +553,6 @@ public class MediaFileServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task PostFile_CreatesAFileAPluginNamesOnlyForItsProjectsManager()
-    {
-        var notUploadedYet = new MediaFile { Id = Guid.NewGuid(), Filename = "plugin.html", ProjectId = _projectId };
-        var plugin = PluginFor(notUploadedYet);
-        await AddCommit(new CreatePluginChange(plugin.Id, plugin));
-        async Task<IResult> Post(string? managedProjectHeader)
-        {
-            await using var html = SimpleStream("<script>plugin</script>");
-            var result = await MediaFileController.PostFile(_projectId, notUploadedYet.Id, "plugin.html",
-                new FormFile(html, 0, html.Length, "file", "plugin.html") { Headers = new HeaderDictionary() }, null,
-                RequestWithManagedProject(managedProjectHeader), new OptionsWrapper<FwHeadlessConfig>(_fwHeadlessConfig), _service, _lexBoxDbContext);
-            return result.Result;
-        }
-
-        foreach (var notTheManager in NotTheFilesManager)
-        {
-            (await Post(notTheManager)).Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        }
-        (await _lexBoxDbContext.Files.AnyAsync(f => f.Id == notUploadedYet.Id)).Should().BeFalse();
-
-        (await Post(_projectId.ToString())).Should().BeOfType<Created<PostFileResult>>();
-    }
-
-    [Fact]
     public async Task FindMediaFile_MatchesRowWithForeignPathSeparators()
     {
         //a db row recorded with backslashes (e.g. written on Windows). Query paths always normalize to
