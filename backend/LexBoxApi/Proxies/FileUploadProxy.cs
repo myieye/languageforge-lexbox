@@ -93,7 +93,7 @@ public static class FileUploadProxy
         var projectId = await MediaFileRequirementHandler.GetProjectId(context.Request);
         if (projectId is null) return null;
         var permissionService = context.RequestServices.GetRequiredService<IPermissionService>();
-        return await permissionService.CanManageProject(projectId.Value) ? projectId : null;
+        return await permissionService.CanManageProjectNow(projectId.Value) ? projectId : null;
     }
 
     internal sealed class ManagedProjectHeaderTransformer(Guid? managedProjectId) : HttpTransformer
@@ -103,7 +103,8 @@ public static class FileUploadProxy
             string destinationPrefix,
             CancellationToken cancellationToken)
         {
-            await base.TransformRequestAsync(httpContext, proxyRequest, destinationPrefix, cancellationToken);
+            // what the forwarder does without a transformer: X-Forwarded-* headers and the destination's Host
+            await Default.TransformRequestAsync(httpContext, proxyRequest, destinationPrefix, cancellationToken);
             proxyRequest.Headers.Remove(MediaFileApi.ManagedProjectHeader);
             if (managedProjectId is not null)
                 proxyRequest.Headers.Add(MediaFileApi.ManagedProjectHeader, managedProjectId.Value.ToString());

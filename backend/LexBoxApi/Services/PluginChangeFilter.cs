@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using LexCore.Entities;
 using LexCore.Sync;
 using LexData;
 using Microsoft.EntityFrameworkCore;
@@ -28,17 +27,10 @@ public class PluginChangeFilter(IDbContextFactory<LexBoxDbContext> dbContextFact
         Guid pusherId,
         CancellationToken token = default)
     {
-        // a context of their own: these run while the commits stream into a COPY on the request's connection
         return RemovePluginChanges(commits,
-            // the caller checked the pusher's token, which can predate a promotion
             async () =>
             {
-                await using var dbContext = await dbContextFactory.CreateDbContextAsync(token);
-                return await dbContext.ProjectUsers.AnyAsync(
-                    u => u.ProjectId == projectId && u.UserId == pusherId && u.Role == ProjectRole.Manager, token);
-            },
-            async () =>
-            {
+                // a context of its own: this runs while the commits stream into a COPY on the request's connection
                 await using var dbContext = await dbContextFactory.CreateDbContextAsync(token);
                 return await dbContext.PluginFileIds(projectId, token);
             },
@@ -49,34 +41,26 @@ public class PluginChangeFilter(IDbContextFactory<LexBoxDbContext> dbContextFact
     }
 
     internal static async IAsyncEnumerable<ServerCommit> RemovePluginChanges(IAsyncEnumerable<ServerCommit> commits,
-        Func<Task<bool>> pusherManagesProject,
         Func<Task<HashSet<Guid>>> pluginFileIds,
         Action<ServerCommit, ChangeEntity<ServerJsonChange>> onRemoved,
         [EnumeratorCancellation] CancellationToken token = default)
     {
-        bool? pusherIsManager = null;
         HashSet<Guid>? pluginFiles = null;
         await foreach (var commit in commits.WithCancellation(token))
         {
-            if (pusherIsManager is not true)
+            var refused = new List<ChangeEntity<ServerJsonChange>>();
+            foreach (var change in commit.ChangeEntities)
             {
-                var refused = new List<ChangeEntity<ServerJsonChange>>();
-                foreach (var change in commit.ChangeEntities)
+                if (IsRefused(change)
+                    || (change.Change.Type == ResourceDeleted && (pluginFiles ??= await pluginFileIds()).Contains(change.EntityId)))
                 {
-                    if (IsRefused(change)
-                        || (change.Change.Type == ResourceDeleted && (pluginFiles ??= await pluginFileIds()).Contains(change.EntityId)))
-                    {
-                        refused.Add(change);
-                    }
+                    refused.Add(change);
                 }
-                if (refused.Count > 0 && !(pusherIsManager ??= await pusherManagesProject()))
-                {
-                    foreach (var change in refused)
-                    {
-                        commit.ChangeEntities.Remove(change);
-                        onRemoved(commit, change);
-                    }
-                }
+            }
+            foreach (var change in refused)
+            {
+                commit.ChangeEntities.Remove(change);
+                onRemoved(commit, change);
             }
             yield return commit;
         }

@@ -46,7 +46,7 @@ public class CrdtController(
     public async Task<ActionResult> Add(Guid projectId, StreamJsonAsyncEnumerable<ServerCommit> commits, Guid? clientId, CancellationToken token)
     {
         await permissionService.AssertCanPushCrdtChanges(projectId);
-        var allowedCommits = await permissionService.CanManageProject(projectId)
+        var allowedCommits = await permissionService.CanManageProjectNow(projectId)
             ? commits
             : pluginChangeFilter.RemovePluginChanges(commits, projectId, loggedInContext.User.Id, token);
         var inserted = await crdtCommitService.AddCommits(projectId, allowedCommits, token);

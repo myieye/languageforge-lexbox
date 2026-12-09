@@ -75,7 +75,8 @@ public static class MediaFileController
     {
         var mediaFile = await mediaFileService.FindMediaFileAsync(fileId);
         if (mediaFile is null) return TypedResults.NotFound();
-        if (await IsPluginFileCallerCantManage(mediaFile, httpContext, mediaFileService)) return PluginFileNeedsManagerProblem();
+        if (await IsPluginFileCallerCantManage(mediaFile.Id, mediaFile.ProjectId, httpContext, mediaFileService))
+            return PluginFileNeedsManagerProblem();
         await mediaFileService.DeleteMediaFile(mediaFile);
         return TypedResults.Ok();
     }
@@ -177,11 +178,11 @@ public static class MediaFileController
         return null;
     }
 
-    private static async Task<bool> IsPluginFileCallerCantManage(MediaFile mediaFile, HttpContext httpContext, MediaFileService mediaFileService)
+    private static async Task<bool> IsPluginFileCallerCantManage(Guid fileId, Guid projectId, HttpContext httpContext, MediaFileService mediaFileService)
     {
         var callerManagesProject = Guid.TryParse(httpContext.Request.Headers[MediaFileApi.ManagedProjectHeader], out var managedProjectId)
-                                   && managedProjectId == mediaFile.ProjectId;
-        return !callerManagesProject && await mediaFileService.IsPluginFile(mediaFile);
+                                   && managedProjectId == projectId;
+        return !callerManagesProject && await mediaFileService.IsPluginFile(projectId, fileId);
     }
 
     private static ProblemHttpResult PluginFileNeedsManagerProblem() =>
@@ -248,11 +249,9 @@ public static class MediaFileController
         HttpContext httpContext,
         MediaFileService mediaFileService)
     {
-        if (fileId is null || fileId.Value == default)
-        {
-            fileId = Guid.NewGuid();
-        }
-        var mediaFile = await lexBoxDb.Files.FindAsync(fileId);
+        var idFromClient = fileId is { } given && given != default;
+        var id = idFromClient ? fileId.GetValueOrDefault() : Guid.NewGuid();
+        var mediaFile = await lexBoxDb.Files.FindAsync(id);
         var newFile = mediaFile is null;
         if (mediaFile is null && !newFilesAllowed)
         {
@@ -266,11 +265,14 @@ public static class MediaFileController
         metadata = await InitMetadata(metadata, file, filename, httpContext.Request);
         if (mediaFile is null)
         {
+            // a plugin can name its file before the manager's upload arrives
+            if (idFromClient && await IsPluginFileCallerCantManage(id, projectId, httpContext, mediaFileService))
+                throw new PluginFileNeedsManager();
             var subfolder = GuessSubfolderFromMimeType(metadata.MimeType) ?? "";
             mediaFile = new MediaFile()
             {
-                Id = fileId.Value,
-                Filename = MediaFilePath.Normalize(Path.Join(LinkedFiles, subfolder, fileId.ToString(), filename)),
+                Id = id,
+                Filename = MediaFilePath.Normalize(Path.Join(LinkedFiles, subfolder, id.ToString(), filename)),
                 ProjectId = projectId,
                 Metadata = metadata,
             };
@@ -282,7 +284,8 @@ public static class MediaFileController
             {
                 throw new UploadedFilesCannotBeMovedToNewProjects();
             }
-            if (await IsPluginFileCallerCantManage(mediaFile, httpContext, mediaFileService)) throw new PluginFileNeedsManager();
+            if (await IsPluginFileCallerCantManage(mediaFile.Id, mediaFile.ProjectId, httpContext, mediaFileService))
+                throw new PluginFileNeedsManager();
             if (mediaFile.Metadata is null) mediaFile.Metadata = metadata;
             else mediaFile.Metadata.Merge(metadata);
         }

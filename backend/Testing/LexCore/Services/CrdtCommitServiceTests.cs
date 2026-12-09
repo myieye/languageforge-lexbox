@@ -267,7 +267,7 @@ public class CrdtCommitServiceTests
         };
         var loggedInContext = new LoggedInContext(new HttpContextAccessor { HttpContext = httpContext }, NullLogger<LoggedInContext>.Instance);
         var permissionService = new Mock<IPermissionService>();
-        permissionService.Setup(p => p.CanManageProject(projectId)).ReturnsAsync(pusherCanManageProject);
+        permissionService.Setup(p => p.CanManageProjectNow(projectId)).ReturnsAsync(pusherCanManageProject);
         hubContext ??= new Mock<IHubContext<CrdtProjectChangeHub, IProjectChangeHubClient>> { DefaultValue = DefaultValue.Mock }.Object;
         return new CrdtController(_lexBoxDbContext, hubContext, permissionService.Object,
             loggedInContext, null!, _crdtCommitService, null!, null!, _pluginChangeFilter);
@@ -314,17 +314,6 @@ public class CrdtCommitServiceTests
         var controller = NewController(projectId, Guid.NewGuid(), pusherCanManageProject: true);
 
         var stored = await PushAndReadBack(controller, projectId, CreatePluginCommit());
-
-        stored.Should().BeEquivalentTo(new[] { new[] { TestChangeType, PluginChangeTypes.Create } }, o => o.WithStrictOrdering());
-    }
-
-    [Fact]
-    public async Task Add_FromAManagerWhoseTokenPredatesThePromotion_KeepsPluginChanges()
-    {
-        var manager = await _lexBoxDbContext.ProjectUsers.Where(u => u.Role == ProjectRole.Manager).FirstAsync();
-        var controller = NewController(manager.ProjectId, manager.UserId, pusherCanManageProject: false);
-
-        var stored = await PushAndReadBack(controller, manager.ProjectId, CreatePluginCommit());
 
         stored.Should().BeEquivalentTo(new[] { new[] { TestChangeType, PluginChangeTypes.Create } }, o => o.WithStrictOrdering());
     }

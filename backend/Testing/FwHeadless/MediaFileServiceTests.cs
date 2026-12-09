@@ -480,11 +480,11 @@ public class MediaFileServiceTests : IDisposable
         var otherProjectsPlugin = PluginFor(otherProjects);
         await AddCommit(new CreatePluginChange(otherProjectsPlugin.Id, otherProjectsPlugin), SeedingData.ElawaProjId);
 
-        (await _service.IsPluginFile(first)).Should().BeTrue();
-        (await _service.IsPluginFile(second)).Should().BeTrue();
-        (await _service.IsPluginFile(oddlyWritten)).Should().BeTrue();
-        (await _service.IsPluginFile(otherProjects)).Should().BeFalse();
-        (await _service.IsPluginFile(other)).Should().BeFalse();
+        (await _service.IsPluginFile(_projectId, first.Id)).Should().BeTrue();
+        (await _service.IsPluginFile(_projectId, second.Id)).Should().BeTrue();
+        (await _service.IsPluginFile(_projectId, oddlyWritten.Id)).Should().BeTrue();
+        (await _service.IsPluginFile(_projectId, otherProjects.Id)).Should().BeFalse();
+        (await _service.IsPluginFile(_projectId, other.Id)).Should().BeFalse();
     }
 
     [Theory]
@@ -550,6 +550,30 @@ public class MediaFileServiceTests : IDisposable
 
         (await Upload(_projectId.ToString())).Should().BeOfType<Ok<PostFileResult>>();
         (await File.ReadAllTextAsync(FullFilePath(file))).Should().Be(replacedHtml);
+    }
+
+    [Fact]
+    public async Task PostFile_CreatesAFileAPluginNamesOnlyForItsProjectsManager()
+    {
+        var notUploadedYet = new MediaFile { Id = Guid.NewGuid(), Filename = "plugin.html", ProjectId = _projectId };
+        var plugin = PluginFor(notUploadedYet);
+        await AddCommit(new CreatePluginChange(plugin.Id, plugin));
+        async Task<IResult> Post(string? managedProjectHeader)
+        {
+            await using var html = SimpleStream("<script>plugin</script>");
+            var result = await MediaFileController.PostFile(_projectId, notUploadedYet.Id, "plugin.html",
+                new FormFile(html, 0, html.Length, "file", "plugin.html") { Headers = new HeaderDictionary() }, null,
+                RequestWithManagedProject(managedProjectHeader), new OptionsWrapper<FwHeadlessConfig>(_fwHeadlessConfig), _service, _lexBoxDbContext);
+            return result.Result;
+        }
+
+        foreach (var notTheManager in NotTheFilesManager)
+        {
+            (await Post(notTheManager)).Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        }
+        (await _lexBoxDbContext.Files.AnyAsync(f => f.Id == notUploadedYet.Id)).Should().BeFalse();
+
+        (await Post(_projectId.ToString())).Should().BeOfType<Created<PostFileResult>>();
     }
 
     [Fact]

@@ -10,9 +10,7 @@ public class PluginChangeFilterTests
 {
     private const string EntryChange = "CreateEntryChange";
     private readonly HashSet<Guid> _pluginFileIds = [];
-    private bool _pusherManagesProject;
     private int _pluginFileLookups;
-    private int _roleLookups;
 
     private static ChangeEntity<ServerJsonChange> Change(string type, Guid? entityId = null, params (string Key, string? Value)[] properties)
     {
@@ -44,11 +42,6 @@ public class PluginChangeFilterTests
         return await PluginChangeFilter.RemovePluginChanges(commits.ToAsyncEnumerable(),
                 () =>
                 {
-                    _roleLookups++;
-                    return Task.FromResult(_pusherManagesProject);
-                },
-                () =>
-                {
                     _pluginFileLookups++;
                     return Task.FromResult(_pluginFileIds);
                 },
@@ -67,7 +60,6 @@ public class PluginChangeFilterTests
         var result = await Filter(commit);
 
         result.Should().ContainSingle().Which.ChangeEntities.Should().HaveCount(2);
-        _roleLookups.Should().Be(0);
         _pluginFileLookups.Should().Be(0);
     }
 
@@ -91,17 +83,6 @@ public class PluginChangeFilterTests
         var result = await Filter(Commit(Change(PluginChangeTypes.Create)));
 
         result.Should().ContainSingle().Which.ChangeEntities.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task NothingIsRemovedWhenThePusherManagesTheProject()
-    {
-        _pusherManagesProject = true;
-
-        var result = await Filter(Commit(Change(PluginChangeTypes.Create)), Commit(Change(PluginChangeTypes.Edit)));
-
-        result.Should().AllSatisfy(c => c.ChangeEntities.Should().ContainSingle());
-        _roleLookups.Should().Be(1);
     }
 
     [Fact]

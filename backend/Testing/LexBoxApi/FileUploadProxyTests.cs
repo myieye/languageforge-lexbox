@@ -48,7 +48,7 @@ public class FileUploadProxyTests
     {
         var projectId = Guid.NewGuid();
         var permissionService = new Mock<IPermissionService>();
-        permissionService.Setup(p => p.CanManageProject(projectId)).ReturnsAsync(callerManages);
+        permissionService.Setup(p => p.CanManageProjectNow(projectId)).ReturnsAsync(callerManages);
         var context = new DefaultHttpContext
         {
             RequestServices = new ServiceCollection().AddSingleton(permissionService.Object).BuildServiceProvider()

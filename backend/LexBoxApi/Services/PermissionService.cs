@@ -161,6 +161,19 @@ public class PermissionService(
         return await ManagesOrgThatOwnsProject(projectId);
     }
 
+    /// <summary>
+    /// <see cref="CanManageProject(Guid)"/> with the project role read from the database, not the caller's token, which can
+    /// predate a promotion or demotion. For the plugin rule, where a stale role would lose a new manager's plugin for good
+    /// or let a demoted one change plugins.
+    /// </summary>
+    public async ValueTask<bool> CanManageProjectNow(Guid projectId)
+    {
+        if (User is null) return false;
+        if (User.Role == UserRole.admin) return true;
+        if (await projectService.LookupProjectRole(projectId, User.Id) == ProjectRole.Manager) return true;
+        return await ManagesOrgThatOwnsProject(projectId);
+    }
+
     public async ValueTask AssertCanManageProject(Guid projectId)
     {
         if (!await CanManageProject(projectId)) throw new UnauthorizedAccessException();

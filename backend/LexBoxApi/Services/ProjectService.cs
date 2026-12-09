@@ -299,6 +299,14 @@ public class ProjectService(
         catch (Exception) { } // Never allow this to throw
     }
 
+    public async Task<ProjectRole?> LookupProjectRole(Guid projectId, Guid userId)
+    {
+        return await dbContext.ProjectUsers
+            .Where(u => u.ProjectId == projectId && u.UserId == userId)
+            .Select(u => (ProjectRole?)u.Role)
+            .FirstOrDefaultAsync();
+    }
+
     public async ValueTask<bool?> LookupProjectConfidentiality(Guid projectId)
     {
         var cacheKey = $"ProjectConfidentiality:{projectId}";

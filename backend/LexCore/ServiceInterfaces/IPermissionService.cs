@@ -22,6 +22,7 @@ public interface IPermissionService
     ValueTask<bool> CanViewProjectMembers(Guid projectId);
     ValueTask<bool> CanManageProject(Guid projectId);
     ValueTask<bool> CanManageProject(string projectCode);
+    ValueTask<bool> CanManageProjectNow(Guid projectId);
     ValueTask AssertCanManageProject(Guid projectId);
     ValueTask AssertCanManageProject(string projectCode);
     ValueTask AssertCanManageProjectMemberRole(Guid projectId, Guid userId);
