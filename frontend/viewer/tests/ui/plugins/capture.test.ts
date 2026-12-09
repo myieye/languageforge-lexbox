@@ -319,3 +319,36 @@ test('reloading a plugin the app stopped gives the fresh run working captures', 
   await expect(reloaded.getByTestId('status')).toHaveText('recording');
   await expect(page.getByTestId('plugin-recording')).toBeVisible();
 });
+
+test('reloading while the microphone is still opening leaves no recording running', async ({page}) => {
+  // Hold every microphone request until the test lets it through, like a permission prompt would.
+  await page.addInitScript(() => {
+    const w = window as unknown as {openMic: () => void; micTracks: MediaStreamTrack[]};
+    const gate = new Promise<void>(resolve => w.openMic = resolve);
+    w.micTracks = [];
+    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      await gate;
+      const stream = await getUserMedia(constraints);
+      w.micTracks.push(...stream.getTracks());
+      return stream;
+    };
+  });
+  const frame = await runCapturePlugin(page);
+  await frame.getByRole('button', {name: 'Start', exact: true}).click();
+  await page.getByRole('button', {name: 'Reload plugin'}).click();
+  const reloaded = page.frameLocator(`iframe[title="${PLUGIN}"]`);
+  await expect(reloaded.getByTestId('entry')).not.toBeEmpty({timeout: 15000});
+
+  await page.evaluate(() => (window as unknown as {openMic: () => void}).openMic());
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('plugin-recording')).toBeHidden();
+  const tracks = await page.evaluate(() =>
+    (window as unknown as {micTracks: MediaStreamTrack[]}).micTracks.map(track => track.readyState));
+  expect(tracks.length).toBeGreaterThan(0);
+  expect(tracks).not.toContain('live');
+
+  await reloaded.getByRole('button', {name: 'Start', exact: true}).click();
+  await expect(reloaded.getByTestId('status')).toHaveText('recording');
+  await expect(page.getByTestId('plugin-recording')).toBeVisible();
+});
