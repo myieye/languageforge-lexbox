@@ -217,4 +217,10 @@ describe('viewFirstGlossOrDef', () => {
     expect(service.viewFirstGlossOrDef(senseWith({gloss: {en: 'house'}, definition: {en: 'a house'}}), view)).toBe('house');
     expect(service.viewFirstGlossOrDef(senseWith({definition: {en: 'a house'}}), view)).toBe('a house');
   });
+
+  it('never falls back to an audio writing system', () => {
+    const withAudio = serviceWith([], [audioWs('en-Zxxx-x-audio'), ws('en'), ws('pt')]);
+    expect(withAudio.viewFirstGlossOrDef(senseWith({gloss: {'en-Zxxx-x-audio': 'gloss.wav'}, definition: {en: 'a house'}}), view)).toBe('a house');
+    expect(withAudio.viewFirstGlossOrDef(senseWith({gloss: {'en-Zxxx-x-audio': 'gloss.wav'}}), view)).toBe('');
+  });
 });
