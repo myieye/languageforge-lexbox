@@ -30,9 +30,11 @@ describe('example plugin registry', () => {
     }
   });
 
-  it('runs on this app: no newer plugin API and no unknown permissions', {timeout: 30_000}, async () => {
+  it('declares the plugin API version it was written for, and runs on this app', {timeout: 30_000}, async () => {
     for (const example of examplePlugins) {
-      expect(needsNewerApp(parsePluginManifest(await example.loadHtml())), example.key).toBe(false);
+      const html = await example.loadHtml();
+      expect(html, example.key).toMatch(/<meta name="fwlite-plugin-api" content="\d+">/);
+      expect(needsNewerApp(parsePluginManifest(html)), example.key).toBe(false);
     }
   });
 

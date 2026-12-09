@@ -3631,6 +3631,10 @@ msgstr ""
 msgid "Plugin"
 msgstr ""
 
+#: src/lib/entry-editor/diff-view/diff-fields.ts
+msgid "Plugin API version"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "Plugin HTML"
 msgstr ""

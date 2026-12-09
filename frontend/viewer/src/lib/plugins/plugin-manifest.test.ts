@@ -62,6 +62,7 @@ describe('parsePluginManifest', () => {
     ['two', 0],
     ['0', 0],
     ['-1', 0],
+    ['20261209153000', 0],
   ])('reads plugin API version %j as %d', (content, expected) => {
     expect(parsePluginManifest(html(apiMeta(content))).apiVersion).toBe(expected);
   });
@@ -105,6 +106,18 @@ describe('stored manifests', () => {
       requires: ['history', 'blockchain'],
     });
     expect(manifestFromStored(stored)).toEqual(manifest);
+  });
+
+  it('trim unknown tokens to what the backend accepts', () => {
+    const long = 'x'.repeat(80);
+    const many = Array.from({length: 30}, (_, i) => `token${i}`);
+    const manifest = parsePluginManifest(html(
+      `<meta name="fwlite-plugin-permissions" content="edit ${long}">` +
+      `<meta name="fwlite-plugin-requires" content="history ${many.join(' ')}">`));
+    const stored = manifestToStored(manifest);
+    expect(stored.permissions).toEqual(['edit', 'x'.repeat(50)]);
+    expect(stored.requires).toEqual(['history', ...many.slice(0, 5)]);
+    expect(needsNewerApp(manifestFromStored(stored))).toBe(true);
   });
 
   it('reads an entity a newer client wrote as needing a newer app', () => {

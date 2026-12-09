@@ -49,10 +49,15 @@ export function parsePluginManifest(html: string): PluginManifest {
 export function manifestToStored(manifest: PluginManifest): StoredManifest {
   return {
     apiVersion: manifest.apiVersion,
-    permissions: [...manifest.permissions, ...manifest.unknownPermissions],
+    permissions: [...manifest.permissions, ...fitForStorage(manifest.unknownPermissions)],
     contexts: manifest.contexts,
-    requires: [...manifest.requires, ...manifest.unknownRequires],
+    requires: [...manifest.requires, ...fitForStorage(manifest.unknownRequires)],
   };
+}
+
+// PluginValidator caps a list at 20 tokens of 50 characters. One unknown token is enough to flag the plugin.
+function fitForStorage(unknownTokens: string[]): string[] {
+  return [...new Set(unknownTokens.map(token => token.slice(0, 50)))].slice(0, 5);
 }
 
 /** Reads a manifest off a saved plugin entity, which a newer FieldWorks Lite may have written. */
@@ -86,7 +91,8 @@ function parseApiVersion(content: string): number {
   if (!content.trim()) return 1;
   // parseInt, so a "2.0" still reads as 2 and is refused rather than run as 1.
   const version = Number.parseInt(content, 10);
-  return Number.isNaN(version) || version < 1 ? 0 : version;
+  // The entity stores an int.
+  return Number.isNaN(version) || version < 1 || version > 0x7fffffff ? 0 : version;
 }
 
 function metaContent(doc: Document, metaName: string): string {

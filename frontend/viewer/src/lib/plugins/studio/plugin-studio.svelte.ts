@@ -295,10 +295,11 @@ export class PluginStudio {
     const doc = this.previewDoc;
     if (!doc) return;
     const {apiVersion, unknownPermissions} = doc.manifest;
-    // Addressed to the AI, so English like the rest of the prompt.
+    function list(tokens: readonly string[]): string {
+      return tokens.map(token => `\`${token}\``).join(', ');
+    }
     const fixes: string[] = [];
     if (unknownPermissions.length) {
-      const list = (tokens: readonly string[]) => tokens.map(token => `\`${token}\``).join(', ');
       fixes.push(`The \`fwlite-plugin-permissions\` meta tag has tokens FieldWorks Lite doesn't recognize: ${list(unknownPermissions)}. The only permissions are ${list(KNOWN_PLUGIN_PERMISSIONS)}, in lowercase. Fix or remove the unrecognized ones and any code that needs them.`);
     }
     if (!isSupportedApiVersion(apiVersion)) {
