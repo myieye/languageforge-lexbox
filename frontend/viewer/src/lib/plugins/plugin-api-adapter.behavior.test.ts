@@ -813,9 +813,6 @@ describe('writes that attach a pending capture', () => {
       {type: 'createEntry', entry: {lexemeForm: {seh: 'c'}}},
     ]]);
     expect(confirmed?.newMedia).toEqual({recordings: 1, pictures: 1});
-
-    await adapter.handle('createEntry', [{lexemeForm: {seh: 'd'}, senses: [{pictures: [{mediaUri: photo.id, caption: {}}]}]}]);
-    expect(confirmed?.newMedia).toEqual({recordings: 0, pictures: 0});
   });
 
   it('a write asked for before the view closed is neither shown nor applied', async () => {

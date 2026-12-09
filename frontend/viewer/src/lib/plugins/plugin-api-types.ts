@@ -185,6 +185,6 @@ export type PluginWriteOperation = (
   | {kind: 'batch'; count: number}
 ) & {
   summary: string[];
-  /** Captures the write saves as new files. */
+  /** Captures from this run the write attaches, the same ones its summary calls "(new recording)" or "(new picture)". */
   newMedia: {recordings: number; pictures: number};
 };

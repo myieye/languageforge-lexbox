@@ -104,6 +104,7 @@
         resolve(true);
         return;
       }
+      leaveFullscreen();
       pendingWrite = {operation, resolve};
     }));
     confirmQueue = result;

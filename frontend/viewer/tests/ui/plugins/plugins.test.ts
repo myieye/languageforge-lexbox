@@ -180,6 +180,18 @@ test('plugin writes require user approval and apply after it', async ({page}) =>
   await expect(page.getByText('Plugin wants to add an entry')).toBeHidden();
 });
 
+test('a fullscreen plugin that asks to write leaves fullscreen, so the request shows', async ({page}) => {
+  await addPluginViaStudio(page, writeButtonPlugin('Fullscreen write'));
+  await projectCard(page, 'Fullscreen write').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Fullscreen write"]');
+  await page.getByRole('button', {name: 'Fullscreen', exact: true}).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+
+  await frame.getByRole('button', {name: 'Add word'}).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  await expect(page.getByText('Plugin wants to add an entry')).toBeVisible();
+});
+
 test('restarting a plugin drops the writes it was still waiting to ask about', async ({page}) => {
   await addPluginViaStudio(page, writeButtonPlugin('Queued writes'));
   await projectCard(page, 'Queued writes').getByRole('button', {name: 'Run'}).click();
