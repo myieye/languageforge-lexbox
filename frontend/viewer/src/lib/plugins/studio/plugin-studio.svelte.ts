@@ -4,8 +4,8 @@ import {sizeKb, type PluginService} from '$project/data/plugin-service.svelte';
 import {examplePlugins, type ExamplePlugin} from '../examples';
 import {extractPluginHtml, isCompletePluginHtml, pluginHtmlTitle} from '../plugin-html';
 import {buildPluginPrompt, pluginChangeSection, type PluginPromptOptions} from '../plugin-prompt';
-import {compareManifests, parsePluginManifest} from '../plugin-manifest';
-import type {PluginPermission} from '../plugin-api-types';
+import {compareManifests, isSupportedApiVersion, parsePluginManifest} from '../plugin-manifest';
+import {KNOWN_PLUGIN_PERMISSIONS, PLUGIN_API_VERSION, type PluginPermission} from '../plugin-api-types';
 import {computePluginHash} from '../plugin-local-data';
 import {PluginStudioDraft, type StudioMode} from './plugin-studio-draft.svelte';
 import {downloadPrompt} from './studio-files';
@@ -288,6 +288,27 @@ export class PluginStudio {
     await this.#downloadRemovalPrompt('internet', prompt.html);
     this.answerInternetPrompt('cancel');
     this.pasteNote = 'follow-up-downloaded';
+  }
+
+  /** When the preview needs a newer FieldWorks Lite. That's usually the AI's mistake: this app wrote its prompt. */
+  async askToFixUnsupported(): Promise<void> {
+    const doc = this.previewDoc;
+    if (!doc) return;
+    const {apiVersion, unknownPermissions} = doc.manifest;
+    function list(tokens: readonly string[]): string {
+      return tokens.map(token => `\`${token}\``).join(', ');
+    }
+    const fixes: string[] = [];
+    if (unknownPermissions.length) {
+      fixes.push(`The \`fwlite-plugin-permissions\` meta tag has tokens FieldWorks Lite doesn't recognize: ${list(unknownPermissions)}. The only permissions are ${list(KNOWN_PLUGIN_PERMISSIONS)}, in lowercase. Fix or remove the unrecognized ones and any code that needs them.`);
+    }
+    if (!isSupportedApiVersion(apiVersion)) {
+      fixes.push(`Set the \`fwlite-plugin-api\` meta tag to \`${PLUGIN_API_VERSION}\` and use only the API described above.`);
+    }
+    await this.downloadChangePrompt(`${fixes.join(' ')} Keep everything else as it is.`, doc.html);
+    this.pasteNote = 'follow-up-downloaded';
+    this.tab = 'ai';
+    this.mobilePane = 'edit';
   }
 
   /** Makes a pasted reply or uploaded file the current version, if it is a plugin (and allowed). */

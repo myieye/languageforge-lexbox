@@ -19,6 +19,7 @@ public class EditPluginChange : EditChange<Plugin>, ISelfNamedType<EditPluginCha
         Permissions = plugin.Permissions;
         Contexts = plugin.Contexts;
         Requires = plugin.Requires;
+        ApiVersion = plugin.ApiVersion;
     }
 
     [JsonConstructor]
@@ -33,9 +34,12 @@ public class EditPluginChange : EditChange<Plugin>, ISelfNamedType<EditPluginCha
     public string[] Permissions { get; set; } = [];
     public string[] Contexts { get; set; } = [];
     public string[] Requires { get; set; } = [];
+    // Null in edits from apps that predate the field. Their plugin files are API 1; a rename keeps the stored version.
+    public int? ApiVersion { get; set; }
 
     public override ValueTask ApplyChange(Plugin entity, IChangeContext context)
     {
+        entity.ApiVersion = ApiVersion ?? (MediaUri == entity.MediaUri ? entity.ApiVersion : 1);
         entity.Name = Name;
         entity.Description = Description;
         entity.MediaUri = MediaUri;

@@ -18,6 +18,7 @@ public class CreatePluginChange : CreateChange<Plugin>, ISelfNamedType<CreatePlu
         Permissions = plugin.Permissions;
         Contexts = plugin.Contexts;
         Requires = plugin.Requires;
+        ApiVersion = plugin.ApiVersion;
     }
 
     [JsonConstructor]
@@ -32,6 +33,7 @@ public class CreatePluginChange : CreateChange<Plugin>, ISelfNamedType<CreatePlu
     public string[] Permissions { get; set; } = [];
     public string[] Contexts { get; set; } = [];
     public string[] Requires { get; set; } = [];
+    public int ApiVersion { get; set; } = 1;
 
     public override ValueTask<Plugin> NewEntity(Commit commit, IChangeContext context)
     {
@@ -44,7 +46,8 @@ public class CreatePluginChange : CreateChange<Plugin>, ISelfNamedType<CreatePlu
             FileSize = FileSize,
             Permissions = Permissions,
             Contexts = Contexts,
-            Requires = Requires
+            Requires = Requires,
+            ApiVersion = ApiVersion
         });
     }
 }

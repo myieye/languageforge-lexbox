@@ -1,3 +1,4 @@
+using LcmCrdt.Changes;
 using FluentValidation;
 using MiniLcm.Media;
 using MiniLcm.Tests;
@@ -34,6 +35,7 @@ public class PluginTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFi
             Permissions = ["edit"],
             Contexts = ["entry"],
             Requires = ["history"],
+            ApiVersion = 2,
         };
     }
 
@@ -69,6 +71,7 @@ public class PluginTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFi
         fetched.Permissions.Should().Equal("edit");
         fetched.Contexts.Should().Equal("entry");
         fetched.Requires.Should().Equal("history");
+        fetched.ApiVersion.Should().Be(2);
     }
 
     [Fact]
@@ -124,6 +127,7 @@ public class PluginTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFi
             Permissions = ["edit", "internet"],
             Contexts = [],
             Requires = ["comments"],
+            ApiVersion = 3,
         });
 
         var fetched = await Api.GetPlugin(created.Id);
@@ -134,6 +138,34 @@ public class PluginTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFi
         fetched.Permissions.Should().Equal("edit", "internet");
         fetched.Contexts.Should().BeEmpty();
         fetched.Requires.Should().Equal("comments");
+        fetched.ApiVersion.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task RenameFromAnAppWithoutApiVersion_KeepsTheStoredOne()
+    {
+        await SetCurrentUser(ManagerUserId, UserProjectRole.Manager);
+        var created = await Api.CreatePlugin(NewPlugin("My Plugin") with { ApiVersion = 2 });
+
+        await fixture.DataModel.AddChange(Guid.NewGuid(),
+            new EditPluginChange(created.Id, created with { Name = "Renamed" }) { ApiVersion = null });
+
+        var fetched = await Api.GetPlugin(created.Id);
+        fetched!.Name.Should().Be("Renamed");
+        fetched.ApiVersion.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task NewFileFromAnAppWithoutApiVersion_IsApi1()
+    {
+        await SetCurrentUser(ManagerUserId, UserProjectRole.Manager);
+        var created = await Api.CreatePlugin(NewPlugin("My Plugin") with { ApiVersion = 2 });
+        var newFile = new MediaUri(Guid.NewGuid(), "test.lexbox.org");
+
+        await fixture.DataModel.AddChange(Guid.NewGuid(),
+            new EditPluginChange(created.Id, created with { MediaUri = newFile }) { ApiVersion = null });
+
+        (await Api.GetPlugin(created.Id))!.ApiVersion.Should().Be(1);
     }
 
     [Fact]

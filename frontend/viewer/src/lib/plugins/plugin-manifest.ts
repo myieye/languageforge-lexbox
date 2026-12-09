@@ -2,6 +2,7 @@ import {
   KNOWN_PLUGIN_CONTEXTS,
   KNOWN_PLUGIN_HOST_FEATURES,
   KNOWN_PLUGIN_PERMISSIONS,
+  PLUGIN_API_VERSION,
   type PluginContext,
   type PluginHostFeature,
   type PluginPermission,
@@ -11,44 +12,104 @@ import {
  * What a plugin declares about itself in its HTML `<meta name="fwlite-plugin-*">` tags.
  * The manifest lives in the HTML (single file stays the whole truth); it's extracted into the
  * Plugin entity when saved — so lists and menus never need the file — and re-parsed from the
- * actual HTML whenever it matters for safety (consent screen, sandbox CSP).
+ * actual HTML whenever it matters for safety (consent screen, sandbox CSP, {@link needsNewerApp}).
  */
 export interface PluginManifest {
+  /** The plugin API version it was written for: 1 when it doesn't say, 0 when the value isn't a number. */
+  apiVersion: number;
   permissions: PluginPermission[];
   contexts: PluginContext[];
   requires: PluginHostFeature[];
+  /** Exactly as declared. A newer FieldWorks Lite may know them, or they're mistakes (e.g. `Edit`). */
+  unknownPermissions: string[];
+  unknownRequires: string[];
 }
+
+export type StoredManifest = {apiVersion: number; permissions: string[]; contexts: string[]; requires: string[]};
 
 export function parsePluginManifest(html: string): PluginManifest {
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  const permissions = splitTokens(metaTokens(doc, 'fwlite-plugin-permissions'), KNOWN_PLUGIN_PERMISSIONS);
+  const requires = splitTokens(metaTokens(doc, 'fwlite-plugin-requires'), KNOWN_PLUGIN_HOST_FEATURES);
   return {
-    permissions: parseMetaTokens(doc, 'fwlite-plugin-permissions', KNOWN_PLUGIN_PERMISSIONS),
-    contexts: parseMetaTokens(doc, 'fwlite-plugin-contexts', KNOWN_PLUGIN_CONTEXTS),
-    requires: parseMetaTokens(doc, 'fwlite-plugin-requires', KNOWN_PLUGIN_HOST_FEATURES),
+    apiVersion: parseApiVersion(metaContent(doc, 'fwlite-plugin-api')),
+    permissions: permissions.known,
+    contexts: splitTokens(metaTokens(doc, 'fwlite-plugin-contexts'), KNOWN_PLUGIN_CONTEXTS).known,
+    requires: requires.known,
+    unknownPermissions: permissions.unknown,
+    unknownRequires: requires.unknown,
+  };
+}
+
+/** Unknown permissions are stored too, so the plugin list can flag the plugin as needing a newer FieldWorks Lite. */
+export function manifestToStored(manifest: PluginManifest): StoredManifest {
+  return {
+    apiVersion: manifest.apiVersion,
+    permissions: [...manifest.permissions, ...fitForStorage(manifest.unknownPermissions)],
+    contexts: manifest.contexts,
+    requires: manifest.requires,
+  };
+}
+
+// One is enough to flag the plugin; printable ASCII and these caps always pass PluginValidator.
+function fitForStorage(unknownTokens: string[]): string[] {
+  return unknownTokens.filter(token => /^[!-~]{1,50}$/.test(token)).slice(0, 5);
+}
+
+/** Reads a manifest off a saved plugin entity, which a newer FieldWorks Lite may have written. */
+export function manifestFromStored(stored: StoredManifest): PluginManifest {
+  const permissions = splitTokens(stored.permissions, KNOWN_PLUGIN_PERMISSIONS);
+  const requires = splitTokens(stored.requires, KNOWN_PLUGIN_HOST_FEATURES);
+  return {
+    apiVersion: stored.apiVersion,
+    permissions: permissions.known,
+    contexts: splitTokens(stored.contexts, KNOWN_PLUGIN_CONTEXTS).known,
+    requires: requires.known,
+    unknownPermissions: permissions.unknown,
+    unknownRequires: requires.unknown,
   };
 }
 
 /**
- * Reads a manifest off an already-saved plugin entity, tolerating unknown tokens (which a newer
- * client may have written) by dropping them.
+ * True when this app must not run the plugin: it targets a newer plugin API, or asks for a
+ * permission this app doesn't know, which running would silently drop. Unknown requirements don't
+ * block; like unmet ones, they're a warning on the consent card.
  */
-export function manifestFromStored(stored: {permissions: string[]; contexts: string[]; requires: string[]}): PluginManifest {
+export function needsNewerApp(manifest: PluginManifest): boolean {
+  return !isSupportedApiVersion(manifest.apiVersion) || manifest.unknownPermissions.length > 0;
+}
+
+export function isSupportedApiVersion(apiVersion: number): boolean {
+  return apiVersion >= 1 && apiVersion <= PLUGIN_API_VERSION;
+}
+
+function parseApiVersion(content: string): number {
+  if (!content.trim()) return 1;
+  const version = /^\s*\d+\s*$/.test(content) ? Number(content) : 0;
+  // The entity stores an int.
+  return version > 0x7fffffff ? 0 : version;
+}
+
+function metaContent(doc: Document, metaName: string): string {
+  return doc.querySelector(`meta[name="${metaName}"]`)?.getAttribute('content') ?? '';
+}
+
+function metaTokens(doc: Document, metaName: string): string[] {
+  return metaContent(doc, metaName).split(/[\s,]+/).filter(Boolean);
+}
+
+function splitTokens<T extends string>(tokens: string[], known: readonly T[]): {known: T[]; unknown: string[]} {
   return {
-    permissions: KNOWN_PLUGIN_PERMISSIONS.filter(token => stored.permissions.includes(token)),
-    contexts: KNOWN_PLUGIN_CONTEXTS.filter(token => stored.contexts.includes(token)),
-    requires: KNOWN_PLUGIN_HOST_FEATURES.filter(token => stored.requires.includes(token)),
+    known: known.filter(token => tokens.includes(token)),
+    unknown: [...new Set(tokens.filter(token => !(known as readonly string[]).includes(token)))],
   };
 }
 
-function parseMetaTokens<T extends string>(doc: Document, metaName: string, known: readonly T[]): T[] {
-  const content = doc.querySelector(`meta[name="${metaName}"]`)?.getAttribute('content') ?? '';
-  const requested = content.split(/[\s,]+/).filter(Boolean);
-  return known.filter(token => requested.includes(token));
-}
+type ManifestTokens = Pick<PluginManifest, 'permissions' | 'contexts' | 'requires' | 'unknownPermissions'>;
 
 export interface ManifestChanges {
-  added: PluginManifest;
-  removed: PluginManifest;
+  added: ManifestTokens;
+  removed: ManifestTokens;
 }
 
 /** What a new version of a plugin declares that the old one didn't, and the reverse. */
@@ -61,11 +122,13 @@ export function compareManifests(before: PluginManifest, after: PluginManifest):
       permissions: difference(after.permissions, before.permissions),
       contexts: difference(after.contexts, before.contexts),
       requires: difference(after.requires, before.requires),
+      unknownPermissions: difference(after.unknownPermissions, before.unknownPermissions),
     },
     removed: {
       permissions: difference(before.permissions, after.permissions),
       contexts: difference(before.contexts, after.contexts),
       requires: difference(before.requires, after.requires),
+      unknownPermissions: difference(before.unknownPermissions, after.unknownPermissions),
     },
   };
 }

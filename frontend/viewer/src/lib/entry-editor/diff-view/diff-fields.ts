@@ -98,6 +98,7 @@ export const objectDiffRows: {
     permissions: {label: msg`Permissions`, kind: 'stringList'},
     contexts: {label: msg`Contexts`, kind: 'stringList'},
     requires: {label: msg`Requires`, kind: 'stringList'},
+    apiVersion: {label: msg`Plugin API version`, kind: 'text'},
     id: null,
     deletedAt: null,
   },

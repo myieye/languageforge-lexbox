@@ -45,7 +45,7 @@
 <div class="space-y-2" data-testid="plugin-version-review">
   <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{$t`This version`}</h3>
   <div class="rounded-md bg-muted px-3 py-2 text-sm">
-    {#if review.changes.added.permissions.length === 0}
+    {#if review.changes.added.permissions.length === 0 && review.changes.added.unknownPermissions.length === 0}
       {$t`${review.sizeBefore} KB to ${studio.sizeKb} KB, no new permissions`}
     {:else}
       {$t`${review.sizeBefore} KB to ${studio.sizeKb} KB`}

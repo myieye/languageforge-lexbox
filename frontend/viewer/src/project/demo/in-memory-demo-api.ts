@@ -29,7 +29,7 @@ import {
   MorphTypeKind,
 } from '$lib/dotnet-types';
 import {examplePlugins} from '$lib/plugins/examples';
-import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
+import {manifestToStored, parsePluginManifest} from '$lib/plugins/plugin-manifest';
 import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writingSystems} from './demo-entry-data';
 
 import {WritingSystemService} from '../data/writing-system-service.svelte';
@@ -793,16 +793,13 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
         if (!example) continue;
         const html = await example.loadHtml();
         const bytes = new TextEncoder().encode(html);
-        const manifest = parsePluginManifest(html);
         this._plugins.push({
           id: seed.id,
           name: example.name,
           description: example.description,
           mediaUri: this.storeFile(bytes),
           fileSize: bytes.byteLength,
-          permissions: manifest.permissions,
-          contexts: manifest.contexts,
-          requires: manifest.requires,
+          ...manifestToStored(parsePluginManifest(html)),
         });
       }
     })();

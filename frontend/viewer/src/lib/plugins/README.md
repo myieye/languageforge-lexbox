@@ -52,9 +52,14 @@ flowchart LR
 ## Modules
 
 - **`plugin-manifest.ts`** parses what a plugin declares about itself in `<meta name="fwlite-plugin-*">`
-  tags: `permissions` (`internet`, `edit`, `microphone`), `contexts` (`entry`), `requires` (`comments`, `history`).
+  tags: `api` (the plugin API version it was written for, 1 when absent), `permissions` (`internet`,
+  `edit`, `microphone`), `contexts` (`entry`), `requires` (`comments`, `history`).
   The manifest is extracted into the entity at save time (so lists and the entry menu never need the
-  file) and re-parsed from the actual HTML wherever it matters for safety.
+  file) and re-parsed from the actual HTML wherever it matters for safety. A plugin with a newer `api`
+  or a permission this app doesn't know (a newer one, or a typo like `Edit`) doesn't run: the run page
+  and the studio preview say it needs a newer FieldWorks Lite. An unknown `requires` token is a
+  consent-card warning, like an unmet one. Unknown permissions are stored on the entity, so the
+  plugin list can flag the plugin too.
 - **`plugin-service.svelte.ts`** owns persistence: uploading the HTML as a content-hash-named media
   file, building the entity, fetching HTML back (with offline/error outcomes), and carrying
   device-local grants across local edits.
@@ -100,9 +105,14 @@ flowchart LR
 The plugin API is a public contract: team members will have working plugins stored in their
 projects. For `fwlite` (SDK + adapter):
 
-- Adding methods/fields is fine.
-- Never remove or change the behavior of an existing method within v1; if unavoidable, bump
-  `PLUGIN_API_VERSION` and keep v1 behavior for plugins that expect it.
+- Adding methods/fields is fine, but bump `PLUGIN_API_VERSION` in the release that adds them. The
+  prompt has new plugins declare the current version, so an older app refuses them up front instead
+  of failing mid-run with "`fwlite.x` is not a function". This is the only forward compatibility
+  there is: a released app can't learn about later versions.
+- Never remove or change the behavior of an existing method; if unavoidable, bump
+  `PLUGIN_API_VERSION` and keep the old behavior for plugins that declare an older version.
+- A new permission is unknown to older apps, so they refuse plugins that declare it. New contexts
+  are just not offered by older apps.
 - The `Plugin` CRDT entity and its change classes are forever — see `backend/FwLite/AGENTS.md`.
 - New optional host features go through `capabilities` + the `requires` manifest, so plugins can
   run on hosts that lack them (e.g. a future FieldWorks host without comments/history).
@@ -140,6 +150,8 @@ projects. For `fwlite` (SDK + adapter):
 - `sandbox.test.ts`: what a plugin must not be able to do (send data out, leave its frame, spoof
   app messages) and that the `internet` permission lifts the network block.
 - `export.test.ts`: files a plugin hands the user (blob: and data: downloads).
+- `compatibility.test.ts`: a plugin that needs a newer FieldWorks Lite is listed and deletable, but
+  neither runs nor previews.
 - `capture.test.ts`: recording and photo capture against Chromium's fake microphone, and that
   nothing is saved until an approved write uses the capture.
 - `plugins.test.ts`: everything not split out yet: consent, the postMessage bridge, write

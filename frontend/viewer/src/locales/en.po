@@ -747,6 +747,10 @@ msgstr "Ask AI"
 msgid "Ask questions and get help on our community forum."
 msgstr "Ask questions and get help on our community forum."
 
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "Ask the AI to fix it"
+msgstr "Ask the AI to fix it"
+
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "Ask the AI to remove it"
@@ -821,6 +825,7 @@ msgstr "Back"
 msgid "Back to all tasks"
 msgstr "Back to all tasks"
 
+#: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginRunView.svelte
@@ -991,6 +996,11 @@ msgstr "Changes you already made keep the old name."
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Changing the same field twice, for example, can result in two commits but only one change that needs to be applied to FieldWorks Classic. Commits can also consist of multiple changes."
 msgstr "Changing the same field twice, for example, can result in two commits but only one change that needs to be applied to FieldWorks Classic. Commits can also consist of multiple changes."
+
+#: src/lib/plugins/PluginRunView.svelte
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "Check for updates"
+msgstr "Check for updates"
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
@@ -1767,6 +1777,10 @@ msgstr "Edits — asks first"
 msgid "Edits without asking"
 msgstr "Edits without asking"
 
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "Either the AI made a mistake, or the plugin was made for a newer version of FieldWorks Lite."
+msgstr "Either the AI made a mistake, or the plugin was made for a newer version of FieldWorks Lite."
+
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "Empty comment"
 msgstr "Empty comment"
@@ -2064,6 +2078,10 @@ msgstr "FieldWorks Classic (in Lexbox)"
 #: src/home/HomeView.svelte
 msgid "FieldWorks Lite collects usage data to help us improve it."
 msgstr "FieldWorks Lite collects usage data to help us improve it."
+
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "FieldWorks Lite doesn't recognize part of this plugin"
+msgstr "FieldWorks Lite doesn't recognize part of this plugin"
 
 #: src/lib/notifications/NotificationOutlet.svelte
 msgid "FieldWorks Lite has been updated. Restart to finish installing."
@@ -2726,6 +2744,11 @@ msgstr "Logs and settings"
 msgid "Louw-Nida codes"
 msgstr "Louw-Nida codes"
 
+#. {0} and {1} are whole numbers: the plugin API version the plugin was written for, and the one this app has.
+#: src/lib/plugins/PluginNeedsNewerAppReasons.svelte
+msgid "Made for plugin API {0}. This FieldWorks Lite has plugin API {1}."
+msgstr "Made for plugin API {0}. This FieldWorks Lite has plugin API {1}."
+
 #. Footer text in the project sidebar. The emoji flags are the countries of origin of the development team — do not translate.
 #: src/project/ProjectSidebar.svelte
 msgid "Made with ❤️ from 🇦🇹 🇹🇭 🇺🇸"
@@ -2977,6 +3000,15 @@ msgstr "Name is required"
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Needs {0}, which this project doesn't support, so it may not work properly"
 msgstr "Needs {0}, which this project doesn't support, so it may not work properly"
+
+#. {0} is the feature name exactly as the plugin wrote it, for example "camera". Keep it as is.
+#: src/lib/plugins/PluginConsentCard.svelte
+msgid "Needs a feature this version of FieldWorks Lite doesn't have ({0}), so it may not work properly"
+msgstr "Needs a feature this version of FieldWorks Lite doesn't have ({0}), so it may not work properly"
+
+#: src/lib/plugins/PluginsView.svelte
+msgid "Needs a newer version of FieldWorks Lite"
+msgstr "Needs a newer version of FieldWorks Lite"
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Network"
@@ -3593,6 +3625,10 @@ msgstr "plugin"
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Plugin"
 msgstr "Plugin"
+
+#: src/lib/entry-editor/diff-view/diff-fields.ts
+msgid "Plugin API version"
+msgstr "Plugin API version"
 
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "Plugin HTML"
@@ -4963,6 +4999,10 @@ msgid "This plugin isn't on this device yet"
 msgstr "This plugin isn't on this device yet"
 
 #: src/lib/plugins/PluginRunView.svelte
+msgid "This plugin needs a newer version of FieldWorks Lite"
+msgstr "This plugin needs a newer version of FieldWorks Lite"
+
+#: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "This plugin no longer exists."
 msgstr "This plugin no longer exists."
@@ -5210,6 +5250,15 @@ msgstr "Unknown error creating project"
 msgid "Unknown error downloading {0}"
 msgstr "Unknown error downloading {0}"
 
+#. {0} is the permission name exactly as the plugin wrote it, for example "Edit" or "camera". Keep it as is.
+#: src/lib/plugins/PluginNeedsNewerAppReasons.svelte
+msgid "Unknown permission: {0}"
+msgstr "Unknown permission: {0}"
+
+#: src/lib/plugins/PluginNeedsNewerAppReasons.svelte
+msgid "Unknown plugin API version"
+msgstr "Unknown plugin API version"
+
 #. Error placeholder
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Unknown server"
@@ -5290,6 +5339,10 @@ msgstr "Update downloading in the background. Restart to apply once it's finishe
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Update failed to install."
 msgstr "Update failed to install."
+
+#: src/lib/plugins/PluginRunView.svelte
+msgid "Update FieldWorks Lite on this device, then try again. If that doesn't help, ask a project manager to check the plugin."
+msgstr "Update FieldWorks Lite on this device, then try again. If that doesn't help, ask a project manager to check the plugin."
 
 #. Error message when update is blocked by permissions
 #: src/lib/updates/UpdateDialogContent.svelte

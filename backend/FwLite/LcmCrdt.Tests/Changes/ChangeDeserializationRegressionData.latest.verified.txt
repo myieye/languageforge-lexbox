@@ -2406,41 +2406,43 @@
     "EntityId": "ff400435-e634-d4fe-8ef0-7db95241cced"
   },
   {
+    "$type": "delete:Plugin",
+    "EntityId": "13ced028-f898-d4db-113c-5ed794c2f9b5"
+  },
+  {
     "$type": "CreatePluginChange",
-    "Name": "Cambridgeshire",
-    "Description": "firewall",
+    "Name": "Gorgeous Plastic Ball",
+    "Description": "utilisation",
     "MediaUri": "sil-media://not-found/00000000-0000-0000-0000-000000000000",
-    "FileSize": 2887990446864026234,
+    "FileSize": 3098477208529944575,
     "Permissions": [
-      "Drive"
+      "XSS"
     ],
     "Contexts": [
-      "Eritrea"
+      "Optimization"
     ],
     "Requires": [
-      "Tools"
+      "Unbranded Steel Tuna"
     ],
-    "EntityId": "ab00017f-0de2-a45f-ef10-ff3a59c60015"
+    "ApiVersion": -1657204731,
+    "EntityId": "72408a93-d43f-42c0-1090-0cee2dc1e649"
   },
   {
     "$type": "EditPluginChange",
-    "Name": "Factors",
-    "Description": "Implemented",
+    "Name": "South Dakota",
+    "Description": "Tasty Plastic Keyboard",
     "MediaUri": "sil-media://not-found/00000000-0000-0000-0000-000000000000",
-    "FileSize": -5410298635370337575,
+    "FileSize": 1795861814000457727,
     "Permissions": [
-      "Human"
+      "Pa\u0027anga"
     ],
     "Contexts": [
-      "Generic"
+      "violet"
     ],
     "Requires": [
-      "Ridges"
+      "internet solution"
     ],
-    "EntityId": "816d242e-16e8-2461-1a06-771518b0ca91"
-  },
-  {
-    "$type": "delete:Plugin",
-    "EntityId": "13ced028-f898-d4db-113c-5ed794c2f9b5"
+    "ApiVersion": -274648419,
+    "EntityId": "7e75cbef-961a-15ce-7200-cb75ed124624"
   }
 ]

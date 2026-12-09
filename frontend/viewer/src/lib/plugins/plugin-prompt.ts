@@ -1,4 +1,5 @@
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types';
+import {PLUGIN_API_VERSION} from './plugin-api-types';
 
 /**
  * User-toggleable steering for the generated prompt. These shape the *instructions given to the AI*;
@@ -224,6 +225,7 @@ You are writing a **plugin** for FW Lite, a dictionary-editing app used by langu
 ${networkRequirement}
 5. A global **\`fwlite\`** API object is injected before your code runs. Data becomes available once \`fwlite.ready\` resolves — structure your code as \`fwlite.ready.then(init)\`.
 ${writesRequirement}
+7. **Declare the plugin API version** this guide describes: \`<meta name="fwlite-plugin-api" content="${PLUGIN_API_VERSION}">\` in \`<head>\` (it's in the skeleton). An older FW Lite then asks the user to update instead of running a plugin it can't support.
 
 ## What FW Lite already provides — don't rebuild these
 
@@ -239,14 +241,15 @@ Your plugin runs inside app chrome that already gives you the following. Build o
 - **Change approval** — every write shows the user exactly what will change, so you never build confirmation UI.
 - **Downloading media** — \`fwlite.getMedia\` fetches audio/picture files for you (downloading on demand).
 
-## The \`fwlite\` API (v1)
+## The \`fwlite\` API (v${PLUGIN_API_VERSION})
 
 All methods return Promises.
 
 ### Reading
 
 \`\`\`ts
-fwlite.ready: Promise<{apiVersion: 1, project: {projectName, projectCode}, theme: 'light'|'dark', permissions: string[], capabilities: {openEntryModes: string[], comments: boolean, history: boolean, recordAudio: boolean, microphone: boolean, capturePhoto: boolean}}>
+fwlite.ready: Promise<{apiVersion: number, project: {projectName, projectCode}, theme: 'light'|'dark', permissions: string[], capabilities: {openEntryModes: string[], comments: boolean, history: boolean, recordAudio: boolean, microphone: boolean, capturePhoto: boolean}}>
+fwlite.apiVersion   // this app's plugin API version, available after ready
 fwlite.project      // {projectName, projectCode} — available after ready
 fwlite.theme        // 'light' | 'dark' — the app's current theme; also respect prefers-color-scheme
 fwlite.capabilities // what this app build supports; feature-detect before using optional modes and capture
@@ -483,8 +486,10 @@ function setVernFont(ws) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Declare only what you use: permissions ("edit" to write, "internet" for network),
-     contexts ("entry" for the entry menu), requires ("comments"/"history" if essential). -->
+<meta name="fwlite-plugin-api" content="${PLUGIN_API_VERSION}">
+<!-- Declare only what you use, in lowercase: permissions ("edit" to write, "internet" for network,
+     "microphone" for startRecording), contexts ("entry" for the entry menu), requires
+     ("comments"/"history" if essential). FW Lite won't run a plugin with a permission it doesn't know. -->
 ${skeletonPermissionsMeta}<title>My plugin</title>
 <style>
   :root { color-scheme: light; --bg: #fafafa; --surface: #fff; --surface-alt: #f4f4f5; --border: #e4e4e7; --text: #09090b; --text-muted: #71717a;

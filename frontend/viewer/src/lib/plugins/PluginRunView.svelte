@@ -9,10 +9,12 @@
   import {usePluginService} from '$project/data/plugin-service.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {createPluginDocUrl} from './plugin-srcdoc';
-  import {parsePluginManifest, type PluginManifest} from './plugin-manifest';
+  import {needsNewerApp, parsePluginManifest, type PluginManifest} from './plugin-manifest';
   import {computePluginHash} from './plugin-local-data';
   import PluginSandbox from './PluginSandbox.svelte';
   import PluginConsentCard from './PluginConsentCard.svelte';
+  import PluginNeedsNewerAppReasons from './PluginNeedsNewerAppReasons.svelte';
+  import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import PluginRecordingBadge, {type ActiveRecording} from './PluginRecordingBadge.svelte';
 
   interface Props {
@@ -84,6 +86,9 @@
   });
 
   const manifest = $derived(htmlState.status === 'ready' ? htmlState.manifest : undefined);
+  // Checked before consent: the author's own save counts as consent, so the consent card can't be the gate.
+  const blocked = $derived(!!manifest && needsNewerApp(manifest));
+  let updateDialogOpen = $state(false);
 
   // Run consent + write trust are device-local and pinned to the content hash (see plugin-local-data).
   const approved = $derived(htmlState.status === 'ready' ? pluginService.consentStore.isGranted(pluginId, htmlState.hash) : undefined);
@@ -154,7 +159,7 @@
       {#if recording}
         <PluginRecordingBadge {recording} />
       {/if}
-      {#if approved}
+      {#if approved && !blocked}
         {#if writesTrusted}
           <Button
             variant="ghost"
@@ -216,6 +221,22 @@
           <Button variant="outline" onclick={goBack}>{$t`Back to plugins`}</Button>
         </div>
       </div>
+    {:else if blocked && manifest}
+      <div class="absolute inset-0 grid place-items-center p-4">
+        <div class="text-center space-y-3 max-w-md" data-testid="plugin-needs-newer-app">
+          <Icon icon="i-mdi-update" class="size-10 text-muted-foreground" />
+          <div class="font-medium">{$t`This plugin needs a newer version of FieldWorks Lite`}</div>
+          <p class="text-sm text-muted-foreground">
+            {$t`Update FieldWorks Lite on this device, then try again. If that doesn't help, ask a project manager to check the plugin.`}
+          </p>
+          <PluginNeedsNewerAppReasons {manifest} />
+          <div class="flex flex-wrap justify-center gap-2">
+            <Button variant="outline" onclick={goBack}>{$t`Back to plugins`}</Button>
+            <Button icon="i-mdi-update" onclick={() => updateDialogOpen = true}>{$t`Check for updates`}</Button>
+          </div>
+        </div>
+      </div>
+      <UpdateDialog bind:open={updateDialogOpen} />
     {:else if approved === false}
       <PluginConsentCard pluginName={plugin.name} {manifest} onApprove={approve} onGoBack={goBack} />
     {:else if docUrl && manifest}

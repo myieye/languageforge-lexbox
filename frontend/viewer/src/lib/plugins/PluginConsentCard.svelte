@@ -67,6 +67,12 @@
             {$t`Needs ${featureLabels[feature]}, which this project doesn't support, so it may not work properly`}
           </li>
         {/each}
+        {#each manifest?.unknownRequires ?? [] as feature (feature)}
+          <li class="flex items-center gap-2">
+            <Icon icon="i-mdi-alert" class="text-amber-500" />
+            {$t`Needs a feature this version of FieldWorks Lite doesn't have (${feature}), so it may not work properly`}
+          </li>
+        {/each}
       </ul>
     </Card.Content>
     <Card.Footer class="gap-2 justify-end">

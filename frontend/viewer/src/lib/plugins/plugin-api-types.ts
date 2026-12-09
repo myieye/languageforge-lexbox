@@ -1,8 +1,10 @@
 import type {IEntry} from '$lib/dotnet-types';
 
 /**
- * Plugin API v1 — the frozen contract between FW Lite and sandboxed plugins.
- * Breaking changes require a new version; additions are fine.
+ * The plugin API version this app implements: the contract between FW Lite and sandboxed plugins.
+ * Plugins declare the version they were written for in `<meta name="fwlite-plugin-api">`, and an
+ * app with an older version refuses to run them (see `needsNewerApp`). So bump it in the release
+ * that adds to the API, not only for breaking changes.
  */
 export const PLUGIN_API_VERSION = 1;
 

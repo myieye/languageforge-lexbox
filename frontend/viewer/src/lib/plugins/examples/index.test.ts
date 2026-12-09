@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {parsePluginManifest} from '../plugin-manifest';
+import {needsNewerApp, parsePluginManifest} from '../plugin-manifest';
 import {examplePlugins, examplePluginsByPrimaryFunction, listedExamplePlugins} from './index';
 
 describe('example plugin registry', () => {
@@ -27,6 +27,14 @@ describe('example plugin registry', () => {
       expect(manifest.permissions.includes('internet'), `${example.key}: internet`).toBe(capabilities.has('internet'));
       expect(manifest.contexts.includes('entry'), `${example.key}: entry-menu`).toBe(capabilities.has('entry-menu'));
       expect(manifest.permissions.includes('microphone'), `${example.key}: microphone`).toBe(capabilities.has('microphone'));
+    }
+  });
+
+  it('declares the plugin API version it was written for, and runs on this app', {timeout: 30_000}, async () => {
+    for (const example of examplePlugins) {
+      const html = await example.loadHtml();
+      expect(html, example.key).toMatch(/<meta name="fwlite-plugin-api" content="\d+">/);
+      expect(needsNewerApp(parsePluginManifest(html)), example.key).toBe(false);
     }
   });
 

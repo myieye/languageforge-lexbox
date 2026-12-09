@@ -8,7 +8,8 @@ public class PluginValidator : AbstractValidator<Plugin>
 {
     public const int MaxNameLength = 200;
     public const int MaxDescriptionLength = 1_000;
-    // Manifest tokens come from a small known vocabulary; these caps just keep garbage out of sync.
+    // Manifest tokens are a small known vocabulary plus a few unknown ones the client trims to fit;
+    // these caps just keep garbage out of sync.
     public const int MaxTokens = 20;
     public const int MaxTokenLength = 50;
 

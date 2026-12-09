@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {buildPluginPrompt, pluginChangeSection, pluginTaskSection} from './plugin-prompt';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types';
+import {PLUGIN_API_VERSION} from './plugin-api-types';
 
 const api = {
   getWritingSystems: () => Promise.resolve({
@@ -55,6 +56,12 @@ describe('buildPluginPrompt options', () => {
       .not.toContain('<meta name="fwlite-plugin-permissions"');
     expect(await buildPluginPrompt(api, project, {allowEdits: false, internet: true}))
       .toContain('<meta name="fwlite-plugin-permissions" content="internet">');
+  });
+
+  it('the skeleton declares the plugin API version the prompt documents', async () => {
+    const p = await buildPluginPrompt(api, project);
+    expect(p).toContain(`## The \`fwlite\` API (v${PLUGIN_API_VERSION})`);
+    expect(p).toContain(`<meta name="fwlite-plugin-api" content="${PLUGIN_API_VERSION}">`);
   });
 
   it('documents the conflict contract and the requires meta', async () => {
