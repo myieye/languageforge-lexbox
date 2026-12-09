@@ -444,7 +444,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<Entry> CreateEntryForPlugin(Guid pluginId, Entry entry, CreateEntryOptions options)
     {
-        var createdEntry = await WriteAsPlugin(pluginId, () => Task.Run(async () => await _wrappedApi.CreateEntry(entry, options)));
+        var createdEntry = await WriteAsPlugin(pluginId, () => _wrappedApi.CreateEntry(entry, options));
         OnDataChanged();
         return createdEntry;
     }
@@ -452,7 +452,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<Entry> UpdateEntryForPlugin(Guid pluginId, Entry before, Entry after)
     {
-        var result = await WriteAsPlugin(pluginId, () => Task.Run(async () => await _wrappedApi.UpdateEntry(before, after)));
+        var result = await WriteAsPlugin(pluginId, () => _wrappedApi.UpdateEntry(before, after));
         OnDataChanged();
         return result;
     }
@@ -465,11 +465,14 @@ public class MiniLcmJsInvokable(
 
     private async Task<T> WriteAsPlugin<T>(Guid pluginId, Func<Task<T>> write)
     {
-        var plugin = await _wrappedApi.GetPlugin(pluginId) ?? throw NotFoundException.ForType<Plugin>(pluginId);
-        using (commitMetadataInterceptor.Intercept(CommitHelpers.StampAsPlugin(plugin)))
+        return await Task.Run(async () =>
         {
-            return await write();
-        }
+            var plugin = await _wrappedApi.GetPlugin(pluginId) ?? throw NotFoundException.ForType<Plugin>(pluginId);
+            using (commitMetadataInterceptor.Intercept(CommitHelpers.StampAsPlugin(plugin)))
+            {
+                return await write();
+            }
+        });
     }
 
     [JSInvokable]

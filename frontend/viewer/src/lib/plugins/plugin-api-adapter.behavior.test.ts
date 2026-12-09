@@ -47,10 +47,10 @@ function makeApi(overrides: Partial<Record<string, unknown>> = {}) {
   };
   // The adapter writes through the *ForPlugin methods; they forward to the plain mocks, which the tests assert on.
   return {
-    ...api,
     createEntryForPlugin: vi.fn((_pluginId: string, entry: IEntry, options: unknown) => api.createEntry(entry, options)),
     updateEntryForPlugin: vi.fn((_pluginId: string, before: IEntry, after: IEntry) => api.updateEntry(before, after)),
     saveFileForPlugin: vi.fn((_pluginId: string, file: Blob, metadata: {filename: string}) => api.saveFile(file, metadata)),
+    ...api,
   };
 }
 type MockApi = ReturnType<typeof makeApi>;
