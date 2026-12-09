@@ -56,7 +56,7 @@ function toError(e: unknown): Error {
 
 export class EntryLoaderService {
   #results = $state.raw<LoadedResults>();
-  /** True while a query for a changed search, filter or sort is running. */
+  /** True while a query for a changed search, filter or sort is running, or a retry. */
   querying = $state(false);
   error = $state.raw<Error>();
 
@@ -108,6 +108,8 @@ export class EntryLoaderService {
 
   /** Runs the query again now, e.g. after it failed. */
   retry(): void {
+    // A failed data refresh or batch load isn't a query change, but the user still waits on it.
+    this.querying = true;
     this.#refreshAfter(0);
   }
 

@@ -324,10 +324,27 @@ describe('EntryLoaderService', () => {
       await vi.waitFor(() => expect(service.error).toBe(failure));
 
       service.retry();
+      expect(service.querying).toBe(true);
       // well before the data-change delay
       await vi.waitFor(() => expect(service.loading).toBe(false), {timeout: 400});
+      expect(service.querying).toBe(false);
       expect(service.error).toBeUndefined();
       expect(service.results?.query.search).toBe('abc');
+    });
+
+    it('shows a retry of a failed batch load as querying', async () => {
+      const entries = makeEntries(2 * BATCH_SIZE);
+      const {api, service} = await createService(entries);
+      const failure = new Error('boom');
+      api.getEntries.mockRejectedValueOnce(failure);
+      await service.loadRow(BATCH_SIZE);
+      expect(service.error).toBe(failure);
+      expect(service.querying).toBe(false);
+
+      service.retry();
+      expect(service.querying).toBe(true);
+      await vi.waitFor(() => expect(service.error).toBeUndefined());
+      expect(service.querying).toBe(false);
     });
   });
 

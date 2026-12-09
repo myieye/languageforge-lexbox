@@ -31,10 +31,10 @@ flowchart TD
 |---|---|
 | `results` | What the list shows. `undefined` until the first load |
 | `loading` | Derived: `results` are not for the current query yet. Covers the debounce and the query |
-| `querying` | A query for a changed query is running. The list uses it for the delayed progress bar |
+| `querying` | A query for a changed query, or a `retry()`, is running. The list uses it for the delayed progress bar and the Try again spinner |
 | `error` | The last failed query or batch load. Cleared when a refresh succeeds |
 | `refreshSoon()` | The data may have changed: reload the rows on screen, quietly |
-| `retry()` | Refresh now, e.g. from a Try again button after `error` |
+| `retry()` | Refresh now and set `querying`, e.g. from a Try again button after `error` |
 | `loadRow(index)` | Load the batch holding a row, once. The list calls it for skeleton rows that stay on screen |
 
 ## Rules
