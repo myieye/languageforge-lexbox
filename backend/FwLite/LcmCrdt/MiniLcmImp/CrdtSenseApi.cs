@@ -44,8 +44,10 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         if (sense.PartOfSpeechId.HasValue && !await PartOfSpeechExists(sense.PartOfSpeechId.Value))
             throw new InvalidOperationException($"Part of speech must exist when creating a sense (could not find GUID {sense.PartOfSpeechId.Value})");
 
-        await using var repo = await repoFactory.CreateRepoAsync();
-        await repo.ThrowIfInUse(CreatedIds.Of(sense));
+        await using (var repo = await repoFactory.CreateRepoAsync())
+        {
+            await repo.ThrowIfInUse(CreatedIds.Of(sense));
+        }
         await SubmitCreateSense(entryId, sense, between);
         return await GetSense(entryId, sense.Id) ?? throw NotFoundException.ForType<Sense>(sense.Id);
     }
