@@ -6,6 +6,8 @@ using LexBoxApi.Auth.Attributes;
 using LexBoxApi.Auth.Requirements;
 using Microsoft.Extensions.Options;
 using LexCore.Config;
+using LexCore.ServiceInterfaces;
+using LexCore.Sync;
 using LexSyncReverseProxy;
 
 namespace LexBoxApi.Proxies;
@@ -72,14 +74,39 @@ public static class FileUploadProxy
         var mediaFileConfig = context.RequestServices.GetRequiredService<IOptions<MediaFileConfig>>();
 
         var destinationPrefix = mediaFileConfig.Value.FwHeadlessUrl;
+        var transformer = new ManagedProjectHeaderTransformer(await ManagedProjectId(context));
 
-        var error = await forwarder.SendAsync(context, destinationPrefix, httpClient, ForwarderRequestConfig.Empty);
+        var error = await forwarder.SendAsync(context, destinationPrefix, httpClient, ForwarderRequestConfig.Empty, transformer);
         if (context.Response.StatusCode == 502 && error.HasFlag(ForwarderError.RequestBodyDestination))
         {
             // FwHeadless will close the request early with a 413 if it determines the content-type is too large,
             // but IHttpForwarder rewrites the status code to 502 if that happens. This is not a Bad Gateway error,
             // so we really want a 413 in this specific case.
             context.Response.StatusCode = 413;
+        }
+    }
+
+    /// <summary>FwHeadless only lets managers replace or delete a plugin's file, and only writes need to know.</summary>
+    private static async ValueTask<Guid?> ManagedProjectId(HttpContext context)
+    {
+        if (HttpMethods.IsGet(context.Request.Method)) return null;
+        var projectId = await MediaFileRequirementHandler.GetProjectId(context.Request);
+        if (projectId is null) return null;
+        var permissionService = context.RequestServices.GetRequiredService<IPermissionService>();
+        return await permissionService.CanManageProject(projectId.Value) ? projectId : null;
+    }
+
+    internal sealed class ManagedProjectHeaderTransformer(Guid? managedProjectId) : HttpTransformer
+    {
+        public override async ValueTask TransformRequestAsync(HttpContext httpContext,
+            HttpRequestMessage proxyRequest,
+            string destinationPrefix,
+            CancellationToken cancellationToken)
+        {
+            await base.TransformRequestAsync(httpContext, proxyRequest, destinationPrefix, cancellationToken);
+            proxyRequest.Headers.Remove(MediaFileApi.ManagedProjectHeader);
+            if (managedProjectId is not null)
+                proxyRequest.Headers.Add(MediaFileApi.ManagedProjectHeader, managedProjectId.Value.ToString());
         }
     }
 }

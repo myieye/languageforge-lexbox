@@ -5,6 +5,7 @@ using FwHeadless.Services;
 using LcmCrdt.MediaServer;
 using LexCore.Entities;
 using LexCore.Exceptions;
+using LexCore.Sync;
 using LexData;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -110,6 +111,24 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
     public async ValueTask<MediaFile?> FindMediaFileAsync(Guid fileId)
     {
         return await dbContext.Files.FindAsync(fileId);
+    }
+
+    /// <summary>
+    /// Whether any plugin in the file's project points at it, or ever did. Only managers may replace or delete such a file,
+    /// since a plugin is code that runs on every device.
+    /// </summary>
+    public async Task<bool> IsPluginFile(MediaFile mediaFile)
+    {
+        // only the change's MediaUri names a file, and clients may spell its key in any case (sync JSON is camelCase)
+        var fileIdPattern = $"%{mediaFile.Id:D}%";
+        return await dbContext.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (
+                SELECT FROM "CrdtCommits" c, jsonb_array_elements(c."ChangeEntities") ce
+                WHERE c."ProjectId" = {mediaFile.ProjectId}
+                  AND ce -> 'Change' ->> '$type' IN ({PluginChangeTypes.Create}, {PluginChangeTypes.Edit})
+                  AND (ce -> 'Change')::text ILIKE {fileIdPattern}
+            ) AS "Value"
+            """).SingleAsync();
     }
 
     public string FilePath(MediaFile mediaFile)

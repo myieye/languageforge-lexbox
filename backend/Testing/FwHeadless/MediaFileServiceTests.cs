@@ -1,13 +1,26 @@
+using System.Text.Json;
 using Chorus.VcsDrivers.Mercurial;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless;
+using FwHeadless.Controllers;
 using FwHeadless.Media;
+using FwHeadless.Models;
 using FwHeadless.Services;
+using LcmCrdt;
+using LcmCrdt.Changes;
+using LexBoxApi.Services;
+using LexCore.Sync;
 using LexData;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm.Media;
+using MiniLcm.Models;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
 using SIL.LCModel;
 using SIL.Progress;
 using Testing.Fixtures;
@@ -26,6 +39,7 @@ public class MediaFileServiceTests : IDisposable
     private readonly LexBoxDbContext _lexBoxDbContext;
     private readonly Guid _projectId = SeedingData.Sena3ProjId;
     private readonly HgRepository _hgRepository;
+    private readonly List<Guid> _addedCommitIds = [];
 
     public MediaFileServiceTests(TestingServicesFixture testing)
     {
@@ -54,6 +68,7 @@ public class MediaFileServiceTests : IDisposable
     {
         Directory.Delete(_fwHeadlessConfig.ProjectStorageRoot, true);
         _lexBoxDbContext.Files.ExecuteDelete();
+        _lexBoxDbContext.Set<ServerCommit>().Where(c => _addedCommitIds.Contains(c.Id)).ExecuteDelete();
     }
 
     private async Task<MediaFile> AddFile(string fileName)
@@ -395,6 +410,106 @@ public class MediaFileServiceTests : IDisposable
         var path = _adapter.PathFromMediaUri(new MediaUri(mediaFile.Id, "test"), _cache);
         path.Should().Be(FullFilePath(mediaFile));
         Directory.EnumerateFiles(_cache.LangProject.LinkedFilesRootDir).Should().Contain(path);
+    }
+
+    private static readonly JsonSerializerOptions SyncJsonOptions = MakeSyncJsonOptions();
+
+    private static JsonSerializerOptions MakeSyncJsonOptions()
+    {
+        var config = new HarmonyConfig();
+        LcmCrdtKernel.ConfigureCrdt(config);
+        return config.MakeLcmCrdtSyncJsonOptions();
+    }
+
+    private async Task AddCommit(IChange change)
+    {
+        var commitId = Guid.NewGuid();
+        var commit = new ServerCommit(commitId)
+        {
+            ClientId = Guid.NewGuid(),
+            HybridDateTime = new HybridDateTime(DateTimeOffset.UtcNow, 0),
+            ChangeEntities =
+            [
+                new ChangeEntity<ServerJsonChange>
+                {
+                    Index = 0,
+                    CommitId = commitId,
+                    EntityId = change.EntityId,
+                    Change = JsonSerializer.SerializeToElement(change, SyncJsonOptions)
+                }
+            ]
+        };
+        await new CrdtCommitService(_lexBoxDbContext).AddCommits(_projectId, new[] { commit }.ToAsyncEnumerable());
+        _addedCommitIds.Add(commitId);
+    }
+
+    private static Plugin PluginFor(MediaFile file) =>
+        new() { Id = Guid.NewGuid(), Name = "Plugin", MediaUri = new MediaUri(file.Id, "lexbox.org") };
+
+    private async Task<MediaFile> AddPluginFile(string fileName)
+    {
+        var file = await AddFile(fileName);
+        var plugin = PluginFor(file);
+        await AddCommit(new CreatePluginChange(plugin.Id, plugin));
+        return file;
+    }
+
+    private static HttpContext RequestFromCallerManaging(Guid? projectId)
+    {
+        var context = new DefaultHttpContext();
+        if (projectId is not null) context.Request.Headers[MediaFileApi.ManagedProjectHeader] = projectId.Value.ToString();
+        return context;
+    }
+
+    [Fact]
+    public async Task IsPluginFile_TrueForEveryFileAPluginPointedAt()
+    {
+        var first = await AddFile("first.html");
+        var second = await AddFile("second.html");
+        var other = await AddFile("other.html");
+        var plugin = PluginFor(first);
+        await AddCommit(new CreatePluginChange(plugin.Id, plugin));
+        await AddCommit(new EditPluginChange(plugin.Id, plugin with { MediaUri = new MediaUri(second.Id, "lexbox.org") }));
+
+        (await _service.IsPluginFile(first)).Should().BeTrue();
+        (await _service.IsPluginFile(second)).Should().BeTrue();
+        (await _service.IsPluginFile(other)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DeleteFile_DeletesAPluginFileOnlyForACallerWhoManagesItsProject()
+    {
+        var file = await AddPluginFile("plugin.html");
+        var config = new OptionsWrapper<FwHeadlessConfig>(_fwHeadlessConfig);
+
+        var refused = await MediaFileController.DeleteFile(file.Id, RequestFromCallerManaging(Guid.NewGuid()), config, _service, _lexBoxDbContext);
+        refused.Result.Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        File.Exists(FullFilePath(file)).Should().BeTrue();
+
+        var deleted = await MediaFileController.DeleteFile(file.Id, RequestFromCallerManaging(_projectId), config, _service, _lexBoxDbContext);
+        deleted.Result.Should().BeOfType<Ok>();
+        File.Exists(FullFilePath(file)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PutFile_ReplacesAPluginFileOnlyForACallerWhoManagesItsProject()
+    {
+        var file = await AddPluginFile("plugin.html");
+        const string replacedHtml = "<script>replaced</script>";
+        async Task<IResult> Put(Guid? managedProjectId)
+        {
+            await using var replacement = SimpleStream(replacedHtml);
+            var result = await MediaFileController.PutFile(file.Id, _projectId, "plugin.html",
+                new FormFile(replacement, 0, replacement.Length, "file", "plugin.html") { Headers = new HeaderDictionary() }, null,
+                RequestFromCallerManaging(managedProjectId), new OptionsWrapper<FwHeadlessConfig>(_fwHeadlessConfig), _service, _lexBoxDbContext);
+            return result.Result;
+        }
+
+        (await Put(null)).Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        (await File.ReadAllTextAsync(FullFilePath(file))).Should().Be("test");
+
+        (await Put(_projectId)).Should().BeOfType<Ok<PostFileResult>>();
+        (await File.ReadAllTextAsync(_service.FilePath(file))).Should().Be(replacedHtml);
     }
 
     [Fact]
