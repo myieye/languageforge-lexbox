@@ -1,7 +1,10 @@
 using FluentAssertions;
 using LexBoxApi.Proxies;
+using LexCore.ServiceInterfaces;
 using LexCore.Sync;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
 
 namespace Testing.LexBoxApi;
 
@@ -35,5 +38,26 @@ public class FileUploadProxyTests
         var proxyRequest = await Transform(null);
 
         proxyRequest.Headers.Contains(MediaFileApi.ManagedProjectHeader).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("POST", true, true)]
+    [InlineData("POST", false, false)]
+    [InlineData("GET", true, false)]
+    public async Task ManagedProjectIdIsTheUploadsProjectWhenTheCallerManagesIt(string method, bool callerManages, bool expectProjectId)
+    {
+        var projectId = Guid.NewGuid();
+        var permissionService = new Mock<IPermissionService>();
+        permissionService.Setup(p => p.CanManageProject(projectId)).ReturnsAsync(callerManages);
+        var context = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddSingleton(permissionService.Object).BuildServiceProvider()
+        };
+        context.Request.Method = method;
+        context.Request.QueryString = new QueryString($"?projectId={projectId}");
+
+        var managedProjectId = await FileUploadProxy.ManagedProjectId(context);
+
+        managedProjectId.Should().Be(expectProjectId ? projectId : null);
     }
 }

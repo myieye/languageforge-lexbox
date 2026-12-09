@@ -6,6 +6,7 @@ using LexBoxApi.Controllers;
 using LexBoxApi.Hub;
 using LexBoxApi.Services;
 using LexCore.Auth;
+using LexCore.Entities;
 using LexCore.ServiceInterfaces;
 using LexCore.Sync;
 using LexData;
@@ -26,14 +27,18 @@ namespace Testing.LexCore.Services;
 [Trait("Category", "RequiresDb")]
 public class CrdtCommitServiceTests
 {
+    private const string TestChangeType = "MyTestType";
     private readonly CrdtCommitService _crdtCommitService;
     private readonly LexBoxDbContext _lexBoxDbContext;
+    private readonly PluginChangeFilter _pluginChangeFilter;
 
     public CrdtCommitServiceTests(TestingServicesFixture testing)
     {
         var serviceProvider = testing.ConfigureServices(collection => collection.AddSingleton<CrdtCommitService>());
         _crdtCommitService = serviceProvider.GetRequiredService<CrdtCommitService>();
         _lexBoxDbContext = serviceProvider.GetRequiredService<LexBoxDbContext>();
+        _pluginChangeFilter = new PluginChangeFilter(serviceProvider.GetRequiredService<IDbContextFactory<LexBoxDbContext>>(),
+            NullLogger<PluginChangeFilter>.Instance);
     }
 
     private ServerCommit CreateCommit(Guid clientId, Guid entityId, DateTime dateTime, Guid? commitId = null)
@@ -53,7 +58,7 @@ public class CrdtCommitServiceTests
                     EntityId = entityId,
                     Change = new()
                     {
-                        Type = "MyTestType",
+                        Type = TestChangeType,
                         ExtensionData = new Dictionary<string, JsonElement>()
                         {
                             ["MyTestProperty"] = JsonSerializer.SerializeToElement("MyTestValue")
@@ -85,7 +90,7 @@ public class CrdtCommitServiceTests
             EntityId = Guid.NewGuid(),
             Change = new()
             {
-                Type = "MyTestType",
+                Type = TestChangeType,
                 ExtensionData = new Dictionary<string, JsonElement>()
                 {
                     ["MyTestProperty"] = JsonSerializer.SerializeToElement("MyTestValue")
@@ -233,10 +238,7 @@ public class CrdtCommitServiceTests
         var hubClient = new Mock<IProjectChangeHubClient>();
         var hubContext = new Mock<IHubContext<CrdtProjectChangeHub, IProjectChangeHubClient>>();
         hubContext.Setup(h => h.Clients.Group(CrdtProjectChangeHub.ProjectGroup(projectId))).Returns(hubClient.Object);
-        var permissionService = new Mock<IPermissionService>();
-        permissionService.Setup(p => p.CanManageProject(projectId)).ReturnsAsync(true);
-        var controller = new CrdtController(_lexBoxDbContext, hubContext.Object, permissionService.Object,
-            null!, null!, _crdtCommitService, null!, null!, NullLogger<CrdtController>.Instance);
+        var controller = NewController(projectId, Guid.NewGuid(), pusherCanManageProject: true, hubContext.Object);
         var commitId = Guid.NewGuid();
         var entityId = Guid.NewGuid();
         var dateTime = DateTime.UtcNow;
@@ -255,34 +257,25 @@ public class CrdtCommitServiceTests
         hubClient.Verify(c => c.OnProjectUpdated(projectId, headlessClientId), Times.Once);
     }
 
-    [Fact]
-    public async Task Add_FromSomeoneWhoCantManageTheProject_KeepsPluginChangesOut()
+    private CrdtController NewController(Guid projectId, Guid pusherId, bool pusherCanManageProject,
+        IHubContext<CrdtProjectChangeHub, IProjectChangeHubClient>? hubContext = null)
     {
-        var projectId = await _lexBoxDbContext.Projects.Select(p => p.Id).FirstAsync();
-        var pusherId = Guid.NewGuid();
         var httpContext = new DefaultHttpContext
         {
-            User = new LexAuthUser { Id = pusherId, Name = "Editor", Email = "editor@example.com", Role = UserRole.user, Locale = "en" }
+            User = new LexAuthUser { Id = pusherId, Name = "Pusher", Email = "pusher@example.com", Role = UserRole.user, Locale = "en" }
                 .GetPrincipal("Testing")
         };
         var loggedInContext = new LoggedInContext(new HttpContextAccessor { HttpContext = httpContext }, NullLogger<LoggedInContext>.Instance);
-        var hubContext = new Mock<IHubContext<CrdtProjectChangeHub, IProjectChangeHubClient>> { DefaultValue = DefaultValue.Mock };
-        var controller = new CrdtController(_lexBoxDbContext, hubContext.Object, Mock.Of<IPermissionService>(),
-            loggedInContext, null!, _crdtCommitService, null!, null!, NullLogger<CrdtController>.Instance);
-        var own = CreatePluginCommit(pusherId.ToString());
-        var passedOn = CreatePluginCommit(Guid.NewGuid().ToString());
-
-        await controller.Add(projectId, new(AsAsync([own, passedOn])), Guid.NewGuid(), CancellationToken.None);
-
-        var stored = await _lexBoxDbContext.CrdtCommits(projectId).Where(c => c.Id == own.Id || c.Id == passedOn.Id).ToArrayAsync();
-        stored.Should().ContainSingle().Which.ChangeEntities.Select(c => c.Change.Type).Should().Equal("MyTestType");
-        stored[0].Id.Should().Be(own.Id);
+        var permissionService = new Mock<IPermissionService>();
+        permissionService.Setup(p => p.CanManageProject(projectId)).ReturnsAsync(pusherCanManageProject);
+        hubContext ??= new Mock<IHubContext<CrdtProjectChangeHub, IProjectChangeHubClient>> { DefaultValue = DefaultValue.Mock }.Object;
+        return new CrdtController(_lexBoxDbContext, hubContext, permissionService.Object,
+            loggedInContext, null!, _crdtCommitService, null!, null!, _pluginChangeFilter);
     }
 
-    private ServerCommit CreatePluginCommit(string authorId)
+    private ServerCommit CreatePluginCommit()
     {
         var commit = CreateCommit(Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow);
-        commit.Metadata.AuthorId = authorId;
         commit.ChangeEntities.Add(new ChangeEntity<ServerJsonChange>
         {
             Index = 1,
@@ -291,6 +284,49 @@ public class CrdtCommitServiceTests
             Change = new() { Type = PluginChangeTypes.Create, ExtensionData = new Dictionary<string, JsonElement>() }
         });
         return commit;
+    }
+
+    private async Task<string[][]> PushAndReadBack(CrdtController controller, Guid projectId, params ServerCommit[] commits)
+    {
+        await controller.Add(projectId, new(AsAsync(commits)), Guid.NewGuid(), CancellationToken.None);
+        var ids = commits.Select(c => c.Id).ToArray();
+        var stored = await _lexBoxDbContext.CrdtCommits(projectId).Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id);
+        return [..commits.Select(c => stored[c.Id].ChangeEntities.Select(e => e.Change.Type).ToArray())];
+    }
+
+    [Fact]
+    public async Task Add_FromSomeoneWhoCantManageTheProject_StoresEveryCommitWithoutItsPluginChanges()
+    {
+        var projectId = await _lexBoxDbContext.Projects.Select(p => p.Id).FirstAsync();
+        var controller = NewController(projectId, Guid.NewGuid(), pusherCanManageProject: false);
+        var pluginOnly = CreatePluginCommit();
+        pluginOnly.ChangeEntities.RemoveAt(0);
+
+        var stored = await PushAndReadBack(controller, projectId, CreatePluginCommit(), pluginOnly);
+
+        stored.Should().BeEquivalentTo(new[] { new[] { TestChangeType }, [] }, o => o.WithStrictOrdering());
+    }
+
+    [Fact]
+    public async Task Add_FromAManager_KeepsPluginChanges()
+    {
+        var projectId = await _lexBoxDbContext.Projects.Select(p => p.Id).FirstAsync();
+        var controller = NewController(projectId, Guid.NewGuid(), pusherCanManageProject: true);
+
+        var stored = await PushAndReadBack(controller, projectId, CreatePluginCommit());
+
+        stored.Should().BeEquivalentTo(new[] { new[] { TestChangeType, PluginChangeTypes.Create } }, o => o.WithStrictOrdering());
+    }
+
+    [Fact]
+    public async Task Add_FromAManagerWhoseTokenPredatesThePromotion_KeepsPluginChanges()
+    {
+        var manager = await _lexBoxDbContext.ProjectUsers.Where(u => u.Role == ProjectRole.Manager).FirstAsync();
+        var controller = NewController(manager.ProjectId, manager.UserId, pusherCanManageProject: false);
+
+        var stored = await PushAndReadBack(controller, manager.ProjectId, CreatePluginCommit());
+
+        stored.Should().BeEquivalentTo(new[] { new[] { TestChangeType, PluginChangeTypes.Create } }, o => o.WithStrictOrdering());
     }
 
     private async Task<ServerCommit> AddTestCommit()

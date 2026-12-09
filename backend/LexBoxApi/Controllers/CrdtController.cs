@@ -31,7 +31,7 @@ public class CrdtController(
     CrdtCommitService crdtCommitService,
     LexAuthService lexAuthService,
     ILexboxAnalyticsService analytics,
-    ILogger<CrdtController> logger
+    PluginChangeFilter pluginChangeFilter
     ) : ControllerBase
 {
     [HttpGet("{projectId}/get")]
@@ -48,7 +48,7 @@ public class CrdtController(
         await permissionService.AssertCanPushCrdtChanges(projectId);
         var allowedCommits = await permissionService.CanManageProject(projectId)
             ? commits
-            : PluginChangeFilter.RemovePluginChanges(commits, projectId, loggedInContext.User.Id, logger, token);
+            : pluginChangeFilter.RemovePluginChanges(commits, projectId, loggedInContext.User.Id, token);
         var inserted = await crdtCommitService.AddCommits(projectId, allowedCommits, token);
         // listeners sync on this, so clients resending commits we already have would re-trigger each other forever
         if (inserted == 0) return Ok();

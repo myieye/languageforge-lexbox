@@ -83,6 +83,7 @@ public static class LexBoxKernel
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<ProjectService>();
         services.AddScoped<CrdtCommitService>();
+        services.AddScoped<PluginChangeFilter>();
         services.AddScoped<UserService>();
         services.AddScoped<IEmailService, EmailService>();
         services.AddScoped<TusService>();

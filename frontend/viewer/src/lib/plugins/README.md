@@ -127,9 +127,10 @@ projects. For `fwlite` (SDK + adapter):
    plugin card and the run toolbar). A plugin refused three times in a row is stopped.
 5. Write previews are complete and honest: full recursive diffs against the entry's REAL current
    state (compare-and-swap), no silent truncation, bidi/control characters stripped.
-6. Only project managers can add/edit/delete plugins (enforced in `CrdtPluginApi`, and on the
-   server: Lexbox keeps other users' plugin changes out of the commits they push, see
-   `PluginChangeFilter`, and FwHeadless won't let them replace or delete a plugin's file).
+6. Only project managers can add/edit/delete plugins (enforced in `CrdtPluginApi`). Lexbox keeps
+   other users' plugin changes, and changes repointing a plugin's file resource, out of the commits
+   they push (`PluginChangeFilter`), and FwHeadless won't let them replace or delete a plugin's file.
+   Local sync never passes through the server, so devices that local-sync trust each other.
 7. Android needs MAUI 10.0.110 or later: older Blazor WebView bootstraps forward every window
    message to JSInterop without checking its source, so a plugin frame could reach the app (#2917).
 

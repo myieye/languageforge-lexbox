@@ -87,7 +87,7 @@ public static class FileUploadProxy
     }
 
     /// <summary>FwHeadless only lets managers replace or delete a plugin's file, and only writes need to know.</summary>
-    private static async ValueTask<Guid?> ManagedProjectId(HttpContext context)
+    internal static async ValueTask<Guid?> ManagedProjectId(HttpContext context)
     {
         if (HttpMethods.IsGet(context.Request.Method)) return null;
         var projectId = await MediaFileRequirementHandler.GetProjectId(context.Request);
