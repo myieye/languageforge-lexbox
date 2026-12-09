@@ -38,6 +38,8 @@ export interface PluginHostCallbacks {
   discardRecording(): void;
   /** The app ended a recording the plugin started; it collects the result with `stopRecording`. */
   recordingStopped(reason: RecordingStopReason): void;
+  /** An entry the plugin opened is showing over it. */
+  pluginCovered(): boolean;
 }
 
 /** Entries handed to plugins carry a computed, read-only `headword` for convenience. */
@@ -311,6 +313,7 @@ export class PluginApiAdapter implements PluginApiMethods {
     await this.#confirm({
       kind: 'batch',
       count: prepared.length,
+      newMedia: countNewMedia(prepared.flatMap(p => p.captures)),
       summary: buildBatchSummary(prepared.map(p => ({
         operation: p.operation,
         headword: computeHeadword(p.identifiedBy, vernacular, morphTokens),
@@ -325,6 +328,8 @@ export class PluginApiAdapter implements PluginApiMethods {
 
   openEntry(id: string, mode: OpenEntryMode): Promise<void> {
     this.callbacks.openEntry(id, mode);
+    // The entry covers the recording badge.
+    if (this.callbacks.pluginCovered()) this.stopActiveRecording('hidden');
     return Promise.resolve();
   }
 
@@ -358,7 +363,7 @@ export class PluginApiAdapter implements PluginApiMethods {
     this.#dropUncollectedRecording();
     const session: RecordingSession = {
       started: (previous?.released ?? Promise.resolve()).then(() => {
-        if (this.#disposed) throw new PluginApiException('invalid-state', 'The plugin was closed');
+        this.#requireOpen();
         this.#requireVisible();
         return this.callbacks.startRecording(maxSeconds);
       }),
@@ -397,7 +402,8 @@ export class PluginApiAdapter implements PluginApiMethods {
     this.#disposed = true;
     const session = this.#recording;
     this.#recording = undefined;
-    if (session && !session.result) {
+    // Also a take that's still stopping: its stop may be waiting on the start, and the app isn't told once the view closed.
+    if (session) {
       clearTimeout(session.timer);
       this.callbacks.discardRecording();
     }
@@ -501,6 +507,7 @@ export class PluginApiAdapter implements PluginApiMethods {
       let stopped: Promise<File>;
       try {
         await session.started;
+        this.#requireOpen();
         if (reason) this.callbacks.recordingStopped(reason);
         stopped = this.callbacks.stopRecording();
       } finally {
@@ -511,16 +518,18 @@ export class PluginApiAdapter implements PluginApiMethods {
     return session.result;
   }
 
-  /** A failure also reaches the app's error handler unless the plugin is already waiting for it. */
+  /** A failed stop also reaches the app's error handler unless the plugin is already waiting for it. */
   #endRecordingForApp(session: RecordingSession, reason: RecordingStopReason): void {
-    void this.#endRecording(session, reason).catch((error: unknown) => {
-      if (!session.collected && !this.#disposed) throw error;
+    void this.#endRecording(session, reason).catch(async (error: unknown) => {
+      if (session.collected || this.#disposed) return;
+      // A take that never started already failed the plugin's startRecording.
+      if (await session.started.then(() => true, () => false)) throw error;
     });
   }
 
-  /** Hiding the view stops a recording (see stopActiveRecording), so a hidden plugin can't start another. */
+  /** Hiding or covering the view stops a recording (see stopActiveRecording), so starting one then is refused. */
   #requireVisible(): void {
-    if (document.hidden) throw new PluginApiException('invalid-state', 'Recording needs the plugin to be visible');
+    if (document.hidden || this.callbacks.pluginCovered()) throw new PluginApiException('invalid-state', 'Recording needs the plugin to be visible');
   }
 
   #dropUncollectedRecording(): void {
@@ -530,8 +539,12 @@ export class PluginApiAdapter implements PluginApiMethods {
     if (!session.collected) session.result.then(capture => this.#captures.delete(capture.id), () => undefined);
   }
 
-  #addPendingCapture(file: File, kind: CaptureKind): PendingCapture {
+  #requireOpen(): void {
     if (this.#disposed) throw new PluginApiException('invalid-state', 'The plugin was closed');
+  }
+
+  #addPendingCapture(file: File, kind: CaptureKind): PendingCapture {
+    this.#requireOpen();
     const id = `${PENDING_CAPTURE_PREFIX}${kind}:${crypto.randomUUID()}`;
     this.#captures.set(id, {kind, file});
     return {id, mimeType: file.type, data: file};
@@ -591,7 +604,10 @@ export class PluginApiAdapter implements PluginApiMethods {
 
   /** The single gate every write passes: shown to the user, then applied only if live and approved. */
   async #confirm(operation: PluginWriteOperation, declinedMessage: string): Promise<void> {
+    // A write belongs to the run that asked for it: once the view closes it's neither shown nor applied.
+    this.#requireOpen();
     const approved = await this.callbacks.confirmWrite(operation);
+    this.#requireOpen();
     if (this.#isPreview) throw new PluginApiException('preview', 'Preview only: this change was not saved');
     if (!approved) throw new PluginApiException('permission-denied', declinedMessage);
   }
@@ -666,7 +682,7 @@ export class PluginApiAdapter implements PluginApiMethods {
     const captures = this.#referencedCaptures(entry);
     const posNames = await partOfSpeechNames([entry]);
     return {
-      operation: {kind: 'createEntry', entry, summary: describeEntry(resolvePartsOfSpeech(entry, posNames))},
+      operation: {kind: 'createEntry', entry, summary: describeEntry(resolvePartsOfSpeech(entry, posNames)), newMedia: countNewMedia(captures)},
       identifiedBy: entry,
       captures,
       apply: async saved => (await this.withHeadwords([
@@ -701,7 +717,7 @@ export class PluginApiAdapter implements PluginApiMethods {
     const summary = diffSummary(resolvePartsOfSpeech(current, posNames), resolvePartsOfSpeech(after, posNames));
     if (summary.length === 0) return null;
     return {
-      operation: {kind: 'updateEntry', before, after, summary},
+      operation: {kind: 'updateEntry', before, after, summary, newMedia: countNewMedia(captures)},
       identifiedBy: current,
       captures,
       apply: async saved => (await this.withHeadwords([await this.api.updateEntry(before, replaceStrings(after, saved))]))[0],
@@ -798,6 +814,12 @@ function replaceStrings<T>(value: T, replacements: ReadonlyMap<string, string>):
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceStrings(item, replacements)])) as T;
   }
   return value;
+}
+
+function countNewMedia(captureIds: string[]): PluginWriteOperation['newMedia'] {
+  const unique = new Set(captureIds);
+  const recordings = [...unique].filter(id => id.startsWith(`${PENDING_CAPTURE_PREFIX}audio:`)).length;
+  return {recordings, pictures: unique.size - recordings};
 }
 
 function asMicrophoneError(error: unknown): unknown {

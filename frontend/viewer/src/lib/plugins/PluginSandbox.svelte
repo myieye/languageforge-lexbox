@@ -77,22 +77,34 @@
     }
   }
 
+  function describeNewMedia({recordings, pictures}: PluginWriteOperation['newMedia']): string | undefined {
+    if (!recordings && !pictures) return undefined;
+    const recordingsText = $plural(recordings, {one: '# new recording', other: '# new recordings'});
+    const picturesText = $plural(pictures, {one: '# new picture', other: '# new pictures'});
+    if (recordings && pictures) return $t`Includes ${recordingsText} and ${picturesText}`;
+    return $t`Includes ${recordings ? recordingsText : picturesText}`;
+  }
+
   // Write approvals are serialized so a plugin firing several writes shows one dialog at a time.
   let pendingWrite = $state<{operation: PluginWriteOperation; resolve: (approved: boolean) => void}>();
   let confirmQueue: Promise<unknown> = Promise.resolve();
+  // A write still queued when its run ends is declined, not shown to the next run.
+  let endedRuns = 0;
   function confirmWrite(operation: PluginWriteOperation): Promise<boolean> {
+    const run = endedRuns;
     const result = confirmQueue.then(() => new Promise<boolean>(resolve => {
-      if (stopped) {
+      if (stopped || run !== endedRuns) {
         resolve(false);
         return;
       }
       if (writesTrusted && writeMode === 'live') {
         // Trusted plugins skip the dialog, but every write still surfaces — ambient disclosure
         // is what keeps "Always allow" honest.
-        AppNotification.display(describeOperation(operation), {timeout: 'long'});
+        AppNotification.display(describeOperation(operation), {timeout: 'long', description: describeNewMedia(operation.newMedia)});
         resolve(true);
         return;
       }
+      leaveFullscreen();
       pendingWrite = {operation, resolve};
     }));
     confirmQueue = result;
@@ -121,6 +133,7 @@
   let entryDialogId = $state<string>();
   let entryDialogMode = $state<'view' | 'edit'>('view');
   function openEntryDialog(id: string, mode: 'view' | 'edit') {
+    leaveFullscreen();
     entryDialogId = id;
     entryDialogMode = mode;
     entryDialogOpen = true;
@@ -182,7 +195,9 @@
     if (!photoDialogOpen) finishPhoto(photoRequest, null);
   });
 
-  function cancelCaptureDialogs() {
+  function cancelRunDialogs() {
+    pendingWrite?.resolve(false);
+    pendingWrite = undefined;
     finishAudio(audioRequest, null);
     finishPhoto(photoRequest, null);
   }
@@ -258,8 +273,11 @@
         discardRecording,
         recordingStopped: (reason) => {
           if (reason === 'limit') AppNotification.display($t`Recording stopped at its time limit`, {timeout: 'short'});
+          // The user can see the app, so tell them why the badge went (e.g. the plugin opened an entry over itself).
+          else if (reason === 'hidden' && document.visibilityState === 'visible') AppNotification.display($t`Recording stopped`, {timeout: 'short'});
           pluginHost.recordingStopped(reason);
         },
+        pluginCovered: () => entryDialogOpen,
       },
       projectContext.historyService,
     );
@@ -281,11 +299,12 @@
   }
   const host = $derived(plugin.host);
 
-  // Captures and a running recording belong to one run of the plugin: closing, reloading or
-  // stopping it throws them away unsaved.
+  // Captures, a running recording and write requests belong to one run of the plugin: closing,
+  // reloading or stopping it throws them away unsaved.
   function endRun(adapter: PluginApiAdapter) {
+    endedRuns++;
     adapter.dispose();
-    untrack(cancelCaptureDialogs);
+    untrack(cancelRunDialogs);
   }
   $effect(() => {
     const adapter = plugin.adapter;

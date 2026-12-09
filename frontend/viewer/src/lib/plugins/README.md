@@ -112,19 +112,21 @@ projects. For `fwlite` (SDK + adapter):
 1. Opaque-origin sandbox — no app/API/cookie access, only postMessage. This also means no
    `getUserMedia`, so the app captures for the plugin: `recordAudio`/`capturePhoto` open app
    dialogs, and `startRecording` (needs `microphone`) records behind an app-owned badge with a
-   Stop button, capped at 60 s and stopped when the view is hidden or closed. A capture comes back
-   pending (`{id, mimeType, data}`) and is saved only when an approved write uses its id where a
-   media reference goes; the adapter uploads it then and swaps in the real reference. Pending
-   captures die with the adapter (view closed or reloaded). `saveFile` stays hidden.
+   Stop button, capped at 60 s and stopped when the view is hidden, covered by an entry the plugin
+   opens, or closed. A capture comes back pending (`{id, mimeType, data}`) and is saved only when
+   an approved write uses its id where a media reference goes; the adapter uploads it then and
+   swaps in the real reference. Pending captures die with the adapter (view closed or reloaded).
+   `saveFile` stays hidden.
 2. Offline by default — CSP blocks network fetches and form submissions unless the plugin declares
    `internet` (surfaced as a badge in the UI and on the consent screen), and `frame-src` on the
    app page stops any plugin navigating its frame to another origin. This is a strong barrier, not
    an absolute one: WebRTC is outside CSP. The consent card says "not allowed", not "can't".
 3. Consent per content hash (name + description + HTML) before first run on each device.
 4. Reads are open (same data the user can already see). Writes need the declared `edit` permission
-   and are user-approved per operation — or auto-approved with ambient notifications once the user
-   picks "Always allow for this plugin" (hash-pinned, per project, per device, revocable from the
-   plugin card and the run toolbar). A plugin refused three times in a row is stopped.
+   and are user-approved per operation — or auto-approved with ambient notifications (which count
+   any new recordings and pictures) once the user picks "Always allow for this plugin"
+   (hash-pinned, per project, per device, revocable from the plugin card and the run toolbar). A
+   plugin refused three times in a row is stopped.
 5. Write previews are complete and honest: full recursive diffs against the entry's REAL current
    state (compare-and-swap), no silent truncation, bidi/control characters stripped.
 6. Only project managers can add/edit/delete plugins (enforced in `CrdtPluginApi`).

@@ -180,6 +180,36 @@ test('plugin writes require user approval and apply after it', async ({page}) =>
   await expect(page.getByText('Plugin wants to add an entry')).toBeHidden();
 });
 
+test('a fullscreen plugin that asks to write leaves fullscreen, so the request shows', async ({page}) => {
+  await addPluginViaStudio(page, writeButtonPlugin('Fullscreen write'));
+  test.skip(!await page.evaluate(() => document.fullscreenEnabled), 'no Fullscreen API in this browser');
+  await projectCard(page, 'Fullscreen write').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Fullscreen write"]');
+  await page.getByRole('button', {name: 'Fullscreen', exact: true}).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+
+  await frame.getByRole('button', {name: 'Add word'}).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  await expect(page.getByText('Plugin wants to add an entry')).toBeVisible();
+});
+
+test('restarting a plugin drops the writes it was still waiting to ask about', async ({page}) => {
+  await addPluginViaStudio(page, writeButtonPlugin('Queued writes'));
+  await projectCard(page, 'Queued writes').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Queued writes"]');
+  const add = frame.getByRole('button', {name: 'Add word'});
+  await add.click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  // The dialog blocks clicks, not the plugin's own script or the app swapping in a new run.
+  await add.dispatchEvent('click');
+  await page.getByRole('button', {name: 'Reload plugin', includeHidden: true}).dispatchEvent('click');
+
+  await expect(frame.locator('#status')).toHaveText('idle');
+  await expect(dialog).toBeHidden();
+  expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.countEntries('pluginword'))).toBe(0);
+});
+
 test('a plugin without the edit permission cannot even ask to write', async ({page}) => {
   await addPluginViaStudio(page, pluginHtml('No-edit test', {
     body: [

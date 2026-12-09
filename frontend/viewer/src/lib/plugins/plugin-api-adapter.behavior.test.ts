@@ -59,6 +59,7 @@ function makeCaptureCallbacks() {
     stopRecording: vi.fn(() => Promise.resolve(HEADLESS_TAKE)),
     discardRecording: vi.fn(),
     recordingStopped: vi.fn(),
+    pluginCovered: vi.fn(() => false),
   };
 }
 type CaptureCallbacks = ReturnType<typeof makeCaptureCallbacks>;
@@ -611,6 +612,46 @@ describe('startRecording and stopRecording', () => {
     }
   });
 
+  it('an entry opened over the view stops the recording, and none can start while it shows', async () => {
+    const capture = {
+      ...makeCaptureCallbacks(),
+      openEntry: vi.fn((_id: string, mode: string) => {
+        if (mode === 'view') capture.pluginCovered.mockReturnValue(true);
+      }),
+    };
+    const adapter = makeAdapter({permissions: ['microphone'], capture});
+    await adapter.handle('startRecording', [{}]);
+    await adapter.handle('openEntry', [ENTRY_ID, {mode: 'window'}]);
+    await new Promise(resolve => setTimeout(resolve));
+    expect(capture.recordingStopped).not.toHaveBeenCalled();
+    await adapter.handle('openEntry', [ENTRY_ID, {mode: 'view'}]);
+    await vi.waitFor(() => expect(capture.recordingStopped).toHaveBeenCalledWith('hidden'));
+    expect(capture.recordingStopped).toHaveBeenCalledTimes(1);
+    await expect(adapter.handle('stopRecording', [])).resolves.toMatchObject({mimeType: 'audio/flac'});
+
+    await expect(async () => await adapter.handle('startRecording', [{}])).rejects.toMatchObject({code: 'invalid-state'});
+    expect(capture.startRecording).toHaveBeenCalledTimes(1);
+  });
+
+  it('a take that can\'t start because an entry covers the view fails only the plugin\'s start', async () => {
+    const capture = makeCaptureCallbacks();
+    let finishFirstStart!: () => void;
+    capture.startRecording.mockImplementationOnce(() => new Promise<void>(resolve => finishFirstStart = resolve));
+    const adapter = makeAdapter({permissions: ['microphone'], capture});
+    const firstStart = adapter.handle('startRecording', [{}]);
+    await vi.waitFor(() => expect(capture.startRecording).toHaveBeenCalledTimes(1));
+    const firstTake = adapter.handle('stopRecording', []);
+    const secondStart = adapter.handle('startRecording', [{}]);
+    capture.pluginCovered.mockReturnValue(true);
+    adapter.stopActiveRecording('hidden');
+    finishFirstStart();
+    await firstStart;
+    await firstTake;
+    await expect(secondStart).rejects.toMatchObject({code: 'invalid-state'});
+    // An app-side stop that fails reaches the global error handler as an unhandled rejection.
+    await new Promise(resolve => setTimeout(resolve));
+  });
+
   it('starts the next take only after the app was told to stop the last one, and keeps the last take', async () => {
     const capture = makeCaptureCallbacks();
     const calls: string[] = [];
@@ -657,6 +698,23 @@ describe('startRecording and stopRecording', () => {
     await expect(async () => await adapter.handle('createEntry', [{lexemeForm: {[AUDIO_WS]: audio.id}}]))
       .rejects.toThrow(/expired/);
     expect(api.saveFile).not.toHaveBeenCalled();
+  });
+
+  it('closing the view while a stop waits on the start discards the take and reports nothing', async () => {
+    const capture = makeCaptureCallbacks();
+    let finishStart!: () => void;
+    capture.startRecording.mockReturnValue(new Promise<void>(resolve => finishStart = resolve));
+    const adapter = makeAdapter({permissions: ['microphone'], capture});
+    const started = adapter.handle('startRecording', [{}]);
+    await vi.waitFor(() => expect(capture.startRecording).toHaveBeenCalled());
+    adapter.stopActiveRecording('hidden');
+    adapter.dispose();
+    finishStart();
+    await started;
+    await new Promise(resolve => setTimeout(resolve));
+    expect(capture.discardRecording).toHaveBeenCalledTimes(1);
+    expect(capture.recordingStopped).not.toHaveBeenCalled();
+    expect(capture.stopRecording).not.toHaveBeenCalled();
   });
 
   it('closing the view while the app is still starting leaves no timer or recording behind', async () => {
@@ -740,6 +798,47 @@ describe('writes that attach a pending capture', () => {
       .rejects.toMatchObject({code: 'invalid-args'});
     expect(confirmWrite).not.toHaveBeenCalled();
     expect(api.saveFile).not.toHaveBeenCalled();
+  });
+
+  it('tells the confirm step how many new recordings and pictures a batch attaches', async () => {
+    let confirmed: PluginWriteOperation | undefined;
+    const {adapter, audio} = await adapterWithCapture({confirmWrite: op => {
+      confirmed = op;
+      return Promise.resolve(true);
+    }});
+    const photo = await adapter.handle('capturePhoto', [{}]) as PendingCapture;
+    await adapter.handle('applyChanges', [[
+      {type: 'createEntry', entry: {lexemeForm: {seh: 'a', [AUDIO_WS]: audio.id}}},
+      {type: 'createEntry', entry: {lexemeForm: {seh: 'b', [AUDIO_WS]: audio.id}, senses: [{pictures: [{mediaUri: photo.id, caption: {}}]}]}},
+      {type: 'createEntry', entry: {lexemeForm: {seh: 'c'}}},
+    ]]);
+    expect(confirmed?.newMedia).toEqual({recordings: 1, pictures: 1});
+  });
+
+  it('a write asked for before the view closed is neither shown nor applied', async () => {
+    let finishGetEntry!: (entry: IEntry) => void;
+    const api = makeApi({getEntry: vi.fn(() => new Promise<IEntry | null>(resolve => finishGetEntry = resolve))});
+    const confirmWrite = vi.fn(() => Promise.resolve(true));
+    const adapter = makeAdapter({api, confirmWrite});
+    const preparing = adapter.handle('updateEntry', [makeEntry(), makeEntry({lexemeForm: {seh: 'changed'}})]);
+    await vi.waitFor(() => expect(api.getEntry).toHaveBeenCalled());
+    adapter.dispose();
+    finishGetEntry(makeEntry());
+    await expect(preparing).rejects.toMatchObject({code: 'invalid-state'});
+    expect(confirmWrite).not.toHaveBeenCalled();
+    expect(api.updateEntry).not.toHaveBeenCalled();
+  });
+
+  it('a write approved after the view closed is not applied', async () => {
+    let approve!: (approved: boolean) => void;
+    const api = makeApi();
+    const adapter = makeAdapter({api, confirmWrite: () => new Promise<boolean>(resolve => approve = resolve)});
+    const creating = adapter.handle('createEntry', [{lexemeForm: {seh: 'late'}}]);
+    await vi.waitFor(() => expect(approve).toBeDefined());
+    adapter.dispose();
+    approve(true);
+    await expect(creating).rejects.toMatchObject({code: 'invalid-state'});
+    expect(api.createEntry).not.toHaveBeenCalled();
   });
 
   it('applies nothing when a later operation\'s upload fails, and a retry uploads again', async () => {

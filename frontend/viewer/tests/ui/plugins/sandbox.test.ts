@@ -1,6 +1,6 @@
 import {expect, test as base} from '@playwright/test';
 import {
-  addPluginViaStudio, enablePlugins, openNewPluginStudio, pasteIntoStudio, pluginHtml, previewInStudio, startRequestSink, type RequestSink,
+  addPluginViaStudio, enablePlugins, openNewPluginStudio, pasteIntoStudio, pluginHtml, previewInStudio, projectCard, startRequestSink, type RequestSink,
 } from './plugin-helpers';
 
 const test = base.extend<{sink: RequestSink}>({
@@ -137,4 +137,30 @@ test('a plugin with the internet permission can still fetch', async ({page, sink
 
   await expect(page.frameLocator('iframe[title="Online test"]').locator('#status')).toHaveText('fetched:ok');
   expect(sink.requests).toEqual(['GET /fetch']);
+});
+
+test('a plugin stopped for leaving its frame no longer asks to write', async ({page}) => {
+  const title = 'Leaves mid-write';
+  await addPluginViaStudio(page, pluginHtml(title, {
+    head: '<meta name="fwlite-plugin-permissions" content="edit">',
+    body: [
+      '<button id="add">Add</button>',
+      '<script>',
+      '  document.getElementById("add").addEventListener("click", () => {',
+      '    fwlite.createEntry({lexemeForm: {seh: "left-behind"}}).catch(() => {});',
+      '  });',
+      '</script>',
+    ].join('\n'),
+  }));
+  await projectCard(page, title).getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator(`iframe[title="${title}"]`);
+  await frame.getByRole('button', {name: 'Add'}).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+
+  // The dialog blocks clicks, not the plugin's own script.
+  await frame.locator('body').evaluate(() => setTimeout(() => location.href = 'https://example.com/'));
+  await expect(page.getByText(`“${title}” tried to leave its sandbox page`)).toBeVisible();
+  await expect(dialog).toBeHidden();
+  expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.countEntries('left-behind'))).toBe(0);
 });

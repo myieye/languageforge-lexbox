@@ -179,7 +179,12 @@ export interface PluginEntryFilter {
 export type PluginWriteMode = 'live' | 'preview';
 
 /** A write a plugin has requested; the user must approve it before it is applied. */
-export type PluginWriteOperation =
-  | {kind: 'createEntry'; entry: IEntry; summary: string[]}
-  | {kind: 'updateEntry'; before: IEntry; after: IEntry; summary: string[]}
-  | {kind: 'batch'; count: number; summary: string[]};
+export type PluginWriteOperation = (
+  | {kind: 'createEntry'; entry: IEntry}
+  | {kind: 'updateEntry'; before: IEntry; after: IEntry}
+  | {kind: 'batch'; count: number}
+) & {
+  summary: string[];
+  /** Captures from this run the write attaches, the same ones its summary calls "(new recording)" or "(new picture)". */
+  newMedia: {recordings: number; pictures: number};
+};
