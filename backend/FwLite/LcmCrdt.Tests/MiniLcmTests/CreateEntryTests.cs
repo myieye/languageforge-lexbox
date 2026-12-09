@@ -30,7 +30,7 @@ public class CreateEntryTests : CreateEntryTestsBase
         entry.PublishIn.Should().BeEmpty();
     }
 
-    // CRDT-only: Harmony keeps deleted objects, FwData forgets them, so only CRDT can tell a deleted id from an unused one.
+    // CRDT-only: FwData forgets deleted objects.
     [Fact]
     public async Task CreateEntry_RejectsIdOfDeletedEntry()
     {
