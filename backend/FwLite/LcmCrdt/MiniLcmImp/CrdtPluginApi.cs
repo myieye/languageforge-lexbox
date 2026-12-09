@@ -60,7 +60,7 @@ public class CrdtPluginApi(
     }
 
     public static readonly TimeSpan RetryFailedDownloadAfter = TimeSpan.FromMinutes(5);
-    private static readonly ConcurrentDictionary<Guid, DateTimeOffset> FailedDownloads = new();
+    private static readonly ConcurrentDictionary<Guid, long> FailedDownloads = new();
 
     /// <summary>
     /// Downloads the plugin files this device doesn't have, so a plugin works offline without having been opened
@@ -73,7 +73,7 @@ public class CrdtPluginApi(
         {
             var fileId = plugin.MediaUri.FileId;
             if (FailedDownloads.TryGetValue(fileId, out var failedAt)
-                && timeProvider.GetUtcNow() - failedAt < RetryFailedDownloadAfter) continue;
+                && timeProvider.GetElapsedTime(failedAt) < RetryFailedDownloadAfter) continue;
             try
             {
                 await mediaService.DownloadIfMissing(fileId);
@@ -81,7 +81,7 @@ public class CrdtPluginApi(
             }
             catch (Exception e)
             {
-                FailedDownloads[fileId] = timeProvider.GetUtcNow();
+                FailedDownloads[fileId] = timeProvider.GetTimestamp();
                 logger.LogWarning(e, "Failed to download the file of plugin {PluginId}", plugin.Id);
             }
         }

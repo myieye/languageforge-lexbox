@@ -32,8 +32,8 @@ public class PluginFileDownloadTests : IAsyncLifetime
         });
     }
 
-    public Task InitializeAsync() => _fixture.InitializeAsync();
-    public Task DisposeAsync() => _fixture.DisposeAsync();
+    public async Task InitializeAsync() => await _fixture.InitializeAsync();
+    public async Task DisposeAsync() => await _fixture.DisposeAsync();
 
     private CrdtPluginApi PluginApi => _fixture.GetService<CrdtPluginApi>();
     private LcmMediaService MediaService => _fixture.GetService<LcmMediaService>();
@@ -153,12 +153,12 @@ public class PluginFileDownloadTests : IAsyncLifetime
     }
 
     [Fact]
-    public Task DownloadMissingFiles_SharesTheDownloadWithAPluginOpenedMeanwhile() =>
-        AssertDownloadMissingFilesSharesTheDownloadWith(async fileId => (await MediaService.GetFileStream(fileId)).Stream!.Dispose());
+    public async Task DownloadMissingFiles_SharesTheDownloadWithAPluginOpenedMeanwhile() =>
+        await AssertDownloadMissingFilesSharesTheDownloadWith(async fileId => (await MediaService.GetFileStream(fileId)).Stream!.Dispose());
 
     [Fact]
-    public Task DownloadMissingFiles_SharesTheDownloadWithTheMediaManager() =>
-        AssertDownloadMissingFilesSharesTheDownloadWith(fileId => MediaService.DownloadResources([fileId]));
+    public async Task DownloadMissingFiles_SharesTheDownloadWithTheMediaManager() =>
+        await AssertDownloadMissingFilesSharesTheDownloadWith(fileId => MediaService.DownloadResources([fileId]));
 
     private async Task AssertDownloadMissingFilesSharesTheDownloadWith(Func<Guid, Task> download)
     {
