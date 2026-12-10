@@ -175,6 +175,12 @@ public class ProjectService(
         else
         {
             await hgService.InvalidateDirCache(code);
+            if (project.FlexProjectMetadata is not null)
+            {
+                project.FlexProjectMetadata.WritingSystems = null;
+                project.FlexProjectMetadata.LangProjectId = null;
+                project.FlexProjectMetadata.FlexModelVersion = null;
+            }
         }
         project.ResetStatus = ResetStatus.None;
         project.UpdateUpdatedDate();
@@ -296,7 +302,7 @@ public class ProjectService(
             .Include(p => p.FlexProjectMetadata)
             .FirstOrDefaultAsync(p => p.Id == projectId);
         if (project is null) return null;
-        await UpdateProjectMetadata(project);
+        await UpdateProjectMetadata(project, countEntries: true);
         await dbContext.SaveChangesAsync();
         return project;
     }
@@ -304,7 +310,7 @@ public class ProjectService(
     /// <summary>
     /// Refreshes everything we derive from the repo, including the project type, which is only declared by the user at creation.
     /// </summary>
-    public async Task UpdateProjectMetadata(Project project)
+    public async Task UpdateProjectMetadata(Project project, bool countEntries = false)
     {
         await hgService.InvalidateDirCache(project.Code);
 
@@ -333,7 +339,7 @@ public class ProjectService(
 
         if (project.Type is ProjectType.FLEx or ProjectType.WeSay)
         {
-            if (hgConfig.Value.AutoUpdateLexEntryCountOnSendReceive)
+            if (countEntries || hgConfig.Value.AutoUpdateLexEntryCountOnSendReceive)
             {
                 project.FlexProjectMetadata ??= new FlexProjectMetadata();
                 project.FlexProjectMetadata.LexEntryCount = await hgService.GetLexEntryCount(project.Code, project.Type);

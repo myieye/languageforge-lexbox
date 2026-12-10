@@ -349,7 +349,7 @@ public class SyncWorkerTests
             createFwDataFileAfterClone: false);
 
         result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
-        result.Error.Should().Contain("does not contain a FieldWorks project");
+        result.Error.Should().Contain("doesn't contain a FieldWorks project");
         Directory.Exists(h.ProjectFolder).Should().BeFalse("project folder should be cleaned up for incompatible projects");
         h.Steps.Should().Equal(
             TestAuth,

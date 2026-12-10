@@ -261,7 +261,7 @@ public class ProjectController(
             var oldType = project.Type;
             try
             {
-                await projectService.UpdateProjectMetadata(project);
+                await projectService.UpdateProjectMetadata(project, countEntries: true);
                 await lexBoxDbContext.SaveChangesAsync();
                 if (project.Type != oldType) result.Add(project.Code, $"{oldType} -> {project.Type}");
             }
