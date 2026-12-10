@@ -144,6 +144,34 @@ public abstract class BasicApiTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task GetEntriesByIds_SkipsUnknownAndRepeatedIds()
+    {
+        var entries = await Api.GetEntriesByIds([Entry2Id, Guid.NewGuid(), Entry1Id, Entry2Id]);
+        entries.Select(e => e.Id).Should().BeEquivalentTo([Entry1Id, Entry2Id]);
+        entries.Should().AllSatisfy(e => e.Senses.Should().NotBeEmpty());
+    }
+
+    [Fact]
+    public async Task GetEntriesByIds_LoadsComplexFormLinks()
+    {
+        var component = await Api.CreateEntry(new() { LexemeForm = { { "en", "component" } } });
+        var complexFormId = Guid.NewGuid();
+        var complexForm = await Api.CreateEntry(new()
+        {
+            Id = complexFormId,
+            LexemeForm = { { "en", "complex form" } },
+            Components = [new ComplexFormComponent { ComplexFormEntryId = complexFormId, ComponentEntryId = component.Id }],
+        });
+
+        var entries = await Api.GetEntriesByIds([component.Id, complexForm.Id]);
+
+        entries.Single(e => e.Id == component.Id).ComplexForms.Should().ContainSingle().Which.ComplexFormEntryId.Should().Be(complexForm.Id);
+        entries.Single(e => e.Id == complexForm.Id).Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(component.Id);
+
+        (await Api.GetEntriesByIds([])).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task CreateEntry()
     {
         var entry = await Api.CreateEntry(new()
