@@ -1,6 +1,7 @@
 using System.Net;
 using LexBoxApi.Services;
 using LexCore.Config;
+using LexCore.Entities;
 using LexCore.Exceptions;
 using LexSyncReverseProxy;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -47,6 +48,18 @@ public class HgServiceTests
     public void DetermineProjectPrefixWorks(HgType type, string expectedUrl)
     {
         HgService.DetermineProjectUrlPrefix(type, _hgConfig).Should().Be(expectedUrl);
+    }
+
+    [Theory]
+    [InlineData(new[] { "FLExProject.ModelVersion" }, ProjectType.FLEx)]
+    [InlineData(new[] { "proj.WeSayConfig", "FLExProject.ModelVersion" }, ProjectType.FLEx)]
+    [InlineData(new[] { "proj.lift", "proj.WeSayConfig" }, ProjectType.WeSay)]
+    [InlineData(new[] { "readme.txt" }, ProjectType.Unknown)]
+    [InlineData(new string[0], ProjectType.Unknown)]
+    public void DetermineProjectTypePrefersFlex(string[] rootFiles, ProjectType expected)
+    {
+        var repoRoot = new BrowseResponse { Files = rootFiles.Select(f => new BrowseFilesResponse { Basename = f }).ToArray() };
+        HgService.DetermineProjectType(repoRoot, new ProjectCode("proj")).Should().Be(expected);
     }
 
     [Theory]

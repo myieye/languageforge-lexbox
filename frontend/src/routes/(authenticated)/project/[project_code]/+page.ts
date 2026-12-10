@@ -16,14 +16,12 @@ import type {
   LeaveProjectMutation,
   Organization,
   ProjectPageQuery,
+  RefreshProjectMetadataMutation,
   RemoveProjectFromOrgMutation,
   SetProjectConfidentialityInput,
   SetProjectConfidentialityMutation,
   SetRetentionPolicyInput,
   SetRetentionPolicyMutation,
-  UpdateLangProjectIdMutation,
-  UpdateProjectLanguageListMutation,
-  UpdateProjectLexEntryCountMutation,
   UpdateProjectRepoSizeInKbMutation,
 } from '$lib/gql/types';
 import {getClient, graphql} from '$lib/gql';
@@ -342,97 +340,22 @@ export async function _updateProjectRepoSizeInKb(code: string): $OpResult<Update
   return result;
 }
 
-export async function _updateProjectLexEntryCount(code: string): $OpResult<UpdateProjectLexEntryCountMutation> {
+export async function _refreshProjectMetadata(projectId: string): $OpResult<RefreshProjectMetadataMutation> {
   //language=GraphQL
   const result = await getClient()
     .mutation(
       graphql(`
-        mutation UpdateProjectLexEntryCount($input: UpdateProjectLexEntryCountInput!) {
-          updateProjectLexEntryCount(input: $input) {
+        mutation RefreshProjectMetadata($input: RefreshProjectMetadataInput!) {
+          refreshProjectMetadata(input: $input) {
             project {
               id
+              type
+              lastCommit
+              repoSizeInKb
               flexProjectMetadata {
                 lexEntryCount
-              }
-            }
-            errors {
-              __typename
-              ... on Error {
-                message
-              }
-            }
-          }
-        }
-      `),
-      { input: { code } },
-    );
-  return result;
-}
-
-export async function _updateFLExModelVersion(code: string): Promise<unknown> { // $OpResult<UpdateFLExModelVersionMutation> {
-  //language=GraphQL
-  const result = await getClient()
-    .mutation(
-      graphql(`
-        mutation UpdateFLExModelVersion($input: UpdateFLExModelVersionInput!) {
-          updateFLExModelVersion(input: $input) {
-            project {
-              id
-              flexProjectMetadata {
                 flexModelVersion
-              }
-            }
-            errors {
-              __typename
-              ... on Error {
-                message
-              }
-            }
-          }
-        }
-      `),
-      { input: { code } },
-    );
-  return result;
-}
-
-export async function _updateLangProjectId(code: string): $OpResult<UpdateLangProjectIdMutation> {
-  //language=GraphQL
-  const result = await getClient()
-    .mutation(
-      graphql(`
-        mutation UpdateLangProjectId($input: UpdateLangProjectIdInput!) {
-          updateLangProjectId(input: $input) {
-            project {
-              id
-              flexProjectMetadata {
                 langProjectId
-              }
-            }
-            errors {
-              __typename
-              ... on Error {
-                message
-              }
-            }
-          }
-        }
-      `),
-      { input: { code } },
-    );
-  return result;
-}
-
-export async function _updateProjectLanguageList(code: string): $OpResult<UpdateProjectLanguageListMutation> {
-  //language=GraphQL
-  const result = await getClient()
-    .mutation(
-      graphql(`
-        mutation UpdateProjectLanguageList($input: UpdateProjectLanguageListInput!) {
-          updateProjectLanguageList(input: $input) {
-            project {
-              id
-              flexProjectMetadata {
                 writingSystems {
                   analysisWss {
                     tag
@@ -456,7 +379,7 @@ export async function _updateProjectLanguageList(code: string): $OpResult<Update
           }
         }
       `),
-      { input: { code } },
+      { input: { projectId } },
     );
   return result;
 }

@@ -462,43 +462,43 @@ public partial class HgService : IHgService
     {
         var response = await GetResponseMessage(projectCode, "file/tip?style=json-lex");
         var parsed = await response.Content.ReadFromJsonAsync<BrowseResponse>();
+        return DetermineProjectType(parsed, projectCode);
+    }
+
+    public static ProjectType DetermineProjectType(BrowseResponse? repoRoot, ProjectCode projectCode)
+    {
+        var fileNames = (repoRoot?.Files ?? []).Select(f => f.Basename).OfType<string>().ToList();
+        // FLEx is checked first because it gates the most (FW Lite sync), so it mustn't depend on listing order
+        if (fileNames.Contains("FLExProject.ModelVersion", StringComparer.Ordinal)) return ProjectType.FLEx;
         // TODO: Move the heuristics below to a ProjectHeuristics class?
-        foreach (var file in parsed?.Files ?? [])
+        foreach (var name in fileNames)
         {
-            if (file.Basename is { } name)
+            const string oseFilename = "OsMetaData.xml";
+            if (name.Equals(oseFilename, StringComparison.Ordinal))
             {
-                const string flexFilename = "FLExProject.ModelVersion";
-                if (name.Equals(flexFilename, StringComparison.Ordinal))
-                {
-                    return ProjectType.FLEx;
-                }
-                const string oseFilename = "OsMetaData.xml";
-                if (name.Equals(oseFilename, StringComparison.Ordinal))
-                {
-                    return ProjectType.OneStoryEditor;
-                }
-                string oseProjectFilename = $"{projectCode}.onestory";
-                if (name.Equals(oseProjectFilename, StringComparison.OrdinalIgnoreCase))
-                {
-                    return ProjectType.OneStoryEditor;
-                }
-                const string wesaySuffix = ".WeSayConfig";
-                if (name.EndsWith(wesaySuffix, StringComparison.Ordinal))
-                {
-                    return ProjectType.WeSay;
-                }
-                const string adaptItConfigFile = "AI-ProjectConfiguration.aic";
-                if (name.Equals(adaptItConfigFile, StringComparison.Ordinal))
-                {
-                    return ProjectType.AdaptIt;
-                }
+                return ProjectType.OneStoryEditor;
+            }
+            string oseProjectFilename = $"{projectCode}.onestory";
+            if (name.Equals(oseProjectFilename, StringComparison.OrdinalIgnoreCase))
+            {
+                return ProjectType.OneStoryEditor;
+            }
+            const string wesaySuffix = ".WeSayConfig";
+            if (name.EndsWith(wesaySuffix, StringComparison.Ordinal))
+            {
+                return ProjectType.WeSay;
+            }
+            const string adaptItConfigFile = "AI-ProjectConfiguration.aic";
+            if (name.Equals(adaptItConfigFile, StringComparison.Ordinal))
+            {
+                return ProjectType.AdaptIt;
             }
         }
 
         //if we didn't find any of the above files, check for a .Settings folder
         //OurWord projects have a .Settings folder, but that might not be super reliable
         //so we only use it as a last resort if we didn't match any other project type.
-        foreach (var dir in parsed?.Directories ?? [])
+        foreach (var dir in repoRoot?.Directories ?? [])
         {
             if (dir.Basename is { } name)
             {
