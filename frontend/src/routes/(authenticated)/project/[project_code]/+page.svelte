@@ -441,15 +441,16 @@
         />
         <ProjectTypeBadge type={project.type} />
         <AdminContent>
-          <IconButton
-            loading={refreshingMetadata}
-            icon="i-mdi-refresh"
-            size="btn-sm"
-            variant="btn-ghost"
-            outline={false}
-            title={$t('project_page.refresh_metadata')}
-            onclick={refreshMetadata}
-          />
+          <span class="tooltip" data-tip={$t('project_page.refresh_metadata')}>
+            <IconButton
+              loading={refreshingMetadata}
+              icon="i-mdi-refresh"
+              size="btn-sm"
+              variant="btn-ghost"
+              outline={false}
+              onclick={refreshMetadata}
+            />
+          </span>
         </AdminContent>
         {#if project.retentionPolicy === RetentionPolicy.Unknown}
           {#if canManage}

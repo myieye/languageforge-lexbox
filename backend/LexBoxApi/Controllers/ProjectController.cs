@@ -257,7 +257,8 @@ public class ProjectController(
         {
             var project = await lexBoxDbContext.Projects
                 .Include(p => p.FlexProjectMetadata)
-                .SingleAsync(p => p.Id == projectId);
+                .SingleOrDefaultAsync(p => p.Id == projectId);
+            if (project is null) continue; // deleted since the page was read
             var oldType = project.Type;
             try
             {
