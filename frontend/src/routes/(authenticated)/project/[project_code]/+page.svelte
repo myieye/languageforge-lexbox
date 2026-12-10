@@ -15,9 +15,7 @@
     _deleteProjectUser,
     _leaveProject,
     _removeProjectFromOrg,
-    _updateFLExModelVersion,
-    _updateProjectLanguageList,
-    _updateProjectLexEntryCount,
+    _refreshProjectMetadata,
     _updateProjectRepoSizeInKb,
     type ProjectUser,
   } from './+page';
@@ -135,25 +133,11 @@
     return `${$number(sizeInKb / 1024, { maximumFractionDigits: 1 })} MB`;
   }
 
-  let loadingEntryCount = $state(false);
-  async function updateEntryCount(): Promise<void> {
-    loadingEntryCount = true;
-    await _updateProjectLexEntryCount(project.code);
-    loadingEntryCount = false;
-  }
-
-  let loadingModelVersion = $state(false);
-  async function updateModelVersion(): Promise<void> {
-    loadingModelVersion = true;
-    await _updateFLExModelVersion(project.code);
-    loadingModelVersion = false;
-  }
-
-  let loadingLanguageList = $state(false);
-  async function updateLanguageList(): Promise<void> {
-    loadingLanguageList = true;
-    await _updateProjectLanguageList(project.code);
-    loadingLanguageList = false;
+  let refreshingMetadata = $state(false);
+  async function refreshMetadata(): Promise<void> {
+    refreshingMetadata = true;
+    await _refreshProjectMetadata(project.id);
+    refreshingMetadata = false;
   }
 
   let orgRoles = $derived(
@@ -456,6 +440,17 @@
           isConfidential={project.isConfidential ?? undefined}
         />
         <ProjectTypeBadge type={project.type} />
+        <AdminContent>
+          <IconButton
+            loading={refreshingMetadata}
+            icon="i-mdi-refresh"
+            size="btn-sm"
+            variant="btn-ghost"
+            outline={false}
+            title={$t('project_page.refresh_metadata')}
+            onclick={refreshMetadata}
+          />
+        </AdminContent>
         {#if project.retentionPolicy === RetentionPolicy.Unknown}
           {#if canManage}
             <AddPurpose projectId={project.id} />
@@ -500,64 +495,19 @@
         text={sizeStrInMb(project.repoSizeInKb ?? 0)}
       />
       {#if project.type === ProjectType.FlEx || project.type === ProjectType.WeSay}
-        <DetailItem title={$t('project_page.num_entries')} text={$number(lexEntryCount)}>
-          {#snippet extras()}
-            <AdminContent>
-              <IconButton
-                loading={loadingEntryCount}
-                icon="i-mdi-refresh"
-                size="btn-sm"
-                variant="btn-ghost"
-                outline={false}
-                onclick={updateEntryCount}
-              />
-            </AdminContent>
-          {/snippet}
-        </DetailItem>
+        <DetailItem title={$t('project_page.num_entries')} text={$number(lexEntryCount)} />
       {/if}
       {#if project.type === ProjectType.FlEx}
         <DetailItem title={$t('project_page.model_version')}>
           <FlexModelVersionText modelVersion={flexModelVersion ?? 0} />
-          {#snippet extras()}
-            <AdminContent>
-              <IconButton
-                loading={loadingModelVersion}
-                icon="i-mdi-refresh"
-                size="btn-sm"
-                variant="btn-ghost"
-                outline={false}
-                onclick={updateModelVersion}
-              />
-            </AdminContent>
-          {/snippet}
         </DetailItem>
       {/if}
       {#if project.type === ProjectType.FlEx}
         <div class="space-y-2">
           <DetailItem title={$t('project_page.vernacular_langs')} wrap>
-            <AdminContent>
-              <IconButton
-                loading={loadingLanguageList}
-                icon="i-mdi-refresh"
-                size="btn-sm"
-                variant="btn-ghost"
-                outline={false}
-                onclick={updateLanguageList}
-              />
-            </AdminContent>
             <WritingSystemList writingSystems={vernacularLangTags} />
           </DetailItem>
           <DetailItem title={$t('project_page.analysis_langs')} wrap>
-            <AdminContent>
-              <IconButton
-                loading={loadingLanguageList}
-                icon="i-mdi-refresh"
-                size="btn-sm"
-                variant="btn-ghost"
-                outline={false}
-                onclick={updateLanguageList}
-              />
-            </AdminContent>
             <WritingSystemList writingSystems={analysisLangTags} />
           </DetailItem>
         </div>

@@ -307,10 +307,7 @@ type Mutation {
   setProjectConfidentiality(input: SetProjectConfidentialityInput!): SetProjectConfidentialityPayload! @cost(weight: "10")
   setRetentionPolicy(input: SetRetentionPolicyInput!): SetRetentionPolicyPayload! @cost(weight: "10")
   updateProjectRepoSizeInKb(input: UpdateProjectRepoSizeInKbInput!): UpdateProjectRepoSizeInKbPayload! @cost(weight: "10")
-  updateProjectLexEntryCount(input: UpdateProjectLexEntryCountInput!): UpdateProjectLexEntryCountPayload! @cost(weight: "10")
-  updateProjectLanguageList(input: UpdateProjectLanguageListInput!): UpdateProjectLanguageListPayload! @cost(weight: "10")
-  updateLangProjectId(input: UpdateLangProjectIdInput!): UpdateLangProjectIdPayload! @cost(weight: "10")
-  updateFLExModelVersion(input: UpdateFLExModelVersionInput!): UpdateFLExModelVersionPayload! @cost(weight: "10")
+  refreshProjectMetadata(input: RefreshProjectMetadataInput!): RefreshProjectMetadataPayload! @authorize(policy: "AdminRequiredPolicy") @cost(weight: "10")
   leaveProject(input: LeaveProjectInput!): LeaveProjectPayload! @cost(weight: "10")
   removeProjectMember(input: RemoveProjectMemberInput!): RemoveProjectMemberPayload! @cost(weight: "10")
   deleteDraftProject(input: DeleteDraftProjectInput!): DeleteDraftProjectPayload! @authorize(policy: "AdminRequiredPolicy") @cost(weight: "10")
@@ -528,6 +525,11 @@ type Query {
   isAdmin: IsAdminResponse! @authorize(policy: "AdminRequiredPolicy")
 }
 
+type RefreshProjectMetadataPayload {
+  project: Project
+  errors: [RefreshProjectMetadataError!]
+}
+
 type RemoveProjectFromOrgPayload {
   organization: Organization
   errors: [RemoveProjectFromOrgError!]
@@ -590,26 +592,6 @@ type UnauthorizedAccessError implements Error {
 
 type UniqueValueError implements Error {
   message: String!
-}
-
-type UpdateFLExModelVersionPayload {
-  project: Project
-  errors: [UpdateFLExModelVersionError!]
-}
-
-type UpdateLangProjectIdPayload {
-  project: Project
-  errors: [UpdateLangProjectIdError!]
-}
-
-type UpdateProjectLanguageListPayload {
-  project: Project
-  errors: [UpdateProjectLanguageListError!]
-}
-
-type UpdateProjectLexEntryCountPayload {
-  project: Project
-  errors: [UpdateProjectLexEntryCountError!]
 }
 
 type UpdateProjectRepoSizeInKbPayload {
@@ -705,6 +687,8 @@ union LeaveOrgError = NotFoundError | LastMemberCantLeaveError
 
 union LeaveProjectError = NotFoundError | LastMemberCantLeaveError
 
+union RefreshProjectMetadataError = NotFoundError | DbError
+
 union RemoveProjectFromOrgError = DbError | NotFoundError
 
 union SendFWLiteBetaRequestEmailError = NotFoundError
@@ -720,14 +704,6 @@ union SetRetentionPolicyError = NotFoundError | DbError
 union SetUserLockedError = NotFoundError
 
 union SoftDeleteProjectError = NotFoundError | DbError | ProjectSyncInProgressError
-
-union UpdateFLExModelVersionError = NotFoundError | DbError | UnauthorizedAccessError
-
-union UpdateLangProjectIdError = NotFoundError | DbError | UnauthorizedAccessError
-
-union UpdateProjectLanguageListError = NotFoundError | DbError | UnauthorizedAccessError
-
-union UpdateProjectLexEntryCountError = NotFoundError | DbError | UnauthorizedAccessError
 
 union UpdateProjectRepoSizeInKbError = NotFoundError | DbError | UnauthorizedAccessError
 
@@ -1318,6 +1294,10 @@ input ProjectsInMyOrgInput {
   orgId: UUID!
 }
 
+input RefreshProjectMetadataInput {
+  projectId: UUID!
+}
+
 input RemoveProjectFromOrgInput {
   orgId: UUID!
   projectId: UUID!
@@ -1422,22 +1402,6 @@ input StringOperationFilterInput {
   nendsWith: String @cost(weight: "20")
   icontains: String @cost(weight: "10")
   ieq: String @cost(weight: "10")
-}
-
-input UpdateFLExModelVersionInput {
-  code: String!
-}
-
-input UpdateLangProjectIdInput {
-  code: String!
-}
-
-input UpdateProjectLanguageListInput {
-  code: String!
-}
-
-input UpdateProjectLexEntryCountInput {
-  code: String!
 }
 
 input UpdateProjectRepoSizeInKbInput {

@@ -23,7 +23,8 @@ public class ProjectService(
     IOptions<HgConfig> hgConfig,
     IMemoryCache memoryCache,
     IEmailService emailService,
-    FwHeadlessClient fwHeadless)
+    FwHeadlessClient fwHeadless,
+    ILogger<ProjectService> logger)
 {
     public async Task<Guid> CreateProject(CreateProjectInput input,
         ProjectMigrationStatus? projectOrigin = null,
@@ -83,41 +84,6 @@ public class ProjectService(
             await emailService.SendApproveProjectRequestEmail(manager, input);
         }
         return projectId;
-    }
-
-    public async Task UpdateProjectLangTags(Guid projectId)
-    {
-        var project = await dbContext.Projects.FindAsync(projectId);
-        if (project is null || project.Type != ProjectType.FLEx) return;
-        await dbContext.Entry(project).Reference(p => p.FlexProjectMetadata).LoadAsync();
-        var langTags = await hgService.GetProjectWritingSystems(project.Code);
-        if (langTags is null) return;
-        project.FlexProjectMetadata ??= new FlexProjectMetadata();
-        project.FlexProjectMetadata.WritingSystems = langTags;
-        await dbContext.SaveChangesAsync();
-    }
-
-    public async Task UpdateProjectLangProjectId(Guid projectId)
-    {
-        var project = await dbContext.Projects.FindAsync(projectId);
-        if (project is null || project.Type != ProjectType.FLEx) return;
-        await dbContext.Entry(project).Reference(p => p.FlexProjectMetadata).LoadAsync();
-        var langProjGuid = await hgService.GetProjectIdOfFlexProject(project.Code);
-        project.FlexProjectMetadata ??= new FlexProjectMetadata();
-        project.FlexProjectMetadata.LangProjectId = langProjGuid;
-        await dbContext.SaveChangesAsync();
-    }
-
-    public async Task UpdateFLExModelVersion(Guid projectId)
-    {
-        var project = await dbContext.Projects.FindAsync(projectId);
-        if (project is null || project.Type != ProjectType.FLEx) return;
-        await dbContext.Entry(project).Reference(p => p.FlexProjectMetadata).LoadAsync();
-        var modelVersion = await hgService.GetModelVersionOfFlexProject(project.Code);
-        if (modelVersion is null) return;
-        project.FlexProjectMetadata ??= new FlexProjectMetadata();
-        project.FlexProjectMetadata.FlexModelVersion = modelVersion;
-        await dbContext.SaveChangesAsync();
     }
 
     public async Task<Guid> CreateDraftProject(CreateProjectInput input)
@@ -324,23 +290,58 @@ public class ProjectService(
         await dbContext.SaveChangesAsync();
     }
 
+    public async Task<Project?> RefreshProjectMetadata(Guid projectId)
+    {
+        var project = await dbContext.Projects
+            .Include(p => p.FlexProjectMetadata)
+            .FirstOrDefaultAsync(p => p.Id == projectId);
+        if (project is null) return null;
+        await UpdateProjectMetadata(project);
+        await dbContext.SaveChangesAsync();
+        return project;
+    }
+
+    /// <summary>
+    /// Refreshes everything we derive from the repo, including the project type, which is only declared by the user at creation.
+    /// </summary>
     public async Task UpdateProjectMetadata(Project project)
     {
-        if (hgConfig.Value.AutoUpdateLexEntryCountOnSendReceive && project is { Type: ProjectType.FLEx } or { Type: ProjectType.WeSay })
+        await hgService.InvalidateDirCache(project.Code);
+
+        var detectedType = await hgService.DetermineProjectType(project.Code);
+        // Unknown usually means an empty repo (new, or mid-reset), which says nothing about what the project is meant to be
+        if (detectedType != ProjectType.Unknown && detectedType != project.Type)
         {
-            var count = await hgService.GetLexEntryCount(project.Code, project.Type);
-            if (project.FlexProjectMetadata is null)
+            logger.LogWarning("Changing type of project {ProjectCode} from {OldType} to {NewType} to match its repo",
+                project.Code, project.Type, detectedType);
+            project.Type = detectedType;
+        }
+
+        if (project.Type is ProjectType.FLEx)
+        {
+            project.FlexProjectMetadata ??= new FlexProjectMetadata();
+            project.FlexProjectMetadata.WritingSystems = await hgService.GetProjectWritingSystems(project.Code);
+            project.FlexProjectMetadata.LangProjectId = await hgService.GetProjectIdOfFlexProject(project.Code);
+            project.FlexProjectMetadata.FlexModelVersion = await hgService.GetModelVersionOfFlexProject(project.Code);
+        }
+        else if (project.FlexProjectMetadata is not null)
+        {
+            project.FlexProjectMetadata.WritingSystems = null;
+            project.FlexProjectMetadata.LangProjectId = null;
+            project.FlexProjectMetadata.FlexModelVersion = null;
+        }
+
+        if (project.Type is ProjectType.FLEx or ProjectType.WeSay)
+        {
+            if (hgConfig.Value.AutoUpdateLexEntryCountOnSendReceive)
             {
-                project.FlexProjectMetadata = new FlexProjectMetadata { LexEntryCount = count };
-            }
-            else
-            {
-                project.FlexProjectMetadata.LexEntryCount = count;
+                project.FlexProjectMetadata ??= new FlexProjectMetadata();
+                project.FlexProjectMetadata.LexEntryCount = await hgService.GetLexEntryCount(project.Code, project.Type);
             }
         }
-        else
+        else if (project.FlexProjectMetadata is not null)
         {
-            await hgService.InvalidateDirCache(project.Code);
+            project.FlexProjectMetadata.LexEntryCount = null;
         }
 
         project.LastCommit = await hgService.GetLastCommitTimeFromHg(project.Code);
@@ -413,32 +414,6 @@ public class ProjectService(
         project.LastCommit = lastCommitFromHg;
         await dbContext.SaveChangesAsync();
         return lastCommitFromHg;
-    }
-
-    public async Task<int?> UpdateLexEntryCount(string projectCode)
-    {
-        var project = await dbContext.Projects.Include(p => p.FlexProjectMetadata).FirstOrDefaultAsync(p => p.Code == projectCode);
-        if (project?.Type is not (ProjectType.FLEx or ProjectType.WeSay)) return null;
-        var count = await hgService.GetLexEntryCount(project.Code, project.Type);
-        if (project.FlexProjectMetadata is null)
-        {
-            project.FlexProjectMetadata = new FlexProjectMetadata { LexEntryCount = count };
-        }
-        else
-        {
-            project.FlexProjectMetadata.LexEntryCount = count;
-        }
-        try
-        {
-            await dbContext.SaveChangesAsync();
-        }
-        catch (DbException e) when (e.SqlState == "23505")
-        {
-            // 23505 is "Duplicate key value violates unique constraint", i.e. another process
-            // already created the FlexProjectMetadata entry with the correct value.
-            // We'll silently ignore it since the other process has already succeeded
-        }
-        return count;
     }
 
     public IQueryable<Project> UserProjects(Guid userId)
