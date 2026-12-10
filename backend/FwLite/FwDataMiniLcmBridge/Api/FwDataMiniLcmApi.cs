@@ -1177,7 +1177,6 @@ public class FwDataMiniLcmApi(
                         CreateSense(lexEntry, sense);
                     }
 
-                    //form types should be created before components, otherwise the form type "unspecified" will be added
                     foreach (var complexFormType in entry.ComplexFormTypes)
                     {
                         AddComplexFormType(lexEntry, complexFormType.Id);
@@ -1303,6 +1302,8 @@ public class FwDataMiniLcmApi(
 
     internal void InsertComplexFormComponent(ILexEntry lexComplexForm, ICmObject lexComponent, BetweenPosition<ComplexFormComponent>? between = null)
     {
+        // When AddComponent creates the ref itself, it also adds the first complex form type and turns a root into a stem
+        if (!lexComplexForm.ComplexFormEntryRefs.Any()) AddComplexFormLexEntryRef(lexComplexForm);
         var previousComponentId = between?.Previous?.ComponentSenseId ?? between?.Previous?.ComponentEntryId;
         var nextComponentId = between?.Next?.ComponentSenseId ?? between?.Next?.ComponentEntryId;
         //there could be multiple valid refs, but we have no way of selecting which one to use so just use the first as that's what LCM does
