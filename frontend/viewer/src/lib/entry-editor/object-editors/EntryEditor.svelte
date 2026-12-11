@@ -36,6 +36,7 @@
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
+  import {senseInEntry, senseLabel} from '../sense-ref';
 
   let {
     entry = $bindable(),
@@ -140,8 +141,18 @@
     return [];
   }
 
+  function senseLabelIn(entry: IEntry, sense: ISense): string | undefined {
+    const found = senseInEntry(entry, sense.id);
+    return typeof found === 'object' ? senseLabel(writingSystemService, viewService.currentView, found) : undefined;
+  }
+
   async function deleteSense(sense: ISense) {
-    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), writingSystemService.firstGloss(sense))) return;
+    const n = entry.senses.indexOf(sense) + 1;
+    // Unnamed: "Sense 2", as in its header, not the bare "2" a sense label would give
+    const confirmed = writingSystemService.viewFirstGlossOrDef(sense, viewService.currentView)
+      ? await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), senseLabelIn(entry, sense))
+      : await dialogService.promptDelete(pt($t`Sense ${n}`, $t`Meaning ${n}`, viewService.currentView));
+    if (!confirmed) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
@@ -153,7 +164,12 @@
   }
 
   async function deleteExample(sense: ISense, example: IExampleSentence) {
-    if (!await dialogService.promptDelete($t`Example sentence`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
+    const name = writingSystemService.firstSentenceOrTranslationVal(example);
+    const n = sense.exampleSentences.indexOf(example) + 1;
+    const confirmed = name
+      ? await dialogService.promptDelete($t`Example sentence`, name)
+      : await dialogService.promptDelete($t`Example ${n}`);
+    if (!confirmed) return;
     sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
     ondelete?.({entry, sense, example});
     entry = entry; // examples are not updated without this
@@ -230,13 +246,13 @@
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
             <EntityListItemActions {i}
                 items={entry.senses}
-                getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
+                getDisplayName={(sense) => writingSystemService.viewFirstGlossOrDef(sense, viewService.currentView)}
                 {readonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
                 ondelete={() => deleteSense(sense)} id={sense.id} />
           </ObjectHeader>
 
-          <SenseEditorPrimitive bind:sense={entry.senses[i]} {readonly} onchange={() => onSenseChange(sense)}/>
+          <SenseEditorPrimitive bind:sense={entry.senses[i]} bind:entry {readonly} {modalMode} onchange={() => onSenseChange(sense)}/>
 
           {#if showExamples && sense.exampleSentences.length}
             <Editor.SubGrid class="border-l border-dashed pl-4 mt-4 space-y-4 rounded-lg">
@@ -304,8 +320,8 @@
     validate={validateSense}
     onsubmit={createSense}>
     {#if draftSense}
-      <!-- Pictures are saved straight to the API against an existing sense, so they can only be added once it exists -->
-      <OverrideFields overrides={{senseFields: viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures')}}>
+      <!-- Pictures and complex forms are saved against an existing sense, so they can only be added once it exists -->
+      <OverrideFields overrides={{senseFields: viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures' && f.fieldId !== 'complexForms')}}>
         <SenseEditorPrimitive bind:sense={draftSense} />
       </OverrideFields>
     {/if}

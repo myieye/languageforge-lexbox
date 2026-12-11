@@ -718,6 +718,7 @@ msgid "Apply changes"
 msgstr "Apply changes"
 
 #. Confirmation prompt
+#. {0} is the item, sometimes followed by a colon and its name (e.g. "Sense 2" or "Sense: a small round fruit")
 #: src/lib/entry-editor/DeleteDialog.svelte
 msgid "Are you sure you want to delete {0}?"
 msgstr "Are you sure you want to delete {0}?"
@@ -1142,6 +1143,7 @@ msgid "Complex form types"
 msgstr "Complex form types"
 
 #. Field label
+#: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 msgid "Complex forms"
 msgstr "Complex forms"
@@ -1909,6 +1911,11 @@ msgstr "example"
 #: src/lib/views/entity-config.ts
 msgid "Example"
 msgstr "Example"
+
+#. Names an empty example sentence in the delete dialog ("Delete Example 1"). {0} is the example number, as shown in the example header.
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Example {0}"
+msgstr "Example {0}"
 
 #. Field label in the activity change-preview diff for a custom view: which example-sentence fields it shows.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -2799,15 +2806,25 @@ msgstr "meaning"
 msgid "Meaning"
 msgstr "Meaning"
 
-#. Add Example dialog subtitle when the meaning has no gloss or definition. {0} is its number.
+#. Relevant view: Lite
+#. Classic view equivalent: "Sense {0}"
+#. Names a meaning with no gloss or definition: the subtitle of the Add Example and Add complex form dialogs, and the delete dialog ("Delete Meaning 2"). {0} is the meaning number, as shown in the meaning header.
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Meaning {0}"
 msgstr "Meaning {0}"
 
-#. Add Example dialog subtitle naming the meaning the new example belongs to. {0} is its number, {1} its gloss or definition.
+#. Subtitle of the Add Example and Add complex form dialogs naming the meaning the new item belongs to. {0} is its number, {1} its gloss or definition.
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Meaning {0}: {1}"
 msgstr "Meaning {0}: {1}"
+
+#. Add complex form dialog subtitle naming the meaning (the entry's only one) the complex form will use. {0} is its gloss or definition.
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "Meaning: {0}"
+msgstr "Meaning: {0}"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "senses"
@@ -3251,6 +3268,12 @@ msgstr "Not logged in, unable to download"
 msgid "Not logged in, unable to open file"
 msgstr "Not logged in, unable to open file"
 
+#. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
+#: src/project/browse/SaveStatus.svelte
+#: src/project/browse/SaveStatus.svelte
+msgid "Not saved"
+msgstr "Not saved"
+
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
@@ -3458,6 +3481,7 @@ msgstr "Part"
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
+#: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 msgid "Part of"
 msgstr "Part of"
@@ -4168,6 +4192,12 @@ msgstr "Save for the team"
 msgid "Save View"
 msgstr "Save View"
 
+#. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
+#: src/project/browse/SaveStatus.svelte
+#: src/project/browse/SaveStatus.svelte
+msgid "Saved"
+msgstr "Saved"
+
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Saved for the team."
 msgstr "Saved for the team."
@@ -4175,6 +4205,11 @@ msgstr "Saved for the team."
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "Saving turns off \"Always allow\" on this device, so the new version asks before its first change."
 msgstr "Saving turns off \"Always allow\" on this device, so the new version asks before its first change."
+
+#. Entry save status in the entry header. Means stored on this device only, NOT uploaded/synced to the server.
+#: src/project/browse/SaveStatus.svelte
+msgid "Saving..."
+msgstr "Saving..."
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
@@ -4287,12 +4322,17 @@ msgstr "sense"
 msgid "Sense"
 msgstr "Sense"
 
-#. Add Example dialog subtitle when the sense has no gloss or definition. {0} is its number.
+#. Relevant view: Classic
+#. Lite view equivalent: "Meaning {0}"
+#. Names a sense with no gloss or definition: the subtitle of the Add Example and Add complex form dialogs, and the delete dialog ("Delete Sense 2"). {0} is the sense number, as shown in the sense header.
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Sense {0}"
 msgstr "Sense {0}"
 
-#. Add Example dialog subtitle naming the sense the new example belongs to. {0} is its number, {1} its gloss or definition.
+#. Subtitle of the Add Example and Add complex form dialogs naming the sense the new item belongs to. {0} is its number, {1} its gloss or definition.
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Sense {0}: {1}"
 msgstr "Sense {0}: {1}"
@@ -4301,6 +4341,11 @@ msgstr "Sense {0}: {1}"
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Sense fields"
 msgstr "Sense fields"
+
+#. Add complex form dialog subtitle naming the sense (the entry's only one) the complex form will use. {0} is its gloss or definition.
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "Sense: {0}"
+msgstr "Sense: {0}"
 
 #. Standalone plural noun used as {0} in "Reordered {0}". Refers to the list of senses (meanings) within a dictionary entry.
 #: src/lib/activity/ChangeSummary.svelte
@@ -5653,6 +5698,10 @@ msgstr "You're offline and this plugin's file isn't on this device yet. Connect 
 msgid "You've passed every milestone. What an achievement!"
 msgstr "You've passed every milestone. What an achievement!"
 
+#: src/project/browse/SaveStatus.svelte
+msgid "Your changes are saved on this device."
+msgstr "Your changes are saved on this device."
+
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."
 msgstr "Your changes to this plugin will be lost."
@@ -5665,6 +5714,10 @@ msgstr "Your changes will show the name #."
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "Your dictionary starts here"
+
+#: src/project/browse/SaveStatus.svelte
+msgid "Your last change was not saved. Edit the field again to retry."
+msgstr "Your last change was not saved. Edit the field again to retry."
 
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte

@@ -5,6 +5,7 @@
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
+  import SaveStatus from './SaveStatus.svelte';
   import {ScrollArea} from '$lib/components/ui/scroll-area';
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
@@ -192,6 +193,7 @@
         </h2>
         <div class="flex shrink-0">
           <ReadonlyChip />
+          {#key entry.id}<SaveStatus />{/key}
           {#if features.comments}
             <div class="relative">
               <Button
