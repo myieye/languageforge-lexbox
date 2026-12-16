@@ -88,7 +88,8 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
                 result = new SyncJobResult(SyncJobStatusEnum.UnknownError, e.ToString());
             }
 
-            if (result.Error is not null)
+            // ProjectIncompatible is a problem with the project, not with FwHeadless, so it shouldn't alert
+            if (result.Error is not null && result.Status != SyncJobStatusEnum.ProjectIncompatible)
             {
                 activity?.SetStatus(ActivityStatusCode.Error, $"Sync job failed: {result.Error}");
             }
@@ -295,7 +296,7 @@ public class SyncWorker(
         }
         catch (InvalidFwDataProjectException e)
         {
-            activity?.SetStatus(ActivityStatusCode.Error, e.Message);
+            activity?.SetStatus(ActivityStatusCode.Ok, e.Message);
             return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
         }
         await using var deferCloseFwData = fwDataFactory.DeferCloseAsync(fwDataProject);
@@ -432,10 +433,10 @@ public class SyncWorker(
 
                 if (!File.Exists(fwDataProject.FilePath))
                 {
-                    var message = $"FieldWorks project file '{fwDataProject.FilePath}' was not found after Clone. " +
-                                  "This likely means that the LexBox repository does not contain a FieldWorks project (e.g. it may be a WeSay project).";
-                    logger.LogError(message);
-                    throw new InvalidFwDataProjectException(message, fwDataProject.FilePath);
+                    logger.LogWarning("FieldWorks project file '{FwDataFile}' was not found after Clone", fwDataProject.FilePath);
+                    throw new InvalidFwDataProjectException(
+                        "This project's repository doesn't contain a FieldWorks project (it may be a WeSay project).",
+                        fwDataProject.FilePath);
                 }
             }
             catch

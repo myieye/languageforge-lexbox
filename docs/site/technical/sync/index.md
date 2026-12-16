@@ -65,7 +65,7 @@ syncing). The client then polls for the result. Details in [The FwHeadless merge
 
 Failure modes: Send/Receive fails (an HTTP 500 is retried once); Chorus detects a rollback, which blocks the
 project from further syncing; the repo isn't a FieldWorks project (e.g. a WeSay project), so the clone has no
-`.fwdata`; a stale hg lock hangs operations; and a FieldWorks data-model version that doesn't match FwHeadless's
+`.fwdata` (rare, because LexBox re-reads each project's type from its repo after every push); a stale hg lock hangs operations; and a FieldWorks data-model version that doesn't match FwHeadless's
 risks corrupt data.
 
 ## Hop 4: Mercurial repo and FieldWorks Classic
