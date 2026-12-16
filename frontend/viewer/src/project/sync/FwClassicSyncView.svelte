@@ -47,24 +47,31 @@
   const service = useSyncStatusService();
   // The status only counts commits that are already on Lexbox, so this device's go up first
   let uploading = $state(true);
-  let unsentCount = $state(0);
+  let hasUnsentChanges = $state(false);
   // Any successful Lexbox sync uploaded them. Not on syncCount: folder and Wi-Fi syncs bump it too.
   useProjectEventBus().onSync(e => {
-    if (e.status === SyncStatus.Success) unsentCount = 0;
+    if (e.status === SyncStatus.Success) hasUnsentChanges = false;
   });
 
   async function uploadDeviceChanges(): Promise<boolean> {
     const result = await service.triggerCrdtSync();
     if (result.isSynced) {
-      unsentCount = 0;
+      hasUnsentChanges = false;
       return true;
     }
-    unsentCount = (await service.getLocalStatus())?.local ?? 0;
-    return unsentCount === 0;
+    // An unknown count could hide unsent changes
+    hasUnsentChanges = (await service.getLocalStatus())?.local !== 0;
+    return !hasUnsentChanges;
   }
-  let upload = uploadDeviceChanges();
-  void upload.finally(() => uploading = false);
-  watch(() => localSyncCount, () => { upload = uploadDeviceChanges(); }, {lazy: true});
+  let upload = startUpload();
+  watch(() => localSyncCount, () => { upload = startUpload(); }, {lazy: true});
+
+  function startUpload() {
+    uploading = true;
+    const upload = uploadDeviceChanges();
+    void upload.finally(() => uploading = false);
+    return upload;
+  }
 
   // A Lexbox request that can take many seconds, so it only loads once this view is shown.
   // Errors (e.g. Lexbox unreachable) are expected, so they're shown inline instead of thrown.
@@ -160,7 +167,7 @@
 {#if remote.error}
   <p class="mb-4 text-center text-sm text-destructive">{$t`Couldn't get the FieldWorks Classic status from Lexbox.`}</p>
 {/if}
-{#if unsentCount}
+{#if hasUnsentChanges}
   <p class="mb-4 text-center text-sm text-warning">{notUploadedMessage}</p>
 {/if}
 

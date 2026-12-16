@@ -3,6 +3,7 @@ import {idleWifiSync} from './test/idle-wifi-sync';
 import {flushSync, mount, unmount} from 'svelte';
 import type {ISyncServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
 import {DotnetService, SyncJobStatusEnum} from '$lib/dotnet-types';
+import type {IPendingCommits} from '$lib/dotnet-types/generated-types/FwLiteShared/Sync/IPendingCommits';
 import type {IProjectSyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/IProjectSyncStatus';
 import {ProjectSyncStatusEnum} from '$lib/dotnet-types/generated-types/LexCore/Sync/ProjectSyncStatusEnum';
 import {FolderSyncStatus} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/FolderSyncStatus';
@@ -19,7 +20,7 @@ function fakeSyncService() {
     // The FieldWorks Classic status is a slow Lexbox request: here it never answers
     getSyncStatus: vi.fn((): Promise<IProjectSyncStatus> => new Promise(() => {})),
     triggerFwHeadlessSync: vi.fn(() => Promise.resolve({status: SyncJobStatusEnum.Success})),
-    countPendingCrdtCommits: vi.fn(() => Promise.resolve({local: 3, remote: 4})),
+    countPendingCrdtCommits: vi.fn((): Promise<IPendingCommits | undefined> => Promise.resolve({local: 3, remote: 4})),
     getLatestSyncedCommitDate: vi.fn(() => Promise.resolve(undefined)),
     executeSync: vi.fn(() => Promise.resolve({isSynced: true, missingFromLocal: [], missingFromRemote: []})),
     getCurrentServer: vi.fn(() => Promise.resolve({id: 'test-server', displayName: 'Lexbox', authority: 'https://test-server.com'})),
@@ -223,6 +224,28 @@ describe('SyncDialog', () => {
     await vi.waitFor(() => expect(syncService.getSyncStatus).toHaveBeenCalledOnce());
   }, 60_000);
 
+  it('won\'t sync with FieldWorks Classic when this device\'s unsent changes can\'t be counted', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []}));
+    syncService.countPendingCrdtCommits.mockImplementation(() => Promise.resolve(undefined));
+    syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
+      status: ProjectSyncStatusEnum.ReadyToSync,
+      pendingCrdtChanges: 0,
+      pendingMercurialChanges: 0,
+    }));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    const syncButton = getButton(/^\s*Sync\s*$/);
+    await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
+    const notifications = await import('$lib/notifications/notifications');
+    const display = vi.spyOn(notifications.AppNotification, 'display');
+    syncButton.click();
+    await vi.waitFor(() => expect(display).toHaveBeenCalledWith(expect.stringContaining(`haven't been uploaded to Lexbox`), {type: 'warning'}));
+    expect(syncService.triggerFwHeadlessSync).not.toHaveBeenCalled();
+    display.mockRestore();
+  }, 60_000);
+
   it('reuses the upload from opening the FieldWorks Classic view when syncing', async () => {
     const syncService = fakeSyncService();
     syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
@@ -368,12 +391,11 @@ describe('SyncDialog', () => {
     back();
     await chooseMethod('USB Drive / Folder');
     await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
-    await vi.waitFor(() => expect(syncService.syncWithFolder).toHaveBeenCalled());
+    // The upload after the folder sync fails too, and counts again
+    await vi.waitFor(() => expect(syncService.countPendingCrdtCommits).toHaveBeenCalledTimes(2));
     back();
     await chooseMethod('FieldWorks Classic (in Lexbox)');
-    await new Promise(resolve => setTimeout(resolve, 0));
-    flushSync();
-    expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`);
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
   }, 60_000);
 
   it('hides folder sync outside the beta channel', async () => {
