@@ -56,7 +56,8 @@
     unsentCount = (await service.getLocalStatus())?.local ?? 0;
     return unsentCount === 0;
   }
-  void uploadDeviceChanges().finally(() => uploading = false);
+  let upload = uploadDeviceChanges();
+  void upload.finally(() => uploading = false);
 
   // A Lexbox request that can take many seconds, so it only loads once this view is shown.
   // Errors (e.g. Lexbox unreachable) are expected, so they're shown inline instead of thrown.
@@ -87,8 +88,10 @@
   const notUploadedMessage = $derived($t`Changes on this device haven't been uploaded to Lexbox yet, so they can't be synced with FieldWorks Classic.`);
 
   async function sync() {
-    // Otherwise the merge would run without this device's changes
-    if (!await uploadDeviceChanges()) {
+    // Otherwise the merge would run without this device's changes. The dialog blocks editing, so an upload that
+    // already succeeded still covers them; a failed one is retried in case the device is back online.
+    if (!await upload.catch(() => false)) upload = uploadDeviceChanges();
+    if (!await upload) {
       AppNotification.display(notUploadedMessage, {type: 'warning'});
       return;
     }

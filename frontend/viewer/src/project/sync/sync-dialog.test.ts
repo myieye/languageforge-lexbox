@@ -223,6 +223,22 @@ describe('SyncDialog', () => {
     await vi.waitFor(() => expect(syncService.getSyncStatus).toHaveBeenCalledOnce());
   }, 60_000);
 
+  it('reuses the upload from opening the FieldWorks Classic view when syncing', async () => {
+    const syncService = fakeSyncService();
+    syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
+      status: ProjectSyncStatusEnum.ReadyToSync,
+      pendingCrdtChanges: 0,
+      pendingMercurialChanges: 0,
+    }));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    const syncButton = getButton(/^\s*Sync\s*$/);
+    await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
+    syncButton.click();
+    await vi.waitFor(() => expect(syncService.triggerFwHeadlessSync).toHaveBeenCalledOnce());
+    expect(syncService.executeSync).toHaveBeenCalledOnce();
+  }, 60_000);
+
   it('won\'t sync with FieldWorks Classic while this device\'s changes aren\'t on Lexbox', async () => {
     const syncService = fakeSyncService();
     syncService.executeSync.mockImplementation(() => Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []}));
