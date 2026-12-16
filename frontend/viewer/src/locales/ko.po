@@ -2569,12 +2569,6 @@ msgstr ""
 msgid "Last change: #"
 msgstr "마지막 변경 사항: #"
 
-#. Banner at the top of a project when changes have not been shared for a while
-#. {0} = how long ago, e.g. "10 days ago"
-#: src/project/sync/SyncHealthBanner.svelte
-msgid "Last shared {0}."
-msgstr ""
-
 #. Label showing the timestamp of the last local sync in the sync panel. # is replaced by a formatted relative date component (e.g., "5 minutes ago").
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Last sync: #"
@@ -3294,10 +3288,6 @@ msgstr ""
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
 msgstr "동기화되지 않음"
-
-#: src/project/ProjectSidebar.svelte
-msgid "Not synced recently"
-msgstr ""
 
 #. Field label
 #. General notes/remarks field in entry editor
@@ -4823,6 +4813,12 @@ msgstr "FieldWorks Classic 커밋 수가 동기화 결과 메시지에 표시되
 msgid "The number of FieldWorks Lite commits will not necessarily match the number of changes shown in the sync result message."
 msgstr "FieldWorks Lite 커밋 수가 동기화 결과 메시지에 표시되는 변경 사항 수와 반드시 일치하지는 않습니다."
 
+#. Banner at the top of a project, after "N changes are only on this device."
+#. {0} = how long ago, e.g. "10 days ago"
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "The oldest was made {0}."
+msgstr ""
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "The other device declined."
 msgstr ""
@@ -5008,12 +5004,6 @@ msgstr ""
 #: src/lib/components/OpenInFieldWorksButton.svelte
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 msgstr "이제 이 프로젝트가 FieldWorks에서 열렸습니다. FieldWorks Lite에서 계속 작업하려면 FieldWorks에서 프로젝트를 닫고 다시 열기를 클릭합니다."
-
-#. Banner at the top of a project that has not synced for over a month
-#. {0} = how long ago, e.g. "40 days ago"
-#: src/project/sync/SyncHealthBanner.svelte
-msgid "This project last synced {0}. You may be missing your team's changes."
-msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."

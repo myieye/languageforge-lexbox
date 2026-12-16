@@ -23,7 +23,7 @@ export interface ISyncServiceJsInvokable
 	countPendingCrdtCommits() : Promise<IPendingCommits | undefined>;
 	getLatestSyncedCommitDate() : Promise<string | undefined>;
 	getSyncHealth() : Promise<ISyncHealth | undefined>;
-	trackSyncBanner(banner: string, action: string, daysSinceSync: number, localChanges: number) : Promise<void>;
+	trackSyncBanner(banner: string, action: string, oldestChangeDays: number, localChanges: number) : Promise<void>;
 	executeSync(skipNotifications: boolean) : Promise<ISyncResults>;
 	getCurrentServer() : Promise<ILexboxServer | undefined>;
 	syncWithFolder(path: string) : Promise<IFolderSyncSummary>;

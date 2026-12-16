@@ -59,7 +59,6 @@ public static class FwLiteSharedKernel
         services.AddLogging();
         services.AddScoped<ImportFwdataService>();
         services.AddScoped<SyncService>();
-        services.AddSingleton<LastSyncTracker>();
         services.AddScoped<SyncResultsProcessor>();
         services.AddScoped<LocalSyncHost>();
         services.AddScoped<LocalSyncService>();

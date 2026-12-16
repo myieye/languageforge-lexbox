@@ -9,6 +9,6 @@ export interface ISyncHealth
 {
 	login: LoginState;
 	localChanges?: number;
-	lastSyncDate?: string;
+	oldestLocalChange?: string;
 }
 /* eslint-enable */

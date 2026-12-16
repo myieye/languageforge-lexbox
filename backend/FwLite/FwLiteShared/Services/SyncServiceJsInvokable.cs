@@ -102,15 +102,15 @@ public class SyncServiceJsInvokable(
     }
 
     /// <summary>For tuning when the sync banner shows: <paramref name="action"/> is shown, dismissed or log-in-clicked.</summary>
-    /// <param name="daysSinceSync">-1 if the project has never synced.</param>
+    /// <param name="oldestChangeDays">-1 if there are no local changes.</param>
     [JSInvokable]
-    public void TrackSyncBanner(string banner, string action, int daysSinceSync, int localChanges)
+    public void TrackSyncBanner(string banner, string action, int oldestChangeDays, int localChanges)
     {
         analytics.Track("sync_banner", new Dictionary<string, object?>
         {
             ["banner"] = banner,
             ["action"] = action,
-            ["days_since_sync"] = daysSinceSync < 0 ? null : daysSinceSync,
+            ["oldest_change_days"] = oldestChangeDays < 0 ? null : oldestChangeDays,
             ["local_changes"] = localChanges,
         });
     }

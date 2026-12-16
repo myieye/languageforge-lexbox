@@ -27,8 +27,7 @@ public class SyncService(
     IOptions<AuthConfig> authOptions,
     ILogger<SyncService> logger,
     SyncRepository syncRepository,
-    SyncResultsProcessor syncResultsProcessor,
-    LastSyncTracker lastSyncTracker)
+    SyncResultsProcessor syncResultsProcessor)
 {
     public async Task<SyncResults> SafeExecuteSync(bool skipNotifications = false)
     {
@@ -105,7 +104,6 @@ public class SyncService(
                 return syncResults;
             }
             logger.LogInformation("Synced project {ProjectName} with server", project.Name);
-            lastSyncTracker.Record(project.Id, syncDate);
             UpdateSyncStatus(SyncStatus.Success);
             await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
             await syncRepository.UpdateSyncDate(syncDate);
@@ -219,11 +217,9 @@ public class SyncService(
         if (!authOptions.Value.TryGetServer(project, out var server)) return null;
         var login = await oAuthClientFactory.GetClient(server).CheckLogin();
         var localChanges = await syncRepository.CountPendingCommits();
-        var lastSyncDate = Max(lastSyncTracker.Get(project.Id), await syncRepository.GetLatestSyncedCommitDate());
-        return new SyncHealth(login, localChanges, lastSyncDate);
+        var oldestLocalChange = await syncRepository.GetOldestPendingCommitDate();
+        return new SyncHealth(login, localChanges, oldestLocalChange);
     }
-
-    private static DateTimeOffset? Max(DateTimeOffset? a, DateTimeOffset? b) => a > b || b is null ? a : b;
 
     public async Task UploadPendingMedia()
     {

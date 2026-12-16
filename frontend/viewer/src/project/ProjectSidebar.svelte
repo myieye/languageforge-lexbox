@@ -46,7 +46,6 @@
     if (waiting) return {tone: 'waiting', count, text: syncHealth.offline ? $t`Offline, ${waiting}` : waiting};
     if (syncHealth.failed) return {tone: 'error', text: $t`Sync failed`};
     if (syncHealth.offline) return {tone: 'offline', text: $t`Offline`};
-    if (syncHealth.banner === 'stale') return {tone: 'waiting', text: $t`Not synced recently`};
     return {tone: 'synced', text: $t`Synced`};
   });
   const syncLabel = $derived(syncState ? `${$t`Sync Changes`}: ${syncState.text}` : undefined);

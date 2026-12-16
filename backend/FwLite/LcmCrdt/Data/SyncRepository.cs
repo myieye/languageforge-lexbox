@@ -51,6 +51,27 @@ public class SyncRepository(IDbContextFactory<LcmCrdtDbContext> dbContextFactory
         }
     }
 
+    public async Task<DateTimeOffset?> GetOldestPendingCommitDate()
+    {
+        try
+        {
+            Debug.Assert(CommitHelpers.SyncDateProp == "SyncDate");
+            await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+            var date = await dbContext.Database.SqlQuery<DateTime?>(
+                $"""
+                 SELECT MIN(DateTime) AS Value FROM Commits
+                 WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL
+                 """).SingleAsync();
+            // Raw SQL skips Harmony's UTC conversion; the column is stored as UTC
+            return date is null ? null : new DateTimeOffset(DateTime.SpecifyKind(date.Value, DateTimeKind.Utc));
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed to find oldest pending commit date");
+            return null;
+        }
+    }
+
     public async Task<DateTimeOffset?> GetLatestSyncedCommitDate()
     {
         try

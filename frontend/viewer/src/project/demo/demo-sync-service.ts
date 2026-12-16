@@ -18,7 +18,7 @@ export class DemoSyncService {
     getSyncHealth: () => Promise.resolve(this.health),
     executeSync: () => {
       if (this.health.login === LoginState.LoggedOut) return Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []});
-      this.health = {...this.health, localChanges: 0, lastSyncDate: new Date().toISOString()};
+      this.health = {...this.health, localChanges: 0, oldestLocalChange: undefined};
       return Promise.resolve({isSynced: true, missingFromLocal: [], missingFromRemote: []});
     },
     trackSyncBanner: (banner: string, action: string) => {

@@ -8,11 +8,10 @@ import type {ISyncServiceJsInvokable} from '$lib/dotnet-types/generated-types/Fw
 import {useProjectContext} from '$project/project-context.svelte';
 import {useProjectEventBus} from '$lib/services/event-bus';
 
-export type SyncBannerKind = 'logged-out' | 'unshared' | 'stale';
+export type SyncBannerKind = 'logged-out' | 'unshared';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UNSHARED_AFTER_DAYS = 7;
-const STALE_AFTER_DAYS = 30;
 const RECHECK_ON_RESUME_AFTER_MS = 60 * 1000;
 const SYNCED_NOTICE_MS = 3000;
 // Survives the full page load that FW Lite Web's log in redirect causes
@@ -79,18 +78,16 @@ export class SyncHealthState {
     return this.lastStatus === SyncStatus.UnknownError;
   }
 
-  get daysSinceSync(): number | undefined {
-    const date = this.health?.lastSyncDate;
+  get oldestChangeDays(): number | undefined {
+    const date = this.health?.oldestLocalChange;
     return date ? Math.floor((Date.now() - Date.parse(date)) / DAY_MS) : undefined;
   }
 
   get banner(): SyncBannerKind | undefined {
     if (!this.health) return undefined;
     if (this.loggedOut) return 'logged-out';
-    const days = this.daysSinceSync;
-    // No sync date with changes waiting means they've never been shared
-    if (this.localChanges > 0 && (days === undefined || days > UNSHARED_AFTER_DAYS)) return 'unshared';
-    if (!this.offline && this.localChanges === 0 && days !== undefined && days > STALE_AFTER_DAYS) return 'stale';
+    const days = this.oldestChangeDays;
+    if (this.localChanges > 0 && days !== undefined && days > UNSHARED_AFTER_DAYS) return 'unshared';
     return undefined;
   }
 
@@ -134,7 +131,7 @@ export class SyncHealthState {
   }
 
   track(banner: SyncBannerKind, action: 'shown' | 'dismissed' | 'log-in-clicked'): void {
-    void this.#syncService()?.trackSyncBanner(banner, action, this.daysSinceSync ?? -1, this.localChanges);
+    void this.#syncService()?.trackSyncBanner(banner, action, this.oldestChangeDays ?? -1, this.localChanges);
   }
 
   onSyncEvent(status: SyncStatus): void {

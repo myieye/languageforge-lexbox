@@ -47,7 +47,7 @@ A sync that can't run never throws away local work; the commits stay queued for 
 
 The project view also asks for `SyncService.GetSyncHealth` on project open, on resume and after each sync. It does a real
 silent token acquisition, so an expired login shows as logged out (a network failure is "unknown", never logged out), and
-it drives the banner that warns about a logged-out user, changes only on the device for over 7 days, or no sync for over 30.
+it drives the banner that warns about a logged-out user, or changes that have been only on the device for over 7 days.
 
 None of this touches FieldWorks Classic (FLEx). Getting Harmony data into FwData is a separate, user-triggered job, see
 [The FwHeadless merge](./fwheadless-merge.md).
