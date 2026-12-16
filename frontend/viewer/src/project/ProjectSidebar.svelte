@@ -43,8 +43,8 @@
     const count = syncHealth.localChanges || undefined;
     const waiting = count ? $plural(count, {one: '# change waiting to sync', other: '# changes waiting to sync'}) : undefined;
     if (syncHealth.loggedOut) return {tone: 'waiting', count, text: waiting ? $t`Logged out, ${waiting}` : $t`Logged out`};
-    if (waiting) return {tone: 'waiting', count, text: syncHealth.offline ? $t`Offline, ${waiting}` : waiting};
     if (syncHealth.failed) return {tone: 'error', text: $t`Sync failed`};
+    if (waiting) return {tone: 'waiting', count, text: syncHealth.offline ? $t`Offline, ${waiting}` : waiting};
     if (syncHealth.offline) return {tone: 'offline', text: $t`Offline`};
     return {tone: 'synced', text: $t`Synced`};
   });

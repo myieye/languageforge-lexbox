@@ -48,6 +48,7 @@ export class SyncHealthState {
   /** Until it's done, the health from before the log in would show the wrong banner */
   syncingAfterLogin = $state(false);
   #lastCheck = 0;
+  #refreshId = 0;
   #syncedTimer: ReturnType<typeof setTimeout> | undefined;
   #syncService: () => ISyncServiceJsInvokable | undefined;
   #projectCode: () => string | undefined;
@@ -98,7 +99,10 @@ export class SyncHealthState {
       return;
     }
     this.#lastCheck = Date.now();
-    this.health = (await service.getSyncHealth()) ?? null;
+    const id = ++this.#refreshId;
+    const health = (await service.getSyncHealth()) ?? null;
+    // An older check that answers late would bring back a banner that's already gone
+    if (id === this.#refreshId) this.health = health;
   }
 
   async syncNow(): Promise<void> {
