@@ -70,6 +70,7 @@ export class SyncHealthState {
     return this.health?.localChanges ?? 0;
   }
 
+  /** Includes a server we couldn't reach on the last sync; a retry may still work, so only `!online` blocks one */
   get offline(): boolean {
     return !this.online || this.lastStatus === SyncStatus.Offline;
   }
@@ -150,6 +151,7 @@ export class SyncHealthState {
     });
     const offOnline = on(window, 'online', () => {
       this.online = true;
+      if (this.lastStatus === SyncStatus.Offline) this.lastStatus = undefined;
       void this.refresh();
     });
     const offOffline = on(window, 'offline', () => this.online = false);

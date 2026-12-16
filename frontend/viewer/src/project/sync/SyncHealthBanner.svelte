@@ -54,7 +54,7 @@
       case 'unshared':
         return [changesOnDevice, [
           lastShared ? $t`Last shared ${lastShared}.` : '',
-          syncHealth.offline ? $t`Connect to the internet to share them.` : '',
+          !syncHealth.online ? $t`Connect to the internet to share them.` : '',
         ].filter(Boolean).join(' ')];
       default:
         return ['', $t`This project last synced ${lastShared}. You may be missing your team's changes.`];
@@ -100,7 +100,7 @@
             }}
             statusChange={status => { if (status === 'logged-in') void syncHealth.afterLogin(); }} />
         {:else if banner !== 'logged-out'}
-          <Button size="sm" icon="i-mdi-sync" loading={syncHealth.syncing} disabled={syncHealth.offline}
+          <Button size="sm" icon="i-mdi-sync" loading={syncHealth.syncing} disabled={!syncHealth.online}
             onclick={() => syncHealth.syncNow()}>
             {$t`Sync now`}
           </Button>

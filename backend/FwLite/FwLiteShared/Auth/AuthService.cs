@@ -18,6 +18,7 @@ public enum LoginState
     Unknown,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum LoginResult
 {
     Success,
