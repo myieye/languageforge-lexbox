@@ -154,7 +154,7 @@
   <p class="mb-4 text-center text-sm text-destructive">{$t`Couldn't get the FieldWorks Classic status from Lexbox.`}</p>
 {/if}
 {#if unsentCount}
-  <p class="mb-4 text-center text-sm text-amber-700 dark:text-amber-300">{notUploadedMessage}</p>
+  <p class="mb-4 text-center text-sm text-warning">{notUploadedMessage}</p>
 {/if}
 
 <div class="grid grid-cols-[1fr_auto_1fr] gap-4">

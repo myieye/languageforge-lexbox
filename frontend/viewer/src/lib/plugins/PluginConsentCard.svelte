@@ -25,7 +25,7 @@
   <Card.Root class="max-w-md">
     <Card.Header>
       <Card.Title class="flex items-center gap-2">
-        <Icon icon="i-mdi-shield-alert-outline" class="text-amber-500" />
+        <Icon icon="i-mdi-shield-alert-outline" class="text-warning" />
         {$t`Run this plugin?`}
       </Card.Title>
       <Card.Description>{pluginName}</Card.Description>
@@ -48,7 +48,7 @@
         </li>
         <li class="flex items-center gap-2">
           {#if manifest?.permissions.includes('internet')}
-            <Icon icon="i-mdi-alert" class="text-amber-500" />
+            <Icon icon="i-mdi-alert" class="text-warning" />
             {$t`Can access the internet (and could send dictionary data there)`}
           {:else}
             <Icon icon="i-mdi-check" class="text-green-600" />
@@ -57,7 +57,7 @@
         </li>
         {#each missingRequirements as feature (feature)}
           <li class="flex items-center gap-2">
-            <Icon icon="i-mdi-alert" class="text-amber-500" />
+            <Icon icon="i-mdi-alert" class="text-warning" />
             {$t`Needs ${featureLabels[feature]}, which this project doesn't support, so it may not work properly`}
           </li>
         {/each}

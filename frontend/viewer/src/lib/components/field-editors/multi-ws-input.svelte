@@ -69,10 +69,7 @@
       {#if note}
         <p
           id={noteId}
-          class={cn(
-            'text-sm @lg/editor:col-start-2',
-            note.severity === 'error' ? 'text-destructive' : 'text-amber-700 dark:text-amber-300',
-          )}
+          class={cn('text-sm @lg/editor:col-start-2', note.severity === 'error' ? 'text-destructive' : 'text-warning')}
         >
           {note.message}
         </p>
