@@ -18,7 +18,7 @@
   import type {ILexboxServer} from '$lib/dotnet-types';
   import {LoginResult} from '$lib/dotnet-types';
   import {useAuthService} from '$lib/services/service-provider';
-  import {Button} from '$lib/components/ui/button';
+  import {Button, type ButtonSize, type ButtonVariant} from '$lib/components/ui/button';
   import {AppNotification} from '$lib/notifications/notifications';
   import {openUrl} from '$lib/services/url-opener';
 
@@ -29,18 +29,25 @@
     status: Omit<IServerStatus, 'displayName'>;
     text?: string | undefined;
     statusChange?: (status: 'logged-in' | 'logged-out') => void;
+    onLoginClick?: (leavesPage: boolean) => void;
+    variant?: ButtonVariant;
+    size?: ButtonSize;
   }
 
   let {
     status,
     text = undefined,
-    statusChange = () =>{    }
+    statusChange = () =>{    },
+    onLoginClick,
+    variant = 'secondary',
+    size,
   }: Props = $props();
   let server = $derived(status.server);
   let loading = $state(false);
 
 
   async function login(server: ILexboxServer) {
+    onLoginClick?.(false);
     loading = true;
     try {
       const result = await authService.signInWebView(server);
@@ -65,6 +72,12 @@
     } finally {
       loading = false;
     }
+  }
+
+  // The web login leaves the app, so tell it where to come back to
+  function loginInBrowser(server: ILexboxServer) {
+    onLoginClick?.(true);
+    location.assign(`/api/auth/login/${server.id}?returnUrl=${encodeURIComponent(location.pathname + location.search)}`);
   }
 
   async function logout(server: ILexboxServer) {
@@ -97,16 +110,17 @@
 {:else}
     {#if $shouldUseSystemWebView}
         <Button {loading}
-                variant="secondary"
+                {variant}
+                {size}
                 onclick={() => login(server)}
                 icon="i-mdi-login">
           {text ?? $t`Login to see projects`}
         </Button>
     {:else}
         <Button {loading}
-                variant="secondary"
-                href="/api/auth/login/{server.id}"
-                external
+                {variant}
+                {size}
+                onclick={() => loginInBrowser(server)}
                 icon="i-mdi-login">
           {text ?? $t`Login to see projects`}
         </Button>

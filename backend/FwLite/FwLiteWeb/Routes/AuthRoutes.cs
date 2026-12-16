@@ -14,9 +14,13 @@ public static class AuthRoutes
         var group = app.MapGroup("/api/auth");
         group.MapGet("/servers", (AuthService authService) => authService.Servers());
         group.MapGet("/login/{authority}",
-            async (AuthService authService, string authority, IOptions<AuthConfig> options, [FromHeader] string referer) =>
+            async (AuthService authService, string authority, IOptions<AuthConfig> options, [FromHeader] string? referer, [FromQuery] string? returnUrl) =>
             {
-                var returnUrl = new Uri(referer).PathAndQuery;
+                //only a local path, so the login can't be used to redirect to another site.
+                //Browsers drop tabs and newlines, which would turn "/\t/host" into "//host"
+                if (returnUrl is null || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//") || returnUrl.StartsWith("/\\")
+                    || returnUrl.Any(char.IsControl))
+                    returnUrl = referer is null ? "/" : new Uri(referer).PathAndQuery;
                 if (returnUrl.StartsWith("/api/auth/login", StringComparison.Ordinal))
                 {
                     returnUrl = "/";

@@ -6,6 +6,7 @@
 import type {IProjectSyncStatus} from '../../LexCore/Sync/IProjectSyncStatus';
 import type {ISyncJobResult} from '../../LexCore/Sync/ISyncJobResult';
 import type {IPendingCommits} from '../Sync/IPendingCommits';
+import type {ISyncHealth} from '../Sync/ISyncHealth';
 import type {ISyncResults} from '../../SIL/Harmony/ISyncResults';
 import type {ILexboxServer} from '../Auth/ILexboxServer';
 import type {IFolderSyncSummary} from '../LocalSync/IFolderSyncSummary';
@@ -21,6 +22,8 @@ export interface ISyncServiceJsInvokable
 	triggerFwHeadlessSync() : Promise<ISyncJobResult>;
 	countPendingCrdtCommits() : Promise<IPendingCommits | undefined>;
 	getLatestSyncedCommitDate() : Promise<string | undefined>;
+	getSyncHealth() : Promise<ISyncHealth | undefined>;
+	trackSyncBanner(banner: string, action: string, oldestChangeDays: number, localChanges: number) : Promise<void>;
 	executeSync(skipNotifications: boolean) : Promise<ISyncResults>;
 	getCurrentServer() : Promise<ILexboxServer | undefined>;
 	syncWithFolder(path: string) : Promise<IFolderSyncSummary>;

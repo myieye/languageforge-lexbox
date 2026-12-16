@@ -19,6 +19,8 @@
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
+  import SyncHealthBanner from '$project/sync/SyncHealthBanner.svelte';
+  import {initSyncHealth} from '$project/sync/sync-health.svelte';
 
   const {
     onloaded,
@@ -28,6 +30,7 @@
   } & HTMLAttributes<HTMLDivElement> = $props();
 
   initViewService();
+  initSyncHealth();
   const features = useFeatures();
   const projectContext = useProjectContext();
 
@@ -62,57 +65,60 @@
   <Sidebar.Provider bind:open>
     <ProjectSidebar/>
     <Sidebar.Inset class="flex-1 relative">
-      <Route path="/browse">
-        <BrowseView/>
-      </Route>
-      <Route path="/tasks">
-        {#if features.write}
-          <TasksView/>
-        {:else if projectContext.featuresLoaded}
-          {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
+      <SyncHealthBanner/>
+      <div class="relative flex min-h-0 flex-1 flex-col">
+        <Route path="/browse">
+          <BrowseView/>
+        </Route>
+        <Route path="/tasks">
+          {#if features.write}
+            <TasksView/>
+          {:else if projectContext.featuresLoaded}
+            {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
+          {/if}
+        </Route>
+        <Route path="/dashboard">
+          <DashboardView/>
+        </Route>
+        <Route path="/activity">
+          <ActivityView />
+        </Route>
+        {#if features.plugins}
+          <Route path="/plugins">
+            <PluginsView />
+          </Route>
+          <!-- The studio checks the manager role itself, so a stale link explains instead of 404ing. -->
+          <Route path="/plugins/new">
+            <PluginStudioView mode="new" />
+          </Route>
+          <Route path="/plugins/examples/:key" let:params>
+            {#key params.key}
+              <PluginStudioView mode="example" exampleKey={params.key} />
+            {/key}
+          </Route>
+          <Route path="/plugins/:id/edit" let:params>
+            {#key params.id}
+              <PluginStudioView mode="edit" pluginId={params.id} />
+            {/key}
+          </Route>
+          <Route path="/plugins/:id" let:params>
+            <!-- Key includes the query so relaunching the SAME plugin from a different entry restarts
+                 it with the new launch context (a running plugin can't be handed a new context). -->
+            {#key `${params.id}${$location.search}`}
+              <PluginRunView pluginId={params.id} />
+            {/key}
+          </Route>
         {/if}
-      </Route>
-      <Route path="/dashboard">
-        <DashboardView/>
-      </Route>
-      <Route path="/activity">
-        <ActivityView />
-      </Route>
-      {#if features.plugins}
-        <Route path="/plugins">
-          <PluginsView />
+        <Route path="/media-manager">
+          <MediaManagerView/>
         </Route>
-        <!-- The studio checks the manager role itself, so a stale link explains instead of 404ing. -->
-        <Route path="/plugins/new">
-          <PluginStudioView mode="new" />
+        <Route path="/">
+          {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
         </Route>
-        <Route path="/plugins/examples/:key" let:params>
-          {#key params.key}
-            <PluginStudioView mode="example" exampleKey={params.key} />
-          {/key}
+        <Route path="/*">
+          Unknown route
         </Route>
-        <Route path="/plugins/:id/edit" let:params>
-          {#key params.id}
-            <PluginStudioView mode="edit" pluginId={params.id} />
-          {/key}
-        </Route>
-        <Route path="/plugins/:id" let:params>
-          <!-- Key includes the query so relaunching the SAME plugin from a different entry restarts
-               it with the new launch context (a running plugin can't be handed a new context). -->
-          {#key `${params.id}${$location.search}`}
-            <PluginRunView pluginId={params.id} />
-          {/key}
-        </Route>
-      {/if}
-      <Route path="/media-manager">
-        <MediaManagerView/>
-      </Route>
-      <Route path="/">
-        {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
-      </Route>
-      <Route path="/*">
-        Unknown route
-      </Route>
+      </div>
     </Sidebar.Inset>
   </Sidebar.Provider>
 </div>
