@@ -107,7 +107,6 @@ export class SyncHealthState {
     this.syncing = true;
     try {
       const result = await service.executeSync(false);
-      // The sync event fires before the sync date is saved, so this is the refresh that sees it
       await this.refresh();
       if (result.isSynced) this.#showSynced();
     } finally {
