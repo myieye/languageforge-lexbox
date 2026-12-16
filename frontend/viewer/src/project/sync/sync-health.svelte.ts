@@ -87,7 +87,7 @@ export class SyncHealthState {
     if (!this.health) return undefined;
     if (this.loggedOut) return 'logged-out';
     const days = this.oldestChangeDays;
-    if (this.localChanges > 0 && days !== undefined && days > UNSHARED_AFTER_DAYS) return 'unshared';
+    if (this.localChanges > 0 && days !== undefined && days >= UNSHARED_AFTER_DAYS) return 'unshared';
     return undefined;
   }
 

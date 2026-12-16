@@ -58,7 +58,7 @@ test.describe('Sync health banner', () => {
   });
 
   test('not now hides it for a day', async ({page}) => {
-    const health = {login: LoginState.LoggedIn, localChanges: 2, oldestLocalChange: daysAgo(8)};
+    const health = {login: LoginState.LoggedIn, localChanges: 2, oldestLocalChange: daysAgo(7.1)};
     await openWithHealth(page, health);
     await page.getByRole('button', {name: 'Not now'}).click();
     await expect(banner(page)).toBeHidden();
