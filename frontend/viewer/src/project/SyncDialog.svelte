@@ -86,9 +86,7 @@
 
   async function onLoginStatusChange(status: 'logged-in' | 'logged-out') {
     if (status !== 'logged-in') return;
-    const result = await service.triggerCrdtSync();
-    // The sync event fires before the sync date is saved, so reload again now that the sync is done
-    if (result.isSynced) syncCount++;
+    await service.triggerCrdtSync();
   }
 
   async function onUploaded() {
