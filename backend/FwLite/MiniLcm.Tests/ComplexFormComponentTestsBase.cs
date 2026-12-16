@@ -499,4 +499,19 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         entry!.ComplexFormTypes.Should().ContainSingle().Which.Id.Should().Be(UnspecifiedComplexFormTypeId);
         entry.MorphType.Should().Be(MorphTypeKind.Stem);
     }
+
+    [Fact]
+    public async Task CreatingAnEntryWithoutItsComponents_KeepsItBare()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var complexForm = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "deferred" } }, MorphType = MorphTypeKind.Root };
+        complexForm.Components = [ComplexFormComponent.FromEntries(complexForm, _componentEntry)];
+
+        await Api.CreateEntry(complexForm, CreateEntryOptions.WithoutComplexFormsAndComponents);
+
+        var entry = await Api.GetEntry(complexForm.Id);
+        using var _ = new AssertionScope();
+        entry!.ComplexFormTypes.Should().BeEmpty();
+        entry.MorphType.Should().Be(MorphTypeKind.Root);
+    }
 }
