@@ -165,6 +165,7 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<MorphTypeKind>().UseString();
         builder.ExportAsEnum<SyncStatus>().UseString();
         builder.ExportAsEnum<LoginResult>().UseString();
+        builder.ExportAsEnum<LoginState>().UseString();
         builder.ExportAsEnum<DownloadProjectByCodeResult>().UseString();
         builder.ExportAsEnum<SyncJobStatusEnum>().UseString();
         builder.ExportAsEnum<FolderSyncStatus>().UseString();
@@ -191,6 +192,7 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(SyncResult),
             typeof(SyncResults),
             typeof(PendingCommits),
+            typeof(SyncHealth),
             typeof(LexboxServer),
             typeof(CrdtProject),
             typeof(IProjectIdentifier),

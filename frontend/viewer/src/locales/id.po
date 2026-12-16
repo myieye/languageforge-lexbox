@@ -186,6 +186,14 @@ msgstr "{0} Server"
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr ""
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "{num, plural, one {# change is only on this device.} other {# changes are only on this device.}}"
+msgstr ""
+
+#: src/project/ProjectSidebar.svelte
+msgid "{num, plural, one {# change waiting to sync} other {# changes waiting to sync}}"
+msgstr ""
+
 #. Number of changes in sync operation
 #: src/lib/plugins/PluginSandbox.svelte
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
@@ -1179,6 +1187,10 @@ msgstr ""
 msgid "Components"
 msgstr "Komponen"
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Connect to the internet to share them."
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Connected to {0} at {1}"
 msgstr ""
@@ -1878,7 +1890,6 @@ msgid "Error checking for updates: {0}"
 msgstr "Kesalahan memeriksa pembaruan: {0}"
 
 #. Error notification
-#: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Error getting sync status"
 msgstr "Kesalahan mendapatkan status sinkronisasi"
@@ -2558,6 +2569,12 @@ msgstr ""
 msgid "Last change: #"
 msgstr "Perubahan terakhir: #"
 
+#. Banner at the top of a project when changes have not been shared for a while
+#. {0} = how long ago, e.g. "10 days ago"
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Last shared {0}."
+msgstr ""
+
 #. Label showing the timestamp of the last local sync in the sync panel. # is replaced by a formatted relative date component (e.g., "5 minutes ago").
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Last sync: #"
@@ -2702,6 +2719,20 @@ msgstr "Lokal dan jarak jauh"
 #: src/lib/media-manager/media-file-utils.ts
 msgid "Local only"
 msgstr "Hanya lokal"
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Log in"
+msgstr ""
+
+#: src/project/ProjectSidebar.svelte
+msgid "Logged out"
+msgstr ""
+
+#. Status of the Sync Changes button, read by screen readers and shown as a tooltip
+#. {0} = e.g. "3 changes waiting to sync"
+#: src/project/ProjectSidebar.svelte
+msgid "Logged out, {0}"
+msgstr ""
 
 #. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3182,7 +3213,6 @@ msgid "No server"
 msgstr "Tidak ada server"
 
 #. Status text in the project sidebar when the project has no server/sync partner configured.
-#: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "No server configured"
 msgstr "Tidak ada server yang dikonfigurasi"
@@ -3243,7 +3273,6 @@ msgstr ""
 
 #. Status text in the project sidebar indicating the user is not authenticated with the sync server.
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
-#: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Not logged in"
 msgstr "Tidak masuk"
@@ -3256,10 +3285,19 @@ msgstr ""
 msgid "Not logged in, unable to open file"
 msgstr ""
 
+#. Button that hides the sync banner for a day
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Not now"
+msgstr ""
+
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
 msgstr "Tidak disinkronkan"
+
+#: src/project/ProjectSidebar.svelte
+msgid "Not synced recently"
+msgstr ""
 
 #. Field label
 #. General notes/remarks field in entry editor
@@ -3317,6 +3355,12 @@ msgstr ""
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Offline"
 msgstr "Offline"
+
+#. Status of the Sync Changes button, read by screen readers and shown as a tooltip
+#. {0} = e.g. "3 changes waiting to sync"
+#: src/project/ProjectSidebar.svelte
+msgid "Offline, {0}"
+msgstr ""
 
 #. Error when offline and trying to download audio
 #: src/lib/components/field-editors/audio-input.svelte
@@ -4584,6 +4628,8 @@ msgstr "Sinkronisasi"
 
 #. Dialog title
 #: src/project/ProjectSidebar.svelte
+#: src/project/ProjectSidebar.svelte
+#: src/project/ProjectSidebar.svelte
 #: src/project/SyncDialog.svelte
 msgid "Sync Changes"
 msgstr "Perubahan Sinkronisasi"
@@ -4592,6 +4638,10 @@ msgstr "Perubahan Sinkronisasi"
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "Sinkronisasi selesai. {0} diterapkan pada FieldWorks Classic. {1} diterapkan pada FieldWorks Lite."
+
+#: src/project/ProjectSidebar.svelte
+msgid "Sync failed"
+msgstr ""
 
 #. Section title
 #: src/project/sync/FwClassicSyncView.svelte
@@ -4603,6 +4653,7 @@ msgid "Sync FieldWorks Lite and FieldWorks Classic in Lexbox"
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
+#: src/project/sync/SyncHealthBanner.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Sync now"
 msgstr ""
@@ -4631,6 +4682,7 @@ msgstr "Sinkronkan perubahan Anda dengan pengguna FieldWorks Lite lainnya"
 
 #. Sync status label in the project sidebar indicating all changes are in sync with the server.
 #: src/project/ProjectSidebar.svelte
+#: src/project/sync/SyncHealthBanner.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Synced"
 msgstr "Disinkronkan"
@@ -4671,6 +4723,7 @@ msgstr ""
 #. Progress indicator
 #: src/project/sync/FolderSyncSection.svelte
 #: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncHealthBanner.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Syncing..."
 msgstr "Menyinkronkan..."
@@ -4956,6 +5009,12 @@ msgstr ""
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 msgstr "Proyek ini sekarang terbuka di FieldWorks. Untuk melanjutkan bekerja di FieldWorks Lite, tutup proyek di FieldWorks dan klik Buka Kembali."
 
+#. Banner at the top of a project that has not synced for over a month
+#. {0} = how long ago, e.g. "40 days ago"
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "This project last synced {0}. You may be missing your team's changes."
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."
 msgstr ""
@@ -5173,7 +5232,6 @@ msgstr "Tidak diketahui"
 
 #. Generic error notification
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/project/ProjectSidebar.svelte
 msgid "Unknown error"
 msgstr "Kesalahan yang tidak diketahui"
 
@@ -5637,6 +5695,10 @@ msgstr ""
 #. Step in the "How tasks work" help card.
 #: src/project/tasks/TaskList.svelte
 msgid "You'll see the words that need it, a few at a time. Fill them in or skip them."
+msgstr ""
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "You're logged out, so your changes aren't being shared with your team."
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte

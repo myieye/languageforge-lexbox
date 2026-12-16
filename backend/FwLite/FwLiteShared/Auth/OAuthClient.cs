@@ -243,6 +243,16 @@ public class OAuthClient
     }
 
     /// <summary>
+    /// Unlike <see cref="IsSignedIn"/>, tries a real silent token acquisition, so an expired or revoked
+    /// login shows as <see cref="LoginState.LoggedOut"/>. A transient failure (e.g. offline) is <see cref="LoginState.Unknown"/>.
+    /// </summary>
+    public async Task<LoginState> CheckLogin()
+    {
+        if (await GetAuth() is not null) return LoginState.LoggedIn;
+        return await IsSignedIn() ? LoginState.Unknown : LoginState.LoggedOut;
+    }
+
+    /// <summary>
     /// Gets a usable authentication result, silently refreshing when the cached token is missing or near
     /// expiry. Returns null when none can be produced — in one of two cases the caller may want to tell apart:
     /// - no usable login. A fresh interactive sign-in is required

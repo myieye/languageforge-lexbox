@@ -1,3 +1,4 @@
+using FwLiteShared.Analytics;
 using FwLiteShared.Auth;
 using FwLiteShared.KeepAwake;
 using System.Net;
@@ -23,6 +24,7 @@ public class SyncServiceJsInvokable(
     LocalSyncJoinSession joinSession,
     ILocalNetworkAccess localNetworkAccess,
     IPlatformFeaturesService platformFeatures,
+    IAnalyticsService analytics,
     ILogger<SyncServiceJsInvokable> logger)
 {
     [JSInvokable]
@@ -91,6 +93,26 @@ public class SyncServiceJsInvokable(
     public Task<DateTimeOffset?> GetLatestSyncedCommitDate()
     {
         return syncRepository.GetLatestSyncedCommitDate();
+    }
+
+    [JSInvokable]
+    public Task<SyncHealth?> GetSyncHealth()
+    {
+        return Task.Run(async () => await syncService.GetSyncHealth());
+    }
+
+    /// <summary>For tuning when the sync banner shows: <paramref name="action"/> is shown, dismissed or log-in-clicked.</summary>
+    /// <param name="daysSinceSync">-1 if the project has never synced.</param>
+    [JSInvokable]
+    public void TrackSyncBanner(string banner, string action, int daysSinceSync, int localChanges)
+    {
+        analytics.Track("sync_banner", new Dictionary<string, object?>
+        {
+            ["banner"] = banner,
+            ["action"] = action,
+            ["days_since_sync"] = daysSinceSync < 0 ? null : daysSinceSync,
+            ["local_changes"] = localChanges,
+        });
     }
 
     [JSInvokable]

@@ -10,6 +10,14 @@ namespace FwLiteShared.Auth;
 public record ServerStatus(string DisplayName, bool LoggedIn, string? LoggedInAs, LexboxServer Server);
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
+public enum LoginState
+{
+    LoggedIn,
+    LoggedOut,
+    //e.g. offline: there's a login, but we couldn't check that it still works
+    Unknown,
+}
+
 public enum LoginResult
 {
     Success,
