@@ -253,10 +253,13 @@ describe('SyncDialog', () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain(`Changes on this device haven't been uploaded to Lexbox yet`));
     const syncButton = getButton(/^\s*Sync\s*$/);
     await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
+    const notifications = await import('$lib/notifications/notifications');
+    const display = vi.spyOn(notifications.AppNotification, 'display');
     syncButton.click();
-    await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledTimes(2));
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await vi.waitFor(() => expect(display).toHaveBeenCalledWith(expect.stringContaining(`haven't been uploaded to Lexbox`), {type: 'warning'}));
+    expect(syncService.executeSync).toHaveBeenCalledTimes(2);
     expect(syncService.triggerFwHeadlessSync).not.toHaveBeenCalled();
+    display.mockRestore();
   }, 60_000);
 
   // Folder sync is a beta feature, and asks for a name before the first sync in a project without a Lexbox user
@@ -339,6 +342,25 @@ describe('SyncDialog', () => {
     // The method list shows the new folder too
     back();
     await vi.waitFor(() => expect(methodButtons()).toContainEqual(expect.stringContaining(String.raw`Sync with E:`)));
+  }, 60_000);
+
+  it('keeps the not-uploaded warning after a folder sync, which doesn\'t reach Lexbox', async () => {
+    await setFolderSyncSupport(() => Promise.resolve(String.raw`E:\test-project`));
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []}));
+    syncService.countPendingCrdtCommits.mockImplementation(() => Promise.resolve({local: 2, remote: 0}));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    back();
+    await chooseMethod('USB Drive / Folder');
+    await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
+    await vi.waitFor(() => expect(syncService.syncWithFolder).toHaveBeenCalled());
+    back();
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    flushSync();
+    expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`);
   }, 60_000);
 
   it('hides folder sync outside the beta channel', async () => {

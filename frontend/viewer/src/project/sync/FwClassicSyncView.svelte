@@ -16,7 +16,8 @@
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useSyncStatusService} from '$lib/services/sync-status-service';
-  import {resource, watch} from 'runed';
+  import {resource} from 'runed';
+  import {useProjectEventBus} from '$lib/services/event-bus';
   import {delay} from '$lib/utils/time';
   import type {SyncTarget} from './sync-target';
 
@@ -44,8 +45,10 @@
   // The status only counts commits that are already on Lexbox, so this device's go up first
   let uploading = $state(true);
   let unsentCount = $state(0);
-  // A successful sync from anywhere uploaded them
-  watch(() => syncCount, () => { unsentCount = 0; }, {lazy: true});
+  // Any successful Lexbox sync uploaded them. Not on syncCount: folder and Wi-Fi syncs bump it too.
+  useProjectEventBus().onSync(e => {
+    if (e.status === SyncStatus.Success) unsentCount = 0;
+  });
 
   async function uploadDeviceChanges(): Promise<boolean> {
     const result = await service.triggerCrdtSync(true);
