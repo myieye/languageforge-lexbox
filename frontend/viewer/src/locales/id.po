@@ -970,6 +970,10 @@ msgstr ""
 msgid "Changes can also be the result of fields being added to new versions of FieldWorks Lite."
 msgstr "Perubahan juga dapat terjadi karena adanya penambahan field pada versi baru FieldWorks Lite."
 
+#: src/project/sync/FwClassicSyncView.svelte
+msgid "Changes on this device haven't been uploaded to Lexbox yet, so they can't be synced with FieldWorks Classic."
+msgstr ""
+
 #: src/lib/author/NameDialog.svelte
 msgid "Changes you already made keep the old name."
 msgstr ""

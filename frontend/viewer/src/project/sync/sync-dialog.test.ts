@@ -209,6 +209,40 @@ describe('SyncDialog', () => {
     expect(syncService.getSyncStatus).toHaveBeenCalledOnce();
   }, 60_000);
 
+  it('uploads this device\'s changes before loading the FieldWorks Classic status', async () => {
+    const syncService = fakeSyncService();
+    let finishUpload!: () => void;
+    syncService.executeSync.mockImplementation(() => new Promise(resolve => {
+      finishUpload = () => resolve({isSynced: true, missingFromLocal: [], missingFromRemote: []});
+    }));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledOnce());
+    expect(syncService.getSyncStatus).not.toHaveBeenCalled();
+    finishUpload();
+    await vi.waitFor(() => expect(syncService.getSyncStatus).toHaveBeenCalledOnce());
+  }, 60_000);
+
+  it('won\'t sync with FieldWorks Classic while this device\'s changes aren\'t on Lexbox', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []}));
+    syncService.countPendingCrdtCommits.mockImplementation(() => Promise.resolve({local: 2, remote: 0}));
+    syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
+      status: ProjectSyncStatusEnum.ReadyToSync,
+      pendingCrdtChanges: 0,
+      pendingMercurialChanges: 0,
+    }));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`Changes on this device haven't been uploaded to Lexbox yet`));
+    const syncButton = getButton(/^\s*Sync\s*$/);
+    await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
+    syncButton.click();
+    await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledTimes(2));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(syncService.triggerFwHeadlessSync).not.toHaveBeenCalled();
+  }, 60_000);
+
   // Folder sync is a beta feature, and asks for a name before the first sync in a project without a Lexbox user
   async function enableFolderSync(authorName = 'Test User') {
     (await import('$lib/feature-flags/feature-flags.svelte')).featureFlags.channel = 'beta';

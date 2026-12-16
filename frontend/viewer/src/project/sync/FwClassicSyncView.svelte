@@ -16,7 +16,7 @@
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useSyncStatusService} from '$lib/services/sync-status-service';
-  import {resource} from 'runed';
+  import {resource, watch} from 'runed';
   import {delay} from '$lib/utils/time';
   import type {SyncTarget} from './sync-target';
 
@@ -41,9 +41,27 @@
   } = $props();
 
   const service = useSyncStatusService();
+  // The status only counts commits that are already on Lexbox, so this device's go up first
+  let uploading = $state(true);
+  let unsentCount = $state(0);
+  // A successful sync from anywhere uploaded them
+  watch(() => syncCount, () => { unsentCount = 0; }, {lazy: true});
+
+  async function uploadDeviceChanges(): Promise<boolean> {
+    const result = await service.triggerCrdtSync(true);
+    if (result.isSynced) {
+      unsentCount = 0;
+      return true;
+    }
+    unsentCount = (await service.getLocalStatus())?.local ?? 0;
+    return unsentCount === 0;
+  }
+  void uploadDeviceChanges().finally(() => uploading = false);
+
   // A Lexbox request that can take many seconds, so it only loads once this view is shown.
   // Errors (e.g. Lexbox unreachable) are expected, so they're shown inline instead of thrown.
-  const remote = resource(() => syncCount, async (_, _prev, {signal}) => {
+  const remote = resource(() => ({syncCount, uploading}), async ({uploading}, _prev, {signal}) => {
+    if (uploading) return undefined;
     const status = await service.getStatus();
     // Our calls can't be cancelled, so drop the result if a newer load has started
     signal.throwIfAborted();
@@ -66,8 +84,14 @@
   }
 
   let loading = $derived(remoteStatus === undefined && !remote.error);
+  const notUploadedMessage = $derived($t`Changes on this device haven't been uploaded to Lexbox yet, so they can't be synced with FieldWorks Classic.`);
 
   async function sync() {
+    // Otherwise the merge would run without this device's changes
+    if (!await uploadDeviceChanges()) {
+      AppNotification.display(notUploadedMessage, {type: 'warning'});
+      return;
+    }
     const syncPromise = service.triggerFwHeadlessSync();
     AppNotification.promise(syncPromise, {
       loading: $t`Synchronizing FieldWorks Lite and FieldWorks Classic...`,
@@ -125,6 +149,9 @@
 </p>
 {#if remote.error}
   <p class="mb-4 text-center text-sm text-destructive">{$t`Couldn't get the FieldWorks Classic status from Lexbox.`}</p>
+{/if}
+{#if unsentCount}
+  <p class="mb-4 text-center text-sm text-amber-700 dark:text-amber-300">{notUploadedMessage}</p>
 {/if}
 
 <div class="grid grid-cols-[1fr_auto_1fr] gap-4">
