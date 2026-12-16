@@ -344,6 +344,19 @@ describe('SyncDialog', () => {
     await vi.waitFor(() => expect(methodButtons()).toContainEqual(expect.stringContaining(String.raw`Sync with E:`)));
   }, 60_000);
 
+  it('uploads again after a folder sync, which can bring in commits that aren\'t on Lexbox', async () => {
+    await setFolderSyncSupport(() => Promise.resolve(String.raw`E:\test-project`));
+    const syncService = fakeSyncService();
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledOnce());
+    back();
+    await chooseMethod('USB Drive / Folder');
+    await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
+    await vi.waitFor(() => expect(syncService.syncWithFolder).toHaveBeenCalled());
+    await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledTimes(2));
+  }, 60_000);
+
   it('keeps the not-uploaded warning after a folder sync, which doesn\'t reach Lexbox', async () => {
     await setFolderSyncSupport(() => Promise.resolve(String.raw`E:\test-project`));
     const syncService = fakeSyncService();

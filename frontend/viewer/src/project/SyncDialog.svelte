@@ -54,6 +54,7 @@
   let syncing = $state<SyncTarget>();
   // Any sync (from this dialog or in the background) changes every view's status, so they reload when this changes
   let syncCount = $state(0);
+  let localSyncCount = $state(0);
   useProjectEventBus().onSync(e => {
     if (e.status === SyncStatus.Success) syncCount++;
   });
@@ -87,6 +88,11 @@
   async function onLoginStatusChange(status: 'logged-in' | 'logged-out') {
     if (status !== 'logged-in') return;
     await service.triggerCrdtSync();
+  }
+
+  function onLocalSync() {
+    syncCount++;
+    localSyncCount++;
   }
 
   async function onUploaded() {
@@ -129,6 +135,7 @@
           {server}
           bind:syncing
           {syncCount}
+          {localSyncCount}
           canSync={features?.write}
           {onLoginStatusChange}
           onSyncedAndUpToDate={close} />
@@ -136,12 +143,12 @@
     {/if}
     {#if showFolder}
       <IfOnce show={shown === 'folder'}>
-        <FolderSyncSection bind:syncing onSynced={() => syncCount++} />
+        <FolderSyncSection bind:syncing onSynced={onLocalSync} />
       </IfOnce>
     {/if}
     {#if showNearby}
       <IfOnce show={shown === 'nearby'}>
-        <WifiSyncSection bind:syncing onSynced={() => syncCount++} />
+        <WifiSyncSection bind:syncing onSynced={onLocalSync} />
       </IfOnce>
     {/if}
   </div>

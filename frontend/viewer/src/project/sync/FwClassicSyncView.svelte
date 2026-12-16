@@ -16,7 +16,7 @@
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useSyncStatusService} from '$lib/services/sync-status-service';
-  import {resource} from 'runed';
+  import {resource, watch} from 'runed';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {delay} from '$lib/utils/time';
   import type {SyncTarget} from './sync-target';
@@ -26,6 +26,7 @@
     server,
     syncing = $bindable(),
     syncCount = 0,
+    localSyncCount = 0,
     canSync,
     onLoginStatusChange = () => {},
     onSyncedAndUpToDate = () => {},
@@ -36,6 +37,8 @@
     syncing?: SyncTarget;
     /** Bumped by the dialog after each sync; the status reloads when it changes */
     syncCount?: number;
+    /** Bumped after each folder or Wi-Fi sync, which can bring in commits that aren't on Lexbox yet */
+    localSyncCount?: number;
     canSync?: boolean;
     onLoginStatusChange?: (status: 'logged-in' | 'logged-out') => void;
     onSyncedAndUpToDate?: () => void;
@@ -51,7 +54,7 @@
   });
 
   async function uploadDeviceChanges(): Promise<boolean> {
-    const result = await service.triggerCrdtSync(true);
+    const result = await service.triggerCrdtSync();
     if (result.isSynced) {
       unsentCount = 0;
       return true;
@@ -61,6 +64,7 @@
   }
   let upload = uploadDeviceChanges();
   void upload.finally(() => uploading = false);
+  watch(() => localSyncCount, () => { upload = uploadDeviceChanges(); }, {lazy: true});
 
   // A Lexbox request that can take many seconds, so it only loads once this view is shown.
   // Errors (e.g. Lexbox unreachable) are expected, so they're shown inline instead of thrown.
@@ -91,8 +95,8 @@
   const notUploadedMessage = $derived($t`Changes on this device haven't been uploaded to Lexbox yet, so they can't be synced with FieldWorks Classic.`);
 
   async function sync() {
-    // Otherwise the merge would run without this device's changes. The dialog blocks editing, so an upload that
-    // already succeeded still covers them; a failed one is retried in case the device is back online.
+    // Otherwise the merge would run without this device's changes. The dialog blocks editing and local syncs upload
+    // again, so a successful upload still covers them; a failed one is retried in case the device is back online.
     if (!await upload.catch(() => false)) upload = uploadDeviceChanges();
     if (!await upload) {
       AppNotification.display(notUploadedMessage, {type: 'warning'});
