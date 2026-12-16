@@ -11,7 +11,7 @@
 
   export function duplicateResultContainerClass(hasExactWordMatch: boolean): string {
     return hasExactWordMatch
-      ? 'border-amber-600/40 bg-amber-500/10 dark:border-amber-400/40'
+      ? 'border-warning/40 bg-warning/10'
       : 'border-border bg-muted/50';
   }
 </script>
@@ -235,7 +235,7 @@
           class="w-full flex items-center gap-2 px-3 py-2 text-sm cursor-pointer"
         >
           {#if hasExactWordMatch}
-            <Icon icon="i-mdi-alert-circle-outline" class="size-5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <Icon icon="i-mdi-alert-circle-outline" class="size-5 shrink-0 text-warning" />
           {:else}
             <Icon icon="i-mdi-information-outline" class="size-5 shrink-0 text-muted-foreground" />
           {/if}
@@ -273,7 +273,7 @@
                   <Badge
                     variant="outline"
                     class="shrink-0 self-start whitespace-nowrap {match.kind === 'same-word'
-                      ? 'border-amber-600/50 dark:border-amber-400/50'
+                      ? 'border-warning/50'
                       : ''}"
                   >
                     {badge}

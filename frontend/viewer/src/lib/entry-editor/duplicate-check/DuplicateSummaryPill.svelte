@@ -22,7 +22,7 @@
       onmousedown={e => e.preventDefault() /* focusing the pill can cancel the scroll it triggers */}
       onclick={onJump}>
       {#if summary.hasExactWordMatch}
-        <Icon icon="i-mdi-alert-circle-outline" class="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <Icon icon="i-mdi-alert-circle-outline" class="size-4 shrink-0 text-warning" />
       {:else}
         <Icon icon="i-mdi-information-outline" class="size-4 shrink-0 text-muted-foreground" />
       {/if}
