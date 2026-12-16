@@ -22,7 +22,7 @@ function syncButton(page: Page) {
 }
 
 function banner(page: Page) {
-  return page.getByRole('status').filter({hasText: /device|logged out|Synced/});
+  return page.getByRole('status').filter({hasText: /device|logged out|Synced|Syncing|server/});
 }
 
 test.describe('Sync health banner', () => {
@@ -41,6 +41,21 @@ test.describe('Sync health banner', () => {
     ]);
   });
 
+  test('logging in shows its progress until the sync is done', async ({page}) => {
+    await openWithHealth(page, {login: LoginState.LoggedOut, localChanges: 3, oldestLocalChange: daysAgo(20)});
+    await page.evaluate(() => {
+      window.__PLAYWRIGHT_UTILS__.holdDemoSync('signIn');
+      window.__PLAYWRIGHT_UTILS__.holdDemoSync('sync');
+    });
+    const logIn = page.getByRole('button', {name: 'Log in'});
+    await logIn.click();
+    await expect(logIn).toHaveClass(/\bloading\b/);
+    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.releaseDemoSync('signIn'));
+    await expect(banner(page)).toHaveText('Syncing...');
+    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.releaseDemoSync('sync'));
+    await expect(banner(page)).toHaveText('Synced');
+  });
+
   test('unshared changes: sync now shares them', async ({page}) => {
     await openWithHealth(page, {login: LoginState.LoggedIn, localChanges: 1, oldestLocalChange: daysAgo(10)});
     await expect(banner(page)).toContainText('1 change is only on this device. The oldest was made 10 days ago.');
@@ -49,12 +64,15 @@ test.describe('Sync health banner', () => {
     await expect(banner(page)).toBeHidden();
   });
 
-  test('unshared changes offline: asks for a connection', async ({page, context}) => {
+  test('unshared changes offline: sync now explains the connection is missing', async ({page, context}) => {
     await openWithHealth(page, {login: LoginState.Unknown, localChanges: 4, oldestLocalChange: daysAgo(9)});
     await context.setOffline(true);
-    await expect(banner(page)).toContainText('Connect to the internet to share them.');
-    await expect(page.getByRole('button', {name: 'Sync now'})).toBeDisabled();
+    await expect(banner(page)).toContainText(`They'll be shared automatically once you're connected.`);
     await expect(syncButton(page)).toHaveAccessibleName('Sync Changes: Offline, 4 changes waiting to sync');
+    await page.getByRole('button', {name: 'Sync now'}).click();
+    await expect(banner(page)).toContainText(`Couldn't reach the server. Check your internet connection.`);
+    await context.setOffline(false);
+    await expect(banner(page)).toContainText('4 changes are only on this device.');
   });
 
   test('not now hides it for a day', async ({page}) => {

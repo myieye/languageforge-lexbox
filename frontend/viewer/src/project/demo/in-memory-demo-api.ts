@@ -53,7 +53,7 @@ import {type IAvailableUpdate, UpdateResult} from '$lib/dotnet-types/generated-t
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
-import {DemoSyncService} from './demo-sync-service';
+import {DemoSyncService, type DemoSyncCall} from './demo-sync-service';
 import type {ISyncHealth} from '$lib/dotnet-types/generated-types/FwLiteShared/Sync/ISyncHealth';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
@@ -191,6 +191,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
         await projectContext.refetchFeatures();
       },
       trackedSyncBannerEvents: () => demoSync?.tracked ?? [],
+      holdDemoSync: (call: DemoSyncCall) => demoSync?.hold(call),
+      releaseDemoSync: (call: DemoSyncCall) => demoSync?.release(call),
     };
 
     window.lexbox.ServiceProvider.setService(DotnetService.CombinedProjectsService, {

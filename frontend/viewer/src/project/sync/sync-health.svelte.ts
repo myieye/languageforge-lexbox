@@ -47,6 +47,8 @@ export class SyncHealthState {
   justSynced = $state(false);
   /** Until it's done, the health from before the log in would show the wrong banner */
   syncingAfterLogin = $state(false);
+  /** Why the last Sync now didn't work, until the next attempt or the connection comes back */
+  syncFailure = $state<'offline' | 'error'>();
   #lastCheck = 0;
   #refreshId = 0;
   #syncedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -108,11 +110,18 @@ export class SyncHealthState {
   async syncNow(): Promise<void> {
     const service = this.#syncService();
     if (!service || this.syncing) return;
+    this.syncFailure = undefined;
+    if (!this.online) {
+      this.syncFailure = 'offline';
+      return;
+    }
     this.syncing = true;
     try {
       const result = await service.executeSync(false);
       await this.refresh();
       if (result.isSynced) this.#showSynced();
+      // Logged out shows its own banner
+      else if (!this.loggedOut) this.syncFailure = this.offline ? 'offline' : 'error';
     } finally {
       this.syncing = false;
     }
@@ -151,6 +160,7 @@ export class SyncHealthState {
     });
     const offOnline = on(window, 'online', () => {
       this.online = true;
+      this.syncFailure = undefined;
       if (this.lastStatus === SyncStatus.Offline) this.lastStatus = undefined;
       void this.refresh();
     });

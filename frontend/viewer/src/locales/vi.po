@@ -991,6 +991,10 @@ msgstr "Thay đổi cùng một trường hai lần, ví dụ, có thể dẫn �
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr ""
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Check your internet connection. Your changes will be shared automatically once you're connected."
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Checking for similar words…"
 #. Status line in the New Entry dialog while searching for possible duplicate entries
@@ -1187,10 +1191,6 @@ msgstr ""
 msgid "Components"
 msgstr "Các thành phần"
 
-#: src/project/sync/SyncHealthBanner.svelte
-msgid "Connect to the internet to share them."
-msgstr ""
-
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Connected to {0} at {1}"
 msgstr ""
@@ -1268,6 +1268,10 @@ msgstr ""
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Couldn't reach the other device. Check that you're on its Wi-Fi network, then try again."
+msgstr ""
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Couldn't reach the server."
 msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -4629,6 +4633,10 @@ msgstr "Đồng bộ các thay đổi"
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "Đồng bộ hoàn tất. {0} được áp dụng cho FieldWorks Classic. {1} được áp dụng cho FieldWorks Lite."
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Sync didn't work."
+msgstr ""
+
 #: src/project/ProjectSidebar.svelte
 msgid "Sync failed"
 msgstr ""
@@ -4895,6 +4903,10 @@ msgstr "Những thay đổi này chưa được tải lên. Hãy đảm bảo b�
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr ""
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "They'll be shared automatically once you're connected."
+msgstr ""
+
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
 #: src/project/browse/EntryView.svelte
 msgid "This {0} was deleted"
@@ -5121,6 +5133,10 @@ msgstr ""
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
 msgstr "Hãy thử lại"
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Try again later. Your changes are still safe on this device."
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Try it"

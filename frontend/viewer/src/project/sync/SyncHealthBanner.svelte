@@ -8,6 +8,7 @@
   import {useProjectStorage} from '$lib/storage';
   import {useSyncHealth, type SyncBannerKind} from './sync-health.svelte';
   import {watch} from 'runed';
+  import {cn} from '$lib/utils';
 
   const SNOOZE_MS = 24 * 60 * 60 * 1000;
 
@@ -37,6 +38,7 @@
 
   function snooze(kind: SyncBannerKind) {
     syncHealth.track(kind, 'dismissed');
+    syncHealth.syncFailure = undefined;
     void snoozeStorage.set(JSON.stringify({...snoozedUntil, [kind]: Date.now() + SNOOZE_MS}));
   }
 
@@ -51,9 +53,13 @@
         return [$t`You're logged out, so your changes aren't being shared with your team.`,
           syncHealth.localChanges > 0 ? changesOnDevice : ''];
       case 'unshared':
+        if (syncHealth.syncFailure === 'offline')
+          return [$t`Couldn't reach the server.`, $t`Check your internet connection. Your changes will be shared automatically once you're connected.`];
+        if (syncHealth.syncFailure === 'error')
+          return [$t`Sync didn't work.`, $t`Try again later. Your changes are still safe on this device.`];
         return [changesOnDevice, [
           $t`The oldest was made ${oldestChange}.`,
-          !syncHealth.online ? $t`Connect to the internet to share them.` : '',
+          !syncHealth.online ? $t`They'll be shared automatically once you're connected.` : '',
         ].filter(Boolean).join(' ')];
       default:
         return ['', ''];
@@ -73,13 +79,14 @@
       <span class="font-medium">{$t`Synced`}</span>
     </div>
   {:else if banner}
+    {@const failed = banner === 'unshared' && !!syncHealth.syncFailure}
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-600/30 bg-amber-500/10 px-4 py-2 text-sm dark:border-amber-400/30">
       <div class="flex min-w-[min(100%,18rem)] flex-1 items-start gap-2.5">
         <Icon
-          icon={banner === 'logged-out' ? 'i-mdi-account-alert-outline' : 'i-mdi-cloud-upload-outline'}
-          class="mt-px size-5 shrink-0 text-amber-700 dark:text-amber-400" />
+          icon={failed ? 'i-mdi-alert-circle-outline' : banner === 'logged-out' ? 'i-mdi-account-alert-outline' : 'i-mdi-cloud-upload-outline'}
+          class={cn('mt-px size-5 shrink-0', failed ? 'text-destructive' : 'text-amber-700 dark:text-amber-400')} />
         <p class="text-pretty">
-          <span class="font-medium">{message[0]}</span>
+          <span class={cn('font-medium', failed && 'text-destructive')}>{message[0]}</span>
           {message[1]}
         </p>
       </div>
@@ -97,7 +104,7 @@
             }}
             statusChange={status => { if (status === 'logged-in') void syncHealth.afterLogin(); }} />
         {:else if banner === 'unshared'}
-          <Button size="sm" icon="i-mdi-sync" loading={syncHealth.syncing} disabled={!syncHealth.online}
+          <Button size="sm" icon="i-mdi-sync" loading={syncHealth.syncing}
             onclick={() => syncHealth.syncNow()}>
             {$t`Sync now`}
           </Button>

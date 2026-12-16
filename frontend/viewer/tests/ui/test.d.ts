@@ -2,7 +2,7 @@ import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLite
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 import type {ISyncHealth} from '$lib/dotnet-types/generated-types/FwLiteShared/Sync/ISyncHealth';
-import type {TrackedSyncBannerEvent} from '$project/demo/demo-sync-service';
+import type {DemoSyncCall, TrackedSyncBannerEvent} from '$project/demo/demo-sync-service';
 
 export { }; // for some reason this is required in order to make global changes
 
@@ -23,6 +23,8 @@ declare global {
       /** Connects the demo project to a fake server whose sync health is this; syncing and logging in always work. */
       setSyncHealth: (health: ISyncHealth) => Promise<void>;
       trackedSyncBannerEvents: () => TrackedSyncBannerEvent[];
+      holdDemoSync: (call: DemoSyncCall) => void;
+      releaseDemoSync: (call: DemoSyncCall) => void;
     };
   }
 }
