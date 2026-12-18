@@ -108,6 +108,25 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CreateEntry_WithoutComponents_IgnoresComponentSenseFromAnotherEntry()
+    {
+        // sync's first pass: the sense may move to this entry later in the same sync
+        var other = await CreateOtherEntry();
+        var entryId = Guid.NewGuid();
+        var component = SenseLinkedToWrongEntry(other);
+        component.ComplexFormEntryId = entryId;
+
+        await Api.CreateEntry(new()
+        {
+            Id = entryId,
+            LexemeForm = { { "en", "new complex form" } },
+            Components = [component]
+        }, CreateEntryOptions.WithoutComplexFormsAndComponents);
+
+        (await Api.GetEntry(entryId))!.Components.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task SubmitCreateComplexFormComponent_SenseFromAnotherEntry_LinksTheSensesEntry()
     {
         var other = await CreateOtherEntry();

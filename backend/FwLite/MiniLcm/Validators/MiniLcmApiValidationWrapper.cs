@@ -242,7 +242,8 @@ public partial class MiniLcmApiValidationWrapper(
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         await validators.ValidateAndThrow(entry);
-        await ThrowIfComponentSenseNotInEntry(entry, [..entry.Components, ..entry.ComplexForms]);
+        if (options?.IncludeComplexFormsAndComponents ?? true)
+            await ThrowIfComponentSenseNotInEntry(entry, [..entry.Components, ..entry.ComplexForms]);
         return await _api.CreateEntry(entry, options);
     }
 
