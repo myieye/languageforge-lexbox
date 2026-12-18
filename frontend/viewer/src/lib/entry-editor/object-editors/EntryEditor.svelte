@@ -179,6 +179,15 @@
     onchange?.({entry, sense, example});
   }
 
+  // Bound by object, not index: a sense or example removed by a sync still commits its pending edit on teardown,
+  // when its index is empty or another object's.
+  function replaceSense(sense: ISense) {
+    entry.senses = entry.senses.map(s => s.id === sense.id ? sense : s);
+  }
+  function replaceExample(sense: ISense, example: IExampleSentence) {
+    sense.exampleSentences = sense.exampleSentences.map(e => e.id === example.id ? example : e);
+  }
+
   let editorElem: HTMLDivElement | null = $state(null);
   let highlighted = $state<{ entity: IExampleSentence | ISense }>();
   let highlightTimeout: ReturnType<typeof setTimeout>;
@@ -242,7 +251,7 @@
                 ondelete={() => deleteSense(sense)} id={sense.id} />
           </ObjectHeader>
 
-          <SenseEditorPrimitive bind:sense={entry.senses[i]} {readonly} onchange={() => onSenseChange(sense)}/>
+          <SenseEditorPrimitive bind:sense={() => sense, replaceSense} {readonly} onchange={() => onSenseChange(sense)}/>
 
           {#if showExamples && sense.exampleSentences.length}
             <Editor.SubGrid class="border-l border-dashed pl-4 mt-4 space-y-4 rounded-lg">
@@ -259,7 +268,7 @@
                   </ObjectHeader>
 
                   <ExampleEditorPrimitive
-                    bind:example={sense.exampleSentences[j]}
+                    bind:example={() => example, (updated) => replaceExample(sense, updated)}
                     {readonly}
                     onchange={() => onExampleChange(sense, example)}
                     />
