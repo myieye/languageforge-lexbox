@@ -4,13 +4,14 @@ import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt
 import {isObjectType} from '$lib/entry-editor/diff-view/diff-fields';
 
 /** How the activity preview names a change: each kind gets its own header. */
-export type ChangeKind = 'entry' | 'sense' | 'example' | 'complexFormComponent' | 'object' | 'unknown';
+export type ChangeKind = 'entry' | 'sense' | 'example' | 'picture' | 'complexFormComponent' | 'object' | 'unknown';
 
 export function changeKind(entityType: string): ChangeKind {
   switch (entityType) {
     case 'Entry': return 'entry';
     case 'Sense': return 'sense';
     case 'ExampleSentence': return 'example';
+    case 'Picture': return 'picture';
     case 'ComplexFormComponent': return 'complexFormComponent';
     default: return isObjectType(entityType) ? 'object' : 'unknown';
   }

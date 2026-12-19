@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
-  import {type IActivityChangeInfo, type IChangeContext, type IChangeEntity, type IComplexFormComponent, type IEntry, type IExampleSentence, type ISense} from '$lib/dotnet-types';
+  import {type IActivityChangeInfo, type IChangeContext, type IChangeEntity, type IComplexFormComponent, type IEntry, type IExampleSentence, type IPicture, type ISense} from '$lib/dotnet-types';
   import {T, t} from 'svelte-i18n-lingui';
   import {formatJsonForUi} from './utils';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -9,6 +9,7 @@
   import DiffSensePrimitive from '$lib/entry-editor/diff-view/DiffSensePrimitive.svelte';
   import DiffExamplePrimitive from '$lib/entry-editor/diff-view/DiffExamplePrimitive.svelte';
   import DiffFieldRows from '$lib/entry-editor/diff-view/DiffFieldRows.svelte';
+  import DiffPictures from '$lib/entry-editor/diff-view/DiffPictures.svelte';
   import {objectDiffRows, type ObjectType} from '$lib/entry-editor/diff-view/diff-fields';
   import DiffAnchor from '$lib/entry-editor/diff-view/DiffAnchor.svelte';
   import {entryAnchor, exampleAnchor, objectAnchor, senseAnchor, type AnchorText} from '$lib/entry-editor/diff-view/anchor-text';
@@ -180,6 +181,9 @@
     </div>
   {:else if kind === 'complexFormComponent'}
     <!-- The header says it all: which link, between which entries -->
+  {:else if kind === 'picture'}
+    {@render sinceNote()}
+    <DiffPictures before={diffBefore ? [diffBefore as IPicture] : []} after={diffAfter ? [diffAfter as IPicture] : []}/>
   {:else if kind === 'unknown'}
     <div class="whitespace-pre-wrap font-mono text-sm">
       {formatJsonForUi(anySnapshot)}

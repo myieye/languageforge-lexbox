@@ -1,4 +1,4 @@
-import type {IEntry, IObjectWithId} from '$lib/dotnet-types';
+import type {IEntry, IObjectWithId, IPicture} from '$lib/dotnet-types';
 import {changedFieldIds, valueChanged} from '$lib/entry-editor/diff-view/changed-fields';
 import {entryCompareAs, exampleCompareAs, senseCompareAs} from '$lib/entry-editor/diff-view/compare-as';
 import {isObjectType, objectDiffRows} from '$lib/entry-editor/diff-view/diff-fields';
@@ -61,6 +61,11 @@ function hasVisibleChange(
       return changedFieldIds(view.senseFields, before as never, after as never, senseCompareAs).size > 0;
     case 'ExampleSentence':
       return changedFieldIds(view.exampleFields, before as never, after as never, exampleCompareAs).size > 0;
+    case 'Picture': {
+      // what DiffPictures shows
+      const b = before as IPicture, a = after as IPicture;
+      return b.mediaUri !== a.mediaUri || valueChanged(b.caption, a.caption);
+    }
     default: {
       if (!isObjectType(entityType)) return false;
       const b = before as unknown as Record<string, unknown>, a = after as unknown as Record<string, unknown>;
