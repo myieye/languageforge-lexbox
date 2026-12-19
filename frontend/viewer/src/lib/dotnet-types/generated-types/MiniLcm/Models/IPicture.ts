@@ -3,12 +3,14 @@
 //     Changes to this file may cause incorrect behavior and will be lost if
 //     the code is regenerated.
 
+import type {IObjectWithId} from './IObjectWithId';
 import type {IRichMultiString} from '$lib/dotnet-types/i-multi-string';
 
-export interface IPicture
+export interface IPicture extends IObjectWithId
 {
 	id: string;
 	mediaUri: string;
 	caption: IRichMultiString;
+	deletedAt?: string;
 }
 /* eslint-enable */

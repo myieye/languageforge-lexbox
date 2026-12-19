@@ -286,10 +286,6 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
                         json => JsonSerializer.Deserialize<List<SemanticDomain>>(json, (JsonSerializerOptions?)null) ?? new());
-                builder.Property(s => s.Pictures)
-                    .HasColumnType("jsonb")
-                    .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
-                        json => string.IsNullOrEmpty(json) ? new() : JsonSerializer.Deserialize<List<Picture>>(json, (JsonSerializerOptions?)null) ?? new());
             })
             .Add<ExampleSentence>(builder =>
             {
@@ -300,6 +296,14 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
                         json => DeserializeTranslations(json));
+            })
+            .Add<Picture>(builder =>
+            {
+                builder.HasOne<Sense>()
+                    .WithMany(s => s.Pictures)
+                    .HasForeignKey(p => p.SenseId);
+                builder.Property(p => p.MediaUri)
+                    .HasConversion(uri => uri.ToString(), value => new MediaUri(value));
             })
             .Add<WritingSystem>(builder =>
             {
@@ -478,11 +482,24 @@ public static class LcmCrdtKernel
                 .Change<CreateSenseChange>(invalidateFrom: 0)
                 .Change<AddPublicationChange>(invalidateFrom: 0)
                 .Change<ReplacePublicationChange>(invalidateFrom: 0)
-                .Change<AddComplexFormTypeChange>(invalidateFrom: 0));
+                .Change<AddComplexFormTypeChange>(invalidateFrom: 0))
+            // Pictures move out of the sense row into their own entity. The legacy sense picture changes in history
+            // emit the matching picture change, so every existing project replays into picture entities.
+            .AddMajor(4, "Pictures are their own entity", v => v
+                .Change<CreatePictureChange>()
+                .Change<MovePictureToSenseChange>()
+                .Change<JsonPatchChange<Picture>>()
+                .Change<Changes.SetOrderChange<Picture>>()
+                .Change<DeleteChange<Picture>>()
+                .Change<CreateSenseChange>(invalidateFrom: 0)
+                .Change<CreateSensePictureChange>(invalidateFrom: 0)
+                .Change<UpdateSensePictureChange>(invalidateFrom: 0)
+                .Change<ReorderSensePictureChange>(invalidateFrom: 0)
+                .Change<RemoveSensePictureChange>(invalidateFrom: 0));
 
-        // Dynamic changes create entities when history replays (a link that follows a moved sense), and a commit that
-        // arrives late can stop a replay from creating one. A user's later edit of that entity must then be skipped,
-        // not fail the sync.
+        // Dynamic changes create entities when history replays (a link that follows a moved sense, a picture), and a
+        // commit that arrives late can stop a replay from creating one. A user's later edit of that entity must then be
+        // skipped, not fail the sync.
         config.MissingEntityHandling = MissingEntityHandling.Skip;
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.

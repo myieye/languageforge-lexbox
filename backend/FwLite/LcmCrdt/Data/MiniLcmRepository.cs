@@ -83,6 +83,7 @@ public class MiniLcmRepository(
     public IQueryable<MorphType> MorphTypes => dbContext.MorphTypes;
     public IQueryable<Sense> Senses => dbContext.Senses;
     public IQueryable<ExampleSentence> ExampleSentences => dbContext.ExampleSentences;
+    public IQueryable<Picture> Pictures => dbContext.Pictures;
     public IQueryable<WritingSystem> WritingSystems => dbContext.WritingSystems;
     public IQueryable<WritingSystem> WritingSystemsOrdered => dbContext.WritingSystemsOrdered;
     public IQueryable<SemanticDomain> SemanticDomains => dbContext.SemanticDomains;
@@ -308,6 +309,7 @@ public class MiniLcmRepository(
         var ids = entries.Select(e => e.Id).ToArray();
         var senses = (await AsyncExtensions.ToListAsync(dbContext.Senses.ToLinqToDB()
             .LoadWith(s => s.ExampleSentences)
+            .LoadWith(s => s.Pictures)
             .LoadWith(s => s.PartOfSpeech)
             .Where(s => ids.Contains(s.EntryId)))).ToLookup(s => s.EntryId);
         var components = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
@@ -326,6 +328,7 @@ public class MiniLcmRepository(
     {
         var sense = await AsyncExtensions.SingleOrDefaultAsync(Senses.LoadWith(s => s.PartOfSpeech)
                 .LoadWith(s => s.ExampleSentences)
+                .LoadWith(s => s.Pictures)
                 .AsQueryable(), e => e.Id == senseId);
         sense?.Finalize();
         return sense;
@@ -337,14 +340,9 @@ public class MiniLcmRepository(
         return await EntityFrameworkQueryableExtensions.AnyAsync(dbContext.Set<ObjectSnapshot>(), s => s.EntityId == entityId);
     }
 
-    // pictures live in the sense's jsonb column, so finding the owner means searching every sense's pictures
-    public async Task<Sense?> GetPictureOwner(Guid pictureId)
+    public async Task<Picture?> GetPicture(Guid id)
     {
-        var id = pictureId.ToString();
-        var sense = await AsyncExtensions.FirstOrDefaultAsync(dbContext.Senses.ToLinqToDB()
-            .Where(s => Json.Query(s.Pictures).Any(p => Json.Value(p, p => p.Id.ToString()) == id)));
-        sense?.Finalize();
-        return sense;
+        return await AsyncExtensions.SingleOrDefaultAsync(Pictures.AsQueryable(), p => p.Id == id);
     }
 
     public async Task<ExampleSentence?> GetExampleSentence(Guid id)

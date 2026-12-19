@@ -89,7 +89,7 @@ public class PictureTests : PictureTestsBase
         await Api.SubmitMovePicture(_entryId, targetSenseId, _pictureId, new BetweenPosition(null, null), MoveKind.Reparent);
 
         (await GetPictureIds()).Should().BeEmpty();
-        (await DeletedSensePictureIds(targetSenseId)).Should().Equal(_pictureId);
+        await AssertDeletedUnderSense(_pictureId, targetSenseId);
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class PictureTests : PictureTestsBase
 
         await Api.SubmitCreatePicture(_entryId, targetSenseId, picture);
 
-        (await DeletedSensePictureIds(targetSenseId)).Should().Equal(picture.Id);
+        await AssertDeletedUnderSense(picture.Id, targetSenseId);
     }
 
     [Fact]
@@ -150,11 +150,12 @@ public class PictureTests : PictureTestsBase
         (await Api.GetPicture(_entryId, _senseId, picture.Id)).Should().BeNull();
     }
 
-    private async Task<IEnumerable<Guid>> DeletedSensePictureIds(Guid senseId)
+    // the picture is kept, deleted, under the deleted sense, so history still shows it
+    private async Task AssertDeletedUnderSense(Guid pictureId, Guid senseId)
     {
-        var sense = await _fixture.DataModel.GetLatest<Sense>(senseId);
-        sense.Should().NotBeNull();
-        sense.DeletedAt.Should().NotBeNull();
-        return sense.Pictures.Select(p => p.Id);
+        var picture = await _fixture.DataModel.GetLatest<Picture>(pictureId);
+        picture.Should().NotBeNull();
+        picture.SenseId.Should().Be(senseId);
+        picture.DeletedAt.Should().NotBeNull();
     }
 }

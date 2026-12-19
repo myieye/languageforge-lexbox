@@ -37,6 +37,7 @@ internal static class ActivityChangeInfoResolver
         var entryIds = new HashSet<Guid>();
         var senseIds = new HashSet<Guid>();
         var exampleIds = new HashSet<Guid>();
+        var pictureIds = new HashSet<Guid>();
         var componentIds = new HashSet<Guid>();
         var partOfSpeechIds = new HashSet<Guid>();
         var semanticDomainIds = new HashSet<Guid>();
@@ -56,6 +57,7 @@ internal static class ActivityChangeInfoResolver
                 case nameof(Entry): entryIds.Add(change.EntityId); break;
                 case nameof(Sense): senseIds.Add(change.EntityId); break;
                 case nameof(ExampleSentence): exampleIds.Add(change.EntityId); break;
+                case nameof(Picture): pictureIds.Add(change.EntityId); break;
                 case nameof(ComplexFormComponent): componentIds.Add(change.EntityId); break;
                 case nameof(PartOfSpeech): partOfSpeechIds.Add(change.EntityId); break;
                 case nameof(SemanticDomain): semanticDomainIds.Add(change.EntityId); break;
@@ -112,6 +114,8 @@ internal static class ActivityChangeInfoResolver
 
         var examples = await LoadWithRecovery(db, exampleIds, LoadExamples);
         foreach (var example in examples.Values) senseIds.Add(example.SenseId);
+        var pictures = await LoadWithRecovery(db, pictureIds, LoadPictures);
+        foreach (var picture in pictures.Values) senseIds.Add(picture.SenseId);
         var senses = await LoadWithRecovery(db, senseIds, LoadSenses);
         foreach (var sense in senses.Values) entryIds.Add(sense.EntryId);
 
@@ -157,6 +161,8 @@ internal static class ActivityChangeInfoResolver
                 new ActivityChangeInfo(EntryName(sense.EntryId), Target: TextTarget(SenseLabel(sense))),
             Changes.SetOrderChange<ExampleSentence> when examples.TryGetValue(change.EntityId, out var ex) && senses.TryGetValue(ex.SenseId, out var exSense) =>
                 new ActivityChangeInfo(EntryName(exSense.EntryId), SenseName(exSense), Target: TextTarget(ExampleSnippet(ex.Sentence, writingSystemOrder))),
+            Changes.SetOrderChange<Picture> when pictures.TryGetValue(change.EntityId, out var pic) && senses.TryGetValue(pic.SenseId, out var picSense) =>
+                new ActivityChangeInfo(EntryName(picSense.EntryId), SenseName(picSense)),
             Changes.SetOrderChange<ComplexFormComponent> when components.TryGetValue(change.EntityId, out var comp) =>
                 new ActivityChangeInfo(EntryName(comp.ComplexFormEntryId), Target: ComponentTarget(comp.ComponentEntryId)),
             _ => null
@@ -183,6 +189,9 @@ internal static class ActivityChangeInfoResolver
                     // Unlike senses they don't have a "name" and a 3-level subject would be quite verbose.
                     // Consumers can treat the target as part of the subject if they want
                     return new ActivityChangeInfo(EntryName(exSense.EntryId), SenseName(exSense));
+                case nameof(Picture) when pictures.TryGetValue(id, out var picture) && senses.TryGetValue(picture.SenseId, out var pictureSense):
+                    // a picture is part of its sense, like the legacy sense picture changes it replaces
+                    return new ActivityChangeInfo(EntryName(pictureSense.EntryId), SenseName(pictureSense));
                 case nameof(ComplexFormComponent) when components.TryGetValue(id, out var component):
                     return new ActivityChangeInfo(EntryName(component.ComplexFormEntryId));
                 case nameof(PartOfSpeech) when partsOfSpeech.TryGetValue(id, out var pos):
@@ -405,6 +414,15 @@ internal static class ActivityChangeInfoResolver
             .Select(e => new ExampleSentence { Id = e.Id, SenseId = e.SenseId, Sentence = e.Sentence })
             .ToListAsyncLinqToDB();
         return loaded.ToDictionary(e => e.Id);
+    }
+
+    private static async Task<Dictionary<Guid, Picture>> LoadPictures(ICrdtDbContext db, HashSet<Guid> ids)
+    {
+        if (ids.Count == 0) return [];
+        var loaded = await db.Set<Picture>().Where(p => ids.Contains(p.Id))
+            .Select(p => new Picture { Id = p.Id, SenseId = p.SenseId })
+            .ToListAsyncLinqToDB();
+        return loaded.ToDictionary(p => p.Id);
     }
 
     private static async Task<Dictionary<Guid, ComplexFormComponent>> LoadComponents(ICrdtDbContext db, HashSet<Guid> ids)

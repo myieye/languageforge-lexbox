@@ -11,6 +11,7 @@ describe('changeKind', () => {
     expect(changeKind('Entry')).toBe('entry');
     expect(changeKind('Sense')).toBe('sense');
     expect(changeKind('ExampleSentence')).toBe('example');
+    expect(changeKind('Picture')).toBe('picture');
     expect(changeKind('ComplexFormComponent')).toBe('complexFormComponent');
     expect(changeKind('PartOfSpeech')).toBe('object');
     expect(changeKind('WritingSystem')).toBe('object');

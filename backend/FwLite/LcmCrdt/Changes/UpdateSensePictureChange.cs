@@ -1,3 +1,4 @@
+using LcmCrdt.Utils;
 using System.Text.Json.Serialization;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -6,6 +7,11 @@ using SystemTextJsonPatch;
 
 namespace LcmCrdt.Changes;
 
+/// <summary>
+/// Legacy: from when pictures lived inside their sense. Only replayed from history, new code authors
+/// <see cref="JsonPatchChange{T}"/> of <see cref="Picture"/>, which this emits. The edit follows the picture wherever
+/// it is now: inside a sense, an edit made under the sense a picture had just left was lost.
+/// </summary>
 public class UpdateSensePictureChange : EditChange<Sense>, ISelfNamedType<UpdateSensePictureChange>
 {
     public UpdateSensePictureChange(Guid pictureId, Guid entityId, JsonPatchDocument<Picture> patch) : base(entityId)
@@ -23,16 +29,21 @@ public class UpdateSensePictureChange : EditChange<Sense>, ISelfNamedType<Update
     public Guid PictureId { get; init; }
     public JsonPatchDocument<Picture> Patch { get; init; } = new();
 
-    public override ValueTask ApplyChange(Sense entity, IChangeContext context)
+    public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
-        var picture = entity.Pictures.FirstOrDefault(p => p.Id == PictureId);
-        if (picture is null) return ValueTask.CompletedTask;
-        var orderChanges = Patch.Operations.Any(op => op.Path == $"/{nameof(Picture.Order)}");
-        Patch.ApplyTo(picture);
-        if (orderChanges)
+        var pictureId = (await context.ResolveLegacyPictureIds(entity.Id, PictureId)).FirstOrDefault();
+        if (pictureId == Guid.Empty || await context.IsObjectDeleted(pictureId)) return;
+        JsonPatchChange<Picture> edit;
+        try
         {
-            entity.Pictures.Sort(Picture.ComparePictures);
+            edit = new JsonPatchChange<Picture>(pictureId, Patch);
         }
-        return ValueTask.CompletedTask;
+        catch (NotSupportedException)
+        {
+            // the same validation ran when this change was authored, so this shouldn't happen;
+            // a throw here would stop the whole history from replaying, so drop the edit instead
+            return;
+        }
+        context.Emit(edit);
     }
 }

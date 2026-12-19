@@ -135,6 +135,10 @@ public class SyncResultsProcessor(
                     var example = await dataModel.GetBeforeCommit<ExampleSentence>(commit.Id, move.EntityId);
                     if (example is not null) yield return (await dataModel.GetLatest<Sense>(example.SenseId))?.EntryId;
                     break;
+                case MovePictureToSenseChange move:
+                    var picture = await dataModel.GetBeforeCommit<Picture>(commit.Id, move.EntityId);
+                    if (picture is not null) yield return (await dataModel.GetLatest<Sense>(picture.SenseId))?.EntryId;
+                    break;
             }
         }
     }
@@ -151,6 +155,9 @@ public class SyncResultsProcessor(
                 break;
             case ExampleSentence exampleSentence:
                 yield return (await dataModel.GetLatest<Sense>(exampleSentence.SenseId))?.EntryId;
+                break;
+            case Picture picture:
+                yield return (await dataModel.GetLatest<Sense>(picture.SenseId))?.EntryId;
                 break;
             case ComplexFormComponent complexFormComponent:
                 yield return complexFormComponent.ComplexFormEntryId;

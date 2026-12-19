@@ -7,7 +7,7 @@ import {objectDiffRows} from './diff-fields';
 const generatedModels = join(dirname(fileURLToPath(import.meta.url)), '../../dotnet-types/generated-types/MiniLcm/Models');
 
 // Diffed by their own components rather than objectDiffRows
-const OWN_DIFF = ['Entry', 'Sense', 'ExampleSentence', 'ComplexFormComponent'];
+const OWN_DIFF = ['Entry', 'Sense', 'ExampleSentence', 'Picture', 'ComplexFormComponent'];
 // Comments have their own UI
 const NOT_DIFFED = ['CommentThread', 'UserComment'];
 

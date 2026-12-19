@@ -122,7 +122,7 @@ public abstract class PictureTestsBase : MiniLcmTestBase
         };
 
         var created = await Api.CreatePicture(_entryId, _senseId, expected.Copy());
-        created.Should().BeEquivalentTo(expected, options => options.Excluding(p => p.Order));
+        created.Should().BeEquivalentTo(expected, options => options.Excluding(p => p.Order).Excluding(p => p.SenseId));
 
         var fetched = await Api.GetPicture(_entryId, _senseId, expected.Id);
         fetched.Should().BeEquivalentTo(created);
@@ -396,7 +396,7 @@ public abstract class PictureTestsBase : MiniLcmTestBase
         var targetSense = await Api.GetSense(_entryId, targetSenseId);
         targetSense.Should().NotBeNull();
         targetSense.Pictures.Select(p => p.Id).Should().Equal(_pictureId, existing.Id);
-        targetSense.Pictures[0].Should().BeEquivalentTo(before, options => options.Excluding(p => p!.Order));
+        targetSense.Pictures[0].Should().BeEquivalentTo(before, options => options.Excluding(p => p!.Order).Excluding(p => p!.SenseId));
         (await GetPictureIds()).Should().BeEmpty();
     }
 

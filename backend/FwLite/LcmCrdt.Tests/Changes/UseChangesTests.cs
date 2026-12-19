@@ -280,6 +280,16 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         var removePictureChange = new RemoveSensePictureChange(picture.Id, sense.Id);
         yield return new ChangeWithDependencies(removePictureChange, [createSenseChange, createSensePictureChange, setPictureOrderChange, updatePictureChange]);
 
+        var picture2 = new Picture { Id = Guid.NewGuid(), Caption = { { "en", new RichString("test pic 2") } } };
+        var createPictureChange = new CreatePictureChange(picture2, sense.Id);
+        yield return new ChangeWithDependencies(createPictureChange, [createSenseChange]);
+
+        var setPicture2OrderChange = new LcmCrdt.Changes.SetOrderChange<Picture>(picture2.Id, 10);
+        yield return new ChangeWithDependencies(setPicture2OrderChange, [createPictureChange]);
+
+        var movePictureToSenseChange = new MovePictureToSenseChange(picture2.Id, exampleMoveTargetSense.Id, 1);
+        yield return new ChangeWithDependencies(movePictureToSenseChange, [createPictureChange, createExampleMoveTargetSenseChange, setPicture2OrderChange]);
+
         var setComplexFormComponentOrderChange = new LcmCrdt.Changes.SetOrderChange<ComplexFormComponent>(complexFormComponent.Id, 10);
         yield return new ChangeWithDependencies(setComplexFormComponentOrderChange, [createComplexFormComponentChange]);
 

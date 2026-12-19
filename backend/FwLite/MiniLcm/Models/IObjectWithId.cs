@@ -6,6 +6,7 @@ namespace MiniLcm.Models;
 [JsonDerivedType(typeof(Entry), nameof(Entry))]
 [JsonDerivedType(typeof(Sense), nameof(Sense))]
 [JsonDerivedType(typeof(ExampleSentence), nameof(ExampleSentence))]
+[JsonDerivedType(typeof(Picture), nameof(Picture))]
 [JsonDerivedType(typeof(WritingSystem), nameof(WritingSystem))]
 [JsonDerivedType(typeof(PartOfSpeech), nameof(PartOfSpeech))]
 [JsonDerivedType(typeof(Publication), nameof(Publication))]

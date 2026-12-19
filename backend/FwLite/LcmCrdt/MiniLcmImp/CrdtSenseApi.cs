@@ -70,17 +70,18 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
     internal static IEnumerable<IChange> NewSenseChanges(Guid entryId, Sense sense)
     {
-        var pictureOrder = 1;
-        foreach (var picture in sense.Pictures)
-        {
-            picture.Order = pictureOrder++;
-        }
         yield return new CreateSenseChange(sense, entryId);
         var exampleOrder = 1;
         foreach (var exampleSentence in sense.ExampleSentences)
         {
             exampleSentence.Order = exampleOrder++;
             yield return new CreateExampleSentenceChange(exampleSentence, sense.Id);
+        }
+        var pictureOrder = 1;
+        foreach (var picture in sense.Pictures)
+        {
+            picture.Order = pictureOrder++;
+            yield return new CreatePictureChange(picture, sense.Id);
         }
     }
 

@@ -32,6 +32,10 @@
     TypeDiscriminator: PartOfSpeech
   },
   {
+    DerivedType: Picture,
+    TypeDiscriminator: Picture
+  },
+  {
     DerivedType: Plugin,
     TypeDiscriminator: Plugin
   },

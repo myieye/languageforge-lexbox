@@ -19,6 +19,7 @@ public static class QueryHelpers
     public static void Finalize(this Sense sense)
     {
         sense.ExampleSentences.ApplySortOrder();
+        sense.Pictures.ApplySortOrder();
         foreach (var exampleSentence in sense.ExampleSentences)
         {
             exampleSentence.Finalize();
