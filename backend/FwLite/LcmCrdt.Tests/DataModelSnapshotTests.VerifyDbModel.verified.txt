@@ -303,6 +303,32 @@
       Relational:TableName: PartOfSpeech
       Relational:ViewName: 
       Relational:ViewSchema: 
+  EntityType: Picture
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      Caption (RichMultiString) Required
+        Annotations: 
+          Relational:ColumnType: jsonb
+      DeletedAt (DateTimeOffset?)
+      MediaUri (MediaUri) Required
+      Order (double) Required
+      SenseId (Guid) Required FK Index
+      SnapshotId (no field, Guid?) Shadow FK Index
+    Keys: 
+      Id PK
+    Foreign keys: 
+      Picture {'SenseId'} -> Sense {'Id'} Required Cascade ToDependent: Pictures
+      Picture {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+    Indexes: 
+      SenseId
+      SnapshotId Unique
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: Picture
+      Relational:ViewName: 
+      Relational:ViewSchema: 
   EntityType: Plugin
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
@@ -400,10 +426,6 @@
           Relational:ColumnType: jsonb
       Order (double) Required
       PartOfSpeechId (Guid?) FK Index
-      Pictures (List<Picture>) Required ValueGenerated.OnAdd
-        Annotations: 
-          Relational:ColumnType: jsonb
-          Relational:DefaultValueSql: '[]'
       SemanticDomains (IList<SemanticDomain>) Required
         Annotations: 
           Relational:ColumnType: jsonb
@@ -411,6 +433,7 @@
     Navigations: 
       ExampleSentences (List<ExampleSentence>) Collection ToDependent ExampleSentence
       PartOfSpeech (PartOfSpeech) Optional ToPrincipal PartOfSpeech
+      Pictures (List<Picture>) Collection ToDependent Picture
     Keys: 
       Id PK
     Foreign keys: 

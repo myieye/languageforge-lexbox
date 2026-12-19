@@ -44,6 +44,10 @@
     TypeDiscriminator: CreatePartOfSpeechChange
   },
   {
+    DerivedType: CreatePictureChange,
+    TypeDiscriminator: CreatePictureChange
+  },
+  {
     DerivedType: CreatePluginChange,
     TypeDiscriminator: CreatePluginChange
   },
@@ -136,6 +140,10 @@
     TypeDiscriminator: jsonPatch:PartOfSpeech
   },
   {
+    DerivedType: JsonPatchChange<Picture>,
+    TypeDiscriminator: jsonPatch:Picture
+  },
+  {
     DerivedType: JsonPatchChange<Publication>,
     TypeDiscriminator: jsonPatch:Publication
   },
@@ -154,6 +162,10 @@
   {
     DerivedType: MoveExampleSentenceToSenseChange,
     TypeDiscriminator: MoveExampleSentenceToSenseChange
+  },
+  {
+    DerivedType: MovePictureToSenseChange,
+    TypeDiscriminator: MovePictureToSenseChange
   },
   {
     DerivedType: MoveSenseToEntryChange,
@@ -186,6 +198,10 @@
   {
     DerivedType: SetOrderChange<ExampleSentence>,
     TypeDiscriminator: SetOrderChange:ExampleSentence
+  },
+  {
+    DerivedType: SetOrderChange<Picture>,
+    TypeDiscriminator: SetOrderChange:Picture
   },
   {
     DerivedType: SetOrderChange<Sense>,
@@ -230,6 +246,10 @@
   {
     DerivedType: DeleteChange<PartOfSpeech>,
     TypeDiscriminator: delete:PartOfSpeech
+  },
+  {
+    DerivedType: DeleteChange<Picture>,
+    TypeDiscriminator: delete:Picture
   },
   {
     DerivedType: DeleteChange<Plugin>,
