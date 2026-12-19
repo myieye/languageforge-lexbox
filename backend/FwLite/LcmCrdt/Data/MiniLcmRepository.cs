@@ -287,6 +287,19 @@ public class MiniLcmRepository(
         return entry;
     }
 
+    public async Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)
+    {
+        var entries = await dbContext.Database.InReadTransaction(async () =>
+        {
+            var loaded = await AsyncExtensions.ToListAsync(Entries.Where(e => ids.Contains(e.Id)));
+            await LoadEntryChildren(loaded);
+            return loaded;
+        });
+        var complexFormComparer = ComplexFormComparer(await GetWritingSystem(WritingSystemId.Default, WritingSystemType.Vernacular));
+        foreach (var entry in entries) entry.Finalize(complexFormComparer);
+        return [..entries];
+    }
+
     // Not LoadWith on the entry query: linq2db copies the whole filtered and sorted entry query into each LoadWith
     // child query, so every new filter/sort/search shape took 1-2 s to build. These queries have one shape each.
     private async Task LoadEntryChildren(IReadOnlyCollection<Entry> entries)
@@ -359,8 +372,12 @@ public class MiniLcmRepository(
         // Register writing-system collations on this connection before the sorted query runs; the
         // connection may have been opened before the writing systems existed (see EnsureConnectionOpen).
         await EnsureConnectionOpen();
-        // SQLite's ROW_NUMBER() cannot easily inherit the existing ORDER BY from the query. (AI tried a billion things)
-        // This is pretty efficient since we only select IDs, not full entities.
+        // The list asks for the selected entry's index after every search, and it's often filtered out.
+        // Checking that first is far cheaper than listing every sorted id.
+        var matches = await queryable.Where(e => e.Id == entryId).Select(e => e.Id).ToListAsyncEF();
+        if (matches.Count == 0) return -1;
+        // ROW_NUMBER() is no faster (the sort is the cost) and SQLite numbers rows before sorting.
+        // Counting rows that sort before the entry would skip the sort for headword order: #3140.
         var sortedIds = await queryable.Select(e => e.Id).ToListAsyncEF();
         return sortedIds.IndexOf(entryId);
     }
