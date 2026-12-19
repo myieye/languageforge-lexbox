@@ -1,3 +1,4 @@
+using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -14,7 +15,7 @@ public class ReplaceSemanticDomainChange(Guid oldSemanticDomainId, SemanticDomai
     {
         entity.SemanticDomains = [..entity.SemanticDomains.Where(s => s.Id != OldSemanticDomainId)];
         if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id)) return;
-        if (await context.IsObjectDeleted(SemanticDomain.Id)) return;
-        entity.SemanticDomains.Add(SemanticDomain);
+        if (await context.GetLiveCopy<SemanticDomain>(SemanticDomain.Id) is not { } semanticDomain) return;
+        entity.SemanticDomains.Add(semanticDomain);
     }
 }
