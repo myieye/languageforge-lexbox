@@ -1,3 +1,4 @@
+using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -16,9 +17,10 @@ public class ReorderSensePictureChange(Guid pictureId, Guid entityId, double ord
 
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
-        var picture = await context.GetCurrent<Picture>(PictureId);
+        var pictureId = (await context.ResolveLegacyPictureIds(entity.Id, PictureId)).FirstOrDefault();
+        var picture = await context.GetCurrent<Picture>(pictureId);
         // Not in this sense? The picture was deleted or moved by another change, and the order is relative to this sense
         if (picture is not { DeletedAt: null } || picture.SenseId != entity.Id) return;
-        context.Emit(new SetOrderChange<Picture>(PictureId, Order));
+        context.Emit(new SetOrderChange<Picture>(pictureId, Order));
     }
 }

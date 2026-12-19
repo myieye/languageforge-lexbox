@@ -57,6 +57,28 @@ public class PictureEntityTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
     }
 
     [Fact]
+    public async Task LegacyChangesToAPictureWithoutAnIdStillApply()
+    {
+        var entry = await fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "entry" } } });
+        var sense = new Sense { Id = Guid.NewGuid() };
+        var idless = NewPicture("no id");
+        idless.Id = Guid.Empty;
+        var other = NewPicture("has an id");
+        // a picture stored without an id was named by the empty id
+        await fixture.DataModel.AddChange(Guid.NewGuid(), new CreateSenseChange(sense, entry.Id) { Pictures = [idless, other] });
+        await fixture.DataModel.AddChange(Guid.NewGuid(), new UpdateSensePictureChange(Guid.Empty, sense.Id,
+            new JsonPatchDocument<Picture>().Replace(p => p.Caption, new() { { "en", new RichString("edited") } })));
+        var legacyId = Picture.LegacyId(sense.Id, 0);
+        (await fixture.DataModel.GetLatest<Picture>(legacyId))!.Caption["en"].GetPlainText().Should().Be("edited");
+
+        await fixture.DataModel.AddChange(Guid.NewGuid(), new RemoveSensePictureChange(Guid.Empty, sense.Id));
+
+        (await fixture.DataModel.GetLatest<Picture>(legacyId))!.DeletedAt.Should().NotBeNull();
+        (await fixture.Api.GetSense(entry.Id, sense.Id))!.Pictures.Should().ContainSingle().Which.Id.Should().Be(other.Id);
+        await AssertSameAfterRegeneration(legacyId);
+    }
+
+    [Fact]
     public async Task ALegacyMoveKeepsThePictureAndAnEditUnderTheOldSenseFollowsIt()
     {
         var (entry, first, second) = await CreateEntryWithTwoSenses();

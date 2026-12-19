@@ -1,3 +1,4 @@
+using LcmCrdt.Utils;
 using System.Text.Json.Serialization;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -30,11 +31,12 @@ public class UpdateSensePictureChange : EditChange<Sense>, ISelfNamedType<Update
 
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
-        if (await context.IsObjectDeleted(PictureId)) return;
+        var pictureId = (await context.ResolveLegacyPictureIds(entity.Id, PictureId)).FirstOrDefault();
+        if (pictureId == Guid.Empty || await context.IsObjectDeleted(pictureId)) return;
         JsonPatchChange<Picture> edit;
         try
         {
-            edit = new JsonPatchChange<Picture>(PictureId, Patch);
+            edit = new JsonPatchChange<Picture>(pictureId, Patch);
         }
         catch (NotSupportedException)
         {

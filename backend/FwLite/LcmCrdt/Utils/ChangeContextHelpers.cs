@@ -62,6 +62,27 @@ public static class ChangeContextHelpers
         return pictures;
     }
 
+    /// <summary>more pictures than one sense ever held, which bounds the search for a <see cref="Picture.LegacyId"/></summary>
+    private const int MaxLegacyPictureIndex = 1000;
+
+    /// <summary>
+    /// The pictures a legacy sense picture change means by <paramref name="pictureId"/>, ordered as the sense listed them.
+    /// A <see cref="Changes.CreateSenseChange"/> could store a picture without an id, and changes then named it by the
+    /// empty id: a remove hit every such picture, an update or reorder the first. Replay gives those pictures a
+    /// <see cref="Picture.LegacyId"/>, so the empty id resolves to the ones this sense still has.
+    /// </summary>
+    public static async ValueTask<List<Guid>> ResolveLegacyPictureIds(this IChangeContext context, Guid senseId, Guid pictureId)
+    {
+        if (pictureId != Guid.Empty) return [pictureId];
+        var pictures = await context.GetPicturesOfSense(senseId);
+        if (pictures.Count == 0) return [];
+        var legacyIds = Enumerable.Range(0, MaxLegacyPictureIndex).Select(i => Picture.LegacyId(senseId, i)).ToHashSet();
+        return pictures.Where(p => legacyIds.Contains(p.Id))
+            .Order(Comparer<Picture>.Create(Picture.ComparePictures))
+            .Select(p => p.Id)
+            .ToList();
+    }
+
     public static IAsyncEnumerable<T> GetObjectsOfType<T>(this IChangeContext context)
         where T : class, IObjectWithId
     {

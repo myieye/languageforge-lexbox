@@ -1,3 +1,4 @@
+using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -20,9 +21,12 @@ public class RemoveSensePictureChange: EditChange<Sense>, ISelfNamedType<RemoveS
 
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
-        var picture = await context.GetCurrent<Picture>(PictureId);
-        // a picture another change moved away isn't this sense's to remove
-        if (picture is not { DeletedAt: null } || picture.SenseId != entity.Id) return;
-        context.Emit(new DeleteChange<Picture>(PictureId));
+        foreach (var pictureId in await context.ResolveLegacyPictureIds(entity.Id, PictureId))
+        {
+            var picture = await context.GetCurrent<Picture>(pictureId);
+            // a picture another change moved away isn't this sense's to remove
+            if (picture is not { DeletedAt: null } || picture.SenseId != entity.Id) continue;
+            context.Emit(new DeleteChange<Picture>(pictureId));
+        }
     }
 }
