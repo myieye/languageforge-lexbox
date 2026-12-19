@@ -88,6 +88,16 @@ public class DataModelSnapshotTests : IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Verified")]
+    public async Task VerifyReactions()
+    {
+        // a change here changes how history replays, so it needs a new model version too
+        var config = new HarmonyConfig();
+        LcmCrdtKernel.ConfigureCrdt(config);
+        await Verify(config.DescribeReactions());
+    }
+
+    [Fact]
+    [Trait("Category", "Verified")]
     public async Task VerifyIObjectBaseModels()
     {
         await Verify(GetPolymorphicTypesFor(typeof(IObjectBase)));

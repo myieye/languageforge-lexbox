@@ -1,0 +1,6 @@
+﻿ComplexFormType 10 entry-complex-form-type-copies
+Entry 10 component-headwords
+PartOfSpeech 10 sense-part-of-speech-copy
+Publication 10 entry-publication-copies
+SemanticDomain 10 sense-semantic-domain-copies
+Sense 10 component-entry-of-moved-sense
