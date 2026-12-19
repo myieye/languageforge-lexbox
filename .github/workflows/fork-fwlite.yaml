@@ -15,6 +15,7 @@ on:
     branches:
       - develop
       - main
+      - dynamic-changes-copied-data # base of the stacked dynamic-changes staging PR
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
