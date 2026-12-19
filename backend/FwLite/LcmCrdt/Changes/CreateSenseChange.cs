@@ -18,7 +18,7 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
         SemanticDomains = sense.SemanticDomains;
         Gloss = sense.Gloss;
         PartOfSpeechId = sense.PartOfSpeech?.Id ?? sense.PartOfSpeechId;
-        Pictures = sense.Pictures;
+        // pictures are created by their own changes now, see CrdtSenseApi.NewSenseChanges
     }
 
     [JsonConstructor]
@@ -33,11 +33,16 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
     public MultiString? Gloss { get; set; }
     public Guid? PartOfSpeechId { get; set; }
     public IList<SemanticDomain>? SemanticDomains { get; set; }
+    /// <summary>
+    /// Legacy: from when pictures lived inside their sense. Only set in changes from history, which emit a
+    /// <see cref="CreatePictureChange"/> for each.
+    /// </summary>
     public List<Picture>? Pictures { get; set; }
 
     public override async ValueTask<Sense> NewEntity(Commit commit, IChangeContext context)
     {
         var partOfSpeech = PartOfSpeechId is null ? null : await context.GetLiveCopy<PartOfSpeech>(PartOfSpeechId.Value);
+        EmitLegacyPictures(context);
         return new Sense
         {
             Id = EntityId,
@@ -47,10 +52,20 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
             Gloss = Gloss ?? new MultiString(),
             PartOfSpeech = partOfSpeech,
             PartOfSpeechId = partOfSpeech?.Id,
-            Pictures = Pictures ?? [],
             // the domains as they are now, not the author's copies
             SemanticDomains = await context.GetLiveCopies(SemanticDomains ?? []),
             DeletedAt = await context.IsObjectDeleted(EntryId) ? commit.DateTime : (DateTime?)null
         };
+    }
+
+    private void EmitLegacyPictures(IChangeContext context)
+    {
+        if (Pictures is null) return;
+        for (var i = 0; i < Pictures.Count; i++)
+        {
+            var picture = Pictures[i].Copy();
+            if (picture.Id == Guid.Empty) picture.Id = Picture.LegacyId(EntityId, i);
+            context.Emit(new CreatePictureChange(picture, EntityId));
+        }
     }
 }

@@ -51,6 +51,17 @@ public static class ChangeContextHelpers
         return copies;
     }
 
+    /// <summary>the pictures a sense owns now, in no particular order</summary>
+    public static async ValueTask<List<Picture>> GetPicturesOfSense(this IChangeContext context, Guid senseId)
+    {
+        List<Picture> pictures = [];
+        await foreach (var referrer in context.GetObjectsReferencing(senseId))
+        {
+            if (referrer is Picture { DeletedAt: null } picture && picture.SenseId == senseId) pictures.Add(picture);
+        }
+        return pictures;
+    }
+
     public static IAsyncEnumerable<T> GetObjectsOfType<T>(this IChangeContext context)
         where T : class, IObjectWithId
     {

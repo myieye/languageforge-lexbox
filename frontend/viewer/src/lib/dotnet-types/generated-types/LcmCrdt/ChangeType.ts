@@ -16,6 +16,7 @@ export type ChangeType =
   | 'CreateExampleSentenceChange'
   | 'CreateMorphTypeChange'
   | 'CreatePartOfSpeechChange'
+  | 'CreatePictureChange'
   | 'CreatePluginChange'
   | 'CreatePublicationChange'
   | 'CreateSemanticDomainChange'
@@ -27,6 +28,7 @@ export type ChangeType =
   | 'EditPluginChange'
   | 'EditUserCommentChange'
   | 'MoveExampleSentenceToSenseChange'
+  | 'MovePictureToSenseChange'
   | 'MoveSenseToEntryChange'
   | 'RemoveComplexFormTypeChange'
   | 'RemovePublicationChange'
@@ -41,6 +43,7 @@ export type ChangeType =
   | 'SetMainPublicationChange'
   | 'SetOrderChange:ComplexFormComponent'
   | 'SetOrderChange:ExampleSentence'
+  | 'SetOrderChange:Picture'
   | 'SetOrderChange:Sense'
   | 'SetOrderChange:WritingSystem'
   | 'SetPartOfSpeechChange'
@@ -55,6 +58,7 @@ export type ChangeType =
   | 'delete:Entry'
   | 'delete:ExampleSentence'
   | 'delete:PartOfSpeech'
+  | 'delete:Picture'
   | 'delete:Plugin'
   | 'delete:Publication'
   | 'delete:RemoteResource'
@@ -67,6 +71,7 @@ export type ChangeType =
   | 'jsonPatch:ExampleSentence'
   | 'jsonPatch:MorphType'
   | 'jsonPatch:PartOfSpeech'
+  | 'jsonPatch:Picture'
   | 'jsonPatch:Publication'
   | 'jsonPatch:SemanticDomain'
   | 'jsonPatch:Sense'
@@ -87,6 +92,7 @@ export const knownChangeTypes = [
   'CreateExampleSentenceChange',
   'CreateMorphTypeChange',
   'CreatePartOfSpeechChange',
+  'CreatePictureChange',
   'CreatePluginChange',
   'CreatePublicationChange',
   'CreateSemanticDomainChange',
@@ -98,6 +104,7 @@ export const knownChangeTypes = [
   'EditPluginChange',
   'EditUserCommentChange',
   'MoveExampleSentenceToSenseChange',
+  'MovePictureToSenseChange',
   'MoveSenseToEntryChange',
   'RemoveComplexFormTypeChange',
   'RemovePublicationChange',
@@ -112,6 +119,7 @@ export const knownChangeTypes = [
   'SetMainPublicationChange',
   'SetOrderChange:ComplexFormComponent',
   'SetOrderChange:ExampleSentence',
+  'SetOrderChange:Picture',
   'SetOrderChange:Sense',
   'SetOrderChange:WritingSystem',
   'SetPartOfSpeechChange',
@@ -126,6 +134,7 @@ export const knownChangeTypes = [
   'delete:Entry',
   'delete:ExampleSentence',
   'delete:PartOfSpeech',
+  'delete:Picture',
   'delete:Plugin',
   'delete:Publication',
   'delete:RemoteResource',
@@ -138,6 +147,7 @@ export const knownChangeTypes = [
   'jsonPatch:ExampleSentence',
   'jsonPatch:MorphType',
   'jsonPatch:PartOfSpeech',
+  'jsonPatch:Picture',
   'jsonPatch:Publication',
   'jsonPatch:SemanticDomain',
   'jsonPatch:Sense',

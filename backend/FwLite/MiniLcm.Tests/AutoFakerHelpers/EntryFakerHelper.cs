@@ -64,6 +64,7 @@ public static class EntryFakerHelper
             foreach (var picture in sense.Pictures)
             {
                 picture.Order = ++order;
+                picture.SenseId = sense.Id;
             }
         }
     }

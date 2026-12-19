@@ -16,7 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216124754_NativeCommitIndexes";
+    public override string LastMigrationId => "20261219100000_PicturesAsEntities";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -444,6 +444,42 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PartOfSpeech");
             });
 
+        modelBuilder.Entity("MiniLcm.Models.Picture", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Caption")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("MediaUri")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<double>("Order")
+                    .HasColumnType("REAL");
+
+                b.Property<Guid>("SenseId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SenseId");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("Picture");
+            });
+
         modelBuilder.Entity("MiniLcm.Models.Plugin", b =>
             {
                 b.Property<Guid>("Id")
@@ -587,12 +623,6 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid?>("PartOfSpeechId")
                     .HasColumnType("TEXT");
-
-                b.Property<string>("Pictures")
-                    .IsRequired()
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("jsonb")
-                    .HasDefaultValueSql("'[]'");
 
                 b.Property<string>("SemanticDomains")
                     .IsRequired()
@@ -959,6 +989,20 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.SetNull);
             });
 
+        modelBuilder.Entity("MiniLcm.Models.Picture", b =>
+            {
+                b.HasOne("MiniLcm.Models.Sense", null)
+                    .WithMany("Pictures")
+                    .HasForeignKey("SenseId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.Picture", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
         modelBuilder.Entity("MiniLcm.Models.Plugin", b =>
             {
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
@@ -1071,6 +1115,8 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("MiniLcm.Models.Sense", b =>
             {
                 b.Navigation("ExampleSentences");
+
+                b.Navigation("Pictures");
             });
 
         modelBuilder.Entity("SIL.Harmony.Commit", b =>

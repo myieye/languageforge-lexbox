@@ -878,7 +878,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         otherApiSense.Pictures[0].Caption["en"].Should().BeEquivalentTo(picture.Caption["en"]);
     }
 
-    [Fact(Skip = "Two concurrent picture moves leave the picture in both CRDT senses, and FwData then flips between them every sync. Needs harmony#48; FW Lite can't reparent a picture yet.")]
+    [Fact]
     [Trait("Category", "Integration")]
     public async Task PictureMovedConcurrentlyToTwoSenses_SyncSettles()
     {
@@ -892,14 +892,12 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         await _syncService.Import(crdtApi, fwdataApi);
         var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
 
-        // two clients moved the picture out of sense A, neither having seen the other's move
+        // two clients moved the picture out of sense A, neither having seen the other's move: the picture is one
+        // entity, so the later move wins
         var changeWriter = _fixture.Services.GetRequiredService<HarmonyChangeWriter>();
         foreach (var target in new[] { senseB.Id, senseC.Id })
         {
-            await changeWriter.AddChanges([
-                new RemoveSensePictureChange(picture.Id, senseA.Id),
-                new CreateSensePictureChange(picture, target),
-            ]);
+            await changeWriter.AddChanges([new MovePictureToSenseChange(picture.Id, target, 1)]);
         }
 
         await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);

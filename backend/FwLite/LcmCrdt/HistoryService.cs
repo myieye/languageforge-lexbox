@@ -414,6 +414,11 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             var example = await dataModel.GetLatest<ExampleSentence>(entityId) ?? throw NotFoundException.ForType<ExampleSentence>(entityId);
             return await OwningEntryId(typeof(Sense), example.SenseId);
         }
+        if (entityType == typeof(Picture))
+        {
+            var picture = await dataModel.GetLatest<Picture>(entityId) ?? throw NotFoundException.ForType<Picture>(entityId);
+            return await OwningEntryId(typeof(Sense), picture.SenseId);
+        }
         if (entityType == typeof(CommentThread))
         {
             var thread = await dataModel.GetLatest<CommentThread>(entityId) ?? throw NotFoundException.ForType<CommentThread>(entityId);

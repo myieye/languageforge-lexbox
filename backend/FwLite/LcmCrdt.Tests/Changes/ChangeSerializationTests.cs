@@ -75,7 +75,8 @@ public class ChangeSerializationTests : BaseSerializationTest
                 new Picture { Id = Guid.NewGuid(), Order = 2, MediaUri = MediaUri.NotFound },
             ]
         };
-        var change = new CreateSenseChange(sense, Guid.NewGuid());
+        // only legacy changes carry pictures, new code authors a CreatePictureChange for each
+        var change = new CreateSenseChange(sense, Guid.NewGuid()) { Pictures = sense.Pictures };
         var options = TestJsonOptions.Sync();
         var json = JsonSerializer.Serialize<IChange>(change, options);
         var newChange = JsonSerializer.Deserialize<IChange>(json, options);

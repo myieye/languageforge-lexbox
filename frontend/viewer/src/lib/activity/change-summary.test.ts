@@ -184,6 +184,11 @@ describe('describeChange', () => {
     expect(describeChange(changeEntity({'$type': 'RemoveSensePictureChange', EntityId: 'e'}))).toEqual([{kind: 'sensePicture', action: 'remove'}]);
     expect(describeChange(changeEntity({'$type': 'UpdateSensePictureChange', EntityId: 'e'}))).toEqual([{kind: 'sensePicture', action: 'update'}]);
     expect(describeChange(changeEntity({'$type': 'ReorderSensePictureChange', EntityId: 'e'}))).toEqual([{kind: 'sensePicture', action: 'reorder'}]);
+    expect(describeChange(changeEntity({'$type': 'CreatePictureChange', EntityId: 'e'}))).toEqual([{kind: 'sensePicture', action: 'add'}]);
+    expect(describeChange(changeEntity({'$type': 'MovePictureToSenseChange', EntityId: 'e'}))).toEqual([{kind: 'sensePicture', action: 'add'}]);
+    expect(describeChange(changeEntity({'$type': 'jsonPatch:Picture', EntityId: 'e', PatchDocument: []}))).toEqual([{kind: 'sensePicture', action: 'update'}]);
+    expect(describeChange(changeEntity({'$type': 'SetOrderChange:Picture', EntityId: 'e'}))).toEqual([{kind: 'sensePicture', action: 'reorder'}]);
+    expect(describeChange(changeEntity({'$type': 'delete:Picture', EntityId: 'e'}))).toEqual([{kind: 'sensePicture', action: 'remove'}]);
     expect(describeChange(changeEntity({'$type': 'SetMainPublicationChange', EntityId: 'e'}))).toEqual([{kind: 'setMainPublication'}]);
   });
 

@@ -252,7 +252,7 @@ public static class Json
     /// Harmony's <see cref="HarmonyConfig.ConfigureExternalJsonOptions"/> adds its <see cref="SIL.Harmony.Changes.IChange"/>/<c>IObject</c>
     /// polymorphism (type-info modifier plus the change converter) so that <c>ChangeEntity&lt;IChange&gt;</c> fields in sync payloads round-trip.
     /// No MiniLcm modifiers: the server stores these changes as-is and other clients replay them, so a hidden
-    /// [MiniLcmInternal] member embedded in a change (e.g. <see cref="Picture.Order"/> in <see cref="Changes.CreateSenseChange"/>) would be lost.
+    /// [MiniLcmInternal] member embedded in a change (e.g. <see cref="Picture.Order"/> in a legacy <see cref="Changes.CreateSenseChange"/>) would be lost.
     /// </summary>
     public static JsonSerializerOptions MakeLcmCrdtSyncJsonOptions(this HarmonyConfig config)
     {

@@ -4,19 +4,21 @@ using SIL.Harmony.Entities;
 
 namespace LcmCrdt.Changes;
 
+/// <summary>
+/// Legacy: from when pictures lived inside their sense. Only replayed from history, new code authors
+/// <see cref="SetOrderChange{T}"/> of <see cref="Picture"/>, which this emits.
+/// </summary>
 public class ReorderSensePictureChange(Guid pictureId, Guid entityId, double order) : EditChange<Sense>(entityId), ISelfNamedType<ReorderSensePictureChange>
 {
 
     public Guid PictureId { get; } = pictureId;
     public double Order { get; } = order;
 
-    public override ValueTask ApplyChange(Sense entity, IChangeContext context)
+    public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
-        var picture = entity.Pictures.FirstOrDefault(pic => pic.Id == PictureId);
-        // Not found? Picture may have been deleted by another change, in which case the reodering has become a no-op
-        if (picture is null) return ValueTask.CompletedTask;
-        picture.Order = Order;
-        entity.Pictures.Sort(Picture.ComparePictures);
-        return ValueTask.CompletedTask;
+        var picture = await context.GetCurrent<Picture>(PictureId);
+        // Not in this sense? The picture was deleted or moved by another change, and the order is relative to this sense
+        if (picture is not { DeletedAt: null } || picture.SenseId != entity.Id) return;
+        context.Emit(new SetOrderChange<Picture>(PictureId, Order));
     }
 }

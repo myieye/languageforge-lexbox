@@ -279,6 +279,10 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   RemoveSensePictureChange: () => [{kind: 'sensePicture', action: 'remove'}],
   UpdateSensePictureChange: () => [{kind: 'sensePicture', action: 'update'}],
   ReorderSensePictureChange: () => [{kind: 'sensePicture', action: 'reorder'}],
+  // Pictures are their own entity now; the legacy sense-picture changes above emit these.
+  CreatePictureChange: () => [{kind: 'sensePicture', action: 'add'}],
+  // The subject is the sense the picture moved to, so from its side the picture was added.
+  MovePictureToSenseChange: () => [{kind: 'sensePicture', action: 'add'}],
   SetMainPublicationChange: () => [{kind: 'setMainPublication'}],
 
   CreateCommentThreadChange: () => [],
@@ -308,6 +312,7 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
 export const explicitlyHandledChangeTypes: readonly string[] = Object.keys(TYPED_HANDLERS);
 
 function jsonPatchFacts(suffix: string, change: unknown): ChangeFact[] {
+  if (suffix === 'Picture') return [{kind: 'sensePicture', action: 'update'}];
   const entity = mainEntity(suffix);
   if (entity) {
     const operations = prop(change, 'patchDocument');
@@ -331,6 +336,7 @@ function deleteFacts(suffix: string): ChangeFact[] {
   const entity = mainEntity(suffix);
   if (entity) return [{kind: 'delete', entity}];
   if (suffix === 'ComplexFormComponent') return [{kind: 'componentLink', action: 'remove'}];
+  if (suffix === 'Picture') return [{kind: 'sensePicture', action: 'remove'}];
   if (suffix === 'UserComment') return [{kind: 'comment', action: 'delete'}];
   if (suffix === 'CommentThread') return [{kind: 'commentThread', action: 'delete'}];
   const object = objectKind(suffix);
@@ -351,6 +357,7 @@ export function describeChange(changeEntity: IChangeEntity): ChangeFact[] {
   if (type === 'delete:RemoteResource') return [{kind: 'mediaResource', action: 'delete', resourceId: resourceIdOf(change), audio: true}];
   if (type.startsWith('jsonPatch:')) return jsonPatchFacts(type.slice('jsonPatch:'.length), change);
   if (type.startsWith('delete:')) return deleteFacts(type.slice('delete:'.length));
+  if (type === 'SetOrderChange:Picture') return [{kind: 'sensePicture', action: 'reorder'}];
   if (type.startsWith('SetOrderChange:')) {
     const collection = ORDER_COLLECTION[type.slice('SetOrderChange:'.length)];
     return collection ? [{kind: 'reorder', collection}] : [{kind: 'generic', text: humanizeType(type)}];
