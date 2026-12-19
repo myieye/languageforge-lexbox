@@ -76,9 +76,10 @@ public static class ChangeContextHelpers
         if (pictureId != Guid.Empty) return [pictureId];
         var pictures = await context.GetPicturesOfSense(senseId);
         if (pictures.Count == 0) return [];
-        var legacyIds = Enumerable.Range(0, MaxLegacyPictureIndex).Select(i => Picture.LegacyId(senseId, i)).ToHashSet();
-        return pictures.Where(p => legacyIds.Contains(p.Id))
-            .Order(Comparer<Picture>.Create(Picture.ComparePictures))
+        var legacyIndex = Enumerable.Range(0, MaxLegacyPictureIndex).ToDictionary(i => Picture.LegacyId(senseId, i));
+        //ties go by legacy index, i.e. the order the sense stored them in, not by the hashed ids
+        return pictures.Where(p => legacyIndex.ContainsKey(p.Id))
+            .OrderBy(p => p.Order).ThenBy(p => legacyIndex[p.Id])
             .Select(p => p.Id)
             .ToList();
     }

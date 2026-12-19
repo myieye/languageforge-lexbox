@@ -417,7 +417,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         if (entityType == typeof(Picture))
         {
             var picture = await dataModel.GetLatest<Picture>(entityId) ?? throw NotFoundException.ForType<Picture>(entityId);
-            return await OwningEntryId(typeof(Sense), picture.SenseId);
+            //like the activity list, show no entry for a picture whose sense is gone
+            return (await dataModel.GetLatest<Sense>(picture.SenseId))?.EntryId;
         }
         if (entityType == typeof(CommentThread))
         {
