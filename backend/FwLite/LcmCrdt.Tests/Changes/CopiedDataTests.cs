@@ -88,4 +88,16 @@ public class CopiedDataTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         var actual = await fixture.Api.GetEntry(entry.Id);
         actual!.ComplexFormTypes.Should().ContainSingle().Which.Name["en"].Should().Be("new");
     }
+
+    [Fact]
+    public async Task DeletingAComplexFormTypeRemovesItFromEntries()
+    {
+        var complexFormType = await fixture.Api.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "type" } } });
+        var entry = await fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "entry" } }, ComplexFormTypes = [complexFormType] });
+
+        await fixture.Api.DeleteComplexFormType(complexFormType.Id);
+
+        var actual = await fixture.Api.GetEntry(entry.Id);
+        actual!.ComplexFormTypes.Should().BeEmpty();
+    }
 }
