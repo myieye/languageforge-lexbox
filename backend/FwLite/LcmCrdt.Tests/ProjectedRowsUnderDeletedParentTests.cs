@@ -119,10 +119,9 @@ public class ProjectedRowsUnderDeletedParentTests : IAsyncLifetime
     private class SyncedCommit : Commit
     {
         [SetsRequiredMembers]
-        public SyncedCommit(Guid id, HybridDateTime hybridDateTime) : base(id, "", NullParentHash, hybridDateTime)
+        public SyncedCommit(Guid id, HybridDateTime hybridDateTime) : base(id, hybridDateTime)
         {
             HybridDateTime = hybridDateTime;
-            SetParentHash(NullParentHash);
         }
     }
 }

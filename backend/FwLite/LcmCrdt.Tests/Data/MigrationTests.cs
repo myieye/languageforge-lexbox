@@ -61,6 +61,26 @@ public partial class MigrationTests : IAsyncLifetime
     [Theory]
     [InlineData(RegressionTestHelper.RegressionVersion.v1)]
     [InlineData(RegressionTestHelper.RegressionVersion.v2)]
+    public async Task ProjectedForeignKeysDontCascadeAfterMigrationFromScriptedDb(RegressionTestHelper.RegressionVersion regressionVersion)
+    {
+        await _helper.InitializeAsync(regressionVersion);
+        await using var dbContext = await _helper.Services.GetRequiredService<ICrdtDbContextFactory>().CreateDbContextAsync();
+
+        var cascades = await dbContext.Database.SqlQueryRaw<string>("""
+            SELECT m.name || '.' || p."from" AS "Value"
+            FROM sqlite_schema m JOIN pragma_foreign_key_list(m.name) p
+            WHERE m.type = 'table' AND p.on_delete = 'CASCADE'
+              AND m.name IN ('ComplexFormComponents', 'ExampleSentence', 'Sense', 'UserComment')
+            """).ToListAsync();
+        var integrity = await dbContext.Database.SqlQueryRaw<string>("""SELECT integrity_check AS "Value" FROM pragma_integrity_check""").ToListAsync();
+
+        cascades.Should().BeEmpty();
+        integrity.Should().Equal("ok");
+    }
+
+    [Theory]
+    [InlineData(RegressionTestHelper.RegressionVersion.v1)]
+    [InlineData(RegressionTestHelper.RegressionVersion.v2)]
     [Trait("Category", "Verified")]
     public async Task VerifyAfterMigrationFromScriptedDb(RegressionTestHelper.RegressionVersion regressionVersion)
     {
