@@ -99,9 +99,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public async ValueTask<MorphType[]> GetMorphTypes()
+    public async ValueTask<MorphTypeWithEntryCount[]> GetMorphTypes()
     {
-        return ApplyEmptyMorphTypeFallback(await _wrappedApi.GetMorphTypes().ToArrayAsync());
+        var morphTypes = ApplyEmptyMorphTypeFallback(await _wrappedApi.GetMorphTypes().ToArrayAsync());
+        //FwData counts synchronously over every entry, so keep it off the UI thread like CountEntries
+        var entryCounts = await Task.Run(() => _wrappedApi.CountEntriesByMorphType());
+        return [.. morphTypes.Select(mt => new MorphTypeWithEntryCount(mt, entryCounts.GetValueOrDefault(mt.Kind)))];
     }
 
     /// <summary>
@@ -141,6 +144,12 @@ public class MiniLcmJsInvokable(
     public Task<Entry?> GetEntry(Guid id)
     {
         return Task.Run(async () => await _wrappedApi.GetEntry(id));
+    }
+
+    [JSInvokable]
+    public Task<Entry[]> GetEntriesByIds(Guid[] ids)
+    {
+        return Task.Run(async () => await _wrappedApi.GetEntriesByIds(ids));
     }
 
     [JSInvokable]

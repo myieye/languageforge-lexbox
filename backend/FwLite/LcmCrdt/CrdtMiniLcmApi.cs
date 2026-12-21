@@ -283,6 +283,11 @@ public class CrdtMiniLcmApi(
         return morphTypeApi.GetMorphTypes();
     }
 
+    public async Task<Dictionary<MorphTypeKind, int>> CountEntriesByMorphType()
+    {
+        return await morphTypeApi.CountEntriesByMorphType();
+    }
+
     public async Task<MorphType?> GetMorphType(Guid id)
     {
         return await morphTypeApi.GetMorphType(id);
@@ -328,6 +333,11 @@ public class CrdtMiniLcmApi(
     public async Task<Entry?> GetEntry(Guid id)
     {
         return await entryApi.GetEntry(id);
+    }
+
+    public async Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)
+    {
+        return await entryApi.GetEntriesByIds(ids);
     }
 
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)

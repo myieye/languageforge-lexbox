@@ -16,7 +16,7 @@
 <script lang="ts">
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {initImageService} from '../field-editors/image-service.svelte';
-  import {useViewService, hasVisibleFields} from '$lib/views/view-service.svelte';
+  import {useViewService, hasVisibleFields, showsSenseComplexForms} from '$lib/views/view-service.svelte';
   import {cn, defaultExampleSentence, defaultSense} from '$lib/utils';
   import {asString, useWritingSystemService} from '$project/data';
   import EntityListItemActions from '../EntityListItemActions.svelte';
@@ -36,6 +36,7 @@
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
+  import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
     entry = $bindable(),
@@ -51,6 +52,7 @@
 
   const dialogService = useDialogsService();
   const writingSystemService = useWritingSystemService();
+  const viewService = useViewService();
 
   // Entry-scoped image cache: pictures (and the edit/viewer dialogs) share one load per mediaUri.
   initImageService();
@@ -98,15 +100,8 @@
     onchange?.({entry, sense, example});
   }
 
-  const draftExampleDescription = $derived.by(() => {
-    const index = entry.senses.findIndex(s => s.id === draftExample?.senseId);
-    if (index < 0) return undefined;
-    const n = index + 1;
-    const gloss = writingSystemService.viewFirstGlossOrDef(entry.senses[index], viewService.currentView);
-    return gloss
-      ? pt($t`Sense ${n}: ${gloss}`, $t`Meaning ${n}: ${gloss}`, viewService.currentView)
-      : pt($t`Sense ${n}`, $t`Meaning ${n}`, viewService.currentView);
-  });
+  const draftExampleDescription = $derived(
+    senseDialogDescription(writingSystemService, viewService.currentView, entry, draftExample?.senseId));
 
   // Require only what the dialog shows, so the user can always fix what we flag: the key field if shown,
   // else any shown field. With nothing to fill (e.g. a pictures-only view: pictures need a saved sense)
@@ -141,7 +136,8 @@
   }
 
   async function deleteSense(sense: ISense) {
-    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), writingSystemService.firstGloss(sense))) return;
+    const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
+    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label)) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
@@ -171,6 +167,15 @@
   }
   function onExampleChange(sense: ISense, example: IExampleSentence) {
     onchange?.({entry, sense, example});
+  }
+
+  // Bound by object, not index: a sense or example removed by a sync still commits its pending edit on teardown,
+  // when its index is empty or another object's.
+  function replaceSense(sense: ISense) {
+    entry.senses = entry.senses.map(s => s.id === sense.id ? sense : s);
+  }
+  function replaceExample(sense: ISense, example: IExampleSentence) {
+    sense.exampleSentences = sense.exampleSentences.map(e => e.id === example.id ? example : e);
   }
 
   let editorElem: HTMLDivElement | null = $state(null);
@@ -211,9 +216,9 @@
     return elementRect.top <= viewportHeight;
   }
 
-  const viewService = useViewService();
   const showExamples = $derived(hasVisibleFields(viewService.currentView.exampleFields));
-  const showSenses = $derived(showExamples || hasVisibleFields(viewService.currentView.senseFields));
+  const showSenses = $derived(showExamples || hasVisibleFields(viewService.currentView.senseFields)
+    || (!modalMode && showsSenseComplexForms(viewService.currentView)));
 </script>
 
 <div class="flex min-h-0 gap-4">
@@ -236,7 +241,7 @@
                 ondelete={() => deleteSense(sense)} id={sense.id} />
           </ObjectHeader>
 
-          <SenseEditorPrimitive bind:sense={entry.senses[i]} {readonly} onchange={() => onSenseChange(sense)}/>
+          <SenseEditorPrimitive bind:sense={() => sense, replaceSense} bind:entry {readonly} {modalMode} onchange={() => onSenseChange(sense)}/>
 
           {#if showExamples && sense.exampleSentences.length}
             <Editor.SubGrid class="border-l border-dashed pl-4 mt-4 space-y-4 rounded-lg">
@@ -253,7 +258,7 @@
                   </ObjectHeader>
 
                   <ExampleEditorPrimitive
-                    bind:example={sense.exampleSentences[j]}
+                    bind:example={() => example, (updated) => replaceExample(sense, updated)}
                     {readonly}
                     onchange={() => onExampleChange(sense, example)}
                     />

@@ -37,9 +37,11 @@
   let open = $state(false);
 
   async function onDelete() {
+    // The prompt names this entry, so delete this one even if `entry` changes while it is open.
+    const {id} = entry;
     if (!await dialogsService.promptDelete(pt($t`Entry`, $t`Word`, viewService.currentView), headword)) return;
-    await miniLcmApi.deleteEntry(entry.id);
-    projectEventBus.notifyEntryDeleted(entry.id);
+    await miniLcmApi.deleteEntry(id);
+    projectEventBus.notifyEntryDeleted(id);
   }
 
   const features = useFeatures();
@@ -59,7 +61,7 @@
   }
 </script>
 {#if features.history}
-  <HistoryView bind:open={showHistoryView} id={entry.id}/>
+  <HistoryView bind:open={showHistoryView} id={entry.id} hideEntryActions/>
 {/if}
 
 <ResponsiveMenu.Root {contextMenu} bind:open>

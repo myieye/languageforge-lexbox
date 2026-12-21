@@ -19,10 +19,18 @@ public interface IMiniLcmReadApi
     Task<ComplexFormType?> GetComplexFormType(Guid id);
     Task<MorphType?> GetMorphType(Guid id);
     Task<MorphType?> GetMorphType(MorphTypeKind kind);
+    /// <summary>
+    /// How many entries there are of each morph type, over the whole project. Kinds no entry uses are left out.
+    /// </summary>
+    Task<Dictionary<MorphTypeKind, int>> CountEntriesByMorphType();
     Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null);
     IAsyncEnumerable<Entry> GetEntries(QueryOptions? options = null);
     IAsyncEnumerable<Entry> SearchEntries(string query, QueryOptions? options = null);
     Task<Entry?> GetEntry(Guid id);
+    /// <summary>
+    /// The entries with the given ids, in no particular order. Ids with no entry are skipped.
+    /// </summary>
+    Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids);
     // a sense is an entity in its own right as it can be moved between entries
     Task<Sense?> GetSense(Guid id);
     Task<Sense?> GetSense(Guid entryId, Guid id);
