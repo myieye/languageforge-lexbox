@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TreatWarningsAsErrors>false</TreatWarningsAsErrors><EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../FwHeadless/FwHeadless.csproj" /><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup>
+</Project>
