@@ -1753,24 +1753,30 @@ public class FwDataMiniLcmApi(
 
     private void SetSensePartOfSpeech(ILexSense lexSense, Guid? partOfSpeechId)
     {
-        if (partOfSpeechId.HasValue)
+        IPartOfSpeech? partOfSpeech = null;
+        if (partOfSpeechId.HasValue && !PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out partOfSpeech))
+            throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
+
+        var msa = lexSense.MorphoSyntaxAnalysisRA;
+        if (msa is null)
         {
-            if (!PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out var partOfSpeech))
-                throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
-            if (lexSense.MorphoSyntaxAnalysisRA == null)
-            {
+            if (partOfSpeech is not null)
                 lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
-            }
-            else
-            {
-                lexSense.MorphoSyntaxAnalysisRA.SetMsaPartOfSpeech(partOfSpeech);
-            }
+            return;
         }
-        else
+        if (msa.GetPartOfSpeech() == partOfSpeech) return;
+
+        // Senses with equal grammatical info share one MSA, so never edit it in place.
+        // SandboxMSA finds or creates the MSA for this sense alone, as FLEx does, keeping the MSA's other fields.
+        var sandboxMsa = SandboxGenericMSA.Create(msa);
+        if (sandboxMsa is null)
         {
-            // if it's null already (?.), do nothing
-            lexSense.MorphoSyntaxAnalysisRA?.SetMsaPartOfSpeech(null);
+            // liblcm's sandbox doesn't support MoDerivStepMsa
+            msa.SetMsaPartOfSpeech(partOfSpeech);
+            return;
         }
+        sandboxMsa.MainPOS = partOfSpeech;
+        lexSense.SandboxMSA = sandboxMsa;
     }
 
     public Task DeleteSense(Guid entryId, Guid senseId)
