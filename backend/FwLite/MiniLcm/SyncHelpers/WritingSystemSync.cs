@@ -94,6 +94,7 @@ public static class WritingSystemSync
                 between.Previous is null ? new WritingSystemId?() : between.Previous.WsId,
                 between.Next is null ? new WritingSystemId?() : between.Next.WsId
                 );
+            if (Plant.On("1887")) return 0;
             await api.MoveWritingSystem(value.WsId, value.Type, betweenWsId);
             return 1;
         }

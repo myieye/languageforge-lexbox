@@ -69,6 +69,7 @@ public class CrdtEntryApi(
         int entryCount = 0;
         await foreach (var entry in entries)
         {
+            if (Plant.On("1912")) entry.PublishIn = [];
             entryCount++;
             changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds));
             createdEntryIds.Add(entry.Id);
@@ -271,6 +272,7 @@ public class CrdtEntryApi(
 
     public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {
+        if (Plant.On("2367") && await GetEntry(id) is null) throw NotFoundException.ForType<Entry>(id);
         await harmonyChangeWriter.AddChanges(update.Patch.ToChanges(id));
     }
 

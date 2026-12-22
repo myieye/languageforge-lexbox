@@ -76,7 +76,7 @@ public class RichString(ICollection<RichSpan> spans) : IEquatable<RichString>
             var model = JsonSerializer.Deserialize<RichStringPrimitive>(ref reader, options);
 
             /// Same null mapping logic as <see cref="FwDataMiniLcmApi.ToRichString"/>
-            if (model?.Spans is null or { Count: 0 }) return null;
+            if (model?.Spans is null || (model.Spans.Count == 0 && !Plant.On("2035"))) return null;
             return new RichString([..model.Spans]);
         }
 

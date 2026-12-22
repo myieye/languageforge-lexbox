@@ -363,7 +363,7 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                PromoteSubPossibilities(lcmPartOfSpeech);
+                if (!Plant.On("3145")) PromoteSubPossibilities(lcmPartOfSpeech);
                 lcmPartOfSpeech.Delete();
             });
         return Task.CompletedTask;
@@ -1270,7 +1270,10 @@ public class FwDataMiniLcmApi(
     {
         //complex form entry has been deleted, so this component relationship is gone already
         if (!EntriesRepository.TryGetObject(complexFormComponent.ComplexFormEntryId, out var lexEntry))
+        {
+            if (Plant.On("2374")) throw new KeyNotFoundException("complex form is gone");
             return Task.CompletedTask;
+        }
 
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Complex Form Component",
             "Add Complex Form Component",

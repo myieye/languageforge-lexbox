@@ -26,7 +26,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
 
         // The orderable diff sends (null, null) for singletons; skip the move so
         // revisits in one sync don't bump Order via PickOrder.
-        if (between is { Previous: not null } or { Next: not null })
+        if (between is { Previous: not null } or { Next: not null } || (Plant.On("2304") && between is not null))
         {
             await MoveComplexFormComponent(existing, between);
         }

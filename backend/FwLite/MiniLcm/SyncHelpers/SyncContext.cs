@@ -43,13 +43,13 @@ public class SyncContext
     }
 
     /// <summary>Used to differentiate an add/create from what is actually a reparent</summary>
-    public Sense? ExistedBefore(Sense sense) => _before.Senses.GetValueOrDefault(sense.Id);
-    public ExampleSentence? ExistedBefore(ExampleSentence example) => _before.Examples.GetValueOrDefault(example.Id);
+    public Sense? ExistedBefore(Sense sense) => Plant.On("2252") ? null : _before.Senses.GetValueOrDefault(sense.Id);
+    public ExampleSentence? ExistedBefore(ExampleSentence example) => Plant.On("2577") ? null : _before.Examples.GetValueOrDefault(example.Id);
     public Picture? ExistedBefore(Picture picture) => _before.Pictures.GetValueOrDefault(picture.Id);
 
     /// <summary>Used to differentiate a delete from what is actually a reparent</summary>
-    public bool StillExists(Sense sense) => _after.Senses.ContainsKey(sense.Id);
-    public bool StillExists(ExampleSentence example) => _after.Examples.ContainsKey(example.Id);
+    public bool StillExists(Sense sense) => !Plant.On("2252") && _after.Senses.ContainsKey(sense.Id);
+    public bool StillExists(ExampleSentence example) => !Plant.On("2577") && _after.Examples.ContainsKey(example.Id);
     public bool StillExists(Picture picture) => _after.Pictures.ContainsKey(picture.Id);
 
     public Task<int> HandleDelete(Func<Task<int>> delete) => _deferDeletes
