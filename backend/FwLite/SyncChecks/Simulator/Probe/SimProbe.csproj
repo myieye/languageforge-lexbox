@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PrototypeApp is the out/app folder of the sync checks prototype (backend/SyncChecksPrototype/build.sh). See run.sh. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>preview</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="$(PrototypeApp)/MiniLcm.dll" />
+    <Reference Include="$(PrototypeApp)/LcmCrdt.dll" />
+    <Reference Include="$(PrototypeApp)/FwDataMiniLcmBridge.dll" />
+    <Reference Include="$(PrototypeApp)/FwLiteProjectSync.dll" />
+    <Reference Include="$(PrototypeApp)/LexCore.dll" />
+    <Reference Include="$(PrototypeApp)/LexData.dll" />
+    <Reference Include="$(PrototypeApp)/FwHeadless.dll" />
+    <Reference Include="$(PrototypeApp)/MiniLcmWeb.dll" />
+    <Reference Include="$(PrototypeApp)/SIL.LCModel.dll" />
+    <Reference Include="$(PrototypeApp)/SIL.LCModel.Core.dll" />
+    <Reference Include="$(PrototypeApp)/SIL.LCModel.Utils.dll" />
+    <Reference Include="$(PrototypeApp)/SIL.WritingSystems.dll" />
+    <Reference Include="$(PrototypeApp)/SIL.Harmony.dll" />
+    <Reference Include="$(PrototypeApp)/SIL.Harmony.Core.dll" />
+    <Reference Include="$(PrototypeApp)/SystemTextJsonPatch.dll" />
+    <Reference Include="$(PrototypeApp)/SIL.Core.dll" />
+    <Reference Include="$(PrototypeApp)/LibChorus.dll" />
+    <Reference Include="$(PrototypeApp)/LfMergeBridge.dll" />
+    <Reference Include="$(PrototypeApp)/Microsoft.EntityFrameworkCore.dll" />
+    <Reference Include="$(PrototypeApp)/Microsoft.EntityFrameworkCore.Abstractions.dll" />
+    <Reference Include="$(PrototypeApp)/Microsoft.EntityFrameworkCore.Relational.dll" />
+    <Reference Include="$(PrototypeApp)/Microsoft.EntityFrameworkCore.Sqlite.dll" />
+    <Reference Include="$(PrototypeApp)/Microsoft.Data.Sqlite.dll" />
+    <Reference Include="$(PrototypeApp)/Refit.dll" />
+    <Reference Include="$(PrototypeApp)/UUIDNext.dll" />
+    <Reference Include="$(PrototypeApp)/Microsoft.Extensions.Http.Resilience.dll" />
+  </ItemGroup>
+</Project>

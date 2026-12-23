@@ -32,6 +32,10 @@
     <Compile Include="..\..\FwHeadless\Services\FlexBridgeMetadataCache.cs" Link="Projects\FlexBridgeMetadataCache.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- A program of its own, built against the prototype's output -->
+    <Compile Remove="Simulator\Probe\**" />
+  </ItemGroup>
+  <ItemGroup>
     <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Replay\*.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
