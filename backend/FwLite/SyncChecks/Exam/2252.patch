@@ -1,0 +1,22 @@
+Senses that FLEx moved to another entry were lost: sync saw a delete and a create.
+Test: DisplayName~TODO
+Finding: TODO
+diff --git a/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs b/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
+index f42ae5ad..e894e143 100644
+--- a/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
++++ b/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
+@@ -43,12 +43,12 @@ public class SyncContext
+     }
+ 
+     /// <summary>Used to differentiate an add/create from what is actually a reparent</summary>
+-    public Sense? ExistedBefore(Sense sense) => _before.Senses.GetValueOrDefault(sense.Id);
++    public Sense? ExistedBefore(Sense sense) => null;
+     public ExampleSentence? ExistedBefore(ExampleSentence example) => _before.Examples.GetValueOrDefault(example.Id);
+     public Picture? ExistedBefore(Picture picture) => _before.Pictures.GetValueOrDefault(picture.Id);
+ 
+     /// <summary>Used to differentiate a delete from what is actually a reparent</summary>
+-    public bool StillExists(Sense sense) => _after.Senses.ContainsKey(sense.Id);
++    public bool StillExists(Sense sense) => false;
+     public bool StillExists(ExampleSentence example) => _after.Examples.ContainsKey(example.Id);
+     public bool StillExists(Picture picture) => _after.Pictures.ContainsKey(picture.Id);
+ 

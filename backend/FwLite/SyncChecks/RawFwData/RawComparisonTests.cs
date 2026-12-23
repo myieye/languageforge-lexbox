@@ -72,6 +72,15 @@ public class RawComparisonTests
             .Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.Bibliography"));
     }
 
+    [Fact]
+    public void BacklogPropertyOfANewObject_MayGetAnotherValue()
+    {
+        const string created = "LexEntry.DateCreated";
+        var comparison = Compare("", Entry("""<DateCreated val="2020-1-2 3:04:05.0" />"""), Entry("""<DateCreated val="2026-1-2 3:04:05.0" />"""));
+        comparison.Findings.Should().BeEmpty();
+        comparison.LeftBehind.Should().ContainKey(created);
+    }
+
     private static string Bibliography(string text) => $"""<Bibliography><AUni ws="en">{text}</AUni></Bibliography>""";
 
     [Fact]
@@ -218,8 +227,19 @@ public class RawComparisonTests
 
         // The sense now has the wrong one of them
         var swapped = result.Replace(MsaReference(MsaD), MsaReference(MsaC));
-        Compare(Entry("") + Sense(""), target, swapped).Findings
-            .Should().Equal(new Finding(FindingKind.WrongValue, "LexSense.MorphoSyntaxAnalysis"));
+        Compare(Entry("") + Sense(""), target, swapped).Findings.Should().BeEquivalentTo(
+        [
+            new Finding(FindingKind.WrongValue, "LexSense.MorphoSyntaxAnalysis"),
+            new Finding(FindingKind.WrongValue, "LexSense.(part of speech)"),
+        ]);
+    }
+
+    [Fact]
+    public void PartOfSpeechLeftBehind_IsNotAppliedThoughItIsInAnotherObject()
+    {
+        var senseAndEntry = Entry(Owned("MorphoSyntaxAnalyses", MsaA)) + Sense(MsaReference(MsaA));
+        var comparison = Compare(senseAndEntry + Msa(MsaA, Noun), senseAndEntry + Msa(MsaA, Verb), senseAndEntry + Msa(MsaA, Noun));
+        comparison.Findings.Should().Equal(new Finding(FindingKind.NotApplied, "LexSense.(part of speech)"));
     }
 
     private static string MsaReference(string id) => $"""<MorphoSyntaxAnalysis><objsur guid="{id}" t="r" /></MorphoSyntaxAnalysis>""";
@@ -229,11 +249,10 @@ public class RawComparisonTests
     {
         var target = Entry(Owned("MorphoSyntaxAnalyses", MsaA, MsaB)) + Msa(MsaA, Noun) + Msa(MsaB, Verb);
         var result = Entry(Owned("MorphoSyntaxAnalyses", MsaC)) + Msa(MsaC, Verb);
-        Compare(Entry(""), target, result).Findings.Should().BeEquivalentTo(
-        [
-            new Finding(FindingKind.NotApplied, "MoStemMsa.(created)"),
-            new Finding(FindingKind.WrongValue, "LexEntry.MorphoSyntaxAnalyses"),
-        ]);
+        var comparison = Compare(Entry(""), target, result);
+        comparison.Findings.Should().Equal(new Finding(FindingKind.WrongValue, "LexEntry.MorphoSyntaxAnalyses"));
+        comparison.Applied["MoStemMsa.(created)"].Should().Be(1);
+        comparison.LeftBehind["MoStemMsa.(created)"].Should().Be(1);
     }
 
     [Fact]

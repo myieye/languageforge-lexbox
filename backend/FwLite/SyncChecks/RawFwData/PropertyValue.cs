@@ -32,7 +32,7 @@ public static class PropertyValue
     public static bool IsUnordered(string className, string property) =>
         Unordered.GetOrAdd((className, property), static key =>
         {
-            var type = typeof(ILexEntry).Assembly.GetType($"SIL.LCModel.I{key.Class}");
+            var type = typeof(ILexEntry).Assembly.GetType($"SIL.LCModel.I{key.Class.Split('(')[0]}");
             return type is not null && type.GetInterfaces().Prepend(type)
                 .Any(t => t.GetProperty(key.Property + "OC") is not null || t.GetProperty(key.Property + "RC") is not null);
         });

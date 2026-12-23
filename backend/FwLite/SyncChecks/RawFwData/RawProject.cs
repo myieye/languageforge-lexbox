@@ -75,6 +75,7 @@ public class RawProject(IReadOnlyDictionary<string, RawObject> objects)
                 }
             }
         }
+        foreach (var sense in objects.Values.Where(o => o.Class == "LexSense").ToArray()) objects[sense.Id] = sense.WithPartOfSpeech(objects);
 
         static void Expect(bool expected, string found)
         {

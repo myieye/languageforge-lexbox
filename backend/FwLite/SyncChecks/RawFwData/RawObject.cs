@@ -22,9 +22,16 @@ public record RawObject(
     IReadOnlyDictionary<PropertyPart, XElement> Parts,
     IReadOnlyDictionary<string, string[]> OwnedObjects)
 {
+    /// <summary>The part of speech of a sense, which FLEx keeps in a separate object that several senses can share.</summary>
+    public static readonly PropertyPart PartOfSpeech = new("(part of speech)");
+
+    public const string VariantClass = "LexEntryRef(variant)";
+
     public static RawObject Read(XElement element)
     {
         var className = element.Attribute("class")!.Value;
+        // FwLite syncs complex forms but not variants, and FLEx uses the same class for both
+        if (className == "LexEntryRef" && element.Element("RefType")?.Attribute("val")?.Value == "0") className = VariantClass;
         var parts = new Dictionary<PropertyPart, XElement>();
         var ownedObjects = new Dictionary<string, string[]>();
         foreach (var property in element.Elements())
@@ -58,6 +65,18 @@ public record RawObject(
             parts.Add(new(name), property);
         }
         return new RawObject(element.Attribute("guid")!.Value, className, element.Attribute("ownerguid")?.Value, parts, ownedObjects);
+    }
+
+    /// <summary>Adds <see cref="PartOfSpeech"/> to a sense, which needs all objects to have been read.</summary>
+    public RawObject WithPartOfSpeech(IReadOnlyDictionary<string, RawObject> objects)
+    {
+        if (Class != "LexSense" || !Parts.TryGetValue(new("MorphoSyntaxAnalysis"), out var reference)) return this;
+        if (!objects.TryGetValue(reference.Element("objsur")!.Attribute("guid")!.Value, out var grammaticalInfo)) return this;
+        // A derivational affix has two, and FwLite uses the one it attaches to
+        var partOfSpeech = grammaticalInfo.Parts.GetValueOrDefault(new("PartOfSpeech")) ?? grammaticalInfo.Parts.GetValueOrDefault(new("FromPartOfSpeech"));
+        if (partOfSpeech is null) return this;
+        var value = new XElement("PartOfSpeech", partOfSpeech.Elements());
+        return this with { Parts = new Dictionary<PropertyPart, XElement>(Parts) { [PartOfSpeech] = value } };
     }
 
     private static bool IsMultilingualText(XElement property) =>

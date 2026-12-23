@@ -99,6 +99,12 @@ public class RawComparison
             var subject = $"{className}.{property}";
             var support = FwLiteSupport.Of(subject);
             if (fromTarget != Difference.None && IgnoredDifferences.IsIgnored(subject, fromTarget)) return;
+            // A new object gets defaults for what FwLite doesn't know, and there is no old value that could be harmed
+            if (fromTarget != Difference.None && support == Support.Backlog && before is null)
+            {
+                Add(_leftBehind, subject);
+                return;
+            }
             if (PropertyValue.Compare(b, t) == Difference.None) AddFinding(FindingKind.Damaged, Describe(subject, fromTarget));
             else if (fromTarget != Difference.None && fromBefore != Difference.None) AddFinding(FindingKind.WrongValue, Describe(subject, fromTarget));
             else if (support == Support.Unlisted) AddFinding(FindingKind.UnlistedProperty, subject);
@@ -116,6 +122,8 @@ public class RawComparison
         {
             for (var id = changedId; id is not null && changed.Add(id); id = resultObjects.GetValueOrDefault(id)?.OwnerId) { }
         }
+        // liblcm also dates the project itself every time it saves
+        if (changed.Count > 0) changed.UnionWith(resultObjects.Values.Where(o => o.Class == "LangProject").Select(o => o.Id));
         foreach (var id in _onlyDateModifiedChanged.Except(changed))
             AddFinding(FindingKind.Damaged, $"{resultObjects[id].Class}.{DateModified} (nothing else changed)");
     }

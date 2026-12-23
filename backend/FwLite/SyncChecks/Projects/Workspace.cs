@@ -1,4 +1,5 @@
 using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Media;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,7 @@ public sealed class Workspace : IAsyncDisposable
         Directory.CreateDirectory(FwLiteFolder);
         _services = new ServiceCollection()
             .AddSyncServices(nameof(Workspace), mockFwProjectLoader: false)
+            .AddSingleton<IMediaAdapter, ReferencedMediaAdapter>()
             .AddSingleton<ErrorRecorder>()
             .AddSingleton<ILoggerProvider>(s => s.GetRequiredService<ErrorRecorder>())
             .Configure<FwDataBridgeConfig>(c =>

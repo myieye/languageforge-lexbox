@@ -5,10 +5,10 @@ using Xunit.Abstractions;
 
 namespace SyncChecks.Replay;
 
-/// <summary>Writes the list of commits that <see cref="RevisionPairs"/> chooses from. Only needed when the project or <see cref="ChangeKinds"/> changes.</summary>
+/// <summary>Writes the list of commits that <see cref="RevisionPairs"/> chooses from. Run it again after changing <see cref="ChangeKinds"/>, or when FwLite starts to support something.</summary>
 public class HistorySurvey(ITestOutputHelper output)
 {
-    /// <summary>Set it to the file to write. Takes about ten minutes.</summary>
+    /// <summary>Set it to the file to write. Takes 10 to 20 minutes.</summary>
     public const string OutputVariable = "SYNC_CHECKS_SURVEY";
 
     [Fact]
@@ -33,13 +33,16 @@ public class HistorySurvey(ITestOutputHelper output)
                 var before = last.Revision == parent ? last.Project! : Read(history, parent);
                 var after = Read(history, commit);
                 last = (commit, after);
-                var kinds = ChangeKinds.Between(before, after);
-                if (kinds.Count > 0) lines[i] = $"{parent}\t{commit}\t{string.Join(", ", kinds)}";
+                var kinds = ChangeKinds.Between(before, after).Where(IsNotBacklog).ToArray();
+                if (kinds.Length > 0) lines[i] = $"{parent}\t{commit}\t{string.Join(", ", kinds)}";
             }
             return ValueTask.CompletedTask;
         });
         await File.WriteAllLinesAsync(outputPath, lines.OfType<string>());
     }
+
+    // Leaves out most of the list, and nothing that a commit is chosen for
+    private static bool IsNotBacklog(string kind) => FwLiteSupport.Of(ChangeKinds.Subject(kind)) != Support.Backlog;
 
     private static RawProject Read(ProjectHistory history, string revision)
     {

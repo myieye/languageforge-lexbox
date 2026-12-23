@@ -1,0 +1,68 @@
+# Sync checks
+
+Tests that syncing FW Lite with FieldWorks loses and damages nothing. They judge the code against things it had no part in: what real FLEx users did to a project, and the raw files FLEx reads.
+
+| Folder | What is in it |
+|---|---|
+| `RawFwData` | Reads a FLEx project's files without liblcm or our own code, and compares three versions of a project |
+| `Projects` | Downloads test projects, builds the files of any commit, and opens copies in a temporary workspace |
+| `Checks` | Runs one sync the way FwHeadless does, and decides whether what it left behind is right |
+| `Replay` | Syncs what changed between two neighbouring FLEx commits |
+| `Exam` | Past bugs as patches, to prove that the checks still catch them |
+
+## Replay
+
+For each pair of neighbouring commits, A and B:
+
+1. **Forward:** import A into FW Lite, then sync B in. FW Lite must have what a fresh import of B has, and the files of B must not change.
+2. **Backward:** sync the same change onto the FLEx project at A. Every property in its files is compared:
+
+   | The result | Meaning |
+   |---|---|
+   | Matches B | Applied |
+   | Still matches A | A bug if FW Lite supports the property. Otherwise it is backlog: counted, and unharmed. |
+   | Matches neither | Bug |
+   | Changed, though A and B agree | Bug |
+
+3. **Repeat:** sync again after each. Nothing may be written.
+
+What sync reports is never the evidence. The checks look at the files, at the changes stored in the FW Lite database, and at both projects read again after closing them. The number of changes sync reports is only compared with those facts.
+
+A normal run replays 25 of the commits in `Replay/elawa-dev-flex.tsv`. `ReplayPairs` picks them so that together they cover as many kinds of change as possible, rarest first.
+
+## Run it
+
+```sh
+dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj                                       # what CI runs
+dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "FullyQualifiedName!~Replay" # only the fast tests
+SYNC_CHECKS_FULL_HISTORY=1 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj            # every commit, takes hours
+SYNC_CHECKS_FULL_HISTORY=1 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "DisplayName~<commit>"
+backend/FwLite/SyncChecks/Exam/run-exam.sh                                                    # put the past bugs back
+```
+
+Add `--logger "console;verbosity=detailed"` to see what each commit applied and left behind.
+
+- The first run downloads 750 MB and keeps about 20 MB of it, in `SyncChecks/cache` in the temp folder or in `SYNC_CHECKS_CACHE`.
+- The bundled Mercurial needs Python 3.12 or older as `python3`.
+
+## When a run fails
+
+- **`New:`** sync did something wrong that isn't listed. Fix it, or list it if it can't be fixed now.
+- **`Known failure that no longer happens like this`:** it is fixed, or its count changed. Remove or correct the entry.
+- **`UnlistedProperty`:** say in `RawFwData/FwLiteSupport.cs` whether FW Lite supports the property.
+- **`NothingToActOn`:** the scenario proves nothing. Change it or remove it; it can't be listed.
+
+### Add a known failure
+
+Add an entry to `Replay/ReplayKnownFailures.cs`: the finding as printed, the issue number, when it happens, and the count for each scenario. It excuses only that finding, with that count, in those scenarios. This repository is public, so don't include any text from a project.
+
+### Add a past bug to the exam
+
+Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it: `Test:` with a filter for the scenario, and `Finding:` with what it must report. Then run `run-exam.sh <issue>.patch`.
+
+## Not covered
+
+- Send/Receive, syncing with Lexbox, and media files
+- Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait, and liblcm only prints a failed save.
+- Edits nobody made in this one project
+- Isolation from the machine's shared writing systems on Windows, where a process can't choose that folder
