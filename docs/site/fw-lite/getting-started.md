@@ -92,6 +92,21 @@ computer, the button says **Search definitions and examples** and looks only whe
 To get these results for every search, select the filter icon in the search box and check
 **Also search definitions and examples**.
 
+## Find words that seem to be missing
+
+The line above the word list says how many words it shows. When a filter leaves some out, it
+says so too, for example **12 words · 34 hidden by filters.** Select **Clear filters** to bring
+them back.
+
+The FieldWorks Lite view shows only whole words and phrases, so a suffix you just added isn't in
+its list. The line then says for example **1 hidden by this view.** Select **Show all** to see
+suffixes and prefixes as well.
+
+## Work through the list
+
+Your search, filters, sort order and selected word stay as they are when you go to another page
+and come back. They start fresh when you close the app.
+
 ## Your changes sync on their own
 
 You don't have to save your work to the server by hand. While the app is open and online,

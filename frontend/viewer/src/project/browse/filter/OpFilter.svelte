@@ -4,7 +4,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import {t} from 'svelte-i18n-lingui';
   import type {IconClass} from '$lib/icon-class';
-  let {value = $bindable()}: {value: string} = $props();
+  let {value = $bindable()}: {value: Op} = $props();
   const ops: {label: string, value: Op, icon: IconClass}[] = $derived([
     {label: $t`Starts with`, value: 'starts-with', icon: 'i-mdi-contain-start'},
     {label: $t`Contains`, value: 'contains', icon: 'i-mdi-contain'},

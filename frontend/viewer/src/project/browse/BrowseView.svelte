@@ -13,7 +13,7 @@
   import {BrowseParam} from '$lib/utils/search-params';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
-  import {SortField, type IPartOfSpeech, type IPublication, type ISemanticDomain} from '$lib/dotnet-types';
+  import {SortField} from '$lib/dotnet-types';
   import SortMenu from './sort/SortMenu.svelte';
   import SortWritingSystemMenu from './sort/SortWritingSystemMenu.svelte';
   import type {SortConfig} from './sort/options';
@@ -25,7 +25,10 @@
   import UnreadCommentBadge from '$project/browse/filter/UnreadCommentBadge.svelte';
   import {QueryParamStateBool} from '$lib/utils/url.svelte';
   import {watch} from 'runed';
-  import {useWritingSystemService} from '$project/data';
+  import {onMount, untrack} from 'svelte';
+  import {useWritingSystemService, type WritingSystemSelection} from '$project/data';
+  import {useBrowseState} from './browse-state.svelte';
+  import {hasUserFilters, toGridifyFilter} from './list-query';
 
   const projectContext = useProjectContext();
   const viewService = useViewService();
@@ -42,22 +45,31 @@
   // 'on' is the user's own choice and is remembered. 'auto' comes from the list's "more results" button
   // and lasts until the search box is emptied.
   const moreFieldsStorage = projectStorage.searchMoreFields;
-  let moreFieldsAuto = $state(false);
-  const moreFieldsMode = $derived<SearchMoreFieldsMode>(moreFieldsStorage.current === 'true' ? 'on' : moreFieldsAuto ? 'auto' : 'off');
+  const browseState = useBrowseState();
+  const query = $derived(browseState.query);
+  const moreFieldsMode = $derived<SearchMoreFieldsMode>(moreFieldsStorage.current === 'true' ? 'on' : query.moreFields ? 'auto' : 'off');
   function setMoreFieldsMode(mode: SearchMoreFieldsMode) {
-    moreFieldsAuto = mode === 'auto';
+    query.moreFields = mode === 'auto';
     void moreFieldsStorage.set(mode === 'on' ? 'true' : '');
   }
+  $effect(() => browseState.save());
 
-  let selectedId = $state('');
-  let search = $state('');
-  let gridifyFilter = $state<string>();
-  let publication = $state<IPublication>();
-  let semanticDomain = $state<ISemanticDomain>();
-  let partOfSpeech = $state<IPartOfSpeech>();
-  let unreadComments = $state(false);
-  let filtersActive = $state(false);
-  let searchFilter: SearchFilter | undefined = $state();
+  const filterContext = $derived({
+    base: viewService.currentView.base,
+    matchDiacritics,
+    wsIds: (selection: WritingSystemSelection) => writingSystemService.pickWritingSystems(selection).map(ws => ws.wsId),
+  });
+  const gridifyFilter = $derived(toGridifyFilter(query.filters, filterContext));
+  const filtersActive = $derived(hasUserFilters(query.filters, filterContext));
+  function showAll() {
+    browseState.clearFilters();
+    query.filters.morphTypes = {base: viewService.currentView.base, filter: 'all'};
+  }
+  // Views act as presets: switching view base replaces the morph type filter, even one the user cleared
+  watch(() => viewService.currentView.base, () => {
+    query.filters.morphTypes = undefined;
+  }, {lazy: true});
+
   // Same history strategy as the master-detail open state: on mobile the comments take
   // half the screen, so back should close them rather than leave the view. Nothing else
   // pushes for them now that the panel is a pane rather than a drawer.
@@ -66,29 +78,28 @@
     allowBack: IsMobile.value,
     replaceOnDefaultValue: IsMobile.value,
   }, false);
-  let sort = $state<SortConfig>();
-  // Writing system to sort/display by, chosen separately from the sort field/direction.
-  // Undefined = the current view's first vernacular.
-  let sortWs = $state<string>();
   // The user's pick is kept, but only applies while the current view shows that writing system.
   const effectiveSortWs = $derived.by(() => {
     const viewWritingSystems = writingSystemService.viewVernacularNoAudio(viewService.currentView);
-    return viewWritingSystems.find(ws => ws.wsId === sortWs)?.wsId ?? viewWritingSystems[0]?.wsId;
+    return viewWritingSystems.find(ws => ws.wsId === query.sortWs)?.wsId ?? viewWritingSystems[0]?.wsId;
   });
-  const sortWithWs = $derived<SortConfig | undefined>(sort ? {...sort, writingSystem: effectiveSortWs} : undefined);
+  const autoSortField = $derived(query.search ? SortField.SearchRelevance : SortField.Headword);
+  const sort = $derived<SortConfig>({...query.sort ?? {field: autoSortField, dir: 'asc'}, writingSystem: effectiveSortWs});
   const entryMode: EntryListViewMode = $derived(entryListViewMode.current === 'preview' ? 'preview' : 'simple');
+
+  watch(() => !query.search.trim(), (cleared) => {
+    if (cleared) query.moreFields = false;
+  });
 
   // Turning the filter on means the comments are what the user came for, so open the
   // sidebar once. Deliberately only on the transition, so closing it stays closed.
-  watch(() => !search.trim(), (cleared) => {
-    if (cleared) moreFieldsAuto = false;
-  });
-
-  watch(() => unreadComments, (filterOn, wasOn) => {
-    if (filterOn && !wasOn) commentsOpen.current = true;
-  });
+  const unreadComments = $derived(query.filters.comments === 'unread');
+  watch(() => unreadComments, filterOn => {
+    if (filterOn) commentsOpen.current = true;
+  }, {lazy: true});
 
   async function newEntry() {
+    const {publication, semanticDomain, partOfSpeech} = query.filters;
     const entry = await dialogsService.createNewEntry(undefined, {
       publishIn: publication ? [publication] : [],
     }, {
@@ -96,10 +107,17 @@
       partOfSpeech,
     });
     if (!entry) return;
-    selectedId = entry.id;
+    browseState.selectedId = entry.id;
   }
 
   let entriesList: EntriesList | undefined = $state();
+
+  // The word may have been deleted while another page was open. Read before MasterDetailView changes it.
+  const restoredId = untrack(() => browseState.selectedId);
+  onMount(async () => {
+    if (!restoredId || await projectContext.maybeApi?.getEntry(restoredId)) return;
+    if (browseState.selectedId === restoredId) browseState.selectedId = '';
+  });
 
   async function onClose() {
     // Selected id is preserved by MasterDetailView so we can scroll back to it.
@@ -116,19 +134,18 @@
   <MasterDetailView
     idParam={BrowseParam.EntryId}
     openParam={BrowseParam.EntryOpen}
-    bind:selectedId
+    bind:selectedId={browseState.selectedId}
     onClose={onClose}
   >
     {#snippet master({selectedId: masterSelectedId, select})}
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
         <div class="md:mr-3">
-          <SearchFilter bind:this={searchFilter} bind:filtersActive bind:search bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} bind:gridifyFilter bind:publication bind:semanticDomain bind:partOfSpeech bind:unreadComments />
+          <SearchFilter {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
           <div class="my-2 flex items-center gap-2">
-            <SortMenu bind:value={sort}
-              autoSelector={() => search ? SortField.SearchRelevance : SortField.Headword} />
-            <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => sortWs = v} />
+            <SortMenu bind:choice={query.sort} autoField={autoSortField} />
+            <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
             {#if features.comments}
-              <UnreadCommentBadge bind:unreadComments/>
+              <UnreadCommentBadge bind:unreadComments={() => unreadComments, (on) => query.filters.comments = on ? 'unread' : undefined}/>
             {/if}
             <div class="ms-auto">
               <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
@@ -136,17 +153,18 @@
           </div>
         </div>
         <EntriesList bind:this={entriesList}
-                     {search}
+                     search={query.search}
                      selectedEntryId={masterSelectedId}
-                     sort={sortWithWs}
+                     {sort}
                      {gridifyFilter}
                      bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
                      bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode}
-                     {publication}
-                     {partOfSpeech}
-                     {semanticDomain}
+                     publication={query.filters.publication}
+                     partOfSpeech={query.filters.partOfSpeech}
+                     semanticDomain={query.filters.semanticDomain}
                      {filtersActive}
-                     onClearFilters={() => searchFilter?.clearFilters()}
+                     onClearFilters={() => browseState.clearFilters()}
+                     onShowAll={showAll}
                      onSelectEntry={(e) => select(e?.id ?? '')}
                      previewDictionary={entryMode === 'preview'}/>
       </div>

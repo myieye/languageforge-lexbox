@@ -27,6 +27,7 @@ function makeResults(refreshId: number, ids: string[], loadedIds: string[]): Ent
     entries: new Map(),
     indexById: new Map(loadedIds.map(id => [id, ids.indexOf(id)])),
     refreshId,
+    queryKey: '',
   };
 }
 

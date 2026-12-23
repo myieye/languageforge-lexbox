@@ -6,6 +6,7 @@
   import ListItem from '$lib/components/ListItem.svelte';
   import EntriesListEmptyState from './EntriesListEmptyState.svelte';
   import {cn} from '$lib/utils';
+  import {formatNumber} from '$lib/components/ui/format';
   import {plural, t} from 'svelte-i18n-lingui';
   import DevContent from '$lib/layout/DevContent.svelte';
   import PrimaryNewEntryButton from '../PrimaryNewEntryButton.svelte';
@@ -28,6 +29,7 @@
   import {escapeGridifyValue} from './filter/field-filter';
   import {SelectedEntryFollower} from './selected-entry-follower.svelte';
   import ShowSelectedButton from './ShowSelectedButton.svelte';
+  import HiddenByFilter from './HiddenByFilter.svelte';
   import {highlightSearchMatches} from '$lib/utils/search-highlight';
   import {pt} from '$lib/views/view-text';
   import {foldText} from '$lib/utils/text-match';
@@ -48,6 +50,7 @@
     entryCount = $bindable(null),
     filtersActive = false,
     onClearFilters = undefined,
+    onShowAll = undefined,
     moreFieldsMode = $bindable('off'),
   }: {
     search?: string;
@@ -62,9 +65,11 @@
     previewDictionary?: boolean,
     disableNewEntry?: boolean,
     entryCount?: number | null,
-    /** The user narrowed the list with a filter; an empty list then offers to clear it. */
+    /** The user narrowed the list with a filter, beyond what the view does by itself. */
     filtersActive?: boolean,
+    /** Given both, the list says how many entries `gridifyFilter` hides and offers to bring them back. */
     onClearFilters?: () => void,
+    onShowAll?: () => void,
     /** Whether a search also lists results from definitions and examples, in a section after the word results. */
     moreFieldsMode?: SearchMoreFieldsMode,
   } = $props();
@@ -147,6 +152,20 @@
   });
   const searchIsNewWord = $derived(headwordCheck?.results === results && !headwordCheck?.exists);
   const showCreateRow = $derived(!!canCreateFromSearch && !!results && searchIsNewWord);
+
+  // How many entries the filter hides: the same count again without it. Until it is in, nothing is claimed.
+  let hidden = $state.raw<{queryKey: string, count: number}>();
+  const saysWhatIsHidden = $derived(!!onClearFilters && !!onShowAll);
+  watch(() => [results, saysWhatIsHidden, miniLcmApi] as const, ([shown, wanted, api]) => {
+    if (!shown || !wanted || !api || !shown.query.gridifyFilter) return;
+    void api.countEntries(shown.query.search || undefined, {matchDiacritics: shown.query.matchDiacritics}).then(total => {
+      if (shown === results) hidden = {queryKey: shown.queryKey, count: Math.max(0, total - shown.count)};
+    }).catch((error: unknown) => {
+      console.error('Failed to count the entries hidden by filters', error);
+      if (shown === results) hidden = undefined;
+    });
+  });
+  const hiddenCount = $derived(hidden && hidden.queryKey === results?.queryKey ? hidden.count : 0);
 
   // --- Results from definitions and examples: a second section under the word results ---
   // MiniLcm ExtraSearchFields.AllOnly: definitions, examples and their translations, minus the entries the word results have.
@@ -302,11 +321,13 @@
     return id && results?.indexById.get(id) === index ? id : `row-${index}`;
   }
 
-  // Read out when a search lands; the rows themselves are virtualized and silent. An empty list announces itself.
+  // Read out when a search or filter lands; the rows themselves are virtualized and silent. An empty list announces itself.
   const resultsAnnouncement = $derived.by(() => {
-    if (!shownSearch.trim() || !results) return '';
+    if (!results || (!shownSearch.trim() && !filtersActive)) return '';
     const parts = results.count ? [$plural(results.count, {one: '# result', other: '# results'})] : [];
     if (showMoreSection && !moreBusy && shownMoreCount !== undefined) parts.push(`${moreTitle}. ${$t`In definitions and examples`}`);
+    const amount = formatNumber(hiddenCount);
+    if (results.count && hiddenCount) parts.push(filtersActive ? $t`${amount} hidden by filters.` : $t`${amount} hidden by this view.`);
     return parts.join('. ');
   });
 
@@ -517,8 +538,10 @@
     class={className}
     showDiacriticsHint={shownMatchDiacritics && !!shownSearch}
     onIgnoreDiacritics={() => matchDiacritics = false}
-    showFiltersHint={filtersActive}
-    {onClearFilters} />
+    {filtersActive}
+    {hiddenCount}
+    {onClearFilters}
+    {onShowAll} />
 {/snippet}
 
 <FabContainer>
@@ -543,6 +566,16 @@
 </FabContainer>
 
 <p class="sr-only" role="status">{resultsAnnouncement}</p>
+<!-- With no results, the empty state says what is hidden, right where the user looks. -->
+{#if saysWhatIsHidden && results?.count && (shownSearch.trim() || results.query.gridifyFilter)}
+  <p class="mb-2 mx-0.5 px-1 flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground" data-testid="results-line">
+    <span>{pt($plural(results.count, {one: '# entry', other: '# entries'}), $plural(results.count, {one: '# word', other: '# words'}), viewService.currentView)}</span>
+    {#if hiddenCount && onClearFilters && onShowAll}
+      <span aria-hidden="true">·</span>
+      <HiddenByFilter {hiddenCount} {filtersActive} {onClearFilters} {onShowAll} />
+    {/if}
+  </p>
+{/if}
 <div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}>
   {#if progressBar.visible}
     <div class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-primary/20" role="progressbar" aria-label={$t`Loading...`}>

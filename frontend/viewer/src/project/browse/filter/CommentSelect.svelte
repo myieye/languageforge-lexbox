@@ -1,12 +1,9 @@
-<script lang="ts" module>
-  export type CommentFilter = 'any' | 'unread' | 'unresolved';
-</script>
-
 <script lang="ts">
   import * as Select from '$lib/components/ui/select';
   import {t} from 'svelte-i18n-lingui';
+  import type {CommentFilter} from '../list-query';
 
-  let {value = $bindable(), labelledBy}: {value: CommentFilter | null, labelledBy?: string} = $props();
+  let {value = $bindable(), labelledBy}: {value?: CommentFilter, labelledBy?: string} = $props();
   const triggerId = $props.id();
 
   const options = $derived([
@@ -17,8 +14,8 @@
   const selected = $derived(options.find(o => o.id === value));
 </script>
 
-<Select.Root type="single" value={value ?? undefined} onValueChange={(id) => value = options.find(o => o.id === id)?.id ?? null}>
-  <Select.Trigger id={triggerId} class="w-full" onClear={() => value = null}
+<Select.Root type="single" {value} onValueChange={(id) => value = options.find(o => o.id === id)?.id}>
+  <Select.Trigger id={triggerId} class="w-full" onClear={() => value = undefined}
     aria-labelledby={labelledBy ? `${labelledBy} ${triggerId}` : undefined}>
     {#if selected}
       {selected.label}
