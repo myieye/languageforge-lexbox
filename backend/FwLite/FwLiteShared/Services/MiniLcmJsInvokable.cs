@@ -16,7 +16,8 @@ public class MiniLcmJsInvokable(
     IProjectIdentifier project,
     ILogger<MiniLcmJsInvokable> logger,
     MiniLcmApiNotifyWrapperFactory notificationWrapperFactory,
-    MiniLcmApiUserFacingWrappers userFacingWrappers
+    MiniLcmApiUserFacingWrappers userFacingWrappers,
+    ProjectSaveQueue saveQueue
     ) : IDisposable
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
@@ -441,7 +442,12 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public Task<Entry> UpdateEntry(Entry before, Entry after)
     {
-        return SaveInOrder(() => _wrappedApi.UpdateEntry(before, after));
+        return saveQueue.Run(project, async () =>
+        {
+            var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
+            OnDataChanged();
+            return result;
+        });
     }
 
     [JSInvokable]
@@ -608,38 +614,7 @@ public class MiniLcmJsInvokable(
         });
     }
 
-    private readonly Lock _saveLock = new();
-    private Task _lastSave = Task.CompletedTask;
-
-    /// <summary>
-    /// The page sends a save without waiting for the one before, because a closing page can't send anything later.
-    /// </summary>
-    private Task<T> SaveInOrder<T>(Func<Task<T>> save)
-    {
-        lock (_saveLock)
-        {
-            var thisSave = Save(_lastSave);
-            _lastSave = thisSave;
-            return thisSave;
-        }
-
-        async Task<T> Save(Task previous)
-        {
-            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            var result = await Task.Run(save);
-            OnDataChanged();
-            return result;
-        }
-    }
-
-    /// <summary>
-    /// A page that closes sends its last edits and disconnects at once. Await this before disposing the services
-    /// those saves are using, or they are lost.
-    /// </summary>
-    public async Task WaitForRunningSaves()
-    {
-        await Task.WhenAny(_lastSave, Task.Delay(TimeSpan.FromSeconds(30)));
-    }
+    public Task WaitForRunningSaves() => saveQueue.WaitForRunningSaves(project);
 
     public void Dispose()
     {

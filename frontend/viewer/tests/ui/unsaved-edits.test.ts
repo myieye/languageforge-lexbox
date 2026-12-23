@@ -295,6 +295,12 @@ test.describe('Edits that could not be saved', () => {
       await lexeme.fill(text);
       await lexeme.blur();
     }
+    // session storage is small: only the first one may have been sent, so the others are kept as one
+    const kept = await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((k) => k.startsWith('unsaved-entry'))!;
+      return (JSON.parse(sessionStorage.getItem(key)!) as {after: IEntry}[]).map((e) => e.after.lexemeForm.seh);
+    });
+    expect(kept).toEqual(['one', 'three']);
     await connection(page, 'restored');
     await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('three');
     await expect(notSavedMessage(page)).toHaveCount(0);

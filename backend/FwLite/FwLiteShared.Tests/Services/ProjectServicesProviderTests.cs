@@ -31,7 +31,8 @@ public class ProjectServicesProviderTests : IDisposable
         var crdtProjects = _services.GetRequiredService<CrdtProjectsService>();
         _provider = new ProjectServicesProvider(crdtProjects, _services, lexboxProjectService: null!,
             [new NoFwDataProjects()], analytics: null!,
-            new StartupProjectWarmup(_services, crdtProjects, NullLogger<StartupProjectWarmup>.Instance));
+            new StartupProjectWarmup(_services, crdtProjects, NullLogger<StartupProjectWarmup>.Instance),
+            new ProjectSaveQueue());
     }
 
     public void Dispose()
@@ -97,6 +98,29 @@ public class ProjectServicesProviderTests : IDisposable
         save.IsCompletedSuccessfully.Should().BeTrue();
         await leavingTheProject;
         provider._projectScopes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ReopeningAProject_ShowsTheEditsThatAreStillBeingSaved()
+    {
+        await using var services = await StartWithExampleProject();
+        await using var closedPage = services.CreateAsyncScope();
+        var closed = await closedPage.ServiceProvider.GetRequiredService<ProjectServicesProvider>().OpenCrdtProject("example");
+        var before = (await closed!.MiniLcm.Value.GetEntries())[0];
+        var saves = new List<Task>();
+        for (var i = 1; i <= 8; i++)
+        {
+            var after = WithCitationForm(before, $"typed {i}");
+            saves.Add(closed.MiniLcm.Value.UpdateEntry(before, after));
+            before = after;
+        }
+
+        await using var newPage = services.CreateAsyncScope();
+        var reopened = await newPage.ServiceProvider.GetRequiredService<ProjectServicesProvider>().OpenCrdtProject("example");
+        var entry = await reopened!.MiniLcm.Value.GetEntry(before.Id);
+
+        entry!.CitationForm["de"].Should().Be("typed 8");
+        await Task.WhenAll(saves);
     }
 
     private async Task<ServiceProvider> StartWithExampleProject()

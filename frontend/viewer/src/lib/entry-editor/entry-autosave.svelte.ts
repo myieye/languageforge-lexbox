@@ -60,17 +60,19 @@ export class EntryAutosave {
     if (this.#base?.id !== entry.id) throw new Error('Not sure what to compare against');
     const key = this.#key(entry.id);
     const edits = unsaved.get(key) ?? [];
+    const interrupted = isInterrupted(edits);
     const after = $state.snapshot(entry);
     if (this.#notSentYet && this.#notSentYet === edits.at(-1)) {
-      this.#notSentYet.after = after; // fields removed together also save together
+      // Fields removed together also save together, and so does everything typed without a connection
+      this.#notSentYet.after = after;
       this.#keep(key, edits);
     } else {
       const edit = {before: this.#base, after};
-      const interrupted = isInterrupted(edits);
       this.#keep(key, [...edits, edit]);
-      if (interrupted) void this.#recover(key);
-      else void this.#send(key, edit);
+      this.#notSentYet = edit;
+      if (!interrupted) void this.#send(key, edit);
     }
+    if (interrupted) void this.#recover(key);
     this.#base = after;
   }
 
@@ -106,7 +108,6 @@ export class EntryAutosave {
 
   async #send(key: string, edit: EntryEdit): Promise<void> {
     inFlight.add(edit);
-    this.#notSentYet = edit;
     await Promise.resolve();
     if (this.#notSentYet === edit) this.#notSentYet = undefined;
     const {before, after} = edit;

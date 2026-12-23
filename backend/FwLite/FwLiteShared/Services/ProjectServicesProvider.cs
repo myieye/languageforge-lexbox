@@ -21,7 +21,8 @@ public class ProjectServicesProvider(
     LexboxProjectService lexboxProjectService,
     IEnumerable<IProjectProvider> projectProviders,
     IAnalyticsService analytics,
-    StartupProjectWarmup startupProjectWarmup
+    StartupProjectWarmup startupProjectWarmup,
+    ProjectSaveQueue saveQueue
 ): IAsyncDisposable
 {
     private IProjectProvider? FwDataProjectProvider =>
@@ -58,6 +59,7 @@ public class ProjectServicesProvider(
             await startupProjectWarmup.WaitFor(code);
             var project = crdtProjectsService.GetProject(code);
             if (project is null) return null;
+            await saveQueue.WaitForRunningSaves(project);
             var serviceScope = serviceProvider.CreateAsyncScope();
             ProjectScope? scope = null;
             try
@@ -99,6 +101,7 @@ public class ProjectServicesProvider(
                                   throw new InvalidOperationException("FwData Project provider is not available");
             var project = projectProvider.GetProject(projectName);
             if (project is null) return null;
+            await saveQueue.WaitForRunningSaves(project);
             var serviceScope = serviceProvider.CreateAsyncScope();
             ProjectScope? scope = null;
             IMiniLcmApi? api = null;
