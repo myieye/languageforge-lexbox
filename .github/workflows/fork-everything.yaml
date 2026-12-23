@@ -197,7 +197,7 @@ jobs:
   delete-images:
     name: Delete old images from the cache
     needs: [images, fw-lite-e2e, server-tests, lexbox-playwright]
-    if: always()
+    if: ${{ !cancelled() }} # after a cancelled run, the next run cleans up
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
