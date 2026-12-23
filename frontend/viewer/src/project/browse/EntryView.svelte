@@ -13,6 +13,7 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
+  import {textsTypedInRemovedParts} from '$lib/entry-editor/changed-texts';
   import {EntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
   import {copy} from '$lib/entry-editor/entry-persistence.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
@@ -127,7 +128,9 @@
     if (id !== entryId || !refreshed) return; // entryId may have changed mid-fetch
     refreshNeeded = autosave.hasUnsavedEdits;
     if (refreshNeeded) return;
+    const lostTexts = entry && latestPersistedSnapshot ? textsTypedInRemovedParts(latestPersistedSnapshot, entry, refreshed) : [];
     setEntry(refreshed);
+    if (lostTexts.length) notifyNotSaved($t`Not saved, because it was deleted while you were typing`, lostTexts);
   }
 
   eventBus.onEntryDeleted(id => {

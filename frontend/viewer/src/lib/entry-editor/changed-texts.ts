@@ -1,3 +1,6 @@
+import type {ReadonlyDeep} from 'type-fest';
+
+import type {IEntry} from '$lib/dotnet-types';
 import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
 import {asString} from '$project/data';
 
@@ -19,6 +22,23 @@ export function missingTexts(value: unknown, texts: string[]): string[] {
   // The backend stores text decomposed
   const present = new Set(changedTexts(undefined, value).map((text) => text.normalize()));
   return texts.filter((text) => !present.has(text.normalize()));
+}
+
+/** The texts typed into senses and examples that `incoming` no longer has. */
+export function textsTypedInRemovedParts(
+  saved: ReadonlyDeep<IEntry>,
+  edited: ReadonlyDeep<IEntry>,
+  incoming: ReadonlyDeep<IEntry>,
+): string[] {
+  const kept = new Set(parts(incoming).map((part) => part.id));
+  const removed = edited.senses.flatMap<{id: string}>((sense) =>
+    kept.has(sense.id) ? sense.exampleSentences.filter((example) => !kept.has(example.id)) : [sense],
+  );
+  return removed.flatMap((part) => changedTexts(parts(saved).find((p) => p.id === part.id), part));
+}
+
+function parts(entry: ReadonlyDeep<IEntry>): {id: string}[] {
+  return entry.senses.flatMap<{id: string}>((sense) => [sense, ...sense.exampleSentences]);
 }
 
 function counterpart(before: unknown, key: string, value: unknown): unknown {

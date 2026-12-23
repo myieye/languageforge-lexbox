@@ -3278,6 +3278,10 @@ msgstr ""
 msgid "Not saved yet: your last changes will be saved when the connection is back."
 msgstr ""
 
+#: src/project/browse/EntryView.svelte
+msgid "Not saved, because it was deleted while you were typing"
+msgstr ""
+
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"

@@ -102,3 +102,42 @@ test.describe('Removed from outside while one of its rich-text fields has unsave
     expect(JSON.stringify(await projectPage.api.getEntry(entryId))).toContain('sentence-2"');
   });
 });
+
+test('the edit of a removed sense does not ask the backend to create the sense again', async ({page}) => {
+  const {entryId} = await openEntryWithTwoSenses(page);
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const updateEntry = api.updateEntry.bind(api);
+    api.updateEntry = (before, after) => {
+      const calls = JSON.parse(sessionStorage.getItem('test-calls') ?? '[]') as unknown[];
+      sessionStorage.setItem('test-calls', JSON.stringify([...calls, [before.senses.length, after.senses.length]]));
+      return updateEntry(before, after);
+    };
+  });
+  const definition = await typeUnsaved(page, 'definition', 'definition-2');
+
+  await page.evaluate(async (entryId) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    await api.deleteSense(entryId, (await api.getEntry(entryId))!.senses[1].id);
+  }, entryId);
+  await expectRemoved(definition);
+
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('test-calls') ?? '[]') as unknown))
+    .toEqual([[2, 2]]);
+});
+
+test('a sense deleted while its gloss is typed leaves the text to copy', async ({page}) => {
+  const {projectPage, entryId} = await openEntryWithTwoSenses(page);
+  const gloss = await projectPage.entryView.getGlossInput(1, 'Eng');
+  await gloss.fill('typed-gloss');
+
+  await page.evaluate(async (entryId) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    await api.deleteSense(entryId, (await api.getEntry(entryId))!.senses[1].id);
+  }, entryId);
+
+  const toast = page.locator('[data-sonner-toast]').filter({hasText: 'Not saved, because it was deleted while you were typing'});
+  await expect(toast).toContainText('typed-gloss');
+  await expect(toast).not.toContainText('definition-2');
+  expect(JSON.stringify(await projectPage.api.getEntry(entryId))).not.toContain('typed-gloss');
+});

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 
 import type {IEntry} from '$lib/dotnet-types';
-import {changedTexts, missingTexts} from './changed-texts';
+import {changedTexts, missingTexts, textsTypedInRemovedParts} from './changed-texts';
 
 function rich(...texts: string[]) {
   return {spans: texts.map((text) => ({text, ws: 'en'}))};
@@ -38,5 +38,19 @@ describe('changedTexts', () => {
 describe('missingTexts', () => {
   it('ignores how accents are encoded', () => {
     expect(missingTexts(entry({id: 'a', gloss: 'e\u0301te\u0301'}), ['\u00e9t\u00e9', 'other'])).toEqual(['other']);
+  });
+});
+
+describe('textsTypedInRemovedParts', () => {
+  const saved = entry({id: 'a', gloss: 'one', examples: [example('x', 'ex')]}, {id: 'b', gloss: 'two'});
+
+  it('finds text typed in a removed sense or example only', () => {
+    const edited = entry({id: 'a', gloss: 'one typed', examples: [example('x', 'ex typed')]}, {id: 'b', gloss: 'two typed'});
+    expect(textsTypedInRemovedParts(saved, edited, entry({id: 'a', gloss: 'one'}))).toEqual(['ex typed', 'two typed']);
+    expect(textsTypedInRemovedParts(saved, edited, entry({id: 'b', gloss: 'two'}))).toEqual(['one typed', 'ex typed']);
+  });
+
+  it('finds nothing in removed parts nobody was typing in', () => {
+    expect(textsTypedInRemovedParts(saved, saved, entry())).toEqual([]);
   });
 });

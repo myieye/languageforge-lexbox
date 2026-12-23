@@ -3273,6 +3273,10 @@ msgstr "Not logged in, unable to open file"
 msgid "Not saved yet: your last changes will be saved when the connection is back."
 msgstr "Not saved yet: your last changes will be saved when the connection is back."
 
+#: src/project/browse/EntryView.svelte
+msgid "Not saved, because it was deleted while you were typing"
+msgstr "Not saved, because it was deleted while you were typing"
+
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
