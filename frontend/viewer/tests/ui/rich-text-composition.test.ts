@@ -175,6 +175,35 @@ test.describe('Typing with an input method in a rich-text field', () => {
     await expectSaved(page, note, 'en', [{text: 'kaba\u2028x', ws: 'en'}]);
   });
 
+  test('text composed on a new line is not duplicated', async ({page}) => {
+    const note = await openNote(page, []);
+    await note.click();
+    await page.keyboard.type('ab');
+    await page.keyboard.press('Shift+Enter');
+    await composeKaba();
+    await expectSaved(page, note, 'en', [{text: 'ab\u2028kaba', ws: 'en'}]);
+  });
+
+  test('two line breaks stay in one span', async ({page}) => {
+    const note = await openNote(page, []);
+    await note.click();
+    await page.keyboard.type('ab');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('x');
+    await expectSaved(page, note, 'en', [{text: 'ab\u2028\u2028x', ws: 'en'}]);
+  });
+
+  test('backspace removes a line break at the end', async ({page}) => {
+    const note = await openNote(page, []);
+    await note.click();
+    await page.keyboard.type('ab');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('x');
+    await expectSaved(page, note, 'en', [{text: 'abx', ws: 'en'}]);
+  });
+
   test('ordinary typing in a never-filled field can be undone, erased and composed over', async ({page}) => {
     const note = await openNote(page, []);
     await note.click();

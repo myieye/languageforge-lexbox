@@ -282,7 +282,13 @@
             if (dispatch) {
               const tr = state.tr.insertText(newLine);
               // a line break at the end only shows if a <br> follows
-              if (tr.doc.lastChild?.lastChild?.isText) tr.insert(tr.doc.content.size - 1, textSchema.node('br'));
+              if (tr.doc.lastChild?.lastChild?.isText) {
+                const textEnd = tr.doc.content.size - 1;
+                const caret = Math.min(tr.selection.from, textEnd);
+                tr.insert(textEnd, textSchema.node('br'));
+                // inserting moves the caret behind the <br>, where text can't go
+                tr.setSelection(TextSelection.create(tr.doc, caret));
+              }
               dispatch(tr);
             }
             return true;
