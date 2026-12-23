@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using LcmCrdt.RemoteSync;
+using LcmCrdt.Utils;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Refit;
@@ -83,5 +85,25 @@ public class CrdtHttpSyncServiceTests
 
         failure.Message.Should().NotContain("out of date").And.Contain("520");
         failure.InnerException.Should().BeOfType<ApiException>().Which.StatusCode.Should().Be((HttpStatusCode)520);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2026-01-02T03:04:05Z")]
+    public async Task DownloadedCommits_GetThisSyncsDate_NotTheServersDate(string? date)
+    {
+        DateTimeOffset? syncDate = date is null ? null : DateTimeOffset.Parse(date, CultureInfo.InvariantCulture);
+        var commit = new Commit(Guid.NewGuid()) { ClientId = Guid.NewGuid(), HybridDateTime = new HybridDateTime(DateTimeOffset.UtcNow, 0) };
+        commit.SetSyncDate(DateTimeOffset.UnixEpoch);
+        var state = new SyncState(new Dictionary<Guid, long>());
+        var response = new ApiResponse<ChangesResult<Commit>>(new HttpResponseMessage(HttpStatusCode.OK),
+            new ChangesResult<Commit>([commit], state), new RefitSettings());
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        ISyncable syncable = new CrdtProjectSync(new StubSyncHttp(() => HttpStatusCode.OK, response), Guid.NewGuid(), Guid.NewGuid(),
+            NewService(cache), Authority, syncDate);
+
+        var changes = await syncable.GetChanges(state);
+
+        changes.MissingFromClient.Should().ContainSingle().Which.SyncDate().Should().Be(syncDate);
     }
 }

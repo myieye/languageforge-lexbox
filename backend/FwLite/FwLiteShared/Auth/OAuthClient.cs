@@ -82,11 +82,12 @@ public class OAuthClient
         _application = builder.Build();
     }
 
-    //test seam — skips persistent cache wiring; only GetAuth/Logout are safe to exercise via this ctor.
+    //test seam — skips persistent cache wiring; SignIn isn't safe to exercise via this ctor, and CreateHttpClient needs the handler factory.
     internal OAuthClient(IPublicClientApplication application,
         LexboxServer lexboxServer,
         ILogger<OAuthClient> logger,
-        GlobalEventBus globalEventBus)
+        GlobalEventBus globalEventBus,
+        IHttpMessageHandlerFactory? httpMessageHandlerFactory = null)
     {
         _application = application;
         _lexboxServer = lexboxServer;
@@ -94,7 +95,7 @@ public class OAuthClient
         _globalEventBus = globalEventBus;
         _cacheConfigured = true;
 
-        _httpMessageHandlerFactory = null!;
+        _httpMessageHandlerFactory = httpMessageHandlerFactory!;
         _options = null!;
         _oAuthService = null!;
     }

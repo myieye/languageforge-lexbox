@@ -1,3 +1,4 @@
+using System.Globalization;
 using FwLiteShared.Auth;
 using FwLiteShared.Events;
 using FwLiteShared.Projects;
@@ -27,6 +28,7 @@ public class SyncService(
     IOptions<AuthConfig> authOptions,
     ILogger<SyncService> logger,
     SyncRepository syncRepository,
+    IPreferencesService preferences,
     SyncResultsProcessor syncResultsProcessor)
 {
     public async Task<SyncResults> SafeExecuteSync(bool skipNotifications = false)
@@ -81,12 +83,14 @@ public class SyncService(
             return new SyncResults([], [], false);
         }
 
+        var synced = false;
         try
         {
             var currentUser = await oAuthClient.GetCurrentUser();
             await currentProjectService.UpdateLastUser(currentUser?.Name, currentUser?.Id);
 
-            var remoteModel = await remoteSyncServiceServer.CreateProjectSyncable(project, httpClient);
+            var syncDate = DateTimeOffset.UtcNow;//create sync date first to ensure it's consistent and not based on how long it takes to sync
+            var remoteModel = await remoteSyncServiceServer.CreateProjectSyncable(project, httpClient, syncDate);
             if (!await remoteModel.ShouldSync())
             {
                 logger.LogInformation("Unable to connect to server when syncing project {ProjectName}", project.Name);
@@ -95,7 +99,6 @@ public class SyncService(
             }
 
             await UploadPendingMedia();
-            var syncDate = DateTimeOffset.UtcNow;//create sync date first to ensure it's consistent and not based on how long it takes to sync
             var unsyncedCommitIds = await syncRepository.GetUnsyncedCommitIds();
             var syncResults = await dataModel.SyncWith(remoteModel);
             if (!syncResults.IsSynced)
@@ -105,10 +108,13 @@ public class SyncService(
                 return syncResults;
             }
             logger.LogInformation("Synced project {ProjectName} with server", project.Name);
-            UpdateSyncStatus(SyncStatus.Success);
-            await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
             await syncRepository.UpdateSyncDate(syncDate,
                 [.. unsyncedCommitIds, .. syncResults.MissingFromLocal.Concat(syncResults.MissingFromRemote).Select(c => c.Id)]);
+            RememberLastSyncDate(project.Id);
+            await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
+            // After the sync date, so listeners that count unsynced changes don't count the ones just sent
+            UpdateSyncStatus(SyncStatus.Success);
+            synced = true;
             await TryRefreshUserRole(server, project, refreshServerProjects);
             // Best-effort: if the push listener failed to start at project-open (e.g. user was offline), this
             // restarts it now that we know auth + network are healthy. If it's already running, the cache
@@ -128,6 +134,12 @@ public class SyncService(
             logger.LogInformation(e, "Lost connection while syncing project {ProjectName}", project.Name);
             UpdateSyncStatus(SyncStatus.Offline);
             return new SyncResults([], [], false);
+        }
+        // E.g. the server refused our changes. Without this the status of an earlier, successful sync would stay up.
+        catch when (!synced)
+        {
+            UpdateSyncStatus(SyncStatus.UnknownError);
+            throw;
         }
     }
 
@@ -210,6 +222,42 @@ public class SyncService(
         var remoteChanges = await remoteChangesPending;
         if (localChanges is null) return null;
         return new PendingCommits(localChanges.Value, remoteChanges);
+    }
+
+    /// <summary>
+    /// How many commits on this device aren't known to be on the server. Unlike <see cref="CountPendingCrdtCommits"/> it never
+    /// asks the server, so it also answers offline. Null if the project has no server or they couldn't be counted.
+    /// </summary>
+    public async Task<int?> CountUnsentCommits()
+    {
+        var project = await currentProjectService.GetProjectData();
+        if (!authOptions.Value.TryGetServer(project, out _)) return null;
+        return await syncRepository.CountPendingCommits();
+    }
+
+    internal static string LastSyncKey(Guid projectId) => $"lastSync.{projectId}";
+
+    /// <summary>
+    /// When this device last synced with the server, also if there was nothing to exchange. Commits only record the last
+    /// sync that exchanged something; that's the fallback for a project that last synced with an older version.
+    /// </summary>
+    public async Task<DateTimeOffset?> GetLastSyncDate()
+    {
+        var project = await currentProjectService.GetProjectData();
+        if (DateTimeOffset.TryParse(preferences.Get(LastSyncKey(project.Id)), CultureInfo.InvariantCulture, out var lastSync)) return lastSync;
+        return await syncRepository.GetLatestSyncedCommitDate();
+    }
+
+    private void RememberLastSyncDate(Guid projectId)
+    {
+        try
+        {
+            preferences.Set(LastSyncKey(projectId), DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed to save the last sync date");
+        }
     }
 
     public async Task UploadPendingMedia()

@@ -1,0 +1,314 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using FwLiteShared.Auth;
+using FwLiteShared.Events;
+using FwLiteShared.Projects;
+using FwLiteShared.Services;
+using FwLiteShared.Sync;
+using FwLiteShared.Tests.AppUpdate;
+using LcmCrdt;
+using LexCore.Entities;
+using LexCore.Sync;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Microsoft.Identity.Client;
+using MiniLcm;
+using MiniLcm.Models;
+using Moq;
+using SIL.Harmony;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
+
+namespace FwLiteShared.Tests.Sync;
+
+/// <summary>What the app says about sent work after each kind of sync, with two devices and a fake server.</summary>
+public class SyncServiceTests : IAsyncLifetime
+{
+    private static readonly LexboxServer Server = new(new Uri("https://example.test/"), "Test");
+    private static readonly Guid ProjectId = Guid.Parse("0c2f7f43-5e0b-4c55-9a1f-2f4a0f1a7f11");
+
+    private readonly string _projectPath = Directory.CreateTempSubdirectory("fwlite-sync-service-").FullName;
+    private readonly FakeLexbox _lexbox = new();
+    private readonly SignedInClientFactory _login;
+    private readonly ServiceProvider _services;
+    private Device _device = null!;
+    private Device _otherDevice = null!;
+
+    public SyncServiceTests()
+    {
+        _services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(new ConfigurationRoot([]))
+            .AddFwLiteShared(Mock.Of<IHostEnvironment>(e => e.EnvironmentName == Environments.Production))
+            .Configure<AuthConfig>(config => config.LexboxServers = [Server])
+            .Configure<LcmCrdtConfig>(config => config.ProjectPath = _projectPath)
+            .AddSingleton<IHttpMessageHandlerFactory>(_lexbox)
+            .AddSingleton<OAuthClientFactory, SignedInClientFactory>()
+            .AddSingleton(Mock.Of<ILexboxSignalRConnectionFactory>())
+            .AddSingleton<IPreferencesService, InMemoryPreferencesService>()
+            .BuildServiceProvider();
+        _lexbox.JsonOptions = _services.GetRequiredService<IOptions<HarmonyConfig>>().Value.MakeLcmCrdtSyncJsonOptions();
+        _login = (SignedInClientFactory)_services.GetRequiredService<OAuthClientFactory>();
+    }
+
+    public async Task InitializeAsync()
+    {
+        _device = await CreateDevice("device", Server);
+        _otherDevice = await CreateDevice("other-device", Server);
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _device.Scope.DisposeAsync();
+        await _otherDevice.Scope.DisposeAsync();
+        // pooled connections keep the projects' files open
+        foreach (var file in Directory.EnumerateFiles(_projectPath, "*.sqlite", SearchOption.AllDirectories))
+        {
+            await using var connection = new SqliteConnection($"Data Source={file}");
+            SqliteConnection.ClearPool(connection);
+        }
+        await _services.DisposeAsync();
+        Directory.Delete(_projectPath, recursive: true);
+    }
+
+    [Fact]
+    public async Task SentWork_CountsAsSent_BeforeSuccessIsAnnounced()
+    {
+        await _device.Edit();
+        (await _device.Sync.CountUnsentCommits()).Should().Be(1);
+        var unsentWhenAnnounced = new List<int?>();
+        using var _ = _device.OnSyncStatus(_ => unsentWhenAnnounced.Add(_device.Sync.CountUnsentCommits().GetAwaiter().GetResult()));
+
+        (await _device.Sync.ExecuteSync()).IsSynced.Should().BeTrue();
+
+        unsentWhenAnnounced.Should().Equal([0], "the screen counts again when it hears about the sync");
+    }
+
+    [Fact]
+    public async Task ARefusedUpload_IsReportedAsFailed_AndStaysUnsent()
+    {
+        await _device.Edit();
+        await _device.Sync.ExecuteSync();
+        await _device.Edit();
+        _lexbox.UploadResponse = HttpStatusCode.Forbidden;
+
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<Exception>();
+
+        _device.LastStatus.Should().Be(SyncStatus.UnknownError, "the last sync's success no longer holds");
+        (await _device.Sync.CountUnsentCommits()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task WhenOnlyTheUploadFails_AnotherDevicesEditsDontCountAsUnsent()
+    {
+        await _otherDevice.Edit();
+        await _otherDevice.Edit();
+        await _otherDevice.Sync.ExecuteSync();
+        await _device.Edit();
+        _lexbox.UploadResponse = HttpStatusCode.InternalServerError;
+
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<Exception>();
+
+        (await _device.CountCommits()).Should().Be(3, "the download worked");
+        (await _device.Sync.CountUnsentCommits()).Should().Be(1, "only this device's own edit never reached the server");
+
+        _lexbox.UploadResponse = HttpStatusCode.OK;
+        await _device.Sync.ExecuteSync();
+        (await _device.Sync.CountUnsentCommits()).Should().Be(0);
+        _device.LastStatus.Should().Be(SyncStatus.Success);
+        _lexbox.Commits.Should().HaveCount(3);
+    }
+
+    [Theory]
+    [InlineData("checkConnection")]
+    [InlineData("changes")]
+    [InlineData("add")]
+    public async Task ALostConnection_IsOffline_AndKeepsTheWorkUnsent(string request)
+    {
+        await _device.Edit();
+        _lexbox.LoseConnectionOn = request;
+
+        (await _device.Sync.ExecuteSync()).IsSynced.Should().BeFalse();
+
+        _device.LastStatus.Should().Be(SyncStatus.Offline);
+        (await _device.Sync.CountUnsentCommits()).Should().Be(1);
+        (await _device.Sync.GetLastSyncDate()).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LoggedOut_StillCountsUnsentWork()
+    {
+        await _device.Edit();
+        _login.LoggedIn = false;
+
+        (await _device.Sync.ExecuteSync()).IsSynced.Should().BeFalse();
+
+        _device.LastStatus.Should().Be(SyncStatus.NotLoggedIn);
+        (await _device.Sync.CountUnsentCommits()).Should().Be(1);
+        _lexbox.Requests.Should().BeEmpty("the count must not need the server");
+    }
+
+    [Fact]
+    public async Task AnEditMadeDuringTheSync_StaysUnsent()
+    {
+        await _device.Edit();
+        _lexbox.BeforeUploadResponse = () => _device.Edit();
+
+        await _device.Sync.ExecuteSync();
+
+        (await _device.Sync.CountUnsentCommits()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ASyncWithNothingToExchange_MovesTheLastSyncDate()
+    {
+        await _device.Edit();
+        await _device.Sync.ExecuteSync();
+        var firstSync = await _device.Sync.GetLastSyncDate();
+        firstSync.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+        await Task.Delay(TimeSpan.FromMilliseconds(20));
+
+        await _device.Sync.ExecuteSync();
+        var secondSync = await _device.Sync.GetLastSyncDate();
+        secondSync.Should().BeAfter(firstSync!.Value);
+
+        _lexbox.UploadResponse = HttpStatusCode.Forbidden;
+        await _device.Edit();
+        await _device.Sync.SafeExecuteSync();
+        (await _device.Sync.GetLastSyncDate()).Should().Be(secondSync, "a failed sync isn't a sync");
+    }
+
+    [Fact]
+    public async Task AProjectSyncedByAnOlderVersion_KeepsItsLastSyncDate()
+    {
+        await _device.Edit();
+        await _device.Sync.ExecuteSync();
+        _services.GetRequiredService<IPreferencesService>().Remove(SyncService.LastSyncKey(ProjectId));
+
+        (await _device.Sync.GetLastSyncDate()).Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
+    public async Task WithoutAServer_ThereIsNoUnsentCount()
+    {
+        var local = await CreateDevice("local-only", server: null);
+        await using var _ = local.Scope;
+        await local.Edit();
+
+        (await local.Sync.CountUnsentCommits()).Should().BeNull("there is nowhere to send it");
+    }
+
+    private async Task<Device> CreateDevice(string code, LexboxServer? server)
+    {
+        var project = await _services.GetRequiredService<CrdtProjectsService>()
+            .CreateProject(new(code, code, server is null ? Guid.NewGuid() : ProjectId, server?.Authority));
+        var scope = _services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(project);
+        return new Device(scope, project);
+    }
+
+    private class Device
+    {
+        private readonly CrdtProject _project;
+
+        public Device(AsyncServiceScope scope, CrdtProject project)
+        {
+            Scope = scope;
+            _project = project;
+            OnSyncStatus(status => LastStatus = status);
+        }
+
+        public AsyncServiceScope Scope { get; }
+        public SyncStatus? LastStatus { get; private set; }
+        public SyncService Sync => Scope.ServiceProvider.GetRequiredService<SyncService>();
+
+        public Task Edit() => Scope.ServiceProvider.GetRequiredService<IMiniLcmApi>()
+            .CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "test" } });
+
+        public async Task<int> CountCommits() =>
+            (await Scope.ServiceProvider.GetRequiredService<DataModel>().GetSyncState()).ClientStates.Sum(c => c.CommitCount);
+
+        public IDisposable OnSyncStatus(Action<SyncStatus> onStatus) => Scope.ServiceProvider.GetRequiredService<GlobalEventBus>()
+            .OnGlobalEvent.Subscribe(e =>
+            {
+                if (e is ProjectEvent { Event: SyncEvent sync } projectEvent && projectEvent.MatchesProject(_project)) onStatus(sync.Status);
+            });
+    }
+
+    private class SignedInClientFactory(IServiceProvider provider, IOptions<AuthConfig> options, ILogger<OAuthClientFactory> logger,
+        GlobalEventBus eventBus, IHttpMessageHandlerFactory handlerFactory) : OAuthClientFactory(provider, options, logger)
+    {
+        private static readonly IAccount Account =
+            Mock.Of<IAccount>(a => a.Username == "Test User" && a.HomeAccountId == new AccountId("uid.tid", "uid", "tid"));
+        private OAuthClient? _client;
+        public bool LoggedIn { get; set; } = true;
+
+        public override OAuthClient GetClient(LexboxServer server) => _client ??= new SignedInClient(Application(), eventBus, handlerFactory);
+
+        private IPublicClientApplication Application()
+        {
+            var application = new Mock<IPublicClientApplication>();
+            application.Setup(a => a.GetAccountsAsync()).ReturnsAsync(() => LoggedIn ? [Account] : []);
+            return application.Object;
+        }
+    }
+
+    private class SignedInClient(IPublicClientApplication application, GlobalEventBus eventBus, IHttpMessageHandlerFactory handlerFactory)
+        : OAuthClient(application, Server, NullLogger<OAuthClient>.Instance, eventBus, handlerFactory)
+    {
+        internal override Task<AuthenticationResult> AcquireTokenSilentAsync(IAccount account, bool forceRefresh) =>
+            Task.FromResult(new AuthenticationResult("token", false, null, DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow.AddHours(1),
+                null, account, null, DefaultScopes, Guid.Empty));
+    }
+
+    private class FakeLexbox : HttpMessageHandler, IHttpMessageHandlerFactory
+    {
+        public List<Commit> Commits { get; } = [];
+        public List<string> Requests { get; } = [];
+        public HttpStatusCode UploadResponse { get; set; } = HttpStatusCode.OK;
+        public string? LoseConnectionOn { get; set; }
+        public Func<Task>? BeforeUploadResponse { get; set; }
+        public JsonSerializerOptions JsonOptions { get; set; } = null!;
+
+        public HttpMessageHandler CreateHandler(string name) => this;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var endpoint = request.RequestUri!.Segments[^1];
+            Requests.Add(endpoint);
+            if (endpoint == LoseConnectionOn) throw new HttpRequestException("The connection was lost");
+            switch (endpoint)
+            {
+                case "checkConnection":
+                    return new HttpResponseMessage(HttpStatusCode.OK);
+                case "changes":
+                    var known = (await Read<SyncState>(request)).ClientHeads;
+                    return Json(new ChangesResult<Commit>(
+                        [.. Commits.Where(c => !known.TryGetValue(c.ClientId, out var head) || c.DateTime.ToUnixTimeMilliseconds() > head)],
+                        new SyncState(await SIL.Harmony.Core.QueryHelpers.BuildSyncState(Commits.Select(c => new SimpleCommit(c.ClientId, c.Id, c.DateTime)).ToAsyncEnumerable()))));
+                case "add":
+                    var commits = await Read<Commit[]>(request);
+                    if (UploadResponse == HttpStatusCode.OK) Commits.AddRange(commits);
+                    if (BeforeUploadResponse is not null) await BeforeUploadResponse();
+                    return new HttpResponseMessage(UploadResponse);
+                case "listProjectsV2":
+                    return Json(new ListProjectsResult([], false));
+                default:
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+        }
+
+        private async Task<T> Read<T>(HttpRequestMessage request) =>
+            JsonSerializer.Deserialize<T>(await request.Content!.ReadAsStringAsync(), JsonOptions)!;
+
+        private HttpResponseMessage Json<T>(T value) => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(value, JsonOptions), Encoding.UTF8, "application/json")
+        };
+    }
+}
