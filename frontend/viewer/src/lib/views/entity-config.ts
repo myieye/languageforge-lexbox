@@ -146,12 +146,14 @@ export const entityConfig = {
 } as const satisfies {[E in keyof EntityModels]: EditorFields<E>};
 
 export type EntityType = keyof typeof entityConfig;
+export const entityTypes = Object.keys(entityConfig) as EntityType[];
 export type EntityFields<T extends EntityType> = Exclude<keyof (typeof entityConfig[T]), '$label'> & string;
 export type EntityConfig<T extends EntityType> = {$label: ViewText} & Record<EntityFields<T>, FieldData> & EntityData;
 export type ViewFieldId<T extends EntityType> = Exclude<EntityFields<T>, BorrowedFields[T]>;
 export type EntryFieldId = ViewFieldId<'entry'>;
 export type SenseFieldId = ViewFieldId<'sense'>;
 export type ExampleFieldId = ViewFieldId<'example'>;
+/** Unique across the three entities, so code can pass one without its entity. Ids made at run time must be too. */
 export type FieldId = EntryFieldId | SenseFieldId | ExampleFieldId;
 
 export function getEntityConfig<T extends EntityType>(entityType: T): EntityConfig<T> {
@@ -166,9 +168,12 @@ export function entityFieldIds<T extends EntityType>(entityType: T): EntityField
   return Object.keys(entityConfig[entityType]).filter((k): k is EntityFields<T> => k !== '$label');
 }
 
+/** A field by an id that may come from stored data, e.g. a view or change saved by another version. */
+export function findField(entityType: EntityType, fieldId: string): FieldData | undefined {
+  if (!(entityFieldIds(entityType) as string[]).includes(fieldId)) return undefined;
+  return (entityConfig[entityType] as unknown as Record<string, FieldData>)[fieldId];
+}
+
 export function newEntryFieldIds(): FieldId[] {
-  return Object.values(entityConfig)
-    .flatMap(fields => Object.entries<FieldData | ViewText>(fields))
-    .filter(([, field]) => typeof field === 'object' && 'newEntry' in field)
-    .map(([fieldId]) => fieldId as FieldId);
+  return entityTypes.flatMap(type => (entityFieldIds(type) as FieldId[]).filter(id => findField(type, id)?.newEntry));
 }

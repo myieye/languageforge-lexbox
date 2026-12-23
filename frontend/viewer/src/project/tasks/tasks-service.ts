@@ -1,6 +1,6 @@
 import {asString, useWritingSystemService, type WritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
-import {getEntityConfig, type FieldData, type FieldId} from '$lib/views/entity-config';
+import {findField, type FieldId} from '$lib/views/entity-config';
 import {vt, type ViewText} from '$lib/views/view-text';
 import {gt, msg} from 'svelte-i18n-lingui';
 import type {IEntry, IExampleSentence, IMultiString, IRichMultiString, IRichString, ISense, IWritingSystem, WritingSystemType} from '$lib/dotnet-types';
@@ -54,7 +54,7 @@ export interface Task {
 export function taskLabel(task: Task): ViewText {
   if (task.fieldLabel) return task.fieldLabel;
   const entity = task.subjectType === 'example-sentence' ? 'example' : task.subjectType;
-  return (getEntityConfig(entity) as Record<string, {label: ViewText}>)[task.subjectFields[0]].label;
+  return findField(entity, task.subjectFields[0])!.label;
 }
 
 export class TasksService {
@@ -289,7 +289,7 @@ export class TasksService {
     const object = entity === 'entry' ? subject.entry : entity === 'sense' ? subject.sense : subject.exampleSentence;
     if (!object) return [];
     return task.contextFields.flatMap(fieldId => {
-      const text = (getEntityConfig(entity) as Partial<Record<FieldId, FieldData>>)[fieldId]?.text;
+      const text = findField(entity, fieldId)?.text;
       if (!text) return [];
       const owner = object as unknown as ContextField['owner'];
       const withValue = writingSystems[text.ws].filter(ws => asString(owner[fieldId][ws.wsId]));
