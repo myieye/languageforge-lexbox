@@ -25,37 +25,32 @@ for (const {name, viewport} of [
   test.describe(name, () => {
     test.use({viewport});
 
-    test('a failed sync says what was not sent, in the list and the details', async ({page}, testInfo) => {
+    test('a failed sync says what was not sent, in the list and the details', async ({page}) => {
       const dialog = await openSyncDialog(page, {status: SyncStatus.UnknownError, unsent: 3});
       const liteMethod = dialog.getByRole('button', {name: 'Other FieldWorks Lite users'});
       await expect(liteMethod).toContainText('Sync failed');
       await expect(liteMethod).toContainText(threeUnsent);
-      await page.screenshot({path: testInfo.outputPath('list.png')});
 
       await liteMethod.click();
       await expect(dialog.getByText('Sync failed')).toBeVisible();
       await expect(dialog.getByText(threeUnsent)).toBeVisible();
       await expect(dialog.getByRole('button', {name: 'Try again'})).toBeEnabled();
-      await page.screenshot({path: testInfo.outputPath('details.png')});
     });
 
-    test('offline still says what was not sent', async ({page}, testInfo) => {
+    test('offline still says what was not sent', async ({page}) => {
       const dialog = await openSyncDialog(page, {status: SyncStatus.Offline, unsent: 3});
       await dialog.getByRole('button', {name: 'Other FieldWorks Lite users'}).click();
       await expect(dialog.getByText('Offline', {exact: true})).toBeVisible();
       await expect(dialog.getByText(threeUnsent)).toBeVisible();
-      await page.screenshot({path: testInfo.outputPath('offline.png')});
     });
 
-    test('says so when everything was sent', async ({page}, testInfo) => {
+    test('says so when everything was sent', async ({page}) => {
       const dialog = await openSyncDialog(page, {status: SyncStatus.Success, unsent: 0, toReceive: 0});
       const liteMethod = dialog.getByRole('button', {name: 'Other FieldWorks Lite users'});
       await expect(liteMethod).toContainText(allSent);
-      await page.screenshot({path: testInfo.outputPath('list.png')});
       await liteMethod.click();
       await expect(dialog.getByText('Up to date')).toBeVisible();
       await expect(dialog.getByText(allSent)).toBeVisible();
-      await page.screenshot({path: testInfo.outputPath('details.png')});
     });
   });
 }
