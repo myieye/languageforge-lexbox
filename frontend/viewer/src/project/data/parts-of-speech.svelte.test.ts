@@ -91,6 +91,7 @@ describe('finding near duplicates', () => {
     const {service} = setup({project: [pos('custom', {en: 'Ideophone', pt: 'Ideofone'})], analysis: ['en', 'pt']});
     expect(service.isTaken(' ideofone ')).toBe(true);
     expect(service.isTaken('Ideo')).toBe(false);
+    expect(service.isTaken('Ideófone')).toBe(false);
   });
 
   it('counts a standard name in any language as taken', () => {

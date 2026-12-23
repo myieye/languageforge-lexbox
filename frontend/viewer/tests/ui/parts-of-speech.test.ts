@@ -1,5 +1,6 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
 import {DemoProjectPage} from './demo-project.page';
 
 function picker(container: Page | Locator) {
@@ -118,6 +119,56 @@ test.describe('Parts of speech', () => {
       (await window.__PLAYWRIGHT_UTILS__.demoApi.getPartsOfSpeech()).find((pos) => pos.name.en === 'Renamed'),
     );
     expect(renamed!.name).toEqual({en: 'Renamed', de: 'Deutsch'});
+    await expect(page.getByRole('row').getByText(before, {exact: true})).toHaveCount(0);
+  });
+
+  test('renames an old double in one language only, and can clear a name', async ({page}) => {
+    await openFirstEntry(page);
+    await page.evaluate(async () => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      await api.createPartOfSpeech({id: crypto.randomUUID(), name: {en: 'Doubled', pt: 'Dobro'}, predefined: false});
+      await api.createPartOfSpeech({id: crypto.randomUUID(), name: {en: 'Doubled'}, predefined: false});
+    });
+    await openList(page);
+    // the list has them now, though they came after the app loaded it
+    await expect(listDialog(page).getByRole('button', {name: 'Rename Doubled'})).toHaveCount(2);
+    await listDialog(page).getByRole('button', {name: 'Rename Doubled'}).first().click();
+    const form = page.getByRole('dialog', {name: 'Rename part of speech'});
+    const portuguese = form.getByRole('textbox', {name: 'Por'});
+    const save = form.getByRole('button', {name: 'Save'});
+    await expect(portuguese).toHaveValue('Dobro');
+    await portuguese.fill('Duplo');
+    await expect(save).toBeEnabled();
+    await portuguese.fill('');
+    await form.getByRole('textbox', {name: 'Eng'}).fill(' ');
+    await expect(save).toBeDisabled();
+    await form.getByRole('textbox', {name: 'Eng'}).fill(' Once ');
+    await save.click();
+    await expect(listDialog(page)).toBeVisible();
+    const stored = await page.evaluate(async () =>
+      (await window.__PLAYWRIGHT_UTILS__.demoApi.getPartsOfSpeech()).slice(-2).map((pos) => pos.name),
+    );
+    expect(stored).toEqual([{en: 'Once'}, {en: 'Doubled'}]);
+  });
+
+  test('shows a name that another device changed after the sync', async ({page}) => {
+    await openFirstEntry(page);
+    const before = (await picker(page).innerText()).trim();
+    await page.evaluate(
+      async ({before, projectEvent, syncEvent}) => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const pos = (await api.getPartsOfSpeech()).find((p) => p.name.en === before)!;
+        await api.updatePartOfSpeech(pos, {...pos, name: {en: 'From afar'}});
+        window.lexbox.EventBus!.notifyEvent({
+          type: projectEvent,
+          isGlobal: true,
+          project: {name: api.projectName},
+          event: {type: syncEvent, isGlobal: false, status: 'Success'},
+        } as never);
+      },
+      {before, projectEvent: FwEventType.ProjectEvent, syncEvent: FwEventType.Sync},
+    );
+    await expect(picker(page)).toHaveText(/From afar/);
     await expect(page.getByRole('row').getByText(before, {exact: true})).toHaveCount(0);
   });
 
