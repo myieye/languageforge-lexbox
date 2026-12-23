@@ -163,6 +163,20 @@ public partial class MigrationTests : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// A migration dated before this one but released after it runs last on existing projects. If it rebuilds a table,
+    /// EF uses the keys of its own designer file, so the cascades come back there, and only there: a new project runs them in order.
+    /// </summary>
+    [Fact]
+    public async Task NoMigrationIsAddedJustBeforeTheForeignKeyMigration()
+    {
+        await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2);
+        await using var dbContext = await CreateDbContext();
+
+        dbContext.Database.GetMigrations().TakeWhile(id => !id.EndsWith("_ProjectedForeignKeysNoAction"))
+            .Last().Should().Be(BeforeNoActionMigration, "a new migration has to be generated on top of the foreign key migration");
+    }
+
     private Task<LcmCrdtDbContext> CreateDbContext()
     {
         return _helper.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
