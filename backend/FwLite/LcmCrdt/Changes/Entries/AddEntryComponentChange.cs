@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MiniLcm.Validators;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -59,7 +60,7 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
                 ? commit.DateTime
                 : (DateTime?)null,
         };
-        if (component.DeletedAt is null && await CreatesReferenceCycleOrDuplicate(component, context))
+        if (component.DeletedAt is null && await CreatesLoopOrDuplicate(component, context))
         {
             component.DeletedAt = commit.DateTime;
         }
@@ -67,35 +68,19 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
         return component;
     }
 
-    private static async ValueTask<bool> CreatesReferenceCycleOrDuplicate(ComplexFormComponent parent, IChangeContext context)
+    private static async ValueTask<bool> CreatesLoopOrDuplicate(ComplexFormComponent component, IChangeContext context)
     {
-        if (parent.ComplexFormEntryId == parent.ComponentEntryId) return true;
-        //used to avoid checking the same ComplexFormComponent multiple times
-        HashSet<Guid> visited = [parent.Id];
-        Queue<ComplexFormComponent> queue = new Queue<ComplexFormComponent>();
-        queue.Enqueue(parent);
-        while (queue.Count > 0)
-        {
-            var current = queue.Dequeue();
-            if (current.ComplexFormEntryId == parent.ComponentEntryId) return true;
-            await foreach (var o in context.GetObjectsReferencing(current.ComplexFormEntryId))
-            {
-                if (o is not ComplexFormComponent cfc) continue;
-                if (cfc.DeletedAt is not null) continue;
-                if (visited.Contains(cfc.Id)) continue;
-                if (current == parent)
-                {
-                    var duplicate = cfc.ComplexFormEntryId == parent.ComplexFormEntryId &&
-                                    cfc.ComponentEntryId == parent.ComponentEntryId &&
-                                    cfc.ComponentSenseId == parent.ComponentSenseId;
-                    if (duplicate) return true;
-                }
+        var isDuplicate = await ComponentsOf(component.ComplexFormEntryId).AnyAsync(c =>
+            c.ComponentEntryId == component.ComponentEntryId && c.ComponentSenseId == component.ComponentSenseId);
+        return isDuplicate || await LinkGraph.WouldCreateLoop(ToLink(component),
+            entryId => ComponentsOf(entryId).Select(ToLink),
+            throughSenses: false);
 
-                if (cfc.ComplexFormEntryId == parent.ComponentEntryId) return true;
-                queue.Enqueue(cfc);
-                visited.Add(cfc.Id);
-            }
-        }
-        return false;
+        IAsyncEnumerable<ComplexFormComponent> ComponentsOf(Guid entryId) => context.GetObjectsReferencing(entryId)
+            .OfType<ComplexFormComponent>()
+            .Where(c => c.DeletedAt is null && c.Id != component.Id && c.ComplexFormEntryId == entryId);
+
+        static LinkGraph.Link ToLink(ComplexFormComponent c) =>
+            new(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId is not null);
     }
 }
