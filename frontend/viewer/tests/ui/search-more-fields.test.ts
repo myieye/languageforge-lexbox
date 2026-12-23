@@ -218,6 +218,42 @@ test.describe('Results from definitions and examples', () => {
     }, method);
   }
 
+  test('"Show selected" jumps back to a selected entry among the extra results', async ({page}) => {
+    test.setTimeout(60_000);
+    const {list, button, moreRows} = parts(page);
+    for (let i = 0; i < 25; i++) await createEntry(page, `qzmany${String(i).padStart(2, '0')}`, `many qzscrollword ${i}`);
+    await list.searchInput.fill('qzscrollword');
+    await button.click();
+    await expect(moreRows.first()).toBeVisible();
+    const target = moreRows.filter({hasText: 'qzmany01'});
+    await target.click();
+    await expect(target).toHaveAttribute('aria-selected', 'true');
+    await expect(list.showSelectedButton).toHaveCount(0);
+
+    await moreRows.first().hover();
+    await page.mouse.wheel(0, 3000);
+    await expect(target).not.toBeInViewport();
+    await expect(list.showSelectedButton).toBeVisible();
+    await list.showSelectedButton.click();
+    await expect(target).toBeInViewport();
+    await expect(list.showSelectedButton).toHaveCount(0);
+
+    await test.step('Still after the results are loaded again', async () => {
+      await createEntry(page, 'qzmany99', 'many qzscrollword 99');
+      await expect(page.locator('[data-more-label]')).toContainText('26 more results');
+      await expect(target).toBeInViewport();
+      await moreRows.first().hover();
+      await page.mouse.wheel(0, 3000);
+      await expect(list.showSelectedButton).toBeVisible();
+    });
+
+    await test.step('A search that does not find it offers no jump', async () => {
+      await list.searchInput.fill(DEFINITION_WORD);
+      await expect(moreRows).toHaveCount(2);
+      await expect(list.showSelectedButton).toHaveCount(0);
+    });
+  });
+
   test('a failed load says so and can be tried again', async ({page}) => {
     const {list, label, button, moreRows} = parts(page);
     await list.searchInput.fill(DEFINITION_WORD);

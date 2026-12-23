@@ -126,6 +126,13 @@ export class SelectedEntryFollower {
     };
   }
 
+  /** Call when rows from `firstRow` on moved, appeared or went without a load or data change of `loader`. Never scrolls. */
+  onRowsMoved(firstRow: number): void {
+    if (!this.#ready) return;
+    if (this.#selectedIndex !== undefined && this.#selectedIndex >= 0 && this.#selectedIndex < firstRow) return;
+    void this.#locate();
+  }
+
   onLayoutChange(): void {
     this.#layoutVersion++;
   }

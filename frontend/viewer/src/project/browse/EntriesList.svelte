@@ -357,11 +357,36 @@
   const dimResults = $derived(progressBar.visible && replacingResults);
 
   let tableElem = $state<HTMLElement>();
+  const moreRowsShown = $derived(moreFields && showMoreSection && !moreMissing && !!moreResults);
+  /** The entry's row in the whole list: among the word results, or else in the section after them. -1 when it's in neither. */
+  async function rowIndexOf(words: EntryLoaderService, id: string): Promise<number> {
+    // loaded rows of the section are known not to be word results, which saves looking there
+    const loadedIndex = moreRowsShown ? moreResults?.indexById.get(id) ?? -1 : -1;
+    if (loadedIndex >= 0 && !words.results?.indexById.has(id)) return moreStart + loadedIndex;
+    const wordIndex = await words.getOrLoadEntryIndex(id);
+    if (wordIndex >= 0 || !moreRowsShown) return wordIndex;
+    const moreIndex = await moreLoader?.getOrLoadEntryIndex(id).catch(() => -1) ?? -1;
+    return moreIndex >= 0 ? moreStart + moreIndex : -1;
+  }
+  const rowSource = $derived.by(() => {
+    const words = entryLoader;
+    return words && {
+      get loading() { return words.loading; },
+      get error() { return words.error; },
+      get results() { return words.results; },
+      get latestRefreshId() { return words.latestRefreshId; },
+      getOrLoadEntryIndex: (id: string) => rowIndexOf(words, id),
+    };
+  });
   const follower = new SelectedEntryFollower({
     list: () => vList,
-    loader: () => entryLoader,
+    loader: () => rowSource,
     selectedEntryId: () => selectedEntryId,
     searchKey: () => search.trim() ? `${search}|${matchDiacritics}` : '',
+  });
+  // The section loads after the word results and moves with them, so its rows are looked up again then.
+  watch(() => ({shown: moreRowsShown, moreResults, moreStart, wordCount: results?.count ?? 0}), (current, previous) => {
+    if (current.shown || previous?.shown) follower.onRowsMoved(Math.min(current.wordCount, previous?.wordCount ?? 0));
   });
 
   $effect(() => {
