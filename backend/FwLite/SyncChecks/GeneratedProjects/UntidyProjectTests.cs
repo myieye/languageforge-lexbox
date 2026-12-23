@@ -1,20 +1,21 @@
+using SyncChecks.Projects;
+
 namespace SyncChecks.GeneratedProjects;
 
 public class UntidyProjectTests
 {
     [Fact]
-    public void EverythingSurvivesSaving()
+    public async Task EverythingSurvivesSaving()
     {
-        using var workspace = new GeneratedProjectWorkspace();
-        var project = workspace.NewProject("untidy");
-        SortedDictionary<string, string> generated;
-        using (var cache = workspace.Create(project, UntidyProject.AnalysisWritingSystems, UntidyProject.VernacularWritingSystems))
+        await using var workspace = new Workspace();
+        SortedDictionary<string, string> generated = null!;
+        var project = await workspace.AddGeneratedProject("untidy", UntidyProject.AnalysisWritingSystems, UntidyProject.VernacularWritingSystems, cache =>
         {
             UntidyProject.Fill(cache);
             generated = new ProjectContents(cache).Read();
-        }
+        });
 
-        using var reopened = workspace.Open(project);
+        using var reopened = workspace.OpenCache(project);
         var read = new ProjectContents(reopened).Read();
         // liblcm itself loses these: it writes the space, but skips it when it reads the file
         generated.Except(read).Select(lost => lost.Value).Should().HaveCount(3).And.AllSatisfy(text => text.Should().Contain("> </Run>"));
@@ -22,20 +23,24 @@ public class UntidyProjectTests
     }
 
     [Fact]
-    public void GeneratingAgainGivesTheSameContent()
+    public async Task GeneratingAgainGivesTheSameContent()
     {
-        var first = Generate();
-        var second = Generate();
+        var first = await Generate();
+        var second = await Generate();
         first.Except(second).Should().BeEmpty();
         second.Except(first).Should().BeEmpty();
         second.Should().HaveSameCount(first);
 
-        static string[] Generate()
+        static async Task<string[]> Generate()
         {
-            using var workspace = new GeneratedProjectWorkspace();
-            using var cache = workspace.Create(workspace.NewProject("untidy"), UntidyProject.AnalysisWritingSystems, UntidyProject.VernacularWritingSystems);
-            UntidyProject.Fill(cache);
-            return new ProjectContents(cache).ReadWithoutIds();
+            await using var workspace = new Workspace();
+            string[] contents = [];
+            await workspace.AddGeneratedProject("untidy", UntidyProject.AnalysisWritingSystems, UntidyProject.VernacularWritingSystems, cache =>
+            {
+                UntidyProject.Fill(cache);
+                contents = new ProjectContents(cache).ReadWithoutIds();
+            });
+            return contents;
         }
     }
 }

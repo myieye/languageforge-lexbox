@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
+using SIL.LCModel.Infrastructure;
+using SyncChecks.GeneratedProjects;
 using SyncChecks.RawFwData;
 
 namespace SyncChecks.Projects;
@@ -15,7 +17,24 @@ public class FlexProject(FwDataProject project, FwDataFactory factory)
 
     public FwDataProject Project => project;
 
+    /// <summary>The state of the last sync, which FwHeadless keeps beside the project</summary>
+    public string SyncedStatePath => Path.Combine(project.ProjectsPath, $"{project.Name}_snapshot.json");
+
     public FwDataMiniLcmApi Open() => factory.GetFwDataMiniLcmApi(project, saveOnDispose: false);
+
+    /// <summary>Changes the project the way FLEx does, without any FwLite code, and closes it.</summary>
+    public async Task Edit(Action<ProjectEditor> edit)
+    {
+        using (var api = Open())
+        {
+            // Edits that users can undo also date the entry
+            UndoableUnitOfWorkHelper.Do("Undo", "Redo", api.Cache.ActionHandlerAccessor, () => edit(new ProjectEditor(api.Cache, "edited")));
+            // Writing systems are saved only if something says so
+            lock (ProcessHome.WritingSystemsLock) api.Cache.ServiceLocator.WritingSystemManager.Save();
+            api.Save();
+        }
+        await CloseAndWaitUntilWritten();
+    }
 
     /// <summary>
     /// liblcm writes the .fwdata file on another thread and writing systems only on closing, so files are complete only after this.

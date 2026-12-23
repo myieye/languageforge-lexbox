@@ -1,3 +1,4 @@
+using SyncChecks.Projects;
 using Xunit.Abstractions;
 
 namespace SyncChecks.GeneratedProjects;
@@ -5,19 +6,18 @@ namespace SyncChecks.GeneratedProjects;
 public class FilledInProjectTests(ITestOutputHelper output)
 {
     [Fact]
-    public void EveryPropertyHasAValueAndSurvivesSaving()
+    public async Task EveryPropertyHasAValueAndSurvivesSaving()
     {
-        using var workspace = new GeneratedProjectWorkspace();
-        var project = workspace.NewProject("filled-in");
-        IReadOnlyDictionary<string, string> problems;
-        SortedDictionary<string, string> generated;
-        using (var cache = workspace.Create(project, FilledInProject.AnalysisWritingSystems, FilledInProject.VernacularWritingSystems))
+        await using var workspace = new Workspace();
+        IReadOnlyDictionary<string, string> problems = null!;
+        SortedDictionary<string, string> generated = null!;
+        var project = await workspace.AddGeneratedProject("filled-in", FilledInProject.AnalysisWritingSystems, FilledInProject.VernacularWritingSystems, cache =>
         {
             problems = FilledInProject.Fill(cache);
             generated = new ProjectContents(cache).Read();
-        }
+        });
 
-        using var reopened = workspace.Open(project);
+        using var reopened = workspace.OpenCache(project);
         var contents = new ProjectContents(reopened);
         var read = contents.Read();
         generated.Except(read).Should().BeEmpty();
@@ -36,29 +36,35 @@ public class FilledInProjectTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ClassesThatAreLeftOutStillExist()
+    public async Task ClassesThatAreLeftOutStillExist()
     {
-        using var workspace = new GeneratedProjectWorkspace();
-        using var cache = workspace.Create(workspace.NewProject("model"), ["en"], ["qaa"]);
-        var model = new ProjectEditor(cache, "read-only").Model;
-        LexiconModel.NotLexicon.Keys.Should().OnlyContain(className => model.ClassExists(className));
+        await using var workspace = new Workspace();
+        await workspace.AddGeneratedProject("model", ["en"], ["qaa"], cache =>
+        {
+            var model = new ProjectEditor(cache, "read-only").Model;
+            LexiconModel.NotLexicon.Keys.Should().OnlyContain(className => model.ClassExists(className));
+        });
     }
 
     [Fact]
-    public void GeneratingAgainGivesTheSameContent()
+    public async Task GeneratingAgainGivesTheSameContent()
     {
-        var first = Generate();
-        var second = Generate();
+        var first = await Generate();
+        var second = await Generate();
         first.Except(second).Should().BeEmpty();
         second.Except(first).Should().BeEmpty();
         second.Should().HaveSameCount(first);
 
-        static string[] Generate()
+        static async Task<string[]> Generate()
         {
-            using var workspace = new GeneratedProjectWorkspace();
-            using var cache = workspace.Create(workspace.NewProject("filled-in"), FilledInProject.AnalysisWritingSystems, FilledInProject.VernacularWritingSystems);
-            FilledInProject.Fill(cache);
-            return new ProjectContents(cache).ReadWithoutIds();
+            await using var workspace = new Workspace();
+            string[] contents = [];
+            await workspace.AddGeneratedProject("filled-in", FilledInProject.AnalysisWritingSystems, FilledInProject.VernacularWritingSystems, cache =>
+            {
+                FilledInProject.Fill(cache);
+                contents = new ProjectContents(cache).ReadWithoutIds();
+            });
+            return contents;
         }
     }
 }

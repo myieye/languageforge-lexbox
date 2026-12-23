@@ -82,9 +82,9 @@ public static class SnapshotComparison
     }
 
     // Text is keyed by writing system code, which starts in lower case, unlike a property name
-    private static bool IsText(JsonObject node) => node.Count == 0 || node.Any(p => char.IsLower(p.Key[0]));
+    internal static bool IsText(JsonObject node) => node.Count == 0 || node.Any(p => char.IsLower(p.Key[0]));
 
-    private static JsonNode? ToJson(object? value) => JsonSerializer.SerializeToNode(value, JsonOptions);
+    internal static JsonNode? ToJson(object? value) => JsonSerializer.SerializeToNode(value, JsonOptions);
 
     private static void RemoveIgnored(JsonTypeInfo typeInfo)
     {

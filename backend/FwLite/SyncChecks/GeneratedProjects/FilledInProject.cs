@@ -42,12 +42,14 @@ public class FilledInProject
     /// <returns>What kept a property from being filled, by property name</returns>
     public static IReadOnlyDictionary<string, string> Fill(LcmCache cache)
     {
-        var project = new FilledInProject(cache);
         IReadOnlyDictionary<string, string> problems = new Dictionary<string, string>();
-        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => problems = project.Fill());
+        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => problems = AddTo(cache));
         cache.ActionHandlerAccessor.Commit();
         return problems;
     }
+
+    /// <summary>Fills a project that is being edited.</summary>
+    public static IReadOnlyDictionary<string, string> AddTo(LcmCache cache) => new FilledInProject(cache).Fill();
 
     private SortedDictionary<string, string> Fill()
     {

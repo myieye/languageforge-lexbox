@@ -19,6 +19,8 @@ public class ProjectEditor(LcmCache cache, string idSeed)
     public ISilDataAccessManaged Data { get; } = (ISilDataAccessManaged)cache.DomainDataByFlid;
     public IFwMetaDataCacheManaged Model { get; } = (IFwMetaDataCacheManaged)cache.MetaDataCacheAccessor;
 
+    public T Get<T>(string id) where T : ICmObject => (T)cache.ServiceLocator.GetObject(Guid.Parse(id));
+
     public int Ws(string tag) => cache.WritingSystemFactory.GetWsFromStr(tag) is var handle and not 0
         ? handle
         : throw new ArgumentException($"The project has no writing system '{tag}'");

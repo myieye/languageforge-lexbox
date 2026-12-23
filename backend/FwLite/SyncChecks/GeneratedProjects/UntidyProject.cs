@@ -73,6 +73,16 @@ public class UntidyProject
         ["entry left out of every publication"] = project => project.AddEntryInNoPublication(),
     };
 
+    /// <summary>Oddities that sync can't cope with today. Each needs a scenario of its own, or it hides what the others do.</summary>
+    public static readonly string[] OwnScenario =
+    [
+        "writing system without a name",
+        "complex form type without a name",
+        "semantic domain without a name",
+        "semantic domain without an abbreviation",
+        "embedded object whose id isn't valid text",
+    ];
+
     private readonly ProjectEditor _editor;
 
     private UntidyProject(LcmCache cache, string idSeed) => _editor = new ProjectEditor(cache, idSeed);
@@ -86,13 +96,15 @@ public class UntidyProject
     {
         if (without.Except(Oddities.Keys).ToArray() is { Length: > 0 } unknown)
             throw new ArgumentException($"No such oddity: {string.Join(", ", unknown)}");
-        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
-        {
-            PrepareWritingSystems(cache);
-            foreach (var (name, add) in Oddities)
-                if (!without.Contains(name)) add(new UntidyProject(cache, $"untidy/{name}"));
-        });
+        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => AddTo(cache, [.. Oddities.Keys.Except(without)]));
         cache.ActionHandlerAccessor.Commit();
+    }
+
+    /// <summary>Adds some of the <see cref="Oddities"/> to a project that is being edited.</summary>
+    public static void AddTo(LcmCache cache, string[] oddities)
+    {
+        PrepareWritingSystems(cache);
+        foreach (var name in oddities) Oddities[name](new UntidyProject(cache, $"untidy/{name}"));
     }
 
     private static void PrepareWritingSystems(LcmCache cache)

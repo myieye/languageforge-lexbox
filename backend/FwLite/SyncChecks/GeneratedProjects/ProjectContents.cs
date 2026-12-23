@@ -32,7 +32,7 @@ public partial class ProjectContents(LcmCache cache)
     /// the ids that liblcm doesn't let us choose, the times when objects were made and changed, and the folder it is in.
     /// </summary>
     public string[] ReadWithoutIds() =>
-        [.. Read().Select(value => ChangingPart().Replace($"{value.Key}: {value.Value}", "*").Replace(cache.ProjectId.ProjectFolder, "*"))
+        [.. Read().Select(value => ChangingPart().Replace($"{value.Key}: {value.Value}".Replace(cache.ProjectId.ProjectFolder, "*"), "*"))
             .Order(StringComparer.Ordinal)];
 
     [GeneratedRegex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|(?<=Date(Created|Modified): ).*")]
