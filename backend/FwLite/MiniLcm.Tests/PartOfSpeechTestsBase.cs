@@ -120,6 +120,22 @@ public abstract class PartOfSpeechTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task UpdatePartOfSpeech_ShowsTheNewNameOnSenses()
+    {
+        var entry = await Api.GetEntries().FirstAsync(e => e.Senses.Any(s => s.PartOfSpeech is not null));
+        var before = entry.Senses.First(s => s.PartOfSpeech is not null).PartOfSpeech!;
+        var after = before.Copy();
+        after.Name["en"] = "Renamed";
+
+        await Api.UpdatePartOfSpeech(before, after);
+
+        (await Api.GetPartOfSpeech(before.Id))!.Name["en"].Should().Be("Renamed");
+        entry = await Api.GetEntry(entry.Id);
+        entry!.Senses.Should().Contain(s => s.PartOfSpeechId == before.Id)
+            .Which.PartOfSpeech!.Name["en"].Should().Be("Renamed");
+    }
+
+    [Fact]
     public async Task DeletePartOfSpeech_Works()
     {
         var posId = Guid.NewGuid();
