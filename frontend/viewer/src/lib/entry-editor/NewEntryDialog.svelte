@@ -29,7 +29,7 @@
   import SenseEditorPrimitive from './object-editors/SenseEditorPrimitive.svelte';
   import AddSenseButton from './object-editors/AddSenseButton.svelte';
   import type {WsInputNote} from '$lib/components/field-editors';
-  import {entityConfig, type EntryFieldId} from '$lib/views/entity-config';
+  import {entityConfig, findField, type EntryFieldId} from '$lib/views/entity-config';
   import {showsField} from '$lib/views/view-data';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import type {LexemeFormProblem} from '$project/data/morph-type-markers';
@@ -165,7 +165,7 @@
   let entryTemplate = $state<Partial<IEntry>>();
   let senseTemplate = $state<Partial<Omit<ISense, 'partOfSpeechId'>>>();
   const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
-  const showSense = $derived(fields.some(id => id in entityConfig.sense));
+  const showSense = $derived(fields.some(id => findField('sense', id)));
   // The searched text's writing system shows too, even if the view hides it
   const lexemeFormWs = $derived(writingSystemService.filterWs(writingSystemService.vernacular, view.vernacular
     && [...view.vernacular, ...Object.keys(entryTemplate?.lexemeForm ?? {}).map(wsId => ({wsId}))]));

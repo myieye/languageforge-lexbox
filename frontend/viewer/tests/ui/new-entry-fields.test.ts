@@ -160,9 +160,23 @@ test.describe('New entry fields', () => {
     const gloss = dialog.locator('[data-field-id="gloss"] input').first();
     await gloss.fill('typed');
     await page.evaluate(view => window.__PLAYWRIGHT_UTILS__.updateCustomView(view),
-      {...view, senseFields: [{fieldId: 'definition'}]});
+      {...view, senseFields: [{fieldId: 'definition'}], analysis: [{wsId: 'seh-Zxxx-x-audio'}]});
     await expect(page.locator('[data-field-id="gloss"]:visible')).toHaveCount(1);
     await expect(gloss).toHaveValue('typed');
+  });
+
+  test('the duplicate check shows why a word matches, even in a hidden field', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const {id: entryId} = await projectPage.api.createEntryWithForms({seh: 'zeddupe'});
+    await page.evaluate(entryId => window.__PLAYWRIGHT_UTILS__.demoApi.createSense(entryId, {
+      id: crypto.randomUUID(), entryId, gloss: {en: 'hidden gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: [],
+    }), entryId);
+    await useCustomView(page, {entry: ['lexemeForm']});
+    const dialog = await openNewEntryDialog(page);
+    await dialog.getByRole('textbox').first().fill('zeddupe');
+    await dialog.getByText(/already exist/i).first().click();
+    await expect(dialog.getByText('hidden gloss')).toBeVisible();
   });
 
   test('keeps the buttons in reach on a small window', async ({page}) => {
