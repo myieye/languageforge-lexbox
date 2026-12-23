@@ -416,7 +416,8 @@ public class EntryRestoreTests : IAsyncLifetime
         await Api.DeleteEntry(entry.Id);
 
         var unsynced = await Service.GetDeletedEntry(entry.Id);
-        await _fixture.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow);
+        var syncRepository = _fixture.GetService<SyncRepository>();
+        await syncRepository.UpdateSyncDate(DateTimeOffset.UtcNow, await syncRepository.GetUnsyncedCommitIds());
         var synced = await Service.GetDeletedEntry(entry.Id);
 
         unsynced!.Entry.LexemeForm["en"].Should().Be("word");
