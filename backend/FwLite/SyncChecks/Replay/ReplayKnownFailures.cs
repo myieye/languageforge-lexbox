@@ -33,13 +33,6 @@ public static class ReplayKnownFailures
             (WrongValue, "LexEntry.HomographNumber", [("2612c66affb0", 12), ("46de7b5cf060", 3), ("a57a55e0f7d1", 2)])),
 
         .. SameBug("#3246",
-            "Several senses share one grammatical info object, and FLEx changed the part of speech of one of them",
-            (Damaged, "LexSense.(part of speech)", [("46de7b5cf060", 5), ("6ec6a25d6087", 1)]),
-            (Damaged, "MoStemMsa.PartOfSpeech", [("46de7b5cf060", 7), ("6ec6a25d6087", 2)]),
-            (SecondSyncNotEmpty, "Backward again, SetPartOfSpeechChange", [("46de7b5cf060", 6), ("6ec6a25d6087", 1)]),
-            (WrongValue, "LexSense.(part of speech)", [("46de7b5cf060", 1)])),
-
-        .. SameBug("#3246",
             "The second sync takes back what the first could not write to FLEx: homograph numbers and morph types",
             (SecondSyncNotEmpty, "Backward again, jsonPatch:Entry", [("2612c66affb0", 17), ("cdaa868cb260", 73), ("46de7b5cf060", 127), ("935e6a9e7834", 2), ("a57a55e0f7d1", 2), ("6ec6a25d6087", 7), ("fc2da7ec3853", 2)]),
             (SecondSyncNotEmpty, "Forward again, jsonPatch:Entry", [("2612c66affb0", 1), ("46de7b5cf060", 4)])),
@@ -78,12 +71,18 @@ public static class ReplayKnownFailures
             (WrongValue, "LexSense.(owner)", [("46de7b5cf060", 10)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx pointed a word analysis at another allomorph and deleted the old one. When sync deletes it, liblcm puts its text into the analysis instead.",
-            (Damaged, "WfiMorphBundle.Form", [("46de7b5cf060", 1)])),
+            "FLEx moved senses that are used in texts to another entry. When sync moves such a sense, liblcm points the word analysis at an allomorph of the new entry and copies its text. If none has the same forms and recordings, it adds an allomorph with those of the old entry, which FLEx's own result doesn't have.",
+            (Damaged, "MoForm(not the lexeme form).(created)", [("46de7b5cf060", 3)]),
+            (Damaged, "WfiMorphBundle.Form", [("46de7b5cf060", 4)]),
+            (WrongValue, "LexEntry.AlternateForms", [("46de7b5cf060", 3)]),
+            (WrongValue, "WfiMorphBundle.Morph", [("46de7b5cf060", 3)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
+            "A sense got a part of speech, and FLEx used its old, empty grammatical info object for a new sense. Sync deletes that object as unused and leaves the new sense without one. Neither has a part of speech.",
+            (Damaged, "MoStemMsa.(deleted)", [("46de7b5cf060", 3), ("6ec6a25d6087", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "Senses got another part of speech and their old one was deleted before the next sync. Sync deletes it in FLEx first, which clears it on those senses, and then takes that for an edit in FLEx. The new part of speech is lost on both sides.",
-            (CountMismatch, "FwLite (made changes, reported none)", [("67c805c09eeb", 1)]),
             (Echo, "Backward, SetPartOfSpeechChange", [("67c805c09eeb", 3)]),
             (WrongValue, "LexSense.(part of speech)", [("67c805c09eeb", 3)])),
 
