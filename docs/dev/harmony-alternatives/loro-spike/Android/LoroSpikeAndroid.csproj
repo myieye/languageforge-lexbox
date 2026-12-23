@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationId>org.sil.lorospike</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <!-- Built from github.com/sensslen/loro-cs (loro-ffi 1.19.1) with the NDK; LoroCs ships no Android library. -->
+    <LoroNativeLib Condition="'$(LoroNativeLib)' == ''">D:/tmp/loro-cs-target/armv7-linux-androideabi/release/libloro.so</LoroNativeLib>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LoroCs" Version="1.19.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.0" />
+    <AndroidNativeLibrary Include="$(LoroNativeLib)" Abi="armeabi-v7a" />
+    <Compile Include="../Desktop/Common.cs;../Desktop/Gen.cs;../Desktop/Measure.cs;../Desktop/View.cs;../Desktop/Hard.cs;../Desktop/Relay.cs" />
+  </ItemGroup>
+</Project>

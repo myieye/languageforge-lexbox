@@ -1,0 +1,4 @@
+<Project>
+  <!-- Same package versions (and transitive pins) LcmCrdt gets in the app. -->
+  <Import Project="..\..\..\..\..\backend\Directory.Packages.props" />
+</Project>
