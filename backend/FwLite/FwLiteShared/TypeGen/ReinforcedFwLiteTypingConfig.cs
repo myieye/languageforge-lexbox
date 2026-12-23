@@ -205,6 +205,9 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ActivityAuthor),
             typeof(ActivityChangeType),
             typeof(ActivityQuery),
+            typeof(DeletedEntry),
+            typeof(RestoredEntry),
+            typeof(LeftOutPart),
             typeof(ChangeContext),
             typeof(ChangeEntity<IChange>),
             typeof(IChange),
@@ -239,6 +242,7 @@ public static class ReinforcedFwLiteTypingConfig
             .WithProperty(q => q.ChangeTypeKeys, p => p.Type<ChangeType[]>());
 
         builder.ExportAsEnum<ActivitySort>().UseString();
+        builder.ExportAsEnum<LeftOutPartKind>().UseString();
         builder.ExportAsEnum<FwEventType>().UseString();
         builder.ExportAsEnum<UserNotificationType>().UseString();
         builder.ExportAsEnum<UserNotificationDuration>().UseString();
