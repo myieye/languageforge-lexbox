@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 
@@ -11,6 +12,15 @@ namespace LcmCrdt.FullTextSearch;
 /// </summary>
 internal static class SearchTextFolding
 {
+    private static readonly ConcurrentDictionary<Rune, bool> Ignored = [];
+
+    // letters and signs ICU gives no weight, such as Arabic tatweel and Indic visarga
+    private static bool IsIgnored(Rune rune)
+    {
+        return Ignored.GetOrAdd(rune, static r => CultureInfo.InvariantCulture.CompareInfo
+            .Compare(r.ToString(), "", CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0);
+    }
+
     public static string Fold(string text)
     {
         var folded = new StringBuilder(text.Length);
@@ -28,6 +38,7 @@ internal static class SearchTextFolding
                     folded.Append((int)Rune.GetNumericValue(rune));
                     continue;
             }
+            if (!rune.IsAscii && IsIgnored(rune)) continue;
             var lower = Rune.ToLowerInvariant(rune);
             folded.Append(lower.Value switch
             {
@@ -46,8 +57,8 @@ internal static class SearchTextFolding
                 'ן' => "נ",
                 'ף' => "פ",
                 'ץ' => "צ",
-                '‘' or '’' or '‚' or '‛' => "'",
-                '“' or '”' or '„' or '‟' => "\"",
+                '‘' or '’' or '‚' or '‛' or '\u05F3' /* geresh */ => "'",
+                '“' or '”' or '„' or '‟' or '\u05F4' /* gershayim */ => "\"",
                 _ => lower.ToString()
             });
         }
