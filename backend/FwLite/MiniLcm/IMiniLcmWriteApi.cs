@@ -56,6 +56,13 @@ public interface IMiniLcmWriteApi
     Task DeleteComplexFormType(Guid id);
     #endregion
 
+    #region VariantType
+    Task<VariantType> CreateVariantType(VariantType variantType);
+    Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update);
+    Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null);
+    Task DeleteVariantType(Guid id);
+    #endregion
+
     #region MorphType
     Task<MorphType> CreateMorphType(MorphType morphType);
     Task<MorphType> UpdateMorphType(Guid id, UpdateObjectInput<MorphType> update);
@@ -79,6 +86,18 @@ public interface IMiniLcmWriteApi
     Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId);
     Task AddPublication(Guid entryId, Guid publicationId);
     Task RemovePublication(Guid entryId, Guid publicationId);
+    #endregion
+
+    #region Variant
+    // Links are found by their key (Variant.Key()), never by id.
+    // Deleting a link that is gone, or changing the types of one, does nothing.
+    Task<Variant> CreateVariant(Variant variant);
+    /// <summary>Changes the types, comment and hidden flag. A different key is a different link.</summary>
+    Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null);
+    Task DeleteVariant(Variant variant);
+    Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null);
+    Task RemoveVariantType(Variant variant, Guid variantTypeId);
+    Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position);
     #endregion
 
     #region Sense
@@ -161,6 +180,9 @@ public interface IMiniLcmWriteApi
     Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update);
     Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null);
     Task SubmitMoveComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent> between);
+    Task SubmitCreateVariant(Variant variant);
+    /// <summary>Only the hidden flag and the comment, see <see cref="Validators.VariantUpdateValidator"/></summary>
+    Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update);
     Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null);
     Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update);
     Task SubmitCreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence, BetweenPosition? position = null);
@@ -173,6 +195,7 @@ public interface IMiniLcmWriteApi
     Task SubmitUpdatePublication(Guid id, UpdateObjectInput<Publication> update);
     Task SubmitUpdateSemanticDomain(Guid id, UpdateObjectInput<SemanticDomain> update);
     Task SubmitUpdateComplexFormType(Guid id, UpdateObjectInput<ComplexFormType> update);
+    Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update);
     #endregion
 
     #region CustomView

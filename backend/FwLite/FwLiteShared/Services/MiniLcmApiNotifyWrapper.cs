@@ -86,6 +86,8 @@ public partial class MiniLcmApiNotifyWrapper(
             result.Id,
             .. result.Components.Select(c => c.ComponentEntryId),
             .. result.ComplexForms.Select(c => c.ComplexFormEntryId),
+            .. result.VariantOf.Select(v => v.MainEntryId),
+            .. result.Variants.Select(v => v.VariantEntryId),
         ]);
         return result;
     }
@@ -185,7 +187,60 @@ public partial class MiniLcmApiNotifyWrapper(
         NotifyEntriesChanged(complexFormComponent.ComplexFormEntryId, complexFormComponent.ComponentEntryId);
     }
 
-    // Deleting an entry or sense also deletes the complex-form links to it, which changes the entries at their other
+    async Task<Variant> IMiniLcmWriteApi.CreateVariant(Variant variant)
+    {
+        var result = await _api.CreateVariant(variant);
+        NotifyVariantChanged(result);
+        return result;
+    }
+
+    async Task IMiniLcmWriteApi.SubmitCreateVariant(Variant variant)
+    {
+        await _api.SubmitCreateVariant(variant);
+        NotifyVariantChanged(variant);
+    }
+
+    async Task<Variant> IMiniLcmWriteApi.UpdateVariant(Variant before, Variant after, IMiniLcmApi? api)
+    {
+        await using var _ = BeginTrackingChanges();
+        var result = await _api.UpdateVariant(before, after, api ?? this);
+        NotifyVariantChanged(result);
+        return result;
+    }
+
+    async Task IMiniLcmWriteApi.SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        await _api.SubmitUpdateVariant(variant, update);
+        NotifyVariantChanged(variant);
+    }
+
+    async Task IMiniLcmWriteApi.DeleteVariant(Variant variant)
+    {
+        await _api.DeleteVariant(variant);
+        NotifyVariantChanged(variant);
+    }
+
+    async Task IMiniLcmWriteApi.AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position)
+    {
+        await _api.AddVariantType(variant, variantTypeId, position);
+        NotifyVariantChanged(variant);
+    }
+
+    async Task IMiniLcmWriteApi.RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        await _api.RemoveVariantType(variant, variantTypeId);
+        NotifyVariantChanged(variant);
+    }
+
+    async Task IMiniLcmWriteApi.MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
+    {
+        await _api.MoveVariantType(variant, variantTypeId, position);
+        NotifyVariantChanged(variant);
+    }
+
+    private void NotifyVariantChanged(Variant variant) => NotifyEntriesChanged(variant.VariantEntryId, variant.MainEntryId);
+
+    // Deleting an entry or sense also deletes the complex-form and variant links to it, which changes the entries at their other
     // ends: read those links first, as they are gone afterwards.
     async Task IMiniLcmWriteApi.DeleteEntry(Guid id)
     {
@@ -197,6 +252,8 @@ public partial class MiniLcmApiNotifyWrapper(
             NotifyEntriesChanged([
                 .. entry.Components.Select(c => c.ComponentEntryId),
                 .. entry.ComplexForms.Select(c => c.ComplexFormEntryId),
+                .. entry.VariantOf.Select(v => v.MainEntryId),
+                .. entry.Variants.Select(v => v.VariantEntryId),
             ]);
         }
         NotifyEntryDeleted(id);
@@ -210,6 +267,7 @@ public partial class MiniLcmApiNotifyWrapper(
         NotifyEntriesChanged([
             entryId,
             .. (entry?.ComplexForms ?? []).Where(c => c.ComponentSenseId == senseId).Select(c => c.ComplexFormEntryId),
+            .. (entry?.Variants ?? []).Where(v => v.MainSenseId == senseId).Select(v => v.VariantEntryId),
         ]);
     }
 

@@ -225,7 +225,9 @@ public static class NfcTestData
             LiteralMeaning = CreateNfcRichMultiString(),
             Note = CreateNfcRichMultiString(),
             Components = [CreateNfcComplexFormComponent()],
-            ComplexForms = [CreateNfcComplexFormComponent()]
+            ComplexForms = [CreateNfcComplexFormComponent()],
+            VariantOf = [CreateNfcVariant()],
+            Variants = [CreateNfcVariant()]
         };
     }
 

@@ -277,6 +277,24 @@ public class CrdtMiniLcmApi(
     }
     #endregion
 
+    #region VariantApi
+    public IAsyncEnumerable<VariantType> GetVariantTypes() => AsyncEnumerable.Empty<VariantType>();
+    public Task<VariantType?> GetVariantType(Guid id) => Task.FromResult<VariantType?>(null);
+    public Task<VariantType> CreateVariantType(VariantType variantType) => throw new NotImplementedException();
+    public Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update) => throw new NotImplementedException();
+    public Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null) => throw new NotImplementedException();
+    public Task DeleteVariantType(Guid id) => throw new NotImplementedException();
+    public Task<Variant> CreateVariant(Variant variant) => throw new NotImplementedException();
+    public Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null) => throw new NotImplementedException();
+    public Task DeleteVariant(Variant variant) => throw new NotImplementedException();
+    public Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null) => throw new NotImplementedException();
+    public Task RemoveVariantType(Variant variant, Guid variantTypeId) => throw new NotImplementedException();
+    public Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position) => throw new NotImplementedException();
+    public Task SubmitCreateVariant(Variant variant) => throw new NotImplementedException();
+    public Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update) => throw new NotImplementedException();
+    public Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update) => throw new NotImplementedException();
+    #endregion
+
     #region MorphTypeApi
     public IAsyncEnumerable<MorphType> GetMorphTypes()
     {
