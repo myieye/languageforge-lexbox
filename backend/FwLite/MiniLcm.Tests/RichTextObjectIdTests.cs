@@ -91,6 +91,38 @@ public class RichTextObjectIdTests
         MultiStringDiff.HasChanged(damagedBefore ? damaged : good, damagedBefore ? good : damaged, out _).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("a\uFFFCb", new[] { "a", "\uFFFC", "b" }, 1)]
+    [InlineData("\uFFFC b", new[] { "\uFFFC", " b" }, 0)]
+    [InlineData("\uFFFC", new[] { "\uFFFC" }, 0)]
+    [InlineData("the object was deleted", new[] { "the object was deleted" }, -1)]
+    public void TextInTheSpanOfAnObject_GetsItsOwnSpan(string text, string[] expected, int objectIndex)
+    {
+        var data = new RichTextObjectData { Type = RichTextObjectDataType.OwnNameGuid, Value = RawWithPair };
+
+        var result = new RichString([new RichSpan { Text = text, Ws = "en", Bold = RichTextToggle.On, ObjData = data }]);
+
+        result.Spans.Should().Equal(expected.Select((part, i) => new RichSpan
+        {
+            Text = part,
+            Ws = "en",
+            Bold = RichTextToggle.On,
+            ObjData = i == objectIndex ? data : null
+        }));
+    }
+
+    [Fact]
+    public void TextOfALink_StaysInItsSpan()
+    {
+        var link = new RichSpan
+        {
+            Text = "our website",
+            ObjData = new RichTextObjectData { Type = RichTextObjectDataType.ExternalPathName, Value = "https://example.com" }
+        };
+
+        new RichString([link]).Spans.Should().Equal(link);
+    }
+
     private static string Damage(string raw)
     {
         return string.Concat(raw.Select(c => char.IsSurrogate(c) ? '\uFFFD' : c));

@@ -145,6 +145,24 @@ public class RichTextObjectSyncTests : IAsyncLifetime
         crdtObject.Should().Be((await FwData.GetSense(_entryId, _senseId))!.Definition["en"].Spans[^1].ObjData);
     }
 
+    [Fact]
+    public async Task TextTypedNextToAnObject_SurvivesSavingTheFwDataProject()
+    {
+        SetFwDataTexts("see ", IdJsonCantHold);
+        await Import();
+        // the viewer adds typed text to the span that the cursor is in
+        var before = (await Crdt.GetSense(_entryId, _senseId))!;
+        var definition = before.Definition["en"];
+        var edited = new RichString([.. definition.Spans.SkipLast(1), definition.Spans[^1] with { Text = ObjectChar + " typed" }]);
+        await Crdt.UpdateSense(_entryId, _senseId, new UpdateObjectInput<Sense>().Set(s => s.Definition["en"], edited));
+
+        (await Sync()).Should().Be(new SyncResult(0, 1));
+
+        AssertIsText(AsSavedAndLoaded(FwDataSense.Definition.get_String(FwData.Cache.DefaultAnalWs)),
+            "see " + ObjectChar + " typed", IdJsonCantHold);
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+    }
+
     private ILexSense FwDataSense => FwData.Cache.ServiceLocator.GetInstance<ILexSenseRepository>().GetObject(_senseId);
 
     /// <summary>A definition and an example's reference: the two are compared by different code</summary>
@@ -174,6 +192,12 @@ public class RichTextObjectSyncTests : IAsyncLifetime
             .Select(run => TsStringUtils.GetGuidFromRun(actual, run))
             .Where(id => id != Guid.Empty);
         ids.Should().Equal(new Guid(objectId));
+    }
+
+    private ITsString AsSavedAndLoaded(ITsString text)
+    {
+        var writingSystems = FwData.Cache.WritingSystemFactory;
+        return TsStringSerializer.DeserializeTsStringFromXml(TsStringSerializer.SerializeTsStringToXml(text, writingSystems), writingSystems);
     }
 
     private async Task SetCrdtTexts(string text, string objectValue)

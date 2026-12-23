@@ -12,7 +12,30 @@ public class RichString(ICollection<RichSpan> spans) : IEquatable<RichString>
     {
     }
 
-    public List<RichSpan> Spans { get; } = MergeSpans(spans);
+    public List<RichSpan> Spans { get; } = MergeSpans([.. spans.SelectMany(SeparateObject)]);
+
+    /// <summary>What FLEx uses as the text of an embedded object</summary>
+    private const char ObjectChar = '\uFFFC';
+
+    /// <summary>
+    /// FLEx saves only the id of a span that has one, so any other text in it would be lost.
+    /// The viewer puts text there when the user types next to the object.
+    /// </summary>
+    private static IEnumerable<RichSpan> SeparateObject(RichSpan span)
+    {
+        if (span.ObjData is not { IsGuidType: true } || span.Text.All(c => c == ObjectChar)) return [span];
+        var spans = new List<RichSpan>();
+        var start = 0;
+        while (start < span.Text.Length)
+        {
+            var isObject = span.Text[start] == ObjectChar;
+            var end = start + 1;
+            while (end < span.Text.Length && (span.Text[end] == ObjectChar) == isObject) end++;
+            spans.Add(span with { Text = span.Text[start..end], ObjData = isObject ? span.ObjData : null });
+            start = end;
+        }
+        return spans;
+    }
 
     private static List<RichSpan> MergeSpans(ICollection<RichSpan> spans)
     {
