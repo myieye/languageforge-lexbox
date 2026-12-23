@@ -57,6 +57,7 @@ public class FlexUser(string name, string folder, HgHub hub, IProjectLoader load
         {
             FlexBridgeMetadataCache.Reset();
             // FLEx sets up translated messages for Chorus when it starts. FwHeadless doesn't, so this must not stay on.
+            var strict = LocalizationManager.StrictInitializationMode;
             LocalizationManager.StrictInitializationMode = false;
             try
             {
@@ -64,7 +65,7 @@ public class FlexUser(string name, string folder, HgHub hub, IProjectLoader load
             }
             finally
             {
-                LocalizationManager.StrictInitializationMode = true;
+                LocalizationManager.StrictInitializationMode = strict;
             }
         });
         if (progress.ErrorEncountered) throw new InvalidOperationException($"{name}'s Send/Receive failed: {progress.Text}");

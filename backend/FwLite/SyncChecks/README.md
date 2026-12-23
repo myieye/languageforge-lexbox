@@ -8,6 +8,7 @@ Tests that syncing FW Lite with FieldWorks loses and damages nothing. They judge
 | `Projects` | Downloads test projects, builds the files of any commit, and opens copies in a temporary workspace |
 | `Checks` | Runs one sync the way FwHeadless does, and decides whether what it left behind is right |
 | `Replay` | Syncs what changed between two neighbouring FLEx commits |
+| `Simulator` | Several people sharing a project through FwHeadless. A test project of its own, with [its own README](Simulator/README.md). |
 | `Exam` | Past bugs as patches, to prove that the checks still catch them |
 
 ## Replay
@@ -65,7 +66,7 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it:
 
 ## Not covered
 
-- Send/Receive, syncing with Lexbox, and media files
+- Send/Receive and syncing with Lexbox, which the simulator covers, and media files
 - Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait.
 - What liblcm only prints, such as a failed save. A failed save is still found, because the project is read again from disk.
 - `.ulsx` files, the user's own keyboards and fonts

@@ -1,0 +1,69 @@
+using FwDataMiniLcmBridge;
+using FwHeadless.Services;
+using SIL.Progress;
+
+namespace SyncChecks.Simulator;
+
+/// <summary>What the server's Send/Receives go through, so that a test can act right before one and see what came of it.</summary>
+public class SendReceiveObserver
+{
+    private readonly Queue<Func<Task>> _interruptions = [];
+
+    public List<SendReceiveReport> Reports { get; } = [];
+
+    /// <summary>Does this right before the server's next Send/Receive, when the server has already put its own changes in its FLEx project.</summary>
+    public void BeforeNextSendReceive(Func<Task> action) => _interruptions.Enqueue(action);
+
+    public async Task<SendReceiveHelpers.LfMergeBridgeResult> Observe(IProgress progress, Func<IProgress, Task<SendReceiveHelpers.LfMergeBridgeResult>> sendReceive)
+    {
+        if (_interruptions.TryDequeue(out var action)) await action();
+        var chorusLog = new StringBuilderProgress();
+        var result = await sendReceive(new CombiningProgress(progress, chorusLog));
+        Reports.Add(new SendReceiveReport(result, chorusLog.Text));
+        return result;
+    }
+}
+
+/// <param name="Result">What FwHeadless was told. Never proof of what happened.</param>
+/// <param name="ChorusLog">What Chorus said it did, which FwHeadless only writes to its log</param>
+public record SendReceiveReport(SendReceiveHelpers.LfMergeBridgeResult Result, string ChorusLog)
+{
+    public bool ChorusRolledBack => ChorusLog.Contains(SendReceiveHelpers.LfMergeBridgeResult.RollbackIndicator);
+}
+
+/// <summary>
+/// The product's <see cref="SendReceiveService"/> for the simulated hub.
+/// The original can't be used, because it always looks for Mercurial at the same address as Lexbox.
+/// </summary>
+public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLoggingProgress progress) : ISendReceiveService
+{
+    public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(FwDataProject project, string? projectCode, string? commitMessage = null) =>
+        observer.Observe(progress, observed => SendReceiveHelpers.SendReceive(project, projectCode, hub.Url, FlexUser.HubLogin, commitMessage: commitMessage, progress: observed));
+
+    public Task<SendReceiveHelpers.LfMergeBridgeResult> Clone(FwDataProject project, string? projectCode) =>
+        SendReceiveHelpers.CloneProject(project, projectCode, hub.Url, FlexUser.HubLogin, progress: progress);
+
+    public Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode) =>
+        CountPending(project, projectCode, SendReceiveHelpers.PendingCommitDirection.Incoming);
+
+    public Task<int> PendingCommitCountOutgoing(FwDataProject project, string? projectCode) =>
+        CountPending(project, projectCode, SendReceiveHelpers.PendingCommitDirection.Outgoing);
+
+    public async Task<int> PendingCommitCountBothWays(FwDataProject project, string? projectCode)
+    {
+        var incoming = await PendingCommitCountIncoming(project, projectCode);
+        var outgoing = await PendingCommitCountOutgoing(project, projectCode);
+        // Negative means that there is no local clone
+        return incoming < 0 ? incoming : outgoing < 0 ? outgoing : incoming + outgoing;
+    }
+
+    public Task CommitFile(string filePath, string commitMessage) => SendReceiveHelpers.CommitFile(filePath, commitMessage, progress);
+
+    public Task InitRepo(string folder) => throw new NotSupportedException("Only for creating projects");
+
+    public Task SwitchBranch(string folder, string branchName, bool createBranch = true, string commitMessage = "") =>
+        throw new NotSupportedException("Only for creating projects");
+
+    private Task<int> CountPending(FwDataProject project, string? projectCode, SendReceiveHelpers.PendingCommitDirection direction) =>
+        SendReceiveHelpers.PendingMercurialCommits(project, direction, projectCode, hub.Url, FlexUser.HubLogin, progress);
+}

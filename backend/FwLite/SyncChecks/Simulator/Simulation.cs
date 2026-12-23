@@ -1,5 +1,6 @@
 using FwDataMiniLcmBridge.LcmUtils;
 using Microsoft.Extensions.DependencyInjection;
+using SIL.Harmony.Core;
 using SyncChecks.Projects;
 
 namespace SyncChecks.Simulator;
@@ -7,22 +8,65 @@ namespace SyncChecks.Simulator;
 /// <summary>One project, the servers it is kept on, and the people who work on it.</summary>
 public sealed class Simulation : IAsyncDisposable
 {
+    private static Task<SyncedState>? _synced;
+
     private readonly string _folder;
     private readonly ServiceProvider _flexServices = FlexServices.Create();
+    private readonly List<FwLiteUser> _fwLiteUsers = [];
 
-    private Simulation(string folder)
+    private Simulation(string folder, LexboxHub lexbox)
     {
         _folder = folder;
         HgHub = new HgHub(Path.Combine(folder, "hg"));
+        Lexbox = lexbox;
     }
 
-    public HgHub HgHub { get; }
+    private string ServerStorage => Path.Combine(_folder, "server");
 
+    public HgHub HgHub { get; }
+    public LexboxHub Lexbox { get; }
+    public HeadlessServer Server { get; private set; } = null!;
+
+    /// <summary>A project that only FLEx users have so far.</summary>
+    public static Task<Simulation> StartUnsynced() => Start([], storage: null);
+
+    /// <summary>A project that the server has already imported into FwLite, with nothing left to sync.</summary>
     public static async Task<Simulation> Start()
     {
-        var simulation = new Simulation(Path.Combine(TestData.WorkspacesFolder, Guid.NewGuid().ToString("N")));
+        var synced = await (_synced ??= SyncOnce());
+        return await Start(synced.Commits, synced.ServerStorage);
+    }
+
+    private static async Task<Simulation> Start(IReadOnlyList<ServerCommit> commits, string? storage)
+    {
+        var simulation = new Simulation(Path.Combine(TestData.WorkspacesFolder, Guid.NewGuid().ToString("N")), await LexboxHub.Start(commits));
         await SimulatedProject.AddTo(simulation.HgHub);
+        if (storage is not null) ProjectFiles.Copy(storage, simulation.ServerStorage);
+        await simulation.StartServer();
         return simulation;
+    }
+
+    private record SyncedState(IReadOnlyList<ServerCommit> Commits, string ServerStorage);
+
+    // The first merge takes long, so each test process does it once
+    private static async Task<SyncedState> SyncOnce()
+    {
+        var storage = Path.Combine(TestData.WorkspacesFolder, $"synced-server-{Guid.NewGuid():N}");
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Directory.Delete(storage, true);
+        await using var simulation = await StartUnsynced();
+        var result = await simulation.Server.Merge();
+        if (result.Error is not null) throw new InvalidOperationException($"The first merge failed: {result.Error}");
+        await simulation.Server.DisposeAsync();
+        ProjectFiles.Copy(simulation.ServerStorage, storage);
+        return new SyncedState(simulation.Lexbox.Commits, storage);
+    }
+
+    private async Task StartServer() => Server = await HeadlessServer.Start(ServerStorage, HgHub, Lexbox);
+
+    public async Task RestartServer()
+    {
+        await Server.DisposeAsync();
+        await StartServer();
     }
 
     public async Task<FlexUser> AddFlexUser(string name)
@@ -32,10 +76,21 @@ public sealed class Simulation : IAsyncDisposable
         return user;
     }
 
+    public async Task<FwLiteUser> AddFwLiteUser(string name, DeviceClock? clock = null)
+    {
+        var user = await FwLiteUser.Download(Path.Combine(_folder, name), Lexbox, clock ?? new DeviceClock());
+        _fwLiteUsers.Add(user);
+        return user;
+    }
+
+    /// <summary>What the hub holds, read from its files.</summary>
     public NewClone ReadHub() => HgHub.ReadNewClone(SimulatedProject.Code);
 
     public async ValueTask DisposeAsync()
     {
+        foreach (var user in _fwLiteUsers) await user.DisposeAsync();
+        await Server.DisposeAsync();
+        await Lexbox.DisposeAsync();
         await _flexServices.DisposeAsync();
         HgHub.Dispose();
         if (Environment.GetEnvironmentVariable(TestData.KeepWorkspacesVariable) != "1") Directory.Delete(_folder, true);

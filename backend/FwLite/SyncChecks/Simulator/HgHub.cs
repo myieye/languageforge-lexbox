@@ -67,6 +67,8 @@ public sealed class HgHub : IDisposable
 
     public string[] Heads(string code) => Log(code, "head() and not branch(default)", "{node}");
 
+    public int CountCommits(string code) => Log(code, "all()", "{node}").Length;
+
     /// <summary>The merge commits, each as the names of the people whose commits it joined.</summary>
     public string[] Merges(string code) => Log(code, "merge()", "{p1.user} + {p2.user}");
 

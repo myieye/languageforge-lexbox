@@ -15,6 +15,7 @@ public static class SimulatedProject
     public const string Code = "small";
     public const string ModelVersion = "7000072";
     private const string Branch = "7500002." + ModelVersion;
+    public static readonly Guid Id = new("5b000000-0000-4000-8000-000000000000");
     private const int EntryCount = 24;
     private const int SensesPerEntry = 3;
 

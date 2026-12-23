@@ -29,7 +29,7 @@ public class FlexMerge : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _simulation = await Simulation.Start();
+        _simulation = await Simulation.StartUnsynced();
         var first = await _simulation.AddFlexUser(First);
         var second = await _simulation.AddFlexUser(Second);
         first.Edit(FirstEdits);
