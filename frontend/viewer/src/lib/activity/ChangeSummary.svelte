@@ -27,7 +27,7 @@
   // there the subject is the *parent* entry, so we want it as a leading chip — "gwa₁ · Added sense apple".
   const selfNaming = $derived(
     (fact.kind === 'create' && fact.entity === 'entry')
-    || fact.kind === 'createObject' || fact.kind === 'editObject'
+    || fact.kind === 'restoreEntry' || fact.kind === 'createObject' || fact.kind === 'editObject'
     || fact.kind === 'editObjectField' || fact.kind === 'deleteObject' || fact.kind === 'delete',
   );
 
@@ -200,6 +200,8 @@
     {@const name = fact.label}
     {$t`Added ${entityNoun('example')}`}{#if name}{@render nameToken(name, 0, true)}{:else if fact.audioOnly}{@render audioNote()}{/if}
   {/if}
+{:else if fact.kind === 'restoreEntry'}
+  {$t`Restored ${entityNoun('entry')}`}{#if entry}{@render entryToken(entry, true)}{:else}{@render noHeadword()}{/if}
 {:else if fact.kind === 'delete'}
   <!-- A deleted sense is named in the target (it has no position left); a deleted example by its parent sense -->
   {#if fact.entity === 'entry' && entry}{$t`Deleted ${entityNoun('entry')}`}{@render entryToken(entry, true)}

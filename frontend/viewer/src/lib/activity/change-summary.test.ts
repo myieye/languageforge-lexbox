@@ -532,3 +532,18 @@ describe('subjectLead', () => {
     expect(subjectLead(senseEdit, {entry: entryName('e1'), sense: {}}, false)).toBeUndefined();
   });
 });
+
+describe('summarizeActivity of a restore', () => {
+  const info = {entry: entryName('e', 'apple')};
+  const changes = ['CreateEntryChange', 'CreateSenseChange'].map((type) => ({entity: changeEntity({$type: type}), info}));
+
+  it('is one line naming the entry', () => {
+    const summary = summarizeActivity(changes, {extraMetadata: {RestoredEntry: 'e'}});
+    expect(summary).toEqual({entries: [{fact: {kind: 'restoreEntry'}, info}], remaining: 0});
+    expect(commitBadge(summary)).toEqual({category: 'added', structural: true});
+  });
+
+  it('leaves other commits alone', () => {
+    expect(summarizeActivity(changes, {extraMetadata: {}}).entries).toHaveLength(2);
+  });
+});
