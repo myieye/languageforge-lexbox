@@ -56,7 +56,7 @@ import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteSha
 import {initProjectStorage} from '$lib/storage';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
-import {foldText} from '$lib/utils/text-match';
+import {findTextMatches} from '$lib/utils/text-match';
 import {useCustomViewService} from '$project/data/custom-view-service.svelte';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
 import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
@@ -507,17 +507,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   private filterEntries(entries: IEntry[], query: string, matchDiacritics = false): IEntry[] {
-    function fold(value: string) {
-      return foldText(value, {matchDiacritics});
-    }
-    const foldedQuery = fold(query);
-    // "cafe" must not match the start of "café": a match can't end just before a combining mark
+    // the matcher the entry list highlights with, so the demo lists what the highlighting can show
     function matches(value: string) {
-      const folded = fold(value);
-      for (let i = folded.indexOf(foldedQuery); i >= 0; i = folded.indexOf(foldedQuery, i + 1)) {
-        if (!/\p{Mn}/u.test(folded.charAt(i + foldedQuery.length))) return true;
-      }
-      return false;
+      return findTextMatches(value, query, {matchDiacritics}).length > 0;
     }
     return entries.filter(entry =>
       [
@@ -554,6 +546,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   private getFilteredEntries(query?: string, options?: IFilterQueryOptions): IEntry[] {
+    // like the backend: a space before or after the search text is not part of it
+    query = query?.trim();
     let entries = this._Entries();
     if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics);
     if (!options) return entries;
