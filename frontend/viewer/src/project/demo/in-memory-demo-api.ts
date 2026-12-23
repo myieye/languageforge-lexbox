@@ -244,14 +244,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     })));
   }
 
+  #partsOfSpeech: IPartOfSpeech[] = [...partsOfSpeech];
+
   getPartsOfSpeech(): Promise<IPartOfSpeech[]> {
-    return Promise.resolve(
-      partsOfSpeech
-      // [
-      //   {id: '86ff66f6-0774-407a-a0dc-3eeaf873daf7', name: {en: 'Verb'}, predefined: true},
-      //   {id: 'a8e41fd3-e343-4c7c-aa05-01ea3dd5cfb5', name: {en: 'Noun'}, predefined: true}
-      // ]
-    );
+    return Promise.resolve([...this.#partsOfSpeech]);
   }
 
   getSemanticDomains(): Promise<ISemanticDomain[]> {
@@ -719,12 +715,16 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     throw new Error('Method not implemented.');
   }
 
-  createPartOfSpeech(_partOfSpeech: IPartOfSpeech): Promise<IPartOfSpeech> {
-    throw new Error('Method not implemented.');
+  createPartOfSpeech(partOfSpeech: IPartOfSpeech): Promise<IPartOfSpeech> {
+    const created: IPartOfSpeech = JSON.parse(JSON.stringify(partOfSpeech)) as IPartOfSpeech;
+    if (!this.#partsOfSpeech.some(pos => pos.id === created.id)) this.#partsOfSpeech.push(created);
+    return Promise.resolve(created);
   }
 
-  updatePartOfSpeech(_before: IPartOfSpeech, _after: IPartOfSpeech): Promise<IPartOfSpeech> {
-    throw new Error('Method not implemented.');
+  updatePartOfSpeech(_before: IPartOfSpeech, after: IPartOfSpeech): Promise<IPartOfSpeech> {
+    const updated: IPartOfSpeech = JSON.parse(JSON.stringify(after)) as IPartOfSpeech;
+    this.#partsOfSpeech = this.#partsOfSpeech.map(pos => pos.id === updated.id ? updated : pos);
+    return Promise.resolve(updated);
   }
 
   deletePartOfSpeech(_id: string): Promise<void> {

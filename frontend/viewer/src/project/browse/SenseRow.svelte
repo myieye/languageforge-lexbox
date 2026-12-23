@@ -2,7 +2,7 @@
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
   import Badge from '$lib/components/ui/badge/badge.svelte';
   import type {ISense} from '$lib/dotnet-types';
-  import {useWritingSystemService} from '$project/data';
+  import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import type {WithoutChildrenOrChild} from 'bits-ui';
   import type {Snippet} from 'svelte';
 
@@ -21,6 +21,7 @@
   }: Props = $props();
 
   const writingSystemService = useWritingSystemService();
+  const partOfSpeechService = usePartsOfSpeech();
 </script>
 
 <ListItem {...rest}>
@@ -32,7 +33,7 @@
     <p class="text-muted-foreground">{writingSystemService.firstDef(sense).padStart(1, '–')}</p>
     {#if sense.partOfSpeech}
       <Badge>
-        {writingSystemService.pickBestAlternative(sense.partOfSpeech.name, 'analysis')}
+        {partOfSpeechService.getCurrentLabel(sense.partOfSpeech)}
       </Badge>
     {/if}
   </div>

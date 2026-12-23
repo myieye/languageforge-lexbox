@@ -82,7 +82,7 @@
         </div>
         {#if partOfSpeech}
           <Badge data-no-search-highlight>
-            {partOfSpeechService.getLabel(partOfSpeech)}
+            {partOfSpeechService.getCurrentLabel(partOfSpeech)}
           </Badge>
         {/if}
       </div>
