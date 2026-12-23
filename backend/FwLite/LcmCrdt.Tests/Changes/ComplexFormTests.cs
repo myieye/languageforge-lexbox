@@ -199,7 +199,7 @@ public class ComplexFormTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcm
         await devices.Second.DataModel.AddChange(Guid.NewGuid(), Link(b.EntryId, a.EntryId));
         await devices.Sync(firstDeviceSyncsFirst);
 
-        await devices.ShouldBothHaveComponents((a.EntryId, b.EntryId, null));
+        await devices.ShouldBothHave(Components, (a.EntryId, b.EntryId, null));
     }
 
     [Theory]
@@ -218,47 +218,10 @@ public class ComplexFormTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcm
         (await devices.First.Api.GetEntry(complexForm.EntryId))!.Components.Single().ComponentEntryId.Should().Be(from.EntryId);
         await devices.Sync(firstDeviceSyncsFirst);
 
-        await devices.ShouldBothHaveComponents((complexForm.EntryId, to.EntryId, from.SenseId));
+        await devices.ShouldBothHave(Components, (complexForm.EntryId, to.EntryId, from.SenseId));
     }
 
-    private sealed class TwoDevices(MiniLcmApiFixture first, MiniLcmApiFixture second) : IAsyncDisposable
-    {
-        public MiniLcmApiFixture First { get; } = first;
-        public MiniLcmApiFixture Second { get; } = second;
-
-        public static async Task<TwoDevices> Create()
-        {
-            var first = MiniLcmApiFixture.Create();
-            await first.InitializeAsync();
-            var second = MiniLcmApiFixture.Create(seedWs: false, projectId: first.GetService<CurrentProjectService>().ProjectData.Id);
-            await second.InitializeAsync();
-            return new TwoDevices(first, second);
-        }
-
-        public async Task Sync(bool firstDeviceSyncsFirst = true)
-        {
-            var (from, to) = firstDeviceSyncsFirst ? (First, Second) : (Second, First);
-            await from.DataModel.SyncWith(to.DataModel);
-        }
-
-        public async Task ShouldBothHaveComponents(params (Guid ComplexFormId, Guid ComponentId, Guid? SenseId)[] expected)
-        {
-            foreach (var device in new[] { First, Second })
-            {
-                (await Components(device)).Should().BeEquivalentTo(expected);
-                await device.DataModel.RegenerateSnapshots();
-                (await Components(device)).Should().BeEquivalentTo(expected, "replaying everything changes nothing");
-            }
-        }
-
-        private static async Task<(Guid, Guid, Guid?)[]> Components(MiniLcmApiFixture device) =>
-            [.. (await device.Api.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Components)
-                .Select(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId))];
-
-        public async ValueTask DisposeAsync()
-        {
-            await First.DisposeAsync();
-            await Second.DisposeAsync();
-        }
-    }
+    private static async Task<(Guid, Guid, Guid?)[]> Components(MiniLcmApiFixture device) =>
+        [.. (await device.Api.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Components)
+            .Select(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId))];
 }

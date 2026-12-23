@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
+using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
 using Microsoft.EntityFrameworkCore;
+using SIL.Harmony.Changes;
+using SystemTextJsonPatch;
 
 namespace LcmCrdt.Tests.Data;
 
@@ -71,6 +74,84 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         (await Snapshots()).Should().BeEquivalentTo(upgraded);
     }
 
+    /// <summary>An app at version 3 stores variant changes, but can't apply them</summary>
+    [Fact]
+    public async Task VariantChangesStoredByVersion3_AreAppliedAfterTheUpgrade()
+    {
+        var entries = new Dictionary<string, Entry>();
+        foreach (var name in new[] { "variant", "main", "deleted before", "deleted after", "x", "y" })
+            entries[name] = await CreateEntry(name);
+        var (variant, main) = (entries["variant"], entries["main"]);
+        var (type, deletedType) = (Guid.NewGuid(), Guid.NewGuid());
+        var link = Guid.NewGuid();
+        await Apply(new AddEntryComponentChange(Guid.NewGuid(), 1, main.Id, entries["x"].Id));
+        await Apply(new DeleteChange<Entry>(entries["deleted before"].Id));
+        var entriesBefore = await EntrySnapshots();
+        await Apply(
+            new CreateVariantTypeChange(type, new() { { "en", "spelling" } }),
+            new CreateVariantTypeChange(deletedType, new() { { "en", "deleted" } }),
+            new JsonPatchChange<VariantType>(type, new JsonPatchDocument<VariantType>().Replace(t => t.Name["en"], "Spelling")),
+            new AddVariantChange(link, variant.Id, main.Id, main.Senses[0].Id, [new VariantTypeRef { Id = deletedType }]),
+            new AddVariantTypeChange(link, type),
+            new ReorderVariantTypeChange(link, type, 0),
+            new RemoveVariantTypeChange(link, deletedType),
+            new DeleteChange<VariantType>(deletedType),
+            new JsonPatchChange<Variant>(link, new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true)),
+            new AddVariantChange(Guid.NewGuid(), variant.Id, entries["deleted before"].Id),
+            new AddVariantChange(Guid.NewGuid(), variant.Id, entries["deleted after"].Id),
+            new AddVariantChange(Guid.NewGuid(), entries["x"].Id, entries["y"].Id));
+        // An old app doesn't know that these change variants, or that the component closes a loop with one
+        var closesLoop = Guid.NewGuid();
+        await Apply(new DeleteChange<Entry>(entries["deleted after"].Id));
+        await Apply(new AddEntryComponentChange(closesLoop, 1, entries["y"].Id, entries["x"].Id));
+        var expected = await AllSnapshots();
+        (await _fixture.DbContext.ComplexFormComponents.AnyAsync(c => c.Id == closesLoop)).Should().BeFalse();
+
+        await ForgetVariants(closesLoop);
+        await StoreModelVersion(3);
+        _fixture.DbContext.Variants.Should().BeEmpty();
+
+        var result = await _fixture.DataModel.ReconcileModelVersions();
+
+        result.StoredVersion.Should().Be(3);
+        result.FullRegeneration.Should().BeFalse();
+        var links = await _fixture.DbContext.Variants.ToArrayAsync();
+        links.Select(v => v.Key()).Should().BeEquivalentTo([
+            (variant.Id, main.Id, (Guid?)main.Senses[0].Id),
+            (entries["x"].Id, entries["y"].Id, null)
+        ]);
+        var upgraded = links.Single(v => v.Id == link);
+        upgraded.Types.Should().ContainSingle().Which.Id.Should().Be(type);
+        upgraded.HideMinorEntry.Should().BeTrue();
+        (await _fixture.DbContext.VariantTypes.SingleAsync()).Name["en"].Should().Be("Spelling");
+        (await _fixture.DbContext.ComplexFormComponents.AnyAsync(c => c.Id == closesLoop)).Should().BeFalse();
+        (await AllSnapshots()).Should().BeEquivalentTo(expected);
+        (await EntrySnapshots()).Should().Contain(entriesBefore.Where(e => e.Key != entries["deleted after"].Id));
+        await _fixture.DataModel.RegenerateSnapshots();
+        (await AllSnapshots()).Should().BeEquivalentTo(expected);
+    }
+
+    private async Task Apply(params IChange[] changes)
+    {
+        foreach (var change in changes) await _fixture.DataModel.AddChange(Guid.NewGuid(), change);
+    }
+
+    /// <summary>What version 3 has: every commit, no variants, and the component it didn't see a loop for</summary>
+    private async Task ForgetVariants(Guid closesLoop)
+    {
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"Variants\"");
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"VariantType\"");
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"Snapshots\" WHERE \"TypeName\" IN ('Variant', 'VariantType')");
+        await Execute($"""
+            UPDATE "Snapshots" SET "EntityIsDeleted" = 0, "Entity" = json_set("Entity", '$.Obj.DeletedAt', NULL)
+            WHERE "EntityId" = {closesLoop}
+            """);
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"""
+            UPDATE "ChangeEntities" SET "AuthoredModelVersion" = 3
+            WHERE "EntityId" NOT IN (SELECT "EntityId" FROM "ChangeEntities" WHERE json_extract("Change", '$."$type"') LIKE '%Variant%')
+            """);
+    }
+
     private static string Upper(Guid id) => id.ToString().ToUpperInvariant();
 
     private async Task<Guid[]> ComponentEntries(Entry entry) =>
@@ -92,12 +173,29 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
     /// The stored text of every link. Plain strings, because a row type would be added to the EF model that
     /// DataModelSnapshotTests.VerifyDbModel compares.
     /// </summary>
-    private async Task<Dictionary<Guid, string>> Snapshots()
+    private async Task<Dictionary<Guid, string>> Snapshots() =>
+        (await SnapshotRows("ComplexFormComponent")).ToDictionary(r => Guid.Parse(r[..36]));
+
+    /// <summary>The last one of each entry, because how many are kept depends on the replay</summary>
+    private async Task<Dictionary<Guid, string>> EntrySnapshots() =>
+        (await SnapshotRows("Entry")).ToDictionary(r => Guid.Parse(r[..36]));
+
+    private async Task<string[]> AllSnapshots() =>
+    [
+        ..await SnapshotRows("Entry"), ..await SnapshotRows("ComplexFormComponent"),
+        ..await SnapshotRows("Variant"), ..await SnapshotRows("VariantType")
+    ];
+
+    private async Task<string[]> SnapshotRows(string typeName)
     {
-        var rows = await _fixture.DbContext.Database.SqlQuery<string>($"""
+        return await _fixture.DbContext.Database.SqlQuery<string>($"""
             SELECT "EntityId" || ' ' || "CommitId" || ' ' || "EntityIsDeleted" || ' ' || "References" || ' ' || "Entity" AS "Value"
-            FROM "Snapshots" WHERE "TypeName" = 'ComplexFormComponent'
+            FROM (
+                SELECT s.*, row_number() OVER (PARTITION BY s."EntityId" ORDER BY c."DateTime" DESC, c."Counter" DESC, c."Id" DESC) AS "Rank"
+                FROM "Snapshots" s JOIN "Commits" c ON c."Id" = s."CommitId"
+                WHERE s."TypeName" = {typeName}
+            )
+            WHERE "Rank" = 1
             """).ToArrayAsync();
-        return rows.ToDictionary(r => Guid.Parse(r[..36]));
     }
 }

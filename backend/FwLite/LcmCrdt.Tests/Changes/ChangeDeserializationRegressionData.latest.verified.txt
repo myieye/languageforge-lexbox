@@ -2442,5 +2442,122 @@
   {
     "$type": "delete:Plugin",
     "EntityId": "13ced028-f898-d4db-113c-5ed794c2f9b5"
+  },
+  {
+    "$type": "CreateVariantTypeChange",
+    "Name": {
+      "xaa": "pixel",
+      "ckx": "Awesome Plastic Tuna"
+    },
+    "EntityId": "88de8566-537b-11d3-b6eb-207ec551d8d1"
+  },
+  {
+    "$type": "jsonPatch:VariantType",
+    "PatchDocument": [],
+    "EntityId": "cf545cfc-081f-f834-221b-1ccd38fc8de9"
+  },
+  {
+    "$type": "delete:VariantType",
+    "EntityId": "631cee78-ca86-a17d-6b7c-db672279d031"
+  },
+  {
+    "$type": "AddVariantChange",
+    "VariantEntryId": "34f76463-fcc0-7884-215e-6cd837c8fa34",
+    "MainEntryId": "11b89b1f-6e54-8efb-8013-a6f19f41f1dc",
+    "MainSenseId": "1e17bde9-44fb-34a1-8758-bec817a7290e",
+    "Types": [
+      {
+        "Id": "28e4aa26-f0c8-e311-a154-3f66b0e589a1",
+        "Order": 0
+      }
+    ],
+    "HideMinorEntry": true,
+    "Comment": {
+      "xum": {
+        "Spans": [
+          {
+            "Text": "Kyat",
+            "Ws": "rop",
+            "Bold": "Invert",
+            "FontSize": -312936159,
+            "ForeColor": "#FF0000",
+            "Tags": [
+              "5949342c-a4c2-821a-1789-8fec015a846b"
+            ]
+          },
+          {
+            "Text": "Gorgeous Concrete Ball",
+            "Ws": "dbb",
+            "Bold": "Invert",
+            "FontSize": -181404941,
+            "ForeColor": "#0000FF",
+            "Tags": [
+              "7e9fb46f-aa09-f37b-81ae-8d0a38df05d2"
+            ]
+          },
+          {
+            "Text": "circuit",
+            "Ws": "kkv",
+            "Bold": "Off",
+            "FontSize": 31427646,
+            "ForeColor": "#00000000",
+            "Tags": [
+              "323e8813-8f6d-6aed-c014-df1d268684cf"
+            ]
+          }
+        ]
+      },
+      "skt": {
+        "Spans": [
+          {
+            "Text": "Unbranded Steel Chicken",
+            "Ws": "jeb",
+            "Bold": "Invert",
+            "FontSize": -1808293746,
+            "ForeColor": "#00FFFF",
+            "Tags": [
+              "ff69bfcd-25bb-d036-9844-cbc9f224de7f"
+            ]
+          },
+          {
+            "Text": "payment",
+            "Ws": "skt",
+            "Tags": [
+              "925966e3-349a-485e-9b87-6e09e42c1866"
+            ]
+          }
+        ]
+      }
+    },
+    "EntityId": "39932a77-8443-0141-48bc-548b39ae2bf5"
+  },
+  {
+    "$type": "jsonPatch:Variant",
+    "PatchDocument": [],
+    "EntityId": "c6ea817c-4be7-c9d0-c48b-815087421505"
+  },
+  {
+    "$type": "delete:Variant",
+    "EntityId": "ae5fa0ee-e72d-4c79-f5b6-d92f9c46aa7b"
+  },
+  {
+    "$type": "AddVariantTypeChange",
+    "VariantTypeId": "4a11b01b-c898-fb71-571b-a9ddebd01025",
+    "Between": {
+      "Previous": "95746a38-42cb-e383-1e31-b64fdad54b62",
+      "Next": "46fedcb4-9390-552e-f599-5bb835f05522"
+    },
+    "EntityId": "8c7fbcb2-79fb-f2a9-10c9-f7e9fe658c09"
+  },
+  {
+    "$type": "RemoveVariantTypeChange",
+    "VariantTypeId": "1d571585-c8b0-6f03-2f42-f61666b9e935",
+    "EntityId": "e163dad1-88ae-711f-6863-95e74d11f681"
+  },
+  {
+    "$type": "ReorderVariantTypeChange",
+    "VariantTypeId": "90bc2437-5c5c-1bae-9aba-a23877702fac",
+    "Order": 0.0009112016882012464,
+    "EntityId": "8cf63d83-c849-2cb0-3257-73d7e2d67374"
   }
 ]

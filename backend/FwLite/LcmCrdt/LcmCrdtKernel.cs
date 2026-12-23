@@ -199,6 +199,10 @@ public static class LcmCrdtKernel
                     .Entity<ComplexFormComponent>().Association(c => EntryQueryHelpers.QueryComplexFormEntry(c), c => c.ComplexFormEntryId, e => e!.Id)
                     .Entity<ComplexFormComponent>().Property(c => c.ComponentHeadword).IsExpression(c => EntryQueryHelpers.QueryComponentEntry(c)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "componentHeadword")
                     .Entity<ComplexFormComponent>().Property(c => c.ComplexFormHeadword).IsExpression(c => EntryQueryHelpers.QueryComplexFormEntry(c)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "complexFormHeadword")
+                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryVariantEntry(v), v => v.VariantEntryId, e => e!.Id)
+                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryMainEntry(v), v => v.MainEntryId, e => e!.Id)
+                    .Entity<Variant>().Property(v => v.VariantHeadword).IsExpression(v => EntryQueryHelpers.QueryVariantEntry(v)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "variantHeadword")
+                    .Entity<Variant>().Property(v => v.MainHeadword).IsExpression(v => EntryQueryHelpers.QueryMainEntry(v)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "mainHeadword")
                     .Entity<RichString>().Member(r => r.GetPlainText()).IsExpression(r => Json.GetPlainText(r))
                     .Entity<Guid>().Member(g => g.ToString()).IsExpression(g => Json.ToString(g))
                     .Build();
@@ -247,7 +251,6 @@ public static class LcmCrdtKernel
             .CustomAdapter<IObjectWithId, MiniLcmCrdtAdapter>()
             .Add<Entry>(builder =>
             {
-                builder.Ignore(e => e.VariantOf).Ignore(e => e.Variants);
                 builder.HasMany(e => e.Components)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
@@ -257,6 +260,14 @@ public static class LcmCrdtKernel
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
                     .HasForeignKey(c => c.ComponentEntryId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                builder.HasMany(e => e.VariantOf)
+                    .WithOne()
+                    .HasForeignKey(v => v.VariantEntryId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                builder.HasMany(e => e.Variants)
+                    .WithOne()
+                    .HasForeignKey(v => v.MainEntryId)
                     .OnDelete(DeleteBehavior.NoAction);
                 builder
                     .Property(e => e.ComplexFormTypes)
@@ -276,6 +287,10 @@ public static class LcmCrdtKernel
                 builder.HasMany<ComplexFormComponent>()
                     .WithOne()
                     .HasForeignKey(c => c.ComponentSenseId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                builder.HasMany<Variant>()
+                    .WithOne()
+                    .HasForeignKey(v => v.MainSenseId)
                     .OnDelete(DeleteBehavior.NoAction);
                 builder.HasOne<Entry>()
                     .WithMany(e => e.Senses)
@@ -392,6 +407,20 @@ public static class LcmCrdtKernel
                     component.ComplexFormEntryId,
                     component.ComponentEntryId
                 }).IsUnique().HasFilter($"{componentSenseId} IS NULL");
+            })
+            .Add<VariantType>()
+            .Add<Variant>(builder =>
+            {
+                builder.ToTable("Variants");
+                builder.Property(v => v.Types)
+                    .HasColumnType("jsonb")
+                    .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => JsonSerializer.Deserialize<List<VariantTypeRef>>(json, (JsonSerializerOptions?)null) ?? new());
+                //two indexes, because sqlite takes rows with a null sense as different
+                builder.HasIndex(v => new { v.VariantEntryId, v.MainEntryId, v.MainSenseId })
+                    .IsUnique().HasFilter($"{nameof(Variant.MainSenseId)} IS NOT NULL");
+                builder.HasIndex(v => new { v.VariantEntryId, v.MainEntryId })
+                    .IsUnique().HasFilter($"{nameof(Variant.MainSenseId)} IS NULL");
             });
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
@@ -474,7 +503,19 @@ public static class LcmCrdtKernel
                 .Change<DeleteChange<Plugin>>())
             .Add(3, "Component links", v => v
                 //a link takes its entry from its sense, and loops through a sense are kept
-                .Change<AddEntryComponentChange>(invalidateFrom: 0));
+                .Change<AddEntryComponentChange>(invalidateFrom: 0))
+            .Add(4, "Variants", v => v
+                .Change<CreateVariantTypeChange>()
+                .Change<JsonPatchChange<VariantType>>()
+                .Change<DeleteChange<VariantType>>()
+                .Change<AddVariantChange>()
+                .Change<JsonPatchChange<Variant>>()
+                .Change<DeleteChange<Variant>>()
+                .Change<AddVariantTypeChange>()
+                .Change<RemoveVariantTypeChange>()
+                .Change<ReorderVariantTypeChange>()
+                //its loop check now also follows variants
+                .Change<AddEntryComponentChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

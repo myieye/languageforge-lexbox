@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using MiniLcm.Validators;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -70,17 +69,12 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
 
     private static async ValueTask<bool> CreatesLoopOrDuplicate(ComplexFormComponent component, IChangeContext context)
     {
-        var isDuplicate = await ComponentsOf(component.ComplexFormEntryId).AnyAsync(c =>
-            c.ComponentEntryId == component.ComponentEntryId && c.ComponentSenseId == component.ComponentSenseId);
-        return isDuplicate || await LinkGraph.WouldCreateLoop(ToLink(component),
-            entryId => ComponentsOf(entryId).Select(ToLink),
-            throughSenses: false);
-
-        IAsyncEnumerable<ComplexFormComponent> ComponentsOf(Guid entryId) => context.GetObjectsReferencing(entryId)
+        var isDuplicate = await context.GetObjectsReferencing(component.ComplexFormEntryId)
             .OfType<ComplexFormComponent>()
-            .Where(c => c.DeletedAt is null && c.Id != component.Id && c.ComplexFormEntryId == entryId);
-
-        static LinkGraph.Link ToLink(ComplexFormComponent c) =>
-            new(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId is not null);
+            .AnyAsync(c => c.DeletedAt is null && c.Id != component.Id
+                && c.ComplexFormEntryId == component.ComplexFormEntryId
+                && c.ComponentEntryId == component.ComponentEntryId
+                && c.ComponentSenseId == component.ComponentSenseId);
+        return isDuplicate || await context.WouldCreateLoop(component.ToLink());
     }
 }
