@@ -135,8 +135,9 @@ public class FwDataMiniLcmApi(
             Type = type,
             //todo determine current and create a property for that.
             WsId = ws.Id,
-            Name = ws.LanguageName,
-            Abbreviation = ws.Abbreviation,
+            // Both can be empty in FLEx, but we require them
+            Name = string.IsNullOrEmpty(ws.LanguageName) ? ws.Id : ws.LanguageName,
+            Abbreviation = string.IsNullOrEmpty(ws.Abbreviation) ? ws.Id : ws.Abbreviation,
             Font = ws.DefaultFontName,
             Exemplars = ws.CharacterSets.FirstOrDefault(s => s.Type == "index")?.Characters.ToArray() ?? [],
             IcuCollationRules = icuCollationRules,

@@ -6,7 +6,7 @@
   import {entityConfig} from '$lib/views/entity-config';
   import {tvt} from '$lib/views/view-text';
   import {cn} from '$lib/utils';
-  import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
+  import {semanticDomainLabel, usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import DiffMultiString from './DiffMultiString.svelte';
   import DiffRichText from './DiffRichText.svelte';
   import DiffSelect from './DiffSelect.svelte';
@@ -87,7 +87,7 @@
     <Editor.Field.Body>
       <DiffMultiSelect before={before?.semanticDomains} after={after?.semanticDomains}
                        idSelector={(sd) => sd.id}
-                       labelSelector={(sd) => `${sd.code} ${writingSystemService.pickBestAlternative(sd.name, 'analysis')}`} />
+                       labelSelector={(sd) => semanticDomainLabel(sd, writingSystemService)} />
     </Editor.Field.Body>
   </Editor.Field.Root>
 
