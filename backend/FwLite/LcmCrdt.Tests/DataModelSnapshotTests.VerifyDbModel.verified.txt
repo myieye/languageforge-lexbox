@@ -99,9 +99,9 @@
     Keys: 
       Id PK
     Foreign keys: 
-      ComplexFormComponent {'ComplexFormEntryId'} -> Entry {'Id'} Required Cascade ToDependent: Components
-      ComplexFormComponent {'ComponentEntryId'} -> Entry {'Id'} Required Cascade ToDependent: ComplexForms
-      ComplexFormComponent {'ComponentSenseId'} -> Sense {'Id'} Cascade
+      ComplexFormComponent {'ComplexFormEntryId'} -> Entry {'Id'} Required ToDependent: Components
+      ComplexFormComponent {'ComponentEntryId'} -> Entry {'Id'} Required ToDependent: ComplexForms
+      ComplexFormComponent {'ComponentSenseId'} -> Sense {'Id'}
       ComplexFormComponent {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
     Indexes: 
       ComponentEntryId
@@ -237,7 +237,7 @@
     Keys: 
       Id PK
     Foreign keys: 
-      ExampleSentence {'SenseId'} -> Sense {'Id'} Required Cascade ToDependent: ExampleSentences
+      ExampleSentence {'SenseId'} -> Sense {'Id'} Required ToDependent: ExampleSentences
       ExampleSentence {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
     Indexes: 
       SenseId
@@ -414,8 +414,8 @@
     Keys: 
       Id PK
     Foreign keys: 
-      Sense {'EntryId'} -> Entry {'Id'} Required Cascade ToDependent: Senses
-      Sense {'PartOfSpeechId'} -> PartOfSpeech {'Id'} SetNull ToPrincipal: PartOfSpeech
+      Sense {'EntryId'} -> Entry {'Id'} Required ToDependent: Senses
+      Sense {'PartOfSpeechId'} -> PartOfSpeech {'Id'} ToPrincipal: PartOfSpeech
       Sense {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
     Indexes: 
       EntryId
@@ -443,7 +443,7 @@
     Keys: 
       Id PK
     Foreign keys: 
-      UserComment {'CommentThreadId'} -> CommentThread {'Id'} Required Cascade ToDependent: Comments
+      UserComment {'CommentThreadId'} -> CommentThread {'Id'} Required ToDependent: Comments
       UserComment {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
     Indexes: 
       CommentThreadId

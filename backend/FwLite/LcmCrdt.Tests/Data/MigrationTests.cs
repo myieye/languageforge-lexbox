@@ -61,6 +61,34 @@ public partial class MigrationTests : IAsyncLifetime
     [Theory]
     [InlineData(RegressionTestHelper.RegressionVersion.v1)]
     [InlineData(RegressionTestHelper.RegressionVersion.v2)]
+    public async Task ProjectedForeignKeysHaveNoDeleteActionAfterMigrationFromScriptedDb(RegressionTestHelper.RegressionVersion regressionVersion)
+    {
+        await _helper.InitializeAsync(regressionVersion);
+        await using var dbContext = await _helper.Services.GetRequiredService<ICrdtDbContextFactory>().CreateDbContextAsync();
+        Task<List<string>> Query(string sql) => dbContext.Database.SqlQueryRaw<string>(sql).ToListAsync();
+
+        // every table that points at a snapshot is a projected table
+        var foreignKeys = await Query("""
+            SELECT t.name || '.' || fk."from" || ' ' || fk.on_delete AS "Value"
+            FROM sqlite_schema t JOIN pragma_foreign_key_list(t.name) fk
+            WHERE t.type = 'table' AND fk."table" <> 'Snapshots'
+              AND t.name IN (SELECT s.name FROM sqlite_schema s JOIN pragma_foreign_key_list(s.name) p WHERE p."table" = 'Snapshots')
+            """);
+        foreignKeys.Should().BeEquivalentTo(
+            "ComplexFormComponents.ComplexFormEntryId NO ACTION",
+            "ComplexFormComponents.ComponentEntryId NO ACTION",
+            "ComplexFormComponents.ComponentSenseId NO ACTION",
+            "ExampleSentence.SenseId NO ACTION",
+            "Sense.EntryId NO ACTION",
+            "Sense.PartOfSpeechId NO ACTION",
+            "UserComment.CommentThreadId NO ACTION");
+        (await Query("""SELECT integrity_check AS "Value" FROM pragma_integrity_check""")).Should().Equal("ok");
+        (await Query("""SELECT "table" AS "Value" FROM pragma_foreign_key_check""")).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(RegressionTestHelper.RegressionVersion.v1)]
+    [InlineData(RegressionTestHelper.RegressionVersion.v2)]
     [Trait("Category", "Verified")]
     public async Task VerifyAfterMigrationFromScriptedDb(RegressionTestHelper.RegressionVersion regressionVersion)
     {
