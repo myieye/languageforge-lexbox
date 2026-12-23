@@ -28,7 +28,8 @@ resolve them by URL.
 
 Upstream workflows are disabled through the GitHub API (zero diff, so zero merge conflicts),
 not by editing them. Only the `fork-*.yaml` workflows run: the build/test subset of upstream
-CI (FwLite, API, UI) on Linux runners, with no publishing, deploys, k8s, or secrets.
+CI (FwLite, API, UI) on Linux runners, with no publishing, deploys, k8s, or secrets. The one
+exception, `fork-fwlite-platforms.yaml`, also uses Windows and macOS runners.
 
 What each one checks (path-filtered, so most PRs run a subset):
 
@@ -36,6 +37,9 @@ What each one checks (path-filtered, so most PRs run a subset):
   viewer i18n extraction, Playwright UI tests, vite build; viewer vitest.
 - `fork-api.yaml`: LexBoxOnly.slnf build + unit tests (postgres service).
 - `fork-ui.yaml`: recursive svelte-check + eslint (frontend AND viewer); frontend vitest.
+- `fork-fwlite-platforms.yaml`: only with the label `ci:fw-lite`. Calls upstream's `fw-lite.yaml` to build and launch
+  FW Lite on Windows, Mac, iOS (simulator), Android (emulator) and Linux, unsigned. It takes about an hour and uses
+  macOS runners, so add the label only when a change can behave differently per platform, and remove it afterwards.
 
 These files exist only on this fork's develop, so from a sillsdev checkout read them with
 `git show <fork-remote>/develop:.github/workflows/fork-ui.yaml` (quote the revspec in
