@@ -1,9 +1,7 @@
-using System.Diagnostics.CodeAnalysis;
 using LcmCrdt.Changes;
 using LcmCrdt.FullTextSearch;
+using LcmCrdt.Tests.Utils;
 using MiniLcm.SyncHelpers;
-using SIL.Harmony.Changes;
-using SIL.Harmony.Core;
 using Microsoft.EntityFrameworkCore;
 using MiniLcm.Tests.AutoFakerHelpers;
 using Soenneker.Utils.AutoBogus;
@@ -420,7 +418,7 @@ public class EntrySearchServiceTests : IAsyncLifetime
         await fixture.Api.UpdateSense(fromId, sense, edited);
 
         await ((ISyncable)fixture.DataModel).AddRangeFromSync([
-            SyncedCommit.Create(moveTime, [(senseId, new MoveSenseToEntryChange(senseId, toId, 1))])
+            SyncedCommit.Create(moveTime, new MoveSenseToEntryChange(senseId, toId, 1))
         ]);
 
         (await fixture.Api.GetSense(toId, senseId)).Should().NotBeNull();
@@ -436,8 +434,8 @@ public class EntrySearchServiceTests : IAsyncLifetime
         // the old commit predates every checkpoint, so Harmony replays all of history and passes no Previous;
         // the old entry is still re-indexed because a full replay re-emits every entity
         await ((ISyncable)fixture.DataModel).AddRangeFromSync([
-            SyncedCommit.Create(DateTimeOffset.UnixEpoch, []),
-            SyncedCommit.Create(DateTimeOffset.UtcNow, [(senseId, new MoveSenseToEntryChange(senseId, toId, 1))])
+            SyncedCommit.Create(DateTimeOffset.UnixEpoch),
+            SyncedCommit.Create(DateTimeOffset.UtcNow, new MoveSenseToEntryChange(senseId, toId, 1))
         ]);
 
         (await fixture.Api.GetSense(toId, senseId)).Should().NotBeNull();
@@ -467,31 +465,6 @@ public class EntrySearchServiceTests : IAsyncLifetime
         var record = await _service.EntrySearchRecords.AsNoTracking().SingleOrDefaultAsync(e => e.Id == entryId);
         record.Should().NotBeNull();
         return record!.Gloss;
-    }
-
-    private class SyncedCommit : Commit
-    {
-        [SetsRequiredMembers]
-        public SyncedCommit(Guid id, HybridDateTime hybridDateTime) : base(id, hybridDateTime)
-        {
-            HybridDateTime = hybridDateTime;
-        }
-
-        public static SyncedCommit Create(DateTimeOffset time, (Guid entityId, IChange change)[] changes)
-        {
-            var id = Guid.NewGuid();
-            return new SyncedCommit(id, new HybridDateTime(time, 0))
-            {
-                ClientId = Guid.NewGuid(),
-                ChangeEntities =
-                [
-                    ..changes.Select((c, i) => new ChangeEntity<IChange>
-                    {
-                        Index = i, CommitId = id, EntityId = c.entityId, Change = c.change
-                    })
-                ]
-            };
-        }
     }
 
     private async Task<string?> SearchRecordHeadword(Guid entryId)
