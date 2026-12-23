@@ -164,6 +164,38 @@ public class OracleTests
     }
 
     [Fact]
+    public void ADeletedEntry_TakesItsSensesAlong()
+    {
+        _log.Delete("a", App.Flex, Entry, Sense);
+        Judge(Without(Entry, Sense)).Should().BeEmpty();
+        Judge(Without(Entry)).Should().Equal(new Finding(CameBack, "LexSense"));
+        Judge(_start).Should().BeEquivalentTo([new Finding(CameBack, "LexEntry"), new Finding(CameBack, "LexSense")]);
+    }
+
+    [Fact]
+    public void ADeletedEntry_WithAnEditInItsSense()
+    {
+        var text = _log.EnterText("a", App.Flex, Gloss);
+        _log.Delete("b", App.Flex, Entry, Sense);
+        Judge(With(Gloss, text)).Should().BeEmpty();
+        Judge(_start).Should().Equal(new Finding(LostEdit, "LexSense.Gloss"));
+        Judge(Without(Entry, Sense)).Should().Equal(new Finding(OverwrittenByDelete, "LexEntry"));
+        Judge(Without(Sense)).Should().Equal(new Finding(LostEdit, "LexSense"));
+    }
+
+    [Fact]
+    public void WhatAPlaceKnows_IsJudgedByWhatHasReachedIt()
+    {
+        var first = _log.EnterText("a", App.FwLite, Gloss);
+        _log.Synced("a", "hub");
+        var second = _log.EnterText("a", App.FwLite, Gloss);
+        new Oracle(_log.KnownTo("hub"), _start).Judge(With(Gloss, first)).Should().BeEmpty();
+        new Oracle(_log.KnownTo("hub"), _start).Judge(_start).Should().Equal(new Finding(LostEdit, "LexSense.Gloss"));
+        Judge(With(Gloss, first)).Should().Equal(new Finding(Reverted, "LexSense.Gloss"));
+        new Oracle(_log.KnownTo("a"), _start).Judge(With(Gloss, second)).Should().BeEmpty();
+    }
+
+    [Fact]
     public void AMove()
     {
         _log.SetValue("a", App.FwLite, Owner, OtherEntry);
@@ -200,9 +232,9 @@ public class OracleTests
 
     private PlaceState WithOrder(params string[] order) => _start with { Lists = new Dictionary<string, string[]> { [Entry] = order } };
 
-    private PlaceState Without(string name) => _start with
+    private PlaceState Without(params string[] names) => _start with
     {
-        Objects = _start.Objects.Where(o => o != name).ToHashSet(),
-        Values = _start.Values.Where(value => value.Key.Object != name).ToDictionary(),
+        Objects = _start.Objects.Except(names).ToHashSet(),
+        Values = _start.Values.Where(value => !names.Contains(value.Key.Object)).ToDictionary(),
     };
 }

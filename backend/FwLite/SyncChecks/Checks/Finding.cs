@@ -58,6 +58,8 @@ public enum FindingKind
     OverwrittenByDelete,
     /// <summary>Two places hold different values, although everybody has synced.</summary>
     Diverged,
+    /// <summary>Every round of syncing changes something again, although nobody edits.</summary>
+    NeverSettles,
     /// <summary>FwHeadless can't sync the project any more, whatever the users do.</summary>
     Stuck,
     /// <summary>What FwHeadless reports about a sync isn't what happened.</summary>

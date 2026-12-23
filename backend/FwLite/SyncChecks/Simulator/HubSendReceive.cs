@@ -1,3 +1,4 @@
+using LexCore.Utils;
 using FwDataMiniLcmBridge;
 using FwHeadless.Services;
 using SIL.Progress;
@@ -8,6 +9,15 @@ namespace SyncChecks.Simulator;
 public class SendReceiveObserver
 {
     private readonly Queue<Func<Task>> _interruptions = [];
+
+    public bool HubIsUnreachable { get; private set; }
+
+    /// <summary>The server can't reach the Mercurial hub until the result is disposed.</summary>
+    public IDisposable DisconnectHub()
+    {
+        HubIsUnreachable = true;
+        return Defer.Action(() => HubIsUnreachable = false);
+    }
 
     public List<SendReceiveReport> Reports { get; } = [];
 
@@ -38,7 +48,10 @@ public record SendReceiveReport(SendReceiveHelpers.LfMergeBridgeResult Result, s
 public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLoggingProgress progress) : ISendReceiveService
 {
     public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(FwDataProject project, string? projectCode, string? commitMessage = null) =>
-        observer.Observe(progress, observed => SendReceiveHelpers.SendReceive(project, projectCode, hub.Url, FlexUser.HubLogin, commitMessage: commitMessage, progress: observed));
+        observer.Observe(progress, observed => SendReceiveHelpers.SendReceive(project, projectCode, HubUrl, FlexUser.HubLogin, commitMessage: commitMessage, progress: observed));
+
+    // Nothing listens on port 1
+    private string HubUrl => observer.HubIsUnreachable ? "http://127.0.0.1:1/" : hub.Url;
 
     public Task<SendReceiveHelpers.LfMergeBridgeResult> Clone(FwDataProject project, string? projectCode) =>
         SendReceiveHelpers.CloneProject(project, projectCode, hub.Url, FlexUser.HubLogin, progress: progress);

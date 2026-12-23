@@ -25,7 +25,8 @@ public record ValueEdit(int Number, string Author, App App, ImmutableHashSet<int
 
 public record Creation(int Number, string Author, App App, ImmutableHashSet<int> Known, string Object) : Edit(Number, Author, App, Known);
 
-public record Deletion(int Number, string Author, App App, ImmutableHashSet<int> Known, string Object) : Edit(Number, Author, App, Known);
+/// <param name="Contents">What was in the object when the author deleted it, which goes with it</param>
+public record Deletion(int Number, string Author, App App, ImmutableHashSet<int> Known, string Object, IReadOnlyList<string> Contents) : Edit(Number, Author, App, Known);
 
 /// <param name="Order">The whole list as the author then saw it</param>
 public record Reorder(int Number, string Author, App App, ImmutableHashSet<int> Known, string List, string Item, IReadOnlyList<string> Order) : Edit(Number, Author, App, Known);
@@ -44,17 +45,21 @@ public class EditLog
     /// <summary>Logs an edit and makes up the text for it, which is unique, so that it can be traced to the edit wherever it turns up.</summary>
     public string EnterText(string author, App app, Field field)
     {
-        var text = $"e{NextNumber} by {author}";
+        var text = NextText(author);
         SetValue(author, app, field, text);
         return text;
     }
+
+    /// <summary>The text that <see cref="EnterText"/> will make up next.</summary>
+    public string NextText(string author) => $"e{NextNumber} by {author}";
 
     /// <summary>For values that can't be unique: clearing a field, or moving an object to another owner.</summary>
     public void SetValue(string author, App app, Field field, string? value) => Add(new ValueEdit(NextNumber, author, app, Reached(author), field, value));
 
     public void Create(string author, App app, string createdObject) => Add(new Creation(NextNumber, author, app, Reached(author), createdObject));
 
-    public void Delete(string author, App app, string deletedObject) => Add(new Deletion(NextNumber, author, app, Reached(author), deletedObject));
+    public void Delete(string author, App app, string deletedObject, params IReadOnlyList<string> contents) =>
+        Add(new Deletion(NextNumber, author, app, Reached(author), deletedObject, contents));
 
     public void Reorder(string author, App app, string list, string item, IReadOnlyList<string> order) =>
         Add(new Reorder(NextNumber, author, app, Reached(author), list, item, order));
@@ -63,6 +68,15 @@ public class EditLog
     public void Synced(string place, string otherPlace) => _reached[place] = _reached[otherPlace] = Reached(place).Union(Reached(otherPlace));
 
     public ImmutableHashSet<int> Reached(string place) => _reached.GetValueOrDefault(place, []);
+
+    /// <summary>The history as one place knows it. That is what has to be there now, whatever is still on its way.</summary>
+    public EditLog KnownTo(string place)
+    {
+        var log = new EditLog();
+        var reached = Reached(place);
+        log._edits.AddRange(_edits.Where(edit => reached.Contains(edit.Number)));
+        return log;
+    }
 
     private int NextNumber => _edits.Count + 1;
 

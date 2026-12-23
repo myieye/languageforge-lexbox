@@ -69,6 +69,18 @@ public sealed class Simulation : IAsyncDisposable
         await StartServer();
     }
 
+    /// <summary>Kills the server in the middle of a merge, and starts it again with the files it had at that moment.</summary>
+    public async Task CrashDuringMerge(CrashPoint point)
+    {
+        var image = new CrashImage(ServerStorage);
+        image.Plan(point, Server);
+        await Server.Merge();
+        image.Taken.Should().BeTrue("the merge has to get as far as the crash");
+        await Server.DisposeAsync();
+        image.Restore();
+        await StartServer();
+    }
+
     public async Task<FlexUser> AddFlexUser(string name)
     {
         var user = new FlexUser(name, Path.Combine(_folder, name), HgHub, _flexServices.GetRequiredService<IProjectLoader>());

@@ -34,5 +34,18 @@ public static class SimulatorKnownFailures
         {
             Scenarios = new Dictionary<string, int> { [nameof(HeadlessServerTests.BothMoveTheSameSense_AndTheServerMerges)] = 1 },
         },
+        LostPartOfSpeech(FindingKind.LostEdit, World.RightAfterMerge),
+        LostPartOfSpeech(FindingKind.LostEdit, ""),
+        LostPartOfSpeech(FindingKind.Diverged, ""),
     ];
+
+    private static KnownFailure LostPartOfSpeech(FindingKind kind, string when) => new(kind, "LexSense.PartOfSpeech" + when, KnownFailure.NoIssueFound,
+        """
+        SenseSync.Sync doesn't count a change of only the part of speech. SyncWorker takes 0 changes to mean that there is nothing to send,
+        and later merges don't notice either, because they count commits. So the edit stays in the server's own FLEx project
+        until another edit in FwLite makes the server send. FLEx users don't get it, and nobody is told.
+        """)
+    {
+        Scenarios = new Dictionary<string, int> { [nameof(MergeScenarios.OnlyAPartOfSpeechChangesInFwLite)] = 1 },
+    };
 }

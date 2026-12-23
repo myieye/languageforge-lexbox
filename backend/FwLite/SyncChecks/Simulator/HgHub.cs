@@ -60,9 +60,19 @@ public sealed class HgHub : IDisposable
         Directory.CreateDirectory(project.ProjectsPath);
         var head = Heads(code).Should().ContainSingle("everybody's work has to end up in one commit").Subject;
         new ProjectHistory(RepositoryFolder(code)).CheckOut(head, project);
+        CheckOutLinkedFiles(code, head, project);
         // Says which commit the files are from, and isn't part of the project
         File.Delete(Path.Combine(project.ProjectFolder, ".hg_archival.txt"));
         return NewClone.Read(project);
+    }
+
+    // ProjectHistory leaves them out, because in other projects they are large
+    private void CheckOutLinkedFiles(string code, string head, FwDataProject project)
+    {
+        var everything = project.ProjectFolder + "-with-media";
+        MercurialTestHelper.HgArchive(RepositoryFolder(code), head, everything, exclude: ".hg*");
+        Directory.Move(Path.Combine(everything, "LinkedFiles"), Path.Combine(project.ProjectFolder, "LinkedFiles"));
+        Directory.Delete(everything, true);
     }
 
     public string[] Heads(string code) => Log(code, "head() and not branch(default)", "{node}");

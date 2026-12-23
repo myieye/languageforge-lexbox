@@ -16,6 +16,11 @@ public static class FlexEdits
         public void SetGloss(int entry, int sense, string text, string writingSystem = "en") =>
             cache.Sense(entry, sense).Gloss.set_String(cache.WritingSystem(writingSystem), text);
 
+        public void SetPlainDefinition(int entry, int sense, string text) =>
+            cache.Sense(entry, sense).Definition.set_String(cache.WritingSystem("en"), TsStringUtils.MakeString(text, cache.WritingSystem("en")));
+
+        public void SetCitationForm(int entry, string text) => cache.Entry(entry).CitationForm.set_String(cache.WritingSystem("seh"), text);
+
         public void MoveSense(int entry, int from, int to)
         {
             var senses = cache.Entry(entry).SensesOS;
@@ -28,6 +33,12 @@ public static class FlexEdits
             var sense = cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create();
             cache.Entry(entry).SensesOS.Add(sense);
             sense.Gloss.SetAnalysisDefaultWritingSystem(gloss);
+            sense.Gloss.set_String(cache.WritingSystem("en"), gloss);
+        }
+
+        public void AddSense(int entry, string gloss, Guid id)
+        {
+            var sense = cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create(id, cache.Entry(entry));
             sense.Gloss.set_String(cache.WritingSystem("en"), gloss);
         }
 

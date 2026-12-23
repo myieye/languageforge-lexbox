@@ -70,14 +70,21 @@ public class Oracle(EditLog log, PlaceState start, Func<ValueEdit, IReadOnlyList
     {
         var subject = Field.ClassOf(name);
         var exists = place.Objects.Contains(name);
-        var deletions = log.Edits.OfType<Deletion>().Where(deletion => deletion.Object == name).ToArray();
-        // Nobody who deleted it knew of these, so FLEx may bring the object back for them
-        var unknownEdits = log.Edits.OfType<ValueEdit>().Count(edit => edit.Field.Object == name && !deletions.Any(deletion => deletion.Known.Contains(edit.Number)));
+        var deletions = log.Edits.OfType<Deletion>().Where(deletion => deletion.Object == name || deletion.Contents.Contains(name)).ToArray();
+        var deleted = deletions.SelectMany(deletion => deletion.Contents.Append(deletion.Object)).ToHashSet();
+        // Nobody who deleted it knew of these, so FLEx may bring the object back for them, with everything that was in it
+        var unknownEdits = log.Edits.OfType<ValueEdit>().Count(edit => deleted.Contains(edit.Field.Object) && !deletions.Any(deletion => deletion.Known.Contains(edit.Number)));
 
         if (!start.Objects.Contains(name) && !log.Edits.OfType<Creation>().Any(creation => creation.Object == name)) yield return new Finding(FindingKind.UnexplainedValue, subject);
         else if (deletions.Length == 0 && !exists) yield return new Finding(FindingKind.LostEdit, subject);
         else if (deletions.Length > 0 && exists && unknownEdits == 0) yield return new Finding(FindingKind.CameBack, subject);
-        else if (deletions.Length > 0 && !exists && unknownEdits > 0) yield return new Finding(FindingKind.OverwrittenByDelete, subject, unknownEdits);
+        else if (deletions.Length > 0 && !exists)
+        {
+            // It is back, but without this part of it
+            if (deletions.All(deletion => deletion.Object != name && place.Objects.Contains(deletion.Object))) yield return new Finding(FindingKind.LostEdit, subject);
+            // Said once, for the object that was deleted
+            else if (deletions.Any(deletion => deletion.Object == name) && unknownEdits > 0) yield return new Finding(FindingKind.OverwrittenByDelete, subject, unknownEdits);
+        }
     }
 
     // Where a moved item belongs depends on the other moves. That the rest keeps its order doesn't.

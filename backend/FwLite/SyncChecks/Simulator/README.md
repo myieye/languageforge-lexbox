@@ -29,6 +29,7 @@ It needs Linux and Python 3.12 or older as `python3`. No Docker, no Postgres. `S
 - What FW Lite users would get is read from a database that was closed and opened again, and from a new download.
 - What FwHeadless says about a merge (`SyncJobResult`, `LfMergeBridgeResult`) is never evidence.
 - Tests that depend on a merge check that there is a merge commit and that `chorusmerge` ran.
+- `World` reads every edit back from the stored files of whoever made it, and checks that what was sent is on the hubs before the server merges.
 
 ## Who wins
 
@@ -52,11 +53,24 @@ A delete in FW Lite can also be undone by someone who never touched the entry. W
 
 ## The oracle
 
-`Oracle` gets a log of who edited what and what each author knew at the time (`EditLog`), and what was found in each place at the end. It never asks the product. Only edits whose authors didn't know of each other count as a conflict. Its tests are made-up histories with losses planted in them. The scenarios don't use it yet.
+`Oracle` gets a log of who edited what and what each author knew at the time (`EditLog`), and what was found in each place at the end. It never asks the product. Only edits whose authors didn't know of each other count as a conflict. Its tests are made-up histories with losses planted in them.
+
+## Scenarios
+
+`MergeScenarios` and `FaultScenarios` only say who does what. `World` keeps the log and judges:
+
+1. **Right after each merge, before anyone else syncs:** both hubs must hold everything the server had. Later syncs can bring a stranded edit along and hide the bug, so these findings end in "(right after a merge)".
+2. **At the end:** everybody syncs until nothing changes any more, in at most 6 rounds. Then these must agree with the log and each other: the hub's files, every user's device, a new download, and that download after replaying its history.
+3. **Everything nobody edited** must still be as it was in the hub's files (`UntouchedData`).
+
+A scenario states how many edits have to lose a conflict. Everything else that is lost is a bug, listed in `SimulatorKnownFailures` or new.
+
+A crash is a copy of the server's files at that moment, which the next server starts with (`CrashImage`).
 
 ## Not covered yet
 
-- Crashes, requests that get lost, and edits that arrive in the middle of a merge from FW Lite
+- Requests that get lost between FW Lite and Lexbox
+- What the operating system hadn't written yet when the server was killed. A crash copy only has a half-written note of what is synced.
 - Random histories
 - Old versions of the app, media files and comments
 - Two threads at once: steps run one after another, and overlap only where a test asks for it

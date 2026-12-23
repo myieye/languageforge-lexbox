@@ -32,7 +32,8 @@ public class FlexUser(string name, string folder, HgHub hub, IProjectLoader load
         cache.ActionHandlerAccessor.Commit();
     }
 
-    public RawProject ReadFiles() => RawProject.Load(_project);
+    /// <summary>The project's files, without what Mercurial keeps beside them.</summary>
+    public RawProject ReadFiles() => new(RawProject.Load(_project).Objects.Where(file => !file.Key.StartsWith(".hg/")).ToDictionary());
 
     /// <summary>Commits the edits as they are now, so that work the others send in the meantime has to be merged with it.</summary>
     public Task CommitBeforePulling() => SendReceive(hub.FreezeCopy(SimulatedProject.Code));

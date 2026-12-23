@@ -88,8 +88,9 @@ public sealed class FwLiteUser : IAsyncDisposable
         await Api.UpdateEntry(before, after);
     }
 
-    public Task SetGloss(int entry, int sense, string text, string writingSystem = "en") =>
-        Edit(entry, e => e.Senses.Single(s => s.Id == SimulatedProject.SenseId(entry, sense)).Gloss[writingSystem] = text);
+    public Task EditSense(int entry, int sense, Action<Sense> edit) => Edit(entry, e => edit(e.Senses.Single(s => s.Id == SimulatedProject.SenseId(entry, sense))));
+
+    public Task SetGloss(int entry, int sense, string text, string writingSystem = "en") => EditSense(entry, sense, s => s.Gloss[writingSystem] = text);
 
     public Task Delete(int entry) => Api.DeleteEntry(SimulatedProject.EntryId(entry));
 
@@ -100,6 +101,11 @@ public sealed class FwLiteUser : IAsyncDisposable
     /// <summary>The English glosses of an entry's senses in order, or null if the entry is gone.</summary>
     public async Task<string[]?> Glosses(int entry) =>
         (await Api.GetEntry(SimulatedProject.EntryId(entry)))?.Senses.Select(sense => sense.Gloss["en"]).ToArray();
+
+    public async Task<Entry[]> Entries() => [.. (await Api.TakeProjectSnapshot()).Entries];
+
+    /// <summary>Works everything out again from the commits, as the app does when an older commit arrives.</summary>
+    public Task ReplayHistory() => _app.ServiceProvider.GetRequiredService<DataModel>().RegenerateSnapshots();
 
     public IReadOnlyList<Finding> TakeLoggedErrors() => _services.GetRequiredService<ErrorRecorder>().TakeErrors();
 

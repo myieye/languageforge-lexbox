@@ -1,5 +1,6 @@
 using FwHeadless;
 using FwHeadless.Services;
+using FwLiteProjectSync;
 using LexCore.Sync;
 using LexData;
 using Microsoft.Data.Sqlite;
@@ -7,11 +8,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using SIL.Harmony.Db;
 using SyncChecks.Checks;
 
 namespace SyncChecks.Simulator;
 
-/// <summary>FwHeadless with its real services. Only Send/Receive and the database are replaced, to use the simulated hubs.</summary>
+/// <summary>FwHeadless with its real services. Only Send/Receive and the database are replaced, to use the simulated hubs, and tests can act in the middle of a merge.</summary>
 public sealed class HeadlessServer : IAsyncDisposable
 {
     private readonly ServiceProvider _services;
@@ -24,6 +26,10 @@ public sealed class HeadlessServer : IAsyncDisposable
     }
 
     public SendReceiveObserver SendReceives => _services.GetRequiredService<SendReceiveObserver>();
+
+    public MergeSteps Steps => _services.GetRequiredService<MergeSteps>();
+
+    public FwLiteWrites FwLiteWrites => _services.GetRequiredService<FwLiteWrites>();
 
     /// <param name="storage">The folder that outlives the server, with a folder for each project</param>
     public static async Task<HeadlessServer> Start(string storage, HgHub hgHub, LexboxHub lexbox)
@@ -49,6 +55,11 @@ public sealed class HeadlessServer : IAsyncDisposable
             .AddSingleton(hgHub)
             .AddSingleton<SendReceiveObserver>()
             .AddScoped<ISendReceiveService, HubSendReceive>()
+            .AddSingleton<MergeSteps>()
+            .AddSingleton<FwLiteWrites>()
+            .AddSingleton<IProjectedEntityInterceptor>(s => s.GetRequiredService<FwLiteWrites>())
+            .AddScoped<CrdtFwdataProjectSyncService, ObservedSync>()
+            .AddScoped<ProjectSnapshotService, ObservedSnapshots>()
             .BuildServiceProvider();
         var server = new HeadlessServer(services);
         // The scheduler for syncs with Lexbox alone isn't started, so that nothing happens unless a test asks for it
@@ -65,6 +76,14 @@ public sealed class HeadlessServer : IAsyncDisposable
         // Without this, a server that has crashed would leave the test waiting forever
         if (await Task.WhenAny(merge, _syncs.ExecuteTask!) == _syncs.ExecuteTask) await _syncs.ExecuteTask;
         return await merge ?? throw new InvalidOperationException("The merge has no result");
+    }
+
+    /// <summary>What the route sync-harmony does. It doesn't wait for a merge that is running.</summary>
+    public async Task SyncWithLexboxOnly()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var result = await ActivatorUtilities.CreateInstance<SyncWorker>(scope.ServiceProvider, SimulatedProject.Id).ExecuteSync(CancellationToken.None, onlyHarmony: true);
+        if (result.Status != SyncJobStatusEnum.SuccessHarmonyOnly) throw new InvalidOperationException($"Couldn't sync with Lexbox: {result.Error}");
     }
 
     public async Task<bool> IsBlocked() =>

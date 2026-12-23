@@ -25,6 +25,14 @@ public static class SimulatedProject
 
     public static Guid SenseId(int entry, int sense) => new($"5e000000-0000-4000-8000-{entry:D11}{sense}");
 
+    /// <summary>What the log and the oracle call an object. For the known entries it says which one it is.</summary>
+    public static string NameOf(string className, Guid id) =>
+        KnownNames.TryGetValue(id, out var known) ? $"{className} {known}" : $"{className} {id}";
+
+    private static readonly Dictionary<Guid, string> KnownNames = Enumerable.Range(0, EntryCount)
+        .SelectMany(entry => Enumerable.Range(0, SensesPerEntry).Select(sense => (Id: SenseId(entry, sense), Name: $"{entry}.{sense}")).Prepend((Id: EntryId(entry), Name: $"{entry}")))
+        .ToDictionary(known => known.Id, known => known.Name);
+
     public static async Task AddTo(HgHub hub) => ProjectFiles.Copy(await (_repository ??= CreateRepository()), hub.RepositoryFolder(Code));
 
     private static async Task<string> CreateRepository()
