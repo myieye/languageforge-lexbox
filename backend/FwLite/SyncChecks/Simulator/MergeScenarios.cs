@@ -86,7 +86,7 @@ public class MergeScenarios : IAsyncLifetime
         (await _world.Read(FwLite)).Objects.Should().NotContain(World.EntryName(0), "the delete has to reach FwLite first");
 
         await _world.Sync(Y);
-        ShouldHaveMerged($"{Y} + {Server}");
+        ShouldHaveMerged($"{Y} + {X}");
         FinalState.Read(_world.Simulation.ReadHub().Files).Objects.Should().Contain(World.EntryName(0), "the merge has to bring it back");
         await _world.Merge();
         await _world.Sync(FwLite);

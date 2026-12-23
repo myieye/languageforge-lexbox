@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FwDataMiniLcmBridge;
 using FwHeadless.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +45,7 @@ public static class SimulatedProject
         await SendReceiveHelpers.InitRepo(project.ProjectFolder);
         ProjectFiles.Copy(ProjectFiles.SmallProject + "/.", project.ProjectFolder);
         await AddKnownEntries(project);
+        RepairLikeAMerge(project);
 
         // Chorus tells projects apart by their first commit, which has to be on the default branch
         var firstFile = Path.Combine(project.ProjectFolder, "FLExProject.CustomProperties");
@@ -59,6 +61,18 @@ public static class SimulatedProject
         var result = await SendReceiveHelpers.SendReceive(project, Code, hub.Url, FlexUser.HubLogin);
         if (!result.Success) throw new InvalidOperationException($"Couldn't send the project to the hub: {result.Output}");
         return hub.RepositoryFolder(Code);
+    }
+
+    // FLEx Bridge repairs the whole project after a merge. This one has old errors, and their repair would look like damage done by the merge.
+    private static void RepairLikeAMerge(FwDataProject project)
+    {
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, BrokenTool.RepairTool), [project.FilePath]) { RedirectStandardOutput = true, RedirectStandardError = true };
+        using var repair = Process.Start(start)!;
+        repair.ErrorDataReceived += (_, _) => { };
+        repair.BeginErrorReadLine();
+        repair.StandardOutput.ReadToEnd();
+        repair.WaitForExit();
+        File.Delete(Path.ChangeExtension(project.FilePath, ".bak"));
     }
 
     private static async Task AddKnownEntries(FwDataProject project)
@@ -77,7 +91,8 @@ public static class SimulatedProject
     private static Entry KnownEntry(int entry) => new()
     {
         Id = EntryId(entry),
-        LexemeForm = { ["seh"] = $"entry {entry}" },
+        // FLEx's repair takes "entry 1" and "entry 10" for homographs, and numbers them
+        LexemeForm = { ["seh"] = $"{entry} entry" },
         Senses = [.. Enumerable.Range(0, SensesPerEntry).Select(sense => new Sense
         {
             Id = SenseId(entry, sense),

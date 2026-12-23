@@ -28,8 +28,9 @@ public record ConflictNote(string ObjectId, string Winner)
 {
     public static ConflictNote Read(XElement annotation, XElement message)
     {
-        var link = System.Web.HttpUtility.ParseQueryString(new Uri(annotation.Attribute("ref")!.Value).Query);
+        // A note about a whole file has no link to an object
+        var objectId = Uri.TryCreate(annotation.Attribute("ref")!.Value, UriKind.Absolute, out var link) ? System.Web.HttpUtility.ParseQueryString(link.Query)["guid"] : null;
         var conflict = XElement.Parse(message.Nodes().OfType<XCData>().Single().Value);
-        return new ConflictNote(link["guid"]!, conflict.Attribute("whoWon")!.Value);
+        return new ConflictNote(objectId ?? "", conflict.Attribute("whoWon")!.Value);
     }
 }

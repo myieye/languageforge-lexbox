@@ -19,6 +19,8 @@ public sealed class World : IAsyncDisposable
     /// <summary>Marks what was wrong before anybody else synced. Later syncs may bring a lost edit back, and hide the bug.</summary>
     public const string RightAfterMerge = " (right after a merge)";
 
+    private const string BeforeMerge = " (before a merge)";
+
     private readonly Dictionary<string, FwLiteUser> _fwLiteUsers = [];
     private readonly Dictionary<string, FlexUser> _flexUsers = [];
     private readonly List<Finding> _findings = [];
@@ -149,7 +151,7 @@ public sealed class World : IAsyncDisposable
     /// <param name="meanwhile">What others do when the server has changed its own FLEx project and not yet sent it</param>
     public async Task Merge(Func<Task>? meanwhile = null)
     {
-        await CheckHubs(" (before a merge)");
+        await CheckHubs(BeforeMerge);
         var steps = Simulation.Server.Steps;
         if (meanwhile is not null) steps.At(MergeStep.Synced, meanwhile);
         await MergeUnchecked();
@@ -179,7 +181,7 @@ public sealed class World : IAsyncDisposable
     /// <param name="carriesOn">Whether the server doesn't notice, and sends the edits from FLEx on to FwLite users</param>
     public async Task FailToSend(Func<Task> meanwhile, Func<IDisposable> cause, bool carriesOn)
     {
-        await CheckHubs(" (before a merge)");
+        await CheckHubs(BeforeMerge);
         IDisposable? broken = null;
         Simulation.Server.Steps.At(MergeStep.Synced, async () =>
         {
@@ -200,7 +202,7 @@ public sealed class World : IAsyncDisposable
 
     public async Task CrashDuringMerge(CrashPoint point)
     {
-        await CheckHubs(" (before a merge)");
+        await CheckHubs(BeforeMerge);
         LogPulledAndSynced();
         await Simulation.CrashDuringMerge(point);
         if (point >= CrashPoint.Sent) Log.Synced(ServerFlex, HgHub);
@@ -213,7 +215,7 @@ public sealed class World : IAsyncDisposable
     /// </summary>
     public async Task MergeWithLateEdit(string fwLiteUser, Func<Task> edit)
     {
-        await CheckHubs(" (before a merge)");
+        await CheckHubs(BeforeMerge);
         LogPulledAndSynced();
         Simulation.Server.Steps.At(MergeStep.Sent, async () =>
         {
@@ -272,6 +274,9 @@ public sealed class World : IAsyncDisposable
         // The same finding in several places, or at several times, is one
         var all = _findings.Concat(new Oracle(Log, _start).Judge([.. places]))
             .GroupBy(finding => (finding.Kind, finding.Subject)).Select(same => same.MaxBy(finding => finding.Count)!).ToList();
+        // What the last merge left behind is still wrong when the next one starts
+        all.RemoveAll(finding => finding.Subject.EndsWith(BeforeMerge)
+            && all.Contains(finding with { Subject = finding.Subject.Replace(BeforeMerge, RightAfterMerge) }));
         all.Where(IsConflict).Should().BeEquivalentTo(conflicts, "the scenario has to say which edits lose");
         Verdict.AssertOnlyKnownFailures(scenario, [.. all.Where(finding => !IsConflict(finding))], SimulatorKnownFailures.All);
         return places[0];
