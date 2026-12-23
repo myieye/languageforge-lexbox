@@ -62,7 +62,20 @@ describe('findEntryMatchLine', () => {
     expect(findEntryMatchLine(entry(both), {query: 'agua', ...writingSystems})?.wsId).toBe('en');
   });
 
-  it('skips writing systems the caller did not list (audio ones)', () => {
+  it('finds text in a writing system the project no longer uses, after the ones it does', () => {
+    const inactive = sense('recipient for water', [], 'nl');
+    expect(findEntryMatchLine(entry(inactive), {query: 'water', ...writingSystems})).toEqual({field: 'definition', wsId: 'nl', text: 'recipient for water'});
+    expect(findEntryMatchLine(entry(inactive, sense('water pot')), {query: 'water', ...writingSystems})?.wsId).toBe('en');
+  });
+
+  it('finds an affix by its form with markers', () => {
+    const e = entry(sense('pot'));
+    const options = {...writingSystems, displayLexemeForm: (wsId: string) => `-${e.lexemeForm[wsId]}`};
+    expect(findEntryMatchLine(e, {query: '-mts', ...options})).toEqual({field: 'lexemeForm', wsId: 'seh', text: '-mtsuko'});
+    expect(findEntryMatchLine(e, {query: 'mts', ...options})?.field).toBe('lexemeForm');
+  });
+
+  it('skips audio writing systems', () => {
     const line = findEntryMatchLine(entry(sense('water.wav', [], 'en-Zxxx-x-audio')), {query: 'water', ...writingSystems});
     expect(line).toBeUndefined();
   });

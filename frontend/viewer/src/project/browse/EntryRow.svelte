@@ -77,6 +77,7 @@
       ...searchMatch,
       vernacular: writingSystemService.vernacularNoAudio.map(ws => ws.wsId),
       analysis: writingSystemService.analysisNoAudio.map(ws => ws.wsId),
+      displayLexemeForm: wsId => writingSystemService.headword({...entry, citationForm: {}}, wsId),
     });
     if (!line) return undefined;
     const ws = [...writingSystemService.vernacularNoAudio, ...writingSystemService.analysisNoAudio].find(w => w.wsId === line.wsId);

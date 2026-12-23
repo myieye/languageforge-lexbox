@@ -115,7 +115,7 @@ function displayValue(value: unknown): string | undefined {
 
 // An audio writing system stores a media URI (sil-media://…), never human-readable text. Mirrors the
 // backend WritingSystemId.IsAudio rule: script subtag Zxxx + the x-audio private-use variant.
-function isAudioWs(wsId: string): boolean {
+export function isAudioWs(wsId: string): boolean {
   const id = wsId.toLowerCase();
   return id.includes('-zxxx-') && id.includes('x-audio');
 }
