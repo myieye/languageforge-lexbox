@@ -1,0 +1,96 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
+using MiniLcm;
+using MiniLcm.Models;
+
+namespace SyncChecks.Checks;
+
+/// <summary>
+/// Finds where two copies of the same data differ, as the MiniLcm API reads them.
+/// It goes through every member of <see cref="ProjectSnapshot"/> and every property in it, so a new one is compared without a change here.
+/// </summary>
+public static class SnapshotComparison
+{
+    /// <summary>Properties that differ between two copies with the same data, by the type that declares them.</summary>
+    public static readonly IReadOnlyDictionary<(Type Type, string Property), string> Ignored = new Dictionary<(Type, string), string>
+    {
+        [(typeof(Sense), nameof(Sense.Order))] = OrderReason,
+        [(typeof(ExampleSentence), nameof(ExampleSentence.Order))] = OrderReason,
+        [(typeof(Picture), nameof(Picture.Order))] = OrderReason,
+        [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.Order))] = OrderReason,
+        [(typeof(WritingSystem), nameof(WritingSystem.Order))] = OrderReason,
+        [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.Id))] = IdReason,
+        [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.MaybeId))] = IdReason,
+        [(typeof(WritingSystem), nameof(WritingSystem.Id))] = IdReason,
+        [(typeof(WritingSystem), nameof(WritingSystem.MaybeId))] = IdReason,
+    };
+
+    private const string OrderReason = "Only the order it results in matters, and lists are compared in order";
+    private const string IdReason = "FLEx has no id for it, so each FwLite project makes up its own";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RemoveIgnored } },
+    };
+
+    public static IReadOnlyList<Finding> Compare(FindingKind kind, ProjectSnapshot expected, ProjectSnapshot actual)
+    {
+        var differences = new List<string>();
+        foreach (var member in typeof(ProjectSnapshot).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            CompareValues(member.Name, ToJson(member.GetValue(expected)), ToJson(member.GetValue(actual)));
+        return [.. differences.CountBy(d => d).Select(d => new Finding(kind, d.Key, d.Value))];
+
+        void CompareValues(string path, JsonNode? x, JsonNode? y)
+        {
+            if (JsonNode.DeepEquals(x, y)) return;
+            if (x is JsonArray xs && y is JsonArray ys) CompareLists(path, xs, ys);
+            else if (x is JsonObject xObject && y is JsonObject yObject && !IsText(xObject) && !IsText(yObject))
+            {
+                foreach (var name in xObject.Select(p => p.Key).Union(yObject.Select(p => p.Key)))
+                    CompareValues($"{path}.{name}", xObject[name], yObject[name]);
+            }
+            else differences.Add(path);
+        }
+
+        void CompareLists(string path, JsonArray xs, JsonArray ys)
+        {
+            if (Ids(xs) is not { } xIds || Ids(ys) is not { } yIds)
+            {
+                if (xs.Count != ys.Count) differences.Add($"{path} (count)");
+                else foreach (var (x, y) in xs.Zip(ys)) CompareValues(path, x, y);
+                return;
+            }
+            differences.AddRange(xIds.Keys.Except(yIds.Keys).Select(_ => $"{path} (missing)"));
+            differences.AddRange(yIds.Keys.Except(xIds.Keys).Select(_ => $"{path} (extra)"));
+            var shared = xIds.Keys.Intersect(yIds.Keys).ToArray();
+            // The lists directly in the snapshot have no order of their own: each side sorts them its own way
+            if (path.Contains('.') && !shared.SequenceEqual(yIds.Keys.Where(xIds.ContainsKey))) differences.Add($"{path} (order)");
+            foreach (var id in shared) CompareValues(path, xIds[id], yIds[id]);
+        }
+    }
+
+    private static OrderedDictionary<string, JsonNode>? Ids(JsonArray items)
+    {
+        var byId = new OrderedDictionary<string, JsonNode>();
+        foreach (var item in items)
+        {
+            if (item is not JsonObject obj || obj["Id"]?.ToString() is not { } id || !byId.TryAdd(id, obj)) return items.Count == 0 ? byId : null;
+        }
+        return byId;
+    }
+
+    // Text is keyed by writing system code, which starts in lower case, unlike a property name
+    private static bool IsText(JsonObject node) => node.Count == 0 || node.Any(p => char.IsLower(p.Key[0]));
+
+    private static JsonNode? ToJson(object? value) => JsonSerializer.SerializeToNode(value, JsonOptions);
+
+    private static void RemoveIgnored(JsonTypeInfo typeInfo)
+    {
+        for (var i = typeInfo.Properties.Count - 1; i >= 0; i--)
+        {
+            if (Ignored.ContainsKey((typeInfo.Type, typeInfo.Properties[i].Name))) typeInfo.Properties.RemoveAt(i);
+        }
+    }
+}
