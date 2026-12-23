@@ -5,6 +5,15 @@ namespace FwDataMiniLcmBridge.LcmUtils;
 
 public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
 {
+    /// <summary>The caption liblcm gives every message about a failed save</summary>
+    public const string SaveErrorCaption = "Problem Writing File";
+
+    /// <summary>
+    /// The first save error since the project was loaded. A later save doesn't make up for it: liblcm never writes the lost changes again.
+    /// Not thrown, because liblcm saves on its own thread: that would swallow the exception and then hang when the project is closed.
+    /// </summary>
+    public string? SaveError { get; private set; }
+
     public void DisplayCircularRefBreakerReport(string msg, string caption)
     {
         Console.WriteLine(msg);
@@ -13,6 +22,7 @@ public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
     public bool ConflictingSave()
     {
         Console.WriteLine("ConsoleLcmUI.ConflictingSave...");
+        SaveError ??= "The changes conflicted with those of another program and were dropped";
         // Revert to saved state
         return true;
     }
@@ -39,6 +49,7 @@ public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
 
     public void DisplayMessage(MessageType type, string message, string caption, string helpTopic)
     {
+        if (caption == SaveErrorCaption) SaveError ??= message;
         Console.WriteLine("{0}: {1}", type, message);
     }
 

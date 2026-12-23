@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge;
 using FwHeadless.Services;
 using LexCore.Sync;
 using Microsoft.AspNetCore.Http;
@@ -111,6 +112,28 @@ public class SyncWorkerTests
         result.Status.Should().Be(SyncJobStatusEnum.Success);
         // Only closing waits until liblcm has written the file that Send/Receive reads
         h.ClosedAtPostSendReceive.Should().Equal(true);
+    }
+
+    [Theory]
+    [InlineData(3, true, Sync)]
+    // the changes the merge counts aren't all it writes
+    [InlineData(0, true, Sync)]
+    [InlineData(0, false, Import)]
+    public async Task ExecuteSync_SavingFwDataFails_StopsAndKeepsTheOldSnapshot(int fwdataChanges, bool snapshotExists, object mergeStep)
+    {
+        using var h = new SyncWorkerTestHarness { SaveError = "disk full" };
+
+        var act = () => h.RunAsync(new SyncResult(CrdtChanges: 5, FwdataChanges: fwdataChanges), snapshotExists: snapshotExists);
+
+        (await act.Should().ThrowAsync<FwDataSaveException>()).WithMessage("*disk full*");
+        h.Steps.Should().Equal(
+            TestAuth,
+            CheckBlocked,
+            PreSendReceive,
+            MediaSyncFwData,
+            MediaSyncCrdt,
+            GetSnapshot,
+            (SyncStep)mergeStep);
     }
 
     [Theory]

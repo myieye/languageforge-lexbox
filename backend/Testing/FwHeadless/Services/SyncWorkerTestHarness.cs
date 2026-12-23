@@ -1,6 +1,7 @@
 using SIL.Harmony.Config;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless;
 using FwHeadless.Media;
@@ -54,6 +55,9 @@ internal sealed class SyncWorkerTestHarness : IDisposable
 
     public string ProjectFolder => Config.GetProjectFolder(ProjectCode, ProjectId);
     public FwDataProject FwDataProject => Config.GetFwDataProject(ProjectCode, ProjectId);
+
+    /// <summary>Simulates liblcm failing to write the project when the merge saves it</summary>
+    public string? SaveError { get; set; }
 
     /// <summary>Whether the merged project was closed, and thus completely written, at each Send/Receive after the merge</summary>
     public List<bool> ClosedAtPostSendReceive { get; } = [];
@@ -231,6 +235,11 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         _didCrdtSyncOrImport = true;
         _mergedCache = fwdataApi.Cache;
         Steps.Add(step);
+        if (SaveError is not null)
+        {
+            _mergedCache.ServiceLocator.GetInstance<ILcmUI>()
+                .DisplayMessage(MessageType.Error, SaveError, LfLcmUi.SaveErrorCaption, null!);
+        }
     }
 
     private void EnsureFwDataFileExists()

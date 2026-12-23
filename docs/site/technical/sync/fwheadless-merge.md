@@ -93,6 +93,9 @@ project is unknown, FwHeadless can't authenticate to Lexbox (checked first, so t
 is blocked, the repo isn't a FieldWorks project, Send/Receive failed, or the Harmony sync failed. A caller
 waiting on a job can also time out while the job keeps running.
 
+If FwData can't be written after the merge, the job fails before the Send/Receive: nothing is sent, and the
+snapshot stays as it was. The status is then the general "unknown error", with the reason in the message.
+
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and
 checked again when its queued job starts. Only an admin can unblock it (or block a project by hand); there's no

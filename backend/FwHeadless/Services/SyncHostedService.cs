@@ -338,7 +338,8 @@ public class SyncWorker(
             result.FwdataChanges);
 
         // Save only queues the write. Closing waits for it, so that Send/Receive doesn't read or replace a file that is still being written.
-        await fwDataFactory.CloseProjectAsync(fwDataProject);
+        // Throws if saving failed: then nothing may be sent, and the snapshot must stay as it was.
+        await fwDataFactory.CloseSavedProjectAsync(fwDataProject);
 
         if (result.FwdataChanges == 0)
         {

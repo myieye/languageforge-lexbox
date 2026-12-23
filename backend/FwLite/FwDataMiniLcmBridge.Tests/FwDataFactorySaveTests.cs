@@ -1,0 +1,186 @@
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.LcmUtils;
+using FwDataMiniLcmBridge.Tests.Fixtures;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MiniLcm.Models;
+using SIL.LCModel;
+
+namespace FwDataMiniLcmBridge.Tests;
+
+public class FwDataFactorySaveTests : IDisposable
+{
+    private readonly ServiceProvider _services;
+    private readonly FwDataFactory _factory;
+    private readonly FwDataProject _project;
+    // liblcm writes here first, so a folder with this name makes every save fail
+    private string SaveBlocker => Path.ChangeExtension(_project.FilePath, "tmp");
+
+    public FwDataFactorySaveTests()
+    {
+        // The real loader: only a project on disk is written by liblcm
+        _services = new ServiceCollection()
+            .AddTestFwDataBridge(mockProjectLoader: false)
+            .PostConfigure<FwDataBridgeConfig>(config => config.TemplatesFolder = Path.GetFullPath("Templates"))
+            .BuildServiceProvider();
+        var projectsFolder = _services.GetRequiredService<IOptions<FwDataBridgeConfig>>().Value.ProjectsFolder;
+        Directory.CreateDirectory(projectsFolder);
+        _project = new FwDataProject($"factory-save-test_{Guid.NewGuid()}", projectsFolder);
+        _services.GetRequiredService<IProjectLoader>().NewProject(_project, "en", "en").Dispose();
+        _factory = _services.GetRequiredService<FwDataFactory>();
+    }
+
+    public void Dispose()
+    {
+        _services.Dispose();
+        if (Directory.Exists(_project.ProjectFolder))
+            Directory.Delete(_project.ProjectFolder, true);
+    }
+
+    private static async Task<Guid> SaveNewEntry(FwDataMiniLcmApi api, string lexeme)
+    {
+        var entry = await api.CreateEntry(new Entry { LexemeForm = { { "en", lexeme } } });
+        api.Save();
+        return entry.Id;
+    }
+
+    // Lets liblcm finish its queued writes without closing the project
+    private static async Task WaitForSaveError(FwDataMiniLcmApi api)
+    {
+        var ui = (LfLcmUi)api.Cache.ServiceLocator.GetInstance<ILcmUI>();
+        for (var i = 0; ui.SaveError is null && i < 300; i++) await Task.Delay(100);
+        ui.SaveError.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task CloseSavedProject_HasWrittenTheFileWhenItReturns()
+    {
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        var lcmCache = api.Cache;
+        var id = await SaveNewEntry(api, "saved");
+
+        await _factory.CloseSavedProjectAsync(_project);
+
+        lcmCache.IsDisposed.Should().BeTrue();
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(id.ToString());
+    }
+
+    [Fact]
+    public async Task CloseSavedProject_ThrowsWhenTheFileCantBeWritten()
+    {
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        Directory.CreateDirectory(SaveBlocker);
+        var id = await SaveNewEntry(api, "lost");
+
+        var act = () => _factory.CloseSavedProjectAsync(_project);
+
+        await act.Should().ThrowAsync<FwDataSaveException>();
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().NotContain(id.ToString());
+    }
+
+    [Fact]
+    public async Task CloseSavedProject_ThrowsWhenSomeoneElseChangedTheFile()
+    {
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        _ = api.Cache;
+        File.SetLastWriteTimeUtc(_project.FilePath, DateTime.UtcNow.AddMinutes(1));
+        await SaveNewEntry(api, "lost");
+
+        var act = () => _factory.CloseSavedProjectAsync(_project);
+
+        await act.Should().ThrowAsync<FwDataSaveException>();
+    }
+
+    [Fact]
+    public async Task CloseSavedProject_ThrowsWhenOnlyAnEarlierSaveFailed()
+    {
+        // liblcm doesn't write the changes of a failed save again, so a later save that works doesn't make up for it
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        Directory.CreateDirectory(SaveBlocker);
+        var lost = await SaveNewEntry(api, "lost");
+        await WaitForSaveError(api);
+        Directory.Delete(SaveBlocker);
+        var saved = await SaveNewEntry(api, "saved");
+
+        var act = () => _factory.CloseSavedProjectAsync(_project);
+
+        await act.Should().ThrowAsync<FwDataSaveException>();
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(saved.ToString()).And.NotContain(lost.ToString());
+    }
+
+    [Fact]
+    public async Task AfterAFailedSave_TheProjectLoadsAndSavesAgain()
+    {
+        Directory.CreateDirectory(SaveBlocker);
+        var lost = await SaveNewEntry(_factory.GetFwDataMiniLcmApi(_project, false), "lost");
+        await FluentActions.Awaiting(() => _factory.CloseSavedProjectAsync(_project)).Should().ThrowAsync<FwDataSaveException>();
+        Directory.Delete(SaveBlocker);
+
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        (await api.GetEntry(lost)).Should().BeNull();
+        var saved = await SaveNewEntry(api, "saved");
+        await _factory.CloseSavedProjectAsync(_project);
+
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(saved.ToString());
+    }
+
+    [Fact]
+    public async Task CloseSavedProject_ThrowsWhenTheProjectIsAlreadyClosed()
+    {
+        // Whoever closed it may have done so before the last changes were saved
+        await SaveNewEntry(_factory.GetFwDataMiniLcmApi(_project, false), "saved");
+        await _factory.CloseProjectAsync(_project);
+
+        var act = () => _factory.CloseSavedProjectAsync(_project);
+
+        await act.Should().ThrowAsync<FwDataSaveException>();
+    }
+
+    [Fact]
+    public async Task CloseSavedProject_AlsoClosesWhileShuttingDown()
+    {
+        await _factory.StopAsync(CancellationToken.None);
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        var lcmCache = api.Cache;
+        var id = await SaveNewEntry(api, "saved");
+
+        await _factory.CloseSavedProjectAsync(_project);
+
+        lcmCache.IsDisposed.Should().BeTrue();
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(id.ToString());
+    }
+
+    [Fact]
+    public async Task CloseProject_DoesNotThrowWhenTheFileCantBeWritten()
+    {
+        // The desktop app closes a project this way before it opens FieldWorks
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        Directory.CreateDirectory(SaveBlocker);
+        var lcmCache = api.Cache;
+        await SaveNewEntry(api, "lost");
+
+        await _factory.CloseProjectAsync(_project);
+
+        lcmCache.IsDisposed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CloseSavedProject_ThrowsWhenAConflictingSaveDroppedTheChanges()
+    {
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        api.Cache.ServiceLocator.GetInstance<ILcmUI>().ConflictingSave();
+
+        var act = () => _factory.CloseSavedProjectAsync(_project);
+
+        await act.Should().ThrowAsync<FwDataSaveException>();
+    }
+
+    [Fact]
+    public async Task CloseSavedProject_IgnoresErrorsThatAreNotAboutSaving()
+    {
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        api.Cache.ServiceLocator.GetInstance<ILcmUI>().DisplayMessage(MessageType.Error, "Bad data", "Error", null!);
+
+        await _factory.CloseSavedProjectAsync(_project);
+    }
+}
