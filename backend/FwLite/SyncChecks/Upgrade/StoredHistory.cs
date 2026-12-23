@@ -4,11 +4,11 @@ using SyncChecks.Checks;
 
 namespace SyncChecks.Upgrade;
 
-/// <summary>A commit in an FwLite database, read without any FwLite or Harmony code.</summary>
-/// <param name="Row">Its columns as stored, except the ones named in <see cref="StoredHistory"/></param>
+/// <param name="Row">The commit's columns, as stored</param>
 /// <param name="Changes">The rows of its changes, in order</param>
 public record StoredCommit(string Id, JsonObject Row, IReadOnlyList<JsonObject> Changes);
 
+/// <summary>Reads an FwLite database without any FwLite or Harmony code.</summary>
 public static class StoredHistory
 {
     // Harmony no longer has the hashes, and marks other commits as checkpoints when it replays
@@ -30,7 +30,7 @@ public static class StoredHistory
     /// <summary>The project's own data, such as its FLEx project and the id of this client.</summary>
     public static async Task<JsonObject> ReadProjectData(string database) => (await ReadRows(database, "SELECT * FROM ProjectData")).Single();
 
-    private static async Task<List<JsonObject>> ReadRows(string database, string query)
+    public static async Task<IReadOnlyList<JsonObject>> ReadRows(string database, string query)
     {
         await using var connection = new SqliteConnection($"Data Source={database};Mode=ReadOnly;Pooling=False");
         await connection.OpenAsync();

@@ -1,10 +1,10 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using MiniLcm;
 using MiniLcm.Models;
 using SIL.Harmony.Core;
 using SIL.LCModel;
 using SyncChecks.Checks;
+using SyncChecks.Footprint;
 using SyncChecks.Projects;
 using Xunit.Abstractions;
 
@@ -48,13 +48,14 @@ public class EditsAfterTheUpdateTests(ITestOutputHelper output) : UpgradeTests(o
         await upgrade.SyncAgain();
         await upgrade.Edit("Edit in FwLite", async () =>
         {
-            await EditEntry(upgrade.FwLite.UserApi, Entry, entry =>
+            var (api, files) = (upgrade.FwLite.UserApi, upgrade.Flex.ReadFiles());
+            await api.EditEntry(files.Objects[Entry], entry =>
             {
                 entry.PublishIn = [];
                 entry.Senses[0].Gloss["en"] = "edited";
                 entry.Senses[0].ExampleSentences[0].Translations[0].Text["pt"] = new RichString("edited", "pt");
             });
-            await EditEntry(upgrade.FwLite.UserApi, EntryWithDomain, entry => entry.Senses.Single(s => s.Id == Guid.Parse(SenseWithDomain)).SemanticDomains = []);
+            await api.EditEntry(files.Objects[EntryWithDomain], entry => entry.Senses.Single(s => s.Id == Guid.Parse(SenseWithDomain)).SemanticDomains = []);
         },
         [
             new(Entry, "Entry.PublishIn", ""),
@@ -82,14 +83,6 @@ public class EditsAfterTheUpdateTests(ITestOutputHelper output) : UpgradeTests(o
         await upgrade.SyncAgain();
         await upgrade.CompareSides();
     });
-
-    private static async Task EditEntry(IMiniLcmApi api, string id, Action<Entry> edit)
-    {
-        var before = await api.GetEntry(Guid.Parse(id)) ?? throw new InvalidOperationException("FwLite doesn't have the entry");
-        var after = before.Copy();
-        edit(after);
-        await api.UpdateEntry(before, after);
-    }
 }
 
 public class EditsBeforeTheUpdateTests(ITestOutputHelper output) : UpgradeTests(output)

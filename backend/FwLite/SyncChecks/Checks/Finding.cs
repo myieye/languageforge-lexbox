@@ -42,6 +42,8 @@ public enum FindingKind
     ChangedByOpening,
     /// <summary>Making the FwLite project's data again from its history gives something else, so another device could see something else.</summary>
     ReplayDiffers,
+    /// <summary>The FwLite project's search index doesn't have an entry, or has another form of it.</summary>
+    SearchIndexDiffers,
     /// <summary>Two devices that have the same history show something else.</summary>
     DevicesDiffer,
     /// <summary>The state saved for the next sync isn't read back the way it was written.</summary>

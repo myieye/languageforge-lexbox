@@ -145,9 +145,20 @@ public sealed class UpgradeRunner(OldProject old, Action<string> log) : IAsyncDi
         await using var workspace = new Workspace();
         var copy = await workspace.AddCopy(FwLite);
         _findings.AddRange(SnapshotComparison.CompareWithEarlier(FindingKind.LostOnSave, expected, await copy.Read()));
+        await CheckSearchIndex(copy, shown);
         await copy.ReplayHistory();
         _findings.AddRange(SnapshotComparison.CompareWithEarlier(FindingKind.ReplayDiffers, expected, await copy.Read()));
         _findings.AddRange(copy.TakeLoggedErrors());
+    }
+
+    private async Task CheckSearchIndex(FwLiteProject fwLite, ProjectSnapshot shown)
+    {
+        var ws = shown.WritingSystems.Vernacular[0].WsId;
+        var indexed = (await StoredHistory.ReadRows(fwLite.Api.Project.DbPath, "SELECT Id, LexemeForm FROM EntrySearchRecord"))
+            .Select(row => (Guid.Parse(row["Id"]!.ToString()), row["LexemeForm"]!.ToString().Normalize())).ToHashSet();
+        var expected = shown.Entries.Select(e => (e.Id, e.LexemeForm[ws].Normalize())).ToHashSet();
+        expected.SymmetricExceptWith(indexed);
+        if (expected.Count > 0) _findings.Add(new(FindingKind.SearchIndexDiffers, "Entry.LexemeForm", expected.Count));
     }
 
     private static IEnumerable<Finding> Compare(IReadOnlyList<ObjectChange> expected, IReadOnlyList<ObjectChange> changes, string side)
