@@ -63,7 +63,7 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
         };
         var isMissingAnEnd = variantEntry is null or { DeletedAt: not null }
                              || mainEntry is null or { DeletedAt: not null }
-                             || mainSense is { DeletedAt: not null };
+                             || (MainSenseId is not null && mainSense is null or { DeletedAt: not null });
         if (isMissingAnEnd || await IsDuplicate(variant, context) || await context.WouldCreateLoop(variant.ToLink()))
         {
             variant.DeletedAt = commit.DateTime;

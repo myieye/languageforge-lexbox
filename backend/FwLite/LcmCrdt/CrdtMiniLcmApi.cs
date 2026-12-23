@@ -13,6 +13,8 @@ public class CrdtMiniLcmApi(
     CrdtMorphTypeApi morphTypeApi,
     CrdtPartsOfSpeechApi partsOfSpeechApi,
     CrdtComplexFormTypesApi complexFormTypesApi,
+    CrdtVariantTypesApi variantTypesApi,
+    CrdtVariantApi variantApi,
     CrdtEntryApi entryApi,
     CrdtSenseApi senseApi,
     CrdtExampleSentenceApi exampleSentenceApi,
@@ -278,21 +280,80 @@ public class CrdtMiniLcmApi(
     #endregion
 
     #region VariantApi
-    public IAsyncEnumerable<VariantType> GetVariantTypes() => AsyncEnumerable.Empty<VariantType>();
-    public Task<VariantType?> GetVariantType(Guid id) => Task.FromResult<VariantType?>(null);
-    public Task<VariantType> CreateVariantType(VariantType variantType) => throw new NotImplementedException();
-    public Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update) => throw new NotImplementedException();
-    public Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null) => throw new NotImplementedException();
-    public Task DeleteVariantType(Guid id) => throw new NotImplementedException();
-    public Task<Variant> CreateVariant(Variant variant) => throw new NotImplementedException();
-    public Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null) => throw new NotImplementedException();
-    public Task DeleteVariant(Variant variant) => throw new NotImplementedException();
-    public Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null) => throw new NotImplementedException();
-    public Task RemoveVariantType(Variant variant, Guid variantTypeId) => throw new NotImplementedException();
-    public Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position) => throw new NotImplementedException();
-    public Task SubmitCreateVariant(Variant variant) => throw new NotImplementedException();
-    public Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update) => throw new NotImplementedException();
-    public Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update) => throw new NotImplementedException();
+    public IAsyncEnumerable<VariantType> GetVariantTypes()
+    {
+        return variantTypesApi.GetVariantTypes();
+    }
+
+    public async Task<VariantType?> GetVariantType(Guid id)
+    {
+        return await variantTypesApi.GetVariantType(id);
+    }
+
+    public async Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        return await variantTypesApi.CreateVariantType(variantType);
+    }
+
+    public async Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        await variantTypesApi.SubmitUpdateVariantType(id, update);
+    }
+
+    public async Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        return await variantTypesApi.UpdateVariantType(id, update);
+    }
+
+    public async Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        return await variantTypesApi.UpdateVariantType(before, after, api ?? this);
+    }
+
+    public async Task DeleteVariantType(Guid id)
+    {
+        await variantTypesApi.DeleteVariantType(id);
+    }
+
+    public async Task<Variant> CreateVariant(Variant variant)
+    {
+        return await variantApi.CreateVariant(variant);
+    }
+
+    public async Task SubmitCreateVariant(Variant variant)
+    {
+        await variantApi.SubmitCreateVariant(variant);
+    }
+
+    public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        return await variantApi.UpdateVariant(before, after, api ?? this);
+    }
+
+    public async Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        await variantApi.SubmitUpdateVariant(variant, update);
+    }
+
+    public async Task DeleteVariant(Variant variant)
+    {
+        await variantApi.DeleteVariant(variant);
+    }
+
+    public async Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null)
+    {
+        await variantApi.AddVariantType(variant, variantTypeId, position);
+    }
+
+    public async Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        await variantApi.RemoveVariantType(variant, variantTypeId);
+    }
+
+    public async Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
+    {
+        await variantApi.MoveVariantType(variant, variantTypeId, position);
+    }
     #endregion
 
     #region MorphTypeApi

@@ -394,6 +394,13 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             yield return cfc.ComplexFormEntryId;
             yield return cfc.ComponentEntryId;
         }
+        else if (changeEntity.Change.EntityType == typeof(Variant))
+        {
+            var variant = await dataModel.GetLatest<Variant>(changeEntity.EntityId)
+                ?? throw NotFoundException.ForType<Variant>(changeEntity.EntityId);
+            yield return variant.VariantEntryId;
+            yield return variant.MainEntryId;
+        }
         else if (await OwningEntryId(changeEntity.Change.EntityType, changeEntity.EntityId) is { } entryId)
         {
             yield return entryId;

@@ -40,6 +40,8 @@ public static class EntryFakerHelper
             entry.VariantOf = [];
             entry.Variants = [];
         }
+        foreach (var variant in entry.VariantOf) await CreateOtherEnd(variant, entry, entryIsVariant: true, api);
+        foreach (var variant in entry.Variants) await CreateOtherEnd(variant, entry, entryIsVariant: false, api);
 
         foreach (var sense in entry.Senses)
         {
@@ -134,6 +136,27 @@ public static class EntryFakerHelper
                 complexFormComponent.ComponentHeadword = entry.Headword();
                 complexFormComponent.Order = 1;
             }
+        }
+    }
+
+    private static async Task CreateOtherEnd(Variant variant, Entry entry, bool entryIsVariant, IMiniLcmApi api)
+    {
+        var other = await api.CreateEntry(new()
+        {
+            Id = entryIsVariant ? variant.MainEntryId : variant.VariantEntryId,
+            LexemeForm = { { "en", entryIsVariant ? "test main entry" : "test variant" } },
+            Senses = entryIsVariant && variant.MainSenseId is { } senseId ? [new Sense { Id = senseId, Gloss = { { "en", "test" } } }] : []
+        });
+        var (variantEntry, mainEntry) = entryIsVariant ? (entry, other) : (other, entry);
+        variant.VariantEntryId = variantEntry.Id;
+        variant.VariantHeadword = variantEntry.Headword();
+        variant.MainEntryId = mainEntry.Id;
+        variant.MainHeadword = mainEntry.Headword();
+        if (!entryIsVariant) variant.MainSenseId = null;
+        for (var i = 0; i < variant.Types.Count; i++)
+        {
+            variant.Types[i].Order = i + 1;
+            await api.CreateVariantType(new VariantType { Id = variant.Types[i].Id, Name = new() { { "en", "test variant type" } } });
         }
     }
 

@@ -100,6 +100,8 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtMorphTypeApi>();
         services.AddScoped<CrdtPartsOfSpeechApi>();
         services.AddScoped<CrdtComplexFormTypesApi>();
+        services.AddScoped<CrdtVariantTypesApi>();
+        services.AddScoped<CrdtVariantApi>();
         services.AddScoped<CrdtEntryApi>();
         services.AddScoped<CrdtSenseApi>();
         services.AddScoped<CrdtExampleSentenceApi>();

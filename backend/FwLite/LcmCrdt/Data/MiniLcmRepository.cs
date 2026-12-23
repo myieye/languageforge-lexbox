@@ -80,6 +80,8 @@ public class MiniLcmRepository(
     public IQueryable<Entry> Entries => dbContext.Entries.ToLinqToDB();
     public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents;
     public IQueryable<ComplexFormType> ComplexFormTypes => dbContext.ComplexFormTypes;
+    public IQueryable<Variant> Variants => dbContext.Variants;
+    public IQueryable<VariantType> VariantTypes => dbContext.VariantTypes;
     public IQueryable<MorphType> MorphTypes => dbContext.MorphTypes;
     public IQueryable<Sense> Senses => dbContext.Senses;
     public IQueryable<ExampleSentence> ExampleSentences => dbContext.ExampleSentences;
@@ -136,6 +138,15 @@ public class MiniLcmRepository(
     {
         return (await AsyncExtensions.SingleOrDefaultAsync(ComplexFormComponents, c => c.Id == objectId)) ??
                throw NotFoundException.ForType<ComplexFormComponent>(objectId);
+    }
+
+    public async Task<Variant?> FindVariant(Variant variant)
+    {
+        return await AsyncExtensions.SingleOrDefaultAsync(Variants,
+            v =>
+            v.VariantEntryId == variant.VariantEntryId
+            && v.MainEntryId == variant.MainEntryId
+            && v.MainSenseId == variant.MainSenseId);
     }
 
     public async Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
@@ -314,11 +325,17 @@ public class MiniLcmRepository(
             .Where(c => ids.Contains(c.ComplexFormEntryId)))).ToLookup(c => c.ComplexFormEntryId);
         var complexForms = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
             .Where(c => ids.Contains(c.ComponentEntryId)))).ToLookup(c => c.ComponentEntryId);
+        var variantOf = (await AsyncExtensions.ToListAsync(dbContext.Variants.ToLinqToDB()
+            .Where(v => ids.Contains(v.VariantEntryId)))).ToLookup(v => v.VariantEntryId);
+        var variants = (await AsyncExtensions.ToListAsync(dbContext.Variants.ToLinqToDB()
+            .Where(v => ids.Contains(v.MainEntryId)))).ToLookup(v => v.MainEntryId);
         foreach (var entry in entries)
         {
             entry.Senses = [..senses[entry.Id]];
             entry.Components = [..components[entry.Id]];
             entry.ComplexForms = [..complexForms[entry.Id]];
+            entry.VariantOf = [..variantOf[entry.Id]];
+            entry.Variants = [..variants[entry.Id]];
         }
     }
 
