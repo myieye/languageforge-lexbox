@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {IChangeEntity} from '$lib/dotnet-types';
-import {changeBadge, changeKind, isReorder, parentCrumb} from './change-header';
+import {changeBadge, changeKind, headwordMovedOn, isReorder, parentCrumb} from './change-header';
 
 function change($type?: string): IChangeEntity {
   return {index: 0, commitId: 'c', entityId: 'e', authoredModelVersion: 1, change: {entityId: 'e', ...($type ? {$type} : {})}};
@@ -88,5 +88,21 @@ describe('parentCrumb', () => {
     expect(parentCrumb('example', undefined)).toEqual([]);
     expect(parentCrumb('entry', {entry: nyumba})).toEqual([]);
     expect(parentCrumb('object', {objectName: 'Noun'})).toEqual([]);
+  });
+});
+
+describe('headwordMovedOn', () => {
+  const now = {after: 'ambuka', afterHomograph: 2};
+
+  it('compares with the headword the change left', () => {
+    expect(headwordMovedOn({before: 'other', after: 'ambuka', afterHomograph: 2}, now)).toBe(false);
+    expect(headwordMovedOn({before: 'ambuka', beforeHomograph: 2, after: 'other', afterHomograph: 2}, now)).toBe(true);
+    expect(headwordMovedOn({after: 'ambuka', afterHomograph: 1}, now)).toBe(true);
+    expect(headwordMovedOn({before: 'ambuka', beforeHomograph: 2, after: ''}, now)).toBe(true);
+  });
+
+  it('a deleted entry that was restored has the headword it was deleted with', () => {
+    expect(headwordMovedOn({before: 'ambuka', beforeHomograph: 2}, now)).toBe(false);
+    expect(headwordMovedOn({before: 'other', beforeHomograph: 2}, now)).toBe(true);
   });
 });

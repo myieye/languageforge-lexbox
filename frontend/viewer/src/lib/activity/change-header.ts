@@ -1,6 +1,7 @@
 import type {IActivityChangeInfo, IChangeEntity} from '$lib/dotnet-types';
 import {formatSenseLabel} from '$lib/entry-editor/sense-ref';
 import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
+import type {AnchorText} from '$lib/entry-editor/diff-view/anchor-text';
 import {isObjectType} from '$lib/entry-editor/diff-view/diff-fields';
 
 /** How the activity preview names a change: each kind gets its own header. */
@@ -40,6 +41,14 @@ export function changeBadge(kind: ChangeKind, {before, after, reorder, wasDelete
   if (!before && after) return wasDeleted ? 'restored' : 'added';
   if (before && !after) return kind === 'complexFormComponent' ? 'removed' : 'deleted';
   return undefined;
+}
+
+/** Whether the entry is no longer called what the change left it as, or what it was called when the change deleted it. */
+export function headwordMovedOn(anchor: AnchorText, current: AnchorText): boolean {
+  const left = anchor.after === undefined
+    ? {text: anchor.before, homograph: anchor.beforeHomograph}
+    : {text: anchor.after, homograph: anchor.afterHomograph};
+  return (left.text || undefined) !== (current.after || undefined) || (left.homograph ?? 0) !== (current.afterHomograph ?? 0);
 }
 
 /** A parent's current name, as text plus the homograph number of an entry. */
