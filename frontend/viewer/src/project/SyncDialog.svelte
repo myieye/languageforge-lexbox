@@ -8,7 +8,7 @@
   import {useSyncStatusService} from '$lib/services/sync-status-service';
   import {watch} from 'runed';
   import {useFeatures} from '$lib/services/feature-service';
-  import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
+  import type {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
   import {useProjectContext} from '$project/project-context.svelte';
   import UploadToLexboxDialog from './sync/UploadToLexboxDialog.svelte';
   import {useProjectEventBus} from '$lib/services/event-bus';
