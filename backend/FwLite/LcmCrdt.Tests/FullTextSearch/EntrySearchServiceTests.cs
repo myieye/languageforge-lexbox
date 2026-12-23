@@ -505,6 +505,18 @@ public class EntrySearchServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DeletedEntriesLeaveTheSearchTable()
+    {
+        var kept = (await fixture.Api.CreateEntry(new Entry { LexemeForm = { ["fr"] = "kept" } })).Id;
+        var deleted = (await fixture.Api.CreateEntry(new Entry { LexemeForm = { ["fr"] = "deleted" } })).Id;
+
+        await fixture.Api.DeleteEntry(deleted);
+
+        var ids = await _service.EntrySearchRecords.AsNoTracking().Select(r => r.Id).ToArrayAsync();
+        ids.Should().Contain(kept).And.NotContain(deleted);
+    }
+
+    [Fact]
     public async Task RecordsWrittenByAnOlderAppAreRebuilt()
     {
         var entry = await fixture.Api.CreateEntry(new Entry
