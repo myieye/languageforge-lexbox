@@ -61,7 +61,7 @@ test.describe('Text typed in a field that still has focus', () => {
     await projectPage.selectEntryByFilter(headword);
     await (await projectPage.entryView.getLexemeInput()).fill('typed-in-a-frame');
     await page.evaluate(() => {
-      window.dispatchEvent(new Event('fwlite-page-closing')); // from App.razor
+      window.dispatchEvent(new Event('beforeunload'));
       window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry = () => Promise.reject(new Error('The circuit is no longer available'));
     });
     await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('typed-in-a-frame');

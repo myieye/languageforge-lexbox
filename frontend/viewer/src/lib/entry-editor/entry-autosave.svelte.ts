@@ -1,10 +1,9 @@
-import {createContext} from 'svelte';
+import {createContext, untrack} from 'svelte';
 import {gt} from 'svelte-i18n-lingui';
 import type {ReadonlyDeep} from 'type-fest';
 
 import type {IEntry} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
-import {useMiniLcmApi} from '$lib/services/service-provider';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
@@ -16,16 +15,20 @@ const [useEntryAutosave, setEntryAutosave] = createContext<EntryAutosave>();
 export {useEntryAutosave};
 
 export function initEntryAutosave(): void {
-  const api = useMiniLcmApi();
-  const {projectType, projectCode} = useProjectContext();
+  const project = useProjectContext();
   const notifyNotSaved = useNotifyNotSaved();
-  setEntryAutosave(new Autosave<ReadonlyDeep<IEntry>>({
+  const autosave = new Autosave<ReadonlyDeep<IEntry>>({
     // The type too: a FieldWorks project and its copy share their code and ids.
-    storageKey: `entry:${projectType}:${projectCode}`,
-    load: (id) => api.getEntry(id),
-    save: (before, after) => api.updateEntry(before as IEntry, after as IEntry),
+    storageKey: () => untrack(() => `entry:${project.projectType}:${project.projectCode}`),
+    load: (id) => project.api.getEntry(id),
+    save: (before, after) => project.api.updateEntry(before as IEntry, after as IEntry),
     onNotSaved: notifyNotSaved,
-  }));
+  });
+  setEntryAutosave(autosave);
+  // The view is shown before the project is open
+  $effect(() => {
+    if (project.maybeApi) untrack(() => autosave.start());
+  });
 }
 
 export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[]) => void {

@@ -1,7 +1,7 @@
 import {IsIdle, useEventListener} from 'runed';
 import {getContext, hasContext, setContext, untrack} from 'svelte';
 
-import {onConnectionLost, onPageClosing} from './backend-connection';
+import {onConnectionLost} from './backend-connection';
 
 const symbol = Symbol.for('fw-lite-idle-service');
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
@@ -32,7 +32,6 @@ export class IdleService {
       if (document.visibilityState === 'hidden') callback();
     });
     useEventListener(() => window, ['beforeunload', 'pagehide'], callback);
-    onPageClosing(callback);
     onConnectionLost(callback);
   }
 }

@@ -12,7 +12,7 @@ type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'unanswered'};
 
 type Options<T> = {
   /** Unique for the project and the type of object. */
-  storageKey: string;
+  storageKey: () => string;
   load: (id: string) => Promise<T | undefined>;
   save: (before: T, after: T) => Promise<unknown>;
   onNotSaved: (edited: T, typedTexts: string[]) => void;
@@ -32,14 +32,15 @@ export class Autosave<T extends {id: string}> {
   interrupted = $state(false);
 
   constructor(private readonly options: Options<T>) {
+    onConnectionRestored(() => this.#recoverAll());
+  }
+
+  /** Call once, when the backend can be called: redoes what was unsaved when the page reloaded. */
+  start(): void {
     for (const [id, edits] of this.#stored()) {
       this.#keep(id, edits.map((edit) => ({...edit, status: edit.status === 'waiting' ? 'waiting' : 'unanswered'})));
     }
-    const recoverAll = () => {
-      for (const id of [...this.#unsaved.keys()]) void this.#recover(id);
-    };
-    onConnectionRestored(recoverAll);
-    recoverAll();
+    this.#recoverAll();
   }
 
   hasUnsaved(id: string): boolean {
@@ -71,6 +72,10 @@ export class Autosave<T extends {id: string}> {
   withUnsaved(id: string, current: T | undefined): T | undefined {
     const edits = this.#unsaved.get(id);
     return edits ? mergeEdits<T | undefined>(edits, current).merged : current;
+  }
+
+  #recoverAll(): void {
+    for (const id of [...this.#unsaved.keys()]) void this.#recover(id);
   }
 
   async #recover(id: string): Promise<void> {
@@ -133,7 +138,7 @@ export class Autosave<T extends {id: string}> {
   }
 
   get #storagePrefix(): string {
-    return `unsaved-${this.options.storageKey}:`;
+    return `unsaved-${this.options.storageKey()}:`;
   }
 }
 

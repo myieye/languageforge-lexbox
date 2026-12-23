@@ -10,11 +10,6 @@
 
 <body>
 <Root @rendermode="new InteractiveServerRenderMode(prerender:false)"/>
-<script>
-    // Before Blazor's own listener, which stops sending. Without beforeunload, e.g. when Platform.Bible closes the frame,
-    // this is the last moment to save (see backend-connection.ts).
-    window.addEventListener('pagehide', () => window.dispatchEvent(new Event('fwlite-page-closing')));
-</script>
 <script src="_framework/blazor.web.js" autostart="false"></script>
 <script>
     // The viewer can't see the connection drop: a call it makes meanwhile never settles (see backend-connection.ts).
