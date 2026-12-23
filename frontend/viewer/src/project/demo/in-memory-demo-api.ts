@@ -536,6 +536,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   private getFilteredEntries(query?: string, options?: IFilterQueryOptions): IEntry[] {
+    // like the backend: a space before or after the search text is not part of it
+    query = query?.trim();
     let entries = this._Entries();
     if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics);
     if (!options) return entries;
