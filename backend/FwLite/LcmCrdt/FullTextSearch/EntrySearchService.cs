@@ -371,6 +371,8 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         await UpdateEntrySearchTable(entries, [], [], dbContext);
     }
 
+    private const int UpdateChunkSize = 1000;
+
     public static async Task UpdateEntrySearchTable(IEnumerable<Entry> entries,
         IEnumerable<Guid> removed,
         IEnumerable<WritingSystem> newWritingSystems,
@@ -390,15 +392,18 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var entrySearchRecordsTable = dbContext.GetTable<EntrySearchRecord>();
         var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
         var searchRecords = entries.Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup));
-        foreach (var entrySearchRecord in searchRecords)
+        // Id isn't indexed, so every delete reads the whole table: one per chunk instead of one per entry
+        foreach (var chunk in searchRecords.Chunk(UpdateChunkSize))
         {
-            //can't use bulk copy here because that creates duplicate rows
-            await InsertOrUpdateEntrySearchRecord(entrySearchRecord, entrySearchRecordsTable);
+            await DeleteSearchRecords([.. chunk.Select(r => r.Id)]);
+            await entrySearchRecordsTable.BulkCopyAsync(chunk);
+        }
+        foreach (var chunk in removed.Chunk(UpdateChunkSize))
+        {
+            await DeleteSearchRecords(chunk);
         }
 
-        await entrySearchRecordsTable
-            .Where(e => removed.Contains(e.Id))
-            .DeleteAsync();
+        Task DeleteSearchRecords(Guid[] ids) => entrySearchRecordsTable.Where(e => ids.Contains(e.Id)).DeleteAsync();
     }
 
     public Task RegenerateEntrySearchTable()
