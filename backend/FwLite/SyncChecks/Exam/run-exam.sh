@@ -10,6 +10,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# So that a patch can name any commit
+export SYNC_CHECKS_FULL_HISTORY=1
+
 header() { sed -n "s/^$1: //p" "$2" | head -1; }
 
 if [ $# -eq 0 ]; then set -- *.patch; fi
@@ -38,7 +41,7 @@ for patch in "$@"; do
   elif grep -qF "New: $finding" "$scratch/test.log"; then
     echo "pass $patch: reported $finding"
   else
-    grep -F 'New: ' "$scratch/test.log" || tail -5 "$scratch/test.log"
+    grep -E '^ *New: ' "$scratch/test.log" || tail -5 "$scratch/test.log"
     echo "FAIL $patch: the checks failed, but not with '$finding'"; failed=1
   fi
 done

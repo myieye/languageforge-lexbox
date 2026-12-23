@@ -1,6 +1,6 @@
 Senses that FLEx moved to another entry were lost: sync saw a delete and a create.
-Test: DisplayName~TODO
-Finding: TODO
+Test: DisplayName~5e92fe1282d7&DisplayName~52c9b3e32c28
+Finding: DiffersFromImport: Entries.Senses (missing)
 diff --git a/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs b/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
 index f42ae5ad..e894e143 100644
 --- a/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
