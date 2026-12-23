@@ -128,6 +128,27 @@ test.describe('Edits that could not be saved', () => {
     await expect(unsavedAlert(page, DISCONNECTED)).toBeHidden();
   });
 
+  test('text still being typed counts as unsaved when the connection drops', async ({page}) => {
+    const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
+    await gloss.fill('half-typed');
+    await connection(page, 'lost');
+    await expect(unsavedAlert(page, DISCONNECTED)).toBeVisible();
+    await expect(gloss).toBeFocused();
+    await connection(page, 'restored');
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('half-typed');
+  });
+
+  test('changes missed while disconnected show up when the connection is back', async ({page}) => {
+    await connection(page, 'lost');
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      api.getEntry = async (id) => ({...(await getEntry(id))!, citationForm: {seh: 'changed elsewhere'}});
+    });
+    await connection(page, 'restored');
+    await expect(page.locator('[data-field-id="citationForm"] input').first()).toHaveValue('changed elsewhere');
+  });
+
   test('they are put back and saved after the page reloads', async ({page}) => {
     await connection(page, 'lost');
     const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');

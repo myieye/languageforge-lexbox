@@ -18,6 +18,7 @@
   import {copy} from '$lib/entry-editor/entry-persistence.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
+  import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {findFirstTabbable} from '$lib/utils/tabbable';
@@ -120,6 +121,8 @@
   eventBus.onEntryUpdated((id) => {
     if (id === entryId) void refresh();
   });
+  // changes from elsewhere were missed meanwhile
+  onConnectionRestored(() => void refresh());
 
   let refreshNeeded = false;
   async function refresh() {

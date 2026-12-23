@@ -25,6 +25,10 @@ export async function unlessConnectionLost<T>(call: () => Promise<T>): Promise<T
   }
 }
 
+export function onConnectionLost(callback: () => void): void {
+  useEventListener(() => window, LOST, callback);
+}
+
 export function onConnectionRestored(callback: () => void): void {
   useEventListener(() => window, RESTORED, callback);
 }
