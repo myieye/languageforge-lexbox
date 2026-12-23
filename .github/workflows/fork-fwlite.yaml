@@ -6,6 +6,9 @@ on:
   pull_request:
     paths:
       - 'backend/FwLite/**'
+      # The sync simulator runs all of FwHeadless
+      - 'backend/FwHeadless/**'
+      - 'backend/FixFwData/**'
       - 'backend/Directory.Packages.props'
       - 'backend/Harmony*.props'
       - 'frontend/viewer/**'

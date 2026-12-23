@@ -1,0 +1,74 @@
+// SyncChecks holds a copy of this class
+extern alias FwHeadlessProject;
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.LcmUtils;
+using FwHeadless.Services;
+using L10NSharp;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
+using SIL.Progress;
+using SyncChecks.RawFwData;
+using FlexBridgeMetadataCache = FwHeadlessProject::FwHeadless.Services.FlexBridgeMetadataCache;
+
+namespace SyncChecks.Simulator;
+
+/// <summary>Someone who edits in FLEx and uses Send/Receive.</summary>
+public class FlexUser(string name, string folder, HgHub hub, IProjectLoader loader)
+{
+    private readonly FwDataProject _project = new(SimulatedProject.Code, folder);
+
+    public async Task Clone()
+    {
+        Directory.CreateDirectory(folder);
+        var result = await SendReceiveHelpers.CloneProject(_project, SimulatedProject.Code, hub.Url, HubLogin);
+        if (!result.Success) throw new InvalidOperationException($"{name} couldn't clone: {result.Output}");
+    }
+
+    /// <summary>Opens the project, edits it and closes it again.</summary>
+    public void Edit(Action<LcmCache> edit)
+    {
+        using var cache = loader.LoadCache(_project);
+        UndoableUnitOfWorkHelper.Do("Undo", "Redo", cache.ActionHandlerAccessor, () => edit(cache));
+        cache.ActionHandlerAccessor.Commit();
+    }
+
+    public RawProject ReadFiles() => RawProject.Load(_project);
+
+    /// <summary>Commits the edits as they are now, so that work the others send in the meantime has to be merged with it.</summary>
+    public Task CommitBeforePulling() => SendReceive(hub.FreezeCopy(SimulatedProject.Code));
+
+    public Task SendReceive() => SendReceive(SimulatedProject.Code);
+
+    // FwHeadless's own helper always commits as "FieldWorks Lite"
+    private async Task SendReceive(string repository)
+    {
+        var progress = new StringBuilderProgress();
+        var options = new Dictionary<string, string>
+        {
+            ["fullPathToProject"] = _project.ProjectFolder,
+            ["fwdataFilename"] = _project.FileName,
+            ["fdoDataModelVersion"] = SimulatedProject.ModelVersion,
+            ["languageDepotRepoName"] = "LexBox",
+            ["languageDepotRepoUri"] = hub.Url.Replace("://", "://user:password@") + repository,
+            ["deleteRepoIfNoSuchBranch"] = "false",
+            ["user"] = name,
+        };
+        await Task.Run(() =>
+        {
+            FlexBridgeMetadataCache.Reset();
+            // FLEx sets up translated messages for Chorus when it starts. FwHeadless doesn't, so this must not stay on.
+            LocalizationManager.StrictInitializationMode = false;
+            try
+            {
+                LfMergeBridge.LfMergeBridge.Execute("Language_Forge_Send_Receive", progress, options, out _);
+            }
+            finally
+            {
+                LocalizationManager.StrictInitializationMode = true;
+            }
+        });
+        if (progress.ErrorEncountered) throw new InvalidOperationException($"{name}'s Send/Receive failed: {progress.Text}");
+    }
+
+    public static SendReceiveHelpers.SendReceiveAuth HubLogin { get; } = new("user", "password");
+}

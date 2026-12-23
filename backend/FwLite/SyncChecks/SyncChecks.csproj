@@ -32,8 +32,10 @@
     <Compile Include="..\..\FwHeadless\Services\FlexBridgeMetadataCache.cs" Link="Projects\FlexBridgeMetadataCache.cs" />
   </ItemGroup>
   <ItemGroup>
-    <!-- A program of its own, built against the prototype's output -->
-    <Compile Remove="Simulator\Probe\**" />
+    <!-- A test project of its own, because it needs all of FwHeadless -->
+    <Compile Remove="Simulator\**" />
+    <None Remove="Simulator\**" />
+    <EmbeddedResource Remove="Simulator\**" />
   </ItemGroup>
   <ItemGroup>
     <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
