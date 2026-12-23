@@ -28,23 +28,27 @@ public partial class _20261223181313_ProjectedForeignKeysNoAction : Migration
             DROP TABLE "__BumpSchemaVersion";
             """);
 
-        // The cascades left projects with rows missing from these tables, though their snapshots are still there.
+        // Some projects already have wrong rows in these tables. Either the cascades deleted rows whose snapshots are
+        // still there, or a row has no SnapshotId: Harmony always sets it, so its snapshot was replaced without the row.
         // For those, forget the applied model versions, so DataModel.ReconcileModelVersions, which runs right after the
         // migrations, rebuilds everything from the commits.
         migrationBuilder.Sql("""
-            WITH "Latest" AS (
+            WITH "Rows" AS (
+                SELECT "Id", "SnapshotId" FROM "ComplexFormComponents"
+                UNION ALL SELECT "Id", "SnapshotId" FROM "ExampleSentence"
+                UNION ALL SELECT "Id", "SnapshotId" FROM "Sense"
+            ), "Latest" AS (
                 SELECT s."EntityId", s."EntityIsDeleted",
                     row_number() OVER (PARTITION BY s."EntityId" ORDER BY c."DateTime" DESC, c."Counter" DESC, c."Id" DESC) AS "Rank"
                 FROM "Snapshots" s JOIN "Commits" c ON c."Id" = s."CommitId"
                 WHERE s."TypeName" IN ('ComplexFormComponent', 'ExampleSentence', 'Sense')
             )
             DELETE FROM "LocalState"
-            WHERE "Key" = 'harmony:modelVersions' AND EXISTS (
-                SELECT 1 FROM "Latest"
-                WHERE "Rank" = 1 AND NOT "EntityIsDeleted" AND "EntityId" NOT IN (
-                    SELECT "Id" FROM "ComplexFormComponents"
-                    UNION ALL SELECT "Id" FROM "ExampleSentence"
-                    UNION ALL SELECT "Id" FROM "Sense"));
+            WHERE "Key" = 'harmony:modelVersions' AND (
+                EXISTS (SELECT 1 FROM "Rows" WHERE "SnapshotId" IS NULL)
+                OR EXISTS (
+                    SELECT 1 FROM "Latest"
+                    WHERE "Rank" = 1 AND NOT "EntityIsDeleted" AND "EntityId" NOT IN (SELECT "Id" FROM "Rows")));
             """);
     }
 
