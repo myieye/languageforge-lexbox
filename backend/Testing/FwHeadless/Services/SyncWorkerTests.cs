@@ -101,6 +101,18 @@ public class SyncWorkerTests
             HarmonySync);
     }
 
+    [Fact]
+    public async Task ExecuteSync_FwChanges_ClosesTheProjectBeforeTheSecondSendReceive()
+    {
+        using var h = new SyncWorkerTestHarness();
+
+        var result = await h.RunAsync(new SyncResult(CrdtChanges: 0, FwdataChanges: 3));
+
+        result.Status.Should().Be(SyncJobStatusEnum.Success);
+        // Only closing waits until liblcm has written the file that Send/Receive reads
+        h.ClosedAtPostSendReceive.Should().Equal(true);
+    }
+
     [Theory]
     [InlineData("Some error occurred", false, SyncJobStatusEnum.SendReceiveFailed)]
     [InlineData("Rolling back... validation failed", true, SyncJobStatusEnum.SyncBlocked)]

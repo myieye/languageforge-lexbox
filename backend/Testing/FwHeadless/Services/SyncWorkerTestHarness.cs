@@ -17,6 +17,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using Moq;
+using SIL.LCModel;
 using static Testing.FwHeadless.Services.SyncStep;
 
 namespace Testing.FwHeadless.Services;
@@ -54,6 +55,10 @@ internal sealed class SyncWorkerTestHarness : IDisposable
     public string ProjectFolder => Config.GetProjectFolder(ProjectCode, ProjectId);
     public FwDataProject FwDataProject => Config.GetFwDataProject(ProjectCode, ProjectId);
 
+    /// <summary>Whether the merged project was closed, and thus completely written, at each Send/Receive after the merge</summary>
+    public List<bool> ClosedAtPostSendReceive { get; } = [];
+
+    private LcmCache? _mergedCache;
     private bool _didCrdtSyncOrImport;
     private bool _createFwDataFileAfterClone = true;
 
@@ -218,6 +223,14 @@ internal sealed class SyncWorkerTestHarness : IDisposable
     private void RecordSendReceive()
     {
         Steps.Add(_didCrdtSyncOrImport ? PostSendReceive : PreSendReceive);
+        if (_didCrdtSyncOrImport) ClosedAtPostSendReceive.Add(_mergedCache!.IsDisposed);
+    }
+
+    private void RecordMerge(SyncStep step, FwDataMiniLcmApi fwdataApi)
+    {
+        _didCrdtSyncOrImport = true;
+        _mergedCache = fwdataApi.Cache;
+        Steps.Add(step);
     }
 
     private void EnsureFwDataFileExists()
@@ -296,20 +309,12 @@ internal sealed class SyncWorkerTestHarness : IDisposable
 
         syncService
             .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false))
-            .Callback(() =>
-            {
-                _didCrdtSyncOrImport = true;
-                Steps.Add(Sync);
-            })
+            .Callback((IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _) => RecordMerge(Sync, fwdataApi))
             .ReturnsAsync(syncResult);
 
         syncService
             .Setup(s => s.Import(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), false))
-            .Callback(() =>
-            {
-                _didCrdtSyncOrImport = true;
-                Steps.Add(Import);
-            })
+            .Callback((IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, bool _) => RecordMerge(Import, fwdataApi))
             .ReturnsAsync(syncResult);
 
         services.AddSingleton(syncService.Object);

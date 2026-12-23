@@ -41,10 +41,11 @@ flowchart TD
     I -- no --> J[Import: whole FwData project into Harmony]
     I -- yes --> H[Harmony sync with Lexbox<br/>pull Lite changes down]
     H --> K[Merge: two directional diffs]
-    K --> L{FwData changed?}
+    K --> P[Close FwData<br/>waits until it's written]
+    P --> L{FwData changed?}
     L -- yes --> M[Send/Receive<br/>retry once on HTTP 500]
-    L -- no --> N
-    J --> N[Save fresh snapshot<br/>from Harmony]
+    J --> P
+    L -- no --> N[Save fresh snapshot<br/>from Harmony]
     M --> N
     N --> O[Harmony sync with Lexbox<br/>push FieldWorks-origin changes]
 
