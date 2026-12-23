@@ -4,6 +4,7 @@ using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Harmony;
+using LexCore.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
@@ -410,6 +411,128 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
 
         AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+    }
+
+    private async Task<PartOfSpeech> CreatePartOfSpeechInFwData(string name)
+    {
+        return await _fixture.FwDataApi.CreatePartOfSpeech(new PartOfSpeech() { Id = Guid.NewGuid(), Name = { { "en", name } } });
+    }
+
+    private async Task AssertNextSyncIsQuiet()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var result = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        result.Should().Be(new SyncResult(CrdtChanges: 0, FwdataChanges: 0));
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+    }
+
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(MorphTypeKind.Stem, "noun", "verb")]
+    [InlineData(MorphTypeKind.Stem, "noun", null)]
+    [InlineData(MorphTypeKind.Stem, null, "verb")]
+    [InlineData(MorphTypeKind.Suffix, "noun", "verb")]
+    public async Task PartOfSpeechOnlyEditInCrdt_IsCountedOnce(MorphTypeKind morphType, string? before, string? after)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var beforeId = before is null ? (Guid?)null : (await CreatePartOfSpeechInFwData(before)).Id;
+        var afterId = after is null ? (Guid?)null : (await CreatePartOfSpeechInFwData(after)).Id;
+        var entry = await fwdataApi.CreateEntry(new Entry()
+        {
+            LexemeForm = { { "en", "Pear" } },
+            MorphType = morphType,
+            Senses = [new Sense() { Gloss = { { "en", "Pear" } }, PartOfSpeechId = beforeId }]
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await crdtApi.SetSensePartOfSpeech(entry.Senses[0].Id, afterId);
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        result.Should().Be(new SyncResult(CrdtChanges: 0, FwdataChanges: 1));
+        (await fwdataApi.GetEntry(entry.Id))!.Senses.Single().PartOfSpeechId.Should().Be(afterId);
+        await AssertNextSyncIsQuiet();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechOnlyEditInFwData_IsCountedOnce()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var verb = await CreatePartOfSpeechInFwData("verb");
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var senseId = (await fwdataApi.GetEntry(_testEntry.Id))!.Senses[0].Id;
+        await fwdataApi.SetSensePartOfSpeech(senseId, verb.Id);
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        result.Should().Be(new SyncResult(CrdtChanges: 1, FwdataChanges: 0));
+        (await crdtApi.GetEntry(_testEntry.Id))!.Senses[0].PartOfSpeechId.Should().Be(verb.Id);
+        await AssertNextSyncIsQuiet();
+    }
+
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PartOfSpeechEditInCrdt_LeavesSensesThatSharedIt(bool editSecondSenseToo)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var noun = await CreatePartOfSpeechInFwData("noun");
+        var verb = await CreatePartOfSpeechInFwData("verb");
+        var adverb = await CreatePartOfSpeechInFwData("adverb");
+        var entry = await fwdataApi.CreateEntry(new Entry()
+        {
+            LexemeForm = { { "en", "Pear" } },
+            Senses =
+            [
+                new Sense() { Gloss = { { "en", "1" } }, PartOfSpeechId = noun.Id },
+                new Sense() { Gloss = { { "en", "2" } }, PartOfSpeechId = noun.Id }
+            ]
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await crdtApi.SetSensePartOfSpeech(entry.Senses[0].Id, verb.Id);
+        if (editSecondSenseToo) await crdtApi.SetSensePartOfSpeech(entry.Senses[1].Id, adverb.Id);
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        result.FwdataChanges.Should().Be(editSecondSenseToo ? 2 : 1);
+        await AssertNextSyncIsQuiet();
+        (await crdtApi.GetEntry(entry.Id))!.Senses.Select(s => s.PartOfSpeechId)
+            .Should().Equal(verb.Id, editSecondSenseToo ? adverb.Id : noun.Id);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task DeletingUsedPartOfSpeechInCrdt_CountsOneFwDataChange()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var noun = await CreatePartOfSpeechInFwData("noun");
+        await fwdataApi.CreateEntry(new Entry()
+        {
+            LexemeForm = { { "en", "Pear" } },
+            Senses =
+            [
+                new Sense() { Gloss = { { "en", "1" } }, PartOfSpeechId = noun.Id },
+                new Sense() { Gloss = { { "en", "2" } }, PartOfSpeechId = noun.Id }
+            ]
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await crdtApi.DeletePartOfSpeech(noun.Id);
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        result.FwdataChanges.Should().Be(1, "FieldWorks clears the senses itself when the part of speech is deleted");
+        result.CrdtChanges.Should().Be(2, "the cleared part of speech of both senses is also written to CRDT");
+        await AssertNextSyncIsQuiet();
     }
 
     // FwData can nest parts of speech; MiniLcm (and so CRDT) sees them as a flat list.
