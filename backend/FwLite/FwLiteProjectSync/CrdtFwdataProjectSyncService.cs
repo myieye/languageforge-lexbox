@@ -151,6 +151,11 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         crdtChanges += await MorphTypeSync.Sync(projectSnapshot.MorphTypes, currentFwDataMorphTypes, crdtApi);
         fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync(), fwdataApi);
 
+        projectSnapshot = projectSnapshot with
+        {
+            Entries = ClearDeletedPartsOfSpeech(projectSnapshot.Entries, await fwdataApi.GetPartsOfSpeech().Select(p => p.Id).ToHashSetAsync())
+        };
+
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
         var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
@@ -184,6 +189,28 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         }
 
         logger.LogInformation($"Dry run {type} changes: {recorder.RunRecords.Count}");
+    }
+
+    /// <summary>
+    /// Deleting a part of speech already cleared it on the senses in both projects.
+    /// Without clearing it here too, that would look like an edit in FwData and overwrite the sense's new part of speech in CRDT.
+    /// </summary>
+    private static Entry[] ClearDeletedPartsOfSpeech(Entry[] snapshotEntries, HashSet<Guid> partOfSpeechIds)
+    {
+        return [.. snapshotEntries.Select(entry => entry.Senses.Any(HasDeletedPartOfSpeech)
+            ? entry with { Senses = [.. entry.Senses.Select(ClearIfDeleted)] }
+            : entry)];
+
+        bool HasDeletedPartOfSpeech(Sense sense) => sense.PartOfSpeechId is { } id && !partOfSpeechIds.Contains(id);
+
+        Sense ClearIfDeleted(Sense sense)
+        {
+            if (!HasDeletedPartOfSpeech(sense)) return sense;
+            var copy = sense.Copy();
+            copy.PartOfSpeechId = null;
+            copy.PartOfSpeech = null;
+            return copy;
+        }
     }
 
     private List<RecordingMiniLcmApi.RunRecord> GetRunRecords(IMiniLcmApi api)
