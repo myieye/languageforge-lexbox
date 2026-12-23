@@ -19,6 +19,12 @@ public class UntidyProject
     public const string Hidden = "de";
     public const string NotInAnyList = "pt";
     public const string WithoutName = "qaa-x-noname";
+    /// <summary>
+    /// liblcm keeps the id of an embedded object as 8 characters. D812 is half of a surrogate pair, so this one isn't valid Unicode.
+    /// About one in five random ids is like that.
+    /// </summary>
+    private static readonly Guid IdWithHalfSurrogatePair = new("1a7a6385-d812-4938-b077-a461980d751a");
+
     private const string Vernacular = "qaa-x-alpha";
 
     public static readonly string[] AnalysisWritingSystems = ["en", EndsInDigit, InBothLists];
@@ -46,6 +52,7 @@ public class UntidyProject
         ["styled text"] = project => project.AddStyledText(),
         ["text in several writing systems"] = project => project.AddMixedWritingSystems(),
         ["embedded links and objects"] = project => project.AddLinks(),
+        ["embedded object whose id isn't valid text"] = project => project.AddObjectWithUnusualId(),
         ["empty text"] = project => project.AddEmptyText(),
         ["homographs with the same number"] = project => project.AddHomographs(),
         ["entry without senses"] = project => project.AddEntry("no senses"),
@@ -274,12 +281,22 @@ public class UntidyProject
             Run(" and "),
             Run("another entry", props => SetString(props, FwTextPropType.ktptObjData,
                 (char)FwObjDataTypes.kodtExternalPathName + $"silfw://localhost/link?database=this%24&tool=lexiconEdit&guid={entry.Guid}&tag=")));
-        var sense = AddSense(entry, "embedded picture");
-        // How FLEx stores a picture inside text: a placeholder character with the picture's id
-        var picture = _editor.Create<ICmPicture>(sense, "Pictures");
-        var text = Join(Run("before  after")).GetBldr();
-        TsStringUtils.InsertOrcIntoPara(picture.Guid, FwObjDataTypes.kodtGuidMoveableObjDisp, text, 7, 7, _editor.Ws("en"));
-        Cache.DomainDataByFlid.SetMultiStringAlt(sense.Hvo, LexSenseTags.kflidDefinition, _editor.Ws("en"), text.GetString());
+        Embed(entry.Guid);
+    }
+
+    private void AddObjectWithUnusualId() => Embed(IdWithHalfSurrogatePair);
+
+    /// <summary>
+    /// Puts an object in the middle of a text the way FLEx does: a placeholder character with the object's id.
+    /// FLEx embeds pictures, but liblcm gives those a random id, so this uses an entry.
+    /// </summary>
+    private void Embed(Guid id)
+    {
+        var entries = Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
+        if (!entries.TryGetObject(id, out _)) Cache.ServiceLocator.GetInstance<ILexEntryFactory>().Create(id, LexDb);
+        var text = _editor.Text("before  after", "en").GetBldr();
+        TsStringUtils.InsertOrcIntoPara(id, FwObjDataTypes.kodtGuidMoveableObjDisp, text, 7, 7, _editor.Ws("en"));
+        _editor.Data.SetMultiStringAlt(AddSense(AddEntry("embedded object"), "embedded object").Hvo, LexSenseTags.kflidDefinition, _editor.Ws("en"), text.GetString());
     }
 
     private void AddEmptyText()
@@ -483,7 +500,7 @@ public class UntidyProject
     }
 
     private void SetStyled(ICmObject obj, string property, params ITsString[] runs) =>
-        Cache.DomainDataByFlid.SetMultiStringAlt(obj.Hvo, _editor.Property(obj, property), _editor.Ws(property == "Example" ? Vernacular : "en"), Join(runs));
+        _editor.Data.SetMultiStringAlt(obj.Hvo, _editor.Property(obj, property), _editor.Ws(property == "Example" ? Vernacular : "en"), Join(runs));
 
     private ITsString Run(string text, Action<ITsPropsBldr>? style = null, string ws = "en")
     {

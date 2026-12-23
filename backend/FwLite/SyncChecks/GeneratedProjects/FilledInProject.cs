@@ -114,8 +114,10 @@ public class FilledInProject
         {
             var item = _editor.Create(list, CmPossibilityListTags.kflidPossibilities, list.ItemClsid);
             _editor.Set(item, "Name", ("en", $"filled-in {item.ClassName}"));
+            _editor.Set(item, "Abbreviation", ("en", "filled"));
             var subItem = _editor.Create(item, CmPossibilityTags.kflidSubPossibilities, list.ItemClsid);
             _editor.Set(subItem, "Name", ("en", $"filled-in nested {item.ClassName}"));
+            _editor.Set(subItem, "Abbreviation", ("en", "nested"));
         }
         foreach (var mappingType in Enum.GetValues<LexRefTypeTags.MappingTypes>())
         {
