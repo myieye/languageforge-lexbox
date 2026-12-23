@@ -6,7 +6,9 @@ using FwLiteShared.LocalSync;
 using FwLiteShared.Services;
 using FwLiteShared.Sync;
 using LcmCrdt;
+using LcmCrdt.RemoteSync;
 using LexCore.Entities;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using MiniLcm.Models;
@@ -52,6 +54,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
     IKeepAwake keepAwake,
     ProjectEventBus projectEventBus,
     StartupProjectWarmup startupProjectWarmup,
+    IMemoryCache cache,
     IServiceProvider serviceProvider)
 {
     private IProjectProvider? FwDataProjectProvider => projectProviders.FirstOrDefault(p => p.DataFormat == ProjectDataFormat.FwData);
@@ -188,6 +191,8 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         var server = project.Server ?? throw new ArgumentNullException($"{nameof(project.Server)} is null for project '{project.Code}'");
         var projectId = project.Id ?? throw new ArgumentNullException($"{nameof(project.Id)} is null for project '{project.Code}'");
         var currentUser = await oAuthClientFactory.GetClient(server).GetCurrentUser();
+        // a failed health check is cached for half an hour, which would make every retry fail too
+        CrdtHttpSyncService.InvalidateServerHealth(cache, server.Authority.Authority);
         await keepAwake.RunAsync(
             new($"Downloading project {project.Name}"),
             async () => await Task.Run(async () => await crdtProjectsService.CreateProject(new(project.Name,
@@ -196,7 +201,10 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
                 server.Authority,
                 async (provider, project) =>
                 {
-                    await provider.GetRequiredService<SyncService>().ExecuteSync(true);
+                    // a sync that can't reach the server doesn't throw, and would leave an empty project (#2292)
+                    var result = await provider.GetRequiredService<SyncService>().ExecuteSync(true);
+                    if (!result.IsSynced)
+                        throw new InvalidOperationException($"Failed to download {project.Data?.Name}, could not sync with the server");
                 },
                 AuthenticatedUser: currentUser?.Name,
                 AuthenticatedUserId: currentUser?.Id,
