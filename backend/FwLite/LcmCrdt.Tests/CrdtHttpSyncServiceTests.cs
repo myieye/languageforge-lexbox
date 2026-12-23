@@ -93,7 +93,15 @@ public class CrdtHttpSyncServiceTests
     public async Task DownloadedCommits_GetThisSyncsDate_NotTheServersDate(string? date)
     {
         DateTimeOffset? syncDate = date is null ? null : DateTimeOffset.Parse(date, CultureInfo.InvariantCulture);
-        var commit = new Commit(Guid.NewGuid()) { ClientId = Guid.NewGuid(), HybridDateTime = new HybridDateTime(DateTimeOffset.UtcNow, 0) };
+        var commit = JsonSerializer.Deserialize<Commit>("""
+            {
+              "id": "0d3c0b0e-3f0c-4b5e-9d52-5a3f0f0f0001",
+              "clientId": "0d3c0b0e-3f0c-4b5e-9d52-5a3f0f0f0002",
+              "hybridDateTime": {"dateTime": "2026-01-01T00:00:00Z", "counter": 0},
+              "metadata": {"extraMetadata": {}},
+              "changeEntities": []
+            }
+            """, TestJsonOptions.Sync())!;
         commit.SetSyncDate(DateTimeOffset.UnixEpoch);
         var state = new SyncState(new Dictionary<Guid, long>());
         var response = new ApiResponse<ChangesResult<Commit>>(new HttpResponseMessage(HttpStatusCode.OK),
