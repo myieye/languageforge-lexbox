@@ -75,7 +75,7 @@ public class DownloadProjectTests : IAsyncLifetime
 
         var download = () => CombinedProjects.DownloadProject(Project);
 
-        (await download.Should().ThrowAsync<InvalidOperationException>()).WithMessage($"*{Project.Name}*");
+        (await download.Should().ThrowAsync<InvalidOperationException>()).WithMessage($"*'{Project.Name}'*", "the error report only redacts quoted names");
         CrdtProjects.ListProjects().Should().BeEmpty();
         Directory.EnumerateFiles(_projectPath, "*.sqlite*", SearchOption.AllDirectories).Should().BeEmpty();
 
