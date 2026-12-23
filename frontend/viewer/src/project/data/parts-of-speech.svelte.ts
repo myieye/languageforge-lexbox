@@ -1,5 +1,6 @@
 import type {IMultiString, IPartOfSpeech} from '$lib/dotnet-types';
 import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import {randomId} from '$lib/utils';
 import {foldText} from '$lib/utils/text-match';
 import {useWritingSystemService, type WritingSystemService} from './writing-system-service.svelte';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
@@ -103,7 +104,7 @@ export class PartOfSpeechService {
 
   addNamed(name: string): Promise<IPartOfSpeech> {
     const wsId = this.writingSystemService.analysisNoAudio[0].wsId;
-    return this.add({id: crypto.randomUUID(), name: {[wsId]: name.trim()}, predefined: false});
+    return this.add({id: randomId(), name: {[wsId]: name.trim()}, predefined: false});
   }
 
   async rename(pos: IPartOfSpeech, name: IMultiString): Promise<void> {
