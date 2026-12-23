@@ -1757,26 +1757,7 @@ public class FwDataMiniLcmApi(
         if (partOfSpeechId.HasValue && !PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out partOfSpeech))
             throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
 
-        var msa = lexSense.MorphoSyntaxAnalysisRA;
-        if (msa is null)
-        {
-            if (partOfSpeech is not null)
-                lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
-            return;
-        }
-        if (msa.GetPartOfSpeech() == partOfSpeech) return;
-
-        // Senses with equal grammatical info share one MSA, so never edit it in place.
-        // SandboxMSA finds or creates the MSA for this sense alone, as FLEx does, keeping the MSA's other fields.
-        var sandboxMsa = SandboxGenericMSA.Create(msa);
-        if (sandboxMsa is null)
-        {
-            // liblcm's sandbox doesn't support MoDerivStepMsa
-            msa.SetMsaPartOfSpeech(partOfSpeech);
-            return;
-        }
-        sandboxMsa.MainPOS = partOfSpeech;
-        lexSense.SandboxMSA = sandboxMsa;
+        lexSense.SetPartOfSpeech(partOfSpeech);
     }
 
     public Task DeleteSense(Guid entryId, Guid senseId)
