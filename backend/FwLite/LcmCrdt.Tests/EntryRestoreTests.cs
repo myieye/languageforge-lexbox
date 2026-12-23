@@ -366,6 +366,20 @@ public class EntryRestoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DeletedAndRestoredAgain_PartsMovedAwayBetweenTheDeletesStayAway()
+    {
+        var target = await CreateEntry("target");
+        var entry = await CreateEntry("word", NewSense("moves"), NewSense("stays"));
+        await Api.DeleteEntry(entry.Id);
+        await Service.RestoreEntry(entry.Id);
+        await Api.MoveSense(target.Id, entry.Senses[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteEntry(target.Id);
+        await Api.DeleteEntry(entry.Id);
+
+        (await Service.RestoreEntry(entry.Id)).Entry.Senses.Should().ContainSingle().Which.Id.Should().Be(entry.Senses[1].Id);
+    }
+
+    [Fact]
     public async Task CommentsAndSearchFindTheRestoredEntry()
     {
         await _fixture.GetService<CurrentProjectService>().UpdateLastUser("user", "user-id");
@@ -468,6 +482,103 @@ public class EntryRestoreTests : IAsyncLifetime
         await SyncWith(other);
 
         AssertSame((await Service.RestoreEntry(entry.Id)).Entry, entry);
+    }
+
+    [Fact]
+    public async Task EditsThatArriveAfterTheRestore_AreKept()
+    {
+        var entry = await CreateFullEntry();
+        var publication = await Api.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "Second" } });
+        var offline = await AddSyncedDevice();
+        var (sense, example) = (entry.Senses[0], entry.Senses[0].ExampleSentences[0]);
+        await offline.Api.UpdateEntry(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.CitationForm["en"], "before the delete"));
+        await Api.DeleteEntry(entry.Id);
+        await offline.Api.AddPublication(entry.Id, publication.Id);
+        await offline.Api.RemoveComplexFormType(entry.Id, entry.ComplexFormTypes[0].Id);
+        await offline.Api.UpdateSense(entry.Id, sense.Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited offline"));
+        await offline.Api.RemoveSemanticDomainFromSense(sense.Id, sense.SemanticDomains[0].Id);
+        await offline.Api.MoveSense(entry.Id, entry.Senses[1].Id, new BetweenPosition(null, sense.Id));
+        await offline.Api.UpdateExampleSentence(entry.Id, sense.Id, example.Id,
+            new UpdateObjectInput<ExampleSentence>().Set(e => e.Sentence["en"], new RichString("edited offline", "en")));
+        var expected = (await offline.Api.GetEntry(entry.Id))!;
+
+        await Service.RestoreEntry(entry.Id);
+        await SyncWith(offline);
+
+        AssertSame(await Api.GetEntry(entry.Id), expected);
+        AssertSame(await offline.Api.GetEntry(entry.Id), expected);
+        await _fixture.DataModel.RegenerateSnapshots();
+        AssertSame(await Api.GetEntry(entry.Id), expected);
+    }
+
+    [Fact]
+    public async Task RestoredAgainByADeviceThatWasOffline_KeepsLaterChangesToTheEntry()
+    {
+        var entry = await CreateFullEntry();
+        var offline = await AddSyncedDevice();
+        await Api.DeleteEntry(entry.Id);
+        await SyncWith(offline);
+        await Service.RestoreEntry(entry.Id);
+        await Api.UpdateEntry(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.CitationForm["en"], "edited after"));
+        await Api.RemovePublication(entry.Id, entry.PublishIn[0].Id);
+        await Api.RemoveComplexFormType(entry.Id, entry.ComplexFormTypes[0].Id);
+        var expected = (await Api.GetEntry(entry.Id))!;
+
+        await offline.GetService<EntryRestoreService>().RestoreEntry(entry.Id);
+        await SyncWith(offline);
+
+        AssertSame(await Api.GetEntry(entry.Id), expected);
+        AssertSame(await offline.Api.GetEntry(entry.Id), expected);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PartsMovedAwayWhileTheEntryWasDeleted_ComeBackWhereTheyWereMoved(bool targetStillExists)
+    {
+        var target = await CreateEntry("target", NewSense("target sense"));
+        var entry = await CreateEntry("word", NewSense("stays", "moves", "stays"), NewSense("moves", "example"));
+        var offline = await AddSyncedDevice();
+        await Api.DeleteEntry(entry.Id);
+        await offline.Api.MoveSense(target.Id, entry.Senses[1].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await offline.Api.MoveExampleSentence(target.Id, target.Senses[0].Id, entry.Senses[0].ExampleSentences[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        if (!targetStillExists) await offline.Api.DeleteEntry(target.Id);
+        await SyncWith(offline);
+
+        var restored = (await Service.RestoreEntry(entry.Id)).Entry;
+
+        restored.Senses.Should().HaveCount(targetStillExists ? 1 : 2);
+        restored.Senses.Single(s => s.Id == entry.Senses[0].Id).ExampleSentences.Should().HaveCount(targetStillExists ? 1 : 2);
+        if (!targetStillExists) return;
+        var targetNow = (await Api.GetEntry(target.Id))!;
+        targetNow.Senses.Should().HaveCount(2);
+        targetNow.Senses.Should().OnlyContain(s => s.ExampleSentences.Count == 1);
+    }
+
+    // A row whose parent is missing would fail the foreign key check, and with it every later sync
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PartsMovedToAnEntryWhoseDeleteArrivesAfterTheRestore(bool moveIsKnown)
+    {
+        var target = await CreateEntry("target", NewSense("target sense"));
+        var entry = await CreateEntry("word", NewSense("stays", "moves"), NewSense("moves", "example"));
+        var offline = await AddSyncedDevice();
+        await Api.DeleteEntry(entry.Id);
+        await offline.Api.MoveSense(target.Id, entry.Senses[1].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await offline.Api.MoveExampleSentence(target.Id, target.Senses[0].Id, entry.Senses[0].ExampleSentences[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        if (moveIsKnown) await SyncWith(offline);
+        await offline.Api.DeleteEntry(target.Id);
+
+        await Service.RestoreEntry(entry.Id);
+        await SyncWith(offline);
+
+        var restored = (await Api.GetEntry(entry.Id))!;
+        restored.Senses.Should().HaveCount(moveIsKnown ? 1 : 2).And.OnlyContain(s => s.ExampleSentences.Count == (moveIsKnown ? 0 : 1));
+        (await Api.GetEntry(target.Id)).Should().BeNull();
+        AssertSame(await offline.Api.GetEntry(entry.Id), restored);
+        await _fixture.DataModel.RegenerateSnapshots();
+        AssertSame(await Api.GetEntry(entry.Id), restored);
     }
 
     #endregion

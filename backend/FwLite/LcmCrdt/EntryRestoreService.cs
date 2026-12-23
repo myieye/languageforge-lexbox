@@ -31,13 +31,13 @@ public enum LeftOutPartKind
 }
 
 /// <param name="Entry">its own fields only, without senses and links</param>
-/// <param name="DeletionSynced">the deletion has left this device, so FieldWorks may have it too</param>
+/// <param name="DeletionSynced">this device sent the deletion to Lexbox, so FieldWorks may have it too</param>
 public record DeletedEntry(Entry Entry, bool DeletionSynced);
 
 /// <summary>
-/// Brings back a deleted entry by creating it again with its old ids, and everything that was deleted with it.
-/// The state before the delete says which parts belong to it. Their content is the latest, because a deleted object
-/// still receives edits from people (or FieldWorks) who didn't know about the delete.
+/// Brings back a deleted entry and everything that was deleted with it.
+/// The state before the delete says which parts belong to it. Their content isn't touched: a deleted object
+/// still receives edits from people (or FieldWorks) who didn't know about the delete, also after the restore.
 /// Only uses existing change types, so older app versions understand a restore.
 /// </summary>
 public class EntryRestoreService(
@@ -63,33 +63,37 @@ public class EntryRestoreService(
 
         await using var db = await dbContextFactory.CreateDbContextAsync();
         await using var history = await PartsHistory.Load(dataModel, db, entryId);
-        var senses = (await history.GetLostChildren<Sense>([entryId], s => s.EntryId)).ConvertAll(s => s.Child);
-        var senseIds = senses.Select(s => s.Id).ToHashSet();
-        var examples = await history.GetLostChildren<ExampleSentence>(senseIds, e => e.SenseId);
+        var senses = await history.GetLostChildren<Sense>([entryId], s => s.EntryId, id => db.Entries.AnyAsync(e => e.Id == id));
+        var senseIds = senses.Select(s => s.Child.Id).ToHashSet();
+        var examples = await history.GetLostChildren<ExampleSentence>(senseIds, e => e.SenseId, id => db.Senses.AnyAsync(s => s.Id == id));
 
         var references = new References(dataModel, await api.GetWritingSystems());
         var entryBefore = await history.GetBefore<Entry>(entryId);
-        entry.PublishIn = await references.KeepExisting(LeftOutPartKind.Publication, db.Publications, entry.PublishIn, entryBefore?.PublishIn);
-        entry.ComplexFormTypes = await references.KeepExisting(LeftOutPartKind.ComplexFormType, db.ComplexFormTypes, entry.ComplexFormTypes, entryBefore?.ComplexFormTypes);
-        foreach (var sense in senses)
+        var lostPublications = await references.FindMissing(LeftOutPartKind.Publication, db.Publications, entry.PublishIn, entryBefore?.PublishIn);
+        var lostTypes = await references.FindMissing(LeftOutPartKind.ComplexFormType, db.ComplexFormTypes, entry.ComplexFormTypes, entryBefore?.ComplexFormTypes);
+        foreach (var (sense, _, _) in senses)
         {
+            // Harmony already took these out of the deleted sense
             var before = await history.GetBefore<Sense>(sense.Id);
-            sense.SemanticDomains = await references.KeepExisting(LeftOutPartKind.SemanticDomain, db.SemanticDomains, sense.SemanticDomains, before?.SemanticDomains);
-            // a deleted part of speech is also cleared from deleted senses
-            await references.KeepExisting(LeftOutPartKind.PartOfSpeech, db.PartsOfSpeech, [], PartOfSpeechOf(before));
+            await references.FindMissing(LeftOutPartKind.SemanticDomain, db.SemanticDomains, sense.SemanticDomains, before?.SemanticDomains);
+            await references.FindMissing(LeftOutPartKind.PartOfSpeech, db.PartsOfSpeech, [], PartOfSpeechOf(before));
         }
         var links = await GetLostLinks(history, references, db, entryId, senseIds);
 
         await using var repo = await repoFactory.CreateRepoAsync();
+        var oldHomographNumber = entry.HomographNumber;
         var homographPromotion = await HomographResolver.AssignNumber(entry, repo);
         await changeWriter.AddCommit(
         [
-            new CreateEntryChange(entry),
+            Undelete.Entry(entryId, newHomographNumber: entry.HomographNumber == oldHomographNumber ? null : entry.HomographNumber),
             ..homographPromotion,
-            ..entry.PublishIn.Select(p => new AddPublicationChange(entryId, p)),
-            ..entry.ComplexFormTypes.Select(t => new AddComplexFormTypeChange(entryId, t)),
-            ..senses.Select(s => new CreateSenseChange(s, entryId)),
-            ..examples.Select(e => new CreateExampleSentenceChange(e.Child, e.ParentId)),
+            ..lostPublications.Select(id => new RemovePublicationChange(entryId, id)),
+            ..lostTypes.Select(id => new RemoveComplexFormTypeChange(entryId, id)),
+            ..senses.Select(s => Undelete.Sense(s.Child.Id, s.ParentId)),
+            ..examples.Select(e => Undelete.Example(e.Child.Id, e.ParentId)),
+            // after everything is back: a move deletes the part again if a delete of its new parent arrives later
+            ..senses.Where(s => s.MovedTo is not null).Select(s => new MoveSenseToEntryChange(s.Child.Id, s.MovedTo!.Value, s.Child.Order)),
+            ..examples.Where(e => e.MovedTo is not null).Select(e => new MoveExampleSentenceToSenseChange(e.Child.Id, e.MovedTo!.Value, e.Child.Order)),
             ..links.Select(l => new AddEntryComponentChange(l)),
         ], metadata => metadata[CommitHelpers.RestoredEntryProp] = entryId.ToString());
 
@@ -129,15 +133,15 @@ public class EntryRestoreService(
         private readonly HashSet<Guid> _leftOutIds = [];
         public List<LeftOutPart> LeftOut { get; } = [];
 
-        /// <returns>the current version of the items that still exist</returns>
-        public async Task<List<T>> KeepExisting<T>(LeftOutPartKind kind, IQueryable<T> existing, IList<T> latest, IList<T>? before)
+        /// <returns>the ids of the items that no longer exist</returns>
+        public async Task<Guid[]> FindMissing<T>(LeftOutPartKind kind, IQueryable<T> existing, IList<T> latest, IList<T>? before)
             where T : class, IObjectWithId
         {
             var ids = latest.Concat(before ?? []).Select(o => o.Id).ToHashSet();
             if (ids.Count == 0) return [];
-            var found = await existing.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id);
-            foreach (var id in ids.Except(found.Keys)) await LeaveOut<T>(kind, id);
-            return [.. latest.Select(o => found.GetValueOrDefault(o.Id)).OfType<T>()];
+            var missing = ids.Except(await existing.Where(o => ids.Contains(o.Id)).Select(o => o.Id).ToArrayAsync()).ToArray();
+            foreach (var id in missing) await LeaveOut<T>(kind, id);
+            return missing;
         }
 
         public async Task LeaveOut<T>(LeftOutPartKind kind, Guid id) where T : class
@@ -202,7 +206,7 @@ public class EntryRestoreService(
             foreach (var (commit, change) in changes)
             {
                 if (IsDelete(change)) deletion ??= commit;
-                else if (change.SupportsNewEntity()) deletion = null;
+                else if (change.Undeletes()) deletion = null;
             }
             return deletion;
         }
@@ -224,18 +228,24 @@ public class EntryRestoreService(
             return deleted;
         }
 
-        /// <summary>Children that <paramref name="parentIds"/> had before the delete, or got later from someone who didn't know about it.</summary>
-        public async Task<List<(T Child, Guid ParentId)>> GetLostChildren<T>(ICollection<Guid> parentIds, Func<T, Guid> getParentId) where T : class, IObjectWithId
+        /// <summary>
+        /// Children that <paramref name="parentIds"/> had before the delete, or got later from someone who didn't know about it.
+        /// One that was moved to another parent meanwhile belongs there, if that parent still exists.
+        /// Its <c>ParentId</c> is still the old parent, which the restore brings back.
+        /// </summary>
+        public async Task<List<(T Child, Guid ParentId, Guid? MovedTo)>> GetLostChildren<T>(ICollection<Guid> parentIds, Func<T, Guid> getParentId, Func<Guid, Task<bool>> parentExists)
+            where T : class, IObjectWithId
         {
-            var children = new List<(T, Guid)>();
+            var children = new List<(T, Guid, Guid?)>();
             foreach (var child in await GetDeleted<T>())
             {
-                var before = await GetBefore<T>(child.Id);
-                var isUnderParent = parentIds.Contains(getParentId(child));
-                if (before is { DeletedAt: null } && parentIds.Contains(getParentId(before)))
-                    children.Add((child, getParentId(isUnderParent ? child : before)));
-                else if (isUnderParent && IsAfterDelete(child))
-                    children.Add((child, getParentId(child)));
+                var parentId = getParentId(child);
+                if (parentIds.Contains(parentId))
+                {
+                    if (await GetBefore<T>(child.Id) is { DeletedAt: null } || IsAfterDelete(child)) children.Add((child, parentId, null));
+                }
+                else if (await GetBefore<T>(child.Id) is { DeletedAt: null } before && parentIds.Contains(getParentId(before)))
+                    children.Add((child, getParentId(before), await parentExists(parentId) ? parentId : null));
             }
             return children;
         }
