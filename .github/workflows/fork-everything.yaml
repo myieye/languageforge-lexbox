@@ -22,7 +22,8 @@ permissions:
   contents: read
 
 env:
-  VERSION: fork-${{ github.sha }}
+  # Not VERSION: MSBuild would take that as the version of every project
+  IMAGE_VERSION: fork-${{ github.sha }}
 
 jobs:
   images:
@@ -54,10 +55,10 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           build-args: |
-            APP_VERSION=${{ env.VERSION }}
+            APP_VERSION=${{ env.IMAGE_VERSION }}
           push: false
           provenance: false
-          tags: ghcr.io/sillsdev/${{ matrix.image }}:${{ env.VERSION }}
+          tags: ghcr.io/sillsdev/${{ matrix.image }}:${{ env.IMAGE_VERSION }}
           outputs: type=docker,dest=/home/runner/fork-images/${{ matrix.image }}.tar
           # Upstream's public layer cache, only read
           cache-from: type=registry,ref=ghcr.io/sillsdev/${{ matrix.image }}:buildcache
@@ -93,7 +94,7 @@ jobs:
 
       - uses: ./.github/actions/fork-setup-k8s
         with:
-          version: ${{ env.VERSION }}
+          version: ${{ env.IMAGE_VERSION }}
 
       # MSAL refuses any non-https authority, see pr.yaml
       - name: Forward ingress HTTPS port
@@ -147,7 +148,7 @@ jobs:
         run: dotnet build LexBoxOnly.slnf
       - uses: ./.github/actions/fork-setup-k8s
         with:
-          version: ${{ env.VERSION }}
+          version: ${{ env.IMAGE_VERSION }}
       - name: Test
         env:
           TEST_SERVER_HOSTNAME: 'localhost:6579'
@@ -176,7 +177,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/fork-setup-k8s
         with:
-          version: ${{ env.VERSION }}
+          version: ${{ env.IMAGE_VERSION }}
       - uses: ./.github/actions/playwright-tests
         with:
           lexbox-hostname: 'localhost:6579'
