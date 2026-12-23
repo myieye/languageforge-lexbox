@@ -27,7 +27,7 @@ public static class CrdtRepairs
             var fwDataExamples = await GetExamplesById(fwDataApi);
             var crdtExamples = await GetExamplesById(crdtApi);
             var firstTranslationIds = new Dictionary<Guid, Guid>();
-            var laterTranslations = new List<(ExampleSentence Example, Translation Translation)>();
+            var laterTranslations = new List<(Guid ExampleId, Translation Translation)>();
             foreach (var snapshotExample in snapshotExamples)
             {
                 // Match the crdt API translation ID behaviour
@@ -49,17 +49,12 @@ public static class CrdtRepairs
                     if (crdtTranslation is null || crdtExample.Translations.Any(t => t.Id == id)) continue;
                     syncedIdCount++;
                     if (crdtTranslation == crdtExample.Translations[0]) firstTranslationIds.Add(crdtExample.Id, id);
-                    else laterTranslations.Add((crdtExample, new Translation { Id = id, Text = crdtTranslation.Text }));
+                    else laterTranslations.Add((crdtExample.Id, new Translation { Id = id, Text = crdtTranslation.Text }));
                 }
             }
 
-            if (firstTranslationIds.Count > 0) await crdtApi.SetFirstTranslationIds(firstTranslationIds);
-            // There is no change for setting the ID of a later translation. Add before removing, so stopping halfway loses nothing.
-            // The crdt only looks at the example ID.
-            foreach (var (example, translation) in laterTranslations)
-                await crdtApi.AddTranslation(Guid.Empty, example.SenseId, example.Id, translation);
-            foreach (var example in laterTranslations.Select(t => t.Example).Distinct())
-                await crdtApi.RemoveTranslation(Guid.Empty, example.SenseId, example.Id, Guid.Empty);
+            // all at once: if a repair stopped halfway, the next one couldn't tell which translations it already copied
+            await crdtApi.SetMissingTranslationIds(firstTranslationIds, laterTranslations.ToLookup(t => t.ExampleId, t => t.Translation));
         }
 
         activity?.AddTag("Sync.CrdtRepairs.SyncedTranslationIds", syncedIdCount);
@@ -79,14 +74,9 @@ public static class CrdtRepairs
         var matches = new List<(Translation, Translation?, Guid)>();
 
         // fwdata has no record of which translation it was, but the texts were the same at the last sync
-        foreach (var pair in unmatched.ToArray())
-        {
-            var fwData = candidates.Find(f => ExampleSentenceSync.HaveSameText(pair.Snapshot, f));
-            if (fwData is null) continue;
-            matches.Add((pair.Snapshot, pair.Crdt, fwData.Id));
-            candidates.Remove(fwData);
-            unmatched.Remove(pair);
-        }
+        Match(pair => pair.Snapshot);
+        // or both sides made the same edit
+        Match(pair => pair.Crdt);
 
         // The others were edited in fwdata, or deleted and maybe replaced. We don't guess, because a wrong guess writes a crdt edit
         // onto another translation. If the crdt edited one too, it gets an ID of its own, so the sync keeps it beside those in fwdata.
@@ -100,6 +90,19 @@ public static class CrdtRepairs
             matches.Add((snapshotTranslation, crdtTranslation, Guid.NewGuid()));
         }
         return matches;
+
+        void Match(Func<(Translation Snapshot, Translation? Crdt), Translation?> getTranslation)
+        {
+            foreach (var pair in unmatched.ToArray())
+            {
+                var translation = getTranslation(pair);
+                var fwData = translation is null ? null : candidates.Find(f => ExampleSentenceSync.HaveSameText(translation, f));
+                if (fwData is null) continue;
+                matches.Add((pair.Snapshot, pair.Crdt, fwData.Id));
+                candidates.Remove(fwData);
+                unmatched.Remove(pair);
+            }
+        }
     }
 
     private static async Task<Dictionary<Guid, ExampleSentence>> GetExamplesById(IMiniLcmReadApi api)

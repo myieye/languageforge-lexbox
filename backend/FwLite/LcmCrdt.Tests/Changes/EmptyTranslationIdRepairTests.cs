@@ -36,7 +36,7 @@ public class EmptyTranslationIdRepairTests : IAsyncLifetime
             new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("edited", "en")));
         var translationId = Guid.NewGuid();
 #pragma warning disable CS0618 // Type or member is obsolete
-        await _online.Api.SetFirstTranslationIds(new Dictionary<Guid, Guid> { [exampleId] = translationId });
+        await _online.Api.SetMissingTranslationIds(new Dictionary<Guid, Guid> { [exampleId] = translationId }, Array.Empty<Translation>().ToLookup(_ => exampleId));
 #pragma warning restore CS0618 // Type or member is obsolete
         await _offline.DataModel.SyncWith(_online.DataModel);
 
