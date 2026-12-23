@@ -12,7 +12,6 @@ on:
   push:
     branches:
       - claude/everything
-      - claude/fork-kind-* # while this workflow is being developed
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
