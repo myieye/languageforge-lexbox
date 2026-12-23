@@ -84,7 +84,8 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it:
 
 ## Not covered
 
-- Send/Receive, syncing with Lexbox, and media files
+- Send/Receive, syncing with Lexbox, and media files. That includes past bug #2052, which was in FwHeadless's own handling of a failed Send/Receive: the exam has no patch for it, although `SendReceiveRolledBack` checks that sync copes with one.
+- Hiding a writing system in FW Lite, and text in hidden ones, which need #3204
 - Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait.
 - What liblcm only prints, such as a failed save. A failed save is still found, because the project is read again from disk.
 - `.ulsx` files, the user's own keyboards and fonts
