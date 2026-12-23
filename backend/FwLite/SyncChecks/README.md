@@ -28,6 +28,8 @@ For each pair of neighbouring commits, A and B:
 
 What sync reports is never the evidence. The checks look at the files, at the changes stored in the FW Lite database, and at both projects read again after closing them. The number of changes sync reports is only compared with those facts.
 
+Each object and its owner must also still agree on who owns what. New objects that sync creates under another id are matched by owner, property and content.
+
 A normal run replays 25 of the commits in `Replay/elawa-dev-flex.tsv`. `ReplayPairs` picks them so that together they cover as many kinds of change as possible, rarest first.
 
 ## Run it
@@ -55,15 +57,18 @@ Add `--logger "console;verbosity=detailed"` to see what each commit applied and 
 
 ### Add a known failure
 
-Add an entry to `Replay/ReplayKnownFailures.cs`: the finding as printed, the issue number, when it happens, and the count for each scenario. It excuses only that finding, with that count, in those scenarios. This repository is public, so don't include any text from a project.
+Add it to `Replay/ReplayKnownFailures.cs`: the issue number, when it happens, and each finding as printed, with its count for each commit. It excuses only that finding, with that count, in those scenarios. This repository is public, so don't include any text from a project.
 
 ### Add a past bug to the exam
 
-Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it: `Test:` with a filter for the scenario, and `Finding:` with what it must report. Then run `run-exam.sh <issue>.patch`.
+Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it: `Test:` with a filter for the scenario, and `Finding:` with what it must report. Commit the patch, because the exam runs on a copy of the last commit, and run `run-exam.sh <issue>.patch`.
 
 ## Not covered
 
 - Send/Receive, syncing with Lexbox, and media files
-- Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait, and liblcm only prints a failed save.
+- Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait.
+- What liblcm only prints, such as a failed save. A failed save is still found, because the project is read again from disk.
+- `.ulsx` files, the user's own keyboards and fonts
 - Edits nobody made in this one project
+- Commits without a known failure list: only the 25 of a normal run have been through it, so a full run will report bugs that are known under other commits
 - Isolation from the machine's shared writing systems on Windows, where a process can't choose that folder
