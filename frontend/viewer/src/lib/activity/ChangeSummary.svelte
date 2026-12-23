@@ -1,7 +1,7 @@
 <script lang="ts">
   import {T, t} from 'svelte-i18n-lingui';
   import {Icon} from '$lib/components/ui/icon';
-  import {getEntityConfig} from '$lib/views/entity-config';
+  import {findField} from '$lib/views/entity-config';
   import {pt, tvt, type ViewText} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useWritingSystemService} from '$project/data';
@@ -45,8 +45,7 @@
   }
 
   function fieldLabel(entity: SummaryEntity, fieldId: string): string {
-    const config = getEntityConfig(entity) as Record<string, {label?: ViewText}>;
-    const label = config[fieldId]?.label;
+    const label = findField(entity, fieldId)?.label;
     return label ? resolve(label) : fieldId;
   }
 
