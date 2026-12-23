@@ -40,5 +40,6 @@
   <ItemGroup>
     <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Replay\*.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Upgrade\fixtures\fixtures.tar.xz" Link="Upgrade\fixtures.tar.xz" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -37,9 +37,27 @@ public static class SnapshotComparison
 
     public static IReadOnlyList<Finding> Compare(FindingKind kind, ProjectSnapshot expected, ProjectSnapshot actual)
     {
+        var members = typeof(ProjectSnapshot).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+        return Compare(kind, members.Select(m => (m.Name, ToJson(m.GetValue(expected)), ToJson(m.GetValue(actual)))), allowNewProperties: false);
+    }
+
+    /// <summary>
+    /// Finds where one FwLite project differs from an earlier state of itself. Positions and ids have to be the same too.
+    /// A property that <paramref name="earlier"/> doesn't have isn't a difference, because an older release may have written it.
+    /// </summary>
+    public static IReadOnlyList<Finding> CompareWithEarlier(FindingKind kind, JsonObject earlier, ProjectSnapshot now)
+    {
+        var current = ToFullJson(now);
+        return Compare(kind, earlier.Select(p => (p.Key, p.Value, current[p.Key])), allowNewProperties: true);
+    }
+
+    /// <summary>Everything in a project, as the synced state is saved.</summary>
+    public static JsonObject ToFullJson(ProjectSnapshot snapshot) => JsonSerializer.SerializeToNode(snapshot)!.AsObject();
+
+    private static IReadOnlyList<Finding> Compare(FindingKind kind, IEnumerable<(string Name, JsonNode? Expected, JsonNode? Actual)> members, bool allowNewProperties)
+    {
         var differences = new List<string>();
-        foreach (var member in typeof(ProjectSnapshot).GetProperties(BindingFlags.Public | BindingFlags.Instance))
-            CompareValues(member.Name, ToJson(member.GetValue(expected)), ToJson(member.GetValue(actual)));
+        foreach (var (name, expected, actual) in members) CompareValues(name, expected, actual);
         return [.. differences.CountBy(d => d).Select(d => new Finding(kind, d.Key, d.Value))];
 
         void CompareValues(string path, JsonNode? x, JsonNode? y)
@@ -48,7 +66,8 @@ public static class SnapshotComparison
             if (x is JsonArray xs && y is JsonArray ys) CompareLists(path, xs, ys);
             else if (x is JsonObject xObject && y is JsonObject yObject && !IsText(xObject) && !IsText(yObject))
             {
-                foreach (var name in xObject.Select(p => p.Key).Union(yObject.Select(p => p.Key)))
+                var names = xObject.Select(p => p.Key);
+                foreach (var name in allowNewProperties ? names : names.Union(yObject.Select(p => p.Key)))
                     CompareValues($"{path}.{name}", xObject[name], yObject[name]);
             }
             else differences.Add(path);
