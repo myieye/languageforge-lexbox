@@ -612,8 +612,7 @@ public static class RichTextMapping
             return null;
         FwObjDataTypes dataType = (FwObjDataTypes)rawDataString[0];
         if (!Enum.IsDefined(typeof(FwObjDataTypes), dataType)) return null;
-        //todo implement other types, eg links or guid references
-        return new RichTextObjectData
+        var data = new RichTextObjectData
         {
             Value = rawDataString[1..],
             Type = dataType switch
@@ -629,6 +628,7 @@ public static class RichTextMapping
                 _ => throw new ArgumentException("Unknown object data type " + dataType)
             }
         };
+        return data.IsGuidType ? data with { Value = RichTextObjectId.FromRaw(data.Value) } : data;
     }
 
     private static string ReverseObjectData(RichTextObjectData data)
@@ -645,6 +645,6 @@ public static class RichTextMapping
             RichTextObjectDataType.GuidMoveableObjDisp => FwObjDataTypes.kodtGuidMoveableObjDisp,
             _ => throw new ArgumentException("Unknown object data type " + data.Type)
         };
-        return (char)lcmType + data.Value;
+        return (char)lcmType + (data.IsGuidType ? RichTextObjectId.ToRaw(data.Value) : data.Value);
     }
 }

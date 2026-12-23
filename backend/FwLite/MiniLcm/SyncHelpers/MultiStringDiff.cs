@@ -1,4 +1,5 @@
 using MiniLcm.Models;
+using MiniLcm.RichText;
 using SystemTextJsonPatch.Operations;
 
 namespace MiniLcm.SyncHelpers;
@@ -41,8 +42,8 @@ public static class MultiStringDiff
             if (after.TryGetValue(key, out var afterValue))
             {
                 //todo this could be more specific, eg check each property and only generate operations for specific properties
-                if (!beforeValue.Equals(afterValue))
-                    yield return new Operation<T>("replace", $"/{path}/{key}", null, afterValue);
+                if (HasChanged(beforeValue, afterValue, out var newValue))
+                    yield return new Operation<T>("replace", $"/{path}/{key}", null, newValue);
             }
             else
             {
@@ -56,5 +57,17 @@ public static class MultiStringDiff
         {
             yield return new Operation<T>("add", $"/{path}/{key}", null, after[key]);
         }
+    }
+
+    /// <summary>
+    /// A damaged object id on one side is no change, and never replaces the good one
+    /// </summary>
+    internal static bool HasChanged(RichString? before, RichString? after, out RichString? newValue)
+    {
+        newValue = after;
+        if (Equals(before, after)) return false;
+        if (before is null || after is null) return true;
+        newValue = after.RestoreFrom(before);
+        return !before.RestoreFrom(after).Equals(newValue);
     }
 }

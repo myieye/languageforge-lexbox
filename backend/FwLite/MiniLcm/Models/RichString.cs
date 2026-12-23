@@ -508,6 +508,9 @@ public enum RichTextUnderline
 
 public record RichTextObjectData
 {
+    /// <summary>
+    /// For the types with an id, see <see cref="RichTextObjectId"/>
+    /// </summary>
     public required string Value { get; init; }
     public required RichTextObjectDataType Type { get; init; }
 
