@@ -110,6 +110,46 @@ test.describe('Typing with an input method in a rich-text field', () => {
     });
   }
 
+  const threeSpans: Spans = [...styledNote, {text: 'end', ws: 'en'}];
+  for (const [name, start, count, expected] of [
+    ['parts of two spans', 1, 3, [{text: 'okaba', ws: 'en'}, {text: 'wo', ws: 'en', bold: 'On'}, threeSpans[2]]],
+    ['one span and part of the next', 0, 4, [{text: 'kabawo', ws: 'en', bold: 'On'}, threeSpans[2]]],
+    ['two whole spans', 0, 6, [{text: 'kabaend', ws: 'en'}]],
+    ['every span', 0, 9, [{text: 'kaba', ws: 'en'}]],
+  ] as const) {
+    test(`replacing a selection of ${name}`, async ({page}) => {
+      const note = await openNote(page, threeSpans);
+      await note.click();
+      await page.keyboard.press('Home');
+      for (let i = 0; i < start; i++) await page.keyboard.press('ArrowRight');
+      for (let i = 0; i < count; i++) await page.keyboard.press('Shift+ArrowRight');
+      // The editor hears of a new selection a moment later, long before a person's next key
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve))));
+      await composeKaba();
+      await page.keyboard.type('!');
+      await page.keyboard.press('Backspace');
+      await expectSaved(page, note, 'en', [...expected]);
+    });
+  }
+
+  test('caret behind the final <br>', async ({page}) => {
+    const note = await openNote(page, styledNote);
+    await note.click();
+    await expect
+      .poll(() =>
+        note.evaluate((el) => {
+          const span = el.lastElementChild!;
+          const selection = getSelection()!;
+          const isThere = selection.anchorNode === span && selection.anchorOffset === span.childNodes.length;
+          if (!isThere) selection.collapse(span, span.childNodes.length);
+          return isThere;
+        }),
+      )
+      .toBe(true);
+    await composeKaba();
+    await expectSaved(page, note, 'en', [styledNote[0], {...styledNote[1], text: 'twokaba'}]);
+  });
+
   test('several writing systems keep their own text', async ({page}) => {
     await openNote(page, []);
     const notes = page.locator('[data-field-id="note"] [contenteditable="true"]');

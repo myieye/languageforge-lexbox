@@ -228,14 +228,22 @@
   }
 
   /**
-   * ProseMirror wraps text typed outside a span in a new one. That replaces the text node being composed,
-   * so the browser starts the composition over and its text ends up in the field twice.
+   * ProseMirror wraps text typed outside a span, or after its <br>, in a new one. That replaces the text node
+   * being composed, so the browser starts the composition over and its text ends up in the field twice.
+   * The same happens when the text replaces a selection from the start of a span into another one.
    */
   function putCaretInSpan(view: EditorView): void {
     const {doc, selection, tr} = view.state;
-    if (selection.$from.depth > 0 && doc.textContent) return;
+    const {$from: from, $to: to} = selection;
+    const replacesWholeSpan = from.parentOffset === 0 && !from.sameParent(to);
+    if (from.depth > 0 && !replacesWholeSpan && !isBr(from.nodeBefore) && doc.textContent) return;
 
-    if (!selection.empty) tr.deleteSelection();
+    if (!selection.empty) {
+      tr.deleteSelection();
+      // the first span stays behind when all of its text goes
+      const caret = tr.selection.$from;
+      if (caret.depth > 0 && !caret.parent.textContent) tr.delete(caret.before(), caret.after());
+    }
 
     if (!tr.doc.textContent) {
       tr.replaceWith(0, tr.doc.content.size, emptySpan());
@@ -244,10 +252,16 @@
       const {pos, nodeBefore} = tr.selection.$from;
       const caret = nodeBefore ? pos - 1 - (nodeBefore.lastChild?.isText ? 0 : 1) : pos + 1;
       tr.setSelection(TextSelection.create(tr.doc, caret));
+    } else if (isBr(tr.selection.$from.nodeBefore)) {
+      tr.setSelection(TextSelection.create(tr.doc, tr.selection.from - 1));
     }
 
     if (selection.empty) view.updateState(view.state.apply(tr.setMeta('addToHistory', false)));
     else view.dispatch(tr);
+  }
+
+  function isBr(node: Node | null): boolean {
+    return node?.type === textSchema.nodes.br;
   }
 
   // Browsers only keep the caret in an empty span if it has a <br>
