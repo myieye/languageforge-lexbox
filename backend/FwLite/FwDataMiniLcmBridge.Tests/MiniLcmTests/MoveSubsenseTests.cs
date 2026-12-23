@@ -27,35 +27,33 @@ public class MoveSubsenseTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
     }
 
     [Theory]
-    // below its own subsenses: the ones now above it move out, the ones still below it stay
-    [InlineData("p(a,b),x", "p", "a", "b", "a,p(b),x")]
-    [InlineData("p(a,b),x", "p", "b", "x", "a,b,p,x")]
-    [InlineData("p(a(b),c),x", "p", "b", "c", "a(b),p(c),x")]
-    [InlineData("x(p(a,b),c)", "p", "a", "b", "x(a,p(b),c)")]
-    [InlineData("p(a,b)", "p", null, "b", "a,p(b)")]
-    [InlineData("p(a,b)", "p", "b", null, "a,b,p")]
-    // between a subsense and that one's own subsenses
-    [InlineData("p(a(b),c),x", "p", "a", "b", "a(p,b),c,x")]
-    [InlineData("p(a(b(d),c)),x", "p", "d", "c", "a(b(d),p,c),x")]
-    // past other senses: its subsenses stay where they are
-    [InlineData("p(a(b)),x", "p", "x", null, "a(b),x,p")]
-    [InlineData("x,p(a,b)", "p", null, "x", "p,x,a,b")]
-    [InlineData("p(a),x(b,c)", "p", "b", "c", "a,x(b,p,c)")]
+    // to between or right after its own subsenses: there is no such spot in the tree
+    [InlineData("p(a,b),x", "p", "a", "b", "p(a,b),x")]
+    [InlineData("p(a,b),x", "p", "b", "x", "p(a,b),x")]
+    [InlineData("p(a,b)", "p", null, "b", "p(a,b)")]
+    [InlineData("p(a(b),c),x", "p", "a", "b", "p(a(b),c),x")]
+    [InlineData("p(a(b(d),c)),x", "p", "d", "c", "p(a(b(d),c)),x")]
+    [InlineData("x(p(a,b),c)", "p", "b", "c", "x(p(a,b),c)")]
+    // past other senses
+    [InlineData("p(a(b),c),x", "p", "x", null, "x,p(a(b),c)")]
+    [InlineData("x,p(a,b)", "p", null, "x", "p(a,b),x")]
+    [InlineData("p(a),x(b,c)", "p", "b", "c", "x(b,p(a),c)")]
+    [InlineData("x(p(a),y),z", "p", "y", "z", "x(y),p(a),z")]
     // to where it already is
     [InlineData("x,p(a,b),y", "p", "x", "a", "x,p(a,b),y")]
-    [InlineData("x,p(a,b),y", "p", "x", null, "x,p(a,b),y")]
     [InlineData("p(a,b),y", "p", null, "a", "p(a,b),y")]
-    // a subsense out of its parent, taking nothing along
-    [InlineData("p(a(b),c),x", "a", "x", null, "p(b,c),x,a")]
+    // a subsense out of its parent
+    [InlineData("p(a(b),c),x", "a", "x", null, "p(c),x,a(b)")]
+    [InlineData("p(a(b),c),x", "a", "c", "x", "p(c),a(b),x")]
     [InlineData("p(a,b),x", "b", null, "p", "b,p(a),x")]
     // without a position: to the end
     [InlineData("x,y", "x", null, null, "y,x")]
     [InlineData("x,y", "y", null, null, "x,y")]
-    [InlineData("p(a,b)", "p", null, null, "a,b,p")]
+    [InlineData("p(a,b),x", "p", null, null, "x,p(a,b)")]
     [InlineData("x,p(a,b)", "a", null, null, "x,p(b),a")]
     // next to itself
-    [InlineData("x,p(a),y", "p", "p", "y", "x,a,p,y")]
-    public async Task MoveSense_FollowsTheFlatOrder(string tree, string moved, string? previous, string? next, string expected)
+    [InlineData("x,p(a),y", "p", "p", "y", "x,p(a),y")]
+    public async Task MoveSense_TakesSubsensesAlong(string tree, string moved, string? previous, string? next, string expected)
     {
         var entry = await CreateEntry(tree);
 
@@ -65,43 +63,49 @@ public class MoveSubsenseTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
     }
 
     [Fact]
-    public async Task MoveSense_ToAnotherEntry_LeavesSubsensesBehind()
+    public async Task MoveSense_ToAnotherEntry_TakesSubsensesAlong()
     {
         var source = await CreateEntry("x,p(a(b),c),y");
         var target = await CreateEntry("t(u,v)");
 
         await Move(target, "p", "u", "v", MoveKind.Reparent);
 
-        Describe(source.SensesOS).Should().Be("x,a(b),c,y");
-        Describe(target.SensesOS).Should().Be("t(u,p,v)");
+        Describe(source.SensesOS).Should().Be("x,y");
+        Describe(target.SensesOS).Should().Be("t(u,p(a(b),c),v)");
     }
 
     [Fact]
-    public async Task MoveSense_RandomMoves_FollowTheFlatOrder()
+    public async Task MoveSense_RandomMoves_KeepTheTree()
     {
         for (var seed = 0; seed < 40; seed++)
         {
             var random = new Random(seed);
             var entry = await CreateEntry(RandomTree(random, seed));
-            var flat = entry.AllSenses.Select(Name).ToList();
             for (var i = 0; i < 8; i++)
             {
                 var before = Describe(entry.SensesOS);
                 var owners = entry.AllSenses.ToDictionary(Name, s => s.Owner.Guid);
+                var flat = entry.AllSenses.Select(Name).ToList();
                 var moved = flat[random.Next(flat.Count)];
-                var subsenses = entry.AllSenses.Single(s => Name(s) == moved).SensesOS.Select(Name).ToArray();
+                var withSubsenses = entry.AllSenses.Single(s => Name(s) == moved).AllSenses.Select(Name).ToList();
                 flat.Remove(moved);
                 var index = random.Next(flat.Count + 1);
                 var previous = flat.ElementAtOrDefault(index - 1);
                 var next = flat.ElementAtOrDefault(index);
-                flat.Insert(index, moved);
 
                 await Move(entry, moved, previous, next);
 
                 var because = $"seed {seed}: {moved} was moved between {previous} and {next} in {before}";
+                if (withSubsenses.Contains((previous ?? next)!))
+                {
+                    Describe(entry.SensesOS).Should().Be(before, because);
+                    continue;
+                }
+                flat.RemoveAll(withSubsenses.Contains);
+                flat.InsertRange(previous is null ? 0 : flat.IndexOf(previous) + 1, withSubsenses);
                 entry.AllSenses.Select(Name).Should().Equal(flat, because);
                 entry.AllSenses.Where(s => s.Owner.Guid != owners[Name(s)]).Select(Name)
-                    .Should().BeSubsetOf([moved, .. subsenses], because);
+                    .Should().BeSubsetOf([moved], because);
             }
         }
     }
