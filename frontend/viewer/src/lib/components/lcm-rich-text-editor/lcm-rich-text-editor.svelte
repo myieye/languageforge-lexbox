@@ -138,10 +138,6 @@
         // {#if}/{#each} update that removed it. Svelte forbids writing state there unless untracked.
         blur: (view) => untrack(() => onblur(view)),
         compositionstart: (view) => putCaretInSpan(view),
-        compositionend: () => {
-          // ProseMirror still needs a moment to read the composed text
-          setTimeout(applyValue, 50);
-        },
         keydown(_view, event) {
           if (event.key === 'Enter') {
             onEnterKey();
@@ -205,17 +201,18 @@
     editor = null;
   });
 
-  $effect(applyValue);
-
-  function applyValue(): void {
+  $effect(() => {
+    if (editor && canKeepDoc(editor, valueToDoc())) return;
     if (!editor) return;
     const newDoc = valueToDoc();
-    const {doc} = editor.state;
-    if (newDoc.eq(doc) || onlyLacksBr(doc, newDoc)) return;
-    // Rendering the span again would interrupt the composition. Anything but new text can wait until compositionend.
-    if (editor.composing && newDoc.textContent === doc.textContent) return;
+    if (newDoc.eq(editor.state.doc)) return;
     editor.updateState(newState(newDoc));
     if (prevSelection) prevSelection = editor.state.selection;
+  });
+
+  function canKeepDoc({composing, state: {doc}}: EditorView, newDoc: Node): boolean {
+    // Rendering the span again would interrupt the composition
+    return (composing && newDoc.textContent === doc.textContent) || onlyLacksBr(doc, newDoc);
   }
 
   /**

@@ -145,7 +145,6 @@ test.describe('Typing with an input method in a rich-text field', () => {
     await page.keyboard.press('ControlOrMeta+a');
     await composeKaba();
     await expect(note).toHaveText('kaba');
-    await page.waitForTimeout(100); // the editor tidies up shortly after a composition
     await page.keyboard.press('ControlOrMeta+z');
     await expect(note).toHaveText('onetwo');
     await page.keyboard.press('ControlOrMeta+y');
@@ -159,7 +158,6 @@ test.describe('Typing with an input method in a rich-text field', () => {
     await note.click();
     await composeKaba();
     await expect(note).toHaveText('kaba');
-    await page.waitForTimeout(100); // the editor tidies up shortly after a composition
     await page.keyboard.press('ControlOrMeta+z');
     await expect(note).toHaveText('');
     await page.keyboard.press('ControlOrMeta+y');
