@@ -8,6 +8,7 @@ on:
       - 'backend/FwLite/**'
       - 'backend/Directory.Packages.props'
       - 'backend/Harmony*.props'
+      - 'backend/harmony/**'
       - 'frontend/viewer/**'
       - '.github/workflows/fork-fwlite.yaml'
       - 'FwLiteCore.slnf'
