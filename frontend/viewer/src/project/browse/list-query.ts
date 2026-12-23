@@ -62,6 +62,14 @@ export function noFilters(): ListFilters {
   return {includeSubDomains: false, field: 'lexemeForm', fieldOp: 'contains', fieldText: ''};
 }
 
+/**
+ * What "Clear filters" leaves: the view's own choice of morph types, or all of them once the user made another choice,
+ * so that clearing always brings back every entry it took away.
+ */
+export function clearedFilters(filters: ListFilters): ListFilters {
+  return {...noFilters(), morphTypes: filters.morphTypes && {base: filters.morphTypes.base, filter: 'all'}};
+}
+
 export function emptyListQuery(): ListQuery {
   return {search: '', moreFields: false, filters: noFilters()};
 }

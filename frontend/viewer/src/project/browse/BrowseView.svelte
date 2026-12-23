@@ -28,7 +28,7 @@
   import {onMount, untrack} from 'svelte';
   import {useWritingSystemService, type WritingSystemSelection} from '$project/data';
   import {useBrowseState} from './browse-state.svelte';
-  import {hasUserFilters, toGridifyFilter} from './list-query';
+  import {clearedFilters, hasUserFilters, toGridifyFilter} from './list-query';
 
   const projectContext = useProjectContext();
   const viewService = useViewService();
@@ -61,14 +61,10 @@
   });
   const gridifyFilter = $derived(toGridifyFilter(query.filters, filterContext));
   const filtersActive = $derived(hasUserFilters(query.filters, filterContext));
+  const clearedGridifyFilter = $derived(toGridifyFilter(clearedFilters(query.filters), filterContext));
   function showAll() {
-    browseState.clearFilters();
     query.filters.morphTypes = {base: viewService.currentView.base, filter: 'all'};
   }
-  // Views act as presets: switching view base replaces the morph type filter, even one the user cleared
-  watch(() => viewService.currentView.base, () => {
-    query.filters.morphTypes = undefined;
-  }, {lazy: true});
 
   // Same history strategy as the master-detail open state: on mobile the comments take
   // half the screen, so back should close them rather than leave the view. Nothing else
@@ -170,9 +166,14 @@
                      partOfSpeech={query.filters.partOfSpeech}
                      semanticDomain={query.filters.semanticDomain}
                      {filtersActive}
-                     onClearFilters={() => browseState.clearFilters()}
+                     {clearedGridifyFilter}
+                     onClearFilters={() => query.filters = clearedFilters(query.filters)}
                      onShowAll={showAll}
-                     onSelectEntry={(e) => select(e?.id ?? '')}
+                     onSelectEntry={(e) => {
+                       // On a phone, Back would close the comments and bring back the word they were opened for.
+                       if (IsMobile.value) commentsOpen.current = false;
+                       select(e?.id ?? '');
+                     }}
                      previewDictionary={entryMode === 'preview'}/>
       </div>
     {/snippet}

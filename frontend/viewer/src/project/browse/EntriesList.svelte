@@ -6,6 +6,7 @@
   import ListItem from '$lib/components/ListItem.svelte';
   import EntriesListEmptyState from './EntriesListEmptyState.svelte';
   import {cn} from '$lib/utils';
+  import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {formatNumber} from '$lib/components/ui/format';
   import {plural, t} from 'svelte-i18n-lingui';
   import DevContent from '$lib/layout/DevContent.svelte';
@@ -44,6 +45,7 @@
     sort,
     onSelectEntry,
     gridifyFilter = undefined,
+    clearedGridifyFilter = undefined,
     matchDiacritics = $bindable(false),
     previewDictionary = false,
     disableNewEntry = false,
@@ -61,6 +63,8 @@
     sort?: SortConfig;
     onSelectEntry: (entry?: IEntry) => void;
     gridifyFilter?: string;
+    /** What is left of `gridifyFilter` after `onClearFilters`. */
+    clearedGridifyFilter?: string;
     matchDiacritics?: boolean;
     previewDictionary?: boolean,
     disableNewEntry?: boolean,
@@ -153,16 +157,22 @@
   const searchIsNewWord = $derived(headwordCheck?.results === results && !headwordCheck?.exists);
   const showCreateRow = $derived(!!canCreateFromSearch && !!results && searchIsNewWord);
 
-  // How many entries the filter hides: the same count again without it. Until it is in, nothing is claimed.
+  // How many entries the offered button would bring back: the same count again with the filter it leaves.
+  // Until it is in, nothing is claimed.
   let hidden = $state.raw<{queryKey: string, count: number}>();
   const saysWhatIsHidden = $derived(!!onClearFilters && !!onShowAll);
-  watch(() => [results, saysWhatIsHidden, miniLcmApi] as const, ([shown, wanted, api]) => {
+  const filterAfterButton = $derived(filtersActive ? clearedGridifyFilter : undefined);
+  watch(() => [results, saysWhatIsHidden, miniLcmApi, filterAfterButton] as const, ([shown, wanted, api, gridifyFilter]) => {
     if (!shown || !wanted || !api || !shown.query.gridifyFilter) return;
-    void api.countEntries(shown.query.search || undefined, {matchDiacritics: shown.query.matchDiacritics}).then(total => {
-      if (shown === results) hidden = {queryKey: shown.queryKey, count: Math.max(0, total - shown.count)};
+    const isCurrent = () => shown === results && gridifyFilter === filterAfterButton;
+    void api.countEntries(shown.query.search || undefined, {
+      filter: gridifyFilter ? {gridifyFilter} : undefined,
+      matchDiacritics: shown.query.matchDiacritics,
+    }).then(total => {
+      if (isCurrent()) hidden = {queryKey: shown.queryKey, count: Math.max(0, total - shown.count)};
     }).catch((error: unknown) => {
       console.error('Failed to count the entries hidden by filters', error);
-      if (shown === results) hidden = undefined;
+      if (isCurrent()) hidden = undefined;
     });
   });
   const hiddenCount = $derived(hidden && hidden.queryKey === results?.queryKey ? hidden.count : 0);
@@ -500,18 +510,25 @@
     return placeBeside(selectedPlace, direction) !== undefined;
   }
 
+  let destroyed = false;
+  onDestroy(() => destroyed = true);
   async function stepOnce(direction: 1 | -1): Promise<void> {
+    const startId = selectedEntryId;
+    // The user went somewhere else during a lookup. On a phone the list is on screen only once the word was closed.
+    const abandoned = () => destroyed || selectedEntryId !== startId || (IsMobile.value && !!tableElem?.checkVisibility());
     // A refresh during a lookup makes its answer meaningless, so ask again on the new results.
     for (let attempt = 0; attempt < 10; attempt++) {
       const from = results;
       if (!entryLoader || !from || !selectedEntryId) return;
       const row = await rowIndexOf(entryLoader, selectedEntryId);
+      if (abandoned()) return;
       if (from !== results) continue;
       const place = placeBeside(row < from.count ? row : row - moreStart + from.count, direction);
       if (place === undefined) return;
       const entry = await (place < from.count
         ? entryLoader.getOrLoadEntryByIndex(place)
         : moreLoader?.getOrLoadEntryByIndex(place - from.count));
+      if (abandoned()) return;
       if (from !== results) continue;
       if (entry) onSelectEntry(entry);
       return;
@@ -634,7 +651,7 @@
 
 <p class="sr-only" role="status">{resultsAnnouncement}</p>
 <!-- With no results, the empty state says what is hidden, right where the user looks. -->
-{#if saysWhatIsHidden && results?.count && (shownSearch.trim() || results.query.gridifyFilter)}
+{#if saysWhatIsHidden && results?.count && (shownSearch.trim() || filtersActive || hiddenCount)}
   <p class="mb-2 mx-0.5 px-1 flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground" data-testid="results-line">
     <span>{pt($plural(results.count, {one: '# entry', other: '# entries'}), $plural(results.count, {one: '# word', other: '# words'}), viewService.currentView)}</span>
     {#if hiddenCount && onClearFilters && onShowAll}

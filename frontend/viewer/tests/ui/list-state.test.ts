@@ -72,9 +72,11 @@ test.describe('Words hidden by a filter', () => {
   });
 
   test('a longer list says how many words it shows and how many the user\'s filter hides', async () => {
+    await applyMorphTypeFilter();
     await createWords('qcount', 3);
+    await projectPage.api.createEntryWithForms({seh: 'qcount4'}, MorphTypeKind.Suffix);
     await listSearch().fill('qcount');
-    await expect(resultsLine()).toHaveText('3 words');
+    await expect(resultsLine()).toContainText(/3 words\s*·\s*1 hidden by this view\./);
     const [first] = await headwords().allTextContents();
     await page.evaluate(async (hw) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
@@ -87,8 +89,28 @@ test.describe('Words hidden by a filter', () => {
     await expect(resultsLine()).toContainText(/2 words\s*·\s*1 hidden by filters\./);
     await resultsLine().getByRole('button', {name: 'Clear filters'}).click();
     await expect(headwords()).toHaveCount(3);
-    await expect(resultsLine()).toHaveText('3 words');
+    await expect(resultsLine()).toContainText(/3 words\s*·\s*1 hidden by this view\./);
     await expect(listSearch()).toHaveValue('qcount');
+  });
+
+  test('Clear filters brings back as many as it said, also after Show all', async () => {
+    await applyMorphTypeFilter();
+    await projectPage.api.createEntryWithForms({seh: 'qpromise1'}, MorphTypeKind.Suffix);
+    await projectPage.api.createEntryWithForms({seh: 'qpromise2'});
+    await listSearch().fill('qpromise');
+    await expect(resultsLine()).toContainText(/1 word\s*·\s*1 hidden by this view\./);
+    await resultsLine().getByRole('button', {name: 'Show all'}).click();
+    await expect(headwords()).toHaveCount(2);
+    // unticks this group, which leaves the affixes
+    await page.getByRole('button', {name: 'Toggle filters'}).click();
+    await page.getByRole('button', {name: 'Any morph type'}).click();
+    await page.getByRole('option', {name: 'Words and phrases'}).click();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(headwords()).toHaveCount(1);
+    await expect(resultsLine()).toContainText(/1 word\s*·\s*1 hidden by filters\./);
+    await resultsLine().getByRole('button', {name: 'Clear filters'}).click();
+    await expect(headwords()).toHaveCount(2);
   });
 
   test('Pictures is one of the things a word can miss', async () => {
@@ -231,6 +253,64 @@ test.describe('Next and previous word', () => {
     expect(total).toBeGreaterThan(50);
     await previousWord().click();
     await expect(nextWord()).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  test('keep the focus on the button, so pressing the key again goes on', async () => {
+    await createWords('qfocus', 3);
+    await listSearch().fill('qfocus');
+    await expect(headwords()).toHaveCount(3);
+    await headwords().first().click();
+    await expect(openHeadword('qfocus1')).toBeVisible();
+    await nextWord().focus();
+    await page.keyboard.press('Space');
+    await expect(openHeadword('qfocus2')).toBeVisible();
+    await expect(nextWord()).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(openHeadword('qfocus3')).toBeVisible();
+  });
+
+  test('a slow step does not replace a word opened meanwhile', async () => {
+    // The 51st word starts a batch that isn't loaded, so stepping to it has to wait for the backend.
+    const boundary = await projectPage.api.getHeadwordAtIndex(49);
+    await listSearch().evaluate(input => (input as HTMLElement).blur());
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntries = api.getEntries.bind(api);
+      api.getEntries = async options => {
+        if (options?.offset === 50) await new Promise(resolve => setTimeout(resolve, 2500));
+        return getEntries(options);
+      };
+    });
+    const row = projectPage.entriesList.entryRows.filter({has: page.getByRole('heading', {name: boundary, exact: true})}).first();
+    await expect(async () => {
+      await projectPage.entriesList.wheelScroll(600);
+      await expect(row).toBeInViewport({timeout: 200});
+    }).toPass();
+    await row.click();
+    await expect(openHeadword(boundary)).toBeVisible();
+    await nextWord().click();
+    const other = headwords().filter({hasNotText: boundary}).first();
+    const otherText = (await other.textContent())!;
+    await other.click();
+    await page.waitForTimeout(3000);
+    await expect(openHeadword(otherText)).toBeVisible();
+  });
+
+  test('on a phone, Back after the X goes to the page before the list', async () => {
+    await page.setViewportSize(PHONE);
+    await page.goto('/testing/project-view/dashboard');
+    await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
+    await page.getByRole('button', {name: 'Browse'}).click();
+    await expect(listSearch()).toBeVisible();
+    await expect(projectPage.entriesList.skeletons).toHaveCount(0);
+    await headwords().first().click();
+    const second = await projectPage.api.getHeadwordAtIndex(1);
+    await nextWord().click();
+    await expect(openHeadword(second)).toBeVisible();
+    await page.locator('header').getByRole('button', {name: 'Close'}).click();
+    await expect(projectPage.entriesList.selectedEntry).toContainText(second);
+    await page.goBack();
+    await expect(projectPage.entriesList.table).toHaveCount(0);
   });
 
   test('on a phone, and Back returns to the list at that word', async () => {

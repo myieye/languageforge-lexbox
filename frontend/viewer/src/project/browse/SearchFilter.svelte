@@ -28,7 +28,7 @@
   import MorphTypeSelect from './filter/MorphTypeSelect.svelte';
   import CommentSelect from './filter/CommentSelect.svelte';
   import {sameFilter, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
-  import {FILTER_FIELDS, morphTypesOf, type FilterField} from './list-query';
+  import {FILTER_FIELDS, morphTypesOf, noFilters, type FilterField} from './list-query';
   import {useBrowseState} from './browse-state.svelte';
   import {Icon} from '$lib/components/ui/icon';
   import Label from '$lib/components/ui/label/label.svelte';
@@ -84,7 +84,7 @@
 
   function resetFilters() {
     query.search = '';
-    browseState.clearFilters();
+    query.filters = noFilters();
   }
 
   let filtersExpanded = $state(false);

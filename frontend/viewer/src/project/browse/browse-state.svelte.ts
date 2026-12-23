@@ -1,5 +1,5 @@
 import {useProjectContext} from '$project/project-context.svelte';
-import {emptyListQuery, noFilters, type ListQuery} from './list-query';
+import {emptyListQuery, type ListQuery} from './list-query';
 
 interface SavedState {
   query: ListQuery;
@@ -25,11 +25,6 @@ export class BrowseState {
     const empty = emptyListQuery();
     this.query = {...empty, ...saved.query, filters: {...empty.filters, ...saved.query?.filters}};
     this.selectedId = saved.selectedId ?? '';
-  }
-
-  /** Back to the view's defaults, keeping the search text. */
-  clearFilters(): void {
-    this.query.filters = noFilters();
   }
 
   /** Session storage: a reload keeps the list as it was, a new start of the app shows all words again. */
