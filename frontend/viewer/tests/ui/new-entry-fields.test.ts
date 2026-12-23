@@ -84,6 +84,26 @@ test.describe('New entry fields', () => {
     await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'morphType']);
   });
 
+  test('a view that hides the word picks the morph type from the markers in the field it does show', async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    await useCustomView(page, {entry: ['citationForm']});
+    const dialog = await openNewEntryDialog(page);
+    await dialog.getByRole('textbox').first().fill('-zedcite');
+    await expect.poll(() => shownFields(dialog)).toEqual(['morphType', 'citationForm']);
+    const picker = dialog.locator('[data-field-id="morphType"]').getByRole('combobox');
+    await expect(picker).toHaveText('suffix');
+
+    // Nothing rewrites the markers in Display as, so they must not undo a pick
+    await picker.click();
+    await page.getByRole('option', {name: 'enclitic', exact: true}).click();
+    await expect(picker).toHaveText('enclitic');
+    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await expect(dialog).toBeHidden();
+    const created = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntries(undefined))
+      .filter(e => Object.values(e.citationForm).includes('-zedcite')).map(e => e.morphType));
+    expect(created).toEqual(['Enclitic']);
+  });
+
   test('a view without meaning fields creates a word without an empty meaning', async ({page}) => {
     await new DemoProjectPage(page).goto();
     await useCustomView(page, {entry: ['lexemeForm']});

@@ -72,6 +72,7 @@
     entry: () => entry,
     vernacularWsIds: () => writingSystemService.vernacularNoAudio.map(ws => ws.wsId),
     alwaysShowPicker: () => showsField(view, 'morphType'),
+    citationFormOnly: () => !fields.includes('lexemeForm'),
     morphTypes,
   });
 
