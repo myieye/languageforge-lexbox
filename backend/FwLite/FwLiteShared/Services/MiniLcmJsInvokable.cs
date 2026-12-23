@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using FwLiteShared.Sync;
 using LcmCrdt;
 using Microsoft.Extensions.Logging;
@@ -20,6 +21,7 @@ public class MiniLcmJsInvokable(
     ) : IDisposable
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
+    private readonly ConcurrentDictionary<Task, bool> _runningEntrySaves = new();
 
     public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments, bool? CommentWrite, bool? FieldWorksSync, bool? Plugins);
     private bool SupportsSync => project.DataFormat == ProjectDataFormat.Harmony && api is CrdtMiniLcmApi;
@@ -441,9 +443,35 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<Entry> UpdateEntry(Entry before, Entry after)
     {
-        var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
-        OnDataChanged();
-        return result;
+        var finished = new TaskCompletionSource();
+        _runningEntrySaves.TryAdd(finished.Task, true);
+        try
+        {
+            var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
+            OnDataChanged();
+            return result;
+        }
+        finally
+        {
+            _runningEntrySaves.TryRemove(finished.Task, out _);
+            finished.SetResult();
+        }
+    }
+
+    /// <summary>
+    /// Closing the page saves the field still being typed and closes the project right after. Disposing the project's
+    /// services under that save would lose the edit.
+    /// </summary>
+    internal async Task WaitForRunningEntrySaves()
+    {
+        try
+        {
+            await Task.WhenAll(_runningEntrySaves.Keys).WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        catch (TimeoutException e)
+        {
+            logger.LogError(e, "Closing the project while an entry is still being saved");
+        }
     }
 
     [JSInvokable]

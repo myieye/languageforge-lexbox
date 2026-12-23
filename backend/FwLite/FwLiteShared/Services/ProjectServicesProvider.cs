@@ -171,6 +171,7 @@ public class ProjectScope
         {
             logger.LogInformation("Disposing project scope {ProjectName}", projectName);
             projectServicesProvider._projectScopes.TryRemove(this, out _);
+            await miniLcm.WaitForRunningEntrySaves();
             HistoryService?.Dispose();
             SyncService?.Dispose();
             MediaFilesService?.Dispose();
