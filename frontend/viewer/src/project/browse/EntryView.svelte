@@ -65,8 +65,9 @@
   const dedupedEntryId = $derived(entryId);
 
   let editor = $state<EntryEditor>();
-  let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
-  const autosave = new EntryAutosave(() => latestPersistedSnapshot, {
+  /** The entry as last put on screen. */
+  let shownSnapshot = $state<ReadonlyDeep<IEntry>>();
+  const autosave = new EntryAutosave(() => shownSnapshot, {
     onSettled: (id) => {
       if (id === entryId) void refresh();
     },
@@ -75,17 +76,18 @@
 
   const entryResource = resource(
     () => dedupedEntryId,
-    async (id) => {
+    async (id, _previousId, {signal}) => {
       await editor?.commit();
       const loaded = await miniLcmApi.getEntry(id);
-      snapshotEntry(loaded);
+      // resource() would show the answer that came last, even if another entry was opened meanwhile
+      signal.throwIfAborted();
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      return autosave.resume(id, loaded);
+      return snapshotEntry(autosave.resume(id, loaded));
     },
   );
 
-  function notifyNotSaved(edited: IEntry, typedTexts: string[]) {
+  function notifyNotSaved(edited: ReadonlyDeep<IEntry>, typedTexts: string[]) {
     const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView);
     const text = typedTexts.join('\n');
     AppNotification.error($t`Some of your last changes to "${headword}" were not saved`, text, text);
@@ -99,7 +101,7 @@
   function snapshotEntry(entry: IEntry | undefined): IEntry | undefined {
     // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before EntryPersistence gets it.
     // (dirty fields immediately push their current dirty value into the entry object, which can corrupt the update diff.)
-    latestPersistedSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
+    shownSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
     deleted = !!entry?.deletedAt;
     return entry;
   }
@@ -126,7 +128,7 @@
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch, or a save have started or finished
     if (id !== entryId || thisRefresh !== lastRefresh || !refreshed || autosave.hasUnsaved(id)) return;
-    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(latestPersistedSnapshot ?? refreshed, entry ?? refreshed, refreshed);
+    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(shownSnapshot ?? refreshed, entry ?? refreshed, refreshed);
     const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
     if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
     setEntry(refreshed);
@@ -149,7 +151,7 @@
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
   const headwordTitle = $derived((entry && writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView)) || $t`Untitled`);
   // An edit typed into the outgoing entry after its commit can't be saved once the next entry arrives
-  const switchingEntry = $derived(entryResource.loading && entry?.id !== entryId);
+  const switchingEntry = $derived(entry?.id !== entryId && !entryResource.error);
   const dictionaryPreview: DictionaryPreviewMode = $derived(
     isDictionaryPreviewMode(dictionaryPreviewStorage.current) ? dictionaryPreviewStorage.current : 'show'
   );

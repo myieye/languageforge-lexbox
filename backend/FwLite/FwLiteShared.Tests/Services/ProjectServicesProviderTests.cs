@@ -53,10 +53,56 @@ public class ProjectServicesProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task ClosingAProject_LetsARunningSaveFinish()
+    public async Task ClosingAProject_LetsTheSentSavesFinishInOrder()
+    {
+        await using var services = await StartWithExampleProject();
+        await using var circuit = services.CreateAsyncScope();
+        var provider = circuit.ServiceProvider.GetRequiredService<ProjectServicesProvider>();
+        var scope = await provider.OpenCrdtProject("example");
+        var api = scope!.MiniLcm.Value;
+        var before = (await api.GetEntries())[0];
+
+        var refused = api.UpdateEntry(before, new Entry { Id = Guid.NewGuid() });
+        var saves = new List<Task>();
+        for (var i = 1; i <= 8; i++)
+        {
+            var after = WithCitationForm(before, $"typed {i}");
+            saves.Add(api.UpdateEntry(before, after));
+            before = after;
+        }
+        await scope.CleanupAsync();
+        await refused.Awaiting(r => r).Should().ThrowAsync<Exception>();
+        await Task.WhenAll(saves);
+
+        var reopened = await provider.OpenCrdtProject("example");
+        var saved = await reopened!.MiniLcm.Value.GetEntry(before.Id);
+        saved!.CitationForm["de"].Should().Be("typed 8");
+        await reopened.CleanupAsync();
+    }
+
+    [Fact]
+    public async Task ClosingThePageWhileAProjectIsClosing_WaitsForTheRunningSave()
+    {
+        await using var services = await StartWithExampleProject();
+        await using var circuit = services.CreateAsyncScope();
+        var provider = circuit.ServiceProvider.GetRequiredService<ProjectServicesProvider>();
+        var scope = await provider.OpenCrdtProject("example");
+        var api = scope!.MiniLcm.Value;
+        var before = (await api.GetEntries())[0];
+
+        var save = api.UpdateEntry(before, WithCitationForm(before, "typed just before leaving the project"));
+        var leavingTheProject = scope.CleanupAsync();
+        await provider.DisposeAsync();
+
+        save.IsCompletedSuccessfully.Should().BeTrue();
+        await leavingTheProject;
+        provider._projectScopes.Should().BeEmpty();
+    }
+
+    private async Task<ServiceProvider> StartWithExampleProject()
     {
         var environment = new HostingEnvironment { EnvironmentName = Environments.Production };
-        await using var services = new ServiceCollection()
+        var services = new ServiceCollection()
             .AddSingleton<IConfiguration>(new ConfigurationRoot([]))
             .AddSingleton<IHostEnvironment>(environment)
             .AddSingleton<IPreferencesService, InMemoryPreferencesService>()
@@ -66,22 +112,14 @@ public class ProjectServicesProviderTests : IDisposable
             .BuildServiceProvider();
         await services.GetRequiredService<BackgroundSyncService>().StartAsync(CancellationToken.None);
         await services.GetRequiredService<CrdtProjectsService>().CreateExampleProject("example");
-        await using var circuit = services.CreateAsyncScope();
-        var provider = circuit.ServiceProvider.GetRequiredService<ProjectServicesProvider>();
-        var scope = await provider.OpenCrdtProject("example");
-        var api = scope!.MiniLcm.Value;
-        var before = (await api.GetEntries())[0];
-        var after = before.Copy();
-        after.CitationForm["de"] = "typed just before closing";
+        return services;
+    }
 
-        var save = api.UpdateEntry(before, after);
-        await scope.CleanupAsync();
-        await save;
-
-        var reopened = await provider.OpenCrdtProject("example");
-        var saved = await reopened!.MiniLcm.Value.GetEntry(before.Id);
-        saved!.CitationForm["de"].Should().Be("typed just before closing");
-        await reopened.CleanupAsync();
+    private static Entry WithCitationForm(Entry entry, string citationForm)
+    {
+        var changed = entry.Copy();
+        changed.CitationForm["de"] = citationForm;
+        return changed;
     }
 
     private class NoFwDataProjects : IProjectProvider

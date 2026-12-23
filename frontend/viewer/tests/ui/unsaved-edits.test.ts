@@ -174,8 +174,8 @@ test.describe('Edits that could not be saved', () => {
     // The demo project always reloads in its first state, so age the stored edit instead
     await page.evaluate(() => {
       const key = Object.keys(sessionStorage).find((k) => k.startsWith('unsaved-entry'))!;
-      const edit = JSON.parse(sessionStorage.getItem(key)!) as {before: IEntry};
-      edit.before.senses[0].gloss.en = 'an older gloss';
+      const edit = JSON.parse(sessionStorage.getItem(key)!) as {before: IEntry}[];
+      edit[0].before.senses[0].gloss.en = 'an older gloss';
       sessionStorage.setItem(key, JSON.stringify(edit));
     });
     await page.reload();
@@ -230,5 +230,127 @@ test.describe('Edits that could not be saved', () => {
     await expect(lexeme).toHaveValue('second');
     expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('test-calls')!) as unknown))
       .toEqual([[originalLexeme, 'first'], ['first', 'second']]);
+  });
+
+  /** Saves reach the backend, but nothing is answered. */
+  async function loseAnswers(page: Page) {
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const updateEntry = api.updateEntry.bind(api);
+      api.updateEntry = async (before, after) => {
+        const calls = JSON.parse(sessionStorage.getItem('test-calls') ?? '[]') as unknown[];
+        sessionStorage.setItem('test-calls', JSON.stringify([...calls, [before.lexemeForm.seh, after.lexemeForm.seh]]));
+        await updateEntry(before, after);
+        return new Promise(() => {});
+      };
+      Object.assign(window, {answerAgain: () => (api.updateEntry = updateEntry)});
+    });
+  }
+
+  function answerAgain(page: Page) {
+    return page.evaluate(() => (window as unknown as {answerAgain: () => void}).answerAgain());
+  }
+
+  test('an edit made during a save is sent at once, as a closing page sends nothing later', async ({page}) => {
+    await loseAnswers(page);
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await lexeme.fill('first');
+    await lexeme.blur();
+    await lexeme.fill('second');
+
+    await page.reload();
+
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('test-calls')!) as unknown))
+      .toEqual([[originalLexeme, 'first'], ['first', 'second']]);
+  });
+
+  test('typing the old text again after an unanswered save is saved too', async ({page}) => {
+    await loseAnswers(page);
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await lexeme.fill('landed');
+    await lexeme.blur();
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('landed');
+    await connection(page, 'lost');
+    await lexeme.fill(originalLexeme);
+    await lexeme.blur();
+    await answerAgain(page);
+    await connection(page, 'restored');
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe(originalLexeme);
+    await expect(lexeme).toHaveValue(originalLexeme);
+    await expect(notSavedMessage(page)).toHaveCount(0);
+  });
+
+  test('several edits to one field without a connection are put back as the last one', async ({page}) => {
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await connection(page, 'lost');
+    for (const text of ['one', 'two', 'three']) {
+      await lexeme.fill(text);
+      await lexeme.blur();
+    }
+    await connection(page, 'restored');
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('three');
+    await expect(notSavedMessage(page)).toHaveCount(0);
+  });
+
+  test('typing while they are put back does not undo a change from elsewhere', async ({page}) => {
+    await connection(page, 'lost');
+    await projectPage.entryView.editGloss('typed-offline', 0, 'Eng');
+    await page.evaluate(async (id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await api.getEntry(id))!;
+      await api.updateEntry(entry, {...structuredClone(entry), citationForm: {seh: 'changed elsewhere'}});
+      // like the real backend, save slowly, in order, and only what differs
+      const updateEntry = api.updateEntry.bind(api);
+      let lastSave: Promise<unknown> = Promise.resolve();
+      async function save(before: IEntry, after: IEntry) {
+        await lastSave;
+        document.body.dataset.saving = 'true';
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        const current = (await api.getEntry(after.id))!;
+        const changed = Object.entries(after)
+          .filter(([key, value]) => JSON.stringify(before[key as keyof IEntry]) !== JSON.stringify(value));
+        return updateEntry(current, {...current, ...Object.fromEntries(changed)});
+      }
+      api.updateEntry = (before, after) => {
+        const saving = save(before, after);
+        lastSave = saving;
+        return saving;
+      };
+    }, entryId);
+    await connection(page, 'restored');
+    await expect(page.locator('body')).toHaveAttribute('data-saving');
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await lexeme.fill('typed meanwhile');
+    await lexeme.blur();
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('typed meanwhile');
+    await expect(page.locator('[data-field-id="citationForm"] input').first()).toHaveValue('changed elsewhere');
+    const saved = (await projectPage.api.getEntry(entryId)) as IEntry;
+    expect(saved.citationForm.seh).toBe('changed elsewhere');
+    expect(saved.senses[0].gloss.en).toBe('typed-offline');
+  });
+
+  test('a slower answer for an entry that was left again does not replace the one that is open', async ({page}) => {
+    await projectPage.entriesList.filterByText('');
+    const slowId = await projectPage.api.getEntryIdAtIndex(1);
+    const wantedId = await projectPage.api.getEntryIdAtIndex(2);
+    await page.evaluate((slowId) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      api.getEntry = async (id) => {
+        if (id === slowId) await new Promise((resolve) => setTimeout(resolve, 1500));
+        return getEntry(id);
+      };
+    }, slowId);
+    await projectPage.entriesList.selectEntryByIndex(1);
+    await page.waitForTimeout(200);
+    await projectPage.entriesList.selectEntryByIndex(2);
+    const wantedLexeme = await projectPage.api.getEntryLexeme(wantedId);
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await expect(lexeme).toHaveValue(wantedLexeme);
+    await page.waitForTimeout(1800);
+    await expect(lexeme).toHaveValue(wantedLexeme);
+    await lexeme.fill('typed in the open entry');
+    await lexeme.blur();
+    await expect.poll(() => projectPage.api.getEntryLexeme(wantedId)).toBe('typed in the open entry');
   });
 });

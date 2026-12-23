@@ -2,6 +2,7 @@ import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models
 import {asString} from '$project/data';
 
 type Item = {id: string};
+export type Edit<T> = {before: T; after: T};
 export type Conflict = {
   /** What was typed; empty for e.g. a new order. */
   texts: string[];
@@ -15,6 +16,15 @@ export type Conflict = {
 export function mergeEdit<T>(before: T, after: T, current: T): {merged: T; conflicts: Conflict[]} {
   const conflicts: Conflict[] = [];
   return {merged: merge(before, after, current, conflicts) as T, conflicts};
+}
+
+/**
+ * Redoes edits that were made one after the other, of which any may be in `current` already.
+ * Conflicts are only what is missing from their final result.
+ */
+export function mergeEdits<T>(edits: Edit<T>[], current: T): {merged: T; conflicts: Conflict[]} {
+  const merged = edits.reduce((result, {before, after}) => mergeEdit(before, after, result).merged, current);
+  return {merged, conflicts: mergeEdit(edits[0].before, edits.at(-1)!.after, merged).conflicts};
 }
 
 function merge(before: unknown, after: unknown, current: unknown, conflicts: Conflict[]): unknown {
@@ -40,9 +50,11 @@ function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: C
     else if (!same(old, item)) conflicts.push({texts: changedTexts(old, item), deleted: true});
   });
 
-  const wasReordered = ids(before.filter((item) => find(after, item))) !== ids(after.filter((item) => find(before, item)));
-  if (wasReordered && ids(before) === ids(current)) return after.flatMap((item) => find(merged, item) ?? []);
-  if (wasReordered && ids(after) !== ids(current)) conflicts.push({texts: [], deleted: false});
+  const wasReordered = order(before, after) !== order(after, before);
+  if (wasReordered && order(before, before) === order(current, current)) {
+    return [...after.flatMap((item) => find(merged, item) ?? []), ...merged.filter((item) => !find(after, item))];
+  }
+  if (wasReordered && order(after, current) !== order(current, after)) conflicts.push({texts: [], deleted: false});
   return merged;
 }
 
@@ -61,17 +73,26 @@ export function changedTexts(before: unknown, after: unknown): string[] {
     .flatMap(([key, value]) => changedTexts(isObject(before) ? before[key] : undefined, value));
 }
 
-function same(a: unknown, b: unknown): boolean {
-  // The backend stores text decomposed
-  return JSON.stringify(a)?.normalize() === JSON.stringify(b)?.normalize();
+export function same(a: unknown, b: unknown): boolean {
+  return comparable(a) === comparable(b);
+}
+
+/** Ignores what the backend changes when it stores a text: it decomposes it, and omits an empty one. */
+function comparable(value: unknown): string | undefined {
+  return JSON.stringify(value, (_key, part: unknown) => {
+    if (part === '' || part === null || (isRichString(part) && !asString(part))) return undefined;
+    if (!part || typeof part !== 'object' || Array.isArray(part)) return part;
+    return Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)));
+  })?.normalize();
 }
 
 function find(list: Item[], {id}: Item): Item | undefined {
   return list.find((item) => item.id === id);
 }
 
-function ids(list: Item[]): string {
-  return list.map((item) => item.id).join();
+/** The order of the items that are also in `other`. */
+function order(list: Item[], other: Item[]): string {
+  return list.filter((item) => find(other, item)).map((item) => item.id).join();
 }
 
 function isList(value: unknown): value is Item[] {

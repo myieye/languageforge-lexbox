@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using FwLiteShared.Sync;
 using LcmCrdt;
 using Microsoft.Extensions.Logging;
@@ -440,25 +439,9 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public async Task<Entry> UpdateEntry(Entry before, Entry after)
+    public Task<Entry> UpdateEntry(Entry before, Entry after)
     {
-        var save = Save();
-        _runningSaves.TryAdd(save, default);
-        try
-        {
-            return await save;
-        }
-        finally
-        {
-            _runningSaves.TryRemove(save, out _);
-        }
-
-        async Task<Entry> Save()
-        {
-            var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
-            OnDataChanged();
-            return result;
-        }
+        return SaveInOrder(() => _wrappedApi.UpdateEntry(before, after));
     }
 
     [JSInvokable]
@@ -625,15 +608,37 @@ public class MiniLcmJsInvokable(
         });
     }
 
-    private readonly ConcurrentDictionary<Task, byte> _runningSaves = new();
+    private readonly Lock _saveLock = new();
+    private Task _lastSave = Task.CompletedTask;
 
     /// <summary>
-    /// A page that closes sends its last edit and disconnects at once. Await this before disposing the services
-    /// that save is using, or the edit is lost.
+    /// The page sends a save without waiting for the one before, because a closing page can't send anything later.
+    /// </summary>
+    private Task<T> SaveInOrder<T>(Func<Task<T>> save)
+    {
+        lock (_saveLock)
+        {
+            var thisSave = Save(_lastSave);
+            _lastSave = thisSave;
+            return thisSave;
+        }
+
+        async Task<T> Save(Task previous)
+        {
+            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            var result = await Task.Run(save);
+            OnDataChanged();
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// A page that closes sends its last edits and disconnects at once. Await this before disposing the services
+    /// those saves are using, or they are lost.
     /// </summary>
     public async Task WaitForRunningSaves()
     {
-        await Task.WhenAny(Task.WhenAll(_runningSaves.Keys), Task.Delay(TimeSpan.FromSeconds(30)));
+        await Task.WhenAny(_lastSave, Task.Delay(TimeSpan.FromSeconds(30)));
     }
 
     public void Dispose()

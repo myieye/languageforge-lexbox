@@ -167,10 +167,13 @@ public class ProjectScope
     {
         ProjectName = projectName;
         MiniLcm = DotNetObjectReference.Create(miniLcm);
-        Cleanup = DotNetObjectReference.Create(Defer.Async(async () =>
+        // Only once: a page can close while the project it just left is still finishing a save.
+        Task? cleanup = null;
+        Cleanup = DotNetObjectReference.Create(Defer.Async(() => cleanup ??= DisposeAll()));
+
+        async Task DisposeAll()
         {
             logger.LogInformation("Disposing project scope {ProjectName}", projectName);
-            projectServicesProvider._projectScopes.TryRemove(this, out _);
             HistoryService?.Dispose();
             SyncService?.Dispose();
             MediaFilesService?.Dispose();
@@ -194,7 +197,8 @@ public class ProjectScope
             //cleanup the dotnet object reference, this will not trigger this callback again
             Cleanup?.Dispose();
             Cleanup = null;
-        }));
+            projectServicesProvider._projectScopes.TryRemove(this, out _);
+        }
     }
 
     public void SetCrdtServices(

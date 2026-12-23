@@ -1,5 +1,7 @@
 import {expect, test, type Page} from '@playwright/test';
 
+import type {IEntry} from '$lib/dotnet-types';
+import {RichTextToggle} from '$lib/dotnet-types/generated-types/MiniLcm/Models/RichTextToggle';
 import {DemoProjectPage} from './demo-project.page';
 
 const LEAVING = ['visibilitychange', 'pagehide', 'beforeunload'] as const;
@@ -51,6 +53,50 @@ test.describe('Text typed in a field that still has focus', () => {
         .toEqual([`${headword}-1`, `${headword}-2`]);
     });
   }
+
+  test('is saved when it is changed back after the page was hidden', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const {entryId, headword} = await projectPage.api.getEntryAtIndex(10);
+    await projectPage.selectEntryByFilter(headword);
+    const original = await projectPage.api.getEntryLexeme(entryId);
+    const input = await projectPage.entryView.getLexemeInput();
+    await input.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('x');
+    await leavePage(page, 'visibilitychange');
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe(`${original}x`);
+    await page.waitForTimeout(300); // the refresh after the save
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Tab');
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe(original);
+  });
+
+  test('takes over formatting that changed elsewhere, even with the same text', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+    await projectPage.selectEntryByFilter(headword);
+    const setSpans = (bold?: RichTextToggle) => page.evaluate(async ([id, bold]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await api.getEntry(id))!;
+      const changed = structuredClone(entry);
+      changed.senses[0].definition = {en: {spans: [{text: 'plain ', ws: 'en'}, {text: 'word', ws: 'en', bold}]}};
+      await api.updateEntry(entry, changed);
+    }, [entryId, bold] as const);
+    await setSpans();
+    const definition = page.locator('[data-field-id="definition"] [contenteditable="true"]').first();
+    await expect(definition).toHaveText('plain word');
+    await definition.click();
+    await setSpans(RichTextToggle.On);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('End');
+    await page.keyboard.type('!');
+    await page.keyboard.press('Tab');
+    const savedDefinition = async () => JSON.stringify(((await projectPage.api.getEntry(entryId)) as IEntry).senses[0].definition);
+    await expect.poll(savedDefinition).toContain('word!');
+    expect(await savedDefinition()).toContain(`"bold":${RichTextToggle.On}`);
+  });
 
   test('keeps the caret and the text as typed while it is saved', async ({page}) => {
     const projectPage = new DemoProjectPage(page);

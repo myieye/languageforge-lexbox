@@ -43,6 +43,18 @@ describe('mergeEdit', () => {
       .toEqual({merged: entry('b', 'a', 'c'), conflicts: [{texts: [], deleted: false}]});
   });
 
+  it('keeps a deleted sense that was changed elsewhere when the rest got a new order', () => {
+    expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a'), entry('a', 'b elsewhere', 'c')))
+      .toEqual({merged: entry('c', 'a', 'b elsewhere'), conflicts: []});
+  });
+
+  it('replaces a field that was cleared before, which the backend stores as missing', () => {
+    const cleared = {...entry(), note: {en: {spans: []}}, senses: [{id: 'a', gloss: {en: ''}}]};
+    const typed = {...entry(), note: {en: rich('note')}, senses: [{id: 'a', gloss: {en: 'typed'}}]};
+    const stored = {...entry(), note: {}, senses: [{id: 'a', gloss: {}}]};
+    expect(mergeEdit<Entry>(cleared, typed, stored)).toEqual({merged: typed, conflicts: []});
+  });
+
   it('finds nothing left to do when the edit is already there, however accents are encoded', () => {
     const current: Entry = {...entry(), note: {en: rich('e\u0301')}};
     const result = mergeEdit(entry(), {...entry(), note: {en: rich('\u00e9')}}, current);
