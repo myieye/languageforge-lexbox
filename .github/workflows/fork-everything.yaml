@@ -1,0 +1,209 @@
+name: Fork everything
+# Fork-only workflow (this file doesn't exist upstream): builds the server images from the
+# checked-out commit, runs them in a throwaway kind cluster on the runner, and runs the tests
+# that need a real server. Images are only kept in the Actions cache, never published.
+#
+# Left out on purpose:
+# - HeaderTests.CheckHeaderSizeLimit: sends its requests to sillsdev's staging server
+# - HgIntegration with hg 3 and 6: like integration-test-gha.yaml, only hg 7
+# - Argos and TestHistory uploads: this fork has no project or token for them
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/everything
+      - claude/fork-kind-workflow # while this workflow is being developed
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  VERSION: fork-${{ github.sha }}
+
+jobs:
+  images:
+    name: Build ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        include:
+          - { image: lexbox-api, context: backend, file: backend/Dockerfile }
+          - { image: lexbox-fw-headless, context: backend, file: backend/FwHeadless/Dockerfile }
+          - { image: lexbox-ui, context: frontend, file: frontend/Dockerfile }
+          - { image: lexbox-hgweb, context: hgweb, file: hgweb/Dockerfile }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Look for an image from an earlier run of this commit
+        id: cached
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/fork-images/${{ matrix.image }}.tar
+          key: fork-everything-${{ matrix.image }}-${{ github.sha }}
+          lookup-only: true
+      - run: mkdir -p ~/fork-images
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.cached.outputs.cache-hit != 'true'
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        if: steps.cached.outputs.cache-hit != 'true'
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          build-args: |
+            APP_VERSION=${{ env.VERSION }}
+          push: false
+          provenance: false
+          tags: ghcr.io/sillsdev/${{ matrix.image }}:${{ env.VERSION }}
+          outputs: type=docker,dest=/home/runner/fork-images/${{ matrix.image }}.tar
+          # Upstream's public layer cache, only read
+          cache-from: type=registry,ref=ghcr.io/sillsdev/${{ matrix.image }}:buildcache
+      - name: Hand the image to the test jobs
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/fork-images/${{ matrix.image }}.tar
+          key: fork-everything-${{ matrix.image }}-${{ github.sha }}
+
+  # From the e2e job in pr.yaml
+  fw-lite-e2e:
+    name: FW Lite E2E tests
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      FW_LITE_BINARY_PATH: ${{ github.workspace }}/backend/FwLite/artifacts/publish/FwLiteWeb/release_linux-x64/FwLiteWeb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-frontend
+      - name: Build viewer
+        working-directory: frontend/viewer
+        run: pnpm run build
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Publish FwLiteWeb (linux-x64)
+        working-directory: backend/FwLite/FwLiteWeb
+        run: |
+          dotnet publish -r linux-x64 --artifacts-path ../artifacts -p:PublishSingleFile=true
+          chmod +x "$FW_LITE_BINARY_PATH"
+
+      - uses: ./.github/actions/fork-setup-k8s
+        with:
+          version: ${{ env.VERSION }}
+
+      # MSAL refuses any non-https authority, see pr.yaml
+      - name: Forward ingress HTTPS port
+        run: |
+          kubectl port-forward service/ingress-nginx-controller 6580:443 -n languagedepot >/tmp/https-port-forward.log 2>&1 &
+          curl -skS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null https://localhost:6580
+
+      - uses: ./.github/actions/setup-playwright
+        with:
+          working-directory: frontend/viewer
+      - name: Run E2E tests
+        working-directory: frontend/viewer
+        env:
+          TEST_SERVER_PROTOCOL: https
+          TEST_SERVER_PORT: 6580
+        # --reporter replaces the config's CI reporters, which upload to Argos
+        run: pnpm run test:e2e --reporter=github,list
+
+      - name: Upload Playwright results
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fw-lite-e2e-results
+          if-no-files-found: ignore
+          retention-days: 7
+          path: frontend/viewer/tests/e2e/test-results/
+      - uses: ./.github/actions/fork-k8s-logs
+        if: failure() || cancelled()
+        with:
+          name: fw-lite-e2e-k8s-logs
+
+  # From integration-test-gha.yaml
+  server-tests:
+    name: Server tests (${{ matrix.category }})
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        category: [Integration, HgIntegration]
+    env:
+      MercurialVersion: '7'
+      TEST_EXPECTED_HG_VERSION: '7'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build LexBoxOnly.slnf
+      - uses: ./.github/actions/fork-setup-k8s
+        with:
+          version: ${{ env.VERSION }}
+      - name: Test
+        env:
+          TEST_SERVER_HOSTNAME: 'localhost:6579'
+          TEST_STANDARD_HG_HOSTNAME: 'hg.localhost:6579'
+          TEST_RESUMABLE_HG_HOSTNAME: 'resumable.localhost:6579'
+          TEST_PROJECT_CODE: 'sena-3'
+          TEST_DEFAULT_PASSWORD: 'pass'
+        run: >-
+          dotnet test LexBoxOnly.slnf --no-build --logger GitHubActions --logger "console;verbosity=normal"
+          --filter "Category=${{ matrix.category }}&FullyQualifiedName!=Testing.ApiTests.HeaderTests.CheckHeaderSizeLimit"
+          --blame-hang-timeout 30m
+      - name: Name the test that was left out
+        if: matrix.category == 'Integration'
+        run: echo "::notice title=Not run::HeaderTests.CheckHeaderSizeLimit, because it sends its requests to sillsdev's staging server"
+      - uses: ./.github/actions/fork-k8s-logs
+        if: failure() || cancelled()
+        with:
+          name: server-tests-${{ matrix.category }}-k8s-logs
+
+  lexbox-playwright:
+    name: Lexbox Playwright tests
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/fork-setup-k8s
+        with:
+          version: ${{ env.VERSION }}
+      - uses: ./.github/actions/playwright-tests
+        with:
+          lexbox-hostname: 'localhost:6579'
+          lexbox-default-password: 'pass'
+      - uses: ./.github/actions/fork-k8s-logs
+        if: failure() || cancelled()
+        with:
+          name: lexbox-playwright-k8s-logs
+
+  # The images take several hundred MB of the 10 GB that all of the fork's caches share.
+  # After a failure this commit's images stay, so that failed jobs can be run again.
+  delete-images:
+    name: Delete old images from the cache
+    needs: [images, fw-lite-e2e, server-tests, lexbox-playwright]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KEEP: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && github.sha || 'none' }}
+        run: |
+          gh api --paginate "repos/$GH_REPO/actions/caches?key=fork-everything-&ref=$GITHUB_REF&per_page=100" \
+            -q '.actions_caches[] | "\(.id) \(.key)"' | grep -v -- "-$KEEP" | while read -r id key; do
+            echo "Deleting $key"
+            gh api -X DELETE "repos/$GH_REPO/actions/caches/$id" || true
+          done || true
