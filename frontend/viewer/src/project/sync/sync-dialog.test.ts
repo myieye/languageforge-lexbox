@@ -414,6 +414,35 @@ describe('SyncDialog', () => {
       expect(text()).toContain(threeUnsent);
     }, 60_000);
 
+    it.each(['list', 'details'])('counts again in the %s when an edit from another window could not be sent', async (view) => {
+      const syncService = fakeSyncService();
+      syncService.countUnsentChanges.mockResolvedValue(0);
+      await openDialog(syncService, view === 'list', SyncStatus.Success);
+      await vi.waitFor(() => expect(text()).toContain(allSent));
+
+      syncService.countUnsentChanges.mockResolvedValue(3);
+      (app as {notifySync: (status: SyncStatus) => void}).notifySync(SyncStatus.Offline);
+      await vi.waitFor(() => expect(text()).toContain(threeUnsent));
+      expect(text()).not.toContain(allSent);
+    }, 60_000);
+
+    it.each(['list', 'details'])('ignores an outdated count that arrives late in the %s', async (view) => {
+      const syncService = fakeSyncService();
+      const answers: ((count: number) => void)[] = [];
+      syncService.countUnsentChanges.mockImplementation(() => new Promise(resolve => answers.push(resolve)));
+      await openDialog(syncService, view === 'list', SyncStatus.Success);
+      if (view === 'list') await vi.waitFor(() => expect(methodButtons()).toHaveLength(2));
+      await vi.waitFor(() => expect(answers).not.toHaveLength(0));
+
+      syncService.countUnsentChanges.mockResolvedValue(3);
+      (app as {notifySync: (status: SyncStatus) => void}).notifySync(SyncStatus.Success);
+      await vi.waitFor(() => expect(text()).toContain(threeUnsent));
+      answers.forEach(answer => answer(0));
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(text()).toContain(threeUnsent);
+      expect(text()).not.toContain(allSent);
+    }, 60_000);
+
     it('counts again after a sync instead of assuming everything was sent', async () => {
       const syncService = fakeSyncService();
       await openDialog(syncService, false, SyncStatus.Success);

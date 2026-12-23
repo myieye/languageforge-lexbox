@@ -53,9 +53,8 @@
   let syncing = $state<SyncTarget>();
   // Any sync (from this dialog or in the background) changes every view's status, so they reload when this changes
   let syncCount = $state(0);
-  useProjectEventBus().onSync(e => {
-    if (e.status === SyncStatus.Success) syncCount++;
-  });
+  // A failed one too: it was started by an edit that is now unsent, or it downloaded something
+  useProjectEventBus().onSync(() => syncCount++);
 
   const methodTitles = $derived<Record<SyncMethod, string>>({
     lite: $t`Other FieldWorks Lite users`,
