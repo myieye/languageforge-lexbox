@@ -88,15 +88,16 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         await _fixture.DataModel.SetLocalState(ModelVersionsKey, stored);
     }
 
-    /// <summary>The stored text of every link</summary>
+    /// <summary>
+    /// The stored text of every link. Plain strings, because a row type would be added to the EF model that
+    /// DataModelSnapshotTests.VerifyDbModel compares.
+    /// </summary>
     private async Task<Dictionary<Guid, string>> Snapshots()
     {
-        var rows = await _fixture.DbContext.Database.SqlQuery<SnapshotRow>($"""
-            SELECT "EntityId", "CommitId" || ' ' || "EntityIsDeleted" || ' ' || "References" || ' ' || "Entity" AS "Content"
+        var rows = await _fixture.DbContext.Database.SqlQuery<string>($"""
+            SELECT "EntityId" || ' ' || "CommitId" || ' ' || "EntityIsDeleted" || ' ' || "References" || ' ' || "Entity" AS "Value"
             FROM "Snapshots" WHERE "TypeName" = 'ComplexFormComponent'
             """).ToArrayAsync();
-        return rows.ToDictionary(r => r.EntityId, r => r.Content);
+        return rows.ToDictionary(r => Guid.Parse(r[..36]));
     }
-
-    private record SnapshotRow(Guid EntityId, string Content);
 }
