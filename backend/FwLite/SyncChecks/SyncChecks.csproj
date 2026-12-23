@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Whole projects are kept in memory. Without this, one thread collects garbage while all tests wait, over half of the time. -->
+    <ServerGarbageCollector>true</ServerGarbageCollector>
+    <!-- Chorus looks for the Mercurial folder in the parents of the output folder too, and finds it there after a clean build -->
+    <Mercurial4ChorusDestDir>$(MSBuildProjectDirectory)</Mercurial4ChorusDestDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="GitHubActionsTestLogger">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="SIL.ChorusPlugin.LfMergeBridge" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Its service registration, its Mercurial helper and the bundled Mercurial -->
+    <ProjectReference Include="..\FwLiteProjectSync.Tests\FwLiteProjectSync.Tests.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- One file is all we need of FwHeadless -->
+    <Compile Include="..\..\FwHeadless\Services\FlexBridgeMetadataCache.cs" Link="Projects\FlexBridgeMetadataCache.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Replay\*.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
