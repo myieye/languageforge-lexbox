@@ -1,0 +1,130 @@
+using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.DomainServices;
+using SyncChecks.Projects;
+using SyncChecks.RawFwData;
+using Xunit.Abstractions;
+
+namespace SyncChecks.Footprint;
+
+public class ComplexFormTests(ITestOutputHelper output) : FootprintTests(output)
+{
+    private const string Vernacular = "qaa-x-alpha";
+
+    [Fact]
+    public Task FirstComponent_AddedInFwLite() => Check(SyncedProject.Untidy, files =>
+    {
+        var (complexForm, component) = (files.Entry("translations"), files.Entry("pictures with gaps"));
+        return new()
+        {
+            InFwLite = api => api.CreateComplexFormComponent(Link(complexForm.Guid, component.Guid)),
+            Edited = new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={component.Id}"),
+            Expected = NewReference(complexForm.Id, component.Id),
+        };
+    });
+
+    /// <summary>The app doesn't offer this, but a sense that moves to another entry leaves such a link behind.</summary>
+    [Fact]
+    public Task ComponentLinkedToASenseOfAnotherEntry_AddedInFwLite() => Check(SyncedProject.Untidy, files =>
+    {
+        var (complexForm, component) = (files.Entry("translations"), files.Entry("pictures with gaps"));
+        var sense = files.Senses(files.Entry("both lists"))[0];
+        return new()
+        {
+            InFwLite = api => api.CreateComplexFormComponent(Link(complexForm.Guid, component.Guid, sense.Guid)),
+            Edited = new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={component.Id}/{sense.Id}"),
+            Expected = NewReference(complexForm.Id, sense.Id),
+        };
+    });
+
+    [Fact]
+    public Task ComplexForm_CreatedInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        var component = files.Entry("translations");
+        return new()
+        {
+            InFlex = flex =>
+            {
+                var entry = flex.Cache.ServiceLocator.GetInstance<ILexEntryFactory>().Create(
+                    flex.Get<IMoMorphType>($"{MoMorphTypeTags.kguidMorphStem}"), flex.Text("complex form", Vernacular), "gloss", SandboxGenericMSA.Create(MsaType.kStem, null));
+                var reference = flex.Create<ILexEntryRef>(entry, "EntryRefs");
+                reference.RefType = LexEntryRefTags.krtComplexForm;
+                reference.ComponentLexemesRS.Add(flex.Get<ILexEntry>(component.Id));
+            },
+            Edited = new("new LexEntryRef", "LexEntryRef.ComponentLexemes", component.Id),
+            Expected =
+            [
+                new("new Entry", "Entry.(created)", ""),
+                new("new Entry", $"Entry.LexemeForm[{Vernacular}]", "complex form"),
+                new("new Entry", "Entry.MorphType", nameof(MorphTypeKind.Stem)),
+                new("new Entry", "Entry.PublishIn", files.MainPublication),
+                new("new Entry", "Entry.Senses", "new Sense"),
+                new("new Entry", "Entry.Components", $"new Entry={component.Id}"),
+                new(component.Id, "Entry.ComplexForms", $"new Entry={component.Id}"),
+                new("new Sense", "Sense.(created)", "new Entry"),
+                new("new Sense", "Sense.Gloss[en]", "gloss"),
+            ],
+            // No change of order: the link is new and the only one (#2304)
+            StoredChanges = new Dictionary<string, int> { ["CreateEntryChange"] = 1, ["CreateSenseChange"] = 1, ["AddPublicationChange"] = 1, ["AddEntryComponentChange"] = 1 },
+        };
+    });
+
+    [Fact]
+    public Task ComplexForm_DeletedInFwLite() => Check(SyncedProject.Untidy, files =>
+    {
+        var complexForm = files.Entry("reduplicated reduplicated");
+        return new()
+        {
+            InFwLite = api => api.DeleteEntry(complexForm.Guid),
+            Edited = new(complexForm.Id, "Entry.(deleted)", ""),
+            Expected = [.. files.WithOwned(complexForm).Select(o => new ObjectChange(o.Id, $"{o.Class}.(deleted)", o.OwnerId ?? ""))],
+        };
+    });
+
+    [Fact]
+    public Task Component_RemovedInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        var complexForm = files.Entry("two references");
+        var reference = files.Owned(complexForm, "EntryRefs")[0];
+        var (shared, removed, other) = (files.Entry("shared component"), files.Entry("first partner"), files.Entry("second partner"));
+        return new()
+        {
+            InFlex = flex => flex.Get<ILexEntryRef>(reference.Id).ComponentLexemesRS.Remove(flex.Get<ILexEntry>(removed.Id)),
+            Edited = new(reference.Id, "LexEntryRef.ComponentLexemes", shared.Id),
+            Expected =
+            [
+                new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={shared.Id} {complexForm.Id}={other.Id}"),
+                new(removed.Id, "Entry.ComplexForms", ""),
+            ],
+            StoredChanges = new Dictionary<string, int> { ["delete:ComplexFormComponent"] = 1 },
+        };
+    });
+
+    [Fact]
+    public Task ComplexFormType_AddedInFwLite() => Check(SyncedProject.Untidy, files =>
+    {
+        var complexForm = files.Entry("reduplicated reduplicated");
+        var reference = files.Owned(complexForm, "EntryRefs")[0];
+        var type = files.Objects[files.Objects[files.Objects.Values.Single(o => o.Class == "LexDb").References("ComplexEntryTypes")[0]].References("Possibilities")[0]];
+        return new()
+        {
+            InFwLite = api => api.AddComplexFormType(complexForm.Guid, type.Guid),
+            Edited = new(complexForm.Id, "Entry.ComplexFormTypes", type.Id),
+            Expected = [new(reference.Id, "LexEntryRef.ComplexEntryTypes", type.Id)],
+        };
+    });
+
+    private static ComplexFormComponent Link(Guid complexForm, Guid component, Guid? sense = null) =>
+        new() { ComplexFormEntryId = complexForm, ComponentEntryId = component, ComponentSenseId = sense };
+
+    // FLEx also makes the first component the primary one, and shows the complex form under it
+    private static ObjectChange[] NewReference(string complexForm, string component) =>
+    [
+        new(complexForm, "LexEntry.EntryRefs", "new LexEntryRef"),
+        new("new LexEntryRef", "LexEntryRef.(created)", complexForm),
+        new("new LexEntryRef", "LexEntryRef.RefType", "1"),
+        new("new LexEntryRef", "LexEntryRef.ComponentLexemes", component),
+        new("new LexEntryRef", "LexEntryRef.PrimaryLexemes", component),
+        new("new LexEntryRef", "LexEntryRef.ShowComplexFormsIn", component),
+    ];
+}
