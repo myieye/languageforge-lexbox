@@ -81,7 +81,18 @@ test.describe('Parts of speech', () => {
     await search.fill('adverb');
     await expect(dialog.getByRole('button', {name: 'Adverb', exact: true})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Add "adverb"'})).toHaveCount(0);
+    await search.fill('nombre');
+    await expect(dialog.getByRole('button', {name: 'Noun (Nombre)', exact: true})).toBeVisible();
 
+    // slow enough for the second click to come before the first is saved
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const create = api.createPartOfSpeech.bind(api);
+      api.createPartOfSpeech = async (pos) => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return create(pos);
+      };
+    });
     await search.fill('Ideophone');
     await dialog.getByRole('button', {name: 'Add "Ideophone"'}).dblclick();
     await expect(dialog).toHaveCount(0);
@@ -149,6 +160,37 @@ test.describe('Parts of speech', () => {
       (await window.__PLAYWRIGHT_UTILS__.demoApi.getPartsOfSpeech()).slice(-2).map((pos) => pos.name),
     );
     expect(stored).toEqual([{en: 'Once'}, {en: 'Doubled'}]);
+  });
+
+  test('fixes the capitals of a name, and starts with the list again next time', async ({page}) => {
+    await openFirstEntry(page);
+    await openList(page);
+    const form = page.getByRole('dialog', {name: 'Rename part of speech'});
+    await listDialog(page).getByRole('button', {name: 'Rename Adverb', exact: true}).click();
+    await form.getByRole('textbox', {name: 'Eng'}).fill('ADVERB');
+    await expect(form.getByRole('button', {name: 'Save'})).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(form).toHaveCount(0);
+    await openList(page);
+    expect(await names(page)).toContain('Adverb');
+  });
+
+  test('shows the new name in the filter of the word list', async ({page}) => {
+    await openFirstEntry(page);
+    await page.getByRole('button', {name: 'Filters'}).click();
+    await page.getByRole('combobox').filter({hasText: 'Any part of speech'}).click();
+    await page.getByRole('option', {name: 'Adverb', exact: true}).click();
+    await page.keyboard.press('Escape');
+    await openList(page);
+    await listDialog(page).getByRole('button', {name: 'Rename Adverb', exact: true}).click();
+    const form = page.getByRole('dialog', {name: 'Rename part of speech'});
+    await form.getByRole('textbox', {name: 'Eng'}).fill('Renamed');
+    await form.getByRole('button', {name: 'Save'}).click();
+    await expect(listDialog(page).getByRole('button', {name: 'Rename Renamed'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(listDialog(page)).toHaveCount(0);
+    await page.getByRole('button', {name: 'Filters'}).click();
+    await expect(page.getByRole('combobox').filter({hasText: 'Renamed'}).first()).toBeVisible();
   });
 
   test('shows a name that another device changed after the sync', async ({page}) => {
