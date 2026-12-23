@@ -16,8 +16,9 @@ public class SyncChangeCountTests
 
     private void AssertEveryWriteWasCounted(int changes)
     {
-        _api.Invocations.Should().NotBeEmpty();
-        changes.Should().Be(_api.Invocations.Count, "each write is one change: {0}", string.Join(", ", _api.Invocations.Select(i => i.Method.Name)));
+        string[] writes = [.. _api.Invocations.Select(i => i.Method.Name).Where(name => name != nameof(IMiniLcmApi.GetEntry))];
+        writes.Should().NotBeEmpty();
+        changes.Should().Be(writes.Length, "each write is one change: {0}", string.Join(", ", writes));
     }
 
     public static TheoryData<string, Action<Sense>> SenseEdits => new()
