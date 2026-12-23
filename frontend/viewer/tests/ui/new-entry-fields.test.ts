@@ -127,4 +127,16 @@ test.describe('New entry fields', () => {
     await expect(page.locator('[data-field-id="gloss"]:visible')).toHaveCount(1);
     await expect(gloss).toHaveValue('typed');
   });
+
+  test('keeps the buttons in reach on a small window', async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    const dialog = await openNewEntryDialog(page);
+    const create = dialog.getByRole('button', {name: 'Add Word'});
+    for (const size of [{width: 1000, height: 500}, {width: 390, height: 600}]) {
+      await page.setViewportSize(size);
+      await expect(create).toBeInViewport({ratio: 1});
+    }
+    await create.click();
+    await expect(dialog.getByText('Word or Display as is required')).toBeInViewport({ratio: 1});
+  });
 });

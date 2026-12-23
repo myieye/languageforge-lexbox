@@ -261,13 +261,14 @@
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
   <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown}
-    class="sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
+    class="grid-rows-[auto_1fr] sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
     </Dialog.DialogHeader>
     <!-- min-w-0: as a grid item this div defaults to min-width:auto, letting long duplicate
-      headword lists widen the dialog instead of truncating -->
-    <div class="min-w-0">
+      headword lists widen the dialog instead of truncating.
+      Only this div scrolls, so the buttons stay in reach; -m-1 p-1 keeps it from clipping focus rings -->
+    <div class="min-w-0 min-h-0 overflow-y-auto -m-1 p-1">
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
       <OverrideFields shownFields={[...fields, ...(morphType.showPicker ? ['morphType'] as const : [])]}
         overrides={{vernacular, analysis: view.analysis}}>
