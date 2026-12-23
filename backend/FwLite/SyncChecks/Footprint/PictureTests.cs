@@ -66,7 +66,7 @@ public class PictureTests(ITestOutputHelper output) : FootprintTests(output)
         var file = pictures[1].References("PictureFile")[0];
         return new()
         {
-            FirstInFlex = NamePictureFolder,
+            FirstInFlex = AddMissingFile,
             InFwLite = api => api.EditEntry(entry, e => e.Senses[0].Pictures[0].MediaUri = e.Senses[0].Pictures[1].MediaUri),
             Edited = new(pictures[0].Id, "Picture.MediaUri", FwLiteFile(files, file)),
             Expected = [new(pictures[0].Id, "CmPicture.PictureFile", file)],
@@ -97,7 +97,7 @@ public class PictureTests(ITestOutputHelper output) : FootprintTests(output)
         return new()
         {
             ChosenIds = [id],
-            FirstInFlex = NamePictureFolder,
+            FirstInFlex = AddMissingFile,
             InFwLite = async api => await api.CreatePicture(entry.Guid, sense.Guid, new()
             {
                 Id = id,
@@ -196,8 +196,15 @@ public class PictureTests(ITestOutputHelper output) : FootprintTests(output)
         };
     });
 
-    // FLEx gives the folder this name and keeps all pictures in it. When there is none, sync adds one.
-    private static void NamePictureFolder(ProjectEditor flex) => flex.Set(flex.Cache.LangProject.PicturesOC.First(), "Name", ("en", CmFolderTags.LocalPictures));
+    // liblcm reuses a file only if it is in the folder that FLEx keeps pictures in, and exists on disk
+    private static void AddMissingFile(ProjectEditor flex)
+    {
+        var folder = flex.Cache.LangProject.PicturesOC.First();
+        flex.Set(folder, "Name", ("en", CmFolderTags.LocalPictures));
+        var path = folder.FilesOC.First().AbsoluteInternalPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "picture");
+    }
 
     private static string FwLiteFile(RawProject files, string file) => ReferencedMediaAdapter.UriOf(files.Objects[file].Value("InternalPath")).ToString();
 }

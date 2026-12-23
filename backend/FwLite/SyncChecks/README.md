@@ -90,7 +90,7 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it:
 - Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait.
 - What liblcm only prints, such as a failed save. A failed save is still found, because the project is read again from disk.
 - `.ulsx` files, the user's own keyboards and fonts
-- Edits nobody made in this one project. FW Lite could stop syncing citation forms, literal meanings, components of complex forms, references of example sentences, the text of translations, pictures, or the names of parts of speech, publications and morph types, and replay would still pass. `ReplayPairsTests` has the whole list.
+- Edits nobody made in this one project. FW Lite could stop syncing citation forms, literal meanings, components of complex forms, references of example sentences, the text of translations, pictures, or the names of parts of speech, publications and morph types, and replay would still pass. `ReplayPairsTests` has the whole list. The footprint scenarios edit each of them, but only once and in small projects.
 - Texts that both the import and sync read from FLEx in the same wrong way, in a property that replay doesn't see change
 - Fonts of writing systems: a change that stays behind counts as backlog
 - Whether results change without a network connection. liblcm looks up new writing systems online.

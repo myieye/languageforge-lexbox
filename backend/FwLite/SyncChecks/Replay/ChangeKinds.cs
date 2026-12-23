@@ -19,6 +19,7 @@ public static class ChangeKinds
                 kinds.Add($"{className}.{(x is null ? RawComparison.Created : RawComparison.Deleted)}");
                 continue;
             }
+            if (before.IsOfHiddenWritingSystem(x) && after.IsOfHiddenWritingSystem(y)) continue;
             if (x.OwnerId != y.OwnerId) kinds.Add($"{className}.{RawComparison.Owner} changed");
             foreach (var part in x.Parts.Keys.Union(y.Parts.Keys))
             {

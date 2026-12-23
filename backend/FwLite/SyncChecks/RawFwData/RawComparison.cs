@@ -97,6 +97,7 @@ public class RawComparison
     private void CompareObject(RawObject? before, RawObject? target, RawObject? result)
     {
         var (id, className) = (result ?? target ?? before)! switch { var o => (o.Id, o.Class) };
+        var isHidden = className == RawProject.SharedSettingsClass && (before is null || _before.IsOfHiddenWritingSystem(before)) && (target is null || _target.IsOfHiddenWritingSystem(target));
         // FwLite can't know of a change to these files, so the only right result is that they stay the same
         if (className == RawProject.OtherFileClass) target = before;
 
@@ -135,7 +136,7 @@ public class RawComparison
             _changedObjects.Add(id);
 
             var subject = $"{className}.{property}";
-            var support = FwLiteSupport.Of(subject);
+            var support = isHidden ? Support.Backlog : FwLiteSupport.Of(subject);
             if (fromTarget != Difference.None && IgnoredDifferences.IsIgnored(subject, fromTarget)) return;
             // There is no old value that could be harmed, so what FwLite doesn't know may be missing. What it does write has to be right.
             if (fromTarget != Difference.None && support == Support.Backlog && before is null)
