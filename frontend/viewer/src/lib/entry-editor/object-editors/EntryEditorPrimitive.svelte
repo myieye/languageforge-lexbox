@@ -101,6 +101,7 @@
           onchange={() => onFieldChanged('citationForm')}
           bind:value={entry.citationForm}
           {readonly}
+          autofocus={autofocus && !fields.lexemeForm?.show}
           writingSystems={writingSystemService.viewVernacular(viewService.currentView)} />
     </Editor.Field.Body>
   </Editor.Field.Root>

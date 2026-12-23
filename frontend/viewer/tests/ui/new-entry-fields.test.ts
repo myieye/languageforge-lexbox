@@ -1,10 +1,42 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
+import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 import {DemoProjectPage} from './demo-project.page';
 
 async function useView(page: Page, view: string): Promise<void> {
   await page.locator('button:has(.i-mdi-layers)').first().click();
   await page.getByRole('radio', {name: view}).click();
   await page.keyboard.press('Escape');
+}
+
+type ViewFields = {entry: string[]; sense?: string[]; example?: string[]} & Pick<Partial<ICustomView>, 'vernacular'>;
+
+function customView({entry, sense = [], example = [], ...rest}: ViewFields): ICustomView {
+  const [entryFields, senseFields, exampleFields] = [entry, sense, example].map(ids => ids.map(fieldId => ({fieldId})));
+  return {id: crypto.randomUUID(), name: 'Test view', base: ViewBase.FwLite, entryFields, senseFields, exampleFields, ...rest};
+}
+
+async function useCustomView(page: Page, fields: ViewFields): Promise<ICustomView> {
+  const view = customView(fields);
+  await page.evaluate(view => window.__PLAYWRIGHT_UTILS__.addCustomView(view), view);
+  await useView(page, view.name);
+  return view;
+}
+
+async function createdSenses(page: Page, headword: string) {
+  return page.evaluate(async headword => {
+    const entries = await window.__PLAYWRIGHT_UTILS__.demoApi.getEntries(undefined);
+    return entries.filter(e => [e.lexemeForm.seh, e.citationForm.seh].includes(headword)).map(e => e.senses);
+  }, headword);
+}
+
+/** The row under the search results that offers to add the searched word */
+async function addSearchedWord(projectPage: DemoProjectPage, search: string): Promise<Locator> {
+  await projectPage.entriesList.filterByText(search);
+  await projectPage.page.getByText('Add to dictionary').first().click();
+  const dialog = projectPage.page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 async function openNewEntryDialog(page: Page): Promise<Locator> {
@@ -28,5 +60,71 @@ test.describe('New entry fields', () => {
     await useView(page, 'FieldWorks Classic');
     await openNewEntryDialog(page);
     await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'morphType', 'citationForm', 'gloss', 'definition', 'partOfSpeechId']);
+  });
+
+  test('a custom view hides its hidden fields', async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    await useCustomView(page, {entry: ['lexemeForm', 'note'], sense: ['gloss', 'semanticDomains']});
+    const dialog = await openNewEntryDialog(page);
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'gloss']);
+  });
+
+  test('a view without meaning fields creates a word without an empty meaning', async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    await useCustomView(page, {entry: ['lexemeForm']});
+    const dialog = await openNewEntryDialog(page);
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm']);
+    await expect(dialog.getByText('Meaning', {exact: true})).toHaveCount(0);
+    await dialog.getByRole('textbox').first().fill('zedword');
+    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await expect(dialog).toBeHidden();
+    expect(await createdSenses(page, 'zedword')).toEqual([[]]);
+  });
+
+  test('a view that hides the word asks for the field it does show', async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    await useCustomView(page, {entry: ['citationForm'], sense: ['gloss']});
+    const dialog = await openNewEntryDialog(page);
+    await expect(dialog.locator('[data-field-id="citationForm"] input').first()).toBeFocused();
+    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await expect(dialog.getByText('Display as is required', {exact: true})).toBeVisible();
+    await dialog.locator('[data-field-id="citationForm"] input').first().fill('zedcite');
+    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await expect(dialog).toBeHidden();
+    expect(await createdSenses(page, 'zedcite')).toHaveLength(1);
+  });
+
+  test('searched text shows even if the view hides its field and language', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await useCustomView(page, {entry: ['citationForm'], sense: ['gloss'], vernacular: [{wsId: 'seh-Zxxx-x-audio'}]});
+    const dialog = await addSearchedWord(projectPage, 'zedsearch');
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'citationForm', 'gloss']);
+    await expect(dialog.locator('[data-field-id="lexemeForm"] input')).toHaveValue('zedsearch');
+  });
+
+  test('a filtered part of speech shows even if the view hides it', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await useCustomView(page, {entry: ['lexemeForm'], sense: ['gloss']});
+    await page.getByRole('button', {name: 'Toggle filters'}).click();
+    await page.getByRole('combobox').filter({hasText: 'Any part of speech'}).click();
+    await page.getByRole('option', {name: 'Noun', exact: true}).click();
+    await page.keyboard.press('Escape');
+    const dialog = await openNewEntryDialog(page);
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'gloss', 'partOfSpeechId']);
+    await expect(dialog.getByText('From active filter')).toBeVisible();
+  });
+
+  test('keeps showing what was typed when the view changes', async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    const view = await useCustomView(page, {entry: ['lexemeForm'], sense: ['gloss', 'definition']});
+    const dialog = await openNewEntryDialog(page);
+    const gloss = dialog.locator('[data-field-id="gloss"] input').first();
+    await gloss.fill('typed');
+    await page.evaluate(view => window.__PLAYWRIGHT_UTILS__.updateCustomView(view),
+      {...view, senseFields: [{fieldId: 'definition'}]});
+    await expect(page.locator('[data-field-id="gloss"]:visible')).toHaveCount(1);
+    await expect(gloss).toHaveValue('typed');
   });
 });

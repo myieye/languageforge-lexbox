@@ -16,7 +16,7 @@ const PAUSE_MS = 600;
 export type NewEntryMorphTypeDeps = {
   entry: () => IEntry;
   vernacularWsIds: () => string[];
-  /** Classic always shows the picker */
+  /** Views that show the morph type, like Classic */
   alwaysShowPicker: () => boolean;
   morphTypes: Pick<MorphTypesService, 'current' | 'decorate'>;
 };
