@@ -53,6 +53,12 @@ public static class SendReceiveHelpers
         private const string SUCCESS_INDICATOR = "Clone success";
 
         /// <summary>
+        /// LfMergeBridge stops some Send/Receives before it commits, e.g. when the project was migrated to a newer FieldWorks version.
+        /// It only says so in the output, and not as an error in the progress.
+        /// </summary>
+        private const string SyncFailureIndicator = "Sync failure";
+
+        /// <summary>
         /// Indicates if the operation succeeded.
         ///
         /// Not all errors are fatal. E.g. This logged exception:
@@ -61,7 +67,7 @@ public static class SendReceiveHelpers
         /// https://github.com/sillsdev/libpalaso/blob/a8fcda92501e349ac23db6dba179322eca7fe561/SIL.Core/Progress/MultiProgress.cs#L168
         /// ...even though the exception does not prevent success.
         /// </summary>
-        public bool Success => !InternalServerError && (!ErrorEncountered ||
+        public bool Success => !InternalServerError && !Output.Contains(SyncFailureIndicator, StringComparison.Ordinal) && (!ErrorEncountered ||
             Output.Contains(SUCCESS_INDICATOR, StringComparison.Ordinal));
 
         public LfMergeBridgeResult(string output, IProgress progress) : this(output)
@@ -145,6 +151,17 @@ public static class SendReceiveHelpers
         }
         var lines = output.Split('\n').Where(line => line.StartsWith("node"));
         return lines.Count();
+    }
+
+    public static async Task<bool> ContainsCommit(string folder, string commitMessage, IProgress? progress = null)
+    {
+        using var activity = FwHeadlessActivitySource.Value.StartActivity();
+        activity?.SetTag("app.folder", folder);
+        // When a commit doesn't pass validation, Chorus undoes it with a second commit on top. The first one stays in the history.
+        var revisions = $"ancestors(.) and desc('{commitMessage}') and not parents(ancestors(.) and desc('Backout due to validation failure'))";
+        var result = await Task.Run(() => HgRunner.Run($"hg log -r {EscapeShellArg(revisions)} -T \"node: {{node}}\\n\"", folder, 60, progress ?? new NullProgress()));
+        if (result.ExitCode != 0) throw new InvalidOperationException($"Failed to look for a commit, exit code {result.ExitCode}: {result.StandardError}");
+        return result.StandardOutput.Contains("node: ");
     }
 
     public static async Task CommitFile(string filePath, string commitMessage, IProgress? progress = null)

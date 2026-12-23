@@ -1,8 +1,27 @@
 using System.Xml.Linq;
 using FwDataMiniLcmBridge;
 using FwHeadless.Services;
+using SIL.Progress;
 
 namespace Testing.FwHeadless.Services;
+
+/// <summary>What can go wrong in a Send/Receive, in the order of its steps</summary>
+public enum SendReceiveFault
+{
+    CrashBefore,
+    PullFails,
+    StopsWithoutReportingAnError,
+    /// <summary>Chorus doesn't accept the commit, and undoes it with another commit</summary>
+    ValidationFails,
+    CrashAfterCommit,
+    MergeFails,
+    PushFails,
+    /// <summary>The server has the commits, but we don't know</summary>
+    AnswerLost,
+    CrashAfterPush,
+}
+
+public class SimulatedCrashException() : Exception("FwHeadless was killed here");
 
 /// <summary>
 /// Send/Receive against an in-memory hg history whose revisions are whole fwdata files. It does what LfMergeBridge does,
@@ -19,6 +38,8 @@ internal sealed class FakeHgHub : ISendReceiveService
         public Revision[] Parents { get; } = parents;
     }
 
+    private const string BackoutMessage = "[Backout due to validation failure]";
+
     private readonly HashSet<Revision> _server = [];
     private readonly HashSet<Revision> _local = [];
     private Revision _serverHead;
@@ -26,6 +47,12 @@ internal sealed class FakeHgHub : ISendReceiveService
     private int _nextNumber;
 
     public List<string> SendReceiveMessages { get; } = [];
+
+    /// <summary>Happens in the next Send/Receive that has something to commit or an own commit to push</summary>
+    public SendReceiveFault? NextFault { get; set; }
+
+    /// <summary>Runs right before the next Send/Receive that has something to send</summary>
+    public Action? BeforeNextSend { get; set; }
 
     public FakeHgHub(string fwdata)
     {
@@ -47,9 +74,29 @@ internal sealed class FakeHgHub : ISendReceiveService
         SendReceiveMessages.Add(commitMessage ?? "sync");
         var fwdata = File.ReadAllText(project.FilePath);
         var workingCopy = _workingCopy ?? throw new InvalidOperationException("There is no repository, it needs a clone first");
+        var hasEdits = !SameObjects(fwdata, workingCopy.FwData);
+        SendReceiveFault? fault = null;
+        if (hasEdits || !_server.Contains(workingCopy))
+        {
+            (fault, NextFault) = (NextFault, null);
+            var beforeSend = BeforeNextSend;
+            BeforeNextSend = null;
+            beforeSend?.Invoke();
+        }
+
+        if (fault == SendReceiveFault.CrashBefore) throw new SimulatedCrashException();
+        if (fault == SendReceiveFault.PullFails) return Failure("no connection");
         _local.UnionWith(_server);
-        if (!SameObjects(fwdata, workingCopy.FwData))
-            workingCopy = Commit(NewRevision(fwdata, commitMessage ?? "sync", workingCopy));
+        if (fault == SendReceiveFault.StopsWithoutReportingAnError)
+            return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("Sync failure: Sync stopped before local commit.", new NullProgress()));
+        if (hasEdits) workingCopy = Commit(NewRevision(fwdata, commitMessage ?? "sync", workingCopy));
+        if (hasEdits && fault == SendReceiveFault.ValidationFails)
+        {
+            var parent = workingCopy.Parents.Single();
+            Update(project, Commit(NewRevision(parent.FwData, BackoutMessage, workingCopy)));
+            return Failure("validation failed");
+        }
+        if (fault == SendReceiveFault.CrashAfterCommit) throw new SimulatedCrashException();
 
         if (Ancestors(_serverHead).Contains(workingCopy))
         {
@@ -57,23 +104,53 @@ internal sealed class FakeHgHub : ISendReceiveService
         }
         else if (!Ancestors(workingCopy).Contains(_serverHead))
         {
+            // Chorus goes back to our own commit
+            if (fault == SendReceiveFault.MergeFails) return Failure("the merge failed");
             var common = Ancestors(workingCopy).Intersect(Ancestors(_serverHead)).MaxBy(revision => revision.Number)!;
             var merged = Merge(common.FwData, workingCopy.FwData, _serverHead.FwData);
             workingCopy = Commit(NewRevision(merged, "merge", workingCopy, _serverHead));
+            // Chorus rebuilds the project file even before it commits the merge
+            Update(project, workingCopy);
         }
+        if (fault == SendReceiveFault.PushFails) return Failure("could not push");
         _server.UnionWith(Ancestors(workingCopy));
         _serverHead = workingCopy;
+        if (fault == SendReceiveFault.CrashAfterPush) throw new SimulatedCrashException();
+        if (fault == SendReceiveFault.AnswerLost) return Failure("no answer");
         Update(project, workingCopy);
         return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("Sync success"));
     }
 
+    private static Task<SendReceiveHelpers.LfMergeBridgeResult> Failure(string reason)
+    {
+        var progress = new StringBuilderProgress();
+        progress.WriteError(reason);
+        return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult($"Sync failure: {reason}", progress));
+    }
+
     public Task<SendReceiveHelpers.LfMergeBridgeResult> Clone(FwDataProject project, string? projectCode)
+    {
+        // The real one would clone into a folder with another name
+        if (Directory.Exists(project.ProjectFolder)) return Failure("the folder already exists");
+        CheckOut(project);
+        return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("Clone success"));
+    }
+
+    /// <summary>Makes the project's folder a clone of the server</summary>
+    public void CheckOut(FwDataProject project)
     {
         Directory.CreateDirectory(project.ProjectFolder);
         _local.Clear();
         _local.UnionWith(_server);
         Update(project, _serverHead);
-        return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("Clone success"));
+    }
+
+    // The same rule as SendReceiveHelpers.ContainsCommit, which has its own tests with a real repository
+    public Task<bool> ContainsCommit(FwDataProject project, string commitMessage)
+    {
+        var ancestors = Ancestors(_workingCopy!);
+        var undone = ancestors.Where(revision => revision.Message == BackoutMessage).SelectMany(revision => revision.Parents);
+        return Task.FromResult(ancestors.Except(undone).Any(revision => revision.Message == commitMessage));
     }
 
     public Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode) => Task.FromResult(_server.Except(_local).Count());

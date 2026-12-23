@@ -55,6 +55,7 @@ public class FwHeadlessConfig
     ///       │   ├── fw.fwdata                   ← FwDataProject.FilePath
     ///       │   └── ...other FW data files
     ///       ├── crdt.sqlite                     ← FwHeadlessConfig.GetCrdtFile()
+    ///       ├── pending_merge/                  ← only while a merge waits for its Send/Receive, see PendingMergeService
     ///       └── {FwDataSubFolder}_snapshot.json
     /// </summary>
     public string GetProjectFolder(string projectCode, Guid projectId)

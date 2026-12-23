@@ -36,6 +36,8 @@ internal enum SyncStep
     Sync,
     Import,
     RegenerateSnapshot,
+    StartPendingMerge,
+    FinishPendingMerge,
     HarmonySync
 }
 
@@ -48,6 +50,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
 
     public Mock<ISendReceiveService> SendReceiveMock { get; } = new();
     public Mock<IProjectLookupService> ProjectLookupMock { get; } = new();
+    public SyncHostedService SyncHostedService { get; } = new(null!, NullLogger<SyncHostedService>.Instance, new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()));
     public Mock<ISyncJobStatusService> SyncJobStatusMock { get; } = new();
     public Mock<IProjectMetadataService> MetadataServiceMock { get; } = new();
 
@@ -139,7 +142,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(results.Length);
 
-        var seq = SendReceiveMock.SetupSequence(s => s.SendReceive(It.IsAny<FwDataProject>(), ProjectCode, null));
+        var seq = SendReceiveMock.SetupSequence(s => s.SendReceive(It.IsAny<FwDataProject>(), ProjectCode, It.IsAny<string?>()));
         foreach (var result in results)
         {
             var captured = result;
@@ -201,6 +204,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             return await MergeRoutes.SyncHarmonyProject(
                 ProjectId,
                 ProjectLookupMock.Object,
+                SyncHostedService,
                 requestScope.ServiceProvider,
                 CancellationToken.None);
         }
@@ -219,7 +223,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         SetCloneResult(new SendReceiveHelpers.LfMergeBridgeResult("success"));
 
         SendReceiveMock
-            .Setup(s => s.SendReceive(It.IsAny<FwDataProject>(), ProjectCode, null))
+            .Setup(s => s.SendReceive(It.IsAny<FwDataProject>(), ProjectCode, It.IsAny<string?>()))
             .Callback(RecordSendReceive)
             .ReturnsAsync(new SendReceiveHelpers.LfMergeBridgeResult("success"));
     }
@@ -291,9 +295,13 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             null!);
 
         syncService
-            .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false))
-            .Callback((IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _) => RecordMerge(Sync, fwdataApi))
-            .ReturnsAsync(syncResult);
+            .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false, It.IsAny<Func<SyncResult, Task>?>()))
+            .Returns(async (IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _, Func<SyncResult, Task>? beforeSave) =>
+            {
+                RecordMerge(Sync, fwdataApi);
+                if (beforeSave is not null) await beforeSave(syncResult);
+                return syncResult;
+            });
 
         syncService
             .Setup(s => s.Import(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), false))
@@ -312,6 +320,17 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Callback(() => Steps.Add(RegenerateSnapshot))
             .Returns(Task.CompletedTask);
         services.AddSingleton(snapshotService.Object);
+
+        var pendingMergeService = new Mock<PendingMergeService>(MockBehavior.Strict, snapshotService.Object);
+        pendingMergeService.Setup(s => s.Get(It.IsAny<FwDataProject>())).ReturnsAsync((PendingMerge?)null);
+        pendingMergeService
+            .Setup(s => s.Start(It.IsAny<IMiniLcmReadApi>(), It.IsAny<FwDataProject>()))
+            .Callback(() => Steps.Add(StartPendingMerge))
+            .ReturnsAsync(new PendingMerge("0a1b2c3d", DateTimeOffset.UtcNow, DateTime.UtcNow));
+        pendingMergeService
+            .Setup(s => s.Finish(It.IsAny<FwDataProject>()))
+            .Callback(() => Steps.Add(FinishPendingMerge));
+        services.AddSingleton(pendingMergeService.Object);
 
         services.AddSingleton<CrdtSyncService>(_ => new SpyCrdtSyncService(Steps));
 

@@ -66,6 +66,11 @@ public class SendReceiveService(IOptions<FwHeadlessConfig> config, SafeLoggingPr
         return incoming + outgoing;
     }
 
+    public async Task<bool> ContainsCommit(FwDataProject project, string commitMessage)
+    {
+        return await SendReceiveHelpers.ContainsCommit(project.ProjectFolder, commitMessage, progress);
+    }
+
     public async Task CommitFile(string filePath, string commitMessage)
     {
         await SendReceiveHelpers.CommitFile(filePath, commitMessage, progress);
