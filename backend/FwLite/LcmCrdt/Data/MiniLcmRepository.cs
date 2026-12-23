@@ -230,10 +230,9 @@ public class MiniLcmRepository(
         bool sortingHandled = false;
         if (!string.IsNullOrEmpty(query))
         {
-            if (SearchService is not null && SearchService.ValidSearchTerm(query))
+            if (SearchService is not null && SearchService.CanSearch(query, options.SearchFields))
             {
                 var morphTypes = await dbContext.MorphTypes.ToArrayAsyncEF();
-                // ValidSearchTerm is SearchQuery.SupportsExtraFields, so extra fields are only ever searched through the FTS index
                 var extraFields = options.SearchFields;
                 if (sortOptions is not null && sortOptions.Field == SortField.SearchRelevance)
                 {

@@ -219,6 +219,24 @@ public abstract class SearchExtraFieldsTestsBase : MiniLcmTestBase
         (await Search("dance called", ExtraSearchFields.Definition)).Should().Equal(Headword);
     }
 
+    // The last character of each query counts for nothing in the comparison, so what's left is too short for the index
+    [Theory]
+    [InlineData("\u0928\u092E\u0903", "\u0928\u092E\u0903")] // Devanagari namah, which ends in a visarga
+    [InlineData("\u0928\u092E\u0903", "\u0928\u092E")]
+    [InlineData("\u0643\u062A\u0640", "\u0643\u062A")] // Arabic with a tatweel
+    public async Task QueriesThatFoldToTwoLetters_StillSearchExtraFields(string query, string text)
+    {
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "in example" }, Senses = [new() { ExampleSentences = [new() { Sentence = { ["en"] = new RichString($"a {text} b") } }] }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "in definition" }, Senses = [new() { Definition = { ["en"] = new RichString($"a {text} b") } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "in both" }, Senses = [new() { Gloss = { ["en"] = text }, Definition = { ["en"] = new RichString(text) } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = text + "x" } });
+
+        (await Search(query, ExtraSearchFields.AllOnly)).Should().Equal("in definition", "in example");
+        (await Search(query, ExtraSearchFields.All)).Should().Equal(text + "x", "in both", "in definition", "in example");
+        (await Search(query, ExtraSearchFields.None)).Should().Equal(text + "x", "in both");
+        (await Search(query, ExtraSearchFields.AllOnly, SortField.Headword)).Should().Equal("in definition", "in example");
+    }
+
     [Fact]
     public async Task AnExampleMatchDoesNotRankAsAHeadwordMatch_WhenTheQueryHasMorphMarkers()
     {

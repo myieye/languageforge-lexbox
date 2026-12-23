@@ -57,7 +57,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var tiered = extraFields == ExtraSearchFields.None
             ? filtered.OrderBy(t => t.HeadwordMatches ? double.MinValue : Sql.Ext.SQLite().Rank(t.SearchRecord))
             : filtered.OrderBy(t => t.HeadwordMatches ? double.MinValue
-                : t.CoreMatches ? Sql.Ext.SQLite().Rank(t.SearchRecord)
+                : t.CoreMatches ? Sql.Ext.SQLite().Rank(t.SearchRecord) ?? 0 // no rank without the index
                 : t.DefinitionMatches ? DefinitionTier : ExampleTier);
         var ordered = tiered
             .ThenByDescending(t => t.HeadwordPrefixMatches)
@@ -120,22 +120,29 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var examples = extraFields.HasFlag(ExtraSearchFields.Examples);
         var extraOnly = extraFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches);
         var columns = (extraOnly ? "" : CoreColumns) + (definition ? " Definition" : "") + (examples ? " Example Translation" : "") + " FoldedExtra";
+        // A query can have 3 characters of which the comparison ignores one (e.g. a visarga). The index can't look up the
+        // 2 that are left, so then every record is compared. That is slower, but such queries are rare.
+        var indexed = ValidSearchTerm(query);
         var ftsString = ToFts5Match(columns, query);
+        IQueryable<EntrySearchRecord> candidates = indexed
+            ? EntrySearchRecordsTable.Where(r => Sql.Ext.SQLite().Match(r, ftsString))
+            : EntrySearchRecordsTable;
         // An entry can only match a core field if the index has the query in a core column (that is how the core search
         // works too), so the JSON checks of the core fields only need to run for those entries. Without this, a query
         // that is common in examples would run them for every one of its thousands of example-only matches.
         var coreFtsString = ToFts5Match(CoreColumns, query);
-        var coreCandidates = EntrySearchRecordsTable.Where(r => Sql.Ext.SQLite().Match(r, coreFtsString)).Select(r => r.Id);
+        var coreCandidates = (indexed
+            ? EntrySearchRecordsTable.Where(r => Sql.Ext.SQLite().Match(r, coreFtsString))
+            : EntrySearchRecordsTable).Select(r => r.Id);
 
         if (extraOnly)
         {
             // Only the entries the extra fields add: the MATCH never looks at the core columns,
             // and the core checks run only to throw out the (few) entries the core search already returns.
             return
-                from searchRecord in EntrySearchRecordsTable
+                from searchRecord in candidates
                 from entry in queryable.InnerJoin(r => r.Id == searchRecord.Id)
-                where Sql.Ext.SQLite().Match(searchRecord, ftsString) &&
-                    ((definition && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Definition, query, matchDiacritics))
+                where ((definition && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Definition, query, matchDiacritics))
                     || (examples && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Example, query, matchDiacritics))
                     || (examples && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Translation, query, matchDiacritics)))
                     && !(coreCandidates.Contains(searchRecord.Id) &&
@@ -149,10 +156,9 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         }
 
         return
-            from searchRecord in EntrySearchRecordsTable
+            from searchRecord in candidates
             from entry in queryable.InnerJoin(r => r.Id == searchRecord.Id)
-            where Sql.Ext.SQLite().Match(searchRecord, ftsString) &&
-                ((coreCandidates.Contains(searchRecord.Id) &&
+            where ((coreCandidates.Contains(searchRecord.Id) &&
                     (entry.LexemeForm.SearchValue(queryWithoutMorphTokens, matchDiacritics)
                     || entry.CitationForm.SearchValue(query, matchDiacritics)
                     || entry.Senses.Any(s => s.Gloss.SearchValue(query, matchDiacritics))
@@ -161,7 +167,6 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
                 || (definition && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Definition, query, matchDiacritics))
                 || (examples && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Example, query, matchDiacritics))
                 || (examples && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Translation, query, matchDiacritics)))
-            // (a let before the MATCH would push it into a subquery, which linq2db can't build)
             let coreMatches = coreCandidates.Contains(searchRecord.Id) &&
                 (entry.LexemeForm.SearchValue(queryWithoutMorphTokens, matchDiacritics)
                 || entry.CitationForm.SearchValue(query, matchDiacritics)
@@ -236,6 +241,10 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
     // the fts tokenizer drops combining diacritics, so they don't count toward its 3 char trigram minimum
     public bool ValidSearchTerm(string query) => SearchQuery.SupportsExtraFields(query)
         && SearchQuery.SupportsExtraFields(SearchTextFolding.Fold(query));
+
+    /// <summary>Only a search in extra fields is done here for a query the index can't look up</summary>
+    public bool CanSearch(string query, ExtraSearchFields extraFields) =>
+        ValidSearchTerm(query) || (extraFields != ExtraSearchFields.None && SearchQuery.SupportsExtraFields(query));
 
     public static string? Best(MultiString ms, WritingSystem[] wss, WritingSystemType type)
     {
