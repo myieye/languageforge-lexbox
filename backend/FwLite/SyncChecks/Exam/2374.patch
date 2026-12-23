@@ -1,6 +1,6 @@
 Sync crashed when a complex form had been deleted.
 Test: DisplayName~ComplexFormTests.ComplexForm_DeletedInFwLite
-Finding: Crash: Sync: KeyNotFoundException in FwDataMiniLcmApi.DeleteComplexFormComponent
+Finding: Crash: Sync: KeyNotFoundException in FwDataMiniLcmApi
 diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
 index cb10d6f0..41e20f91 100644
 --- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
