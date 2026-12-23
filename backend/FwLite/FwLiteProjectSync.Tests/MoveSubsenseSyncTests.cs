@@ -49,6 +49,24 @@ public class MoveSubsenseSyncTests : IAsyncLifetime
             .Which.SensesOS.Select(s => s.Guid).Should().Equal(ids[1], ids[2]);
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ParentDeletedInCrdt_KeepsASenseThatWasMovedBetweenItsSubsenses()
+    {
+        var entry = await CreateEntryWithSenseTree([-1, 0, 0, -1]);
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var ids = entry.Senses.Select(s => s.Id).ToArray();
+
+        await CrdtApi.MoveSense(entry.Id, ids[3], new BetweenPosition(ids[1], ids[2]));
+        await CrdtApi.DeleteSense(entry.Id, ids[0]);
+        await SyncUntilQuiet(snapshot);
+
+        Guid[] expected = [ids[1], ids[3], ids[2]];
+        (await CrdtApi.GetEntry(entry.Id))!.Senses.Select(s => s.Id).Should().Equal(expected);
+        (await FwDataApi.GetEntry(entry.Id))!.Senses.Select(s => s.Id).Should().Equal(expected);
+    }
+
     [Theory]
     [Trait("Category", "Integration")]
     [MemberData(nameof(SubsenseEdits))]
