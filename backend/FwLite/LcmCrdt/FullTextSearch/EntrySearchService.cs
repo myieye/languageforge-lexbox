@@ -171,10 +171,11 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
             let headword = entry.Headword(wsId)
             let headwordQuery = string.IsNullOrEmpty((Json.Value(entry.CitationForm, ms => ms[wsId]) ?? "").Trim())
                 ? queryWithoutMorphTokens : query
-            let headwordMatches = SqlHelpers.ContainsIgnoreCaseAccents(headword, headwordQuery, matchDiacritics)
-            let headwordPrefixMatches = SqlHelpers.StartsWithIgnoreCaseAccents(headword, headwordQuery, matchDiacritics)
-            let headwordExactMatches = SqlHelpers.ContainsIgnoreCaseAccents(headword, headwordQuery, true)
-            let headwordExactPrefixMatches = SqlHelpers.StartsWithIgnoreCaseAccents(headword, headwordQuery, true)
+            // headwordQuery has no morph markers, so it can match the headword of an entry that is only here for an extra field
+            let headwordMatches = coreMatches && SqlHelpers.ContainsIgnoreCaseAccents(headword, headwordQuery, matchDiacritics)
+            let headwordPrefixMatches = headwordMatches && SqlHelpers.StartsWithIgnoreCaseAccents(headword, headwordQuery, matchDiacritics)
+            let headwordExactMatches = headwordMatches && SqlHelpers.ContainsIgnoreCaseAccents(headword, headwordQuery, true)
+            let headwordExactPrefixMatches = headwordMatches && SqlHelpers.StartsWithIgnoreCaseAccents(headword, headwordQuery, true)
             select new FilterProjection(entry, searchRecord, headword, headwordMatches, headwordPrefixMatches, headwordExactMatches, headwordExactPrefixMatches, coreMatches, definitionMatches);
     }
 

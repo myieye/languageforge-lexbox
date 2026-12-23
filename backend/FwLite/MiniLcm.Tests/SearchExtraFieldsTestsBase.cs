@@ -220,6 +220,16 @@ public abstract class SearchExtraFieldsTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task AnExampleMatchDoesNotRankAsAHeadwordMatch_WhenTheQueryHasMorphMarkers()
+    {
+        // the root's own headword doesn't match "tamba-", only its example does
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "tamba" }, MorphType = MorphTypeKind.Root, Senses = [new() { ExampleSentences = [new() { Sentence = { ["en"] = new RichString("with tamba- in it") } }] }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "longtamba" }, MorphType = MorphTypeKind.Prefix });
+
+        (await Search("tamba-", ExtraSearchFields.All)).Should().Equal("longtamba", "tamba");
+    }
+
+    [Fact]
     public async Task CoreOrder_IsTheSameWithExtraFields()
     {
         // a second gloss match whose examples repeat the query must not overtake the first because of them
