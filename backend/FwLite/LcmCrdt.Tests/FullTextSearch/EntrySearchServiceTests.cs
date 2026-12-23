@@ -504,6 +504,23 @@ public class EntrySearchServiceTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task RecordsWrittenByAnOlderAppAreRebuilt()
+    {
+        var entry = await fixture.Api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["fr"] = "word" },
+            Senses = [new Sense { ExampleSentences = [new ExampleSentence { Sentence = { ["fr"] = new RichString("wanderer", "fr") } }] }]
+        });
+        // an app from before the example columns replaces the row without them
+        await _service.RemoveSearchRecord(entry.Id);
+        await _context.Database.ExecuteSqlAsync($"INSERT INTO EntrySearchRecord(Id, Headword, LexemeForm, CitationForm, Definition, Gloss) VALUES ({entry.Id}, 'word', 'word', '', '', '')");
+
+        await _service.RegenerateIfMissing();
+
+        (await _service.EntrySearchRecords.AsNoTracking().SingleAsync(r => r.Id == entry.Id)).Example.Should().Be("wanderer");
+    }
+
     // the order of an entry's senses in its record is not defined, and doesn't matter to a search
     private static (Guid, string) Words(EntrySearchRecord record)
     {

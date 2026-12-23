@@ -431,9 +431,9 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
 
     public async Task RegenerateIfMissing()
     {
-        if (await HasMissingEntries())
+        if (await HasMissingEntries() || await HasIncompleteRecords())
         {
-            logger.LogWarning("Regenerating entry search table because it is missing entries. This may take a while.");
+            logger.LogWarning("Regenerating entry search table because it is missing entries or columns. This may take a while.");
             await RegenerateEntrySearchTable();
         }
     }
@@ -442,6 +442,12 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
     {
         //not using a query to check Ids because the Id on the search table isn't indexed so it will be slow
         return await EntrySearchRecordsTable.CountAsync() != await dbContext.Set<Entry>().CountAsync();
+    }
+
+    // An older app, from before these columns, can still open the project. It leaves them null in every record it writes.
+    private async Task<bool> HasIncompleteRecords()
+    {
+        return await EntrySearchRecordsTable.AnyAsync(r => Sql.Expr<bool>($"{r.Example} IS NULL"));
     }
 
     private static EntrySearchRecord ToEntrySearchRecord(Entry entry, WritingSystem[] writingSystems,
