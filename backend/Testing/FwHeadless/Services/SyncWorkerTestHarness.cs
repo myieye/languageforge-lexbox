@@ -271,18 +271,6 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         services.AddSingleton(SyncJobStatusMock.Object);
         services.AddSingleton(MetadataServiceMock.Object);
 
-        // Mock media sync; the real one pulls in extra infrastructure we don't want in unit tests.
-        var mediaFileService = new Mock<MediaFileService>(MockBehavior.Strict, null!, Options.Create(Config), SendReceiveMock.Object);
-        mediaFileService
-            .Setup(s => s.SyncMediaFiles(It.IsAny<SIL.LCModel.LcmCache>()))
-            .Callback(() => Steps.Add(MediaSyncFwData))
-            .ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
-        mediaFileService
-            .Setup(s => s.SyncMediaFiles(ProjectId, It.IsAny<LcmCrdt.MediaServer.LcmMediaService>()))
-            .Callback(() => Steps.Add(MediaSyncCrdt))
-            .Returns(Task.CompletedTask);
-        services.AddSingleton(mediaFileService.Object);
-
         services.AddMemoryCache();
         services.AddTestFwDataBridge(mockProjectLoader: true);
 
@@ -291,22 +279,8 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         services.Configure<LcmCrdtConfig>(c => c.ProjectPath = Config.ProjectStorageRoot);
 
         // Register after AddLcmCrdtClientCore so our mocks win over any defaults.
-        var httpClientFactory = new Mock<IHttpClientFactory>(MockBehavior.Strict);
-        httpClientFactory
-            .Setup(f => f.CreateClient(FwHeadlessKernel.LexboxHttpClientName))
-            .Returns(new HttpClient { BaseAddress = new Uri(Config.LexboxUrl) });
-        services.AddSingleton(httpClientFactory.Object);
-
-        var crdtHttpSyncService = new Mock<CrdtHttpSyncService>(MockBehavior.Strict, NullLogger<CrdtHttpSyncService>.Instance, new Mock<IRefitHttpServiceFactory>().Object, new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()));
-        crdtHttpSyncService
-            .Setup(s => s.TestAuth(It.IsAny<HttpClient>()))
-            .Callback(() => Steps.Add(TestAuth))
-            .ReturnsAsync(authSuccess);
-        services.AddSingleton(crdtHttpSyncService.Object);
-
-        // SyncWorker only passes this through to MediaFileService.
-        services.AddSingleton(_ =>
-            new Mock<LcmCrdt.MediaServer.LcmMediaService>(MockBehavior.Loose, null!, null!, null!, Options.Create(new LcmCrdt.LcmCrdtConfig()), null!, null!, NullLogger<LcmCrdt.MediaServer.LcmMediaService>.Instance).Object);
+        AddFakeLexboxConnection(services, Config, authSuccess, Steps.Add);
+        AddFakeMedia(services, Config, SendReceiveMock.Object, Steps.Add);
 
         var syncService = new Mock<CrdtFwdataProjectSyncService>(
             MockBehavior.Strict,
@@ -345,6 +319,42 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         services.AddSingleton<SafeLoggingProgress>();
 
         return services.BuildServiceProvider(validateScopes: true);
+    }
+
+    /// <summary>Lets SyncWorker believe that it can (or can't) log in to Lexbox</summary>
+    internal static void AddFakeLexboxConnection(IServiceCollection services, FwHeadlessConfig config, bool authSuccess = true, Action<SyncStep>? onStep = null)
+    {
+        var httpClientFactory = new Mock<IHttpClientFactory>(MockBehavior.Strict);
+        httpClientFactory
+            .Setup(f => f.CreateClient(FwHeadlessKernel.LexboxHttpClientName))
+            .Returns(new HttpClient { BaseAddress = new Uri(config.LexboxUrl) });
+        services.AddSingleton(httpClientFactory.Object);
+
+        var crdtHttpSyncService = new Mock<CrdtHttpSyncService>(MockBehavior.Strict, NullLogger<CrdtHttpSyncService>.Instance, new Mock<IRefitHttpServiceFactory>().Object, new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()));
+        crdtHttpSyncService
+            .Setup(s => s.TestAuth(It.IsAny<HttpClient>()))
+            .Callback(() => onStep?.Invoke(TestAuth))
+            .ReturnsAsync(authSuccess);
+        services.AddSingleton(crdtHttpSyncService.Object);
+    }
+
+    /// <summary>The real media sync pulls in extra infrastructure we don't want in unit tests</summary>
+    internal static void AddFakeMedia(IServiceCollection services, FwHeadlessConfig config, ISendReceiveService sendReceiveService, Action<SyncStep>? onStep = null)
+    {
+        var mediaFileService = new Mock<MediaFileService>(MockBehavior.Strict, null!, Options.Create(config), sendReceiveService);
+        mediaFileService
+            .Setup(s => s.SyncMediaFiles(It.IsAny<LcmCache>()))
+            .Callback(() => onStep?.Invoke(MediaSyncFwData))
+            .ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
+        mediaFileService
+            .Setup(s => s.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmCrdt.MediaServer.LcmMediaService>()))
+            .Callback(() => onStep?.Invoke(MediaSyncCrdt))
+            .Returns(Task.CompletedTask);
+        services.AddSingleton(mediaFileService.Object);
+
+        // SyncWorker only passes this through to MediaFileService.
+        services.AddSingleton(_ =>
+            new Mock<LcmCrdt.MediaServer.LcmMediaService>(MockBehavior.Loose, null!, null!, null!, Options.Create(new LcmCrdtConfig()), null!, null!, NullLogger<LcmCrdt.MediaServer.LcmMediaService>.Instance).Object);
     }
 
     private void SetupFwDataProject(ServiceProvider sp, bool createFile = true)
