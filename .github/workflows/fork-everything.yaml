@@ -12,7 +12,7 @@ on:
   push:
     branches:
       - claude/everything
-      - claude/fork-kind-workflow # while this workflow is being developed
+      - claude/fork-kind-* # while this workflow is being developed
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,6 +22,7 @@ permissions:
   contents: read
 
 env:
+  DOCKER_BUILD_RECORD_UPLOAD: false
   # Not VERSION: MSBuild would take that as the version of every project
   IMAGE_VERSION: fork-${{ github.sha }}
 

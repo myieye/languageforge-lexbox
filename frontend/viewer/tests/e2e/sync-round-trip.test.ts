@@ -1,3 +1,6 @@
+import {mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {expect, test} from './helpers/fixtures';
 import {ensureProjectCrdtReady, getPendingCrdtChanges} from './helpers/project-operations';
 import {FieldWorksRepo} from './helpers/fieldworks-repo';
@@ -6,7 +9,7 @@ import {HomePage} from '../pages/home.page';
 import {ProjectPage} from '../pages/project.page';
 import type {IEntry} from '../../src/lib/dotnet-types';
 
-test('Round trip: an edit reaches the FieldWorks file and a FieldWorks edit comes back', async ({page, fwLite}, testInfo) => {
+test('Round trip: an edit reaches the FieldWorks file and a FieldWorks edit comes back', async ({page, fwLite}) => {
   const homePage = new HomePage(page);
   await homePage.waitFor();
   await homePage.ensureLoggedIn(lexboxServer, testUser, testPassword);
@@ -32,12 +35,15 @@ test('Round trip: an edit reaches the FieldWorks file and a FieldWorks edit come
   await expect.poll(() => getPendingCrdtChanges(page, lexboxServer, projectCode)).toBeGreaterThan(0);
   await projectPage.syncWithFieldWorksClassic({fwdataChanges: 1, crdtChanges: 0});
 
-  const fieldWorks = await FieldWorksRepo.clone(lexboxServer, projectCode, testUser, testPassword, testInfo.outputPath('fieldworks-repo'));
+  // Not in the test results: CI uploads those, and a FieldWorks project can name people
+  const cloneDir = join(await mkdtemp(join(tmpdir(), 'fw-lite-e2e-')), projectCode);
+  const fieldWorks = await FieldWorksRepo.clone(lexboxServer, projectCode, testUser, testPassword, cloneDir);
   expect(await fieldWorks.getGloss(entry.id, 'en')).toBe(fwLiteGloss);
 
   const fieldWorksGloss = `from-fieldworks-${Date.now()}`;
   await fieldWorks.changeGloss(entry.id, 'en', fieldWorksGloss);
   await projectPage.syncWithFieldWorksClassic({fwdataChanges: 0, crdtChanges: 1});
+  // The server tells FW Lite about the change, so it arrives without another sync
   await expect(glossInput).toHaveValue(fieldWorksGloss);
 
   // The second sync must not have put the older gloss back
