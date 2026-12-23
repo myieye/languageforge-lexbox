@@ -555,6 +555,48 @@ public class EntryRestoreTests : IAsyncLifetime
         targetNow.Senses.Should().OnlyContain(s => s.ExampleSentences.Count == 1);
     }
 
+    // A device only stores some past states. One that got the whole history in a single sync never stored the sense under the deleted entry
+    [Fact]
+    public async Task PartsMovedAwayWhileTheEntryWasDeleted_AreAlsoFoundByANewDevice()
+    {
+        var (origin, target) = (await CreateEntry("origin", NewSense("moves twice", "example")), await CreateEntry("target"));
+        var entry = await CreateEntry("word");
+        var senseId = origin.Senses[0].Id;
+        await Api.MoveSense(entry.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        var offline = await AddSyncedDevice();
+        await Api.DeleteEntry(entry.Id);
+        await offline.Api.MoveSense(target.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await SyncWith(offline);
+        var newDevice = await AddSyncedDevice();
+
+        await newDevice.GetService<EntryRestoreService>().RestoreEntry(entry.Id);
+
+        (await newDevice.Api.GetEntry(target.Id))!.Senses.Should().ContainSingle(s => s.Id == senseId)
+            .Which.ExampleSentences.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LinkToASenseThatWasMovedMeanwhile_FollowsTheSense(bool restoreComplexForm)
+    {
+        var target = await CreateEntry("target");
+        var component = await CreateEntry("component", NewSense("moves"));
+        var complexForm = await CreateEntry("complex form");
+        var senseId = component.Senses[0].Id;
+        await Api.CreateComplexFormComponent(new ComplexFormComponent { ComplexFormEntryId = complexForm.Id, ComponentEntryId = component.Id, ComponentSenseId = senseId });
+        var offline = await AddSyncedDevice();
+        var deletedId = restoreComplexForm ? complexForm.Id : component.Id;
+        await Api.DeleteEntry(deletedId);
+        await offline.Api.MoveSense(target.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await SyncWith(offline);
+
+        (await Service.RestoreEntry(deletedId)).LeftOut.Should().BeEmpty();
+
+        var link = (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+        (link.ComponentEntryId, link.ComponentSenseId).Should().Be((target.Id, senseId));
+    }
+
     // A row whose parent is missing would fail the foreign key check, and with it every later sync
     [Theory]
     [InlineData(true)]

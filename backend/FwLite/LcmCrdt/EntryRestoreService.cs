@@ -78,7 +78,7 @@ public class EntryRestoreService(
             await references.FindMissing(LeftOutPartKind.SemanticDomain, db.SemanticDomains, sense.SemanticDomains, before?.SemanticDomains);
             await references.FindMissing(LeftOutPartKind.PartOfSpeech, db.PartsOfSpeech, [], PartOfSpeechOf(before));
         }
-        var links = await GetLostLinks(history, references, db, entryId, senseIds);
+        var links = await GetLostLinks(history, references, db, entryId, senses.ToDictionary(s => s.Child.Id, s => s.MovedTo ?? s.ParentId));
 
         await using var repo = await repoFactory.CreateRepoAsync();
         var oldHomographNumber = entry.HomographNumber;
@@ -107,7 +107,7 @@ public class EntryRestoreService(
         References references,
         LcmCrdtDbContext db,
         Guid entryId,
-        HashSet<Guid> restoredSenseIds)
+        Dictionary<Guid, Guid> restoredSenseEntryIds)
     {
         List<ComplexFormComponent> links = [], addedLater = [];
         foreach (var link in await history.GetDeleted<ComplexFormComponent>())
@@ -119,8 +119,14 @@ public class EntryRestoreService(
             // If the other entry was deleted first, it took the link along; nobody removed the link itself.
             if (!hadLink && !history.IsAfterDelete(link) && !history.WasEverDeleted(otherEntryId)) continue;
 
-            var bothEndsExist = await db.Entries.AnyAsync(e => e.Id == otherEntryId)
-                && (link.ComponentSenseId is not { } senseId || restoredSenseIds.Contains(senseId) || await db.Senses.AnyAsync(s => s.Id == senseId));
+            // The linked sense may have been moved meanwhile. FieldWorks can't store a link to a sense under another entry than its own.
+            if (link.ComponentSenseId is { } senseId)
+            {
+                link.ComponentEntryId = restoredSenseEntryIds.TryGetValue(senseId, out var restoredTo) ? restoredTo
+                    : await db.Senses.Where(s => s.Id == senseId).Select(s => s.EntryId).FirstOrDefaultAsync();
+            }
+            var linkedEntryIds = new[] { link.ComplexFormEntryId, link.ComponentEntryId }.Where(id => id != entryId).ToHashSet();
+            var bothEndsExist = await db.Entries.CountAsync(e => linkedEntryIds.Contains(e.Id)) == linkedEntryIds.Count;
             if (bothEndsExist) (hadLink ? links : addedLater).Add(link);
             else if (hadLink) await references.LeaveOut<Entry>(isComplexForm ? LeftOutPartKind.Component : LeftOutPartKind.ComplexForm, otherEntryId);
         }
@@ -157,9 +163,12 @@ public class EntryRestoreService(
     {
         public static async Task<PartsHistory> Load(DataModel dataModel, ICrdtDbContext db, Guid entryId)
         {
-            var parts = await GetReferencing(db, [entryId]);
+            var deletion = DeletedBy((await GetChanges(db, [entryId]))[entryId])
+                ?? throw new InvalidOperationException($"Entry {entryId} is deleted, but no change deleted it");
+            var beforeDelete = await dataModel.OpenBeforeCommit(deletion);
+            var parts = await GetReferencing(db, beforeDelete, [entryId]);
             var senseIds = parts.Where(p => p.TypeName == nameof(Sense)).Select(p => p.EntityId).ToArray();
-            if (senseIds.Length > 0) parts.UnionWith(await GetReferencing(db, senseIds));
+            if (senseIds.Length > 0) parts.UnionWith(await GetReferencing(db, beforeDelete, senseIds));
 
             var linkEnds = new List<Guid>();
             foreach (var part in parts.Where(p => p.TypeName == nameof(ComplexFormComponent)))
@@ -169,7 +178,6 @@ public class EntryRestoreService(
             }
 
             var changes = await GetChanges(db, [entryId, .. parts.Select(p => p.EntityId), .. linkEnds]);
-            var deletion = DeletedBy(changes[entryId]) ?? throw new InvalidOperationException($"Entry {entryId} is deleted, but no change deleted it");
             var partTypes = parts.ToLookup(p => p.TypeName switch
             {
                 nameof(Sense) => typeof(Sense),
@@ -177,14 +185,21 @@ public class EntryRestoreService(
                 nameof(ComplexFormComponent) => typeof(ComplexFormComponent),
                 _ => typeof(object),
             }, p => p.EntityId);
-            return new PartsHistory(dataModel, await dataModel.OpenBeforeCommit(deletion), deletion, partTypes, changes);
+            return new PartsHistory(dataModel, beforeDelete, deletion, partTypes, changes);
         }
 
-        private static async Task<HashSet<(string TypeName, Guid EntityId)>> GetReferencing(ICrdtDbContext db, Guid[] ids)
+        private static async Task<HashSet<(string TypeName, Guid EntityId)>> GetReferencing(ICrdtDbContext db, ModelAtCommit? beforeDelete, Guid[] ids)
         {
             var parts = await db.Snapshots.Where(s => s.References.Any(r => ids.Contains(r)))
                 .Select(s => new { s.TypeName, s.EntityId }).Distinct().ToArrayAsync();
-            return [.. parts.Select(p => (p.TypeName, p.EntityId))];
+            HashSet<(string, Guid)> all = [.. parts.Select(p => (p.TypeName, p.EntityId))];
+            if (beforeDelete is null) return all;
+            // Not every past state is stored: a part that was moved away since, and that came in by the same sync as the delete, isn't found above
+            foreach (var id in ids)
+            {
+                await foreach (var part in beforeDelete.WhereReferences(id)) all.Add((part.TypeName, part.EntityId));
+            }
+            return all;
         }
 
         private static async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetChanges(ICrdtDbContext db, HashSet<Guid> ids)
