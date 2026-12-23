@@ -13,7 +13,7 @@ public static class LinkGraph
     /// </summary>
     /// <param name="throughSenses">
     /// True is the rule for users: every link counts.
-    /// False is the rule for replaying changes: links to senses never make a loop, except to the entry's own sense.
+    /// False is the rule for applying changes: links to senses never make a loop, except to the entry's own sense.
     /// FieldWorks can hold loops through a sense, so dropping one here would delete it there on the next sync.
     /// </param>
     public static async ValueTask<bool> WouldCreateLoop(Link candidate,

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MiniLcm.Validators;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -36,12 +37,16 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
 
     public override async ValueTask<ComplexFormComponent> NewEntity(Commit commit, IChangeContext context)
     {
+        // Older links keep the rules they were added with: projects were edited and synced on top of the result, so replaying
+        // them differently can drop a link that is live (e.g. as a duplicate of one that was then deleted), here and in FieldWorks.
+        var useOldRules = commit.ChangeEntities.Single(c => ReferenceEquals(c.Change, this)).AuthoredModelVersion
+            < LcmCrdtKernel.ComponentLinksModelVersion;
         var complexFormEntry = await context.GetCurrent<Entry>(ComplexFormEntryId);
         Sense? componentSense = null;
         if (ComponentSenseId is not null)
             componentSense = await context.GetCurrent<Sense>(ComponentSenseId.Value);
         // Matches FwData, where a sense component's entry is always the sense's owner.
-        var componentEntryId = componentSense?.EntryId ?? ComponentEntryId;
+        var componentEntryId = useOldRules ? ComponentEntryId : componentSense?.EntryId ?? ComponentEntryId;
         var componentEntry = await context.GetCurrent<Entry>(componentEntryId);
         var shouldBeDeleted = (complexFormEntry is null or {DeletedAt: not null } ||
                                componentEntry is null or { DeletedAt: not null } ||
@@ -59,7 +64,7 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
                 ? commit.DateTime
                 : (DateTime?)null,
         };
-        if (component.DeletedAt is null && await CreatesLoopOrDuplicate(component, context))
+        if (component.DeletedAt is null && await CreatesLoopOrDuplicate(component, context, useOldRules))
         {
             component.DeletedAt = commit.DateTime;
         }
@@ -67,14 +72,18 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
         return component;
     }
 
-    private static async ValueTask<bool> CreatesLoopOrDuplicate(ComplexFormComponent component, IChangeContext context)
+    private static async ValueTask<bool> CreatesLoopOrDuplicate(ComplexFormComponent component, IChangeContext context, bool useOldRules)
     {
-        var isDuplicate = await context.GetObjectsReferencing(component.ComplexFormEntryId)
+        var isDuplicate = await ComponentsOf(component.ComplexFormEntryId).AnyAsync(c =>
+            c.ComponentEntryId == component.ComponentEntryId && c.ComponentSenseId == component.ComponentSenseId);
+        if (isDuplicate || await context.WouldCreateLoop(component.ToLink())) return true;
+        // Old apps only saw components, but refused more loops of them
+        return useOldRules && await LinkGraph.WouldCreateLoop(component.ToLink(),
+            entryId => ComponentsOf(entryId).Select(c => c.ToLink()),
+            throughSenses: true);
+
+        IAsyncEnumerable<ComplexFormComponent> ComponentsOf(Guid entryId) => context.GetObjectsReferencing(entryId)
             .OfType<ComplexFormComponent>()
-            .AnyAsync(c => c.DeletedAt is null && c.Id != component.Id
-                && c.ComplexFormEntryId == component.ComplexFormEntryId
-                && c.ComponentEntryId == component.ComponentEntryId
-                && c.ComponentSenseId == component.ComponentSenseId);
-        return isDuplicate || await context.WouldCreateLoop(component.ToLink());
+            .Where(c => c.DeletedAt is null && c.Id != component.Id && c.ComplexFormEntryId == entryId);
     }
 }
