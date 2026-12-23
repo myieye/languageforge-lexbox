@@ -155,4 +155,31 @@ public class RestoreEntrySyncTests : IAsyncLifetime
         await AssertBothHave(target.Id, targetEdited);
         (await Sync()).Should().Be((0, 0));
     }
+
+    [Fact]
+    public async Task LinkedSenseMovedInFieldWorksWhileDeletedInLite_DoesNotBlockTheSync()
+    {
+        var target = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "target" } });
+        var component = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "component" }, Senses = [new Sense { Gloss = { ["en"] = "moves" } }] });
+        var (complexFormId, senseId) = (Guid.NewGuid(), component.Senses[0].Id);
+        await FwData.CreateEntry(new Entry
+        {
+            Id = complexFormId,
+            LexemeForm = { ["en"] = "complex form" },
+            Components = [new() { ComplexFormEntryId = complexFormId, ComponentEntryId = component.Id, ComponentSenseId = senseId }],
+        });
+        await _fixture.SyncService.Import(Crdt, FwData);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await Crdt.DeleteEntry(component.Id);
+        await FwData.MoveSense(target.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        var expected = (await FwData.GetEntry(complexFormId))!;
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await Restore(component.Id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        await AssertBothHave(complexFormId, expected);
+        (await Sync()).Should().Be((0, 0));
+    }
 }
