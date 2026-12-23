@@ -1,3 +1,5 @@
+using System.Text;
+using MiniLcm.Culture;
 using MiniLcm.SyncHelpers;
 
 namespace MiniLcm.Tests;
@@ -222,5 +224,42 @@ public abstract class SearchExtraFieldsTestsBase : MiniLcmTestBase
         var core = await Search(Query, ExtraSearchFields.None);
         core.Should().HaveCount(3);
         (await Search(Query, ExtraSearchFields.All)).Should().StartWith(core);
+    }
+
+    // The matcher is tested on its own in TextMatchFixtureTests. This is about the whole search: an index in front of
+    // the matcher must not lose results, whether the text is in a core field or an extra one.
+    [Fact]
+    public async Task SearchFindsWhatTheMatcherMatches()
+    {
+        (string Text, string Query)[] pointed =
+        [
+            ("\u0643\u064E\u062A\u064E\u0628\u064E", "\u0643\u062A\u0628"), // Arabic, with and without vowel marks
+            ("\u05E9\u05B8\u05C1\u05DC\u05D5\u05B9\u05DD", "\u05E9\u05DC\u05D5\u05DD"), // Hebrew, with and without points
+            ("\u072B\u0720\u0733\u0721\u0733\u0710", "\u072B\u0720\u0721\u0710"), // Syriac, with and without vowels
+        ];
+        var cases = TextMatchFixtureTests.LoadCases().Select(c => (c.Text, c.Query, c.MatchDiacritics))
+            .Concat(pointed.SelectMany(p => new[] { (p.Text, p.Query, false), (p.Query, p.Text, false), (p.Text, p.Query, true) }))
+            .ToArray();
+
+        var wrong = new List<string>();
+        foreach (var (text, query, matchDiacritics) in cases)
+        {
+            var expected = text.Normalize(NormalizationForm.FormD).ContainsDiacriticMatch(query.Normalize(NormalizationForm.FormD), matchDiacritics);
+            var core = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = text } });
+            var extra = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "zzz" }, Senses = [new() { Definition = { ["en"] = new RichString(text) } }] });
+
+            var options = new QueryOptions(MatchDiacritics: matchDiacritics);
+            var found = await Api.SearchEntries(query, options).AnyAsync(e => e.Id == core.Id);
+            if (found != expected) wrong.Add($"'{query}' in lexeme form '{text}' (matchDiacritics: {matchDiacritics}): {found}");
+            if (SearchQuery.SupportsExtraFields(query))
+            {
+                found = await Api.SearchEntries(query, options with { SearchFields = ExtraSearchFields.AllOnly }).AnyAsync(e => e.Id == extra.Id);
+                if (found != expected) wrong.Add($"'{query}' in definition '{text}' (matchDiacritics: {matchDiacritics}): {found}");
+            }
+
+            await Api.DeleteEntry(core.Id);
+            await Api.DeleteEntry(extra.Id);
+        }
+        wrong.Should().BeEmpty();
     }
 }

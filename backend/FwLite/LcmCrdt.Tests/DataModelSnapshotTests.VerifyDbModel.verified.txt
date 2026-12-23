@@ -21,6 +21,8 @@
       CitationForm (string) Required
       Definition (string) Required
       Example (string) Required
+      FoldedCore (string) Required
+      FoldedExtra (string) Required
       Gloss (string) Required
       Headword (string) Required
       LexemeForm (string) Required

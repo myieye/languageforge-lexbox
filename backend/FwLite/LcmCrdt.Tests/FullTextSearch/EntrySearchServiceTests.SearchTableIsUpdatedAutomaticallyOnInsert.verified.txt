@@ -10,5 +10,7 @@ es_definition1
 definition2
 es_definition2,
   Example: ,
-  Translation: 
+  Translation: ,
+  FoldedCore: ,
+  FoldedExtra: 
 }

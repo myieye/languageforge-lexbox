@@ -60,6 +60,14 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("FoldedCore")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FoldedExtra")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Gloss")
                     .IsRequired()
                     .HasColumnType("TEXT");

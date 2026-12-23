@@ -13,4 +13,7 @@ public record EntrySearchRecord
     // example sentences and their translations, values separated by EntrySearchService.ValueSeparator
     public string Example { get; init; } = "";
     public string Translation { get; init; } = "";
+    // folded copies of the values above that the tokenizer can't match the way the search compares text (see SearchTextFolding)
+    public string FoldedCore { get; init; } = "";
+    public string FoldedExtra { get; init; } = "";
 }

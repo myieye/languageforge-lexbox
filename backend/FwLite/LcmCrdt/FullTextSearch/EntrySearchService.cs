@@ -84,14 +84,14 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
 
     // The columns the core search post-filters on. Restricting the MATCH to them keeps trigram hits
     // in Definition/Example/Translation from producing candidate rows the post-filter then throws away.
-    internal const string CoreColumnFilter = "{Headword LexemeForm CitationForm Gloss} : ";
+    private const string CoreColumns = "Headword LexemeForm CitationForm Gloss FoldedCore";
 
     private IQueryable<FilterProjection> FilterInternal(IQueryable<Entry> queryable, string query, WritingSystemId wsId, MorphType[] morphTypes, bool matchDiacritics, ExtraSearchFields extraFields = ExtraSearchFields.None)
     {
         var queryWithoutMorphTokens = StripMorphTokens(query, morphTypes);
         if (extraFields != ExtraSearchFields.None)
             return FilterInternalExtra(queryable, query, queryWithoutMorphTokens, wsId, matchDiacritics, extraFields);
-        var ftsString = CoreColumnFilter + ToFts5LiteralString(query);
+        var ftsString = ToFts5Match(CoreColumns, query);
 
         return
             from searchRecord in EntrySearchRecordsTable
@@ -119,12 +119,12 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var definition = extraFields.HasFlag(ExtraSearchFields.Definition);
         var examples = extraFields.HasFlag(ExtraSearchFields.Examples);
         var extraOnly = extraFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches);
-        var columns = (extraOnly ? "" : "Headword LexemeForm CitationForm Gloss") + (definition ? " Definition" : "") + (examples ? " Example Translation" : "");
-        var ftsString = $"{{{columns}}} : {ToFts5LiteralString(query)}";
+        var columns = (extraOnly ? "" : CoreColumns) + (definition ? " Definition" : "") + (examples ? " Example Translation" : "") + " FoldedExtra";
+        var ftsString = ToFts5Match(columns, query);
         // An entry can only match a core field if the index has the query in a core column (that is how the core search
         // works too), so the JSON checks of the core fields only need to run for those entries. Without this, a query
         // that is common in examples would run them for every one of its thousands of example-only matches.
-        var coreFtsString = CoreColumnFilter + ToFts5LiteralString(query);
+        var coreFtsString = ToFts5Match(CoreColumns, query);
         var coreCandidates = EntrySearchRecordsTable.Where(r => Sql.Ext.SQLite().Match(r, coreFtsString)).Select(r => r.Id);
 
         if (extraOnly)
@@ -217,6 +217,13 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         return input;
     }
 
+    private static string ToFts5Match(string columns, string query)
+    {
+        var literal = ToFts5LiteralString(query);
+        var foldedLiteral = ToFts5LiteralString(SearchTextFolding.Fold(query));
+        return $"{{{columns}}} : ({literal} OR {foldedLiteral})";
+    }
+
     private static string ToFts5LiteralString(string query)
     {
         // https://sqlite.org/fts5.html#fts5_strings
@@ -226,7 +233,8 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
     }
 
     // the fts tokenizer drops combining diacritics, so they don't count toward its 3 char trigram minimum
-    public bool ValidSearchTerm(string query) => SearchQuery.SupportsExtraFields(query);
+    public bool ValidSearchTerm(string query) => SearchQuery.SupportsExtraFields(query)
+        && SearchQuery.SupportsExtraFields(SearchTextFolding.Fold(query));
 
     public static string? Best(MultiString ms, WritingSystem[] wss, WritingSystemType type)
     {
@@ -353,6 +361,8 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
             Gloss = record.Gloss,
             Example = record.Example,
             Translation = record.Translation,
+            FoldedCore = record.FoldedCore,
+            FoldedExtra = record.FoldedExtra,
         });
     }
 
@@ -440,16 +450,24 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
                 .Select(ws => headwords[ws.WsId])
                 .Where(h => !string.IsNullOrEmpty(h)));
 
+        var lexemeForm = LexemeForm(writingSystems, entry);
+        var citationForm = CitationForm(writingSystems, entry);
+        var gloss = Gloss(writingSystems, entry);
+        var definition = Definition(writingSystems, entry);
+        var example = Example(entry);
+        var translation = Translation(entry);
         return new EntrySearchRecord()
         {
             Id = entry.Id,
             Headword = headword,
-            LexemeForm = LexemeForm(writingSystems, entry),
-            CitationForm = CitationForm(writingSystems, entry),
-            Definition = Definition(writingSystems, entry),
-            Gloss = Gloss(writingSystems, entry),
-            Example = Example(entry),
-            Translation = Translation(entry)
+            LexemeForm = lexemeForm,
+            CitationForm = citationForm,
+            Definition = definition,
+            Gloss = gloss,
+            Example = example,
+            Translation = translation,
+            FoldedCore = SearchTextFolding.FoldedDifferences(ValueSeparator, headword, lexemeForm, citationForm, gloss),
+            FoldedExtra = SearchTextFolding.FoldedDifferences(ValueSeparator, definition, example, translation)
         };
     }
 
