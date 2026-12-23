@@ -8,7 +8,7 @@ namespace SyncChecks.Replay;
 /// <summary>Writes the list of commits that <see cref="RevisionPairs"/> chooses from. Run it again after changing <see cref="ChangeKinds"/>, or when FwLite starts to support something.</summary>
 public class HistorySurvey(ITestOutputHelper output)
 {
-    /// <summary>Set it to the file to write. Takes 10 to 20 minutes.</summary>
+    /// <summary>Set it to the file to write. Takes up to 45 minutes.</summary>
     public const string OutputVariable = "SYNC_CHECKS_SURVEY";
 
     [Fact]

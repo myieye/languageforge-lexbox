@@ -16,12 +16,15 @@ public class ReferencedMediaAdapter : IMediaAdapter
 {
     private readonly ConcurrentDictionary<Guid, string> _paths = [];
 
+    /// <param name="relativePath">The path in the project's folder for linked files</param>
+    public static MediaUri UriOf(string relativePath) => new(new Guid(MD5.HashData(Encoding.UTF8.GetBytes(relativePath))), "localhost");
+
     public MediaUri MediaUriFromPath(string path, LcmCache cache)
     {
         var relativePath = Path.GetRelativePath(cache.LangProject.LinkedFilesRootDir, path);
-        var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes(relativePath)));
-        _paths.TryAdd(id, relativePath);
-        return new MediaUri(id, "localhost");
+        var uri = UriOf(relativePath);
+        _paths.TryAdd(uri.FileId, relativePath);
+        return uri;
     }
 
     public string? PathFromMediaUri(MediaUri mediaUri, LcmCache cache) =>

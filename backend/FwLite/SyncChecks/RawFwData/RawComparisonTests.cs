@@ -243,6 +243,15 @@ public class RawComparisonTests
             .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.Gloss (EmptyVsMissing)"));
     }
 
+    [Theory]
+    [InlineData("""<Run ws="en" />""", "LexSense.Definition (EmptyVsMissing)")]
+    [InlineData("""<Run space="preserve" ws="en" />""", "LexSense.Definition (EmptyVsMissing)")]
+    [InlineData("""<Run xml:space="preserve" ws="en"></Run>""", "LexSense.Definition (EmptyVsMissing)")]
+    [InlineData("""<Run ws="en" moveableObj="1" />""", "LexSense.Definition")]
+    public void TextWithoutCharactersRemoved_IsEmptyUnlessItHasAnObject(string run, string expected) =>
+        Compare(Sense(Definition(run)), Sense(Definition(run)), Sense("")).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, expected));
+
     [Fact]
     public void DateInAnotherFormat_IsTheSame()
     {

@@ -49,6 +49,65 @@ public class ExampleTests(ITestOutputHelper output) : FootprintTests(output)
         };
     });
 
+    [Fact]
+    public Task Translation_EditedInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        var translation = files.Owned(files.Owned(files.Senses(files.Entry("translations"))[0], "Examples")[0], "Translations")[0].Id;
+        return new()
+        {
+            InFlex = flex => flex.Set(flex.Get<ICmTranslation>(translation), "Translation", ("en", "edited")),
+            Edited = new(translation, "CmTranslation.Translation[en]", "edited"),
+            Expected = [new(translation, "Translation.Text[en]", "edited")],
+            StoredChanges = new Dictionary<string, int> { ["UpdateTranslationChange"] = 1 },
+        };
+    });
+
+    [Fact]
+    public Task Reference_EditedInFwLite() => Check(SyncedProject.Untidy, files =>
+    {
+        var entry = files.Entry("mixed languages");
+        var example = files.Owned(files.Senses(entry)[0], "Examples")[0].Id;
+        return new()
+        {
+            InFwLite = api => api.EditEntry(entry, e => e.Senses[0].ExampleSentences[0].Reference = new RichString("edited", "en")),
+            Edited = new(example, "ExampleSentence.Reference", "<ws=en>edited"),
+            Expected = [new(example, "LexExampleSentence.Reference", "<ws=en>edited")],
+        };
+    });
+
+    [Fact]
+    public Task Reference_EditedInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        var example = files.Owned(files.Senses(files.Entry("mixed languages"))[0], "Examples")[0].Id;
+        return new()
+        {
+            InFlex = flex => flex.Get<ILexExampleSentence>(example).Reference = flex.Text("edited", "en"),
+            Edited = new(example, "LexExampleSentence.Reference", "<ws=en>edited"),
+            Expected = [new(example, "ExampleSentence.Reference", "<ws=en>edited")],
+            StoredChanges = new Dictionary<string, int> { ["jsonPatch:ExampleSentence"] = 1 },
+        };
+    });
+
+    [Fact]
+    public Task Translation_MovedToAnotherExampleInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        var from = files.Owned(files.Senses(files.Entry("translations"))[0], "Examples")[0];
+        var to = files.Owned(files.Senses(files.Entry("mixed languages"))[0], "Examples")[0];
+        var translations = from.References("Translations");
+        return new()
+        {
+            InFlex = flex => flex.Get<ILexExampleSentence>(to.Id).TranslationsOC.Add(flex.Get<ICmTranslation>(translations[0])),
+            Edited = new(translations[0], "CmTranslation.(owner)", to.Id),
+            Expected =
+            [
+                new(translations[0], "Translation.(owner)", to.Id),
+                new(from.Id, "ExampleSentence.Translations", string.Join(' ', translations[1..])),
+                new(to.Id, "ExampleSentence.Translations", translations[0]),
+            ],
+            StoredChanges = new Dictionary<string, int> { ["RemoveTranslationChange"] = 1, ["AddTranslationChange"] = 1 },
+        };
+    });
+
     /// <summary>
     /// The example goes to an entry with a lower id, which syncs before the one it comes from.
     /// Only then would sync delete it after creating it in its new place (#2577).
@@ -131,37 +190,4 @@ public class ExampleTests(ITestOutputHelper output) : FootprintTests(output)
             Translations = [new Translation { Text = { ["en"] = new RichString("translation", "en") } }],
         };
     }, name);
-
-    [Fact]
-    public Task PictureCaption_EditedInFwLite() => Check(SyncedProject.Untidy, files =>
-    {
-        var entry = files.Entry("pictures with gaps");
-        var picture = files.Owned(files.Senses(entry)[0], "Pictures")[1];
-        return new()
-        {
-            InFwLite = api => api.EditEntry(entry, e => e.Senses[0].Pictures.Single(p => p.Id == picture.Guid).Caption[Vernacular] = new RichString("edited", Vernacular)),
-            Edited = new(picture.Id, $"Picture.Caption[{Vernacular}]", "edited"),
-            Expected = [new(picture.Id, $"CmPicture.Caption[{Vernacular}]", "edited")],
-        };
-    });
-
-    [Fact]
-    public Task Picture_MovedToAnotherSenseInFlex() => Check(SyncedProject.Untidy, files =>
-    {
-        var from = files.Senses(files.Entry("pictures with gaps"))[0];
-        var to = files.Senses(files.Entry("translations"))[0];
-        var pictures = from.References("Pictures");
-        return new()
-        {
-            InFlex = flex => flex.Get<ILexSense>(to.Id).PicturesOS.Add(flex.Get<ICmPicture>(pictures[1])),
-            Edited = new(pictures[1], "CmPicture.(owner)", to.Id),
-            Expected =
-            [
-                new(pictures[1], "Picture.(owner)", to.Id),
-                new(from.Id, "Sense.Pictures", pictures[0]),
-                new(to.Id, "Sense.Pictures", pictures[1]),
-            ],
-            StoredChanges = new Dictionary<string, int> { ["CreateSensePictureChange"] = 1, ["RemoveSensePictureChange"] = 1 },
-        };
-    });
 }

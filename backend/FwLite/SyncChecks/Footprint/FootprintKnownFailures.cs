@@ -31,6 +31,8 @@ public static class FootprintKnownFailures
     private const string NamelessSemanticDomain =
         "FLEx allows a semantic domain without a name or abbreviation, but SemanticDomainValidator requires both. An import doesn't validate them.";
 
+    private const string PublicationCopies = "FwLite keeps a copy of a publication in each entry that is in it, and the copies keep the old name.";
+
     private const string EmbeddedObject =
         "The id of an object embedded in text is copied as 8 characters. JSON replaces the ones that aren't valid Unicode, which about one id in five has, and sync writes the damaged id to FLEx.";
 
@@ -130,6 +132,12 @@ public static class FootprintKnownFailures
         .. Bug(KnownFailure.NoIssueFound, "An edit in FwLite after sync read the entries and before it saved the synced state. The next sync takes it for undone in FLEx.",
             "InterruptedSyncTests.EditBetweenTheSyncAndSavingItsState",
             [new(NotApplied, "LexSense.Gloss"), new(Damaged, "FwLite Sense.Gloss")]),
+        .. Bug(KnownFailure.NoIssueFound, PublicationCopies, "ListTests.PublicationName_EditedInFwLite", [new(SidesDiffer, "Entries.PublishIn.Name", 53)]),
+        .. Bug(KnownFailure.NoIssueFound, PublicationCopies, "ListTests.PublicationName_EditedInFlex", [new(SidesDiffer, "Entries.PublishIn.Name", 53)]),
+        .. Bug(KnownFailure.NoIssueFound, "Sync refuses to move a translation to another example sentence, and stops without syncing anything.",
+            "ExampleTests.Translation_MovedToAnotherExampleInFlex", [new(Crash, "Sync: MoveNotSupportedException in SyncContext")]),
+        .. Bug(KnownFailure.NoIssueFound, "To move a component to the end, sync removes it and adds it again. With that, FLEx also starts to show the complex form under it.",
+            "ComplexFormTests.Components_ReorderedInFwLite", [new(Damaged, "LexEntryRef.ShowComplexFormsIn")]),
         .. Bug(KnownFailure.NoIssueFound, NamelessWritingSystem, "NoEditTests.Oddity_Imported(writing system without a name)", [FailsValidation("Setup")]),
         .. Bug(KnownFailure.NoIssueFound, NamelessWritingSystem, "NoEditTests.Oddity_AddedAfterTheImport(writing system without a name)", [FailsValidation("Sync")]),
         .. Bug(KnownFailure.NoIssueFound, NamelessComplexFormType, "NoEditTests.Oddity_Imported(complex form type without a name)", [FailsValidation("Setup")]),

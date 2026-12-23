@@ -44,6 +44,19 @@ public class WritingSystemTests(ITestOutputHelper output) : FootprintTests(outpu
 
     /// <summary>Is the only one of these in which the retry creates something that is already there.</summary>
     [Fact]
+    public Task Abbreviation_EditedInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        var ws = files.Vernacular[1];
+        return new()
+        {
+            InFlex = flex => WritingSystem(flex, ws).Abbreviation = "edited",
+            Edited = new($"SharedSettings/LexiconSettings.plsx {ws}", "(shared settings).Abbreviation", "<Values><Abbreviation>edited</Abbreviation></Values>"),
+            Expected = [new($"Vernacular {ws}", "WritingSystem.Abbreviation", "edited")],
+            StoredChanges = new Dictionary<string, int> { ["jsonPatch:WritingSystem"] = 1 },
+        };
+    });
+
+    [Fact]
     public Task WritingSystem_AddedInFlex() => Check(SyncedProject.Untidy, files => new()
     {
         InFlex = flex =>
