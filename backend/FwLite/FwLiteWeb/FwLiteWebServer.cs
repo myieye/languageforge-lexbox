@@ -80,7 +80,14 @@ public static class FwLiteWebServer
 // Configure the HTTP request pipeline.
         if (app.Environment.IsDevelopment())
         {
-            app.UseDirectoryBrowser();
+            // A closing page sends its last edit over the web socket and tells Blazor separately that it is closed. That can
+        // arrive first, and then the edit is dropped. The browser doesn't wait for the answer.
+        app.Use(async (context, next) =>
+        {
+            if (context.Request.Path == "/_blazor/disconnect") await Task.Delay(TimeSpan.FromSeconds(1));
+            await next(context);
+        });
+        app.UseDirectoryBrowser();
         }
 
         if (app.Services.GetRequiredService<IOptions<FwLiteWebConfig>>().Value.CorsAllowAny)
