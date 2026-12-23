@@ -539,6 +539,7 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                PromoteSubPossibilities(semanticDomain);
                 semanticDomain.Delete();
             });
         return Task.CompletedTask;
@@ -613,6 +614,7 @@ public class FwDataMiniLcmApi(
             "Revert delete",
             () =>
             {
+                PromoteSubPossibilities(type);
                 type.Delete();
                 return ValueTask.CompletedTask;
             });
@@ -1239,7 +1241,9 @@ public class FwDataMiniLcmApi(
                 AddComplexFormComponent(lexEntry, complexFormComponent, position);
             });
         return Task.FromResult(ToComplexFormComponents(EntriesRepository.GetObject(complexFormComponent.ComplexFormEntryId))
-            .Single(c => c.ComponentEntryId == complexFormComponent.ComponentEntryId && c.ComponentSenseId == complexFormComponent.ComponentSenseId));
+            // a sync may name a component sense's old entry, if the sense just left it with its parent
+            .Single(c => c.ComponentSenseId == complexFormComponent.ComponentSenseId
+                && (c.ComponentSenseId is not null || c.ComponentEntryId == complexFormComponent.ComponentEntryId)));
     }
 
     public Task MoveComplexFormComponent(ComplexFormComponent component, BetweenPosition<ComplexFormComponent> between)
@@ -1540,6 +1544,12 @@ public class FwDataMiniLcmApi(
         var nextSenseId = between?.Next;
 
         var previousSense = previousSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == previousSenseId) : null;
+        var nextSense = nextSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == nextSenseId) : null;
+
+        // A sense takes its subsenses along, so it can't go between them. Where it already is, is as close as it gets.
+        // (LCM would put it inside itself and then loop forever.)
+        if ((previousSense ?? nextSense) is { } neighbor && lexSense.AllSenses.Contains(neighbor)) return;
+
         if (previousSense is not null)
         {
             if (previousSense.SensesOS.Count > 0)
@@ -1567,7 +1577,6 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        var nextSense = nextSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == nextSenseId) : null;
         if (nextSense is not null)
         {
             // todo the user might have wanted it to be a subsense of whatever is before nextSense
@@ -1580,7 +1589,8 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        lexEntry.SensesOS.Add(lexSense);
+        // not Add: that lists a sense that is already last a second time
+        lexEntry.SensesOS.Insert(lexEntry.SensesOS.Count, lexSense);
     }
 
     // inserting/adding also re-parents an example currently owned by a different sense (LCM owning sequences move on insert)
@@ -1786,8 +1796,32 @@ public class FwDataMiniLcmApi(
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Sense",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
-            () => lexSense.Delete());
+            () =>
+            {
+                PromoteSubsenses(lexSense);
+                lexSense.Delete();
+            });
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Like <see cref="PromoteSubPossibilities"/>: LCM's Delete() takes the subsenses too, but MiniLcm's senses are a flat list.
+    /// </summary>
+    private static void PromoteSubsenses(ILexSense sense)
+    {
+        var subsenses = sense.SensesOS.ToArray();
+        if (subsenses.Length == 0) return;
+        var siblings = sense.Owner switch
+        {
+            ILexSense parent => parent.SensesOS,
+            ILexEntry entry => entry.SensesOS,
+            _ => throw new InvalidOperationException($"Unexpected owner of sense {sense.Guid}: {sense.Owner?.ClassName}")
+        };
+        var index = sense.IndexInOwner;
+        for (var i = 0; i < subsenses.Length; i++)
+        {
+            siblings.Insert(index + 1 + i, subsenses[i]);
+        }
     }
 
     public Task<ExampleSentence?> GetExampleSentence(Guid entryId, Guid senseId, Guid id)
