@@ -19,7 +19,7 @@
   import PublicationSelect from './filter/PublicationSelect.svelte';
   import MorphTypeSelect from './filter/MorphTypeSelect.svelte';
   import CommentSelect, {type CommentFilter} from './filter/CommentSelect.svelte';
-  import {sameFilter, toGridify, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
+  import {isNoFilter, sameFilter, toGridify, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
   import {watch} from 'runed';
   import {Icon} from '$lib/components/ui/icon';
   import Label from '$lib/components/ui/label/label.svelte';
@@ -141,7 +141,7 @@
   const canReset = $derived(userFilterActive || !!search || fieldFilterValue !== '' || !morphTypesAtDefault);
 
   $effect(() => {
-    filtersActive = userFilterActive || !morphTypesAtDefault;
+    filtersActive = userFilterActive || (!morphTypesAtDefault && !isNoFilter(morphTypes));
   });
 
   function resetFilters() {
