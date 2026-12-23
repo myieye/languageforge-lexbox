@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {DemoProjectPage} from './demo-project.page';
 
 // Words that are in no other demo entry, so the counts below are exactly these entries.
@@ -192,6 +193,33 @@ test.describe('Results from definitions and examples', () => {
     const shown = list.entryRows.filter({hasText: 'qzmoretwo'}).first();
     await expect(shown).toContainText('another thing');
     await expect(shown.getByTestId('match-line')).toHaveCount(0);
+  });
+
+  test('a match in a field that the view hides still gets a line that shows it', async ({page}) => {
+    const {list, button, moreRows} = parts(page);
+    await page.evaluate(view => window.__PLAYWRIGHT_UTILS__.addCustomView(view), {
+      id: crypto.randomUUID(),
+      name: 'Only words',
+      base: ViewBase.FwLite,
+      entryFields: [{fieldId: 'lexemeForm'}],
+      senseFields: [],
+      exampleFields: [],
+    });
+    await page.locator('button:has(.i-mdi-layers)').first().click();
+    await page.getByRole('radio', {name: 'Only words'}).click();
+    await page.keyboard.press('Escape');
+
+    await list.searchInput.fill('another');
+    await button.click();
+    const row = moreRows.filter({hasText: 'qzmoretwo'});
+    // the row itself has only the word now
+    await expect(row.getByTestId('match-line')).toHaveText(/Definition.*another thing/);
+    await expect(row.getByText('another thing')).toHaveCount(1);
+
+    await list.searchInput.fill('thing');
+    // first: the extra row of the last search can still be there for a moment
+    const wordRow = list.entryRows.filter({hasText: 'qzmoretwo'}).first();
+    await expect(wordRow.getByTestId('match-line')).toHaveText(/Gloss.*thing/);
   });
 
   test('a space around the search text changes nothing', async ({page}) => {
