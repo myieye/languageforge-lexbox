@@ -54,6 +54,19 @@ test.describe('Text typed in a field that still has focus', () => {
     });
   }
 
+  test('is saved at once when the page closes, before Blazor stops sending', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const {entryId, headword} = await projectPage.api.getEntryAtIndex(10);
+    await projectPage.selectEntryByFilter(headword);
+    await (await projectPage.entryView.getLexemeInput()).fill('typed-in-a-frame');
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('fwlite-page-closing')); // from App.razor
+      window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry = () => Promise.reject(new Error('The circuit is no longer available'));
+    });
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('typed-in-a-frame');
+  });
+
   test('is saved when it is changed back after the page was hidden', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();

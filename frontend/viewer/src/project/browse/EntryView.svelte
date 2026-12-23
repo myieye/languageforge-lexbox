@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {onDestroy} from 'svelte';
+  import {onDestroy, tick} from 'svelte';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
@@ -13,7 +13,7 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
-  import {EntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
+  import {useEntryAutosave, useNotifyNotSaved} from '$lib/entry-editor/entry-autosave.svelte';
   import {copy} from '$lib/entry-editor/entry-persistence.svelte';
   import {mergeEdit} from '$lib/entry-editor/merge-edit';
   import {AppNotification} from '$lib/notifications/notifications';
@@ -67,35 +67,57 @@
   let editor = $state<EntryEditor>();
   /** The entry as last put on screen. */
   let shownSnapshot = $state<ReadonlyDeep<IEntry>>();
-  const autosave = new EntryAutosave(() => shownSnapshot, {
-    onSettled: (id) => {
-      if (id === entryId) void refresh();
-    },
-    onNotSaved: notifyNotSaved,
+  /** What the screen shows of an entry apart from the next edit: an edit is what differs from it. */
+  const bases = new WeakMap<IEntry, ReadonlyDeep<IEntry>>();
+  // An effect, so that a refreshed entry has none until it is on screen
+  watch(() => entry, (entry) => {
+    if (entry && shownSnapshot && !bases.has(entry)) bases.set(entry, shownSnapshot);
   });
+
+  const notifyNotSaved = useNotifyNotSaved();
+  const autosave = useEntryAutosave();
+  autosave.onSettled((id) => {
+    if (id === entryId) void refresh();
+  });
+
+  function save(edited: IEntry) {
+    const before = bases.get(edited);
+    if (!before) {
+      if (edited !== entry) throw new Error('Not sure what to compare against');
+      // A field that a refresh removes saves its text in the entry from before it, but sometimes in the refreshed one too
+      return;
+    }
+    const after = $state.snapshot(edited);
+    bases.set(edited, after);
+    autosave.save(before, after);
+  }
 
   const entryResource = resource(
     () => dedupedEntryId,
     async (id, _previousId, {signal}) => {
       await editor?.commit();
-      const loaded = await miniLcmApi.getEntry(id);
-      // resource() would show the answer that came last, even if another entry was opened meanwhile
-      signal.throwIfAborted();
+      let loaded: IEntry | undefined;
+      let thisLoad: number;
+      do {
+        thisLoad = ++lastLoad;
+        loaded = await miniLcmApi.getEntry(id);
+        // resource() would show the answer that came last, even if another entry was opened meanwhile
+        signal.throwIfAborted();
+      } while (thisLoad !== lastLoad); // a refresh was started meanwhile, so this may be out of date
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      return snapshotEntry(autosave.resume(id, loaded));
+      const entry = autosave.withUnsaved(id, loaded);
+      return snapshotEntry(entry && copy(entry));
     },
   );
 
-  function notifyNotSaved(edited: ReadonlyDeep<IEntry>, typedTexts: string[]) {
-    const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView);
-    const text = typedTexts.join('\n');
-    AppNotification.error($t`Some of your last changes to "${headword}" were not saved`, text, text);
-  }
-
   onDestroy(() => {
-    if (!autosave.disconnected) return;
-    AppNotification.display($t`Your last changes to "${headwordTitle}" are not saved yet. Open it again to save them.`, {type: 'warning', timeout: 'long'});
+    const [id, title] = [entryId, headwordTitle];
+    // Later, because the fields save when they are removed
+    void tick().then(() => {
+      if (!autosave.interrupted || !autosave.hasUnsaved(id)) return;
+      AppNotification.display($t`Your last changes to "${title}" are not saved yet. They will be saved when the connection is back.`, {type: 'warning', timeout: 'long'});
+    });
   });
 
   function snapshotEntry(entry: IEntry | undefined): IEntry | undefined {
@@ -120,16 +142,18 @@
   // changes from elsewhere were missed meanwhile
   onConnectionRestored(() => void refresh());
 
-  let lastRefresh = 0;
+  let lastLoad = 0;
   async function refresh() {
     const id = entryId;
-    const thisRefresh = ++lastRefresh;
+    const thisLoad = ++lastLoad;
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
-    if (id !== entryId || thisRefresh !== lastRefresh || !refreshed || autosave.hasUnsaved(id)) return;
-    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(shownSnapshot ?? refreshed, entry ?? refreshed, refreshed);
-    const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
-    if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
+    if (id !== entryId || thisLoad !== lastLoad || !refreshed || autosave.hasUnsaved(id)) return;
+    if (shownSnapshot?.id === id && entry?.id === id) { // not while still switching to another entry
+      const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(shownSnapshot, entry, refreshed);
+      const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
+      if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
+    }
     setEntry(refreshed);
   }
 
@@ -270,7 +294,7 @@
           </Alert.Root>
         </div>
       {/if}
-      {#if autosave.disconnected}
+      {#if autosave.interrupted}
         <div class="mb-2 px-2">
           <Alert.Root variant="destructive">
             <Icon icon="i-mdi-alert-circle" />
@@ -309,8 +333,8 @@
                 bind:ref={editorRef}
                 bind:entry
                 readonly={!features.write || deleted}
-                onchange={(changed) => autosave.save(changed.entry)}
-                ondelete={(deleted) => autosave.save(deleted.entry)} />
+                onchange={(changed) => save(changed.entry)}
+                ondelete={(deleted) => save(deleted.entry)} />
             {/key}
           </div>
         </ScrollArea>

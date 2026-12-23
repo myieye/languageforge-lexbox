@@ -4532,7 +4532,7 @@ msgstr ""
 msgid "Snapshots rebuilt"
 msgstr ""
 
-#: src/project/browse/EntryView.svelte
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 msgid "Some of your last changes to \"{0}\" were not saved"
 msgstr ""
 
@@ -5711,7 +5711,7 @@ msgid "Your dictionary starts here"
 msgstr "Kamus Anda dimulai di sini"
 
 #: src/project/browse/EntryView.svelte
-msgid "Your last changes to \"{0}\" are not saved yet. Open it again to save them."
+msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
 msgstr ""
 
 #: src/home/CreateProjectDialog.svelte

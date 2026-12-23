@@ -295,12 +295,12 @@ test.describe('Edits that could not be saved', () => {
       await lexeme.fill(text);
       await lexeme.blur();
     }
-    // session storage is small: only the first one may have been sent, so the others are kept as one
+    // session storage is small: none was sent, so they are kept as one
     const kept = await page.evaluate(() => {
       const key = Object.keys(sessionStorage).find((k) => k.startsWith('unsaved-entry'))!;
       return (JSON.parse(sessionStorage.getItem(key)!) as {after: IEntry}[]).map((e) => e.after.lexemeForm.seh);
     });
-    expect(kept).toEqual(['one', 'three']);
+    expect(kept).toEqual(['three']);
     await connection(page, 'restored');
     await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('three');
     await expect(notSavedMessage(page)).toHaveCount(0);
@@ -416,5 +416,46 @@ test.describe('Edits that could not be saved', () => {
     await page.waitForTimeout(500);
     await expect(notSavedMessage(page)).toHaveCount(0);
     await expect(lexeme).toHaveValue('online again');
+  });
+
+  test('they are saved when the connection is back, even after leaving the entry list', async ({page}) => {
+    await connection(page, 'lost');
+    const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
+    await gloss.fill('typed before leaving'); // still focused when the entry view is removed
+    await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('a, button')].find((e) => e.textContent?.trim() === 'Dashboard')!.click());
+    await expect(projectPage.entryView.lexemeFormField).toBeHidden();
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'They will be saved when the connection is back'})).toBeVisible();
+
+    await connection(page, 'restored');
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('typed before leaving');
+  });
+
+  test('an entry opened while another has unsaved edits is not reported as unsaved', async ({page}) => {
+    const {entryId: otherId, headword: other} = await projectPage.api.getEntryAtIndex(30);
+    // like Blazor, answer nothing without a connection
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      api.getEntry = () => new Promise(() => {});
+      Object.assign(window, {answerGets: () => (api.getEntry = getEntry)});
+    });
+    await connection(page, 'lost');
+    await projectPage.entryView.editGloss('typed-offline', 0, 'Eng');
+    await projectPage.entriesList.filterByText(other);
+    await projectPage.entriesList.selectEntryByIndex(0);
+    await page.evaluate(() => (window as unknown as {answerGets: () => void}).answerGets());
+    await connection(page, 'restored');
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('typed-offline');
+    await expect(await projectPage.entryView.getLexemeInput()).toHaveValue(await projectPage.api.getEntryLexeme(otherId));
+    await expect(notSavedMessage(page)).toHaveCount(0);
+    await expect(unsavedAlert(page, DISCONNECTED)).toBeHidden();
+  });
+
+  test('they are saved after a reload without opening the entry', async ({page}) => {
+    await connection(page, 'lost');
+    await projectPage.entryView.editGloss('typed-offline', 0, 'Eng');
+    await page.goto('/testing/project-view/dashboard');
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('typed-offline');
   });
 });

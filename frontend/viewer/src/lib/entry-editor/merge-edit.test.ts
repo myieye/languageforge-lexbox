@@ -43,9 +43,9 @@ describe('mergeEdit', () => {
       .toEqual({merged: entry('b', 'a', 'c'), conflicts: [{texts: [], deleted: false}]});
   });
 
-  it('keeps a deleted sense that was changed elsewhere when the rest got a new order', () => {
+  it('keeps and reports a deleted sense that was changed elsewhere when the rest got a new order', () => {
     expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a'), entry('a', 'b elsewhere', 'c')))
-      .toEqual({merged: entry('c', 'a', 'b elsewhere'), conflicts: []});
+      .toEqual({merged: entry('c', 'a', 'b elsewhere'), conflicts: [{texts: [], deleted: false}]});
   });
 
   it('replaces a field that was cleared before, which the backend stores as missing', () => {
@@ -62,6 +62,15 @@ describe('mergeEdit', () => {
     expect(result.merged).toBe(current);
   });
 
+  it('recognises a component that was added already, though the backend does not return its id', () => {
+    const link = {complexFormEntryId: 'e', componentEntryId: 'other', componentSenseId: undefined};
+    const before = {id: 'e', components: []};
+    const after = {id: 'e', components: [{...link, id: 'made up', componentHeadword: 'other'}]};
+    const current = {id: 'e', components: [{...link, componentHeadword: 'other', componentSenseId: null}]};
+    expect(mergeEdit<object>(before, after, current)).toEqual({merged: current, conflicts: []});
+    expect(mergeEdit<object>(after, before, current)).toEqual({merged: before, conflicts: []});
+  });
+
   it('reports everything when the entry is gone', () => {
     expect(mergeEdit<Entry | undefined>(entry('a'), entry('a typed'), undefined))
       .toEqual({merged: undefined, conflicts: [{texts: ['a typed'], deleted: false}]});
@@ -75,4 +84,8 @@ it('changedTexts finds typed texts, without ids, linked items or cleared fields'
     senses: [{id: 'a', gloss: {en: ''}}, {id: 'c', gloss: {en: 'c'}, exampleSentences: [{id: 'x', sentence: {en: rich('example')}}]}],
   };
   expect(changedTexts(before, after).sort()).toEqual(['c', 'example', 'note']);
+});
+
+it('changedTexts finds texts in Indonesian, whose code is "id"', () => {
+  expect(changedTexts({...entry('a')}, {...entry(), senses: [{id: 'a', gloss: {en: 'a', id: 'air'}}]})).toEqual(['air']);
 });

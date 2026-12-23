@@ -1,3 +1,4 @@
+import type {IComplexFormComponent} from '$lib/dotnet-types';
 import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
 import {asString} from '$project/data';
 
@@ -42,6 +43,10 @@ function merge(before: unknown, after: unknown, current: unknown, conflicts: Con
 function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: Conflict[]): Item[] {
   const merged = current
     .filter((item) => find(after, item) || !same(item, find(before, item)))
+    .map((item) => {
+      if (find(before, item) && !find(after, item)) conflicts.push({texts: [], deleted: false});
+      return item;
+    })
     .map((item) => (find(after, item) ? (merge(find(before, item), find(after, item), item, conflicts) as Item) : item));
   after.forEach((item, i) => {
     if (find(current, item)) return;
@@ -61,16 +66,19 @@ function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: C
 const NOT_TYPED_TEXT =
   /^(id|partOfSpeech|semanticDomains|publishIn|complexFormTypes|components|complexForms|pictures)$|Id$|At$/;
 
-/** The texts in `after` that `before` doesn't have in the same place. */
-export function changedTexts(before: unknown, after: unknown): string[] {
+/**
+ * The texts in `after` that `before` doesn't have in the same place.
+ * The keys of a field with several texts are writing systems, of which "id" (Indonesian) is one.
+ */
+export function changedTexts(before: unknown, after: unknown, isField = false): string[] {
   if (same(before, after)) return [];
   if (typeof after === 'string') return after ? [after] : [];
   if (isRichString(after)) return changedTexts(undefined, asString(after));
   if (isList(after)) return after.flatMap((item) => changedTexts(isList(before) ? find(before, item) : undefined, item));
   if (!isObject(after)) return [];
   return Object.entries(after)
-    .filter(([key]) => !NOT_TYPED_TEXT.test(key))
-    .flatMap(([key, value]) => changedTexts(isObject(before) ? before[key] : undefined, value));
+    .filter(([key]) => isField || !NOT_TYPED_TEXT.test(key))
+    .flatMap(([key, value]) => changedTexts(isObject(before) ? before[key] : undefined, value, !isList(value)));
 }
 
 export function same(a: unknown, b: unknown): boolean {
@@ -82,21 +90,32 @@ function comparable(value: unknown): string | undefined {
   return JSON.stringify(value, (_key, part: unknown) => {
     if (part === '' || part === null || (isRichString(part) && !asString(part))) return undefined;
     if (!part || typeof part !== 'object' || Array.isArray(part)) return part;
+    if (isComponent(part)) return idOf(part);
     return Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)));
   })?.normalize();
 }
 
-function find(list: Item[], {id}: Item): Item | undefined {
-  return list.find((item) => item.id === id);
+function find(list: Item[], wanted: Item): Item | undefined {
+  return list.find((item) => idOf(item) === idOf(wanted));
+}
+
+/** The backend doesn't return the id of a component, so it is recognised by what it links. */
+function idOf(item: Item | IComplexFormComponent): string {
+  if (!isComponent(item)) return item.id;
+  return [item.complexFormEntryId, item.componentEntryId, item.componentSenseId ?? ''].join();
+}
+
+function isComponent(value: object): value is IComplexFormComponent {
+  return 'complexFormEntryId' in value;
 }
 
 /** The order of the items that are also in `other`. */
 function order(list: Item[], other: Item[]): string {
-  return list.filter((item) => find(other, item)).map((item) => item.id).join();
+  return list.filter((item) => find(other, item)).map(idOf).join();
 }
 
 function isList(value: unknown): value is Item[] {
-  return Array.isArray(value) && value.every((item) => isObject(item) && 'id' in item);
+  return Array.isArray(value) && value.every((item) => isObject(item) && ('id' in item || isComponent(item)));
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
