@@ -5,6 +5,7 @@ using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
+using LcmCrdt.Changes;
 using LcmCrdt.Utils;
 using LinqToDB;
 using LinqToDB.EntityFrameworkCore;
@@ -450,7 +451,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
     {
         // OpaqueChange is an unregistered change type (its EntityType is null), so we can't name it meaningfully.
         if (change is OpaqueChange) return "Unknown";
-        if (isRestore && change.SupportsNewEntity()) return $"Restore{change.EntityType?.Name}".Humanize();
+        if (isRestore && change.Undeletes()) return $"Restore{change.EntityType?.Name}".Humanize();
         var type = change.GetType();
         //todo call JsonPatchChange.Summarize() instead of this
         if (type.Name.Contains("JsonPatch")) return $"Edit{change.EntityType?.Name}".Humanize();
