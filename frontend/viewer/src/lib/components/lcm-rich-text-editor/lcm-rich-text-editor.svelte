@@ -137,6 +137,11 @@
         // Removing the focused editor from the DOM fires blur synchronously (in Chromium), inside the
         // {#if}/{#each} update that removed it. Svelte forbids writing state there unless untracked.
         blur: (view) => untrack(() => onblur(view)),
+        compositionstart: (view) => putCaretInSpan(view),
+        compositionend: () => {
+          // ProseMirror still needs a moment to read the composed text
+          setTimeout(applyValue, 50);
+        },
         keydown(_view, event) {
           if (event.key === 'Enter') {
             onEnterKey();
@@ -200,13 +205,58 @@
     editor = null;
   });
 
-  $effect(() => {
+  $effect(applyValue);
+
+  function applyValue(): void {
     if (!editor) return;
     const newDoc = valueToDoc();
-    if (newDoc.eq(editor.state.doc)) return;
+    const {doc} = editor.state;
+    if (newDoc.eq(doc) || onlyLacksBr(doc, newDoc)) return;
+    // Rendering the span again would interrupt the composition. Anything but new text can wait until compositionend.
+    if (editor.composing && newDoc.textContent === doc.textContent) return;
     editor.updateState(newState(newDoc));
     if (prevSelection) prevSelection = editor.state.selection;
-  });
+  }
+
+  /**
+   * Text typed in an empty field leaves out the final <br>, and removing that text leaves an empty span.
+   * Neither needs a new state, which would drop the undo history. Only a final line break needs the <br>.
+   */
+  function onlyLacksBr(doc: Node, newDoc: Node): boolean {
+    if (doc.childCount !== 1 || newDoc.childCount > 1 || doc.textContent.endsWith(newLine)) return false;
+    const span = doc.child(0);
+    const text = span.textContent ? [textSchema.text(span.textContent)] : [];
+    const withBr = span.copy(Fragment.from([...text, textSchema.node('br')]));
+    return withBr.eq(newDoc.childCount ? newDoc.child(0) : emptySpan());
+  }
+
+  /**
+   * ProseMirror wraps text typed outside a span in a new one. That replaces the text node being composed,
+   * so the browser starts the composition over and its text ends up in the field twice.
+   */
+  function putCaretInSpan(view: EditorView): void {
+    const {doc, selection, tr} = view.state;
+    if (selection.$from.depth > 0 && doc.textContent) return;
+
+    if (!selection.empty) tr.deleteSelection();
+
+    if (!tr.doc.textContent) {
+      tr.replaceWith(0, tr.doc.content.size, emptySpan());
+      tr.setSelection(TextSelection.create(tr.doc, 1));
+    } else if (tr.selection.$from.depth === 0) {
+      const {pos, nodeBefore} = tr.selection.$from;
+      const caret = nodeBefore ? pos - 1 - (nodeBefore.lastChild?.isText ? 0 : 1) : pos + 1;
+      tr.setSelection(TextSelection.create(tr.doc, caret));
+    }
+
+    if (selection.empty) view.updateState(view.state.apply(tr.setMeta('addToHistory', false)));
+    else view.dispatch(tr);
+  }
+
+  // Browsers only keep the caret in an empty span if it has a <br>
+  function emptySpan(): Node {
+    return textSchema.node('span', {}, [textSchema.node('br')]);
+  }
 
   function newState(doc: Node = valueToDoc()): EditorState {
     return EditorState.create({
