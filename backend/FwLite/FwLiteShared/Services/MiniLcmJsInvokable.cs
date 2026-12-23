@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using FwLiteShared.Sync;
 using LcmCrdt;
 using Microsoft.Extensions.Logging;
@@ -441,9 +442,23 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<Entry> UpdateEntry(Entry before, Entry after)
     {
-        var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
-        OnDataChanged();
-        return result;
+        var save = Save();
+        _runningSaves.TryAdd(save, default);
+        try
+        {
+            return await save;
+        }
+        finally
+        {
+            _runningSaves.TryRemove(save, out _);
+        }
+
+        async Task<Entry> Save()
+        {
+            var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
+            OnDataChanged();
+            return result;
+        }
     }
 
     [JSInvokable]
@@ -608,6 +623,17 @@ public class MiniLcmJsInvokable(
             }
             return result;
         });
+    }
+
+    private readonly ConcurrentDictionary<Task, byte> _runningSaves = new();
+
+    /// <summary>
+    /// A page that closes sends its last edit and disconnects at once. Await this before disposing the services
+    /// that save is using, or the edit is lost.
+    /// </summary>
+    public async Task WaitForRunningSaves()
+    {
+        await Task.WhenAny(Task.WhenAll(_runningSaves.Keys), Task.Delay(TimeSpan.FromSeconds(30)));
     }
 
     public void Dispose()

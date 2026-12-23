@@ -175,6 +175,7 @@ public class ProjectScope
             SyncService?.Dispose();
             MediaFilesService?.Dispose();
 
+            await miniLcm.WaitForRunningSaves();
             MiniLcm.Value.Dispose();
             MiniLcm.Dispose();
             await serviceScope.DisposeAsync();
