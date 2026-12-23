@@ -17,7 +17,7 @@ and a new entry with a sense and an example. `fixtures.tar.xz` holds all twelve:
 
 ## The project
 
-`source/small` is sena-3 cut to 32 entries and 322 semantic domains (54 MB to 2 MB), with every modelled field filled:
+`../../Projects/Small` is sena-3 cut to 32 entries and 322 semantic domains (54 MB to 2 MB), with every modelled field filled:
 rich text with styles, two pictures, a second publication, an audio writing system, a custom sort order, a literal and an
 empty translation, a complex form with two types and a sense as component. It also has fields FW Lite doesn't model
 (pronunciation, subsense, bibliography, custom fields). Not in it: system collation locale, comments, custom views, plugins.
@@ -29,9 +29,9 @@ empty translation, a complex form with two types and a sense as component. It al
     git worktree add --detach .claude/worktrees/old-1 refs/upstream-tags/v2025-08-07-7882f129
     # old-1 to old-3 use Harmony as a submodule: check out `git rev-parse HEAD:backend/harmony` of sillsdev/harmony there
     today=$(./build.sh <checkout of develop>); old=$(./build.sh <worktree old-1>)
-    ./trim.sh $today /home/user/testdata/sena/sena-3               # rebuilds source/small
-    python3 anonymize.py source/small/small.fwdata                 # removes people's names and notebook text
-    ./make.sh $old source/small/small.fwdata fixtures/old-1        # about 10 s, 18 s for all of sena-3
+    ./trim.sh $today /home/user/testdata/sena/sena-3               # rebuilds Projects/Small
+    python3 anonymize.py ../../Projects/Small/small.fwdata                 # removes people's names and notebook text
+    ./make.sh $old ../../Projects/Small/small.fwdata fixtures/old-1        # about 10 s, 18 s for all of sena-3
     ./check.sh $today fixtures/old-1/clean                         # syncs twice, lists every raw change in FLEx
 
 `make.sh` takes any .fwdata, so the full sena-3 works too. Rebuilding gives new random ids for writing systems and components.
