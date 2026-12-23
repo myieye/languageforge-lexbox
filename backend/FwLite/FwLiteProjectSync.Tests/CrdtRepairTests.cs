@@ -506,6 +506,46 @@ public class CrdtRepairTests(SyncFixture fixture) : IClassFixture<SyncFixture>, 
         secondSync.Should().Be(new SyncResult(0, 0));
     }
 
+    [Theory]
+    [InlineData("new", "old")]
+    [InlineData("old", "new")]
+    public async Task AddingATranslationBesideOneWithoutAnId_KeepsBothWhenFwDataEditsTheOldOne(params string[] submitted)
+    {
+        // arrange
+        var (fwEntry, crdtEntry, _) = await CreateSyncedEntryMissingTranslationId(Guid.Empty, "old");
+        var after = crdtEntry.Copy();
+        after.SingleExampleSentence().Translations = [.. submitted.Select(text => new Translation { Text = { { "en", new RichString(text, "en") } } })];
+        await CrdtApi.UpdateEntry(crdtEntry, after);
+        await FwDataApi.UpdateTranslation(fwEntry.Id, fwEntry.Senses.Single().Id, fwEntry.SingleExampleSentence().Id, fwEntry.SingleTranslation().Id,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("corrected", "en")));
+
+        // act
+        var secondSync = await SyncTwice();
+
+        // assert
+        await AssertTranslations(fwEntry.Id, "corrected", "new");
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+
+    private async Task<SyncResult> SyncTwice()
+    {
+        await SyncService.Sync(CrdtApi, FwDataApi, await GetSnapshot());
+        await _fixture.RegenerateAndGetSnapshot();
+        var secondSync = await SyncService.Sync(CrdtApi, FwDataApi, await GetSnapshot());
+        await _fixture.RegenerateAndGetSnapshot();
+        return secondSync;
+    }
+
+    private async Task AssertTranslations(Guid entryId, params string[] expected)
+    {
+        foreach (var synced in new[] { await CrdtApi.GetEntry(entryId), await FwDataApi.GetEntry(entryId) })
+        {
+            var translations = synced!.Senses.SelectMany(s => s.ExampleSentences).SelectMany(e => e.Translations).ToArray();
+            translations.Select(t => t.Text["en"].GetPlainText()).Should().BeEquivalentTo(expected);
+            translations.Select(t => t.Id).Should().OnlyHaveUniqueItems().And.NotContain(Guid.Empty);
+        }
+    }
+
     /// <summary>Writes the example change directly, because creating an example through the API replaces empty ids.</summary>
     private async Task<Entry> CreateCrdtEntryWithTranslationId(Entry entry, Guid translationId, Guid? secondTranslationId = null)
     {
@@ -522,10 +562,12 @@ public class CrdtRepairTests(SyncFixture fixture) : IClassFixture<SyncFixture>, 
         return await CrdtApi.GetEntry(entry.Id) ?? throw new InvalidOperationException("Expected entry to exist");
     }
 
-    private async Task<(Entry FwEntry, Entry CrdtEntry, Entry SnapshotEntry)> CreateSyncedEntryMissingTranslationId(Guid missingId)
+    private async Task<(Entry FwEntry, Entry CrdtEntry, Entry SnapshotEntry)> CreateSyncedEntryMissingTranslationId(Guid missingId, string text = "translation")
     {
         // arrange
-        var fwEntry = await FwDataApi.CreateEntry(TestEntry());
+        var entry = TestEntry();
+        entry.SingleTranslation().Text["en"] = new RichString(text);
+        var fwEntry = await FwDataApi.CreateEntry(entry);
         var crdtEntry = await CreateCrdtEntryWithTranslationId(fwEntry, missingId);
         var snapshot = await CrdtApi.TakeProjectSnapshot();
         var snapshotEntry = snapshot.Entries.Single(e => e.Id == crdtEntry.Id);

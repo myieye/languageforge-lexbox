@@ -27,17 +27,31 @@ public static class ExampleSentenceSync
         var updateObjectInput = DiffToUpdate(beforeExampleSentence, afterExampleSentence);
         if (updateObjectInput is not null)
             await api.SubmitUpdateExampleSentence(entryId, senseId, beforeExampleSentence.Id, updateObjectInput);
-        // new translations may come without an id; an empty id that was there before belongs to a translation stored without one
-        var storedWithoutId = beforeExampleSentence.Translations.Count(t => t.Id == Guid.Empty);
-        foreach (var translation in afterExampleSentence.Translations.Where(t => t.Id == Guid.Empty).Skip(storedWithoutId).ToArray())
-        {
-            translation.Id = Guid.NewGuid();
-        }
+        GiveNewTranslationsIds(beforeExampleSentence.Translations, afterExampleSentence.Translations);
         var translationChanges = await DiffCollection.Diff(beforeExampleSentence.Translations,
             afterExampleSentence.Translations,
             new TranslationDiffApi(api, entryId, senseId, beforeExampleSentence.Id));
         return (updateObjectInput is not null ? 1 : 0) + translationChanges;
     }
+
+    /// <summary>
+    /// New translations may come without an id. Older versions stored some that way too, and then the empty id only says which one
+    /// is meant if there's a single one on both sides, or one with an unchanged text. Any other gets an id, so it's added as a new one.
+    /// </summary>
+    private static void GiveNewTranslationsIds(IList<Translation> before, IList<Translation> after)
+    {
+        var stored = before.Where(t => t.Id == Guid.Empty).ToArray();
+        var submitted = after.Where(t => t.Id == Guid.Empty).ToArray();
+        var known = stored.Length != 1 ? null
+            : submitted.Length == 1 ? submitted[0]
+            : submitted.FirstOrDefault(t => HaveSameText(stored[0], t));
+        foreach (var translation in submitted)
+        {
+            if (translation != known) translation.Id = Guid.NewGuid();
+        }
+    }
+
+    public static bool HaveSameText(Translation a, Translation b) => DiffToUpdate(a, b) is null;
 
     public static UpdateObjectInput<ExampleSentence>? DiffToUpdate(ExampleSentence beforeExampleSentence,
         ExampleSentence afterExampleSentence)
