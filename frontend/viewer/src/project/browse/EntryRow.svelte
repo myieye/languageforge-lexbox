@@ -4,12 +4,12 @@
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
   import Badge from '$lib/components/ui/badge/badge.svelte';
   import type {IEntry} from '$lib/dotnet-types';
+  import {showsField} from '$lib/views/view-data';
   import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import type {WithoutChildrenOrChild} from 'bits-ui';
   import type {Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {useViewService} from '$lib/views/view-service.svelte';
-  import {showsField} from '$lib/views/view-data';
 
   interface Props extends WithoutChildrenOrChild<ListItemProps> {
     entry?: IEntry;

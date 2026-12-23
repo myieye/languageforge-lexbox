@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import {type IEntry, type ISense, type MorphTypeKind} from '$lib/dotnet-types';
+  import type {IEntry, ISense, MorphTypeKind} from '$lib/dotnet-types';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {tick, untrack} from 'svelte';
   import {locale, t} from 'svelte-i18n-lingui';

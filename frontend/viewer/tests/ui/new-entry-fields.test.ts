@@ -9,7 +9,7 @@ async function useView(page: Page, view: string): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
-type ViewFields = {entry: string[]; sense?: string[]; example?: string[]} & Pick<Partial<ICustomView>, 'vernacular'>;
+type ViewFields = {entry: string[]; sense?: string[]; example?: string[]} & Pick<Partial<ICustomView>, 'vernacular' | 'base' | 'name'>;
 
 function customView({entry, sense = [], example = [], ...rest}: ViewFields): ICustomView {
   const [entryFields, senseFields, exampleFields] = [entry, sense, example].map(ids => ids.map(fieldId => ({fieldId})));
@@ -67,6 +67,21 @@ test.describe('New entry fields', () => {
     await useCustomView(page, {entry: ['lexemeForm', 'note'], sense: ['gloss', 'semanticDomains']});
     const dialog = await openNewEntryDialog(page);
     await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'gloss']);
+  });
+
+  test('the morph type follows the view, not its base', async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    await useCustomView(page, {entry: ['lexemeForm', 'morphType'], base: ViewBase.FwLite, name: 'Lite with morph type'});
+    const dialog = await openNewEntryDialog(page);
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'morphType']);
+    await page.keyboard.press('Escape');
+
+    await useCustomView(page, {entry: ['lexemeForm'], base: ViewBase.FieldWorks, name: 'Classic without morph type'});
+    await openNewEntryDialog(page);
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm']);
+    // An affix needs it, so it shows after all
+    await dialog.getByRole('textbox').first().fill('-zed');
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'morphType']);
   });
 
   test('a view without meaning fields creates a word without an empty meaning', async ({page}) => {
