@@ -80,6 +80,40 @@ public class RichTextObjectIdTests
         newValue!.Spans[1].ObjData!.Value.Should().Be(RawWithPair);
     }
 
+    [Fact]
+    public void AnObjectThatIsNotTheDamagedOne_IsAChange()
+    {
+        // only half a surrogate pair is ever damaged, and here the good id has another unit in that place
+        var otherObject = RawWithHalfAPair.Replace(RawWithHalfAPair.Single(char.IsSurrogate), '\u5678');
+
+        MultiStringDiff.HasChanged(Text("one ", Damage(RawWithHalfAPair)), Text("one ", otherObject), out var newValue).Should().BeTrue();
+        newValue!.Spans[1].ObjData!.Value.Should().Be(otherObject);
+        MultiStringDiff.HasChanged(Text("one ", otherObject), Text("one ", Damage(RawWithHalfAPair)), out newValue).Should().BeTrue();
+        newValue!.Spans[1].ObjData!.Value.Should().Be(Damage(RawWithHalfAPair));
+    }
+
+    [Fact]
+    public void DamagedId_IsRestoredWhenTheTextHasThatObjectTwice()
+    {
+        var one = Text("one ", RawWithHalfAPair);
+        var good = new RichString([.. one.Spans, .. one.Spans]);
+
+        MultiStringDiff.HasChanged(good, Text("two ", Damage(RawWithHalfAPair)), out var newValue);
+
+        RichTextObjectId.ToRaw(newValue!.Spans[1].ObjData!.Value).Should().Be(RawWithHalfAPair);
+    }
+
+    [Fact]
+    public void ChangedText_HasIdsThatCanBeStored()
+    {
+        const string rawWithZero = "\u1234\u0000\u1234\u4321\u6587\u3412\u7856\uBC9A";
+
+        MultiStringDiff.HasChanged(Text("one ", rawWithZero, RawWithHalfAPair), Text("two ", rawWithZero, Damage(RawWithHalfAPair)), out var newValue);
+
+        newValue!.Spans.Skip(1).Select(s => s.ObjData!.Value).Should()
+            .Equal(RichTextObjectId.FromRaw(rawWithZero), RichTextObjectId.FromRaw(RawWithHalfAPair));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
