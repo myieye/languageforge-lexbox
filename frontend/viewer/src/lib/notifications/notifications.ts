@@ -84,9 +84,18 @@ export class AppNotification {
     };
   }
 
+  /** The action is offered only once the promise succeeds */
   public static promise<T>(promise: Promise<T>, options: PromiseToastOptions<T>) {
-    const { timeout = 'infinite', ...rest } = options;
-    return toast.promise(promise, { duration: pickDuration(timeout), ...rest });
+    const { timeout = 'infinite', action, success, ...rest } = options;
+    const id = toast.promise(promise, { duration: pickDuration(timeout), success, ...rest });
+    // passed to toast.promise, it would also show while loading and after a failure
+    if (action && success) {
+      promise.then(
+        (result) => toast.success(typeof success === 'function' ? success(result) : success, { id, action }),
+        () => {/* toast.promise shows the error */},
+      );
+    }
+    return id;
   }
 
   public static displayAction(message: string, action: NotificationAction, options?: Omit<ToastOptions, 'timeout'> | NotificationType): void {
