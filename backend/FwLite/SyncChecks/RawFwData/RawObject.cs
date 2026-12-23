@@ -25,6 +25,7 @@ public record RawObject(
     /// <summary>The part of speech of a sense, which FLEx keeps in a separate object that several senses can share.</summary>
     public static readonly PropertyPart PartOfSpeech = new("(part of speech)");
 
+    public const string OtherTranslationClass = "CmTranslation(not of an example)";
     public const string VariantClass = "LexEntryRef(variant)";
 
     public static RawObject Read(XElement element)
@@ -60,6 +61,9 @@ public record RawObject(
             {
                 date.Value = moment.ToString("O", CultureInfo.InvariantCulture);
             }
+            // These also list the hidden writing systems. Only the order of the current ones can be seen, and those have a list of their own.
+            if (className == "LangProject" && name is "AnalysisWss" or "VernWss" && property.Element("Uni") is { } codes)
+                codes.Value = string.Join(' ', codes.Value.Split(' ').Order(StringComparer.Ordinal));
             if (PropertyValue.IsUnordered(className, name))
                 property.ReplaceNodes(property.Elements().OrderBy(e => e.Attribute("guid")?.Value).ToArray());
             parts.Add(new(name), property);
@@ -67,9 +71,11 @@ public record RawObject(
         return new RawObject(element.Attribute("guid")!.Value, className, element.Attribute("ownerguid")?.Value, parts, ownedObjects);
     }
 
-    /// <summary>Adds <see cref="PartOfSpeech"/> to a sense, which needs all objects to have been read.</summary>
-    public RawObject WithPartOfSpeech(IReadOnlyDictionary<string, RawObject> objects)
+    /// <summary>Adds what only another object says. That needs all objects to have been read.</summary>
+    public RawObject Complete(IReadOnlyDictionary<string, RawObject> objects)
     {
+        // Scripture has translations too
+        if (Class == "CmTranslation" && OwnerId is not null && objects.GetValueOrDefault(OwnerId)?.Class != "LexExampleSentence") return this with { Class = OtherTranslationClass };
         if (Class != "LexSense" || !Parts.TryGetValue(new("MorphoSyntaxAnalysis"), out var reference)) return this;
         if (!objects.TryGetValue(reference.Element("objsur")!.Attribute("guid")!.Value, out var grammaticalInfo)) return this;
         // A derivational affix has two, and FwLite uses the one it attaches to

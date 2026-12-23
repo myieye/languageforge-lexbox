@@ -43,6 +43,7 @@ backend/FwLite/SyncChecks/Exam/run-exam.sh                                      
 Add `--logger "console;verbosity=detailed"` to see what each commit applied and left behind.
 
 - The first run downloads 750 MB and keeps about 20 MB of it, in `SyncChecks/cache` in the temp folder or in `SYNC_CHECKS_CACHE`.
+- `SYNC_CHECKS_KEEP_WORKSPACES=1` keeps the projects of each scenario in `SyncChecks/workspaces` in the temp folder, to look into a finding.
 - The bundled Mercurial needs Python 3.12 or older as `python3`.
 
 ## When a run fails

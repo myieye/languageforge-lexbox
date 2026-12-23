@@ -19,6 +19,9 @@ namespace SyncChecks.RawFwData;
 /// </remarks>
 public class RawComparison
 {
+    private readonly RawProject _before;
+    private readonly RawProject _target;
+    private readonly IReadOnlyDictionary<string, RawObject> _resultObjects;
     public const string Created = "(created)";
     public const string Deleted = "(deleted)";
     public const string Owner = "(owner)";
@@ -29,6 +32,9 @@ public class RawComparison
     private readonly Dictionary<(FindingKind Kind, string Subject), int> _findings = [];
     private readonly HashSet<string> _changedObjects = [];
     private readonly HashSet<string> _onlyDateModifiedChanged = [];
+
+    private RawComparison(RawProject before, RawProject target, IReadOnlyDictionary<string, RawObject> resultObjects) =>
+        (_before, _target, _resultObjects) = (before, target, resultObjects);
 
     /// <summary>How many changes reached the result, by class and property.</summary>
     public IReadOnlyDictionary<string, int> Applied => _applied;
@@ -48,8 +54,8 @@ public class RawComparison
 
     public static RawComparison Compare(RawProject before, RawProject target, RawProject result)
     {
-        var comparison = new RawComparison();
         var (resultObjects, ambiguous) = NewObjectMatcher.UseTargetIds(before, target, result);
+        var comparison = new RawComparison(before, target, resultObjects);
         foreach (var className in ambiguous) comparison.AddFinding(FindingKind.AmbiguousMatch, $"{className}.{Created}");
         foreach (var id in before.Objects.Keys.Union(target.Objects.Keys).Union(resultObjects.Keys))
         {
@@ -58,8 +64,26 @@ public class RawComparison
                 target.Objects.GetValueOrDefault(id),
                 resultObjects.GetValueOrDefault(id));
         }
-        comparison.JudgeDateModified(resultObjects);
+        comparison.JudgeDateModified();
         return comparison;
+    }
+
+    private bool IsOwnedBy(string ownerId, XElement reference) =>
+        _resultObjects.TryGetValue(reference.Attribute("guid")!.Value, out var owned) && owned.OwnerId == ownerId;
+
+    private static bool IsOwningCollection(string className, XElement value, string property) =>
+        PropertyValue.IsUnordered(className, property) && value.Elements("objsur").All(o => o.Attribute("t")!.Value == "o");
+
+    private XElement? WithoutDeleted(XElement? value)
+    {
+        if (value?.Elements("objsur").Any(IsDeleted) != true) return value;
+        var copy = new XElement(value);
+        copy.Elements("objsur").Where(IsDeleted).Remove();
+        return copy.HasElements ? copy : null;
+
+        bool IsDeleted(XElement reference) =>
+            reference.Attribute("guid")!.Value is var id
+            && _before.Objects.ContainsKey(id) && !_target.Objects.ContainsKey(id) && !_resultObjects.ContainsKey(id);
     }
 
     private void CompareObject(RawObject? before, RawObject? target, RawObject? result)
@@ -72,7 +96,8 @@ public class RawComparison
         // When the object itself is missing or extra, a list of its properties would only repeat that
         if (result is null || target is null) return;
 
-        Judge(Owner, Text(before?.OwnerId), Text(target?.OwnerId), Text(result.OwnerId));
+        // Creating an object under the right owner is one change, not two
+        if (before is not null || target.OwnerId != result.OwnerId) Judge(Owner, Text(before?.OwnerId), Text(target.OwnerId), Text(result.OwnerId));
         var objects = new[] { before, target, result }.OfType<RawObject>().ToArray();
         foreach (var part in objects.SelectMany(o => o.Parts.Keys).Distinct())
         {
@@ -84,6 +109,11 @@ public class RawComparison
                 if (PropertyValue.Compare(b, r) != Difference.None && PropertyValue.Compare(t, r) != Difference.None) _onlyDateModifiedChanged.Add(id);
                 continue;
             }
+            // The owned objects are judged themselves, and so is their owner. A collection adds nothing to that as long as it matches them.
+            if (r is not null && IsOwningCollection(className, r, part.Property) && r.Elements().All(e => IsOwnedBy(id, e))) continue;
+            // An object that was deleted takes the references to it along. Elsewhere FLEx may have put something new in its place.
+            if (FwLiteSupport.Of($"{className}.{part.ReportedName}") == Support.Backlog && PropertyValue.Compare(b, t) != Difference.None)
+                b = WithoutDeleted(b);
             Judge(part.ReportedName, b, t, r);
 
             XElement? Value(RawObject? obj) => obj?.Parts.GetValueOrDefault(part);
@@ -115,17 +145,17 @@ public class RawComparison
     }
 
     // Sync sets it to the time of the sync, which is right only on an entry that did change, itself or in an object it owns
-    private void JudgeDateModified(IReadOnlyDictionary<string, RawObject> resultObjects)
+    private void JudgeDateModified()
     {
         var changed = new HashSet<string>();
         foreach (var changedId in _changedObjects)
         {
-            for (var id = changedId; id is not null && changed.Add(id); id = resultObjects.GetValueOrDefault(id)?.OwnerId) { }
+            for (var id = changedId; id is not null && changed.Add(id); id = _resultObjects.GetValueOrDefault(id)?.OwnerId) { }
         }
         // liblcm also dates the project itself every time it saves
-        if (changed.Count > 0) changed.UnionWith(resultObjects.Values.Where(o => o.Class == "LangProject").Select(o => o.Id));
+        if (changed.Count > 0) changed.UnionWith(_resultObjects.Values.Where(o => o.Class == "LangProject").Select(o => o.Id));
         foreach (var id in _onlyDateModifiedChanged.Except(changed))
-            AddFinding(FindingKind.Damaged, $"{resultObjects[id].Class}.{DateModified} (nothing else changed)");
+            AddFinding(FindingKind.Damaged, $"{_resultObjects[id].Class}.{DateModified} (nothing else changed)");
     }
 
     private static string Describe(string subject, Difference difference) =>

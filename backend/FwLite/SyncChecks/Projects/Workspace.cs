@@ -76,6 +76,6 @@ public sealed class Workspace : IAsyncDisposable
     {
         foreach (var scope in _scopes) await scope.DisposeAsync();
         await _services.DisposeAsync();
-        Directory.Delete(_folder, true);
+        if (Environment.GetEnvironmentVariable(TestData.KeepWorkspacesVariable) != "1") Directory.Delete(_folder, true);
     }
 }

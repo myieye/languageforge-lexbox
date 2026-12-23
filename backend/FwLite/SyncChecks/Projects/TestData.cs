@@ -5,6 +5,9 @@ public static class TestData
 {
     public const string CacheVariable = "SYNC_CHECKS_CACHE";
 
+    /// <summary>Set it to 1 to keep the files of each scenario in <see cref="WorkspacesFolder"/>, to look into a finding.</summary>
+    public const string KeepWorkspacesVariable = "SYNC_CHECKS_KEEP_WORKSPACES";
+
     public static string CacheFolder { get; } =
         Environment.GetEnvironmentVariable(CacheVariable) is { Length: > 0 } folder
             ? Path.GetFullPath(folder)

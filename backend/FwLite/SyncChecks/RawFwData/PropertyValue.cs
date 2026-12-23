@@ -14,7 +14,7 @@ public enum Difference
     /// <summary>The same characters, but composed differently (NFC and NFD).</summary>
     NormalFormOnly,
     WhitespaceOnly,
-    /// <summary>The same text with the same formatting, but split into runs at different places.</summary>
+    /// <summary>The same text with the same formatting, but split into runs at different places, or with empty runs.</summary>
     RunSplitOnly,
     /// <summary>The same text with different formatting or a different writing system.</summary>
     StyleOnly,
@@ -62,8 +62,9 @@ public static class PropertyValue
     private static bool IsEmpty(XElement? value) =>
         value is null || (value.Value == "" && value.Attributes().All(a => a.Name == "ws") && value.Descendants().All(d => d.Name.LocalName is "Run" or "Str" or "Uni"));
 
+    // xml:space only says how to read the file. Some old merges left it without its prefix.
     private static string Attributes(XElement element) =>
-        string.Join('\n', element.Attributes().Where(a => !a.IsNamespaceDeclaration).OrderBy(a => a.Name.ToString()).Select(a => $"{a.Name}={a.Value}"));
+        string.Join('\n', element.Attributes().Where(a => !a.IsNamespaceDeclaration && a.Name.LocalName != "space").OrderBy(a => a.Name.ToString()).Select(a => $"{a.Name}={a.Value}"));
 
     // Null for anything that isn't text. Plain text counts as a single run.
     private static List<(string Format, string Text)>? Runs(XElement value) => value.Name.LocalName switch
@@ -77,7 +78,7 @@ public static class PropertyValue
     private static List<(string Format, string Text)> MergeEqualNeighbours(List<(string Format, string Text)> runs)
     {
         var merged = new List<(string Format, string Text)>();
-        foreach (var run in runs)
+        foreach (var run in runs.Where(r => r.Text != ""))
         {
             if (merged.Count > 0 && merged[^1].Format == run.Format) merged[^1] = (run.Format, merged[^1].Text + run.Text);
             else merged.Add(run);

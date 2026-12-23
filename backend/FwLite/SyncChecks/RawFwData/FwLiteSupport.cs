@@ -130,6 +130,7 @@ public static class FwLiteSupport
         ["LexSense.Status"] = "Sense field",
         ["LexSense.UsageTypes"] = "Sense field",
 
+        ["CmTranslation.Type"] = "FwLite reads all types, but creates every translation as a free translation",
         ["LexExampleSentence.(custom field)"] = "Custom fields",
         ["LexExampleSentence.DoNotPublishIn"] = "Publications of an example sentence",
         ["LexExampleSentence.LiftResidue"] = "Left over from a LIFT import",
@@ -179,6 +180,7 @@ public static class FwLiteSupport
         [RawProject.CustomFieldClass] = "Custom fields",
         [RawProject.WritingSystemClass] = "FwLite creates writing systems, but doesn't sync later changes to these files",
         [RawProject.OtherFileClass] = "Files that only FLEx writes",
+        [RawObject.OtherTranslationClass] = "Scripture",
         [RawObject.VariantClass] = "Variants",
         ["MoStemMsa"] = GrammaticalInfo,
         ["MoInflAffMsa"] = GrammaticalInfo,

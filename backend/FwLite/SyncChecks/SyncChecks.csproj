@@ -2,6 +2,8 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- We use the copy that comes with FwLiteProjectSync.Tests, but the package always unpacks one -->
+    <Mercurial4ChorusDestDir>$(MSBuildProjectDirectory)/obj</Mercurial4ChorusDestDir>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="GitHubActionsTestLogger">

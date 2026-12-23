@@ -15,6 +15,7 @@ public class RawProject(IReadOnlyDictionary<string, RawObject> objects)
     public const string ProjectClass = "(project)";
     public const string CustomFieldClass = "(custom field definition)";
     public const string WritingSystemClass = "(writing system file)";
+    /// <summary>Followed by the extension. The names of these files can be the user's own.</summary>
     public const string OtherFileClass = "(other file)";
 
     public IReadOnlyDictionary<string, RawObject> Objects { get; } = objects;
@@ -75,7 +76,7 @@ public class RawProject(IReadOnlyDictionary<string, RawObject> objects)
                 }
             }
         }
-        foreach (var sense in objects.Values.Where(o => o.Class == "LexSense").ToArray()) objects[sense.Id] = sense.WithPartOfSpeech(objects);
+        foreach (var obj in objects.Values.Where(o => o.Class is "LexSense" or "CmTranslation").ToArray()) objects[obj.Id] = obj.Complete(objects);
 
         static void Expect(bool expected, string found)
         {

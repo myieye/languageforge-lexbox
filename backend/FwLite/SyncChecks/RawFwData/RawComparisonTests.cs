@@ -174,13 +174,23 @@ public class RawComparisonTests
     [InlineData("""<Run ws="en">a  b</Run>""", """<Run ws="en">a b</Run>""", Difference.WhitespaceOnly)]
     [InlineData("""<Run ws="en"> </Run>""", """<Run ws="en"></Run>""", Difference.WhitespaceOnly)]
     [InlineData("""<Run ws="en">é</Run>""", "<Run ws=\"en\">e\u0301</Run>", Difference.NormalFormOnly)]
-    [InlineData("""<Run ws="en">ab</Run>""", """<Run ws="en">a</Run><Run ws="en">b</Run>""", Difference.RunSplitOnly)]
     [InlineData("""<Run ws="en" bold="on">a</Run>""", """<Run ws="en">a</Run>""", Difference.StyleOnly)]
     [InlineData("""<Run ws="en">a</Run>""", """<Run ws="fr">a</Run>""", Difference.StyleOnly)]
     public void SubtleTextDifference_IsReportedAsWhatItIs(string before, string after, Difference expected)
     {
         Compare(Sense(Definition(before)), Sense(Definition(before)), Sense(Definition(after))).Findings
             .Should().Equal(new Finding(FindingKind.Damaged, $"LexSense.Definition ({expected})"));
+    }
+
+    [Theory]
+    [InlineData("""<Run ws="en">ab</Run>""", """<Run ws="en">a</Run><Run ws="en">b</Run>""")]
+    [InlineData("""<Run ws="en">ab</Run>""", """<Run ws="en">ab</Run><Run ws="fr" />""")]
+    public void TextSplitIntoOtherRuns_IsIgnoredOnlyWhereListed(string before, string after)
+    {
+        Compare(Sense(Definition(before)), Sense(Definition(before)), Sense(Definition(after))).Findings.Should().BeEmpty();
+        static string Note(string runs) => Entry($"""<Comment><AStr ws="en">{runs}</AStr></Comment>""");
+        Compare(Note(before), Note(before), Note(after)).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.Comment (RunSplitOnly)"));
     }
 
     [Fact]
@@ -242,6 +252,18 @@ public class RawComparisonTests
         comparison.Findings.Should().Equal(new Finding(FindingKind.NotApplied, "LexSense.(part of speech)"));
     }
 
+    [Fact]
+    public void BacklogReferenceToADeletedObject_MayBeCleared()
+    {
+        static string Bundle(string sense) => $"""<rt class="WfiMorphBundle" guid="{NewSenseId}">{sense}</rt>""";
+        const string reference = $"""<Sense><objsur guid="{SenseId}" t="r" /></Sense>""";
+        const string otherReference = $"""<Sense><objsur guid="{EntryId}" t="r" /></Sense>""";
+        var before = Entry("") + Sense("") + Bundle(reference);
+        Compare(before, Entry("") + Bundle(otherReference), Entry("") + Bundle("")).Findings.Should().BeEmpty();
+        Compare(before, Entry("") + Sense("") + Bundle(otherReference), Entry("") + Sense("") + Bundle("")).Findings
+            .Should().Equal(new Finding(FindingKind.WrongValue, "WfiMorphBundle.Sense"));
+    }
+
     private static string MsaReference(string id) => $"""<MorphoSyntaxAnalysis><objsur guid="{id}" t="r" /></MorphoSyntaxAnalysis>""";
 
     [Fact]
@@ -250,7 +272,7 @@ public class RawComparisonTests
         var target = Entry(Owned("MorphoSyntaxAnalyses", MsaA, MsaB)) + Msa(MsaA, Noun) + Msa(MsaB, Verb);
         var result = Entry(Owned("MorphoSyntaxAnalyses", MsaC)) + Msa(MsaC, Verb);
         var comparison = Compare(Entry(""), target, result);
-        comparison.Findings.Should().Equal(new Finding(FindingKind.WrongValue, "LexEntry.MorphoSyntaxAnalyses"));
+        comparison.Findings.Should().BeEmpty();
         comparison.Applied["MoStemMsa.(created)"].Should().Be(1);
         comparison.LeftBehind["MoStemMsa.(created)"].Should().Be(1);
     }
