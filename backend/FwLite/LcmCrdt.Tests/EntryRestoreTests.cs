@@ -1,0 +1,459 @@
+using System.Data;
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Data;
+using LcmCrdt.Objects;
+using LcmCrdt.Utils;
+using MiniLcm.Exceptions;
+using MiniLcm.Media;
+using MiniLcm.Project;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+using SIL.Harmony.Resource;
+
+namespace LcmCrdt.Tests;
+
+public class EntryRestoreTests : IAsyncLifetime
+{
+    private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create();
+    private readonly List<MiniLcmApiFixture> _otherDevices = [];
+    private CrdtMiniLcmApi Api => _fixture.Api;
+    private EntryRestoreService Service => _fixture.GetService<EntryRestoreService>();
+
+    public Task InitializeAsync() => _fixture.InitializeAsync();
+
+    public async Task DisposeAsync()
+    {
+        foreach (var device in _otherDevices) await device.DisposeAsync();
+        await _fixture.DisposeAsync();
+    }
+
+    private async Task<MiniLcmApiFixture> AddSyncedDevice()
+    {
+        var device = MiniLcmApiFixture.Create(seedWs: false);
+        await device.InitializeAsync();
+        _otherDevices.Add(device);
+        await SyncWith(device);
+        return device;
+    }
+
+    private async Task SyncWith(MiniLcmApiFixture device) => await _fixture.DataModel.SyncWith(device.DataModel);
+
+    private async Task<Entry> CreateEntry(string headword, params Sense[] senses) =>
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = headword }, Senses = [.. senses] }, CreateEntryOptions.AsIs);
+
+    private static Sense NewSense(string gloss, params string[] examples) => new()
+    {
+        Id = Guid.NewGuid(),
+        Gloss = { ["en"] = gloss },
+        ExampleSentences = [.. examples.Select(e => new ExampleSentence { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString(e, "en") } })],
+    };
+
+    private async Task<int> CommitCount() => await _fixture.DbContext.Set<SIL.Harmony.Commit>().ToAsyncEnumerable().CountAsync();
+
+    private static void AssertSame(Entry? actual, Entry expected) =>
+        actual.Should().BeEquivalentTo(expected, options => options.WithStrictOrdering());
+
+    #region Nothing is forgotten
+
+    // Every object type is either brought back with its entry or has a reason not to be.
+    private static readonly Dictionary<Type, string?> RestoredWithTheEntry = new()
+    {
+        [typeof(Entry)] = null,
+        [typeof(Sense)] = null,
+        [typeof(ExampleSentence)] = null,
+        [typeof(ComplexFormComponent)] = null,
+        [typeof(CommentThread)] = "stays when its subject is deleted",
+        [typeof(UserComment)] = "stays when its subject is deleted",
+        [typeof(PartOfSpeech)] = "belongs to the project",
+        [typeof(Publication)] = "belongs to the project",
+        [typeof(SemanticDomain)] = "belongs to the project",
+        [typeof(ComplexFormType)] = "belongs to the project",
+        [typeof(MorphType)] = "belongs to the project",
+        [typeof(WritingSystem)] = "belongs to the project",
+        [typeof(CustomView)] = "belongs to the project",
+        [typeof(Plugin)] = "belongs to the project",
+        [typeof(RemoteResource<LcmFileMetadata>)] = "belongs to the project",
+    };
+
+    [Fact]
+    public void EveryObjectTypeIsConsidered()
+    {
+        _fixture.HarmonyConfig.ObjectTypes.Should().BeEquivalentTo(RestoredWithTheEntry.Keys,
+            $"a new object type that belongs to an entry must be restored by {nameof(EntryRestoreService)} and be in {nameof(CreateFullEntry)}");
+    }
+
+    [Fact]
+    public async Task RestoresEverything()
+    {
+        var before = await CreateFullEntry();
+        AssertEveryPropertyIsSet(before);
+
+        await Api.DeleteEntry(before.Id);
+        (await Api.GetEntry(before.Id)).Should().BeNull();
+        var restored = await Service.RestoreEntry(before.Id);
+
+        restored.LeftOut.Should().BeEmpty();
+        AssertSame(restored.Entry, before);
+        await _fixture.DataModel.RegenerateSnapshots();
+        AssertSame(await Api.GetEntry(before.Id), before);
+    }
+
+    private async Task<Entry> CreateFullEntry()
+    {
+        var complexForm = await CreateEntry("complex form");
+        var component = await CreateEntry("component", NewSense("component sense"));
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "noun" } });
+        var domain = await Api.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = "1.1", Name = { ["en"] = "Sky" } });
+        var publication = await Api.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "Main" } });
+        var type = await Api.CreateComplexFormType(new ComplexFormType { Id = Guid.NewGuid(), Name = new() { ["en"] = "Compound" } });
+        RichMultiString Rich(string text) => new() { ["en"] = new RichString(text, "en") };
+        var id = Guid.NewGuid();
+        var sense = new Sense
+        {
+            Id = Guid.NewGuid(),
+            Gloss = { ["en"] = "gloss" },
+            Definition = Rich("definition"),
+            PartOfSpeech = partOfSpeech,
+            PartOfSpeechId = partOfSpeech.Id,
+            SemanticDomains = [domain],
+            Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "test"), Caption = Rich("caption") }],
+            ExampleSentences =
+            [
+                new ExampleSentence
+                {
+                    Id = Guid.NewGuid(),
+                    Sentence = Rich("sentence"),
+                    Translations = [new Translation { Id = Guid.NewGuid(), Text = Rich("translation") }],
+                    Reference = new RichString("reference", "en"),
+                }
+            ],
+        };
+        await Api.CreateEntry(new Entry
+        {
+            Id = id,
+            LexemeForm = { ["en"] = "lexeme" },
+            CitationForm = { ["en"] = "citation" },
+            LiteralMeaning = Rich("literal"),
+            Note = Rich("note"),
+            MorphType = MorphTypeKind.Root,
+            HomographNumber = 3,
+            Senses = [sense, NewSense("second", "one", "two")],
+            PublishIn = [publication],
+            ComplexFormTypes = [type],
+            Components =
+            [
+                new() { Id = Guid.NewGuid(), ComplexFormEntryId = id, ComponentEntryId = component.Id, ComponentSenseId = component.Senses[0].Id },
+                new() { Id = Guid.NewGuid(), ComplexFormEntryId = id, ComponentEntryId = component.Id },
+            ],
+            ComplexForms =
+            [
+                new() { Id = Guid.NewGuid(), ComplexFormEntryId = complexForm.Id, ComponentEntryId = id, ComponentSenseId = sense.Id },
+                new() { Id = Guid.NewGuid(), ComplexFormEntryId = complexForm.Id, ComponentEntryId = id },
+            ],
+        }, CreateEntryOptions.AsIs);
+        return (await Api.GetEntry(id))!;
+    }
+
+    // Fails for a new property until CreateFullEntry sets it, which makes RestoresEverything compare it.
+    private static void AssertEveryPropertyIsSet(Entry entry)
+    {
+        foreach (var obj in new object[] { entry, entry.Senses[0], entry.Senses[0].ExampleSentences[0], entry.Senses[0].Pictures[0] })
+        {
+            foreach (var property in obj.GetType().GetProperties().Where(p => p.CanWrite && p.Name != nameof(IObjectWithId.DeletedAt)))
+            {
+                var value = property.GetValue(obj);
+                var isSet = value switch
+                {
+                    null => false,
+                    System.Collections.IEnumerable items => items.Cast<object>().Any(),
+                    _ => !value.Equals(property.PropertyType.IsValueType ? Activator.CreateInstance(property.PropertyType) : null),
+                };
+                isSet.Should().BeTrue($"{obj.GetType().Name}.{property.Name} must be set in {nameof(CreateFullEntry)}, so that this test shows it is restored");
+            }
+        }
+    }
+
+    #endregion
+
+    #region One device
+
+    [Fact]
+    public async Task WritesOneLabelledCommit()
+    {
+        var entry = await CreateEntry("word", [.. Enumerable.Range(0, 60).Select(i => NewSense($"sense {i}", "example"))]);
+        await Api.DeleteEntry(entry.Id);
+        var commits = await CommitCount();
+
+        await Service.RestoreEntry(entry.Id);
+
+        (await CommitCount()).Should().Be(commits + 1);
+        var activity = (await _fixture.GetService<HistoryService>().ProjectActivity(0, 1))[0];
+        activity.Changes.Should().HaveCount(121);
+        activity.Metadata[CommitHelpers.RestoredEntryProp].Should().Be(entry.Id.ToString());
+    }
+
+    [Fact]
+    public async Task DoesNothingWhenTheEntryIsNotDeleted()
+    {
+        var entry = await CreateEntry("word", NewSense("sense"));
+        await Api.DeleteEntry(entry.Id);
+        await Service.RestoreEntry(entry.Id);
+        await Api.DeleteSense(entry.Id, entry.Senses[0].Id);
+        var commits = await CommitCount();
+
+        var again = await Service.RestoreEntry(entry.Id);
+
+        again.Entry.Senses.Should().BeEmpty();
+        (await CommitCount()).Should().Be(commits);
+    }
+
+    [Fact]
+    public async Task RestoringTwiceAtOnce_GivesTheSameEntry()
+    {
+        var entry = await CreateFullEntry();
+        await Api.DeleteEntry(entry.Id);
+
+        await Task.WhenAll(Service.RestoreEntry(entry.Id), Service.RestoreEntry(entry.Id));
+
+        AssertSame(await Api.GetEntry(entry.Id), entry);
+    }
+
+    [Fact]
+    public async Task UnknownEntry_Throws()
+    {
+        await Service.Awaiting(s => s.RestoreEntry(Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
+        (await Service.GetDeletedEntry(Guid.NewGuid())).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(UserProjectRole.Observer)]
+    [InlineData(UserProjectRole.Commenter)]
+    public async Task RolesThatCannotEdit_CannotRestore(UserProjectRole role)
+    {
+        var entry = await CreateEntry("word");
+        await Api.DeleteEntry(entry.Id);
+        await _fixture.GetService<CurrentProjectService>().UpdateUserRole(role);
+
+        await Service.Awaiting(s => s.RestoreEntry(entry.Id)).Should().ThrowAsync<ReadOnlyException>();
+        (await Api.GetEntry(entry.Id)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task PartsRemovedBeforeTheEntry_StayRemoved()
+    {
+        var other = await CreateEntry("other");
+        var entry = await CreateEntry("word", NewSense("keep", "keep", "remove"), NewSense("remove", "gone too"));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry, other));
+        entry = (await Api.GetEntry(entry.Id))!;
+        await Api.DeleteComplexFormComponent(entry.Components[0]);
+        await Api.DeleteExampleSentence(entry.Id, entry.Senses[0].Id, entry.Senses[0].ExampleSentences[1].Id);
+        await Api.DeleteSense(entry.Id, entry.Senses[1].Id);
+        var before = (await Api.GetEntry(entry.Id))!;
+
+        await Api.DeleteEntry(entry.Id);
+        var restored = await Service.RestoreEntry(entry.Id);
+
+        AssertSame(restored.Entry, before);
+        restored.LeftOut.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task PartsMovedAway_StayWhereTheyAre()
+    {
+        var target = await CreateEntry("target");
+        var entry = await CreateEntry("word", NewSense("stays"), NewSense("moves", "example"));
+        await Api.MoveSense(target.Id, entry.Senses[1].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await Api.DeleteEntry(entry.Id);
+        var restored = await Service.RestoreEntry(entry.Id);
+
+        restored.Entry.Senses.Should().ContainSingle().Which.Id.Should().Be(entry.Senses[0].Id);
+        (await Api.GetEntry(target.Id))!.Senses.Should().ContainSingle().Which.ExampleSentences.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task ReferencesToThingsDeletedMeanwhile_AreLeftOutAndNamed()
+    {
+        var entry = await CreateFullEntry();
+        await Api.DeleteEntry(entry.Id);
+        await Api.DeletePartOfSpeech(entry.Senses[0].PartOfSpeechId!.Value);
+        await Api.DeleteSemanticDomain(entry.Senses[0].SemanticDomains[0].Id);
+        await Api.DeletePublication(entry.PublishIn[0].Id);
+        await Api.DeleteComplexFormType(entry.ComplexFormTypes[0].Id);
+        await Api.DeleteEntry(entry.Components[0].ComponentEntryId);
+        await Api.DeleteEntry(entry.ComplexForms[0].ComplexFormEntryId);
+
+        var restored = await Service.RestoreEntry(entry.Id);
+
+        restored.LeftOut.Should().BeEquivalentTo([
+            new LeftOutPart(LeftOutPartKind.PartOfSpeech, "noun"),
+            new LeftOutPart(LeftOutPartKind.SemanticDomain, "1.1 Sky"),
+            new LeftOutPart(LeftOutPartKind.Publication, "Main"),
+            new LeftOutPart(LeftOutPartKind.ComplexFormType, "Compound"),
+            new LeftOutPart(LeftOutPartKind.Component, "component"),
+            new LeftOutPart(LeftOutPartKind.ComplexForm, "complex form"),
+        ]);
+        var expected = entry.Copy();
+        expected.PublishIn = [];
+        expected.ComplexFormTypes = [];
+        expected.Components = [];
+        expected.ComplexForms = [];
+        expected.Senses[0].PartOfSpeech = null;
+        expected.Senses[0].PartOfSpeechId = null;
+        expected.Senses[0].SemanticDomains = [];
+        AssertSame(restored.Entry, expected);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BothEndsOfALinkDeleted_LinkComesBackWithTheSecondOne(bool restoreComplexFormFirst)
+    {
+        var component = await CreateEntry("component");
+        var complexForm = await CreateEntry("complex form");
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, component));
+        await Api.DeleteEntry(complexForm.Id);
+        await Api.DeleteEntry(component.Id);
+
+        await Service.RestoreEntry(restoreComplexFormFirst ? complexForm.Id : component.Id);
+        (await Service.RestoreEntry(restoreComplexFormFirst ? component.Id : complexForm.Id)).LeftOut.Should().BeEmpty();
+
+        (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
+        (await Api.GetEntry(component.Id))!.ComplexForms.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task SeveralEntriesDeletedInOneCommit_AreRestoredOneByOne()
+    {
+        var first = await CreateEntry("first", NewSense("one"));
+        var second = await CreateEntry("second", NewSense("two"));
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new DeleteChange<Entry>(first.Id), new DeleteChange<Entry>(second.Id)]);
+
+        AssertSame((await Service.RestoreEntry(second.Id)).Entry, second);
+
+        (await Api.GetEntry(first.Id)).Should().BeNull();
+        AssertSame((await Service.RestoreEntry(first.Id)).Entry, first);
+    }
+
+    [Fact]
+    public async Task DeletedAndRestoredAgain_RestoresTheLatestVersion()
+    {
+        var entry = await CreateEntry("word", NewSense("removed between the deletes"), NewSense("kept"));
+        await Api.DeleteEntry(entry.Id);
+        await Service.RestoreEntry(entry.Id);
+        await Api.DeleteSense(entry.Id, entry.Senses[0].Id);
+        var before = (await Api.GetEntry(entry.Id))!;
+        await Api.DeleteEntry(entry.Id);
+
+        AssertSame((await Service.RestoreEntry(entry.Id)).Entry, before);
+    }
+
+    [Fact]
+    public async Task CommentsAndSearchFindTheRestoredEntry()
+    {
+        await _fixture.GetService<CurrentProjectService>().UpdateLastUser("user", "user-id");
+        var entry = await CreateEntry("findable", NewSense("gloss"));
+        var thread = new CommentThread { Id = Guid.NewGuid(), SubjectId = entry.Id, SubjectType = SubjectType.Entry };
+        await Api.CreateCommentThread(thread, new UserComment { Id = Guid.NewGuid(), CommentThreadId = thread.Id, Text = "hello" });
+        await Api.DeleteEntry(entry.Id);
+        (await Api.SearchEntries("findable").ToArrayAsync()).Should().BeEmpty();
+
+        await Service.RestoreEntry(entry.Id);
+
+        (await Api.SearchEntries("findable").ToArrayAsync()).Should().ContainSingle();
+        (await Api.GetCommentThreads(SubjectType.Entry, entry.Id).ToArrayAsync()).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task HomographNumber_IsGivenWhenANewHomographAppeared()
+    {
+        var entry = await CreateEntry("bank");
+        await Api.DeleteEntry(entry.Id);
+        var newer = await CreateEntry("bank");
+
+        var restored = await Service.RestoreEntry(entry.Id);
+
+        restored.Entry.HomographNumber.Should().Be(2);
+        (await Api.GetEntry(newer.Id))!.HomographNumber.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetDeletedEntry_TellsWhetherTheDeletionLeftThisDevice()
+    {
+        var entry = await CreateEntry("word");
+        (await Service.GetDeletedEntry(entry.Id)).Should().BeNull();
+        await Api.DeleteEntry(entry.Id);
+
+        var unsynced = await Service.GetDeletedEntry(entry.Id);
+        await _fixture.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow);
+        var synced = await Service.GetDeletedEntry(entry.Id);
+
+        unsynced!.Entry.LexemeForm["en"].Should().Be("word");
+        unsynced.DeletionSynced.Should().BeFalse();
+        synced!.DeletionSynced.Should().BeTrue();
+        await Service.RestoreEntry(entry.Id);
+        (await Service.GetDeletedEntry(entry.Id)).Should().BeNull();
+    }
+
+    #endregion
+
+    #region Several devices
+
+    [Fact]
+    public async Task EditsMadeOfflineToTheDeletedEntry_AreKept()
+    {
+        var entry = await CreateEntry("word", NewSense("gloss", "example"), NewSense("removed offline"));
+        var offline = await AddSyncedDevice();
+        await Api.DeleteEntry(entry.Id);
+        await offline.Api.UpdateSense(entry.Id, entry.Senses[0].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited offline"));
+        var added = await offline.Api.CreateSense(entry.Id, NewSense("added offline", "added too"));
+        await offline.Api.DeleteSense(entry.Id, entry.Senses[1].Id);
+        var addedAndRemoved = await offline.Api.CreateSense(entry.Id, NewSense("changed my mind"));
+        await offline.Api.DeleteSense(entry.Id, addedAndRemoved.Id);
+        var expected = (await offline.Api.GetEntry(entry.Id))!;
+        await SyncWith(offline);
+        (await offline.Api.GetEntry(entry.Id)).Should().BeNull();
+
+        var restored = await Service.RestoreEntry(entry.Id);
+
+        restored.Entry.Senses.Select(s => s.Id).Should().Equal(entry.Senses[0].Id, added.Id);
+        AssertSame(restored.Entry, expected);
+        await SyncWith(offline);
+        AssertSame(await offline.Api.GetEntry(entry.Id), expected);
+    }
+
+    [Fact]
+    public async Task RestoredOnTwoDevicesAtOnce_BothEndUpTheSame()
+    {
+        var entry = await CreateFullEntry();
+        var other = await AddSyncedDevice();
+        await Api.DeleteEntry(entry.Id);
+        await SyncWith(other);
+
+        await Service.RestoreEntry(entry.Id);
+        await other.GetService<EntryRestoreService>().RestoreEntry(entry.Id);
+        await Api.UpdateSense(entry.Id, entry.Senses[0].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited after"));
+        await SyncWith(other);
+
+        var expected = entry.Copy();
+        expected.Senses[0].Gloss["en"] = "edited after";
+        AssertSame(await Api.GetEntry(entry.Id), expected);
+        AssertSame(await other.Api.GetEntry(entry.Id), expected);
+    }
+
+    [Fact]
+    public async Task DeletedOnTwoDevices_RestoresTheEntryAsItWasBeforeTheFirstDelete()
+    {
+        var entry = await CreateEntry("word", NewSense("gloss", "example"));
+        var other = await AddSyncedDevice();
+        await Api.DeleteEntry(entry.Id);
+        await other.Api.DeleteEntry(entry.Id);
+        await SyncWith(other);
+
+        AssertSame((await Service.RestoreEntry(entry.Id)).Entry, entry);
+    }
+
+    #endregion
+}
