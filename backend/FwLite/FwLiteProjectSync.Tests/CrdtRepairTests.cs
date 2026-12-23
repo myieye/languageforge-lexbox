@@ -446,8 +446,68 @@ public class CrdtRepairTests(SyncFixture fixture) : IClassFixture<SyncFixture>, 
         }
     }
 
+    public enum EditBeforeRepair { FwDataRemovesFirst, FwDataEditsFirst, CrdtEditsFirst, CrdtRemovesFirstAndFwDataEditsSecond, OldSyncStoppedHalfway }
+
+    [Theory]
+    [InlineData(EditBeforeRepair.FwDataRemovesFirst, "second", "second")]
+    [InlineData(EditBeforeRepair.FwDataEditsFirst, "second", "edited", "second")]
+    [InlineData(EditBeforeRepair.CrdtEditsFirst, "first", "edited", "first")]// equal texts
+    [InlineData(EditBeforeRepair.CrdtRemovesFirstAndFwDataEditsSecond, "second", "edited")]
+    // the older version added the FLEx translation and stopped before it removed the one with the empty id
+    [InlineData(EditBeforeRepair.OldSyncStoppedHalfway, "second", "first", "first", "second")]
+    public async Task EmptyTranslationIdBesideAValidOne_LosesNoTranslation(EditBeforeRepair edit, string secondText, params string[] expected)
+    {
+        // arrange
+        var fwEntry = TestEntry();
+        var first = new Translation { Id = Guid.NewGuid(), Text = { { "en", new RichString("first", "en") } } };
+        var second = new Translation { Id = Guid.NewGuid(), Text = { { "en", new RichString(secondText, "en") } } };
+        // FLEx keeps translations in no particular order
+        fwEntry.SingleExampleSentence().Translations = [second, first];
+        fwEntry = await FwDataApi.CreateEntry(fwEntry);
+        var crdtEntry = fwEntry.Copy();
+        crdtEntry.SingleExampleSentence().Translations = [first.Copy(), second.Copy()];
+        await CreateCrdtEntryWithTranslationId(crdtEntry, Guid.Empty, second.Id);
+        await _fixture.RegenerateAndGetSnapshot();
+
+        var (entryId, senseId, exampleId) = (fwEntry.Id, fwEntry.Senses.Single().Id, fwEntry.SingleExampleSentence().Id);
+        var update = new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("edited", "en"));
+        switch (edit)
+        {
+            case EditBeforeRepair.FwDataRemovesFirst:
+                await FwDataApi.RemoveTranslation(entryId, senseId, exampleId, first.Id);
+                break;
+            case EditBeforeRepair.FwDataEditsFirst:
+                await FwDataApi.UpdateTranslation(entryId, senseId, exampleId, first.Id, update);
+                break;
+            case EditBeforeRepair.CrdtEditsFirst:
+                await CrdtApi.UpdateTranslation(entryId, senseId, exampleId, Guid.Empty, update);
+                break;
+            case EditBeforeRepair.CrdtRemovesFirstAndFwDataEditsSecond:
+                await CrdtApi.RemoveTranslation(entryId, senseId, exampleId, Guid.Empty);
+                await FwDataApi.UpdateTranslation(entryId, senseId, exampleId, second.Id, update);
+                break;
+            case EditBeforeRepair.OldSyncStoppedHalfway:
+                await CrdtApi.AddTranslation(entryId, senseId, exampleId, first.Copy());
+                break;
+        }
+
+        // act
+        await SyncService.Sync(CrdtApi, FwDataApi, await GetSnapshot());
+        await _fixture.RegenerateAndGetSnapshot();
+        var secondSync = await SyncService.Sync(CrdtApi, FwDataApi, await GetSnapshot());
+
+        // assert
+        foreach (var synced in new[] { await CrdtApi.GetEntry(entryId), await FwDataApi.GetEntry(entryId) })
+        {
+            var translations = synced!.SingleExampleSentence().Translations;
+            translations.Select(t => t.Text["en"].GetPlainText()).Should().BeEquivalentTo(expected);
+            translations.Select(t => t.Id).Should().OnlyHaveUniqueItems().And.NotContain(Guid.Empty);
+        }
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+
     /// <summary>Writes the example change directly, because creating an example through the API replaces empty ids.</summary>
-    private async Task<Entry> CreateCrdtEntryWithTranslationId(Entry entry, Guid translationId)
+    private async Task<Entry> CreateCrdtEntryWithTranslationId(Entry entry, Guid translationId, Guid? secondTranslationId = null)
     {
         var withoutExample = entry.Copy();
         withoutExample.Senses.Single().ExampleSentences = [];
@@ -456,6 +516,7 @@ public class CrdtRepairTests(SyncFixture fixture) : IClassFixture<SyncFixture>, 
         var translations = example.Translations;
         example.Translations = [];
         foreach (var translation in translations) translation.Id = translationId;
+        if (secondTranslationId is not null) translations[1].Id = secondTranslationId.Value;
         await _fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(),
             new CreateExampleSentenceChange(example, entry.Senses.Single().Id) { Translations = translations });
         return await CrdtApi.GetEntry(entry.Id) ?? throw new InvalidOperationException("Expected entry to exist");

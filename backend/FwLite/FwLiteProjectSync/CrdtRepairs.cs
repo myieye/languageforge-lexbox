@@ -60,9 +60,12 @@ public static class CrdtRepairs
                     }
 
                     // fwdata keeps translations in no particular order, so prefer the one with the same text
+                    // and never take one that belongs to another translation: two with the same id would lose one
+                    var otherTranslations = exampleSentence.Translations.Skip(1).ToArray();
                     var fwDataTranslation = fwDataExampleSentence.Translations
-                        .FirstOrDefault(t => ExampleSentenceSync.DiffToUpdate(snapshotTranslation, t) is null)
-                        ?? fwDataExampleSentence.Translations.FirstOrDefault();
+                        .FirstOrDefault(t => HasSameText(snapshotTranslation, t) && otherTranslations.All(o => o.Id != t.Id))
+                        ?? fwDataExampleSentence.Translations
+                            .FirstOrDefault(t => otherTranslations.All(o => o.Id != t.Id && !HasSameText(o, t)));
                     if (fwDataTranslation?.Id is null)
                     {
                         // fwdata translation was deleted.
@@ -81,6 +84,11 @@ public static class CrdtRepairs
                     {
                         // crdt translation was deleted.
                         // nothing to do. The deletion will sync to the fwdata translation.
+                    }
+                    else if (crdtExampleSentence!.Translations.Any(t => t.Id == validTranslationId)
+                        || (isEmptyId && crdtTranslation.Id != Guid.Empty))
+                    {
+                        // already has the ID, or the translation without one was deleted and this is another one
                     }
                     else
                     {
@@ -103,5 +111,7 @@ public static class CrdtRepairs
         activity?.AddTag("Sync.CrdtRepairs.SyncedTranslationIds", syncedIdCount);
         return syncedIdCount;
     }
+
+    private static bool HasSameText(Translation a, Translation b) => ExampleSentenceSync.DiffToUpdate(a, b) is null;
 #pragma warning restore CS0618 // Type or member is obsolete
 }
