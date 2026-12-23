@@ -131,9 +131,10 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         // works too), so the JSON checks of the core fields only need to run for those entries. Without this, a query
         // that is common in examples would run them for every one of its thousands of example-only matches.
         var coreFtsString = ToFts5Match(CoreColumns, query);
-        var coreCandidates = (indexed
-            ? EntrySearchRecordsTable.Where(r => Sql.Ext.SQLite().Match(r, coreFtsString))
-            : EntrySearchRecordsTable).Select(r => r.Id);
+        // Without the index it is the core search's own check, or "-ab" without its marker would match any word with "ab".
+        var coreCandidates = indexed
+            ? EntrySearchRecordsTable.Where(r => Sql.Ext.SQLite().Match(r, coreFtsString)).Select(r => r.Id)
+            : Filtering.SearchFilter(dbContext.GetTable<Entry>(), dbContext.GetTable<MorphType>(), query, matchDiacritics).Select(e => e.Id);
 
         if (extraOnly)
         {
