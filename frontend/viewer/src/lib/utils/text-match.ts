@@ -38,6 +38,8 @@ const WITHOUT_DIACRITICS = new Map([
   ['ð', 'd'], ['đ', 'd'], ['ħ', 'h'], ['ł', 'l'], ['ø', 'o'], ['ґ', 'г'],
   ['‘', '\''], ['’', '\''], ['‚', '\''], ['‛', '\''],
   ['“', '"'], ['”', '"'], ['„', '"'], ['‟', '"'],
+  // Hebrew geresh and gershayim, often typed as plain quotes
+  ['\u05F3', '\''], ['\u05F4', '"'],
 ]);
 // Hebrew final forms equal their regular letters, with or without diacritics
 const POSITIONAL_FORMS = new Map([['ך', 'כ'], ['ם', 'מ'], ['ן', 'נ'], ['ף', 'פ'], ['ץ', 'צ']]);

@@ -337,6 +337,36 @@
     "matches": false
   },
   {
+    "text": "\u05e6\u05f3\u05d9\u05e4\u05e1",
+    "query": "\u05e6'\u05d9\u05e4\u05e1",
+    "matchDiacritics": false,
+    "matches": true
+  },
+  {
+    "text": "\u05e6\u05f3\u05d9\u05e4\u05e1",
+    "query": "\u05e6'\u05d9\u05e4\u05e1",
+    "matchDiacritics": true,
+    "matches": false
+  },
+  {
+    "text": "\u05e6\u05d4\u05f4\u05dc",
+    "query": "\u05e6\u05d4\"\u05dc",
+    "matchDiacritics": false,
+    "matches": true
+  },
+  {
+    "text": "\u0643\u0640\u062a\u0627\u0628",
+    "query": "\u0643\u062a\u0627\u0628",
+    "matchDiacritics": false,
+    "matches": true
+  },
+  {
+    "text": "\u0643\u0640\u062a\u0627\u0628",
+    "query": "\u0643\u062a\u0627\u0628",
+    "matchDiacritics": true,
+    "matches": true
+  },
+  {
     "text": "\u05e9\u05b8\u05c1\u05dc\u05d5\u05b9\u05dd",
     "query": "\u05e9\u05dc\u05d5\u05dd",
     "matchDiacritics": false,
