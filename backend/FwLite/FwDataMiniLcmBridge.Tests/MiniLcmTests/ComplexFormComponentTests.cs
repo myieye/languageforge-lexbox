@@ -105,6 +105,33 @@ public class ComplexFormComponentTests(ProjectLoaderFixture fixture): ComplexFor
 
         (await Api.GetEntry(b.Id))!.Components.Select(l => l.ComponentEntryId).Should().Equal(c.Id, d.Id);
         await FwDataApi.CreateComplexFormComponent(bToC);
+
+        var before = (await Api.GetEntry(b.Id))!;
+        var after = before.Copy();
+        after.Components.Reverse();
+        after.LexemeForm["en"] = "changed";
+        await Api.Invoking(api => api.UpdateEntry(before, after)).Should().ThrowAsync<FluentValidation.ValidationException>();
+        (await Api.GetEntry(b.Id))!.LexemeForm["en"].Should().Be("b", "nothing is saved");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_ThrowsWhenTwoNewLinksLoopThroughAVariant()
+    {
+        var main = await CreateEntryWithSense("main");
+        var variant = await CreateEntryWithSense("variant");
+        var entry = await CreateEntryWithSense("entry");
+        await FwDataApi.Cache.DoUsingNewOrCurrentUOW("Add variant", "Remove variant", () =>
+        {
+            FwDataApi.EntriesRepository.GetObject(variant.Id).MakeVariantOf(FwDataApi.EntriesRepository.GetObject(main.Id), null);
+            return ValueTask.CompletedTask;
+        });
+        var after = entry.Copy();
+        after.Components.Add(ComplexFormComponent.FromEntries(entry, variant));
+        after.ComplexForms.Add(ComplexFormComponent.FromEntries(main, entry));
+
+        await Api.Invoking(api => api.UpdateEntry(entry, after)).Should().ThrowAsync<FluentValidation.ValidationException>();
+
+        (await Api.GetEntry(entry.Id))!.Components.Should().BeEmpty();
     }
 }
 

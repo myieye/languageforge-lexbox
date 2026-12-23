@@ -269,9 +269,9 @@ public partial class MiniLcmApiValidationWrapper(
         var existing = before.Components.Concat(before.ComplexForms).Select(ComponentKey).ToHashSet();
         await ThrowIfComponentSenseNotInEntry(after,
             after.Components.Concat(after.ComplexForms).Where(c => !existing.Contains(ComponentKey(c))));
-        // Links removed in the same update still count, because they can be removed after the new ones are added
-        await ThrowIfCreatesLoop([..ToLinks(after, [..after.Components, ..after.ComplexForms])
-            .Except(ToLinks(before, [..before.Components, ..before.ComplexForms]))]);
+        var linksBefore = ToLinks(before, [..before.Components, ..before.ComplexForms]);
+        var linksAfter = ToLinks(after, [..after.Components, ..after.ComplexForms]);
+        await ThrowIfCreatesLoop([..linksAfter.Except(linksBefore)], removed: [..linksBefore.Except(linksAfter)]);
         return await _api.UpdateEntry(before, after, api ?? this);
     }
 
@@ -311,7 +311,7 @@ public partial class MiniLcmApiValidationWrapper(
     private static LinkGraph.Link ToLink(ComplexFormComponent c) =>
         new(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId is not null);
 
-    private async Task ThrowIfCreatesLoop(LinkGraph.Link[] added)
+    private async Task ThrowIfCreatesLoop(LinkGraph.Link[] added, LinkGraph.Link[]? removed = null)
     {
         foreach (var link in added)
         {
@@ -324,7 +324,8 @@ public partial class MiniLcmApiValidationWrapper(
             foreach (var link in added.Where(l => l.FromEntryId == entryId)) yield return link;
             foreach (var component in (await ReadApi.GetEntry(entryId))?.Components ?? [])
             {
-                yield return ToLink(component);
+                var link = ToLink(component);
+                if (removed?.Contains(link) is not true) yield return link;
             }
         }
     }

@@ -130,8 +130,10 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
     {
         var other = await CreateOtherEntry();
 
-        await Api.SubmitCreateComplexFormComponent(SenseLinkedToWrongEntry(other));
+        var link = SenseLinkedToWrongEntry(other);
+        await Api.SubmitCreateComplexFormComponent(link);
 
+        link.ComponentEntryId.Should().Be(other.Id, "a sync still needs the caller's object as it was");
         var component = (await Api.GetEntry(_complexFormEntryId))!.Components.Should().ContainSingle().Subject;
         component.ComponentEntryId.Should().Be(_componentEntryId);
         component.ComponentSenseId.Should().Be(_componentSenseId1);
@@ -484,6 +486,24 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
 
         await act.Should().ThrowAsync<FluentValidation.ValidationException>();
         (await Api.GetEntry(_componentEntryId))!.Components.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateEntry_CanTurnALinkAround(bool fromComplexForm)
+    {
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+        var before = (await Api.GetEntry(fromComplexForm ? _complexFormEntryId : _componentEntryId))!;
+        var after = before.Copy();
+        var turned = ComplexFormComponent.FromEntries(_componentEntry, _complexFormEntry);
+        after.Components = fromComplexForm ? [] : [turned];
+        after.ComplexForms = fromComplexForm ? [turned] : [];
+
+        await Api.UpdateEntry(before, after);
+
+        (await Api.GetEntry(_complexFormEntryId))!.Components.Should().BeEmpty();
+        (await Api.GetEntry(_componentEntryId))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(_complexFormEntryId);
     }
 
     [Fact]
