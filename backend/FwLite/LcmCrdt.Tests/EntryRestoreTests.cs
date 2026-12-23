@@ -366,6 +366,20 @@ public class EntryRestoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DeletedAndRestoredAgain_PartsMovedAwayBetweenTheDeletesStayAway()
+    {
+        var target = await CreateEntry("target");
+        var entry = await CreateEntry("word", NewSense("moves"), NewSense("stays"));
+        await Api.DeleteEntry(entry.Id);
+        await Service.RestoreEntry(entry.Id);
+        await Api.MoveSense(target.Id, entry.Senses[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteEntry(target.Id);
+        await Api.DeleteEntry(entry.Id);
+
+        (await Service.RestoreEntry(entry.Id)).Entry.Senses.Should().ContainSingle().Which.Id.Should().Be(entry.Senses[1].Id);
+    }
+
+    [Fact]
     public async Task CommentsAndSearchFindTheRestoredEntry()
     {
         await _fixture.GetService<CurrentProjectService>().UpdateLastUser("user", "user-id");

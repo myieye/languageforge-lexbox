@@ -5,6 +5,7 @@ using LcmCrdt.Tests;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -124,5 +125,34 @@ public class RestoreEntrySyncTests : IAsyncLifetime
         await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
 
         await AssertBothHave(id, edited);
+    }
+
+    [Fact]
+    public async Task PartsChangedInFieldWorksWhileDeletedInLite_AreRestored()
+    {
+        var target = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "banana" } });
+        var id = await CreateSyncedEntry();
+        var fruit = (await FwData.GetEntry(id))!.Senses[0];
+        var removed = await FwData.CreateSense(id, new Sense { Gloss = { ["en"] = "removed" } });
+        var moved = await FwData.CreateSense(id, new Sense { Gloss = { ["en"] = "moved" } });
+        await Sync();
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await Crdt.DeleteEntry(id);
+        await FwData.UpdateSense(id, fruit.Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited"));
+        await FwData.CreateSense(id, new Sense { Gloss = { ["en"] = "added" } });
+        await FwData.DeleteSense(id, removed.Id);
+        await FwData.MoveSense(target.Id, moved.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        var (edited, targetEdited) = ((await FwData.GetEntry(id))!, (await FwData.GetEntry(target.Id))!);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        await Sync();
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await Restore(id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        await AssertBothHave(id, edited);
+        await AssertBothHave(target.Id, targetEdited);
+        (await Sync()).Should().Be((0, 0));
     }
 }
