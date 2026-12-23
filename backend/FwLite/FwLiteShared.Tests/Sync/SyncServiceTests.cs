@@ -19,6 +19,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Identity.Client;
 using MiniLcm;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using Moq;
 using SIL.Harmony;
@@ -36,6 +37,7 @@ public class SyncServiceTests : IAsyncLifetime
     private readonly string _projectPath = Directory.CreateTempSubdirectory("fwlite-sync-service-").FullName;
     private readonly FakeLexbox _lexbox = new();
     private readonly SignedInClientFactory _login;
+    private readonly SettableClock _clock = new();
     private readonly ServiceProvider _services;
     private Device _device = null!;
     private Device _otherDevice = null!;
@@ -51,6 +53,7 @@ public class SyncServiceTests : IAsyncLifetime
             .AddSingleton<OAuthClientFactory, SignedInClientFactory>()
             .AddSingleton(Mock.Of<ILexboxSignalRConnectionFactory>())
             .AddSingleton<IPreferencesService, InMemoryPreferencesService>()
+            .AddSingleton<TimeProvider>(_clock)
             .BuildServiceProvider();
         _lexbox.JsonOptions = _services.GetRequiredService<IOptions<HarmonyConfig>>().Value.MakeLcmCrdtSyncJsonOptions();
         _login = (SignedInClientFactory)_services.GetRequiredService<OAuthClientFactory>();
@@ -80,9 +83,9 @@ public class SyncServiceTests : IAsyncLifetime
     public async Task SentWork_CountsAsSent_BeforeSuccessIsAnnounced()
     {
         await _device.Edit();
-        (await _device.Sync.CountUnsentCommits()).Should().Be(1);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
         var unsentWhenAnnounced = new List<int?>();
-        using var _ = _device.OnSyncStatus(_ => unsentWhenAnnounced.Add(_device.Sync.CountUnsentCommits().GetAwaiter().GetResult()));
+        using var _ = _device.OnSyncStatus(_ => unsentWhenAnnounced.Add(_device.Sync.CountUnsentChanges().GetAwaiter().GetResult()));
 
         (await _device.Sync.ExecuteSync()).IsSynced.Should().BeTrue();
 
@@ -100,7 +103,7 @@ public class SyncServiceTests : IAsyncLifetime
         await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<Exception>();
 
         _device.LastStatus.Should().Be(SyncStatus.UnknownError, "the last sync's success no longer holds");
-        (await _device.Sync.CountUnsentCommits()).Should().Be(1);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
     }
 
     [Fact]
@@ -115,11 +118,11 @@ public class SyncServiceTests : IAsyncLifetime
         await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<Exception>();
 
         (await _device.CountCommits()).Should().Be(3, "the download worked");
-        (await _device.Sync.CountUnsentCommits()).Should().Be(1, "only this device's own edit never reached the server");
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1, "only this device's own edit never reached the server");
 
         _lexbox.UploadResponse = HttpStatusCode.OK;
         await _device.Sync.ExecuteSync();
-        (await _device.Sync.CountUnsentCommits()).Should().Be(0);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(0);
         _device.LastStatus.Should().Be(SyncStatus.Success);
         _lexbox.Commits.Should().HaveCount(3);
     }
@@ -136,7 +139,7 @@ public class SyncServiceTests : IAsyncLifetime
         (await _device.Sync.ExecuteSync()).IsSynced.Should().BeFalse();
 
         _device.LastStatus.Should().Be(SyncStatus.Offline);
-        (await _device.Sync.CountUnsentCommits()).Should().Be(1);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
         (await _device.Sync.GetLastSyncDate()).Should().BeNull();
     }
 
@@ -149,7 +152,7 @@ public class SyncServiceTests : IAsyncLifetime
         (await _device.Sync.ExecuteSync()).IsSynced.Should().BeFalse();
 
         _device.LastStatus.Should().Be(SyncStatus.NotLoggedIn);
-        (await _device.Sync.CountUnsentCommits()).Should().Be(1);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
         _lexbox.Requests.Should().BeEmpty("the count must not need the server");
     }
 
@@ -161,7 +164,113 @@ public class SyncServiceTests : IAsyncLifetime
 
         await _device.Sync.ExecuteSync();
 
-        (await _device.Sync.CountUnsentCommits()).Should().Be(1);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ACommitTheServerGotFromAnotherDevice_CountsAsSent()
+    {
+        await _otherDevice.Edit();
+        await _device.Data.SyncWith(_otherDevice.Data);
+        await _otherDevice.Sync.ExecuteSync();
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
+
+        await _device.Sync.ExecuteSync();
+
+        (await _device.Sync.CountUnsentChanges()).Should().Be(0);
+        _lexbox.Commits.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnUploadWhoseReplyWasLost_CountsAsSentAfterTheNextSync(bool olderServer)
+    {
+        _lexbox.OnlyReportsHeads = olderServer;
+        await _device.Edit();
+        _lexbox.BeforeUploadResponse = () => throw new HttpRequestException("The reply was lost");
+        await _device.Sync.ExecuteSync();
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
+        _lexbox.BeforeUploadResponse = null;
+        await _device.Edit();
+
+        await _device.Sync.ExecuteSync();
+
+        (await _device.Sync.CountUnsentChanges()).Should().Be(0);
+        _lexbox.Commits.Should().HaveCount(2).And.OnlyHaveUniqueItems(c => c.Id);
+    }
+
+    [Fact]
+    public async Task WhenTheServerCantConfirmWhatItHas_TheSyncSucceeds_AndTheRestStaysUnsent()
+    {
+        await _device.Edit();
+        _lexbox.BeforeUploadResponse = () => throw new HttpRequestException("The reply was lost");
+        await _device.Sync.ExecuteSync();
+        _lexbox.BeforeUploadResponse = null;
+        _lexbox.LoseConnectionOn = "get";
+
+        (await _device.Sync.ExecuteSync()).IsSynced.Should().BeTrue();
+
+        _device.LastStatus.Should().Be(SyncStatus.Success);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AnEditTheSyncSkipped_BecauseTheClockRanAhead_StaysUnsentUntilItIsSent()
+    {
+        var start = DateTimeOffset.UtcNow;
+        _clock.UtcNow = start.AddHours(1);
+        await _device.Edit();
+        await _device.Sync.ExecuteSync();
+        // Dated the same as the previous one, because time in a project never goes back
+        _clock.UtcNow = start;
+        await _device.Edit();
+        _clock.UtcNow = start.AddHours(2);
+        await _device.Edit();
+
+        await _device.Sync.ExecuteSync();
+        _lexbox.Commits.Should().HaveCount(2, "Harmony only sends what is newer than the server's newest");
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
+
+        await _device.Sync.ExecuteSync();
+        _lexbox.Commits.Should().HaveCount(3);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AFileThatFailedToUpload_CountsAsUnsent()
+    {
+        _lexbox.MediaResponse = HttpStatusCode.InternalServerError;
+        await _device.AddFile();
+
+        (await _device.Sync.ExecuteSync()).IsSynced.Should().BeTrue();
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1, "the server has the commit that names the file, but not the file");
+
+        _lexbox.MediaResponse = HttpStatusCode.OK;
+        await _device.Sync.ExecuteSync();
+        (await _device.Sync.CountUnsentChanges()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AFileAnotherDeviceHasYetToUpload_DoesntCountAsUnsent()
+    {
+        _lexbox.MediaResponse = HttpStatusCode.InternalServerError;
+        await _otherDevice.AddFile();
+        await _otherDevice.Sync.ExecuteSync();
+
+        await _device.Sync.ExecuteSync();
+
+        (await _device.Sync.CountUnsentChanges()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ACopyThatNeverSynced_DoesntShowTheLastSyncOfADeletedOne()
+    {
+        _services.GetRequiredService<IPreferencesService>()
+            .Set(SyncService.LastSyncKey(ProjectId), DateTimeOffset.UtcNow.ToString("O"));
+        await _device.Edit();
+
+        (await _device.Sync.GetLastSyncDate()).Should().BeNull();
     }
 
     [Fact]
@@ -200,7 +309,7 @@ public class SyncServiceTests : IAsyncLifetime
         await using var _ = local.Scope;
         await local.Edit();
 
-        (await local.Sync.CountUnsentCommits()).Should().BeNull("there is nowhere to send it");
+        (await local.Sync.CountUnsentChanges()).Should().BeNull("there is nowhere to send it");
     }
 
     private async Task<Device> CreateDevice(string code, LexboxServer? server)
@@ -227,17 +336,33 @@ public class SyncServiceTests : IAsyncLifetime
         public SyncStatus? LastStatus { get; private set; }
         public SyncService Sync => Scope.ServiceProvider.GetRequiredService<SyncService>();
 
+        public DataModel Data => Scope.ServiceProvider.GetRequiredService<DataModel>();
+
+        public async Task AddFile()
+        {
+            using var content = new MemoryStream([1, 2, 3]);
+            var response = await Scope.ServiceProvider.GetRequiredService<IMiniLcmApi>()
+                .SaveFile(content, new LcmFileMetadata("recording.wav", "audio/wav"));
+            response.Result.Should().Be(UploadFileResult.SavedLocally);
+        }
+
         public Task Edit() => Scope.ServiceProvider.GetRequiredService<IMiniLcmApi>()
             .CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "test" } });
 
         public async Task<int> CountCommits() =>
-            (await Scope.ServiceProvider.GetRequiredService<DataModel>().GetSyncState()).ClientStates.Sum(c => c.CommitCount);
+            (await Data.GetSyncState()).ClientStates.Sum(c => c.CommitCount);
 
         public IDisposable OnSyncStatus(Action<SyncStatus> onStatus) => Scope.ServiceProvider.GetRequiredService<GlobalEventBus>()
             .OnGlobalEvent.Subscribe(e =>
             {
                 if (e is ProjectEvent { Event: SyncEvent sync } projectEvent && projectEvent.MatchesProject(_project)) onStatus(sync.Status);
             });
+    }
+
+    private class SettableClock : TimeProvider
+    {
+        public DateTimeOffset? UtcNow { get; set; }
+        public override DateTimeOffset GetUtcNow() => UtcNow ?? base.GetUtcNow();
     }
 
     private class SignedInClientFactory(IServiceProvider provider, IOptions<AuthConfig> options, ILogger<OAuthClientFactory> logger,
@@ -271,6 +396,9 @@ public class SyncServiceTests : IAsyncLifetime
         public List<Commit> Commits { get; } = [];
         public List<string> Requests { get; } = [];
         public HttpStatusCode UploadResponse { get; set; } = HttpStatusCode.OK;
+        public HttpStatusCode MediaResponse { get; set; } = HttpStatusCode.OK;
+        /// <summary>Like a server from before commits were counted</summary>
+        public bool OnlyReportsHeads { get; set; }
         public string? LoseConnectionOn { get; set; }
         public Func<Task>? BeforeUploadResponse { get; set; }
         public JsonSerializerOptions JsonOptions { get; set; } = null!;
@@ -290,17 +418,31 @@ public class SyncServiceTests : IAsyncLifetime
                     var known = (await Read<SyncState>(request)).ClientHeads;
                     return Json(new ChangesResult<Commit>(
                         [.. Commits.Where(c => !known.TryGetValue(c.ClientId, out var head) || c.DateTime.ToUnixTimeMilliseconds() > head)],
-                        new SyncState(await SIL.Harmony.Core.QueryHelpers.BuildSyncState(Commits.Select(c => new SimpleCommit(c.ClientId, c.Id, c.DateTime)).ToAsyncEnumerable()))));
+                        await State()));
+                case "get":
+                    return Json(await State());
                 case "add":
                     var commits = await Read<Commit[]>(request);
-                    if (UploadResponse == HttpStatusCode.OK) Commits.AddRange(commits);
+                    // the server skips commits it already has
+                    if (UploadResponse == HttpStatusCode.OK) Commits.AddRange(commits.ExceptBy(Commits.Select(c => c.Id), c => c.Id));
                     if (BeforeUploadResponse is not null) await BeforeUploadResponse();
                     return new HttpResponseMessage(UploadResponse);
+                case "media":
+                    return MediaResponse == HttpStatusCode.OK
+                        ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"{{\"guid\":\"{Guid.NewGuid()}\"}}", Encoding.UTF8, "application/json") }
+                        : new HttpResponseMessage(MediaResponse);
                 case "listProjectsV2":
                     return Json(new ListProjectsResult([], false));
                 default:
                     return new HttpResponseMessage(HttpStatusCode.NotFound);
             }
+        }
+
+        private async Task<SyncState> State()
+        {
+            var state = new SyncState(await SIL.Harmony.Core.QueryHelpers.BuildSyncState(
+                Commits.Select(c => new SimpleCommit(c.ClientId, c.Id, c.DateTime)).ToAsyncEnumerable()));
+            return OnlyReportsHeads ? new SyncState(state.ClientHeads) : state;
         }
 
         private async Task<T> Read<T>(HttpRequestMessage request) =>

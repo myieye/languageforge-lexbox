@@ -32,7 +32,12 @@
   const service = useSyncStatusService();
   const lastSync = resource(() => syncCount, () => service.getLatestSyncedCommitDate());
   const lastSyncDate = $derived(lastSync.current ? new Date(lastSync.current) : undefined);
-  const unsent = resource(() => syncCount, () => service.countUnsentCommits());
+  const unsent = resource(() => syncCount, async (_, _prev, {signal}) => {
+    const count = await service.countUnsentChanges();
+    // Our calls can't be cancelled, so drop the result if a newer load has started
+    signal.throwIfAborted();
+    return count;
+  });
   $effect(() => {
     const error = lastSync.error ?? unsent.error;
     if (error) onErrorEvent(error);

@@ -86,9 +86,9 @@ public class SyncServiceJsInvokable(
     }
 
     [JSInvokable]
-    public Task<int?> CountUnsentCommits()
+    public Task<int?> CountUnsentChanges()
     {
-        return Task.Run(async () => await syncService.CountUnsentCommits());
+        return Task.Run(async () => await syncService.CountUnsentChanges());
     }
 
     [JSInvokable]

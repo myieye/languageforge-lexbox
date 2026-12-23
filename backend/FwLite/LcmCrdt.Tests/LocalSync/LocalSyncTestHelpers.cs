@@ -56,7 +56,7 @@ public static class LocalSyncTestHelpers
     public static async Task MarkAllCommitsSynced(MiniLcmApiFixture fixture)
     {
         var syncRepository = fixture.GetService<SyncRepository>();
-        await syncRepository.UpdateSyncDate(DateTimeOffset.UtcNow, await syncRepository.GetUnsyncedCommitIds());
+        await syncRepository.UpdateSyncDate(DateTimeOffset.UtcNow, (await syncRepository.GetUnsyncedCommits()).Select(c => c.Id));
     }
 
     public static RecordingKeepAwakePlatform HostingKeepAwake(MiniLcmApiFixture fixture) =>

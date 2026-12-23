@@ -33,8 +33,8 @@ export class SyncStatusService {
   }
 
   /** Only looks at this device, so it also answers offline. undefined without a server */
-  countUnsentCommits() {
-    return this.syncStatusApi.countUnsentCommits();
+  countUnsentChanges() {
+    return this.syncStatusApi.countUnsentChanges();
   }
 
   triggerCrdtSync(skipNotifications = false) {

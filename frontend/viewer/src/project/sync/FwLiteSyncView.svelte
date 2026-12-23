@@ -53,7 +53,7 @@
   // Doesn't ask the server, so what's unsent also shows on a bad connection
   const local = resource(() => syncCount, async (_, _prev, {signal}) => {
     const [unsentCount, lastSyncDate] = await Promise.all([
-      service.countUnsentCommits(),
+      service.countUnsentChanges(),
       service.getLatestSyncedCommitDate(),
     ]);
     // Our calls can't be cancelled, so drop the result if a newer load has started

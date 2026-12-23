@@ -99,7 +99,7 @@ public class SyncService(
             }
 
             await UploadPendingMedia();
-            var unsyncedCommitIds = await syncRepository.GetUnsyncedCommitIds();
+            var unsyncedCommits = await syncRepository.GetUnsyncedCommits();
             var syncResults = await dataModel.SyncWith(remoteModel);
             if (!syncResults.IsSynced)
             {
@@ -108,13 +108,12 @@ public class SyncService(
                 return syncResults;
             }
             logger.LogInformation("Synced project {ProjectName} with server", project.Name);
-            await syncRepository.UpdateSyncDate(syncDate,
-                [.. unsyncedCommitIds, .. syncResults.MissingFromLocal.Concat(syncResults.MissingFromRemote).Select(c => c.Id)]);
+            await syncRepository.UpdateSyncDate(syncDate, await CommitsOnServer(remoteModel, unsyncedCommits, syncResults));
             RememberLastSyncDate(project.Id);
-            await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
-            // After the sync date, so listeners that count unsynced changes don't count the ones just sent
+            // After the sync date, so listeners that count unsent changes don't count the ones just sent
             UpdateSyncStatus(SyncStatus.Success);
             synced = true;
+            await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
             await TryRefreshUserRole(server, project, refreshServerProjects);
             // Best-effort: if the push listener failed to start at project-open (e.g. user was offline), this
             // restarts it now that we know auth + network are healthy. If it's already running, the cache
@@ -140,6 +139,34 @@ public class SyncService(
         {
             UpdateSyncStatus(SyncStatus.UnknownError);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// The commits a sync showed to be on the server. Downloaded ones aren't included, they got their sync date on arrival.
+    /// </summary>
+    private async Task<Guid[]> CommitsOnServer(ISyncable server, UnsyncedCommit[] unsyncedCommits, SyncResults syncResults)
+    {
+        var sent = syncResults.MissingFromRemote.Select(c => c.Id).ToHashSet();
+        if (unsyncedCommits.All(c => sent.Contains(c.Id))) return [.. sent];
+
+        // Harmony doesn't send commits older than the newest one the server has from the same client. The server usually has
+        // them (the reply to an upload was lost, or another device sent them), but not if the device's clock ran ahead for a
+        // while. Then the two histories differ, and the next sync sends everything from that client.
+        try
+        {
+            var localState = await dataModel.GetSyncState();
+            var serverState = await server.GetSyncState();
+            return [.. sent, .. unsyncedCommits.Where(c => ServerHasAllFrom(c.ClientId)).Select(c => c.Id)];
+
+            bool ServerHasAllFrom(Guid clientId) => serverState.GetClientState(clientId) is { } state
+                // an older server only reports its newest commit, so there's nothing more to compare
+                && (state.OnlyHasTimestamp || state == localState.GetClientState(clientId));
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Failed to check which commits the server has, the rest count as unsent until the next sync");
+            return [.. sent];
         }
     }
 
@@ -225,14 +252,15 @@ public class SyncService(
     }
 
     /// <summary>
-    /// How many commits on this device aren't known to be on the server. Unlike <see cref="CountPendingCrdtCommits"/> it never
-    /// asks the server, so it also answers offline. Null if the project has no server or they couldn't be counted.
+    /// How many commits and media files on this device aren't known to be on the server. Unlike <see cref="CountPendingCrdtCommits"/>
+    /// it never asks the server, so it also answers offline. Null if the project has no server or they couldn't be counted.
     /// </summary>
-    public async Task<int?> CountUnsentCommits()
+    public async Task<int?> CountUnsentChanges()
     {
         var project = await currentProjectService.GetProjectData();
         if (!authOptions.Value.TryGetServer(project, out _)) return null;
-        return await syncRepository.CountPendingCommits();
+        // A sync succeeds and sends the commits even if a file fails to upload
+        return await syncRepository.CountPendingCommits() + await lcmMediaService.CountPendingUploads();
     }
 
     internal static string LastSyncKey(Guid projectId) => $"lastSync.{projectId}";
@@ -244,8 +272,10 @@ public class SyncService(
     public async Task<DateTimeOffset?> GetLastSyncDate()
     {
         var project = await currentProjectService.GetProjectData();
-        if (DateTimeOffset.TryParse(preferences.Get(LastSyncKey(project.Id)), CultureInfo.InvariantCulture, out var lastSync)) return lastSync;
-        return await syncRepository.GetLatestSyncedCommitDate();
+        var lastExchange = await syncRepository.GetLatestSyncedCommitDate();
+        // Never synced, but the preference can still be there from a copy of the project that was deleted
+        if (lastExchange is null) return null;
+        return DateTimeOffset.TryParse(preferences.Get(LastSyncKey(project.Id)), CultureInfo.InvariantCulture, out var lastSync) ? lastSync : lastExchange;
     }
 
     private void RememberLastSyncDate(Guid projectId)

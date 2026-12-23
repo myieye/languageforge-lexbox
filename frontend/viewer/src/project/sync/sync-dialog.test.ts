@@ -22,7 +22,7 @@ function fakeSyncService() {
     getSyncStatus: vi.fn((): Promise<IProjectSyncStatus> => new Promise(() => {})),
     triggerFwHeadlessSync: vi.fn(() => Promise.resolve({status: SyncJobStatusEnum.Success})),
     countPendingCrdtCommits: vi.fn((): Promise<IPendingCommits> => Promise.resolve({local: 3, remote: 4})),
-    countUnsentCommits: vi.fn(() => Promise.resolve<number | undefined>(3)),
+    countUnsentChanges: vi.fn(() => Promise.resolve<number | undefined>(3)),
     getLatestSyncedCommitDate: vi.fn(() => Promise.resolve(undefined)),
     executeSync: vi.fn(() => Promise.resolve({isSynced: true, missingFromLocal: [], missingFromRemote: []})),
     getCurrentServer: vi.fn(() => Promise.resolve({id: 'test-server', displayName: 'Lexbox', authority: 'https://test-server.com'})),
@@ -385,7 +385,7 @@ describe('SyncDialog', () => {
 
     it('says all is sent without claiming to be up to date when the server cannot be asked', async () => {
       const syncService = fakeSyncService();
-      syncService.countUnsentCommits.mockResolvedValue(0);
+      syncService.countUnsentChanges.mockResolvedValue(0);
       syncService.countPendingCrdtCommits.mockResolvedValue({local: 0});
       await openDialog(syncService, false, SyncStatus.Success);
       await vi.waitFor(() => expect(text()).toContain(allSent));
@@ -395,7 +395,7 @@ describe('SyncDialog', () => {
 
     it('says nothing when the count is unknown', async () => {
       const syncService = fakeSyncService();
-      syncService.countUnsentCommits.mockResolvedValue(undefined);
+      syncService.countUnsentChanges.mockResolvedValue(undefined);
       await openDialog(syncService, false, SyncStatus.Success);
       await vi.waitFor(() => expect(text()).toContain('Pending'));
       expect(text()).not.toContain(allSent);
@@ -420,7 +420,7 @@ describe('SyncDialog', () => {
       await vi.waitFor(() => expect(text()).toContain(threeUnsent));
 
       // an edit made while the sync ran
-      syncService.countUnsentCommits.mockResolvedValue(1);
+      syncService.countUnsentChanges.mockResolvedValue(1);
       getButton(/Auto syncing/).click();
       await vi.waitFor(() => expect(text()).toContain(`1 change on this device hasn't been sent yet.`));
       expect(text()).not.toContain('Up to date');

@@ -12,7 +12,7 @@ export interface DemoSyncState {
 
 export function demoSyncService({unsent, toReceive}: DemoSyncState, server: ILexboxServer): ISyncServiceJsInvokable {
   const implemented: Partial<ISyncServiceJsInvokable> = {
-    countUnsentCommits: () => Promise.resolve(unsent),
+    countUnsentChanges: () => Promise.resolve(unsent),
     countPendingCrdtCommits: () => toReceive === undefined ? new Promise(() => {}) : Promise.resolve({local: unsent, remote: toReceive}),
     getLatestSyncedCommitDate: () => Promise.resolve(new Date().toISOString()),
     getCurrentServer: () => Promise.resolve(server),

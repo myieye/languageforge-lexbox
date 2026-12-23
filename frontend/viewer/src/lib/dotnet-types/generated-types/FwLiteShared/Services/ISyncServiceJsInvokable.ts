@@ -20,7 +20,7 @@ export interface ISyncServiceJsInvokable
 	getSyncStatus() : Promise<IProjectSyncStatus>;
 	triggerFwHeadlessSync() : Promise<ISyncJobResult>;
 	countPendingCrdtCommits() : Promise<IPendingCommits | undefined>;
-	countUnsentCommits() : Promise<number | undefined>;
+	countUnsentChanges() : Promise<number | undefined>;
 	getLatestSyncedCommitDate() : Promise<string | undefined>;
 	executeSync(skipNotifications: boolean) : Promise<ISyncResults>;
 	getCurrentServer() : Promise<ILexboxServer | undefined>;

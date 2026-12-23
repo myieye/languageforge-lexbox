@@ -46,8 +46,9 @@ A sync that can't run never throws away local work; the commits stay queued for 
 - **Unknown error:** the exchange didn't complete, e.g. the server refused the upload. The app shows "Sync failed".
 
 A commit's sync date marks it as being on the server. Commits downloaded from the server get theirs on arrival, so a sync
-whose upload fails doesn't make them look unsent; the device's own commits get theirs only once the sync succeeded. The
-Sync Changes dialog counts the commits without one, without asking the server, and says how many haven't been sent yet.
+whose upload fails doesn't make them look unsent. The device's own commits get theirs when a sync sends them, or finds that
+the server has every commit from the same client. The Sync Changes dialog counts the commits without a sync date and the media
+files still waiting to upload, without asking the server, and says how many changes haven't been sent yet.
 
 None of this touches FieldWorks Classic (FLEx). Getting Harmony data into FwData is a separate, user-triggered job, see
 [The FwHeadless merge](./fwheadless-merge.md).

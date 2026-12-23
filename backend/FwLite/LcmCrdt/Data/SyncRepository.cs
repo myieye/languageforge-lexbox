@@ -6,22 +6,25 @@ using Microsoft.Extensions.Logging;
 
 namespace LcmCrdt.Data;
 
+/// <param name="ClientId">the copy of the project the commit was made on</param>
+public record UnsyncedCommit(Guid Id, Guid ClientId);
+
 public class SyncRepository(IDbContextFactory<LcmCrdtDbContext> dbContextFactory, ILogger<SyncRepository> logger)
 {
     /// <summary>
-    /// Read this before syncing and pass it to <see cref="UpdateSyncDate"/> after: a commit made while the sync runs may not
-    /// have been sent, and one the server already had is missing from the sync results.
+    /// The commits that aren't known to be on the server. Read this before syncing: a commit made while the sync runs may not
+    /// be sent, and one the server already had is missing from the sync results.
     /// </summary>
-    public async Task<Guid[]> GetUnsyncedCommitIds()
+    public async Task<UnsyncedCommit[]> GetUnsyncedCommits()
     {
         try
         {
             // Assert sync date prop for same reason as in UpdateSyncDate
             Debug.Assert(CommitHelpers.SyncDateProp == "SyncDate");
             await using var dbContext = await dbContextFactory.CreateDbContextAsync();
-            return await dbContext.Database.SqlQuery<Guid>(
+            return await dbContext.Database.SqlQuery<UnsyncedCommit>(
                 $"""
-                 SELECT Id AS Value FROM Commits
+                 SELECT Id, ClientId FROM Commits
                  WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL
                  """).ToArrayAsync();
         }
