@@ -32,9 +32,6 @@
     lexemeFormWs?: IWritingSystem[];
   }
 
-  const writingSystemService = useWritingSystemService();
-  const viewService = useViewService();
-
   const {
     entry = $bindable(),
     onchange,
@@ -44,12 +41,14 @@
     publishInDescription,
     newEntry = false,
     lexemeFormNotes,
-    lexemeFormWs = writingSystemService.viewVernacular(viewService.currentView),
+    lexemeFormWs,
     ...rest
   }: Props = $props();
 
+  const writingSystemService = useWritingSystemService();
   const complexFormTypes = useComplexFormTypes();
   const publications = usePublications();
+  const viewService = useViewService();
   const morphTypes = useMorphTypesService();
   initSubjectContext(() => entry);
 
@@ -59,6 +58,7 @@
 
   const entryFields = $derived(viewService.currentView.entryFields);
   const fields = $derived(fieldRecord(entryFields));
+  const lexemeFormWritingSystems = $derived(lexemeFormWs ?? writingSystemService.viewVernacular(viewService.currentView));
   const morphTypeOptions = $derived(morphTypes.current
     .filter(mt => mt.kind !== MorphTypeKind.Unknown)
     .map(mt => ({mt, group: morphTypeGroupIndex(mt.kind), label: morphTypeLabel(mt, writingSystemService)}))
@@ -76,7 +76,7 @@
           {readonly}
           {autofocus}
           notes={lexemeFormNotes}
-          writingSystems={lexemeFormWs} />
+          writingSystems={lexemeFormWritingSystems} />
     </Editor.Field.Body>
   </Editor.Field.Root>
 

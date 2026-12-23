@@ -51,3 +51,19 @@ test('a task still shows the text it asks about when the view hides it', async (
 
   await expect(page.getByRole('dialog').getByText('my sentence')).toBeVisible();
 });
+
+test('an open entry follows a switch to a view with other languages', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  await projectPage.entriesList.entryRows.first().click();
+  const words = page.locator('[data-field-id="lexemeForm"] input');
+  await expect(words).toHaveCount(3);
+
+  await page.evaluate(base => window.__PLAYWRIGHT_UTILS__.addCustomView({
+    id: crypto.randomUUID(), name: 'Test view', base, vernacular: [{wsId: 'ny'}],
+    entryFields: [{fieldId: 'lexemeForm'}], senseFields: [], exampleFields: [],
+  }), ViewBase.FwLite);
+  await page.locator('button:has(.i-mdi-layers)').first().click();
+  await page.getByRole('radio', {name: 'Test view'}).click();
+  await expect(words).toHaveCount(1);
+});
