@@ -37,7 +37,9 @@ type ToastOptions = {
 }
 
 type PromiseToastOptions<T> = Omit<ToastOptions, 'type'> &
-  Pick<NonNullable<Parameters<typeof toast.promise<T>>[1]>, 'loading' | 'success' | 'error' | 'action'>;
+  Pick<NonNullable<Parameters<typeof toast.promise<T>>[1]>, 'loading' | 'success' | 'error' | 'action'> & {
+    errorAction?: NonNullable<Parameters<typeof toast.error>[1]>['action'];
+  };
 
 function getToaster(type: NotificationType): ToasterFn {
   return type === 'plain' ? toast : toast[type];
@@ -84,17 +86,19 @@ export class AppNotification {
     };
   }
 
-  /** The action is offered only once the promise succeeds */
+  /** `action` is offered only once the promise succeeds, `errorAction` only once it fails */
   public static promise<T>(promise: Promise<T>, options: PromiseToastOptions<T>) {
-    const { timeout = 'infinite', action, success, ...rest } = options;
-    const id = toast.promise(promise, { duration: pickDuration(timeout), success, ...rest });
-    // passed to toast.promise, it would also show while loading and after a failure
-    if (action && success) {
-      promise.then(
-        (result) => toast.success(typeof success === 'function' ? success(result) : success, { id, action }),
-        () => {/* toast.promise shows the error */},
-      );
-    }
+    const { timeout = 'infinite', action, errorAction, success, error, ...rest } = options;
+    const id = toast.promise(promise, { duration: pickDuration(timeout), success, error, ...rest });
+    // an action passed to toast.promise would show in every state
+    promise.then(
+      (result) => {
+        if (action && success) toast.success(typeof success === 'function' ? success(result) : success, { id, action });
+      },
+      (reason) => {
+        if (errorAction && error) toast.error(typeof error === 'function' ? error(reason) : error, { id, action: errorAction });
+      },
+    );
     return id;
   }
 
