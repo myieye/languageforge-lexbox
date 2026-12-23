@@ -433,6 +433,8 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
     [InlineData(MorphTypeKind.Stem, "noun", null)]
     [InlineData(MorphTypeKind.Stem, null, "verb")]
     [InlineData(MorphTypeKind.Suffix, "noun", "verb")]
+    [InlineData(MorphTypeKind.Suffix, "noun", null)]
+    [InlineData(MorphTypeKind.Suffix, null, "verb")]
     public async Task PartOfSpeechOnlyEditInCrdt_IsCountedOnce(MorphTypeKind morphType, string? before, string? after)
     {
         var crdtApi = _fixture.CrdtApi;
