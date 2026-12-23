@@ -52,13 +52,21 @@ public class ProjectSnapshotService(IOptions<HarmonyConfig> harmonyConfig)
             File.Copy(snapshotPath, backupPath);
         }
 
-        await using var file = File.Create(snapshotPath);
-        // Serialize with default options, not harmonyConfig's: the CRDT options hide [MiniLcmInternal] members
-        // (the internal Order values and entity Ids) — that's the API's presentation view, which omits
-        // bookkeeping callers don't need. The snapshot is a stored record, so we keep the full object graph.
-        // The sync diff itself keys off business fields and list order, not these, so this is about a
-        // lossless, stable on-disk record (pinned by ProjectSnapshotSerializationTests), not diff correctness.
-        await JsonSerializer.SerializeAsync(file, projectSnapshot);
+        // Written beside the snapshot and then moved into place. Without a readable snapshot no later sync works,
+        // so a crash while writing must leave the old one.
+        var tempPath = $"{snapshotPath}.tmp";
+        await using (var file = File.Create(tempPath))
+        {
+            // Serialize with default options, not harmonyConfig's: the CRDT options hide [MiniLcmInternal] members
+            // (the internal Order values and entity Ids) — that's the API's presentation view, which omits
+            // bookkeeping callers don't need. The snapshot is a stored record, so we keep the full object graph.
+            // The sync diff itself keys off business fields and list order, not these, so this is about a
+            // lossless, stable on-disk record (pinned by ProjectSnapshotSerializationTests), not diff correctness.
+            await JsonSerializer.SerializeAsync(file, projectSnapshot);
+            // on disk before the move, or a power cut could leave an empty file under the final name
+            file.Flush(flushToDisk: true);
+        }
+        File.Move(tempPath, snapshotPath, overwrite: true);
     }
 
     internal static string SnapshotPath(FwDataProject project)
