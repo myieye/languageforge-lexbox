@@ -103,9 +103,10 @@
 
   // "Add to dictionary" is offered only for a word the dictionary doesn't have yet, so the row never sits
   // under the very word it offers to add. Same spelling counts: case is ignored, diacritics are not.
+  // Forms are compared with their morph markers, as the new word dialog reads them: the prefix "in-" is not the word "in".
   function isHeadwordOf(entry: IEntry, foldedText: string): boolean {
     return writingSystemService.vernacularNoAudio.some(({wsId}) =>
-      [writingSystemService.headword(entry, wsId), entry.lexemeForm?.[wsId], entry.citationForm?.[wsId]]
+      [writingSystemService.headword(entry, wsId), writingSystemService.headword({...entry, citationForm: {}}, wsId)]
         .some(form => !!form && foldText(form, {matchDiacritics: true}) === foldedText));
   }
   // The answer belongs to the results it was worked out for; until it is in, no row is offered.

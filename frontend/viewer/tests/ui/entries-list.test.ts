@@ -317,6 +317,20 @@ test.describe('EntriesList', () => {
       });
     });
 
+    test('an affix with the same letters does not keep a word from being added', async () => {
+      await projectPage.api.createEntryWithForms({seh: 'qaffixonly'}, MorphTypeKind.Prefix);
+      const {entryRows, searchInput} = projectPage.entriesList;
+      const createRow = entryRows.filter({hasText: 'Add to dictionary'});
+      await searchInput.fill('qaffixonly');
+      await expect(entryRows.first()).toContainText('qaffixonly-');
+      await expect(createRow).toContainText('qaffixonly');
+
+      // the demo API matches headwords with their markers
+      await searchInput.fill('qaffixonly-');
+      await expect(entryRows).toHaveCount(1);
+      await expect(createRow).toHaveCount(0);
+    });
+
     test('a search without results lists its status line and the create row from the top', async () => {
       const list = projectPage.entriesList;
       await list.searchInput.fill('zzqx-no-such-word');
