@@ -539,6 +539,7 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                PromoteSubPossibilities(semanticDomain);
                 semanticDomain.Delete();
             });
         return Task.CompletedTask;
@@ -613,6 +614,7 @@ public class FwDataMiniLcmApi(
             "Revert delete",
             () =>
             {
+                PromoteSubPossibilities(type);
                 type.Delete();
                 return ValueTask.CompletedTask;
             });

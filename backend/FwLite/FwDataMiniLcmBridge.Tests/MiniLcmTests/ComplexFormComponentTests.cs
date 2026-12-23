@@ -1,6 +1,10 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
+using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Tests.MiniLcmTests;
 
@@ -10,6 +14,72 @@ public class ComplexFormComponentTests(ProjectLoaderFixture fixture): ComplexFor
     protected override Task<IMiniLcmApi> NewApi()
     {
         return Task.FromResult<IMiniLcmApi>(fixture.NewProjectApi("complex-form-component-test", "en", "en"));
+    }
+
+    // Nested complex form types only exist in FwData (CmPossibility.SubPossibilities); MiniLcm sees a flat list.
+    private ILexEntryType CreateLcmComplexFormType(string name, ILexEntryType? parent = null)
+    {
+        var fwApi = (FwDataMiniLcmApi)BaseApi;
+        ILexEntryType? type = null;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create complex form type",
+            "Remove complex form type",
+            fwApi.Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                type = fwApi.Cache.ServiceLocator.GetInstance<ILexEntryTypeFactory>().Create(Guid.NewGuid());
+                var siblings = parent?.SubPossibilitiesOS ?? fwApi.Cache.LangProject.LexDbOA.ComplexEntryTypesOA.PossibilitiesOS;
+                siblings.Add(type);
+                type.Name.set_String(fwApi.Cache.DefaultAnalWs, name);
+            });
+        return type!;
+    }
+
+    [Fact]
+    public async Task DeleteComplexFormType_KeepsSubTypesInPlace()
+    {
+        var fwApi = (FwDataMiniLcmApi)BaseApi;
+        var topLevel = fwApi.Cache.LangProject.LexDbOA.ComplexEntryTypesOA.PossibilitiesOS;
+        var before = CreateLcmComplexFormType("before");
+        var parent = CreateLcmComplexFormType("parent");
+        var after = CreateLcmComplexFormType("after");
+        var child1 = CreateLcmComplexFormType("child 1", parent);
+        var child2 = CreateLcmComplexFormType("child 2", parent);
+        var entry = await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "test" } },
+            ComplexFormTypes = [(await Api.GetComplexFormType(child1.Guid))!]
+        });
+
+        await Api.DeleteComplexFormType(parent.Guid);
+
+        (await Api.GetComplexFormType(parent.Guid)).Should().BeNull();
+        topLevel.Select(t => t.Guid).Should().ContainInConsecutiveOrder(before.Guid, child1.Guid, child2.Guid, after.Guid);
+        (await Api.GetEntry(entry.Id))!.ComplexFormTypes.Select(t => t.Id).Should().Equal(child1.Guid);
+    }
+
+    [Fact]
+    public async Task DeleteComplexFormType_MovesSubTypesUpToGrandparent()
+    {
+        var grandparent = CreateLcmComplexFormType("grandparent");
+        var parent = CreateLcmComplexFormType("parent", grandparent);
+        var child = CreateLcmComplexFormType("child", parent);
+
+        await Api.DeleteComplexFormType(parent.Guid);
+
+        grandparent.SubPossibilitiesOS.Select(t => t.Guid).Should().Equal(child.Guid);
+    }
+
+    [Fact]
+    public async Task DeleteComplexFormType_ParentThenSubType_DeletesBoth()
+    {
+        var parent = CreateLcmComplexFormType("parent");
+        var child = CreateLcmComplexFormType("child", parent);
+
+        await Api.DeleteComplexFormType(parent.Guid);
+        await Api.DeleteComplexFormType(child.Guid);
+
+        (await Api.GetComplexFormType(parent.Guid)).Should().BeNull();
+        (await Api.GetComplexFormType(child.Guid)).Should().BeNull();
     }
 }
 
