@@ -205,6 +205,10 @@ msgstr "{num, plural, one {# cambio} other {# cambios}}"
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {Falta # entrada} other {Faltan # entradas}}"
 
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# more result} other {# more results}}"
+msgstr ""
+
 #. Text on the morph type filter dropdown trigger, summarizing the selection. # is the number of selected morph types.
 #. Morph type: linguistic category of an entry (e.g. stem, prefix, clitic).
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -644,6 +648,10 @@ msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Also on this network"
+msgstr ""
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Also search definitions and examples"
 msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
@@ -1254,6 +1262,11 @@ msgstr ""
 msgid "Couldn't get the FieldWorks Classic status from Lexbox."
 msgstr "No se pudo obtener el estado de FieldWorks Classic de Lexbox."
 
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesList.svelte
+msgid "Couldn't load more results"
+msgstr ""
+
 #. Notice above the entries list when a search failed; the list still shows the results of the search before it
 #: src/project/browse/EntriesList.svelte
 msgid "Couldn't load results for this search. Showing the previous results."
@@ -1440,6 +1453,7 @@ msgstr ""
 #. Appears under each Sense/Meaning in entry editor
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Definition"
 msgstr "Definición"
@@ -1943,6 +1957,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 msgid "Example"
 msgstr "Ejemplo"
 
@@ -2325,6 +2340,7 @@ msgstr "Obtener soporte"
 #. Appears under each sense/meaning; concise translation
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Gloss"
 msgstr "Glosa"
@@ -2526,6 +2542,11 @@ msgstr "Importar"
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "in {0}"
 msgstr "en {0}"
+
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesList.svelte
+msgid "In definitions and examples"
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
@@ -3195,6 +3216,10 @@ msgstr ""
 msgid "No media files found"
 msgstr "No se encontraron archivos multimedia"
 
+#: src/project/browse/EntriesList.svelte
+msgid "No more results"
+msgstr ""
+
 #. Sync status indicator in the FwLite↔Classic sync panel. Shown when there are no pending changes. Paired with "New data".
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "No new data"
@@ -3379,6 +3404,10 @@ msgstr ""
 msgid "Oldest first"
 msgstr "Lo más antiguo primero"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "On for this search, from \"more results\". Turns off when you clear the search."
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "On large projects this may take a long time. Do not close the app until it finishes."
 msgstr ""
@@ -3487,6 +3516,10 @@ msgstr ""
 
 #: src/project/SyncDialog.svelte
 msgid "Other FieldWorks Lite users"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
+msgid "Over {0} more results"
 msgstr ""
 
 #. Relevant view: Lite
@@ -4145,6 +4178,10 @@ msgstr ""
 msgid "Restored without these, because they no longer exist:"
 msgstr ""
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr ""
@@ -4259,6 +4296,10 @@ msgstr ""
 msgid "Search # or #"
 msgstr "Buscar # o #"
 
+#: src/project/browse/EntriesList.svelte
+msgid "Search definitions and examples"
+msgstr ""
+
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte
 msgid "Search Dictionaries"
@@ -4266,6 +4307,10 @@ msgstr "Buscar en diccionarios"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
+msgid "Searching..."
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -5117,6 +5162,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/ExampleEditorPrimitive.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 msgid "Translation"
 msgstr "Traducción"
 
@@ -5144,6 +5190,7 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
