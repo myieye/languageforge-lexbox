@@ -1,0 +1,111 @@
+name: Run this branch's lexbox in kind
+description: Fork only. Like setup-k8s, but deploys images built from the checked-out commit and checks that they are the ones running.
+inputs:
+  version:
+    description: 'The APP_VERSION the images were built with, also used as their tag'
+    required: true
+  ingress-controller-port:
+    description: 'The local http port for the ingress'
+    required: false
+    default: '6579'
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the lexbox-api image
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/fork-images/lexbox-api.tar
+        key: fork-everything-lexbox-api-${{ github.sha }}
+        fail-on-cache-miss: true
+    - name: Restore the lexbox-fw-headless image
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/fork-images/lexbox-fw-headless.tar
+        key: fork-everything-lexbox-fw-headless-${{ github.sha }}
+        fail-on-cache-miss: true
+    - name: Restore the lexbox-ui image
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/fork-images/lexbox-ui.tar
+        key: fork-everything-lexbox-ui-${{ github.sha }}
+        fail-on-cache-miss: true
+    - name: Restore the lexbox-hgweb image
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/fork-images/lexbox-hgweb.tar
+        key: fork-everything-lexbox-hgweb-${{ github.sha }}
+        fail-on-cache-miss: true
+
+    - name: Install Task
+      uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
+      with:
+        repo-token: ${{ github.token }}
+    - run: task setup-local-env
+      shell: bash
+    - name: Create the kind cluster
+      uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+      with:
+        config: deployment/gha/kind.yaml
+        cluster_name: lexbox
+    # See setup-k8s: anonymous Docker Hub pulls get 429 Too Many Requests
+    - name: Mirror docker.io pulls through mirror.gcr.io
+      shell: bash
+      run: |
+        for node in $(kind get nodes --name lexbox); do
+          docker exec "$node" mkdir -p /etc/containerd/certs.d/docker.io
+          docker exec -i "$node" tee /etc/containerd/certs.d/docker.io/hosts.toml <<'TOML'
+        server = "https://registry-1.docker.io"
+
+        [host."https://mirror.gcr.io"]
+          capabilities = ["pull", "resolve"]
+        TOML
+        done
+
+    # The tag exists in no registry, so a missing image fails the deploy instead of running another build
+    - name: Load the images and point the deployment at them
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        for image in lexbox-api lexbox-fw-headless lexbox-ui lexbox-hgweb; do
+          docker load -i ~/fork-images/$image.tar
+          rm ~/fork-images/$image.tar
+          kind load docker-image "ghcr.io/sillsdev/$image:$VERSION" --name lexbox
+        done
+        yq -i '.images[].newTag = strenv(VERSION)' deployment/gha/kustomization.yaml
+        yq '.images' deployment/gha/kustomization.yaml
+
+    - name: Deploy
+      shell: bash
+      run: |
+        kubectl config current-context | grep -x kind-lexbox
+        kubectl create namespace languagedepot
+        kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.15.0/cert-manager.yaml
+        kubectl wait --for=condition=Available --timeout=180s \
+          deployment/cert-manager \
+          deployment/cert-manager-cainjector \
+          deployment/cert-manager-webhook \
+          -n cert-manager
+        curl -fsSL -o /tmp/cmctl \
+          https://github.com/cert-manager/cmctl/releases/download/v2.5.0/cmctl_linux_amd64
+        chmod +x /tmp/cmctl
+        /tmp/cmctl check api --wait=2m
+        kubectl apply -k ./deployment/gha
+        kubectl wait --for=condition=Ready --timeout=180s pod -l 'app.kubernetes.io/component=controller' -n languagedepot
+        kubectl wait --for=condition=Ready --timeout=300s pod -l 'app in (lexbox, ui, hg, db, fw-headless)' -n languagedepot
+
+    - name: Forward the ingress
+      shell: bash
+      env:
+        PORT: ${{ inputs.ingress-controller-port }}
+      run: |
+        kubectl port-forward service/ingress-nginx-controller "$PORT:80" -n languagedepot >/tmp/forward-ingress.log 2>&1 &
+        kubectl port-forward service/lexbox 1080:1080 -n languagedepot >/tmp/forward-maildev.log 2>&1 &
+        curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "http://localhost:$PORT"
+
+    - name: Check that the running servers were built from this commit
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: ./.github/scripts/fork-check-running-version.sh "$VERSION"
