@@ -99,10 +99,11 @@ test.describe('Long select paging', () => {
     await holdFrames(page);
     for (let i = 0; i < 29; i++) await page.keyboard.press('ArrowDown');
     await expect(options).toHaveCount(60);
-    await page.keyboard.press('ArrowDown');
+    // far enough that it's out of view from wherever the page began to load
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
     await releaseFrames(page);
-    await expect(options.nth(30)).toHaveAttribute('aria-selected', 'true');
-    await expect(options.nth(30)).toBeInViewport();
+    await expect(options.nth(39)).toHaveAttribute('aria-selected', 'true');
+    await expect(options.nth(39)).toBeInViewport();
   });
 
   test('an arrow key pressed on the first option while a page loads still moves the highlight', async ({page}) => {
