@@ -65,6 +65,14 @@
     onpick(pos);
   }
 
+  function addAndPick(add: () => Promise<IPartOfSpeech>) {
+    return once(async () => {
+      const added = await add();
+      // Once closed, the picker may already belong to the next meaning of a task
+      if (open) pick(added);
+    });
+  }
+
   const writingSystems = $derived(writingSystemService.analysisNoAudio);
   /** The changed names that another item has. Names that were double before don't block a rename. */
   const doubles = $derived(
@@ -196,7 +204,7 @@
                   variant="ghost"
                   class="w-full justify-start px-2"
                   aria-label={$t`Add ${pos.label}`}
-                  onclick={() => void once(async () => pick(await partsOfSpeech.add(toAdd)))}
+                  onclick={() => void addAndPick(() => partsOfSpeech.add(toAdd))}
                 >
                   <Icon icon="i-mdi-plus" class="text-muted-foreground" />
                   {@render optionName(pos, match)}
@@ -212,7 +220,7 @@
           variant="outline"
           icon="i-mdi-plus"
           class="h-auto min-h-10 w-full whitespace-normal"
-          onclick={() => void once(async () => pick(await partsOfSpeech.addNamed(typedName)))}
+          onclick={() => void addAndPick(() => partsOfSpeech.addNamed(typedName))}
         >
           {$t`Add "${typedName}"`}
         </Button>

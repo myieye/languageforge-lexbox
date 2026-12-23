@@ -25,6 +25,24 @@ async function openList(page: Page, typed = '') {
   await expect(page.getByRole('listbox')).toHaveCount(0);
 }
 
+async function openTaskWithTwoMeanings(page: Page) {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {id: entryId} = await projectPage.api.createEntryWithForms({seh: '0000'});
+  const senseIds = await page.evaluate(async (entryId) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    for (const id of ids) {
+      await api.createSense(entryId, {id, entryId, definition: {}, gloss: {en: id}, semanticDomains: [], exampleSentences: [], pictures: []});
+    }
+    return ids;
+  }, entryId);
+  await page.getByRole('button', {name: 'Tasks'}).first().click();
+  await page.locator('[data-field-key]').filter({hasText: 'Part of speech'}).first().click();
+  await projectPage.entriesList.entryRows.filter({hasText: '0000'}).click();
+  return senseIds;
+}
+
 function names(page: Page) {
   return page.evaluate(async () => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
@@ -123,6 +141,101 @@ test.describe('Parts of speech', () => {
     await page.keyboard.press('Enter');
     await expect(listDialog(page).getByRole('textbox')).toBeFocused();
     await expect(listDialog(page).getByRole('textbox')).toHaveValue('Ideophone');
+  });
+
+  test('a save that fails keeps the dialog and what was typed', async ({page}) => {
+    await openFirstEntry(page);
+    const before = (await picker(page).innerText()).trim();
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const create = api.createPartOfSpeech.bind(api);
+      api.createPartOfSpeech = () => {
+        api.createPartOfSpeech = create;
+        return Promise.reject(new Error('Disk full'));
+      };
+    });
+    await openList(page);
+    const dialog = listDialog(page);
+    await dialog.getByRole('textbox').fill('Ideophone');
+    const add = dialog.getByRole('button', {name: 'Add "Ideophone"'});
+    await add.click();
+    await expect(page.getByText('Disk full').first()).toBeVisible();
+    await expect(dialog.getByRole('textbox')).toHaveValue('Ideophone');
+    await expect(picker(page)).toHaveText(before);
+
+    await add.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(picker(page)).toHaveText(/Ideophone/);
+  });
+
+  test('closing the dialog during a slow save leaves the next meaning of a task alone', async ({page}) => {
+    await openTaskWithTwoMeanings(page);
+    const task = page.getByRole('dialog').filter({has: page.getByRole('progressbar')});
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const create = api.createPartOfSpeech.bind(api);
+      api.createPartOfSpeech = async (pos) => {
+        await new Promise<void>((resolve) => window.addEventListener('finish-save', () => resolve(), {once: true}));
+        return create(pos);
+      };
+    });
+    await openList(page);
+    await listDialog(page).getByRole('textbox').fill('Ideophone');
+    await listDialog(page).getByRole('button', {name: 'Add "Ideophone"'}).click();
+    await page.keyboard.press('Escape');
+    await expect(listDialog(page)).toHaveCount(0);
+    const firstPicker = (await picker(task).elementHandle())!;
+    await task.getByRole('button', {name: 'Skip'}).click();
+    await expect.poll(() => firstPicker.evaluate((el) => el.isConnected)).toBe(false);
+
+    await page.evaluate(() => window.dispatchEvent(new Event('finish-save')));
+    await expect.poll(() => names(page)).toContain('Ideophone');
+    await picker(task).click();
+    await expect(page.getByRole('option', {name: 'Ideophone'})).toHaveAttribute('aria-selected', 'false');
+  });
+
+  test('adds one in a task, and the meaning is saved with it', async ({page}) => {
+    const senseIds = await openTaskWithTwoMeanings(page);
+    const task = page.getByRole('dialog').filter({has: page.getByRole('progressbar')});
+    await openList(page);
+    await listDialog(page).getByRole('textbox').fill('Ideophone');
+    await listDialog(page).getByRole('button', {name: 'Add "Ideophone"'}).click();
+    await expect(listDialog(page)).toHaveCount(0);
+    await expect(picker(task)).toHaveText(/Ideophone/);
+    await task.getByRole('button', {name: 'Next'}).click();
+    await expect
+      .poll(() =>
+        page.evaluate(async (ids) => {
+          const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+          const senses = (await api.getEntries({offset: 0, count: 5000, order: {field: 'Headword', writingSystem: 'default', ascending: true} as never}))
+            .flatMap((e) => e.senses);
+          return ids.map((id) => senses.find((s) => s.id === id)?.partOfSpeech?.name.en);
+        }, senseIds),
+      )
+      .toEqual(['Ideophone', undefined]);
+  });
+
+  test('Escape closes one dialog at a time', async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    await page.getByRole('button', {name: 'New Word'}).click();
+    const newWord = page.getByRole('dialog', {name: 'New Word'});
+    await picker(newWord).click();
+    await page.getByRole('option', {name: 'Add or rename...'}).click();
+    await expect(listDialog(page).getByRole('textbox')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(listDialog(page)).toHaveCount(0);
+    await expect(newWord).toBeVisible();
+    await expect(picker(newWord)).toBeFocused();
+  });
+
+  test('returns to the search box after a cancelled rename', async ({page}) => {
+    await openFirstEntry(page);
+    await openList(page);
+    await listDialog(page).getByRole('button', {name: 'Rename Adverb', exact: true}).click();
+    const form = page.getByRole('dialog', {name: 'Rename part of speech'});
+    await expect(form.getByRole('textbox', {name: 'Eng'})).toBeFocused();
+    await form.getByRole('button', {name: 'Cancel'}).click();
+    await expect(listDialog(page).getByRole('textbox')).toBeFocused();
   });
 
   test('is not offered to Editor Lite', async ({page}) => {
