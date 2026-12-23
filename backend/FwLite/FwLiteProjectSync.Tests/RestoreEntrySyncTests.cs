@@ -1,0 +1,128 @@
+using FwDataMiniLcmBridge.Api;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using LcmCrdt.Tests;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
+using MiniLcm.Models;
+
+namespace FwLiteProjectSync.Tests;
+
+public class RestoreEntrySyncTests : IAsyncLifetime
+{
+    private readonly SyncFixture _fixture = new();
+    private IMiniLcmApi Crdt => _fixture.CrdtApi;
+    private FwDataMiniLcmApi FwData => _fixture.FwDataApi;
+
+    public Task InitializeAsync() => _fixture.InitializeAsync();
+    public Task DisposeAsync() => _fixture.DisposeAsync();
+
+    private async Task<Guid> CreateSyncedEntry()
+    {
+        var component = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        var id = Guid.NewGuid();
+        await FwData.CreateEntry(new Entry
+        {
+            Id = id,
+            LexemeForm = { ["en"] = "pineapple" },
+            Note = { ["en"] = new RichString("note", "en") },
+            Senses =
+            [
+                new Sense
+                {
+                    Gloss = { ["en"] = "fruit" },
+                    ExampleSentences = [new ExampleSentence { Sentence = { ["en"] = new RichString("example", "en") } }]
+                }
+            ],
+            Components = [new() { ComplexFormEntryId = id, ComponentEntryId = component.Id }],
+        });
+        await _fixture.SyncService.Import(Crdt, FwData);
+        (await Sync()).Should().Be((0, 0));
+        return id;
+    }
+
+    private async Task<(int CrdtChanges, int FwDataChanges)> Sync()
+    {
+        var result = await _fixture.SyncService.Sync(Crdt, FwData, await _fixture.RegenerateAndGetSnapshot());
+        return (result.CrdtChanges, result.FwdataChanges);
+    }
+
+    private async Task Restore(Guid id) =>
+        (await _fixture.Services.GetRequiredService<EntryRestoreService>().RestoreEntry(id)).LeftOut.Should().BeEmpty();
+
+    private async Task AssertBothHave(Guid id, Entry expected)
+    {
+        (await Crdt.GetEntry(id)).Should().BeEquivalentTo(expected, SyncTests.SyncExclusions);
+        (await FwData.GetEntry(id)).Should().BeEquivalentTo(expected, SyncTests.SyncExclusions);
+    }
+
+    [Fact]
+    public async Task RestoredBeforeTheSync_FieldWorksNeverNotices()
+    {
+        var id = await CreateSyncedEntry();
+        var before = (await FwData.GetEntry(id))!;
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await Crdt.DeleteEntry(id);
+        await Restore(id);
+        var result = await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        result.CrdtChanges.Should().Be(0);
+        result.FwdataChanges.Should().Be(0);
+        await AssertBothHave(id, before);
+    }
+
+    [Fact]
+    public async Task RestoredAfterTheSync_ComesBackInFieldWorks()
+    {
+        var id = await CreateSyncedEntry();
+        var before = (await FwData.GetEntry(id))!;
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await Crdt.DeleteEntry(id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        (await FwData.GetEntry(id)).Should().BeNull();
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await Restore(id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        await AssertBothHave(id, before);
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public async Task DeletedInFieldWorks_RestoredInLite_ComesBackInFieldWorks()
+    {
+        var id = await CreateSyncedEntry();
+        var before = (await FwData.GetEntry(id))!;
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await FwData.DeleteEntry(id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        (await Crdt.GetEntry(id)).Should().BeNull();
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await Restore(id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        await AssertBothHave(id, before);
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public async Task EditedInFieldWorksWhileDeletedInLite_TheEditIsRestored()
+    {
+        var id = await CreateSyncedEntry();
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await Crdt.DeleteEntry(id);
+        await FwData.UpdateEntry(id, new UpdateObjectInput<Entry>().Set(e => e.CitationForm["en"], "edited in FieldWorks"));
+        var edited = (await FwData.GetEntry(id))!;
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        (await FwData.GetEntry(id)).Should().BeNull();
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await Restore(id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        await AssertBothHave(id, edited);
+    }
+}
