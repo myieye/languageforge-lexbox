@@ -124,9 +124,8 @@
   async function refresh() {
     const id = entryId;
     const thisRefresh = ++lastRefresh;
-    if (autosave.hasUnsaved(id)) return; // refreshes once that is settled
     const refreshed = await miniLcmApi.getEntry(id);
-    // entryId may have changed mid-fetch, or a save have started or finished
+    // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
     if (id !== entryId || thisRefresh !== lastRefresh || !refreshed || autosave.hasUnsaved(id)) return;
     const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(shownSnapshot ?? refreshed, entry ?? refreshed, refreshed);
     const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);

@@ -76,10 +76,13 @@ test.describe('Edits that could not be saved', () => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       const updateEntry = api.updateEntry.bind(api);
       api.updateEntry = async (before, after) => {
+        const calls = JSON.parse(sessionStorage.getItem('test-calls') ?? '[]') as unknown[];
+        sessionStorage.setItem('test-calls', JSON.stringify([...calls, [before.senses[0].gloss.en, after.senses[0].gloss.en]]));
         await new Promise<void>((resolve) => window.addEventListener('test-save', () => resolve(), {once: true}));
         return updateEntry(before, after);
       };
     });
+    const originalGloss = await projectPage.api.getEntryGloss(entryId, 'en');
     await projectPage.entryView.editGloss('slow', 0, 'Eng');
     const {entryId: otherId, headword: other} = await projectPage.api.getEntryAtIndex(30);
     await projectPage.selectEntryByFilter(other);
@@ -90,6 +93,11 @@ test.describe('Edits that could not be saved', () => {
     // reopened before it is saved, the entry still shows the edit
     await projectPage.selectEntryByFilter(headword);
     await expect.poll(async () => (await projectPage.entryView.getGlossInput(0, 'Eng')).inputValue()).toBe('slow');
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await lexeme.fill('edited meanwhile');
+    await lexeme.blur();
+    const calls = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('test-calls')!) as unknown);
+    await expect.poll(calls).toEqual([[originalGloss, 'slow'], ['slow', 'slow']]);
     await page.evaluate(() => window.dispatchEvent(new Event('test-save')));
     await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('slow');
   });
@@ -352,5 +360,55 @@ test.describe('Edits that could not be saved', () => {
     await lexeme.fill('typed in the open entry');
     await lexeme.blur();
     await expect.poll(() => projectPage.api.getEntryLexeme(wantedId)).toBe('typed in the open entry');
+  });
+
+  test('an entry closed and opened again during a save still takes over changes from elsewhere', async ({page}) => {
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const updateEntry = api.updateEntry.bind(api);
+      api.updateEntry = async (before, after) => {
+        api.updateEntry = updateEntry;
+        await new Promise<void>((resolve) => window.addEventListener('test-save', () => resolve(), {once: true}));
+        const saved = await updateEntry(before, {...after, citationForm: {seh: 'changed elsewhere'}});
+        await new Promise((resolve) => setTimeout(resolve, 500)); // the change event comes before the answer
+        return saved;
+      };
+    });
+    await projectPage.entryView.editGloss('slow', 0, 'Eng');
+    await page.getByRole('button', {name: 'Dashboard'}).click();
+    await expect(projectPage.entryView.lexemeFormField).toBeHidden();
+    await page.goBack();
+    await expect(await projectPage.entryView.getGlossInput(0, 'Eng')).toHaveValue('slow');
+    await page.evaluate(() => window.dispatchEvent(new Event('test-save')));
+    await expect(page.locator('[data-field-id="citationForm"] input').first()).toHaveValue('changed elsewhere');
+    await expect(await projectPage.entryView.getGlossInput(0, 'Eng')).toHaveValue('slow');
+  });
+
+  test('an edit made while earlier ones are about to be put back waits for them', async ({page}) => {
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await connection(page, 'lost');
+    await lexeme.fill('offline');
+    await lexeme.blur();
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      api.getEntry = async (id) => {
+        await new Promise<void>((resolve) => window.addEventListener('test-get', () => resolve(), {once: true}));
+        return getEntry(id);
+      };
+      Object.assign(window, {answerGets: () => {
+        api.getEntry = getEntry;
+        window.dispatchEvent(new Event('test-get'));
+      }});
+    });
+    await connection(page, 'restored');
+    await lexeme.fill('online again');
+    await lexeme.blur();
+    await page.waitForTimeout(500);
+    await page.evaluate(() => (window as unknown as {answerGets: () => void}).answerGets());
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('online again');
+    await page.waitForTimeout(500);
+    await expect(notSavedMessage(page)).toHaveCount(0);
+    await expect(lexeme).toHaveValue('online again');
   });
 });
