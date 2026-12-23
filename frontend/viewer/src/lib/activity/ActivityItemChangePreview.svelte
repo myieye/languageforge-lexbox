@@ -15,7 +15,7 @@
   import {useWritingSystemService} from '$project/data';
   import ActivityChangeHeader from './ActivityChangeHeader.svelte';
   import {senseInEntry, senseLabel} from '$lib/entry-editor/sense-ref';
-  import {changeBadge, changeKind, isReorder, parentCrumb} from './change-header';
+  import {changeBadge, changeKind, headwordMovedOn, isReorder, parentCrumb} from './change-header';
   import {pt} from '$lib/views/view-text';
   import {existing, type SinceThen} from './since-then';
   import {cn} from '$lib/utils';
@@ -126,8 +126,7 @@
   const now = $derived.by(() => {
     if (since || kind !== 'entry' || !before || !actionsEntry || !anchor) return undefined;
     const current = entryAnchor(writingSystemService, viewService.currentView, undefined, actionsEntry);
-    const changed = (current.after || undefined) !== (anchor.after || undefined) || (current.afterHomograph ?? 0) !== (anchor.afterHomograph ?? 0);
-    return changed ? actionsEntry : undefined;
+    return headwordMovedOn(anchor, current) ? actionsEntry : undefined;
   });
 
   const crumbs = $derived(kind === 'complexFormComponent' ? [] : parentCrumb(kind, info));
