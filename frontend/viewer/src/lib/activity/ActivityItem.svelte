@@ -181,7 +181,8 @@
                     </Tabs.List>
                     <div class="pt-1 pb-4 px-2">
                       <Tabs.Content value="preview">
-                        <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} />
+                        <ActivityItemChangePreview {context} {change} {info} {hideEntryActions}
+                                                   synced={!!activity.metadata.extraMetadata['SyncDate']} />
                       </Tabs.Content>
                       {#if sinceOpen}
                         <Tabs.Content value="since">

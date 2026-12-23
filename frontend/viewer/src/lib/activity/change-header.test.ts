@@ -38,6 +38,11 @@ describe('changeBadge', () => {
     expect(changeBadge('object', {before: x, reorder: false})).toBe('deleted');
   });
 
+  it('calls creating a deleted entity again restoring it', () => {
+    expect(changeBadge('entry', {after: x, reorder: false, wasDeleted: true})).toBe('restored');
+    expect(changeBadge('entry', {before: x, after: x, reorder: false, wasDeleted: true})).toBeUndefined();
+  });
+
   it('calls a deleted component link removed', () => {
     expect(changeBadge('complexFormComponent', {before: x, reorder: false})).toBe('removed');
     expect(changeBadge('complexFormComponent', {after: x, reorder: false})).toBe('added');
