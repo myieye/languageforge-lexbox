@@ -8,7 +8,7 @@ check() { # name, deployment, port, path
   local forward actual
   kubectl port-forward -n languagedepot "deployment/$2" "18080:$3" >/dev/null 2>&1 &
   forward=$!
-  actual=$(curl -sS --retry 30 --retry-delay 1 --retry-connrefused --max-time 60 -i "http://localhost:18080$4" |
+  actual=$(curl -s --retry 30 --retry-delay 1 --retry-connrefused --max-time 60 -i "http://localhost:18080$4" |
     tr -d '\r' | awk -F': *' 'tolower($1) == "lexbox-version" { print $2; exit }') || true
   kill "$forward"
   wait "$forward" 2>/dev/null || true

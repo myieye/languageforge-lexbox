@@ -11,7 +11,7 @@ const run = promisify(execFile);
  * FLEx Bridge keeps the dictionary in Linguistics/Lexicon/*.lexdb. Needs `hg` on the PATH.
  */
 export class FieldWorksRepo {
-  private constructor(private readonly dir: string, private readonly hgConfig: string[]) {}
+  private constructor(private readonly dir: string, private readonly remoteArgs: string[]) {}
 
   static async clone(server: Server, projectCode: string, username: string, password: string, dir: string): Promise<FieldWorksRepo> {
     const url = `${serverUrl(server)}/hg/${projectCode}`;
@@ -23,13 +23,13 @@ export class FieldWorksRepo {
       '--noninteractive',
     ]);
     // FLEx commits to a branch named after its data model version, so don't check out `default`
-    await run('hg', ['clone', '--noupdate', ...repo.hgConfig, url, dir]);
+    await run('hg', ['clone', '--noupdate', ...repo.remoteArgs, url, dir]);
     await repo.hg('update', 'tip');
     return repo;
   }
 
   async pull(): Promise<void> {
-    await this.hg('pull');
+    await this.hg('pull', ...this.remoteArgs);
     await this.hg('update', 'tip');
   }
 
@@ -41,7 +41,7 @@ export class FieldWorksRepo {
     const {file, content, start, end} = await this.findGloss(entryId, writingSystem);
     await writeFile(file, content.slice(0, start) + newGloss + content.slice(end));
     await this.hg('commit', '--user', 'e2e', '--message', 'Change a gloss like FieldWorks Classic would');
-    await this.hg('push');
+    await this.hg('push', ...this.remoteArgs);
   }
 
   /** Finds the gloss of the entry's first sense */
@@ -62,6 +62,6 @@ export class FieldWorksRepo {
   }
 
   private async hg(command: string, ...args: string[]): Promise<void> {
-    await run('hg', [command, ...args, ...this.hgConfig], {cwd: this.dir});
+    await run('hg', [command, ...args], {cwd: this.dir});
   }
 }
