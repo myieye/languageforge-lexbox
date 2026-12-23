@@ -1,0 +1,30 @@
+import {useEventListener} from 'runed';
+
+// Only the web version has a connection to lose: FwLiteWeb's App.razor raises these. In the apps the backend is in-process.
+const LOST = 'fwlite-connection-lost';
+const RESTORED = 'fwlite-connection-restored';
+
+let lost = false;
+window.addEventListener(LOST, () => (lost = true));
+window.addEventListener(RESTORED, () => (lost = false));
+
+export class ConnectionLostError extends Error {}
+
+/** Blazor never settles a call whose connection drops, so this rejects with ConnectionLostError then. */
+export async function unlessConnectionLost<T>(call: () => Promise<T>): Promise<T> {
+  if (lost) throw new ConnectionLostError();
+  let onLost!: () => void;
+  const connectionLost = new Promise<never>((_, reject) => {
+    onLost = () => reject(new ConnectionLostError());
+    window.addEventListener(LOST, onLost);
+  });
+  try {
+    return await Promise.race([call(), connectionLost]);
+  } finally {
+    window.removeEventListener(LOST, onLost);
+  }
+}
+
+export function onConnectionRestored(callback: () => void): void {
+  useEventListener(() => window, RESTORED, callback);
+}

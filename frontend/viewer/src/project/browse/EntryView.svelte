@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {onDestroy, tick} from 'svelte';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
@@ -12,7 +13,9 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
-  import {copy, EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
+  import {EntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
+  import {copy} from '$lib/entry-editor/entry-persistence.svelte';
+  import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
@@ -60,17 +63,42 @@
   const dedupedEntryId = $derived(entryId);
 
   let editor = $state<EntryEditor>();
+  let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
+  const autosave = new EntryAutosave(() => latestPersistedSnapshot, () => {
+    if (refreshNeeded) void refresh();
+  });
 
   const entryResource = resource(
     () => dedupedEntryId,
     async (id) => {
       await editor?.commit();
-      const entry = await miniLcmApi.getEntry(id);
+      const [loaded] = await Promise.all([miniLcmApi.getEntry(id), autosave.settled()]);
+      if (id !== entry?.id) warnIfUnsaved();
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      return snapshotEntry(entry);
+      snapshotEntry(loaded);
+      return (loaded && restoreDraft(loaded)) ?? loaded;
     },
   );
+
+  function restoreDraft(loaded: IEntry): IEntry | undefined {
+    const {entry: draft, notSaved} = autosave.takeDraft(loaded);
+    if (notSaved) notifyNotSaved($t`Some of your last changes here were not saved`, notSaved);
+    // once the snapshot of the loaded entry has reached the autosave
+    if (draft) void tick().then(() => autosave.save(draft));
+    return draft;
+  }
+
+  function notifyNotSaved(message: string, texts: string[]) {
+    const text = texts.join('\n');
+    AppNotification.error(message, text, text);
+  }
+
+  function warnIfUnsaved() {
+    if (!autosave.failure) return;
+    AppNotification.display($t`Your last changes to "${headwordTitle}" are not saved yet. Open it again to save them.`, {type: 'warning', timeout: 'long'});
+  }
+  onDestroy(warnIfUnsaved);
 
   function snapshotEntry(entry: IEntry | undefined): IEntry | undefined {
     // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before EntryPersistence gets it.
@@ -89,11 +117,18 @@
   }
 
   eventBus.onEntryUpdated((id) => {
-    if (id !== entryId) return;
-    void miniLcmApi.getEntry(id).then(refreshed => {
-      if (id === entryId && refreshed) setEntry(refreshed); // entryId may have changed mid-fetch
-    });
+    if (id === entryId) void refresh();
   });
+
+  let refreshNeeded = false;
+  async function refresh() {
+    const id = entryId;
+    const refreshed = await miniLcmApi.getEntry(id);
+    if (id !== entryId || !refreshed) return; // entryId may have changed mid-fetch
+    refreshNeeded = autosave.hasUnsavedEdits;
+    if (refreshNeeded) return;
+    setEntry(refreshed);
+  }
 
   eventBus.onEntryDeleted(id => {
     if (id === entryId) {
@@ -107,8 +142,6 @@
     setEntry(restoredEntry);
   }
 
-  let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
-  const entryPersistence = new EntryPersistence(() => latestPersistedSnapshot);
   let entry = $derived(entryResource.current ?? undefined);
   const bestHeadword = $derived(entry ? writingSystemService.viewBestHeadword(entry, viewService.currentView) : '');
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
@@ -234,6 +267,21 @@
           </Alert.Root>
         </div>
       {/if}
+      {#if autosave.failure}
+        <div class="mb-2 px-2">
+          <Alert.Root variant="destructive">
+            <Icon icon="i-mdi-alert-circle" />
+            <Alert.Description class="flex flex-wrap justify-between items-center gap-2">
+              {#if autosave.failure === 'disconnected'}
+                {$t`Not saved yet: your last changes will be saved when the connection is back.`}
+              {:else}
+                {$t`Some of your changes could not be saved. They are only on this screen.`}
+                <Button size="sm" variant="secondary" onclick={() => autosave.retry()}>{$t`Try again`}</Button>
+              {/if}
+            </Alert.Description>
+          </Alert.Root>
+        </div>
+      {/if}
     </header>
     <!-- The entry pane always renders; only the comments pane comes and goes, so opening or
          closing comments never re-creates the editor (same reason MasterDetailView keeps its
@@ -263,7 +311,7 @@
                 bind:ref={editorRef}
                 bind:entry
                 readonly={!features.write || deleted}
-                {...entryPersistence.entryEditorProps} />
+                {...autosave.entryEditorProps} />
             {/key}
           </div>
         </ScrollArea>
