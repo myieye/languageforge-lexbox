@@ -441,6 +441,46 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
     [InlineData(EntrySyncTestsBase.ApiType.Crdt)]
     [InlineData(EntrySyncTestsBase.ApiType.FwData)]
     [Trait("Category", "Integration")]
+    public async Task PartOfSpeechDeleted_KeepsOtherEditsInTheEntry(EntrySyncTestsBase.ApiType deletingApi)
+    {
+        var partsOfSpeech = new[] { "noun", "verb", "adverb" }
+            .Select(name => new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", name } } }).ToArray();
+        var (deletedPos, otherPos, newPos) = (partsOfSpeech[0], partsOfSpeech[1], partsOfSpeech[2]);
+        foreach (var pos in partsOfSpeech) await _fixture.FwDataApi.CreatePartOfSpeech(pos);
+        var entry = await _fixture.FwDataApi.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "Pear" } },
+            Senses =
+            [
+                new Sense { Gloss = { { "en", "fruit" } }, PartOfSpeechId = deletedPos.Id },
+                new Sense { Gloss = { { "en", "tree" } }, PartOfSpeechId = otherPos.Id },
+                new Sense { Gloss = { { "en", "color" } } }
+            ]
+        });
+        await _syncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        foreach (var sense in entry.Senses.Take(2))
+        {
+            await _fixture.CrdtApi.UpdateSense(entry.Id, sense.Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], $"new {sense.Gloss["en"]}"));
+        }
+        await _fixture.CrdtApi.SetSensePartOfSpeech(entry.Senses[1].Id, newPos.Id);
+        await _fixture.FwDataApi.DeleteSense(entry.Id, entry.Senses[2].Id);
+        IMiniLcmApi api = deletingApi == EntrySyncTestsBase.ApiType.Crdt ? _fixture.CrdtApi : _fixture.FwDataApi;
+        await api.DeletePartOfSpeech(deletedPos.Id);
+        await SyncAndAssertSettled(snapshot);
+
+        foreach (var synced in new[] { await _fixture.CrdtApi.GetEntry(entry.Id), await _fixture.FwDataApi.GetEntry(entry.Id) })
+        {
+            synced!.Senses.Select(s => (s.Gloss["en"], s.PartOfSpeechId))
+                .Should().Equal(("new fruit", null), ("new tree", newPos.Id));
+        }
+    }
+
+    [Theory]
+    [InlineData(EntrySyncTestsBase.ApiType.Crdt)]
+    [InlineData(EntrySyncTestsBase.ApiType.FwData)]
+    [Trait("Category", "Integration")]
     public async Task PartOfSpeechReplacedThenDeleted_DryRunRecordsReplacementOnly(EntrySyncTestsBase.ApiType editedApi)
     {
         var (oldPos, newPos, replacedSenseId, _, snapshot) = await CreateSensesWithPartOfSpeechAndSync();
