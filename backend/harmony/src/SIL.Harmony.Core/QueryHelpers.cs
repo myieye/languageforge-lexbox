@@ -59,14 +59,17 @@ public static class QueryHelpers
                         yield return commit;
                     break;
                 case SyncPlan.SendAfterRemoteTimestamp:
-                    var after = DateTimeOffset.FromUnixTimeMilliseconds(remoteClientState!.MaxTimestamp);
-                    await foreach (var commit in clientCommits
-                                       .Where(c => c.HybridDateTime.DateTime > after)
+                    var afterHead = AfterHead(remoteClientState!);
+                    var newerCommits = clientCommits.Where(c => c.HybridDateTime.DateTime >= afterHead);
+                    var newer = new ClientStateBuilder { ClientId = localClientState.ClientId };
+                    await foreach (var (_, commitId, dateTime) in newerCommits
+                                       .Select(c => new SimpleCommit(c.ClientId, c.Id, c.HybridDateTime.DateTime))
                                        .AsAsyncEnumerable())
-                    {
-                        if (IsAfter(commit, remoteClientState.MaxTimestamp))
-                            yield return commit;
-                    }
+                        newer.Add(commitId, dateTime);
+
+                    var hasGap = HasGap(localClientState, remoteClientState!, newer.Build());
+                    await foreach (var commit in (hasGap ? clientCommits : newerCommits).AsAsyncEnumerable())
+                        yield return commit;
                     break;
             }
         }
@@ -146,9 +149,26 @@ public static class QueryHelpers
         }));
     }
 
-    //the db keeps sub-millisecond precision, so re-check against the millisecond value the remote reported
-    private static bool IsAfter(CommitBase commit, long afterMs) =>
-        commit.DateTime.ToUnixTimeMilliseconds() > afterMs;
+    //heads are whole milliseconds and commits aren't, so everything in the head's millisecond counts as up to the head
+    private static DateTimeOffset AfterHead(ClientState remote) =>
+        DateTimeOffset.FromUnixTimeMilliseconds(remote.MaxTimestamp + 1);
+
+    /// <summary>
+    /// A head doesn't prove the remote has everything before it: a client whose clock was set back, or that has two clocks,
+    /// can still write a commit at or before a head it already sent. So the remote's count and hash have to match ours
+    /// without the commits after its head. Subtracting those is cheaper than reading the ones before it, which can be the whole history.
+    /// </summary>
+    private static bool HasGap(ClientState local, ClientState remote, ClientState newerThanRemote)
+    {
+        //an older peer reports nothing to compare
+        if (remote.OnlyHasTimestamp) return false;
+        if (local.CommitCount - newerThanRemote.CommitCount == remote.CommitCount
+            //XOR takes a commit back out of the hash
+            && (local.Hash ^ newerThanRemote.Hash) == remote.Hash) return false;
+        using var activity = HarmonyActivitySource.Source.StartActivity(nameof(HasGap));
+        if (activity is { IsAllDataRequested: true }) RecordRecovery(activity, local, remote, SyncPlan.SendAll);
+        return true;
+    }
 
     public static SortedSet<T> ToSortedSet<T>(this IEnumerable<T> queryable) where T : CommitBase
     {
@@ -182,7 +202,14 @@ public static class QueryHelpers
                         yield return commit;
                     break;
                 case SyncPlan.SendAfterRemoteTimestamp:
-                    foreach (var commit in clientCommits.Where(c => IsAfter(c, remoteClientState!.MaxTimestamp)))
+                    var afterHead = AfterHead(remoteClientState!);
+                    var newerCommits = clientCommits.Where(c => c.DateTime >= afterHead).ToArray();
+                    var newer = new ClientStateBuilder { ClientId = localClientState.ClientId };
+                    foreach (var commit in newerCommits)
+                        newer.Add(commit.Id, commit.DateTime);
+
+                    var hasGap = HasGap(localClientState, remoteClientState!, newer.Build());
+                    foreach (var commit in hasGap ? clientCommits : newerCommits)
                         yield return commit;
                     break;
             }
