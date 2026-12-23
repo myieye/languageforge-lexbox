@@ -779,30 +779,6 @@ public class FwDataMiniLcmApi(
             }).DistinctBy(c => (c.ComponentEntryId, c.ComplexFormEntryId, c.ComponentSenseId));
     }
 
-    private Variants? ToVariants(ILexEntry entry)
-    {
-        var variantEntryRef = entry.VariantEntryRefs.SingleOrDefault();
-        if (variantEntryRef is null) return null;
-        return new Variants
-        {
-            Id = variantEntryRef.Guid,
-            VariantsOf =
-            [
-                ..variantEntryRef.ComponentLexemesRS.Select(o => o switch
-                {
-                    ILexEntry component => ToEntryReference(component, entry),
-                    ILexSense s => ToSenseReference(s, entry),
-                    _ => throw new NotSupportedException($"object type {o.ClassName} not supported")
-                })
-            ],
-            Types =
-            [
-                ..variantEntryRef.VariantEntryTypesRS.Select(t =>
-                    new VariantType() { Id = t.Guid, Name = FromLcmMultiString(t.Name), })
-            ]
-        };
-    }
-
     private ComplexFormComponent ToEntryReference(ILexEntry component, ILexEntry complexEntry)
     {
         return new ComplexFormComponent

@@ -10,11 +10,12 @@ public static class EntryFakerHelper
         bool createComplexForms = true,
         bool createComplexFormTypes = true,
         bool createComponents = true,
-        bool createPublications = true)
+        bool createPublications = true,
+        bool createVariants = false)
     {
         var entry = autoFaker.Generate<Entry>();
         if (entryId.HasValue) entry.Id = entryId.Value;
-        await PrepareToCreateEntry(api, entry, createComplexForms, createComplexFormTypes, createComponents, createPublications);
+        await PrepareToCreateEntry(api, entry, createComplexForms, createComplexFormTypes, createComponents, createPublications, createVariants);
         return entry;
     }
 
@@ -27,12 +28,18 @@ public static class EntryFakerHelper
         bool createComplexForms = true,
         bool createComplexFormTypes = true,
         bool createComponents = true,
-        bool createPublications = true)
+        bool createPublications = true,
+        bool createVariants = false)
     {
         if (createComponents) await CreateComplexFormComponentEntry(entry, true, entry.Components, api);
         if (createComplexForms) await CreateComplexFormComponentEntry(entry, false, entry.ComplexForms, api);
         if (createComplexFormTypes) await CreateComplexFormTypes(entry.ComplexFormTypes, api);
         if (createPublications) await CreatePublications(entry.PublishIn, api);
+        if (!createVariants)
+        {
+            entry.VariantOf = [];
+            entry.Variants = [];
+        }
 
         foreach (var sense in entry.Senses)
         {

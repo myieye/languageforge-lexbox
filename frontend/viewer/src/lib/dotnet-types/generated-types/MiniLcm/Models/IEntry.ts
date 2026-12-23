@@ -26,6 +26,8 @@ export interface IEntry extends IObjectWithId
 	components: IComplexFormComponent[];
 	complexForms: IComplexFormComponent[];
 	complexFormTypes: IComplexFormType[];
+	variantOf: unknown[];
+	variants: unknown[];
 	publishIn: IPublication[];
 }
 /* eslint-enable */
