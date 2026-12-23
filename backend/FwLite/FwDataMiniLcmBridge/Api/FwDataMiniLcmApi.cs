@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
+using FluentValidation;
 using FwDataMiniLcmBridge.Api.UpdateProxy;
 using FwDataMiniLcmBridge.Collation;
 using FwDataMiniLcmBridge.LcmUtils;
@@ -1328,19 +1329,17 @@ public class FwDataMiniLcmApi(
         var entryRef = lexComplexForm.ComplexFormEntryRefs
             .FirstOrDefault(entryRef => entryRef.ComponentLexemesRS.Any(o => o.Guid == previousComponentId || o.Guid == nextComponentId))
             ?? lexComplexForm.ComplexFormEntryRefs.FirstOrDefault();
+        var alreadyLinked = entryRef?.ComponentLexemesRS.Contains(lexComponent) is true;
+        if (alreadyLinked && previousComponentId is null && nextComponentId is null) return;
+        ThrowIfFieldWorksRefuses(lexComplexForm, lexComponent);
         if (entryRef is null || entryRef.ComponentLexemesRS.Count == 0)
         {
             lexComplexForm.AddComponent(lexComponent);
             return;
         }
 
-
         // Prevents adding duplicates (which ComponentLexemesRS.Insert is susceptible to)
-        if (entryRef.ComponentLexemesRS.Contains(lexComponent))
-        {
-            if (previousComponentId is null && nextComponentId is null) return;
-            entryRef.ComponentLexemesRS.Remove(lexComponent);
-        }
+        if (alreadyLinked) entryRef.ComponentLexemesRS.Remove(lexComponent);
 
         var previousComponent = entryRef.ComponentLexemesRS.FirstOrDefault(s => s.Guid == previousComponentId);
         if (previousComponent is not null)
@@ -1367,6 +1366,50 @@ public class FwDataMiniLcmApi(
         }
 
         lexComplexForm.AddComponent(lexComponent);
+    }
+
+    /// <summary>
+    /// The rule liblcm applies when a component or a variant's main entry is added: it refuses loops, and some loops through
+    /// a sense depending on the order the links are added. It also applies when putting back an existing link to reorder it.
+    /// </summary>
+    private static bool FieldWorksRefusesLink(ILexEntry owner, ICmObject target)
+    {
+        var targetEntry = target as ILexEntry ?? ((ILexSense)target).Entry;
+        return targetEntry == owner || targetEntry.IsComponent(owner);
+    }
+
+    private static void ThrowIfFieldWorksRefuses(ILexEntry owner, ICmObject target)
+    {
+        if (FieldWorksRefusesLink(owner, target))
+            throw new ValidationException("FieldWorks refuses this link, because it would create a loop.");
+    }
+
+    /// <summary>Tells the user, because the update itself skips refused links like a sync does</summary>
+    private void ThrowIfFieldWorksRefusesNewLinks(Entry before, Entry after)
+    {
+        var existing = Links(before).ToHashSet();
+        foreach (var (complexFormId, componentId, _) in Links(after).Where(l => !existing.Contains(l)))
+        {
+            if (EntriesRepository.TryGetObject(complexFormId, out var complexForm)
+                // the sense may be created by this update, its entry never is
+                && EntriesRepository.TryGetObject(componentId, out var component))
+                ThrowIfFieldWorksRefuses(complexForm, component);
+        }
+
+        static IEnumerable<(Guid, Guid, Guid?)> Links(Entry entry) => entry.Components.Concat(entry.ComplexForms)
+            .Select(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId));
+    }
+
+    /// <summary>
+    /// A sync must not fail on a link FieldWorks refuses. Skipping it is enough: the next sync finds it missing here and undoes it in the CRDT.
+    /// </summary>
+    private bool SkipRefusedLink(ComplexFormComponent component)
+    {
+        if (!FieldWorksRefusesLink(EntriesRepository.GetObject(component.ComplexFormEntryId), FindSenseOrEntryComponent(component)))
+            return false;
+        logger.LogWarning("Skipped a component link that would create a loop in FieldWorks: {ComplexFormEntryId} to {ComponentEntryId}, sense {ComponentSenseId}",
+            component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
+        return true;
     }
 
     internal void RemoveComplexFormComponent(ILexEntry lexEntry, ComplexFormComponent component)
@@ -1509,6 +1552,7 @@ public class FwDataMiniLcmApi(
             "Revert entry",
             async () =>
             {
+                ThrowIfFieldWorksRefusesNewLinks(before, after);
                 await EntrySync.SyncFull(before, after, api ?? this);
             });
         return await GetEntry(after.Id) ?? throw new NullReferenceException("unable to find entry with id " + after.Id);
@@ -2164,10 +2208,18 @@ public class FwDataMiniLcmApi(
     }
 
     #region Submit (result-less write variants)
-    // Nothing to skip here: liblcm holds the object already, and a genuinely missing one should still throw.
+    // Only links FieldWorks refuses are skipped: liblcm holds the object already, and a genuinely missing one should still throw.
     public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update) => await UpdateEntry(id, update);
-    public async Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null) => await CreateComplexFormComponent(complexFormComponent, position);
-    public async Task SubmitMoveComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent> between) => await MoveComplexFormComponent(complexFormComponent, between);
+    public async Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
+    {
+        if (SkipRefusedLink(complexFormComponent)) return;
+        await CreateComplexFormComponent(complexFormComponent, position);
+    }
+    public async Task SubmitMoveComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent> between)
+    {
+        if (SkipRefusedLink(complexFormComponent)) return;
+        await MoveComplexFormComponent(complexFormComponent, between);
+    }
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null) => await CreateSense(entryId, sense, position);
     public async Task SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind = MoveKind.Reorder) => await MoveSense(entryId, senseId, position, kind);
     public async Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update) => await UpdateSense(entryId, senseId, update);
