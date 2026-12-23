@@ -1,10 +1,12 @@
 import {msg} from 'svelte-i18n-lingui';
-import type {IEntry, IExampleSentence, ISense} from '$lib/dotnet-types';
+import type {IEntry, IExampleSentence, IMultiString, IRichMultiString, ISense} from '$lib/dotnet-types';
 import {vt, type ViewText} from './view-text';
 
-interface FieldData {
+export interface FieldData {
   helpId: string;
   label: ViewText;
+  /** Text with a value per writing system: which ones, and whether it's rich text */
+  text?: {ws: 'vernacular' | 'analysis'; rich: boolean};
 }
 
 interface EntityData {
@@ -37,8 +39,13 @@ type BorrowedFields = {
   example: never;
 };
 
+type FieldDataFor<T> = T extends IRichMultiString ? FieldData & {text: {rich: true}}
+  : T extends IMultiString ? FieldData & {text: {rich: false}}
+  : FieldData & {text?: never};
+
 type EditorFields<E extends keyof EntityModels> = {$label: ViewText} &
-  Record<Exclude<keyof EntityModels[E], NotEditorFields[E]> | BorrowedFields[E], FieldData>;
+  {[F in Exclude<keyof EntityModels[E], NotEditorFields[E]>]: FieldDataFor<EntityModels[E][F]>} &
+  Record<BorrowedFields[E], FieldData>;
 
 export const entityConfig = {
   entry: {
@@ -46,6 +53,7 @@ export const entityConfig = {
     lexemeForm: {
       label: vt(msg`Lexeme form`, msg`Word`),
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Lexeme_Form_field.htm',
+      text: {ws: 'vernacular', rich: false},
     },
     morphType: {
       label: msg`Morph type`,
@@ -54,6 +62,7 @@ export const entityConfig = {
     citationForm: {
       label: vt(msg`Citation form`, msg`Display as`),
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Citation_Form_field.htm',
+      text: {ws: 'vernacular', rich: false},
     },
     complexForms: {
       label: vt(msg`Complex forms`, msg`Part of`),
@@ -70,10 +79,12 @@ export const entityConfig = {
     literalMeaning: {
       label: msg`Literal meaning`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Literal_Meaning_field.htm',
+      text: {ws: 'analysis', rich: true},
     },
     note: {
       label: msg`Note`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Note_field.htm',
+      text: {ws: 'analysis', rich: true},
     },
     publishIn: {
       label: vt(msg`Publish Entry in`, msg`Publish Word in`),
@@ -85,10 +96,12 @@ export const entityConfig = {
     gloss: {
       label: msg`Gloss`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Sense_level_fields/Gloss_field_Sense.htm',
+      text: {ws: 'analysis', rich: false},
     },
     definition: {
       label: msg`Definition`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Sense_level_fields/definition_field.htm',
+      text: {ws: 'analysis', rich: true},
     },
     partOfSpeechId: {
       label: vt(msg`Grammatical info.`, msg`Part of speech`),
@@ -112,6 +125,7 @@ export const entityConfig = {
     sentence: {
       label: msg`Sentence`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Sense_level_fields/example_field.htm',
+      text: {ws: 'vernacular', rich: true},
     },
     translations: {
       label: msg`Translation`,
