@@ -78,3 +78,22 @@ test('an entry that was deleted before it is opened can be restored', async ({pa
   await expect(page.getByText(/This word was deleted/)).toBeHidden();
   await projectPage.entryView.waitForEntryLoaded();
 });
+
+test.describe('on a phone', () => {
+  test.use({viewport: {width: 390, height: 844}});
+
+  test('a link to a word that is not in the project says so and can be closed', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const {headword} = await projectPage.api.getEntryWithEnglishGloss();
+    await projectPage.entriesList.filterByText(headword);
+    await projectPage.entriesList.entryWithText(headword).click();
+    await expect(page).toHaveURL(/entryId=/);
+    await page.goto(page.url().replace(/entryId=[^&]+/, 'entryId=11111111-1111-4111-8111-111111111111'));
+
+    await expect(page.getByText('Word not found')).toBeVisible();
+    await page.getByRole('button', {name: 'Close'}).click();
+    await expect(projectPage.entriesList.entryRows.first()).toBeVisible();
+    await expect(page.getByText('Word not found')).toBeHidden();
+  });
+});

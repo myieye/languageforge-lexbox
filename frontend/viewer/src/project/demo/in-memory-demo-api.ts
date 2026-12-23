@@ -587,7 +587,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   async getEntry(guid: string) {
     const entry = this._entries.find(e => e.id === guid);
     await delay(300);
-    if (!entry) throw new Error(`Entry ${guid} not found`);
+    if (!entry) return undefined!; // like the backend
     return JSON.parse(JSON.stringify(entry)) as IEntry;
   }
 

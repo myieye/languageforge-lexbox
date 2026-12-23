@@ -1862,6 +1862,13 @@ msgid "Entry menu"
 msgstr "Entry menu"
 
 #. Relevant view: Classic
+#. Lite view equivalent: "Word not found"
+#. Shown instead of the entry when a link leads to one that is not in the project
+#: src/project/browse/EntryView.svelte
+msgid "Entry not found"
+msgstr "Entry not found"
+
+#. Relevant view: Classic
 #. Lite view equivalent: "Word only"
 #. Label for picker when creating relationships: select only the entry itself (not a specific sense/meaning)
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
@@ -5563,6 +5570,13 @@ msgstr "word"
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Word"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Entry not found"
+#. Shown instead of the entry when a link leads to one that is not in the project
+#: src/project/browse/EntryView.svelte
+msgid "Word not found"
+msgstr "Word not found"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"
