@@ -3,6 +3,7 @@ using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.Tests.Utils;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony.Changes;
 using Microsoft.EntityFrameworkCore;
 using MiniLcm.Tests.AutoFakerHelpers;
 using Soenneker.Utils.AutoBogus;

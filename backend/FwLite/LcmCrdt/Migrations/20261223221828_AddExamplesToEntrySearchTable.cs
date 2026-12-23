@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace LcmCrdt.Migrations;
 
 /// <inheritdoc />
-public partial class _20261223180758_AddExamplesToEntrySearchTable : Migration
+public partial class _20261223221828_AddExamplesToEntrySearchTable : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

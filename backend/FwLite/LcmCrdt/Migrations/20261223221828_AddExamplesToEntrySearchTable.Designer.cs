@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace LcmCrdt.Migrations;
 
 [DbContext(typeof(LcmCrdtDbContext))]
-[Migration("20261223180758_AddExamplesToEntrySearchTable")]
-partial class _20261223180758_AddExamplesToEntrySearchTable
+[Migration("20261223221828_AddExamplesToEntrySearchTable")]
+partial class _20261223221828_AddExamplesToEntrySearchTable
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -899,19 +899,19 @@ partial class _20261223180758_AddExamplesToEntrySearchTable
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Components")
                     .HasForeignKey("ComplexFormEntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("ComplexForms")
                     .HasForeignKey("ComponentEntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany()
                     .HasForeignKey("ComponentSenseId")
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
@@ -948,7 +948,7 @@ partial class _20261223180758_AddExamplesToEntrySearchTable
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany("ExampleSentences")
                     .HasForeignKey("SenseId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
@@ -1002,13 +1002,13 @@ partial class _20261223180758_AddExamplesToEntrySearchTable
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Senses")
                     .HasForeignKey("EntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.PartOfSpeech", "PartOfSpeech")
                     .WithMany()
                     .HasForeignKey("PartOfSpeechId")
-                    .OnDelete(DeleteBehavior.SetNull);
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
@@ -1023,7 +1023,7 @@ partial class _20261223180758_AddExamplesToEntrySearchTable
                 b.HasOne("MiniLcm.Models.CommentThread", null)
                     .WithMany("Comments")
                     .HasForeignKey("CommentThreadId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
