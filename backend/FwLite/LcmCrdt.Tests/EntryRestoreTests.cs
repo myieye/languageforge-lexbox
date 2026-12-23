@@ -455,6 +455,29 @@ public class EntryRestoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SearchFindsARestoredEntryAgain_OnEveryDevice()
+    {
+        var entry = await CreateFullEntry();
+        var other = await AddSyncedDevice();
+        await Api.DeleteEntry(entry.Id);
+        await SyncWith(other);
+        await AssertSearchFinds(false);
+
+        await Service.RestoreEntry(entry.Id);
+        await SyncWith(other);
+
+        await AssertSearchFinds(true);
+
+        async Task AssertSearchFinds(bool expected)
+        {
+            var options = new QueryOptions { SearchFields = ExtraSearchFields.All };
+            foreach (var api in new[] { Api, other.Api })
+                foreach (var query in new[] { entry.LexemeForm["en"], "gloss", "definition", "sentence", "translation" })
+                    (await api.SearchEntries(query, options).AnyAsync(e => e.Id == entry.Id)).Should().Be(expected, query);
+        }
+    }
+
+    [Fact]
     public async Task RestoredOnTwoDevicesAtOnce_BothEndUpTheSame()
     {
         var entry = await CreateFullEntry();

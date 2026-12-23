@@ -504,6 +504,29 @@ public class EntrySearchServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AnExampleThatALateMoveSavesFromADeletionIsFoundInItsNewEntry()
+    {
+        var other = MiniLcmApiFixture.Create(seedWs: false);
+        await other.InitializeAsync();
+        await using var _ = other;
+        var (fromId, toId, senseId) = await CreateEntriesWithSenseToMove();
+        await fixture.Api.CreateExampleSentence(fromId, senseId, new ExampleSentence { Sentence = { ["fr"] = new RichString("wanderer", "fr") } });
+        await fixture.DataModel.SyncWith(other.DataModel);
+
+        // the move is earlier than the deletion, but arrives after it
+        await other.DataModel.AddChange(Guid.NewGuid(), new MoveSenseToEntryChange(senseId, toId, 1));
+        await Task.Delay(10);
+        await fixture.DataModel.AddChange(Guid.NewGuid(), new DeleteChange<Entry>(fromId));
+        await fixture.DataModel.SyncWith(other.DataModel);
+
+        foreach (var device in new[] { fixture, other })
+        {
+            var record = await device.DbContext.Set<EntrySearchRecord>().AsNoTracking().SingleAsync(r => r.Id == toId);
+            record.Example.Should().Be("wanderer");
+        }
+    }
+
+    [Fact]
     public async Task DeletedEntriesLeaveTheSearchTable()
     {
         var kept = (await fixture.Api.CreateEntry(new Entry { LexemeForm = { ["fr"] = "kept" } })).Id;
