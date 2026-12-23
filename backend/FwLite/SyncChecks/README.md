@@ -28,7 +28,7 @@ For each pair of neighbouring commits, A and B:
 
 What sync reports is never the evidence. The checks look at the files, at the changes stored in the FW Lite database, and at both projects read again after closing them. The number of changes sync reports is only compared with those facts.
 
-Each object and its owner must also still agree on who owns what. New objects that sync creates under another id are matched by owner, property and content.
+Each object and its owner must also still agree on who owns what. New objects that sync creates under another id are matched by owner, property and content. What FW Lite doesn't support may be missing from a new object, but it may not be wrong, and sync may not create objects that FLEx didn't.
 
 A normal run replays 25 of the commits in `Replay/elawa-dev-flex.tsv`. `ReplayPairs` picks them so that together they cover as many kinds of change as possible, rarest first.
 
@@ -69,6 +69,9 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it:
 - Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait.
 - What liblcm only prints, such as a failed save. A failed save is still found, because the project is read again from disk.
 - `.ulsx` files, the user's own keyboards and fonts
-- Edits nobody made in this one project
+- Edits nobody made in this one project. FW Lite could stop syncing citation forms, literal meanings, components of complex forms, references of example sentences, pictures, or the names of parts of speech and morph types, and replay would still pass. `ReplayPairsTests` has the whole list.
+- Texts that both the import and sync read from FLEx in the same wrong way, in a property that replay doesn't see change
+- Fonts of writing systems: a change that stays behind counts as backlog
+- Whether results change without a network connection. liblcm looks up new writing systems online.
 - Commits without a known failure list: only the 25 of a normal run have been through it, so a full run will report bugs that are known under other commits
 - Isolation from the machine's shared writing systems on Windows, where a process can't choose that folder
