@@ -19,8 +19,8 @@ public class FilledInProject
     /// <summary>Properties that no object in the project has a value for, with the reason.</summary>
     public static readonly IReadOnlyDictionary<string, string> CannotBeFilled = new Dictionary<string, string>
     {
-        ["StTxtPara.TextObjects"] = "a leftover of the old text analysis, which liblcm never uses",
-        ["StTxtPara.AnalyzedTextObjects"] = "a leftover of the old text analysis, which liblcm never uses",
+        ["StTxtPara.TextObjects"] = "liblcm never sets it, and the model does not say what it should hold",
+        ["StTxtPara.AnalyzedTextObjects"] = "liblcm never sets it, and the model does not say what it should hold",
         ["MoMorphType.SubPossibilities"] = "FLEx doesn't let users add to the list of morph types (it is marked as closed)",
         ["MoBinaryCompoundRule.Linker"] = LinkerReason,
         ["MoCoordinateCompound.Linker"] = LinkerReason,
