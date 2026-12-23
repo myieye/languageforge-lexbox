@@ -24,7 +24,8 @@ test.describe('Add sense/example dialog', () => {
     expect(await projectPage.api.getEntrySenseCount(entryId)).toBe(initialSenseCount);
   }
 
-  test('adding an empty sense or example is blocked with a message', async ({page}) => {
+  // Two tests, because opening both dialogs takes WebKit in CI close to the 30 s a test gets
+  test('adding an empty sense is blocked with a message', async ({page}) => {
     await projectPage.entryView.addSenseButton.click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', {name: /add (sense|meaning)/i}).click();
@@ -32,6 +33,11 @@ test.describe('Add sense/example dialog', () => {
     await dialog.getByRole('button', {name: 'Cancel'}).click();
     await expect(dialog).toBeHidden();
 
+    await expectNoSenseAdded();
+  });
+
+  test('adding an empty example is blocked with a message', async ({page}) => {
+    const dialog = page.getByRole('dialog');
     await page.getByRole('button', {name: 'Add Example'}).first().click();
     await dialog.getByRole('button', {name: 'Add Example'}).click();
     await expect(dialog.getByText('Sentence is required')).toBeVisible();
