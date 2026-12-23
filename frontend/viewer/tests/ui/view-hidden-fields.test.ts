@@ -1,0 +1,53 @@
+import {expect, test} from '@playwright/test';
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
+import {DemoProjectPage} from './demo-project.page';
+
+// An entry with every field the word list and the preview can show, and a view that shows only its word and definition.
+async function setup(projectPage: DemoProjectPage): Promise<void> {
+  const {page} = projectPage;
+  await projectPage.goto();
+  const {id: entryId} = await projectPage.api.createEntryWithForms({seh: '0000'});
+  await page.evaluate(async ({entryId, base}) => {
+    const {demoApi: api, addCustomView} = window.__PLAYWRIGHT_UTILS__;
+    const noun = (await api.getPartsOfSpeech()).find(pos => pos.name.en === 'Noun')!;
+    const senseId = crypto.randomUUID();
+    await api.createSense(entryId, {
+      id: senseId, entryId, gloss: {en: 'my gloss'}, definition: {en: {spans: [{text: 'my definition', ws: 'en'}]}},
+      partOfSpeech: noun, partOfSpeechId: noun.id, semanticDomains: [], exampleSentences: [], pictures: [],
+    });
+    await api.createExampleSentence(entryId, senseId, {
+      id: crypto.randomUUID(), senseId, translations: [], reference: {spans: []}, sentence: {ny: {spans: [{text: 'my sentence', ws: 'ny'}]}},
+    });
+    await addCustomView({
+      id: crypto.randomUUID(), name: 'Test view', base,
+      entryFields: [{fieldId: 'lexemeForm'}], senseFields: [{fieldId: 'definition'}], exampleFields: [],
+    });
+  }, {entryId, base: ViewBase.FwLite});
+  await page.locator('button:has(.i-mdi-layers)').first().click();
+  await page.getByRole('radio', {name: 'Test view'}).click();
+}
+
+test('the word list and preview leave out fields the view hides', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await setup(projectPage);
+  const row = projectPage.entriesList.entryRows.filter({hasText: '0000'});
+
+  await expect(row).toContainText('my definition');
+  await expect(row).not.toContainText('Noun');
+
+  await page.getByRole('tab', {name: 'Preview'}).click();
+  await expect(row).toContainText('my definition');
+  await expect(row).not.toContainText(/Noun|my gloss|my sentence/);
+});
+
+test('a task still shows the text it asks about when the view hides it', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await setup(projectPage);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', {name: 'Tasks'}).first().click();
+  await page.locator('[data-field-key="example-sentence:translations"]').click();
+  await page.locator('[data-task-id="example-translation-pt"]').click();
+  await projectPage.entriesList.entryRows.filter({hasText: '0000'}).click();
+
+  await expect(page.getByRole('dialog').getByText('my sentence')).toBeVisible();
+});

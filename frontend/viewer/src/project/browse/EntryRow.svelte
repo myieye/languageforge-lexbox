@@ -9,6 +9,7 @@
   import type {Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {showsField} from '$lib/views/view-data';
 
   interface Props extends WithoutChildrenOrChild<ListItemProps> {
     entry?: IEntry;
@@ -31,7 +32,7 @@
   const partOfSpeechService = usePartsOfSpeech();
   const viewService = useViewService();
   const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossVal(entry?.senses?.[0], viewService.currentView));
-  const partOfSpeech = $derived(entry?.senses?.[0]?.partOfSpeech);
+  const partOfSpeech = $derived(showsField(viewService.currentView, 'partOfSpeechId') ? entry?.senses?.[0]?.partOfSpeech : undefined);
 
   // Generate random widths for skeleton UI elements
   function randomWidth(min: number, max: number): string {
