@@ -47,6 +47,8 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    public const int ComponentLinksModelVersion = 3;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -471,9 +473,9 @@ public static class LcmCrdtKernel
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
-            .Add(3, "Component links", v => v
-                //a link takes its entry from its sense, and loops through a sense are kept
-                .Change<AddEntryComponentChange>(invalidateFrom: 0));
+            .Add(ComponentLinksModelVersion, "Component links", v => v
+                //a link takes its entry from its sense, and loops through a sense are kept. Only for links added from this version on
+                .Change<AddEntryComponentChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

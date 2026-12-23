@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
 using LcmCrdt.Changes.Entries;
 using Microsoft.EntityFrameworkCore;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 
 namespace LcmCrdt.Tests.Data;
 
@@ -25,8 +28,63 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         return id;
     }
 
+    /// <summary>A device that receives the fixture's changes as if an app on model version 2 had made them</summary>
+    private async Task<MiniLcmApiFixture> ReceiveAsWrittenByVersion2()
+    {
+        var device = MiniLcmApiFixture.Create(seedWs: false, projectId: _fixture.GetService<CurrentProjectService>().ProjectData.Id);
+        await device.InitializeAsync();
+        var commits = (await _fixture.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
+        foreach (var change in commits.SelectMany(c => c.ChangeEntities)) change.AuthoredModelVersion = 2;
+        await ((ISyncable)device.DataModel).AddRangeFromSync(commits);
+        return device;
+    }
+
+    private async Task<(Guid, Guid, Guid?)[]> VisibleLinksWhenWrittenByVersion2()
+    {
+        await using var device = await ReceiveAsWrittenByVersion2();
+        return [.. (await device.Api.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Components)
+            .Select(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId))];
+    }
+
     [Fact]
-    public async Task ComponentLinksWrittenBeforeVersion3_AreReplayed()
+    public async Task ALinkFromVersion2_KeepsItsEntry()
+    {
+        var complexForm = await CreateEntry("complex form");
+        var named = await CreateEntry("named");
+        var owner = await CreateEntry("owner of the sense");
+        await AddLink(complexForm, named, owner.Senses[0].Id);
+
+        (await VisibleLinksWhenWrittenByVersion2()).Should().Equal((complexForm.Id, named.Id, owner.Senses[0].Id));
+    }
+
+    [Fact]
+    public async Task AWrongEntryThatVersion2Repaired_DoesNotLoseTheLink()
+    {
+        var complexForm = await CreateEntry("complex form");
+        var named = await CreateEntry("named");
+        var owner = await CreateEntry("owner of the sense");
+        // what a sync with FieldWorks did, depending on the order of the entries
+        var wrong = await AddLink(complexForm, named, owner.Senses[0].Id);
+        await AddLink(complexForm, owner, owner.Senses[0].Id);
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new DeleteChange<ComplexFormComponent>(wrong));
+
+        (await VisibleLinksWhenWrittenByVersion2()).Should().Equal((complexForm.Id, owner.Id, owner.Senses[0].Id));
+    }
+
+    [Fact]
+    public async Task ALinkThatVersion2Dropped_DoesNotReplaceALaterOne()
+    {
+        var a = await CreateEntry("a");
+        var b = await CreateEntry("b");
+        await AddLink(a, b, b.Senses[0].Id);
+        await AddLink(b, a);
+        await AddLink(a, b);
+
+        (await VisibleLinksWhenWrittenByVersion2()).Should().BeEquivalentTo([(a.Id, b.Id, (Guid?)b.Senses[0].Id), (a.Id, b.Id, null)]);
+    }
+
+    [Fact]
+    public async Task LinksFromVersion3ThatVersion2Received_AreReplayed()
     {
         var a = await CreateEntry("a");
         var b = await CreateEntry("b");
