@@ -241,6 +241,9 @@ public static class LcmCrdtKernel
     public static void ConfigureCrdt(HarmonyConfig config, bool addRemoteResourceEntity = true)
     {
         config.EnableProjectedTables = true;
+        // Foreign keys between projected tables are NoAction: Harmony deletes dependents through RemoveReference, and a
+        // database cascade also drops the rows below one that the same batch moves to another parent. SetNull on
+        // Sense.PartOfSpeechId is safe: Harmony rewrites every sense it clears in the same batch.
         config.ObjectTypeListBuilder
             .CustomAdapter<IObjectWithId, MiniLcmCrdtAdapter>()
             .Add<Entry>(builder =>
@@ -249,12 +252,12 @@ public static class LcmCrdtKernel
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
                     .HasForeignKey(c => c.ComplexFormEntryId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.HasMany(e => e.ComplexForms)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
                     .HasForeignKey(c => c.ComponentEntryId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder
                     .Property(e => e.ComplexFormTypes)
                     .HasColumnType("jsonb")
@@ -273,10 +276,11 @@ public static class LcmCrdtKernel
                 builder.HasMany<ComplexFormComponent>()
                     .WithOne()
                     .HasForeignKey(c => c.ComponentSenseId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.HasOne<Entry>()
                     .WithMany(e => e.Senses)
-                    .HasForeignKey(sense => sense.EntryId);
+                    .HasForeignKey(sense => sense.EntryId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.HasOne<PartOfSpeech>(sense => sense.PartOfSpeech)
                     .WithMany()
                     .HasForeignKey(sense => sense.PartOfSpeechId)
@@ -294,7 +298,8 @@ public static class LcmCrdtKernel
             {
                 builder.HasOne<Sense>()
                     .WithMany(s => s.ExampleSentences)
-                    .HasForeignKey(e => e.SenseId);
+                    .HasForeignKey(e => e.SenseId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.Property(s => s.Translations)
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
@@ -361,7 +366,7 @@ public static class LcmCrdtKernel
                 builder.HasMany(t => t.Comments)
                     .WithOne()
                     .HasForeignKey(c => c.CommentThreadId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
             })
             .Add<UserComment>(builder =>
             {

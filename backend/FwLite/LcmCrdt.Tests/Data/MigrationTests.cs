@@ -3,9 +3,14 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using LcmCrdt.Changes;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
 
@@ -56,6 +61,166 @@ public partial class MigrationTests : IAsyncLifetime
         }
 
         hasEntries.Should().BeTrue();
+    }
+
+    private const string BeforeNoActionMigration = "20261216124754_NativeCommitIndexes";
+
+    [Theory]
+    [InlineData(RegressionTestHelper.RegressionVersion.v1)]
+    [InlineData(RegressionTestHelper.RegressionVersion.v2)]
+    public async Task ForeignKeysAfterMigrationFromScriptedDb(RegressionTestHelper.RegressionVersion regressionVersion)
+    {
+        await _helper.InitializeAsync(regressionVersion);
+        await using var dbContext = await CreateDbContext();
+
+        await AssertForeignKeysMigrated(dbContext);
+        (await Query(dbContext, """SELECT "table" AS "Value" FROM pragma_foreign_key_check""")).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(RegressionTestHelper.RegressionVersion.v1)]
+    [InlineData(RegressionTestHelper.RegressionVersion.v2)]
+    public async Task SenseMovedOffADeletedEntry_KeepsItsExampleSentenceAfterMigrationFromScriptedDb(RegressionTestHelper.RegressionVersion regressionVersion)
+    {
+        await _helper.InitializeAsync(regressionVersion);
+
+        await AssertMovedSenseKeepsItsExampleSentence();
+    }
+
+    /// <summary>Downgrades first: opening a scripted db also regenerates its snapshots, which would hide the bad rows.</summary>
+    [Fact]
+    public async Task ForeignKeyMigration_KeepsRowsThatAlreadyViolateTheKeys()
+    {
+        await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2);
+        await using var dbContext = await CreateDbContext();
+        await DowngradeToCascadingKeys(dbContext);
+        var orphanId = Guid.NewGuid();
+        await dbContext.Database.OpenConnectionAsync();
+        await dbContext.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF;");
+        await dbContext.Database.ExecuteSqlAsync($"""
+            INSERT INTO "ExampleSentence" ("Id", "SenseId", "Order", "Sentence", "Translations")
+            VALUES ({orphanId}, {Guid.NewGuid()}, 1, {"{}"}, {"[]"})
+            """);
+        await dbContext.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON;");
+        await dbContext.Database.CloseConnectionAsync();
+
+        await dbContext.Database.MigrateAsync();
+
+        await AssertForeignKeysMigrated(dbContext);
+        (await Query(dbContext, """SELECT "table" AS "Value" FROM pragma_foreign_key_check""")).Should().Equal("ExampleSentence");
+        await AssertMovedSenseKeepsItsExampleSentence();
+        (await dbContext.ExampleSentences.AnyAsync(e => e.Id == orphanId)).Should().BeTrue();
+        await _helper.Services.GetRequiredService<DataModel>().RegenerateSnapshots();
+        (await Query(dbContext, """SELECT "table" AS "Value" FROM pragma_foreign_key_check""")).Should().BeEmpty();
+    }
+
+    /// <summary>The copy, taken before the commit, is what an app killed during the migration leaves on disk.</summary>
+    [Fact]
+    public async Task ForeignKeyMigration_LeavesTheOldSchemaWhenInterrupted()
+    {
+        await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2);
+        await using var dbContext = await CreateDbContext();
+        await DowngradeToCascadingKeys(dbContext);
+        const string commit = "COMMIT;";
+        var script = dbContext.GetService<IMigrator>().GenerateScript(BeforeNoActionMigration);
+        script.Split(commit).Should().HaveCount(2, "the edit and its history row must be in one transaction");
+        var dbPath = dbContext.Database.GetDbConnection().DataSource;
+        var copyPath = Path.ChangeExtension(dbPath, ".interrupted.sqlite");
+        string[] suffixes = ["", "-wal", "-journal"];
+        try
+        {
+            await using (var connection = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+            {
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                //a tiny cache writes the changed pages to disk before the commit
+                command.CommandText = "PRAGMA cache_size = 1;" + script[..script.IndexOf(commit, StringComparison.Ordinal)];
+                await command.ExecuteNonQueryAsync();
+                foreach (var suffix in suffixes.Where(s => File.Exists(dbPath + s))) File.Copy(dbPath + suffix, copyPath + suffix);
+            }
+
+            await using var copy = new SqliteConnection($"Data Source={copyPath};Pooling=False");
+            await copy.OpenAsync();
+            (await CountCascades(copy)).Should().Be(6);
+            await using var rerun = copy.CreateCommand();
+            rerun.CommandText = script;
+            await rerun.ExecuteNonQueryAsync();
+            (await CountCascades(copy)).Should().Be(0);
+        }
+        finally
+        {
+            foreach (var suffix in suffixes) File.Delete(copyPath + suffix);
+        }
+
+        static async Task<long> CountCascades(SqliteConnection connection)
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT count(*) FROM sqlite_schema m JOIN pragma_foreign_key_list(m.name) f
+                WHERE m.name IN ('ComplexFormComponents', 'ExampleSentence', 'Sense', 'UserComment') AND f.on_delete = 'CASCADE'
+                """;
+            return (long)(await command.ExecuteScalarAsync())!;
+        }
+    }
+
+    private Task<LcmCrdtDbContext> CreateDbContext()
+    {
+        return _helper.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+    }
+
+    private static async Task DowngradeToCascadingKeys(LcmCrdtDbContext dbContext)
+    {
+        await dbContext.GetService<IMigrator>().MigrateAsync(BeforeNoActionMigration);
+        (await ProjectedForeignKeys(dbContext)).Where(key => key.EndsWith("CASCADE")).Should().HaveCount(6);
+    }
+
+    private static Task<List<string>> Query(LcmCrdtDbContext dbContext, string sql)
+    {
+        return dbContext.Database.SqlQueryRaw<string>(sql).ToListAsync();
+    }
+
+    private static Task<List<string>> ProjectedForeignKeys(LcmCrdtDbContext dbContext)
+    {
+        return Query(dbContext, """
+            SELECT m.name || '.' || f."from" || ' ' || f.on_delete AS "Value"
+            FROM sqlite_schema m JOIN pragma_foreign_key_list(m.name) f
+            WHERE m.name IN ('ComplexFormComponents', 'ExampleSentence', 'Sense', 'UserComment')
+            """);
+    }
+
+    private static async Task AssertForeignKeysMigrated(LcmCrdtDbContext dbContext)
+    {
+        (await ProjectedForeignKeys(dbContext)).Should().BeEquivalentTo(
+            "ComplexFormComponents.ComplexFormEntryId NO ACTION",
+            "ComplexFormComponents.ComponentEntryId NO ACTION",
+            "ComplexFormComponents.ComponentSenseId NO ACTION",
+            "ComplexFormComponents.SnapshotId SET NULL",
+            "ExampleSentence.SenseId NO ACTION",
+            "ExampleSentence.SnapshotId SET NULL",
+            "Sense.EntryId NO ACTION",
+            "Sense.PartOfSpeechId SET NULL",
+            "Sense.SnapshotId SET NULL",
+            "UserComment.CommentThreadId NO ACTION",
+            "UserComment.SnapshotId SET NULL");
+        (await Query(dbContext, """SELECT integrity_check AS "Value" FROM pragma_integrity_check""")).Should().Equal("ok");
+    }
+
+    private async Task AssertMovedSenseKeepsItsExampleSentence()
+    {
+        await using var dbContext = await CreateDbContext();
+        (await dbContext.Database.SqlQueryRaw<long>("""SELECT foreign_keys AS "Value" FROM pragma_foreign_keys""").SingleAsync())
+            .Should().Be(1, "keys that aren't enforced never cascade");
+        var example = await dbContext.ExampleSentences.FirstAsync(e => dbContext.Senses.Any(s => s.Id == e.SenseId));
+        var sense = await dbContext.Senses.SingleAsync(s => s.Id == example.SenseId);
+        var newEntry = await _helper.Services.GetRequiredService<IMiniLcmApi>()
+            .CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "new entry" } } });
+
+        //one commit, so one batch of projected rows
+        await _helper.Services.GetRequiredService<DataModel>().AddChanges(Guid.NewGuid(),
+            [new MoveSenseToEntryChange(sense.Id, newEntry.Id, 1), new DeleteChange<Entry>(sense.EntryId)], new CommitMetadata());
+
+        (await dbContext.Senses.SingleAsync(s => s.Id == sense.Id)).EntryId.Should().Be(newEntry.Id);
+        (await dbContext.ExampleSentences.AnyAsync(e => e.Id == example.Id)).Should().BeTrue();
     }
 
     [Theory]
