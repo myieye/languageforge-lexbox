@@ -181,6 +181,7 @@ public static class FwLiteSupport
         [RawProject.WritingSystemClass] = "FwLite creates writing systems, but doesn't sync later changes to these files",
         [RawProject.SharedSettingsClass] = "Settings that all users of the FLEx project share",
         [RawProject.OtherFileClass] = "Files that only FLEx writes",
+        [RawObject.OtherAllomorphClass] = "Allomorphs",
         [RawObject.OtherTranslationClass] = "Scripture",
         [RawObject.VariantClass] = "Variants",
         ["MoStemMsa"] = GrammaticalInfo,

@@ -289,6 +289,15 @@ public class RawComparisonTests
             .Should().Contain(new Finding(FindingKind.BrokenOwnership, "LexSense"));
     }
 
+    [Fact]
+    public void AllomorphThatIsNotTheLexemeForm_IsBacklog()
+    {
+        const string allomorph = $"""<rt class="MoStemAllomorph" guid="{MsaA}" ownerguid="{EntryId}" />""";
+        Compare(Entry(""), Entry(Owned("LexemeForm", MsaA)) + allomorph, Entry("")).Findings
+            .Should().Contain(new Finding(FindingKind.NotApplied, "MoStemAllomorph.(created)"));
+        Compare(Entry(""), Entry(Owned("AlternateForms", MsaA)) + allomorph, Entry("")).Findings.Should().BeEmpty();
+    }
+
     private static string MsaReference(string id) => $"""<MorphoSyntaxAnalysis><objsur guid="{id}" t="r" /></MorphoSyntaxAnalysis>""";
 
     [Fact]

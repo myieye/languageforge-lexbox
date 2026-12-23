@@ -25,6 +25,7 @@ public record RawObject(
     /// <summary>The part of speech of a sense, which FLEx keeps in a separate object that several senses can share.</summary>
     public static readonly PropertyPart PartOfSpeech = new("(part of speech)");
 
+    public const string OtherAllomorphClass = "MoForm(not the lexeme form)";
     public const string OtherTranslationClass = "CmTranslation(not of an example)";
     public const string VariantClass = "LexEntryRef(variant)";
 
@@ -76,6 +77,9 @@ public record RawObject(
     {
         // Scripture has translations too
         if (Class == "CmTranslation" && OwnerId is not null && objects.GetValueOrDefault(OwnerId)?.Class != "LexExampleSentence") return this with { Class = OtherTranslationClass };
+        // An entry has the same class of object for its lexeme form, which FwLite syncs, and for its other allomorphs
+        if (Class is "MoStemAllomorph" or "MoAffixAllomorph" && OwnerId is not null
+            && objects.GetValueOrDefault(OwnerId)?.OwnedObjects.GetValueOrDefault("AlternateForms", []).Contains(Id) == true) return this with { Class = OtherAllomorphClass };
         if (Class != "LexSense" || !Parts.TryGetValue(new("MorphoSyntaxAnalysis"), out var reference)) return this;
         if (!objects.TryGetValue(reference.Element("objsur")!.Attribute("guid")!.Value, out var grammaticalInfo)) return this;
         // A derivational affix has two, and FwLite uses the one it attaches to
