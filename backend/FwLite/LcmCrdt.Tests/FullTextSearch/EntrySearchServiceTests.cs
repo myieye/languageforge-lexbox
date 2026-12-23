@@ -1,4 +1,5 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.Tests.Utils;
 using MiniLcm.SyncHelpers;
@@ -441,6 +442,116 @@ public class EntrySearchServiceTests : IAsyncLifetime
         (await fixture.Api.GetSense(toId, senseId)).Should().NotBeNull();
         (await SearchRecordGloss(fromId)).Should().BeEmpty();
         (await SearchRecordGloss(toId)).Should().Be("moved");
+    }
+
+    [Theory]
+    [InlineData("example", "nothing")]
+    [InlineData("example", "edit")]
+    [InlineData("example", "delete")]
+    [InlineData("example", "delete target")]
+    [InlineData("example", "earlier edit elsewhere")]
+    [InlineData("sense", "nothing")]
+    [InlineData("sense", "edit")]
+    [InlineData("sense", "delete")]
+    [InlineData("sense", "delete target")]
+    [InlineData("sense", "earlier edit elsewhere")]
+    public async Task SyncingAMoveTogetherWithWhatFollowedLeavesNoStaleRecord(string moved, string then)
+    {
+        var receiver = MiniLcmApiFixture.Create(seedWs: false);
+        await receiver.InitializeAsync();
+        await using var _ = receiver;
+        var (fromId, toId, senseId) = await CreateEntriesWithSenseToMove();
+        var exampleId = (await fixture.Api.CreateExampleSentence(fromId, senseId, new ExampleSentence { Sentence = { ["fr"] = new RichString("wanderer", "fr") } })).Id;
+        var targetSenseId = (await fixture.Api.CreateSense(toId, new Sense { Gloss = { ["es"] = "target" } })).Id;
+        await fixture.DataModel.SyncWith(receiver.DataModel);
+        (await receiver.DbContext.Set<EntrySearchRecord>().AsNoTracking().SingleAsync(r => r.Id == fromId)).Example.Should().Be("wanderer");
+
+        var author = Guid.NewGuid();
+        IChange edit = moved == "sense"
+            ? new SetPartOfSpeechChange(senseId, null)
+            : new AddTranslationChange(exampleId, new Translation { Id = Guid.NewGuid(), Text = { ["es"] = new RichString("late", "es") } });
+        await fixture.DataModel.AddChange(author, moved == "sense"
+            ? new MoveSenseToEntryChange(senseId, toId, 1)
+            : new MoveExampleSentenceToSenseChange(exampleId, targetSenseId, 1));
+        switch (then)
+        {
+            case "edit":
+                await fixture.DataModel.AddChange(author, edit);
+                break;
+            case "delete":
+                await fixture.DataModel.AddChange(author, moved == "sense" ? new DeleteChange<Sense>(senseId) : new DeleteChange<ExampleSentence>(exampleId));
+                break;
+            case "delete target":
+                await fixture.DataModel.AddChange(author, new DeleteChange<Entry>(toId));
+                break;
+            case "earlier edit elsewhere":
+                // the move arrives after an edit that is later than it
+                await Task.Delay(10);
+                await receiver.DataModel.AddChange(Guid.NewGuid(), edit);
+                break;
+        }
+        await fixture.DataModel.SyncWith(receiver.DataModel);
+
+        foreach (var device in new[] { fixture, receiver })
+        {
+            var records = await device.DbContext.Set<EntrySearchRecord>().AsNoTracking().OrderBy(r => r.Id).ToArrayAsync();
+            records.Should().NotContain(r => r.Id == fromId && r.Example.Contains("wanderer"));
+            await EntrySearchService.RegenerateEntrySearchTable(device.DbContext);
+            var rebuilt = await device.DbContext.Set<EntrySearchRecord>().AsNoTracking().OrderBy(r => r.Id).ToArrayAsync();
+            records.Select(Words).Should().BeEquivalentTo(rebuilt.Select(Words));
+        }
+    }
+
+    [Fact]
+    public async Task DeletedEntriesLeaveTheSearchTable()
+    {
+        var kept = (await fixture.Api.CreateEntry(new Entry { LexemeForm = { ["fr"] = "kept" } })).Id;
+        var deleted = (await fixture.Api.CreateEntry(new Entry { LexemeForm = { ["fr"] = "deleted" } })).Id;
+
+        await fixture.Api.DeleteEntry(deleted);
+
+        var ids = await _service.EntrySearchRecords.AsNoTracking().Select(r => r.Id).ToArrayAsync();
+        ids.Should().Contain(kept).And.NotContain(deleted);
+    }
+
+    [Fact]
+    public async Task RecordsWrittenByAnOlderAppAreRebuilt()
+    {
+        var entry = await fixture.Api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["fr"] = "word" },
+            Senses = [new Sense { ExampleSentences = [new ExampleSentence { Sentence = { ["fr"] = new RichString("wanderer", "fr") } }] }]
+        });
+        // an app from before the example columns replaces the row without them
+        await _service.RemoveSearchRecord(entry.Id);
+        await _context.Database.ExecuteSqlAsync($"INSERT INTO EntrySearchRecord(Id, Headword, LexemeForm, CitationForm, Definition, Gloss) VALUES ({entry.Id}, 'word', 'word', '', '', '')");
+
+        await _service.RegenerateIfMissing();
+
+        (await _service.EntrySearchRecords.AsNoTracking().SingleAsync(r => r.Id == entry.Id)).Example.Should().Be("wanderer");
+    }
+
+    [Fact]
+    public async Task RegeneratingSnapshotsLeavesTheSearchTableComplete()
+    {
+        var (fromId, toId, senseId) = await CreateEntriesWithSenseToMove();
+        var example = await fixture.Api.CreateExampleSentence(fromId, senseId, new ExampleSentence { Sentence = { ["fr"] = new RichString("wanderer", "fr") } });
+        var targetSense = await fixture.Api.CreateSense(toId, new Sense { Gloss = { ["es"] = "target" } });
+        await fixture.Api.MoveExampleSentence(toId, targetSense.Id, example.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await fixture.Api.DeleteEntry(fromId);
+
+        await fixture.DataModel.RegenerateSnapshots();
+
+        var records = await _service.EntrySearchRecords.AsNoTracking().ToArrayAsync();
+        records.Should().ContainSingle(r => r.Id == toId).Which.Example.Should().Be("wanderer");
+        records.Should().NotContain(r => r.Id == fromId);
+    }
+
+    // the order of an entry's senses in its record is not defined, and doesn't matter to a search
+    private static (Guid, string) Words(EntrySearchRecord record)
+    {
+        string[] columns = [record.Headword, record.LexemeForm, record.Gloss, record.Definition, record.Example, record.Translation];
+        return (record.Id, string.Join(" | ", columns.Select(c => string.Join(' ', c.Split([' ', '\n']).Order()))));
     }
 
     private async Task<(Guid fromId, Guid toId, Guid senseId)> CreateEntriesWithSenseToMove()
