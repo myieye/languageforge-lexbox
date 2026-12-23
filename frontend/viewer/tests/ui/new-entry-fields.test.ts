@@ -136,6 +136,8 @@ test.describe('New entry fields', () => {
     const dialog = await addSearchedWord(projectPage, 'zedsearch');
     await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'citationForm', 'gloss']);
     await expect(dialog.locator('[data-field-id="lexemeForm"] input')).toHaveValue('zedsearch');
+    // Only the field with the text gets the extra language
+    await expect(dialog.locator('[data-field-id="citationForm"] input')).toHaveCount(0);
   });
 
   test('a filtered part of speech shows even if the view hides it', async ({page}) => {

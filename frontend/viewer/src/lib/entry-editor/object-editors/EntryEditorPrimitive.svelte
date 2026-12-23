@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
-  import {MorphTypeKind, type IEntry} from '$lib/dotnet-types';
+  import {MorphTypeKind, type IEntry, type IWritingSystem} from '$lib/dotnet-types';
   import {objectTemplateAreas, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
   import {entityConfig, type EntryFieldId} from '../../views/entity-config';
@@ -28,7 +28,12 @@
     /** Changing the morph type later can leave the lexeme form's markers inconsistent, so only a new entry may set it */
     newEntry?: boolean;
     lexemeFormNotes?: Partial<Record<string, WsInputNote>>;
+    /** Defaults to the view's vernacular writing systems */
+    lexemeFormWs?: IWritingSystem[];
   }
+
+  const writingSystemService = useWritingSystemService();
+  const viewService = useViewService();
 
   const {
     entry = $bindable(),
@@ -39,13 +44,12 @@
     publishInDescription,
     newEntry = false,
     lexemeFormNotes,
+    lexemeFormWs = writingSystemService.viewVernacular(viewService.currentView),
     ...rest
   }: Props = $props();
 
-  const writingSystemService = useWritingSystemService();
   const complexFormTypes = useComplexFormTypes();
   const publications = usePublications();
-  const viewService = useViewService();
   const morphTypes = useMorphTypesService();
   initSubjectContext(() => entry);
 
@@ -72,7 +76,7 @@
           {readonly}
           {autofocus}
           notes={lexemeFormNotes}
-          writingSystems={writingSystemService.viewVernacular(viewService.currentView)} />
+          writingSystems={lexemeFormWs} />
     </Editor.Field.Body>
   </Editor.Field.Root>
 

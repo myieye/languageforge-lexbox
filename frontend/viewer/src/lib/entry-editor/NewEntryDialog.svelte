@@ -166,8 +166,9 @@
   let senseTemplate = $state<Partial<Omit<ISense, 'partOfSpeechId'>>>();
   const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
   const showSense = $derived(fields.some(id => id in entityConfig.sense));
-  const vernacular = $derived(view.vernacular
-    && [...view.vernacular, ...Object.keys(entryTemplate?.lexemeForm ?? {}).map(wsId => ({wsId}))]);
+  // The searched text's writing system shows too, even if the view hides it
+  const lexemeFormWs = $derived(writingSystemService.filterWs(writingSystemService.vernacular, view.vernacular
+    && [...view.vernacular, ...Object.keys(entryTemplate?.lexemeForm ?? {}).map(wsId => ({wsId}))]));
   let publishInIsFromTemplate = $state<boolean>();
   $effect(() => {
     if (publishInIsFromTemplate !== false) { // never overwrite once set to false
@@ -272,10 +273,10 @@
     <div class="min-w-0 min-h-0 overflow-y-auto -m-1 p-1">
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
       <OverrideFields shownFields={[...fields, ...(morphType.showPicker ? ['morphType'] as const : [])]}
-        overrides={{vernacular, analysis: view.analysis}}>
+        overrides={{vernacular: view.vernacular, analysis: view.analysis}}>
         <Editor.Root bind:this={editor}>
           <Editor.Grid>
-            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry {lexemeFormNotes}
+            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry {lexemeFormNotes} {lexemeFormWs}
               onchange={onEntryFieldChanged}
               publishInDescription={entryTemplate?.publishIn?.length ? publishInNote : undefined} />
             {#if sense}
