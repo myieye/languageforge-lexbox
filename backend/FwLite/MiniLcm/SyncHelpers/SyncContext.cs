@@ -10,6 +10,7 @@ public class SyncContext
     private readonly DeferredDeletes _deferredDeletes = new();
     private readonly Descendants _before;
     private readonly Descendants _after;
+    private readonly Dictionary<Guid, Guid> _entryIds = [];
 
     private SyncContext(bool deferDeletes, Descendants before, Descendants after)
     {
@@ -51,6 +52,18 @@ public class SyncContext
     public bool StillExists(Sense sense) => _after.Senses.ContainsKey(sense.Id);
     public bool StillExists(ExampleSentence example) => _after.Examples.ContainsKey(example.Id);
     public bool StillExists(Picture picture) => _after.Pictures.ContainsKey(picture.Id);
+
+    /// <summary>
+    /// In FieldWorks a sense that moves to another entry takes its subsenses along, while the flat before and after
+    /// states still list those in the old entry. So call this after such a move with what the new entry holds now.
+    /// </summary>
+    public void TrackMovedSenses(Entry newEntry)
+    {
+        foreach (var sense in newEntry.Senses) _entryIds[sense.Id] = newEntry.Id;
+    }
+
+    /// <summary>The entry the sense is in on the side being changed, see <see cref="TrackMovedSenses"/></summary>
+    public Guid CurrentEntryId(Sense sense, Guid listedIn) => _entryIds.GetValueOrDefault(sense.Id, listedIn);
 
     public Task<int> HandleDelete(Func<Task<int>> delete) => _deferDeletes
         ? _deferredDeletes.Defer(delete)

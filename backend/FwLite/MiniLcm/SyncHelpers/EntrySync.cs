@@ -303,6 +303,7 @@ public static class EntrySync
             if (context.ExistedBefore(sense) is { } before)
             {
                 await api.SubmitMoveSense(entryId, sense.Id, position, MoveKind.Reparent);
+                if (await api.GetEntry(entryId) is { } entry) context.TrackMovedSenses(entry);
                 return 1 + await SenseSync.Sync(entryId, before, sense, api, context);
             }
             // a genuinely new sense whose payload holds a moved-in example or picture: create it without them, then move them in
@@ -318,6 +319,8 @@ public static class EntrySync
 
         public async Task<int> Move(Sense sense, BetweenPosition<Sense> between)
         {
+            // it left with its parent, so there is nothing to reorder here
+            if (context.CurrentEntryId(sense, entryId) != entryId) return 0;
             // tolerant: the sense may have been deleted on the side we're applying to, making the reorder moot
             await api.SubmitMoveSense(entryId, sense.Id, new BetweenPosition(between.Previous?.Id, between.Next?.Id));
             return 1;
@@ -334,14 +337,14 @@ public static class EntrySync
             // defer, so example sentences and pictures can be moved out before being cascade-deleted
             return context.HandleDelete(async () =>
             {
-                await api.DeleteSense(entryId, sense.Id);
+                await api.DeleteSense(context.CurrentEntryId(sense, entryId), sense.Id);
                 return 1;
             });
         }
 
         public Task<int> Replace(Sense before, Sense after)
         {
-            return SenseSync.Sync(entryId, before, after, api, context);
+            return SenseSync.Sync(context.CurrentEntryId(before, entryId), before, after, api, context);
         }
     }
 }
