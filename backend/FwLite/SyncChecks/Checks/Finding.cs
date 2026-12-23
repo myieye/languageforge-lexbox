@@ -20,6 +20,8 @@ public enum FindingKind
     WrongValue,
     /// <summary>Something in FLEx changed that the edit didn't touch.</summary>
     Damaged,
+    /// <summary>An object and its owner no longer agree: the owner doesn't list it exactly once, or lists one that isn't its own.</summary>
+    BrokenOwnership,
     /// <summary>Sync created several objects in FLEx, and it isn't clear which of the expected ones they are.</summary>
     AmbiguousMatch,
     /// <summary>A property changed that <see cref="RawFwData.FwLiteSupport"/> doesn't list.</summary>

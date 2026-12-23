@@ -57,6 +57,8 @@ public class RawComparison
         var (resultObjects, ambiguous) = NewObjectMatcher.UseTargetIds(before, target, result);
         var comparison = new RawComparison(before, target, resultObjects);
         foreach (var className in ambiguous) comparison.AddFinding(FindingKind.AmbiguousMatch, $"{className}.{Created}");
+        foreach (var id in Ownership.FindNewBreaks(before, result))
+            comparison.AddFinding(FindingKind.BrokenOwnership, result.Objects.GetValueOrDefault(id)?.Class ?? "(missing object)");
         foreach (var id in before.Objects.Keys.Union(target.Objects.Keys).Union(resultObjects.Keys))
         {
             comparison.CompareObject(
@@ -109,7 +111,7 @@ public class RawComparison
                 if (PropertyValue.Compare(b, r) != Difference.None && PropertyValue.Compare(t, r) != Difference.None) _onlyDateModifiedChanged.Add(id);
                 continue;
             }
-            // The owned objects are judged themselves, and so is their owner. A collection adds nothing to that as long as it matches them.
+            // The owned objects are judged themselves, and Ownership checks that both sides agree. A collection adds nothing to that.
             if (r is not null && IsOwningCollection(className, r, part.Property) && r.Elements().All(e => IsOwnedBy(id, e))) continue;
             // An object that was deleted takes the references to it along. Elsewhere FLEx may have put something new in its place.
             if (FwLiteSupport.Of($"{className}.{part.ReportedName}") == Support.Backlog && PropertyValue.Compare(b, t) != Difference.None)

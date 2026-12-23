@@ -7,6 +7,7 @@ namespace SyncChecks.RawFwData;
 public class RawComparisonTests
 {
     private const string EntryId = "10000000-0000-0000-0000-000000000001";
+    private const string OtherEntryId = "10000000-0000-0000-0000-000000000002";
     private const string SenseId = "20000000-0000-0000-0000-000000000001";
     private const string NewSenseId = "20000000-0000-0000-0000-000000000002";
     private const string MsaA = "30000000-0000-0000-0000-00000000000a";
@@ -108,16 +109,15 @@ public class RawComparisonTests
     [Fact]
     public void LostObject_IsDamaged()
     {
-        var both = Entry(Owned("Senses", SenseId)) + Sense(Gloss("a"));
-        Compare(both, both, Entry(Owned("Senses", SenseId))).Findings
-            .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.(deleted)"));
+        var entries = Entry("") + Entry("", OtherEntryId);
+        Compare(entries, entries, Entry("")).Findings.Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.(deleted)"));
     }
 
     [Fact]
     public void ExtraObject_IsDamaged()
     {
-        Compare(Entry(""), Entry(""), Entry("") + Sense(Gloss("a"))).Findings
-            .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.(created)"));
+        Compare(Entry(""), Entry(""), Entry("") + Entry("", OtherEntryId)).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.(created)"));
     }
 
     [Fact]
@@ -140,9 +140,8 @@ public class RawComparisonTests
     [Fact]
     public void ObjectUnderAnotherOwner_IsDamaged()
     {
-        const string otherEntry = "10000000-0000-0000-0000-000000000002";
-        var entries = Entry("") + Entry("", otherEntry);
-        Compare(entries + Sense(""), entries + Sense(""), entries + Sense("", owner: otherEntry)).Findings
+        var entries = Entry("") + Entry("", OtherEntryId);
+        Compare(entries + Sense(""), entries + Sense(""), entries + Sense("", owner: OtherEntryId)).Findings
             .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.(owner)"));
     }
 
@@ -264,6 +263,32 @@ public class RawComparisonTests
             .Should().Equal(new Finding(FindingKind.WrongValue, "WfiMorphBundle.Sense"));
     }
 
+    [Fact]
+    public void OwnerAndOwnedObjectThatNoLongerAgree_AreReported()
+    {
+        var broken = new Finding(FindingKind.BrokenOwnership, "MoStemMsa");
+        var entries = Entry("") + Entry("", OtherEntryId);
+        var whole = Project(Entry(Owned("MorphoSyntaxAnalyses", MsaA)), Entry("", OtherEntryId), Msa(MsaA, Noun));
+        var notListed = Project(entries, Msa(MsaA, Noun));
+        var listedTwice = Project(Entry(Owned("MorphoSyntaxAnalyses", MsaA, MsaA)), Entry("", OtherEntryId), Msa(MsaA, Noun));
+        var listedByAnother = Project(Entry(""), Entry(Owned("MorphoSyntaxAnalyses", MsaA), OtherEntryId), Msa(MsaA, Noun));
+        var missing = Project(Entry(Owned("MorphoSyntaxAnalyses", MsaA)), Entry("", OtherEntryId));
+
+        RawComparison.FindDamage(whole, notListed).Should().Contain(broken);
+        RawComparison.FindDamage(whole, listedTwice).Should().Contain(broken);
+        RawComparison.FindDamage(whole, listedByAnother).Should().Contain(broken);
+        RawComparison.FindDamage(whole, missing).Should().Contain(new Finding(FindingKind.BrokenOwnership, "(missing object)"));
+        // It was broken before the sync
+        RawComparison.FindDamage(notListed, Project(entries, Msa(MsaA, Noun))).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SequenceThatNoLongerListsItsObject_IsReported()
+    {
+        RawComparison.FindDamage(Project(Entry(Owned("Senses", SenseId)), Sense("")), Project(Entry(""), Sense("")))
+            .Should().Contain(new Finding(FindingKind.BrokenOwnership, "LexSense"));
+    }
+
     private static string MsaReference(string id) => $"""<MorphoSyntaxAnalysis><objsur guid="{id}" t="r" /></MorphoSyntaxAnalysis>""";
 
     [Fact]
@@ -323,6 +348,8 @@ public class RawComparisonTests
             var project = new FwDataMiniLcmBridge.FwDataProject("p", folder);
             Directory.CreateDirectory(Path.Combine(project.ProjectFolder, "WritingSystemStore"));
             await File.WriteAllTextAsync(project.FilePath, Xml(Entry("")), Encoding.UTF8);
+            var shared = Path.Combine(project.ProjectFolder, "LexiconSettings.plsx");
+            await File.WriteAllTextAsync(shared, SharedSettings("en", "fr"));
             var ldml = Path.Combine(project.ProjectFolder, "WritingSystemStore", "en.ldml");
             var settings = Path.Combine(project.ProjectFolder, "settings.xml");
             await File.WriteAllTextAsync(ldml, """<ldml><identity><language type="en" /></identity></ldml>""");
@@ -330,10 +357,12 @@ public class RawComparisonTests
             var before = RawProject.Load(project);
             await File.WriteAllTextAsync(ldml, """<ldml><identity><language type="fr" /></identity></ldml>""");
             await File.WriteAllTextAsync(settings, "b");
+            await File.WriteAllTextAsync(shared, SharedSettings("fr", "en").Replace("name of fr", "changed"));
             RawComparison.FindDamage(before, RawProject.Load(project)).Should().BeEquivalentTo(
             [
                 new Finding(FindingKind.Damaged, "(writing system file).identity/language"),
                 new Finding(FindingKind.Damaged, "(other file).Content"),
+                new Finding(FindingKind.Damaged, "(shared settings).LanguageName"),
             ]);
         }
         finally
@@ -341,4 +370,7 @@ public class RawComparisonTests
             Directory.Delete(folder, true);
         }
     }
+
+    private static string SharedSettings(params string[] codes) =>
+        $"<Settings><WritingSystems>{string.Concat(codes.Select(c => $"""<WritingSystem id="{c}"><LanguageName>name of {c}</LanguageName></WritingSystem>"""))}</WritingSystems></Settings>";
 }

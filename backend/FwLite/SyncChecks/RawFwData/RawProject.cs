@@ -15,7 +15,7 @@ public class RawProject(IReadOnlyDictionary<string, RawObject> objects)
     public const string ProjectClass = "(project)";
     public const string CustomFieldClass = "(custom field definition)";
     public const string WritingSystemClass = "(writing system file)";
-    /// <summary>Followed by the extension. The names of these files can be the user's own.</summary>
+    public const string SharedSettingsClass = "(shared settings)";
     public const string OtherFileClass = "(other file)";
 
     public IReadOnlyDictionary<string, RawObject> Objects { get; } = objects;
@@ -27,8 +27,15 @@ public class RawProject(IReadOnlyDictionary<string, RawObject> objects)
         {
             var name = Path.GetRelativePath(project.ProjectFolder, path);
             if (path == project.FilePath || IgnoredDifferences.IsIgnoredFile(name)) continue;
-            var file = Path.GetExtension(name) == ".ldml" && !name.StartsWith("CachedSettings") ? ReadWritingSystem(name, path) : ReadOtherFile(name, path);
-            objects.Add(file.Id, file);
+            // FLEx Bridge keeps copies in CachedSettings that nothing else reads
+            var kind = name.StartsWith("CachedSettings") ? "" : Path.GetExtension(name);
+            RawObject[] contents = kind switch
+            {
+                ".ldml" => [ReadWritingSystem(name, path)],
+                ".plsx" => ReadSharedSettings(name, path),
+                _ => [ReadOtherFile(name, path)],
+            };
+            foreach (var content in contents) objects.Add(content.Id, content);
         }
         using var stream = File.OpenRead(project.FilePath);
         ReadFwData(stream, objects);
@@ -94,6 +101,19 @@ public class RawProject(IReadOnlyDictionary<string, RawObject> objects)
                 parts.Add(new(elements.Key), new XElement("Values", elements));
         }
         return new RawObject(name, WritingSystemClass, null, parts, new Dictionary<string, string[]>());
+    }
+
+    // liblcm writes the whole file again when one writing system changes, in another order, so compare each writing system by itself
+    private static RawObject[] ReadSharedSettings(string name, string path)
+    {
+        var settings = XElement.Load(path);
+        var writingSystems = settings.Elements("WritingSystems").Elements("WritingSystem")
+            .Select(ws => SettingsObject($"{name} {ws.Attribute("id")!.Value}", ws.Elements()));
+        return [SettingsObject(name, settings.Elements().Where(e => e.Name != "WritingSystems")), .. writingSystems];
+
+        static RawObject SettingsObject(string id, IEnumerable<XElement> values) =>
+            new(id, SharedSettingsClass, null, values.GroupBy(e => e.Name.LocalName)
+                .ToDictionary(e => new PropertyPart(e.Key), e => new XElement("Values", e)), new Dictionary<string, string[]>());
     }
 
     private static RawObject ReadOtherFile(string name, string path)

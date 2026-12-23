@@ -16,8 +16,7 @@ public static class IgnoredDifferences
 
     private static readonly Dictionary<string, string> Files = new()
     {
-        [".plsx"] = "Settings that liblcm writes again together with any writing system",
-        [".ulsx"] = "The current user's settings, which liblcm writes together with those",
+        [".ulsx"] = "The current user's own keyboards and fonts, which FLEx doesn't share",
         ["idchangelog.xml"] = "liblcm's log of writing systems it added or renamed",
         [".lock"] = "liblcm keeps it while the project is open",
         [".bak"] = "liblcm's copy of the previous .fwdata file",
