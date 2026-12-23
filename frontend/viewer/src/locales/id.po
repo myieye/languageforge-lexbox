@@ -3278,10 +3278,6 @@ msgstr ""
 msgid "Not saved yet: your last changes will be saved when the connection is back."
 msgstr ""
 
-#: src/project/browse/EntryView.svelte
-msgid "Not saved, because it was deleted while you were typing"
-msgstr ""
-
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
@@ -4537,11 +4533,7 @@ msgid "Snapshots rebuilt"
 msgstr ""
 
 #: src/project/browse/EntryView.svelte
-msgid "Some of your changes could not be saved. They are only on this screen."
-msgstr ""
-
-#: src/project/browse/EntryView.svelte
-msgid "Some of your last changes here were not saved"
+msgid "Some of your last changes to \"{0}\" were not saved"
 msgstr ""
 
 #. Info popover on the sync dialog, for users whose role can't sync with FieldWorks Classic
@@ -5116,7 +5108,6 @@ msgstr ""
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
-#: src/project/browse/EntryView.svelte
 msgid "Try again"
 msgstr "Coba lagi"
 

@@ -1,0 +1,66 @@
+import {describe, expect, it} from 'vitest';
+
+import {changedTexts, mergeEdit} from './merge-edit';
+
+type Sense = {id: string; gloss: Record<string, string>; exampleSentences?: {id: string; sentence: object}[]};
+type Entry = {id: string; note: Record<string, object>; senses: Sense[]};
+
+function rich(text: string) {
+  return {spans: [{text, ws: 'en'}]};
+}
+
+function entry(...glosses: string[]): Entry {
+  return {id: 'e', note: {}, senses: glosses.map((gloss) => ({id: gloss[0], gloss: {en: gloss}}))};
+}
+
+describe('mergeEdit', () => {
+  it('redoes an edit beside changes in other fields, senses and the order', () => {
+    const current = {...entry('b', 'a elsewhere', 'new'), note: {en: rich('elsewhere')}};
+    const {merged, conflicts} = mergeEdit(entry('a', 'b'), entry('a', 'b typed', 'c added'), current);
+    expect(merged.senses.map((s) => s.gloss.en)).toEqual(['b typed', 'a elsewhere', 'c added', 'new']);
+    expect(merged.note).toEqual({en: rich('elsewhere')});
+    expect(conflicts).toEqual([]);
+  });
+
+  it('leaves out a field that was changed elsewhere too, even if the text occurs in another field', () => {
+    const {merged, conflicts} = mergeEdit(entry('a', 'b'), entry('a typed', 'b'), entry('a elsewhere', 'b', 'a typed'));
+    expect(merged).toEqual(entry('a elsewhere', 'b', 'a typed'));
+    expect(conflicts).toEqual([{texts: ['a typed'], deleted: false}]);
+  });
+
+  it('does not bring back a sense that was deleted', () => {
+    expect(mergeEdit(entry('a', 'b', 'c'), entry('a', 'b typed', 'c'), entry('a')))
+      .toEqual({merged: entry('a'), conflicts: [{texts: ['b typed'], deleted: true}]});
+  });
+
+  it('redoes a deletion unless the sense was changed elsewhere', () => {
+    expect(mergeEdit(entry('a', 'b', 'c'), entry('a'), entry('a', 'b', 'c elsewhere')).merged).toEqual(entry('a', 'c elsewhere'));
+  });
+
+  it('redoes a new order, or reports it if the order changed elsewhere too', () => {
+    expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a', 'b'), entry('a', 'b typed', 'c')).merged).toEqual(entry('c', 'a', 'b typed'));
+    expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a', 'b'), entry('b', 'a', 'c')))
+      .toEqual({merged: entry('b', 'a', 'c'), conflicts: [{texts: [], deleted: false}]});
+  });
+
+  it('finds nothing left to do when the edit is already there, however accents are encoded', () => {
+    const current: Entry = {...entry(), note: {en: rich('e\u0301')}};
+    const result = mergeEdit(entry(), {...entry(), note: {en: rich('\u00e9')}}, current);
+    expect(result).toEqual({merged: current, conflicts: []});
+    expect(result.merged).toBe(current);
+  });
+
+  it('reports everything when the entry is gone', () => {
+    expect(mergeEdit<Entry | undefined>(entry('a'), entry('a typed'), undefined))
+      .toEqual({merged: undefined, conflicts: [{texts: ['a typed'], deleted: false}]});
+  });
+});
+
+it('changedTexts finds typed texts, without ids, linked items or cleared fields', () => {
+  const before = {...entry('a', 'b'), publishIn: []};
+  const after = {
+    ...entry('a', ''), note: {en: rich('note')}, publishIn: [{id: 'p', name: {en: 'Main'}}],
+    senses: [{id: 'a', gloss: {en: ''}}, {id: 'c', gloss: {en: 'c'}, exampleSentences: [{id: 'x', sentence: {en: rich('example')}}]}],
+  };
+  expect(changedTexts(before, after).sort()).toEqual(['c', 'example', 'note']);
+});

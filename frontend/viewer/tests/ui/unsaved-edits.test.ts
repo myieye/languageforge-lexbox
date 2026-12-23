@@ -1,23 +1,21 @@
 import {expect, test, type Page} from '@playwright/test';
 
+import type {IEntry} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 const DISCONNECTED = 'Not saved yet: your last changes will be saved when the connection is back.';
-const REFUSED = 'Some of your changes could not be saved. They are only on this screen.';
 
-/** Refuses every save whose difference changes the lexeme form to something containing "refuse". */
+/** Refuses a save that changes the lexeme form to something containing "refuse", and otherwise saves only what differs. */
 async function refuseSomeSaves(page: Page) {
   await page.evaluate(() => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const updateEntry = api.updateEntry.bind(api);
     api.updateEntry = async (before, after) => {
-      if (before.lexemeForm.seh !== after.lexemeForm.seh && after.lexemeForm.seh.includes('refuse')) {
-        throw new Error('Simulated refusal');
-      }
-      // Only what differs reaches the project, as in the real backend
       const current = (await api.getEntry(after.id))!;
       const lexemeForm = before.lexemeForm.seh === after.lexemeForm.seh ? current.lexemeForm : after.lexemeForm;
-      return updateEntry(before, {...after, lexemeForm});
+      if (lexemeForm.seh.includes('refuse')) throw new Error('Simulated refusal');
+      const senses = JSON.stringify(before.senses) === JSON.stringify(after.senses) ? current.senses : after.senses;
+      return updateEntry(before, {...after, lexemeForm, senses});
     };
   });
 }
@@ -44,49 +42,56 @@ test.describe('Edits that could not be saved', () => {
     await projectPage.selectEntryByFilter(headword);
   });
 
-  async function openAnotherEntryAndReturn() {
-    const {headword: other} = await projectPage.api.getEntryAtIndex(30);
-    await projectPage.selectEntryByFilter(other);
-    await projectPage.selectEntryByFilter(headword);
+  function notSavedMessage(page: Page) {
+    return page.locator('[data-sonner-toast]').filter({hasText: /Some of your last changes to ".+" were not saved/});
   }
 
-  test('a refused change does not block later edits and can be tried again', async ({page}) => {
+  test('a refused change is shown to copy, the entry is refreshed and nothing old is sent again', async ({page}) => {
     await refuseSomeSaves(page);
     const lexeme = await projectPage.entryView.getLexemeInput();
     await lexeme.fill('refuse me');
     await lexeme.blur();
-    await expect(unsavedAlert(page, REFUSED)).toBeVisible();
+    await expect(notSavedMessage(page)).toContainText('refuse me');
+    await expect(lexeme).toHaveValue(originalLexeme);
 
     await projectPage.entryView.editGloss('later-gloss', 0, 'Eng');
     await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('later-gloss');
-    await projectPage.entryView.editGloss('latest-gloss', 0, 'Eng');
-    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('latest-gloss');
-
-    await expect(unsavedAlert(page, REFUSED)).toBeVisible();
-    await expect(lexeme).toHaveValue('refuse me');
-    expect(await projectPage.api.getEntryLexeme(entryId)).toBe(originalLexeme);
-
-    await page.getByRole('button', {name: 'Try again'}).click();
-    await expect(unsavedAlert(page, REFUSED)).toBeVisible();
+    await page.evaluate(async (id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await api.getEntry(id))!;
+      const [first, ...others] = structuredClone(entry.senses);
+      await api.updateEntry(entry, {...entry, senses: [{...first, gloss: {...first.gloss, en: 'newer-elsewhere'}}, ...others]});
+    }, entryId);
+    await expect(await projectPage.entryView.getGlossInput(0, 'Eng')).toHaveValue('newer-elsewhere');
 
     await lexeme.fill('fine');
     await lexeme.blur();
     await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('fine');
-    await expect(unsavedAlert(page, REFUSED)).toBeHidden();
+    expect(await projectPage.api.getEntryGloss(entryId, 'en')).toBe('newer-elsewhere');
+    await expect(notSavedMessage(page)).toHaveCount(1);
   });
 
-  test('a refused change is still there after opening another entry', async ({page}) => {
-    await refuseSomeSaves(page);
-    const lexeme = await projectPage.entryView.getLexemeInput();
-    await lexeme.fill('refuse me');
-    await lexeme.blur();
-    await expect(unsavedAlert(page, REFUSED)).toBeVisible();
+  test('a save that takes long does not hold up opening another entry', async ({page}) => {
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const updateEntry = api.updateEntry.bind(api);
+      api.updateEntry = async (before, after) => {
+        await new Promise<void>((resolve) => window.addEventListener('test-save', () => resolve(), {once: true}));
+        return updateEntry(before, after);
+      };
+    });
+    await projectPage.entryView.editGloss('slow', 0, 'Eng');
+    const {entryId: otherId, headword: other} = await projectPage.api.getEntryAtIndex(30);
+    await projectPage.selectEntryByFilter(other);
+    const otherLexeme = await projectPage.api.getEntryLexeme(otherId);
+    await expect(await projectPage.entryView.getLexemeInput()).toHaveValue(otherLexeme);
+    expect(await projectPage.api.getEntryGloss(entryId, 'en')).not.toBe('slow');
 
-    await openAnotherEntryAndReturn();
-
-    await expect(page.getByText('are not saved yet. Open it again to save them.')).toBeVisible();
-    await expect(await projectPage.entryView.getLexemeInput()).toHaveValue('refuse me');
-    await expect(unsavedAlert(page, REFUSED)).toBeVisible();
+    // reopened before it is saved, the entry still shows the edit
+    await projectPage.selectEntryByFilter(headword);
+    await expect.poll(async () => (await projectPage.entryView.getGlossInput(0, 'Eng')).inputValue()).toBe('slow');
+    await page.evaluate(() => window.dispatchEvent(new Event('test-save')));
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('slow');
   });
 
   test('without a connection they stay on screen and are saved when it is back', async ({page}) => {
@@ -161,24 +166,48 @@ test.describe('Edits that could not be saved', () => {
     expect(await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('unsaved-entry')))).toEqual([]);
   });
 
-  test('they do not overwrite an entry that changed before the page was back', async ({page}) => {
+  test('after a reload they do not overwrite a newer text, but are shown to copy', async ({page}) => {
     await connection(page, 'lost');
     const originalGloss = await projectPage.api.getEntryGloss(entryId, 'en');
-    await projectPage.entryView.editGloss('typed-before-reload', 0, 'Eng');
-    await expect(unsavedAlert(page, DISCONNECTED)).toBeVisible();
-    // The demo project always reloads in its first state, so age the draft instead
+    // also occurs elsewhere in the entry
+    await projectPage.entryView.editGloss(originalLexeme, 0, 'Eng');
+    // The demo project always reloads in its first state, so age the stored edit instead
     await page.evaluate(() => {
       const key = Object.keys(sessionStorage).find((k) => k.startsWith('unsaved-entry'))!;
-      const draft = JSON.parse(sessionStorage.getItem(key)!) as {before: {citationForm: object}};
-      draft.before.citationForm = {seh: 'an older form'};
-      sessionStorage.setItem(key, JSON.stringify(draft));
+      const edit = JSON.parse(sessionStorage.getItem(key)!) as {before: IEntry};
+      edit.before.senses[0].gloss.en = 'an older gloss';
+      sessionStorage.setItem(key, JSON.stringify(edit));
     });
-
     await page.reload();
-
-    await expect(page.getByText('Some of your last changes here were not saved')).toBeVisible();
-    await expect(page.locator('[data-sonner-toast]').getByText('typed-before-reload')).toBeVisible();
+    await expect(notSavedMessage(page)).toContainText(originalLexeme);
     await expect(await projectPage.entryView.getGlossInput(0, 'Eng')).toHaveValue(originalGloss);
+    expect(await projectPage.api.getEntryGloss(entryId, 'en')).toBe(originalGloss);
+  });
+
+  test('they are shown to copy if the entry was deleted meanwhile', async ({page}) => {
+    await connection(page, 'lost');
+    await projectPage.entryView.editGloss('typed-offline', 0, 'Eng');
+    await page.evaluate(() => {
+      window.__PLAYWRIGHT_UTILS__.demoApi.getEntry = () => Promise.resolve(undefined as unknown as IEntry);
+    });
+    await connection(page, 'restored');
+    await expect(notSavedMessage(page)).toContainText('typed-offline');
+    await expect(unsavedAlert(page, DISCONNECTED)).toBeHidden();
+  });
+
+  test('they are not put into an entry with the same id in another type of project', async ({page}) => {
+    await connection(page, 'lost');
+    const originalGloss = await projectPage.api.getEntryGloss(entryId, 'en');
+    await projectPage.entryView.editGloss('typed-in-fwdata', 0, 'Eng');
+    await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((k) => k.startsWith('unsaved-entry'))!;
+      sessionStorage.setItem(key.replace(':crdt:', ':fwdata:'), sessionStorage.getItem(key)!);
+      if (key.includes(':crdt:')) sessionStorage.removeItem(key);
+    });
+    await page.reload();
+    await expect(await projectPage.entryView.getGlossInput(0, 'Eng')).toHaveValue(originalGloss);
+    await page.waitForTimeout(500);
+    expect(await projectPage.api.getEntryGloss(entryId, 'en')).toBe(originalGloss);
   });
 
   test('an edit made during a slow save only sends what changed after it', async ({page}) => {

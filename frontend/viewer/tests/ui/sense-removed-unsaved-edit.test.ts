@@ -136,7 +136,7 @@ test('a sense deleted while its gloss is typed leaves the text to copy', async (
     await api.deleteSense(entryId, (await api.getEntry(entryId))!.senses[1].id);
   }, entryId);
 
-  const toast = page.locator('[data-sonner-toast]').filter({hasText: 'Not saved, because it was deleted while you were typing'});
+  const toast = page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'});
   await expect(toast).toContainText('typed-gloss');
   await expect(toast).not.toContainText('definition-2');
   expect(JSON.stringify(await projectPage.api.getEntry(entryId))).not.toContain('typed-gloss');

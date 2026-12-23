@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {onDestroy, tick} from 'svelte';
+  import {onDestroy} from 'svelte';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
@@ -13,9 +13,9 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
-  import {textsTypedInRemovedParts} from '$lib/entry-editor/changed-texts';
   import {EntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
   import {copy} from '$lib/entry-editor/entry-persistence.svelte';
+  import {mergeEdit} from '$lib/entry-editor/merge-edit';
   import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {onConnectionRestored} from '$lib/services/backend-connection';
@@ -66,41 +66,35 @@
 
   let editor = $state<EntryEditor>();
   let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
-  const autosave = new EntryAutosave(() => latestPersistedSnapshot, () => {
-    if (refreshNeeded) void refresh();
+  const autosave = new EntryAutosave(() => latestPersistedSnapshot, {
+    onSettled: (id) => {
+      if (id === entryId) void refresh();
+    },
+    onNotSaved: notifyNotSaved,
   });
 
   const entryResource = resource(
     () => dedupedEntryId,
     async (id) => {
       await editor?.commit();
-      const [loaded] = await Promise.all([miniLcmApi.getEntry(id), autosave.settled()]);
-      if (id !== entry?.id) warnIfUnsaved();
+      const loaded = await miniLcmApi.getEntry(id);
+      snapshotEntry(loaded);
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      snapshotEntry(loaded);
-      return (loaded && restoreDraft(loaded)) ?? loaded;
+      return autosave.resume(id, loaded);
     },
   );
 
-  function restoreDraft(loaded: IEntry): IEntry | undefined {
-    const {entry: draft, notSaved} = autosave.takeDraft(loaded);
-    if (notSaved) notifyNotSaved($t`Some of your last changes here were not saved`, notSaved);
-    // once the snapshot of the loaded entry has reached the autosave
-    if (draft) void tick().then(() => autosave.save(draft));
-    return draft;
+  function notifyNotSaved(edited: IEntry, typedTexts: string[]) {
+    const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView);
+    const text = typedTexts.join('\n');
+    AppNotification.error($t`Some of your last changes to "${headword}" were not saved`, text, text);
   }
 
-  function notifyNotSaved(message: string, texts: string[]) {
-    const text = texts.join('\n');
-    AppNotification.error(message, text, text);
-  }
-
-  function warnIfUnsaved() {
-    if (!autosave.failure) return;
+  onDestroy(() => {
+    if (!autosave.disconnected) return;
     AppNotification.display($t`Your last changes to "${headwordTitle}" are not saved yet. Open it again to save them.`, {type: 'warning', timeout: 'long'});
-  }
-  onDestroy(warnIfUnsaved);
+  });
 
   function snapshotEntry(entry: IEntry | undefined): IEntry | undefined {
     // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before EntryPersistence gets it.
@@ -124,16 +118,18 @@
   // changes from elsewhere were missed meanwhile
   onConnectionRestored(() => void refresh());
 
-  let refreshNeeded = false;
+  let lastRefresh = 0;
   async function refresh() {
     const id = entryId;
+    const thisRefresh = ++lastRefresh;
+    if (autosave.hasUnsaved(id)) return; // refreshes once that is settled
     const refreshed = await miniLcmApi.getEntry(id);
-    if (id !== entryId || !refreshed) return; // entryId may have changed mid-fetch
-    refreshNeeded = autosave.hasUnsavedEdits;
-    if (refreshNeeded) return;
-    const lostTexts = entry && latestPersistedSnapshot ? textsTypedInRemovedParts(latestPersistedSnapshot, entry, refreshed) : [];
+    // entryId may have changed mid-fetch, or a save have started or finished
+    if (id !== entryId || thisRefresh !== lastRefresh || !refreshed || autosave.hasUnsaved(id)) return;
+    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(latestPersistedSnapshot ?? refreshed, entry ?? refreshed, refreshed);
+    const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
+    if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
     setEntry(refreshed);
-    if (lostTexts.length) notifyNotSaved($t`Not saved, because it was deleted while you were typing`, lostTexts);
   }
 
   eventBus.onEntryDeleted(id => {
@@ -273,17 +269,12 @@
           </Alert.Root>
         </div>
       {/if}
-      {#if autosave.failure}
+      {#if autosave.disconnected}
         <div class="mb-2 px-2">
           <Alert.Root variant="destructive">
             <Icon icon="i-mdi-alert-circle" />
-            <Alert.Description class="flex flex-wrap justify-between items-center gap-2">
-              {#if autosave.failure === 'disconnected'}
-                {$t`Not saved yet: your last changes will be saved when the connection is back.`}
-              {:else}
-                {$t`Some of your changes could not be saved. They are only on this screen.`}
-                <Button size="sm" variant="secondary" onclick={() => autosave.retry()}>{$t`Try again`}</Button>
-              {/if}
+            <Alert.Description>
+              {$t`Not saved yet: your last changes will be saved when the connection is back.`}
             </Alert.Description>
           </Alert.Root>
         </div>
@@ -317,7 +308,8 @@
                 bind:ref={editorRef}
                 bind:entry
                 readonly={!features.write || deleted}
-                {...autosave.entryEditorProps} />
+                onchange={(changed) => autosave.save(changed.entry)}
+                ondelete={(deleted) => autosave.save(deleted.entry)} />
             {/key}
           </div>
         </ScrollArea>
