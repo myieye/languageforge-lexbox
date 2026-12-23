@@ -884,6 +884,33 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         third.FwdataChanges.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData("a", "b")]
+    [InlineData("b", "a")]
+    [Trait("Category", "Integration")]
+    public async Task ALinkToASenseThatMovedInTheCrdt_StaysInFwData(string from, string to)
+    {
+        var senseId = Guid.NewGuid();
+        var complexForm = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "complex form" } } });
+        var oldOwner = await _fixture.FwDataApi.CreateEntry(new()
+        {
+            LexemeForm = { { "en", from } },
+            Senses = [new Sense { Id = senseId, Gloss = { { "en", "moves" } } }]
+        });
+        var newOwner = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", to } } });
+        await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await _fixture.CrdtApi.SubmitMoveSense(newOwner.Id, senseId, new(null, null), MoveKind.Reparent);
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, oldOwner, senseId));
+
+        await SyncAgain(snapshot);
+        (await _fixture.FwDataApi.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(newOwner.Id);
+        await SyncAgain(await _fixture.RegenerateAndGetSnapshot());
+
+        (await _fixture.FwDataApi.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
+        (await _fixture.CrdtApi.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(newOwner.Id);
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task ALoopThroughASense_StaysInFwData()

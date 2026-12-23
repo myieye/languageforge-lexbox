@@ -11,11 +11,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
     public async Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? between = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        if (complexFormComponent.ComponentSenseId is { } senseId
-            && await repo.GetSenseEntryId(senseId) is { } senseEntryId)
-        {
-            complexFormComponent.ComponentEntryId = senseEntryId;
-        }
+        complexFormComponent = await WithEntryOfSense(repo, complexFormComponent);
         var existing = await repo.FindComplexFormComponent(complexFormComponent);
         if (existing is null)
         {
@@ -41,7 +37,16 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
     {
         await SubmitCreateComplexFormComponent(complexFormComponent, between);
         await using var repo = await repoFactory.CreateRepoAsync();
-        return await repo.FindComplexFormComponent(complexFormComponent) ?? throw NotFoundException.ForType<ComplexFormComponent>(complexFormComponent.ComplexFormEntryId);
+        return await repo.FindComplexFormComponent(await WithEntryOfSense(repo, complexFormComponent)) ?? throw NotFoundException.ForType<ComplexFormComponent>(complexFormComponent.ComplexFormEntryId);
+    }
+
+    /// <summary>A copy if the entry is another one: a sync still compares the caller's object with FieldWorks</summary>
+    private static async Task<ComplexFormComponent> WithEntryOfSense(MiniLcmRepository repo, ComplexFormComponent component)
+    {
+        if (component.ComponentSenseId is not { } senseId
+            || await repo.GetSenseEntryId(senseId) is not { } entryId
+            || entryId == component.ComponentEntryId) return component;
+        return component with { ComponentEntryId = entryId };
     }
 
     public async Task MoveComplexFormComponent(ComplexFormComponent component, BetweenPosition<ComplexFormComponent> between)
