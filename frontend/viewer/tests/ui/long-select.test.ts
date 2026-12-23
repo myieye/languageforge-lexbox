@@ -116,6 +116,21 @@ test.describe('Long select paging', () => {
     await expect(options.nth(1)).toBeInViewport();
   });
 
+  for (const [key, reached, loaded] of [['Home', 0, 60], ['End', 59, 90]] as const) {
+    test(`${key} pressed while a page loads moves the highlight there`, async ({page}) => {
+      const options = await openSemanticDomains(page);
+      await page.keyboard.press('ArrowDown');
+      await holdFrames(page);
+      await scrollListToBottom(page);
+      await expect(options).toHaveCount(60);
+      await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press(key);
+      await releaseFrames(page);
+      await expect(options).toHaveCount(loaded);
+      await expect(options.nth(reached)).toHaveAttribute('aria-selected', 'true');
+    });
+  }
+
   test('single-select opens around a deep value and loads more below it', async ({page}) => {
     await page.getByRole('button', {name: 'Toggle filters'}).click();
     await page.getByRole('combobox').filter({hasText: 'Any semantic domain'}).click();
