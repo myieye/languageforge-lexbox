@@ -4,6 +4,8 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SIL.Harmony.Core;
@@ -58,32 +60,47 @@ public partial class MigrationTests : IAsyncLifetime
         hasEntries.Should().BeTrue();
     }
 
+    // every table that points at a snapshot is a projected table
+    private const string ProjectedForeignKeysSql = """
+        SELECT t.name || '.' || fk."from" || ' ' || fk.on_delete AS "Value"
+        FROM sqlite_schema t JOIN pragma_foreign_key_list(t.name) fk
+        WHERE t.type = 'table' AND fk."table" <> 'Snapshots'
+          AND t.name IN (SELECT s.name FROM sqlite_schema s JOIN pragma_foreign_key_list(s.name) p WHERE p."table" = 'Snapshots')
+        """;
+
+    /// <summary>
+    /// If this fails after adding a migration, EF probably rebuilt a table from a model that still had the delete action
+    /// </summary>
     [Theory]
     [InlineData(RegressionTestHelper.RegressionVersion.v1)]
     [InlineData(RegressionTestHelper.RegressionVersion.v2)]
-    public async Task ProjectedForeignKeysHaveNoDeleteActionAfterMigrationFromScriptedDb(RegressionTestHelper.RegressionVersion regressionVersion)
+    public async Task ProjectedForeignKeysHaveNoDeleteActionAfterAllMigrations(RegressionTestHelper.RegressionVersion regressionVersion)
     {
         await _helper.InitializeAsync(regressionVersion);
         await using var dbContext = await _helper.Services.GetRequiredService<ICrdtDbContextFactory>().CreateDbContextAsync();
         Task<List<string>> Query(string sql) => dbContext.Database.SqlQueryRaw<string>(sql).ToListAsync();
 
-        // every table that points at a snapshot is a projected table
-        var foreignKeys = await Query("""
-            SELECT t.name || '.' || fk."from" || ' ' || fk.on_delete AS "Value"
-            FROM sqlite_schema t JOIN pragma_foreign_key_list(t.name) fk
-            WHERE t.type = 'table' AND fk."table" <> 'Snapshots'
-              AND t.name IN (SELECT s.name FROM sqlite_schema s JOIN pragma_foreign_key_list(s.name) p WHERE p."table" = 'Snapshots')
-            """);
-        foreignKeys.Should().BeEquivalentTo(
-            "ComplexFormComponents.ComplexFormEntryId NO ACTION",
-            "ComplexFormComponents.ComponentEntryId NO ACTION",
-            "ComplexFormComponents.ComponentSenseId NO ACTION",
-            "ExampleSentence.SenseId NO ACTION",
-            "Sense.EntryId NO ACTION",
-            "Sense.PartOfSpeechId NO ACTION",
-            "UserComment.CommentThreadId NO ACTION");
+        var foreignKeys = await Query(ProjectedForeignKeysSql);
+        foreignKeys.Should().Contain("ExampleSentence.SenseId NO ACTION");
+        foreignKeys.Should().OnlyContain(fk => fk.EndsWith(" NO ACTION"));
         (await Query("""SELECT integrity_check AS "Value" FROM pragma_integrity_check""")).Should().Equal("ok");
         (await Query("""SELECT "table" AS "Value" FROM pragma_foreign_key_check""")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ProjectedForeignKeysNoAction_ReachesConnectionsThatAreAlreadyOpen()
+    {
+        await _helper.InitializeAsync();
+        await using var dbContext = await _helper.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        await dbContext.GetService<IMigrator>().MigrateAsync("20261216124754_NativeCommitIndexes");
+        await using var otherDbContext = await _helper.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        await otherDbContext.Database.OpenConnectionAsync();
+        Task<List<string>> QueryOther() => otherDbContext.Database.SqlQueryRaw<string>(ProjectedForeignKeysSql).ToListAsync();
+        (await QueryOther()).Should().Contain("ExampleSentence.SenseId CASCADE");
+
+        await dbContext.Database.MigrateAsync();
+
+        (await QueryOther()).Should().Contain("ExampleSentence.SenseId NO ACTION");
     }
 
     [Theory]
