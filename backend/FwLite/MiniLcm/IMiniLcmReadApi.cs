@@ -106,7 +106,7 @@ public record IndexQueryOptions(
 
     public override IndexQueryOptions Normalized(NormalizationForm form)
     {
-        return new(Order, Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics) { SearchFields = SearchFields };
+        return new(Order, Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics) { SearchFields = SearchFields, CountLimit = CountLimit };
     }
 }
 
@@ -148,7 +148,7 @@ public record QueryOptions(
 
     public override QueryOptions Normalized(NormalizationForm form)
     {
-        return new(Order, Exemplar?.Normalized(form), Count, Offset, Filter?.Normalized(form), MatchDiacritics) { SearchFields = SearchFields };
+        return new(Order, Exemplar?.Normalized(form), Count, Offset, Filter?.Normalized(form), MatchDiacritics) { SearchFields = SearchFields, CountLimit = CountLimit };
     }
 
     public IEnumerable<T> ApplyPaging<T>(IEnumerable<T> enumerable)

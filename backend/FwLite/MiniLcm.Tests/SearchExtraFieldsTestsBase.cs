@@ -119,6 +119,20 @@ public abstract class SearchExtraFieldsTestsBase : MiniLcmTestBase
         union.Should().Equal([.. core, .. await Search(Query, ExtraSearchFields.AllOnly)]);
     }
 
+    [Theory]
+    [InlineData("Senses.ExampleSentences=null", Definition, Example)] // Example has a sense without examples
+    [InlineData("Senses.ExampleSentences!=null", Example, Translation)]
+    [InlineData("Senses.Gloss[en]=first sense", Example)]
+    [InlineData("LexemeForm[en]=*tion", Definition, Translation)]
+    [InlineData("Senses=null")]
+    public async Task Filters_NarrowTheExtraResults(string filter, params string[] expected)
+    {
+        var options = new QueryOptions(new SortOptions(SortField.SearchRelevance, "en"), Filter: new() { GridifyFilter = filter }) { SearchFields = ExtraSearchFields.AllOnly };
+        (await Api.SearchEntries(Query, options).Select(e => e.LexemeForm["en"]).ToArrayAsync()).Should().Equal(expected);
+        (await Api.CountEntries(Query, options)).Should().Be(expected.Length);
+        (await Api.CountEntries(Query, options with { CountLimit = 1 })).Should().Be(Math.Min(expected.Length, 1));
+    }
+
     [Fact]
     public async Task CountLimit_CapsTheCount()
     {
