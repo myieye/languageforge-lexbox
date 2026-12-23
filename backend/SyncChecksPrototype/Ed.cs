@@ -25,7 +25,7 @@ class Ed(IServiceProvider s, string work, string only) {
         yield return $"chg {o.Cls}.{k}{shared}"; } } }
   static Dictionary<string, JsonNode> Flat(ProjectSnapshot p) { var d = new Dictionary<string, JsonNode>(); void A<T>(string n, IEnumerable<T> x, Func<T, string> id) { foreach (var i in x) d[n + "/" + id(i)] = JsonSerializer.SerializeToNode(i, J)!; }
     A("Entry", p.Entries, e => e.Id + ""); A("Pos", p.PartsOfSpeech, e => e.Id + ""); A("Pub", p.Publications, e => e.Id + ""); A("Cft", p.ComplexFormTypes, e => e.Id + ""); 
-    A("Vern", p.WritingSystems.Vernacular.Select((w, i) => new { i, w.WsId.Code, w.Name, w.Abbreviation }), w => w.Code); A("Anal", p.WritingSystems.Analysis.Select((w, i) => new { i, w.WsId.Code, w.Name, w.Abbreviation }), w => w.Code); return d; }
+    A("Vern", p.WritingSystems.Vernacular.Select((w, i) => new { i, w.WsId.Code, w.Name, w.Abbreviation, Dis = typeof(WritingSystem).GetProperty("IsDisabled")?.GetValue(w)?.ToString() }), w => w.Code); A("Anal", p.WritingSystems.Analysis.Select((w, i) => new { i, w.WsId.Code, w.Name, w.Abbreviation, Dis = typeof(WritingSystem).GetProperty("IsDisabled")?.GetValue(w)?.ToString() }), w => w.Code); return d; }
   static List<string> Cmp(ProjectSnapshot x, ProjectSnapshot y) { var o = new List<string>(); var a = Flat(x); var b = Flat(y);
     foreach (var k in a.Keys.Except(b.Keys)) o.Add("only-left " + k.Split('/')[0]); foreach (var k in b.Keys.Except(a.Keys)) o.Add("only-right " + k.Split('/')[0]);
     void W(JsonNode? m, JsonNode? n, string p) { if (JsonNode.DeepEquals(m, n)) return; if (m is JsonObject q && n is JsonObject r) { foreach (var k in q.Select(z => z.Key).Union(r.Select(z => z.Key))) if (k is not ("Order" or "DeletedAt") && !(k == "Id" && p.Contains("Compo")) && !(k == "Id" && p.Contains("ComplexForms"))) W(q[k], r[k], p + "." + k); }
@@ -40,7 +40,7 @@ class Ed(IServiceProvider s, string work, string only) {
   void Lcm(Action a) { UndoableUnitOfWorkHelper.Do("u", "r", C.ActionHandlerAccessor, a); }
   // side: "lite" = edit made in FwLite, "flex" = edit made in FLEx data, "none" = no edit
   async Task Step(string name, string side, string allowed, Func<Task> edit) {
-    if (only != "" && !only.Split(',').Contains(name.Split(' ')[0]) && name != "noop") return;
+    if (only != "" && !only.Split(',').Contains(name.Split(' ')[0]) && (name != "noop" || Environment.GetEnvironmentVariable("SKIPNOOP") == "1")) return;
     var bad = new List<string>(); try {
       Save(); var x0 = Xml(file); var c0 = await crdt.TakeProjectSnapshot(); var f0 = await fw.TakeProjectSnapshot();
       await edit(); Save(); var xe = side == "lite" ? x0 : Xml(file); var ce = await crdt.TakeProjectSnapshot(); var fe = await fw.TakeProjectSnapshot();
@@ -97,6 +97,50 @@ class Ed(IServiceProvider s, string work, string only) {
       var form = m == MorphTypeKind.Circumfix ? "zz- -yy" : "zz" + n; ILexEntry flex = null!; Lcm(() => flex = C.ServiceLocator.GetInstance<ILexEntryFactory>().Create(C.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(g), TsStringUtils.MakeString(form, vern), "gl", SandboxGenericMSA.Create(m is MorphTypeKind.Stem ? MsaType.kStem : MsaType.kUnclassified, null)));
       var lite = C.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject((await fw.CreateEntry(new Entry { Id = Guid.NewGuid(), MorphType = m, LexemeForm = { { vtag, form } }, Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { { atag, "gl" } } }] })).Id);
       string H(ILexEntry e) => string.Join(" ", e.AllOwnedObjects.GroupBy(o => o.ClassName).OrderBy(x => x.Key).Select(x => $"{x.Key}:{x.Count()}")); Out($"{(H(flex) == H(lite) ? "pass" : "FAIL")} | FLEx-as-judge create {n}\n      FLEx:   {H(flex)}\n      FwLite: {H(lite)}"); }
+    if (only == "") return; // the scenarios below change the project's writing systems, so each needs a run of its own
+    var vws = C.LangProject.CurrentVernacularWritingSystems; var second = vws.Last(); var etic = second.Id;
+    void Hide() => Lcm(() => C.LangProject.CurrentVernacularWritingSystems.Remove(second));
+    string Ws(WritingSystems w) => string.Join(" ", w.Vernacular.Select(x => x.WsId.Code + (typeof(WritingSystem).GetProperty("IsDisabled")?.GetValue(x) is true ? "(hidden)" : "")));
+    async Task Show(string when) => Out($"      {when}: FwLite=[{Ws(await crdt.GetWritingSystems())}] FLEx=[{Ws(await fw.GetWritingSystems())}]");
+    if (only == "reshowWs") { Hide(); await Sync(); await Show("before"); }
+    await Step("reshowWs", "flex", "", () => { Lcm(() => C.LangProject.CurrentVernacularWritingSystems.Add(second)); return Task.CompletedTask; });
+    await Step("hideDefaultWs", "flex", "", () => { Lcm(() => C.LangProject.CurrentVernacularWritingSystems.Remove(vws.First())); return Task.CompletedTask; });
+    await Step("swapDefaultWs", "flex", "", () => { Lcm(() => { var l = C.LangProject.CurrentVernacularWritingSystems; var x = l.First(); l.Remove(x); l.Add(x); }); return Task.CompletedTask; });
+    if (only is "swapDefaultWs" or "hideDefaultWs") { var cs = (await crdt.TakeProjectSnapshot()).Entries.ToDictionary(e => e.Id); var n = 0; foreach (var fe in (await fw.TakeProjectSnapshot()).Entries) foreach (var (x, y) in fe.Components.Zip(cs[fe.Id].Components)) if (x.ComponentHeadword != y.ComponentHeadword && n++ < 3) Out($"      headword: FLEx={x.ComponentHeadword} FwLite={y.ComponentHeadword}"); }
+    await Step("deleteWs", "flex", "", () => { Lcm(() => WritingSystemServices.DeleteWritingSystem(C, second)); C.ServiceLocator.WritingSystemManager.Save(); return Task.CompletedTask; });
+    if (only == "staleHide") { var old = snap; Hide(); await Sync(); snap = old; }
+    await Step("staleHide", "none", "", () => Task.CompletedTask);
+    if (only == "staleDelete") { var old = snap; Lcm(() => WritingSystemServices.DeleteWritingSystem(C, second)); C.ServiceLocator.WritingSystemManager.Save(); await Sync(); snap = old; }
+    await Step("staleDelete", "none", "", () => Task.CompletedTask);
+    if (only == "deleteWsUnsynced") { var e = Pick(Simple); Lcm(() => WritingSystemServices.DeleteWritingSystem(C, second)); C.ServiceLocator.WritingSystemManager.Save();
+      await Step("deleteWsUnsynced", "lite", "chg MoStemAllomorph.Form", async () => { var a = (await crdt.GetEntry(e.Guid))!; var b = a.Copy(); b.LexemeForm[etic] = "unsynced"; await user.UpdateEntry(a, b); });
+      Out($"      new text: FwLite='{(await crdt.GetEntry(e.Guid))!.LexemeForm[etic]}' FLEx='{(await fw.GetEntry(e.Guid))!.LexemeForm[etic]}'"); }
+#if HAS_DISABLED_WS
+    if (only == "editHiddenText") { Hide(); await Sync(); }
+    await Step("editHiddenText", "lite", "chg MoStemAllomorph.Form", async () => { var e = Pick(Simple); var a = (await crdt.GetEntry(e.Guid))!; var b = a.Copy(); b.LexemeForm[etic] = "hidden edit"; await user.UpdateEntry(a, b); });
+    await Step("hideWsLite", "lite", "chg LangProject.CurVernWss", async () => { await user.UpdateWritingSystem(etic, WritingSystemType.Vernacular, new UpdateObjectInput<WritingSystem>().Set(w => w.IsDisabled, true)); });
+#endif
+    if (only != "") await Show("after");
+  }
+  public async Task Up(string phase, string when) {
+    var f = s.GetRequiredService<FwDataFactory>(); var pr = new FwDataProject("p", Path.Combine(work, "fw")); file = Path.Combine(work, "fw", "p", "p.fwdata"); fw = f.GetFwDataMiniLcmApi(pr, false); sync = s.GetRequiredService<CrdtFwdataProjectSyncService>();
+    var ps = s.GetRequiredService<ProjectSnapshotService>(); var projects = s.GetRequiredService<CrdtProjectsService>();
+    string Ws(WritingSystems w) => string.Join(" ", w.Vernacular.Select(x => x.WsId.Code + (typeof(WritingSystem).GetProperty("IsDisabled")?.GetValue(x) is true ? "(hidden)" : "")));
+    void Hide() { Lcm(() => C.LangProject.CurrentVernacularWritingSystems.Remove(C.LangProject.CurrentVernacularWritingSystems.Last())); Save(); }
+    if (phase == "old") {
+      if (when == "before") Hide();
+      crdt = await s.OpenCrdtProject(await projects.CreateProject(new("p", "p", FwProjectId: fw.ProjectId)));
+      await s.GetRequiredService<MiniLcmImport>().ImportProject(crdt, fw, fw.EntryCount); await ps.RegenerateProjectSnapshot(crdt, pr, false); Save();
+      var id = C.ServiceLocator.GetInstance<ILexEntryRepository>().AllInstances().Where(x => x.SensesOS.Count > 0).Min(x => x.Guid); var a = (await crdt.GetEntry(id))!; var b = a.Copy(); b.Note["en"] = new RichString("must survive", "en"); await crdt.UpdateEntry(a, b);
+      if (when == "after") { Hide(); try { await sync.Sync(crdt, fw, (await ps.GetProjectSnapshot(pr))!); Out("old build synced"); } catch (Exception e) { Out("old build: " + e.GetType().Name + ": " + e.Message); } }
+      Out($"old build done ({when}): FwLite=[{Ws(await crdt.GetWritingSystems())}] FLEx=[{Ws(await fw.GetWritingSystems())}]"); return; }
+    crdt = await s.OpenCrdtProject(projects.GetProject("p")!); var x0 = Xml(file);
+    var eid = C.ServiceLocator.GetInstance<ILexEntryRepository>().AllInstances().Where(x => x.SensesOS.Count > 0).Min(x => x.Guid);
+    var r1 = await sync.Sync(crdt, fw, (await ps.GetProjectSnapshot(pr))!); Save(); await ps.RegenerateProjectSnapshot(crdt, pr, false);
+    Out($"new build: sync 1 crdt={r1.CrdtChanges} fwdata={r1.FwdataChanges}; raw FLEx changes: [{G(Delta(x0, Xml(file)))}]");
+    Out($"  sides differ: [{G(Cmp(await crdt.TakeProjectSnapshot(), await fw.TakeProjectSnapshot()))}]; pending edit in FLEx: '{(await fw.GetEntry(eid))!.Note["en"].GetPlainText()}'");
+    var r2 = await sync.Sync(crdt, fw, (await ps.GetProjectSnapshot(pr))!); Out($"  sync 2 crdt={r2.CrdtChanges} fwdata={r2.FwdataChanges}");
+    Out($"  FwLite=[{Ws(await crdt.GetWritingSystems())}] FLEx=[{Ws(await fw.GetWritingSystems())}]");
   }
 }
 partial class Program { public static string SnapPathPublic(FwDataProject p) => SnapPath(p); }

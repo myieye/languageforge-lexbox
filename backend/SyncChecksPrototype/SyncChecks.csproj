@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TreatWarningsAsErrors>false</TreatWarningsAsErrors><EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild></PropertyGroup>
+  <!-- Without a solution the Mercurial package has no folder to unpack into, which fails the build on Windows -->
+  <PropertyGroup><Mercurial4ChorusDestDir>$(MSBuildProjectDirectory)/obj</Mercurial4ChorusDestDir></PropertyGroup>
+  <!-- Two scenarios need WritingSystem.IsDisabled, which only exists with PR 3204 -->
+  <PropertyGroup Condition="$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../FwLite/MiniLcm/Models/WritingSystem.cs').Contains('IsDisabled'))"><DefineConstants>$(DefineConstants);HAS_DISABLED_WS</DefineConstants></PropertyGroup>
   <ItemGroup><ProjectReference Include="../FwHeadless/FwHeadless.csproj" /><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup>
 </Project>

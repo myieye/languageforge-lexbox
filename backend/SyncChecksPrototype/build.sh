@@ -2,6 +2,8 @@
 # Builds the prototype into ./out, with the FLEx repair tool that Send/Receive needs beside it.
 set -euo pipefail
 cd "$(dirname "$0")"
+# FwHeadless lists its Mercurial files before the package unpacks them, so a clean build needs this extra pass
+dotnet build ../FwHeadless/FwHeadless.csproj
 dotnet build SyncChecks.csproj
 dotnet publish ../FixFwData/FixFwData.csproj -o out/fix
 mkdir -p out/app

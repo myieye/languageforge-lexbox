@@ -36,6 +36,7 @@ if (args[0] == "sr") {
   await SR("flex"); await SR("headless"); await SR("flex");
   foreach (var who in new[]{"flex","headless"}) Lcm(who, c => Log($"{who}: comment='{Pick(c).Comment.AnalysisDefaultWritingSystem.Text}' gloss='{Pick(c).SensesOS[0].Gloss.AnalysisDefaultWritingSystem.Text}'"), false);
 } else if (args[0] == "ed") { var sp = Services(work); var scope = sp.CreateAsyncScope(); await new Ed(scope.ServiceProvider, work, args.Length > 2 ? args[2] : "").Run(); Environment.Exit(0);
+} else if (args[0] == "up") { var sp = Services(work); var scope = sp.CreateAsyncScope(); await new Ed(scope.ServiceProvider, work, "").Up(args[2], args[3]); Environment.Exit(0);
 } else if (args[0] == "asm") { LfMergeBridge.LfMergeBridge.ReassembleFwdataFile(new SIL.Progress.NullProgress(), false, args[1]); Log("assembled");
 } else if (args[0] == "chain") {
   using var sp = Services(work); await using var scope = sp.CreateAsyncScope(); var s = scope.ServiceProvider; var fw = Path.Combine(work, "fw");
