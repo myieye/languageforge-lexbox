@@ -192,6 +192,21 @@ public class EntryRestoreTests : IAsyncLifetime
         var activity = (await _fixture.GetService<HistoryService>().ProjectActivity(0, 1))[0];
         activity.Changes.Should().HaveCount(121);
         activity.Metadata[CommitHelpers.RestoredEntryProp].Should().Be(entry.Id.ToString());
+        activity.ChangeName.Should().Be("Restore entry");
+    }
+
+    [Fact]
+    public async Task HistoryCallsItARestore()
+    {
+        var entry = await CreateEntry("word", NewSense("gloss"));
+        await Api.DeleteEntry(entry.Id);
+        await Service.RestoreEntry(entry.Id);
+        var history = _fixture.GetService<HistoryService>();
+
+        var entryHistory = await history.GetHistory(entry.Id).ToArrayAsync();
+        entryHistory.Select(h => h.ChangeName).Should().Equal("Create entry", "Delete entry", "Restore entry");
+        (await history.GetHistory(entry.Senses[0].Id).ToArrayAsync())[^1].ChangeName.Should().Be("Restore sense");
+        (await history.LoadChangeContext(entryHistory[^1].CommitId, 0)).ChangeName.Should().Be("Restore entry");
     }
 
     [Fact]

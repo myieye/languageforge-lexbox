@@ -25,6 +25,8 @@ public static class CommitHelpers
         return null;
     }
 
+    public static bool IsRestore(this CommitBase commit) => commit.Metadata[RestoredEntryProp] is not null;
+
     public static void SetSyncDate(this CommitBase commit, DateTimeOffset? syncDate)
     {
         commit.Metadata[SyncDateProp] = syncDate?.ToString("u");

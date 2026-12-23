@@ -5,6 +5,7 @@ using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
+using LcmCrdt.Utils;
 using LinqToDB;
 using LinqToDB.EntityFrameworkCore;
 using System.Text.Json.Serialization;
@@ -71,7 +72,7 @@ public record ProjectActivity(
     IReadOnlyList<ActivityChange> Changes,
     CommitMetadata Metadata)
 {
-    public string ChangeName => HistoryService.ChangesNameHelper(Changes);
+    public string ChangeName => HistoryService.ChangesNameHelper(Changes, Metadata);
 }
 
 /// <summary>The query-shaped activity row, before <see cref="ActivityChangeInfoResolver"/> turns it into a <see cref="ProjectActivity"/>.</summary>
@@ -91,7 +92,9 @@ public record ChangeContext(
     IObjectWithId? CurrentSnapshot = null)
 {
     public ChangeContext(ChangeEntity<IChange> change, IObjectWithId? snapshot, IObjectWithId? previousSnapshot, ICollection<Entry> affectedEntries, IObjectWithId? currentSnapshot = null)
-        : this(change.CommitId, change.Index, HistoryService.ChangeNameHelper(change.Change), snapshot, previousSnapshot, affectedEntries, currentSnapshot)
+        : this(change.CommitId, change.Index,
+            HistoryService.ChangeNameHelper(change.Change, isRestore: previousSnapshot is { DeletedAt: not null } && snapshot is { DeletedAt: null }),
+            snapshot, previousSnapshot, affectedEntries, currentSnapshot)
     {
     }
     public string EntityType => (Snapshot ?? PreviousSnapshot)?.GetType().Name ?? "Unknown";
@@ -122,7 +125,7 @@ public record HistoryLineItem(
         snapshotId,
         changeIndex,
         change,
-        HistoryService.ChangeNameHelper(change.Change),
+        HistoryService.ChangeNameHelper(change.Change, commit.IsRestore()),
         (IObjectWithId?)entity?.DbObject)
     {
     }
@@ -297,11 +300,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             from commit in dbContext.Commits.DefaultOrder()
             from snapshot in dbContext.Snapshots.LeftJoin(
                 s => s.CommitId == commit.Id && s.EntityId == entityId)
-            from change in changeEntities.LeftJoin(c =>
+            // a snapshot without a change is a side effect, e.g. a sense deleted with its entry
+            from change in changeEntities.InnerJoin(c =>
                 c.CommitId == commit.Id && c.EntityId == entityId)
-#pragma warning disable CS8073 // The result of the expression is always the same since a value of this type is never equal to 'null'
-            where snapshot.Id != null || change.EntityId != null
-#pragma warning restore CS8073 // The result of the expression is always the same since a value of this type is never equal to 'null'
             select new HistoryLineItem(commit,
                 entityId,
                 commit.HybridDateTime.DateTime,
@@ -433,21 +434,23 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         return null;
     }
 
-    public static string ChangesNameHelper(IReadOnlyList<ActivityChange> changes)
+    public static string ChangesNameHelper(IReadOnlyList<ActivityChange> changes, CommitMetadata metadata)
     {
         return changes switch
         {
             { Count: 0 } => "No changes",
+            _ when metadata[CommitHelpers.RestoredEntryProp] is not null => "Restore entry",
             { Count: 1 } => ChangeNameHelper(changes[0].Entity.Change),
             { Count: > 10 } => $"{changes.Count} changes",
             { Count: var count } => $"{ChangeNameHelper(changes[0].Entity.Change)} (+{count - 1} other change{(count > 2 ? "s" : "")})",
         };
     }
 
-    public static string ChangeNameHelper(IChange change)
+    public static string ChangeNameHelper(IChange change, bool isRestore = false)
     {
         // OpaqueChange is an unregistered change type (its EntityType is null), so we can't name it meaningfully.
         if (change is OpaqueChange) return "Unknown";
+        if (isRestore && change.SupportsNewEntity()) return $"Restore{change.EntityType?.Name}".Humanize();
         var type = change.GetType();
         //todo call JsonPatchChange.Summarize() instead of this
         if (type.Name.Contains("JsonPatch")) return $"Edit{change.EntityType?.Name}".Humanize();
