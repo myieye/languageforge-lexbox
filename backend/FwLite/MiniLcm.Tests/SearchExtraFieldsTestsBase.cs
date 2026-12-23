@@ -248,6 +248,68 @@ public abstract class SearchExtraFieldsTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task AShortQueryWithAMorphMarker_KeepsTheMarker()
+    {
+        // The visarga counts for nothing, so what's left is too short for the index
+        const string query = "-\u092E\u0903";
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "\u0915\u092E" }, MorphType = MorphTypeKind.Root, Senses = [new() { ExampleSentences = [new() { Sentence = { ["en"] = new RichString("with -\u092E\u0903 in it") } }] }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "\u092E" }, MorphType = MorphTypeKind.Suffix });
+
+        (await Search(query, ExtraSearchFields.None)).Should().Equal("\u092E");
+        (await Search(query, ExtraSearchFields.AllOnly)).Should().Equal("\u0915\u092E");
+        (await Search(query, ExtraSearchFields.All)).Should().Equal("\u092E", "\u0915\u092E");
+    }
+
+    [Theory]
+    [InlineData("say \"hi\"")]
+    [InlineData("\"\"\"")]
+    [InlineData("tam*")]
+    [InlineData("^tamba")]
+    [InlineData("a OR b")]
+    [InlineData("Gloss : x")]
+    [InlineData("{Gloss} : \"x\"")]
+    [InlineData("NEAR(a b)")]
+    [InlineData("100%")]
+    [InlineData("a_b_c")]
+    [InlineData("it's (here)")]
+    [InlineData("back\\slash")]
+    [InlineData("---")]
+    public async Task QuerySyntaxIsPlainText(string query)
+    {
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "in core" }, Senses = [new() { Gloss = { ["en"] = $"x {query} y" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "in extra" }, Senses = [new() { Definition = { ["en"] = new RichString($"x {query} y") } }] });
+
+        (await Search(query, ExtraSearchFields.None)).Should().Equal("in core");
+        (await Search(query, ExtraSearchFields.AllOnly)).Should().Equal("in extra");
+        (await Search(query, ExtraSearchFields.All)).Should().Equal("in core", "in extra");
+    }
+
+    [Theory]
+    [InlineData(ExtraSearchFields.All, SortField.SearchRelevance)]
+    [InlineData(ExtraSearchFields.AllOnly, SortField.SearchRelevance)]
+    [InlineData(ExtraSearchFields.AllOnly, SortField.Headword)]
+    public async Task PagesAndIndexesAgreeWithTheWholeList(ExtraSearchFields fields, SortField sort)
+    {
+        // same headword, so only the last tie-breaker keeps the pages apart
+        for (var i = 0; i < 5; i++)
+            await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "same" }, Senses = [new() { Definition = { ["en"] = new RichString("a tamba") } }] });
+        var options = new QueryOptions(new SortOptions(sort, "en")) { SearchFields = fields };
+        var all = await Api.SearchEntries(Query, options).Select(e => e.Id).ToArrayAsync();
+        all.Should().HaveCountGreaterThan(7).And.OnlyHaveUniqueItems();
+
+        var paged = new List<Guid>();
+        for (var offset = 0; offset < all.Length; offset += 3)
+            paged.AddRange(await Api.SearchEntries(Query, options with { Offset = offset, Count = 3 }).Select(e => e.Id).ToArrayAsync());
+        paged.Should().Equal(all);
+
+        var indexOptions = new IndexQueryOptions(new SortOptions(sort, "en")) { SearchFields = fields };
+        for (var i = 0; i < all.Length; i++)
+            (await Api.GetEntryIndex(all[i], Query, indexOptions)).Should().Be(i);
+        var unrelated = await Api.SearchEntries(Unrelated).SingleAsync();
+        (await Api.GetEntryIndex(unrelated.Id, Query, indexOptions)).Should().Be(-1);
+    }
+
+    [Fact]
     public async Task CoreOrder_IsTheSameWithExtraFields()
     {
         // a second gloss match whose examples repeat the query must not overtake the first because of them
