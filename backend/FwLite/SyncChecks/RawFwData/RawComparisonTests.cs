@@ -438,6 +438,36 @@ public class RawComparisonTests
         }
     }
 
+    [Theory]
+    [InlineData("en", true)]
+    [InlineData("fr", false)]
+    public async Task AbbreviationThatDoesNotArrive_IsAFindingUnlessTheWritingSystemIsHidden(string current, bool isFinding)
+    {
+        var folder = Directory.CreateTempSubdirectory("SyncChecks").FullName;
+        try
+        {
+            var project = new FwDataMiniLcmBridge.FwDataProject("p", folder);
+            Directory.CreateDirectory(project.ProjectFolder);
+            await File.WriteAllTextAsync(project.FilePath, Xml($"""<rt class="LangProject" guid="1"><CurVernWss><Uni>{current}</Uni></CurVernWss></rt>"""), Encoding.UTF8);
+            var before = await LoadWithAbbreviation("a");
+            var target = await LoadWithAbbreviation("b");
+            RawComparison.Compare(before, target, before).Findings
+                .Should().Equal(isFinding ? [new Finding(FindingKind.NotApplied, "(shared settings).Abbreviation")] : []);
+            RawComparison.FindDamage(before, target).Should().Equal(new Finding(FindingKind.Damaged, "(shared settings).Abbreviation"));
+
+            async Task<RawProject> LoadWithAbbreviation(string abbreviation)
+            {
+                await File.WriteAllTextAsync(Path.Combine(project.ProjectFolder, "LexiconSettings.plsx"),
+                    $"""<Settings><WritingSystems><WritingSystem id="en"><Abbreviation>{abbreviation}</Abbreviation></WritingSystem></WritingSystems></Settings>""");
+                return RawProject.Load(project);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     private static string SharedSettings(params string[] codes) =>
         $"<Settings><WritingSystems>{string.Concat(codes.Select(c => $"""<WritingSystem id="{c}"><LanguageName>name of {c}</LanguageName></WritingSystem>"""))}</WritingSystems></Settings>";
 }
