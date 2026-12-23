@@ -331,6 +331,28 @@ test.describe('EntriesList', () => {
       await expect(createRow).toHaveCount(0);
     });
 
+    test('a word that exists in another writing system is found among many similar ones', async ({page}) => {
+      const word = 'qmany';
+      for (let i = 0; i < 6; i++) await projectPage.api.createEntryWithForms({seh: `${word}${i}`});
+      await projectPage.api.createEntryWithForms({seh: 'other', ny: word});
+      await page.evaluate(word => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        // Stands in for a backend that ranks by the first writing system only and applies filters, which the demo API doesn't do
+        const searchEntries = api.searchEntries.bind(api);
+        api.searchEntries = async (query, options) => {
+          const all = await searchEntries(query, {...options!, offset: 0, count: 100});
+          const filter = options?.filter?.gridifyFilter ?? '';
+          if (filter.includes(`LexemeForm[ny]#i=${word}`)) return all.filter(e => e.lexemeForm.ny === word);
+          return all.filter(e => e.lexemeForm.ny !== word).slice(options!.offset, options!.offset + options!.count);
+        };
+      }, word);
+      const {entryRows, searchInput} = projectPage.entriesList;
+      await searchInput.fill(word);
+      await expect(entryRows.filter({hasText: `${word}5`})).toBeVisible();
+      await page.waitForTimeout(1000); // the check runs after the results are in
+      await expect(entryRows.filter({hasText: 'Add to dictionary'})).toHaveCount(0);
+    });
+
     test('a search without results lists its status line and the create row from the top', async () => {
       const list = projectPage.entriesList;
       await list.searchInput.fill('zzqx-no-such-word');

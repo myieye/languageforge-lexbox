@@ -25,6 +25,7 @@
   import {useWritingSystemService} from '$project/data';
   import {useFeatures} from '$lib/services/feature-service';
   import {useDelayedIndicator} from '$lib/utils/delayed-indicator.svelte';
+  import {escapeGridifyValue} from './filter/field-filter';
   import {SelectedEntryFollower} from './selected-entry-follower.svelte';
   import ShowSelectedButton from './ShowSelectedButton.svelte';
   import {highlightSearchMatches} from '$lib/utils/search-highlight';
@@ -124,11 +125,19 @@
       headwordCheck = {results: checked, exists: false};
     } else {
       // A filter may hide the word, or it may sit in a row that isn't loaded: ask for it, unfiltered.
-      void miniLcmApi.searchEntries(text, {
+      const options = {
         offset: 0, count: 5, matchDiacritics: true,
         order: {field: SortField.SearchRelevance, writingSystem: 'default', ascending: true},
-      }).then(candidates => {
-        headwordCheck = {results: checked, exists: candidates.some(entry => isHeadwordOf(entry, foldedText))};
+      };
+      // The best matches cover forms with morph markers. FieldWorks projects rank them by one writing system only,
+      // so the same spelling in any of them is asked for as well.
+      const sameSpelling = writingSystemService.vernacularNoAudio.flatMap(({wsId}) =>
+        ['LexemeForm', 'CitationForm'].map(field => `${field}[${wsId}]#i=${escapeGridifyValue(text)}`)).join('|');
+      void Promise.all([
+        miniLcmApi.searchEntries(text, options),
+        miniLcmApi.searchEntries(text, {...options, filter: {gridifyFilter: sameSpelling}}),
+      ]).then(candidates => {
+        headwordCheck = {results: checked, exists: candidates.flat().some(entry => isHeadwordOf(entry, foldedText))};
       });
     }
   });
