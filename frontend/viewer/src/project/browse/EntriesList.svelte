@@ -180,18 +180,29 @@
   const moreResults = $derived(moreLoader?.results);
   // Rows of an earlier search stay until the new ones are in.
   const morePending = $derived(!!moreLoader?.loading && !moreLoader.error);
+  const moreFailed = $derived(!!moreLoader?.error);
+  // Rows of an earlier search would pass for this search's results, so a failure hides them.
+  const moreMissing = $derived(moreFailed && !!moreLoader?.loading);
+  let moreRetrying = $state(false);
+  async function retryMore() {
+    moreRetrying = true;
+    await moreLoader?.retry();
+    moreRetrying = false;
+  }
 
   // While the section is closed, a capped count says whether opening it would find anything, and how much.
   // Only where the count is cheap: a FieldWorks project has no index for it, so there the button is always offered.
   const countsInBackground = $derived(projectContext.projectType !== 'fwdata');
   let moreAvailable = $state<number>();
   let moreCounting = $state(false);
+  let moreCountFailed = $state(false);
   let moreCountRun = 0;
   watch(() => [moreQuery, moreFields, countsInBackground, miniLcmApi] as const, ([query, shown, counts, api]) => {
     const run = ++moreCountRun;
     moreCounting = false;
     // Shown, the section's own results have the count; the last answer stays for its first load.
     if (shown) return;
+    moreCountFailed = false;
     if (!query || !counts || !api) {
       moreAvailable = undefined;
       return;
@@ -204,27 +215,34 @@
       countLimit: MORE_COUNT_CAP + 1,
     }).then(count => {
       if (run === moreCountRun) moreAvailable = count;
+    }).catch((error: unknown) => {
+      console.error('Failed to count results in definitions and examples', error);
+      if (run !== moreCountRun) return;
+      // the last number belongs to another search: offer the button without one
+      moreAvailable = undefined;
+      moreCountFailed = true;
     }).finally(() => {
       if (run === moreCountRun) moreCounting = false;
     });
   });
-  const offerMoreFields = $derived(countsInBackground ? !!moreAvailable : true);
+  const offerMoreFields = $derived(countsInBackground && !moreCountFailed ? !!moreAvailable : true);
 
-  const shownMoreCount = $derived(moreFields ? moreResults?.count ?? moreAvailable : moreAvailable);
+  const shownMoreCount = $derived(moreMissing ? undefined : moreFields ? moreResults?.count ?? moreAvailable : moreAvailable);
   const moreTitle = $derived.by(() => {
+    if (moreMissing) return $t`Couldn't load more results`;
     if (shownMoreCount === undefined) return moreFields ? $t`Searching...` : $t`Search definitions and examples`;
     if (shownMoreCount === 0) return $t`No more results`;
     if (shownMoreCount > MORE_COUNT_CAP && !moreResults) return $t`Over ${MORE_COUNT_CAP} more results`;
     return $plural(shownMoreCount, {one: '# more result', other: '# more results'});
   });
-  const moreBusy = $derived(moreFields ? morePending || !moreResults : moreCounting);
+  const moreBusy = $derived(moreFields ? morePending || moreRetrying || (!moreResults && !moreFailed) : moreCounting);
   // Off: the button, when there is something to find. Auto: the label, also while searching and without results,
   // since the user just asked. Always on: the label only when it has results, so most searches end as they did.
   const showMoreSection = $derived(!!moreQuery && (
-    moreFieldsMode === 'off' ? offerMoreFields : moreFieldsMode === 'auto' ? true : moreResults?.count !== 0));
+    moreFieldsMode === 'off' ? offerMoreFields : moreFieldsMode === 'auto' || moreFailed ? true : moreResults?.count !== 0));
   const moreFirstLoad = $derived(moreFields && !moreResults);
   // A first load stands in a few skeleton rows: as many as the count promised, up to 3.
-  const moreRowCount = $derived(!moreFields || !showMoreSection ? 0
+  const moreRowCount = $derived(!moreFields || !showMoreSection || moreMissing ? 0
     : moreResults ? moreResults.count : Math.min(moreAvailable ?? 2, 3));
 
   let revealMoreFields = false;
@@ -423,8 +441,10 @@
     {#if moreBusy}<Icon icon="i-mdi-loading" class="size-5 absolute animate-spin late-in" />{/if}
   </span>
   <span class="min-w-0 grow flex flex-col">
-    <span class="text-sm font-medium">{moreTitle}</span>
-    {#if moreFields || shownMoreCount !== undefined}<span class="text-xs text-muted-foreground">{$t`In definitions and examples`}</span>{/if}
+    <span class="text-sm font-medium" role={moreMissing ? 'alert' : undefined}>{moreTitle}</span>
+    {#if moreFailed && !moreMissing}
+      <span class="text-xs text-muted-foreground" role="alert">{$t`Couldn't load more results`}</span>
+    {:else if moreFields || shownMoreCount !== undefined}<span class="text-xs text-muted-foreground">{$t`In definitions and examples`}</span>{/if}
   </span>
 {/snippet}
 
@@ -439,6 +459,11 @@
       {#if moreFields}
         <div class="min-h-[54px] ps-5 pe-3 py-2 flex items-center gap-4">
           {@render moreFieldsContent()}
+          {#if moreFailed}
+            <Button class="shrink-0" variant="outline" size="sm" icon="i-mdi-refresh" loading={moreRetrying} onclick={retryMore}>
+              {$t`Try again`}
+            </Button>
+          {/if}
         </div>
       {:else}
         <button type="button" onclick={showMoreFields}

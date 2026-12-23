@@ -1255,6 +1255,11 @@ msgstr ""
 msgid "Couldn't get the FieldWorks Classic status from Lexbox."
 msgstr "Tidak dapat memperoleh status FieldWorks Classic daripada Lexbox."
 
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesList.svelte
+msgid "Couldn't load more results"
+msgstr ""
+
 #. Notice above the entries list when a search failed; the list still shows the results of the search before it
 #: src/project/browse/EntriesList.svelte
 msgid "Couldn't load results for this search. Showing the previous results."
@@ -5151,6 +5156,7 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"

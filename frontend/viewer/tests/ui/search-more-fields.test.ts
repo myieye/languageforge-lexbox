@@ -204,6 +204,55 @@ test.describe('Results from definitions and examples', () => {
     await expect(button).toHaveCount(0);
   });
 
+  /** Makes the demo API fail for searches in the extra fields until `extraFails` is unset. */
+  async function failExtraFields(page: Page, method: 'searchEntries' | 'countEntries'): Promise<void> {
+    await page.evaluate((method) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const flags = window as unknown as {extraFails: boolean};
+      flags.extraFails = true;
+      const original = api[method].bind(api) as (...args: unknown[]) => Promise<never>;
+      function failing(query: string | undefined, options?: {searchFields?: number}): Promise<unknown> {
+        return options?.searchFields && flags.extraFails ? Promise.reject(new Error('extra fields failed')) : original(query, options);
+      }
+      Object.assign(api, {[method]: failing});
+    }, method);
+  }
+
+  test('a failed load says so and can be tried again', async ({page}) => {
+    const {list, label, button, moreRows} = parts(page);
+    await list.searchInput.fill(DEFINITION_WORD);
+    await expect(button).toContainText('2 more results');
+    await failExtraFields(page, 'searchEntries');
+    await button.click();
+
+    await expect(label.getByRole('alert')).toHaveText("Couldn't load more results");
+    await expect(label).toHaveAttribute('aria-busy', 'false');
+    await expect(list.table.locator('[data-more-row]')).toHaveCount(0);
+
+    await page.evaluate(() => (window as unknown as {extraFails: boolean}).extraFails = false);
+    await label.getByRole('button', {name: 'Try again'}).click();
+    await expect(moreRows).toHaveCount(2);
+    await expect(label).toContainText('2 more results');
+    await expect(label.getByRole('alert')).toHaveCount(0);
+
+    await test.step('A failure for the next search does not leave the rows of the last one', async () => {
+      await page.evaluate(() => (window as unknown as {extraFails: boolean}).extraFails = true);
+      await list.searchInput.fill(TRANSLATION_WORD);
+      await expect(label.getByRole('alert')).toBeVisible();
+      await expect(moreRows).toHaveCount(0);
+    });
+  });
+
+  test('when only the count fails, the button is offered without a number', async ({page}) => {
+    const {list, button} = parts(page);
+    await list.searchInput.fill(DEFINITION_WORD);
+    await expect(button).toContainText('2 more results');
+    await failExtraFields(page, 'countEntries');
+    await list.searchInput.fill(TRANSLATION_WORD);
+    await expect(button).toContainText('Search definitions and examples');
+    await expect(button).not.toContainText('2 more results');
+  });
+
   test('a slow answer shows a spinner and skeleton rows, then the rows', async ({page}) => {
     const {list, label, button, moreRows} = parts(page);
     await list.searchInput.fill(DEFINITION_WORD);
