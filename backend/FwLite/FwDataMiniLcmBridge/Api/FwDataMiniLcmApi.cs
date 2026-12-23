@@ -330,6 +330,8 @@ public class FwDataMiniLcmApi(
                 lcmPartOfSpeech = Cache.ServiceLocator.GetInstance<IPartOfSpeechFactory>()
                     .Create(partOfSpeech.Id, Cache.LangProject.PartsOfSpeechOA);
                 UpdateLcmMultiString(lcmPartOfSpeech.Name, partOfSpeech.Name);
+                // FieldWorks shows a part of speech by its abbreviation, and *** without one
+                UpdateLcmMultiString(lcmPartOfSpeech.Abbreviation, partOfSpeech.Name);
             });
         return Task.FromResult(FromLcmPartOfSpeech(
             lcmPartOfSpeech ?? throw new InvalidOperationException("Part of speech was not created")));
