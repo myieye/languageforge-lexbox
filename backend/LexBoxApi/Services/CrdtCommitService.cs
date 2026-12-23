@@ -76,10 +76,13 @@ public class CrdtCommitService(LexBoxDbContext dbContext)
             //client has newer history than the other history, an older peer only reports its timestamp
             else if (local.MaxTimestamp > remote.MaxTimestamp)
             {
-                var otherDt = DateTimeOffset.FromUnixTimeMilliseconds(remote.MaxTimestamp);
-                count += await commits
-                    .Where(c => c.ClientId == local.ClientId && c.HybridDateTime.DateTime > otherDt)
+                var afterHead = DateTimeOffset.FromUnixTimeMilliseconds(remote.MaxTimestamp + 1);
+                var newer = await commits
+                    .Where(c => c.ClientId == local.ClientId && c.HybridDateTime.DateTime >= afterHead)
                     .CountAsync();
+                //a gap before the head, the whole client history is sent. Gaps that only the hash shows aren't counted.
+                var hasGap = !remote.OnlyHasTimestamp && local.CommitCount - newer != remote.CommitCount;
+                count += hasGap ? local.CommitCount : newer;
             }
             //same head but different commits, the whole client history is sent
             else if (!remote.OnlyHasTimestamp && local != remote && local.CommitCount >= remote.CommitCount)

@@ -301,6 +301,37 @@ public class CrdtCommitServiceTests
     }
 
     [Fact]
+    public async Task CountMatchesWhatGetMissingCommitsSends_WhenTheRemoteHasAnOlderHead()
+    {
+        var clientId = Guid.NewGuid();
+        var projectId = await _lexBoxDbContext.Projects.Select(p => p.Id).FirstOrDefaultAsync();
+        var head = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        //the second one is in the head's millisecond, but after the head as the remote reports it
+        ServerCommit[] commits =
+        [
+            CreateCommit(clientId, Guid.NewGuid(), head.UtcDateTime),
+            CreateCommit(clientId, Guid.NewGuid(), head.UtcDateTime.AddMicroseconds(500)),
+            CreateCommit(clientId, Guid.NewGuid(), head.UtcDateTime.AddMinutes(1)),
+        ];
+        await _crdtCommitService.AddCommits(projectId, AsAsync(commits));
+        //only this client's commits, other tests share the project
+        var serverState = new SyncState([(await _crdtCommitService.GetSyncState(projectId)).GetClientState(clientId)!]);
+
+        await ShouldSendAndCount(commits[..2], 1);
+        await ShouldSendAndCount(commits[..1], 3);
+
+        async Task ShouldSendAndCount(ServerCommit[] remoteCommits, int expected)
+        {
+            var remoteState = new SyncState(await QueryHelpers.BuildSyncState(
+                remoteCommits.Select(c => new SimpleCommit(c.ClientId, c.Id, c.HybridDateTime.DateTime)).ToAsyncEnumerable()));
+            var missing = await _crdtCommitService.GetMissingCommits(projectId, serverState, remoteState).ToArrayAsync();
+            missing.Should().HaveCount(expected);
+            var count = await _crdtCommitService.ApproximatelyCountMissingCommits(projectId, serverState, remoteState);
+            count.Should().Be(expected);
+        }
+    }
+
+    [Fact]
     public async Task NoCommitIsOlderThanTheSnapshotRebuildCommitAndItCarriesNoChanges()
     {
         var existing = await AddTestCommit();
