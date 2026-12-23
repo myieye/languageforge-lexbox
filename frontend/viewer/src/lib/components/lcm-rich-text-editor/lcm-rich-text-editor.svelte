@@ -279,7 +279,12 @@
             // If the field becomes empty, Siht+Enter results in a RangeError (seen in Chrome)
             // And there's no reason to add a new line to an empty field
             if (!state.doc.textContent) return true;
-            if (dispatch) dispatch(state.tr.insertText(newLine));
+            if (dispatch) {
+              const tr = state.tr.insertText(newLine);
+              // a line break at the end only shows if a <br> follows
+              if (tr.doc.lastChild?.lastChild?.isText) tr.insert(tr.doc.content.size - 1, textSchema.node('br'));
+              dispatch(tr);
+            }
             return true;
           },
           // eslint-disable-next-line @typescript-eslint/naming-convention
