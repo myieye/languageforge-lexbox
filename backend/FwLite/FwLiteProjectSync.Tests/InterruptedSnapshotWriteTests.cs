@@ -45,6 +45,7 @@ public class InterruptedSnapshotWriteTests : IDisposable
 
         await act.Should().ThrowAsync<IOException>();
         (await _service.GetProjectSnapshot(Project)).Should().BeEquivalentTo(old);
+        _folder.GetFiles().Should().ContainSingle();
     }
 
     [Fact]
@@ -68,5 +69,29 @@ public class InterruptedSnapshotWriteTests : IDisposable
 
         (await _service.GetProjectSnapshot(Project)).Should().BeEquivalentTo(snapshot);
         _folder.GetFiles().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task TwoWritesAtOnce_DoNotPublishAnUnfinishedFile()
+    {
+        var path = Path.Combine(_folder.FullName, "file.txt");
+        var otherIsHalfway = new TaskCompletionSource();
+        var otherMayGoOn = new TaskCompletionSource();
+        var other = AtomicFile.Write(path, async file =>
+        {
+            await file.WriteAsync("unfini"u8.ToArray());
+            await file.FlushAsync();
+            otherIsHalfway.SetResult();
+            await otherMayGoOn.Task;
+            await file.WriteAsync("shed"u8.ToArray());
+            throw new IOException("interrupted");
+        });
+        await otherIsHalfway.Task;
+
+        await AtomicFile.Write(path, async file => await file.WriteAsync("finished"u8.ToArray()));
+        otherMayGoOn.SetResult();
+        await FluentActions.Awaiting(() => other).Should().ThrowAsync<IOException>();
+
+        (await File.ReadAllTextAsync(path)).Should().Be("finished");
     }
 }
