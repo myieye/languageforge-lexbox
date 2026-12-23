@@ -61,12 +61,14 @@ deleted, and choose **Restore**. The word comes back with its meanings, example 
 to other words, and with any changes that others made to it in the meantime. If you open a
 link to a deleted word, **Restore** is offered there too.
 
-Two things may not come back:
+Some things may not come back:
 
 - Links to things that no longer exist, such as another deleted word or a deleted
   publication. FieldWorks Lite lists what it left out.
 - Information that only FieldWorks Classic knows, such as pronunciations and variants, if the
   deletion has already reached it. If you notice a mistake, restore the word soon.
+- A meaning, example sentence or link that someone added to the word while offline, if it reaches you
+  only after you restored the word. Ask them to add it again.
 
 ## Is my work safe if my phone or computer breaks?
 

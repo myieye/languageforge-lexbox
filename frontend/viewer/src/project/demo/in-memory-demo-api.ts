@@ -51,6 +51,7 @@ import type {IFolderSyncSummary} from '$lib/dotnet-types/generated-types/FwLiteS
 import type {IUpdateService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IUpdateService';
 import {type IAvailableUpdate, UpdateResult} from '$lib/dotnet-types/generated-types/FwLiteShared/AppUpdate';
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
@@ -163,6 +164,15 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       },
       addCustomView: (customView: ICustomView) => customViewService.add(customView),
       updateCustomView: (customView: ICustomView) => customViewService.update(customView),
+      setHistoryService(historyService: IHistoryServiceJsInvokable) {
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          historyService,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+        });
+      },
       setProjectRole(role: UserProjectRole) {
         // The demo has no project data (so it counts as local and manageable) until a test sets a role.
         projectContext.setup({
