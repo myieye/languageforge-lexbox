@@ -15,7 +15,8 @@ resolve them by URL.
   Branch protection on `develop` blocks accidental merges.
 - `develop` here = upstream `develop` plus `[fork-only]` commits. Fork-only commits touch
   **only files that don't exist upstream** (this file, `.github/workflows/fork-*.yaml`,
-  `.coderabbit.yaml`), so syncing from upstream never conflicts.
+  `.coderabbit.yaml`, `backend/harmony/`), so syncing from upstream never conflicts. The one
+  exception is four lines in `backend/Harmony.props`; see Harmony below.
 - **Prefer cutting feature branches from upstream `develop`.** Branches cut from this
   fork's `develop` (natural in a Claude Code Web session opened here) are fine for staging;
   promotion rebases them onto upstream first (`git rebase --onto <sillsdev>/develop
@@ -37,6 +38,7 @@ What each one checks (path-filtered, so most PRs run a subset):
   viewer i18n extraction, Playwright UI tests, vite build; viewer vitest.
 - `fork-api.yaml`: LexBoxOnly.slnf build + unit tests (postgres service).
 - `fork-ui.yaml`: recursive svelte-check + eslint (frontend AND viewer); frontend vitest.
+- `fork-harmony.yaml`: Harmony's own tests and format check, when `backend/harmony/` changes.
 - `fork-fwlite-platforms.yaml`: only with the label `ci:fw-lite`. Calls upstream's `fw-lite.yaml` to build and launch
   FW Lite on Windows, Mac, iOS (simulator), Android (emulator) and Linux, unsigned. It takes about an hour and uses
   macOS runners, so add the label only when a change can behave differently per platform, and remove it afterwards.
@@ -53,6 +55,27 @@ gh api repos/myieye/languageforge-lexbox/actions/workflows --paginate \
   -q '.workflows[] | select((.path | startswith(".github/workflows/fork-")) | not) | select(.state == "active") | .id' |
   xargs -I{} gh api -X PUT repos/myieye/languageforge-lexbox/actions/workflows/{}/disable
 ```
+
+## Harmony
+
+`backend/harmony/` is a copy of Harmony's source (myieye/harmony `main`), and everything here
+builds against it instead of the NuGet package. So a branch can hold a Harmony change and the
+lexbox code that needs it, and CI tests both. `-p:UseHarmonySource=false` goes back to the package.
+
+Harmony changes still belong in Harmony, so each one also has a pull request on myieye/harmony:
+
+- **Keep Harmony changes in commits of their own**, touching only `backend/harmony/`.
+- **Bring a Harmony commit here:** `git fetch https://github.com/myieye/harmony <branch>`, then
+  `git cherry-pick -Xsubtree=backend/harmony <commits>`.
+- **Take a commit made here to Harmony:** in a harmony checkout,
+  `git -C <lexbox> format-patch --stdout --relative=backend/harmony <range> | git am`.
+- **Update the copy on `develop`** when Harmony's `main` moves and lexbox takes the new package:
+  `git subtree pull --prefix backend/harmony https://github.com/myieye/harmony main`.
+- **Don't `git merge` a Harmony branch into a feature branch.** Promotion rebases, which would
+  replay those commits at the root of the repo. Merging with `-Xsubtree=backend/harmony` is fine
+  on a branch that is never promoted.
+- **Promoting:** the real repo has no `backend/harmony/`. Drop those commits, and first get the
+  change released from sillsdev/harmony.
 
 ## Review loop
 
@@ -75,5 +98,5 @@ git push sandbox origin/develop:develop
 
 The push fast-forwards only until the next `[fork-only]` commit lands here. After that,
 merge instead: check out `sandbox/develop` (detached), `git merge origin/develop`
-(always clean — fork-only files don't exist upstream), push, then re-disable new
+(clean, except when upstream changes `backend/Harmony.props`: keep both sides), push, then re-disable new
 workflows (see CI above). Tim's local `fork-sync` skill does all of this.
