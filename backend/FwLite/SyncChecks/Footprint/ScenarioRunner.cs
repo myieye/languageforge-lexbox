@@ -96,9 +96,12 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         var retry = await SyncStep.Run(fwLite, flex);
         // Deleting something again that is already gone counts as a change, but does what it should
         _findings.AddRange(retry.Findings.Where(f => f.Kind != FindingKind.CountMismatch || !f.Subject.Contains(SyncStep.ReportedButMadeNone)));
-        var changedByRetry = FwLiteChanges.Between(secondRead, await fwLite.Read(), chosenIds).Select(c => $"FwLite {c.SubjectWithoutWritingSystem}")
-            .Concat(RawChanges.Between(retry.FlexBefore, retry.FlexAfter, chosenIds).Select(c => $"FLEx {c.SubjectWithoutWritingSystem}"));
-        _findings.AddRange(changedByRetry.Select(subject => new Finding(FindingKind.ChangedByRetry, subject)));
+        var fwLiteRetryChanges = FwLiteChanges.Between(secondRead, await fwLite.Read(), chosenIds);
+        var flexRetryChanges = RawChanges.Between(retry.FlexBefore, retry.FlexAfter, chosenIds);
+        Log("The retry changed FwLite", fwLiteRetryChanges);
+        Log("The retry changed FLEx", flexRetryChanges);
+        _findings.AddRange(fwLiteRetryChanges.Select(c => new Finding(FindingKind.ChangedByRetry, $"FwLite {c.SubjectWithoutWritingSystem}")));
+        _findings.AddRange(flexRetryChanges.Select(c => new Finding(FindingKind.ChangedByRetry, $"FLEx {c.SubjectWithoutWritingSystem}")));
     }
 
     // Whether FwLite keeps text composed or decomposed is for the checks after the sync to judge

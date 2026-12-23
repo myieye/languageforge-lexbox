@@ -8,12 +8,13 @@ using SyncChecks.RawFwData;
 namespace SyncChecks.Projects;
 
 /// <summary>A FLEx project in a <see cref="Workspace"/>.</summary>
-public class FlexProject(FwDataProject project, FwDataFactory factory)
+/// <param name="original">The project this one is a copy of. While the copy is unchanged, its files needn't be parsed again.</param>
+public class FlexProject(FwDataProject project, FwDataFactory factory, FlexProject? original = null)
 {
     // Closing a project adds its writing systems to the files all projects share, and liblcm throws when another one just added the same
     private static readonly SemaphoreSlim CloseLock = new(1);
 
-    private (string Hash, RawProject Files)? _lastRead;
+    private (string Hash, RawProject Files)? _lastRead = original?.ReadLast();
 
     public FwDataProject Project => project;
 
@@ -61,13 +62,19 @@ public class FlexProject(FwDataProject project, FwDataFactory factory)
         return _lastRead.Value.Files;
     }
 
+    private (string Hash, RawProject Files) ReadLast()
+    {
+        ReadFiles();
+        return _lastRead!.Value;
+    }
+
     private string HashFiles()
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (var path in Directory.EnumerateFiles(project.ProjectFolder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             if (IgnoredDifferences.IsIgnoredFile(path)) continue;
-            hash.AppendData(System.Text.Encoding.UTF8.GetBytes(path));
+            hash.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetRelativePath(project.ProjectFolder, path)));
             hash.AppendData(File.ReadAllBytes(path));
         }
         return Convert.ToHexString(hash.GetHashAndReset());

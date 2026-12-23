@@ -81,6 +81,8 @@ public static class FootprintKnownFailures
             new(SidesDiffer, "Entries.ComplexFormTypes (extra)"),
             new(SecondSyncNotEmpty, "AddComplexFormTypeChange"),
         ]),
+        .. Bug(KnownFailure.NoIssueFound, "Send/Receive failed after a sync that added homographs to FwLite whose numbers have gaps or occur twice. The next sync numbers them again in FLEx. The cause isn't known.",
+            "NoEditTests.Homographs_AddedAfterTheImport", [new(ChangedByRetry, "FLEx LexEntry.HomographNumber", 3)]),
         .. Bug("#3246", "An entry has two complex form references. Sync adds a new component once from the side of each entry, and each time to another reference.",
             "HiddenNeighbourTests.ComponentAddedBesideTwoComplexFormReferences",
         [

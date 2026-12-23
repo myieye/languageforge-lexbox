@@ -7,6 +7,8 @@ namespace SyncChecks.Footprint;
 /// <summary>Without edits, sync has nothing to do. FLEx data that is new to it must reach FwLite and stay as it is in FLEx.</summary>
 public class NoEditTests(ITestOutputHelper output) : FootprintTests(output)
 {
+    private const string Homographs = "homographs with the same number";
+
     private static readonly Scenario NoEdit = new() { Edited = null };
 
     [Fact]
@@ -22,10 +24,16 @@ public class NoEditTests(ITestOutputHelper output) : FootprintTests(output)
     public Task FilledIn_AddedAfterTheImport() => Check(SyncedProject.New, _ =>
         new() { InFlex = flex => FilledInProject.AddTo(flex.Cache), Edited = null, Expected = null });
 
-    /// <summary>A writing system that is new in one of the lists has a scenario of its own, <see cref="WritingSystemTests.WritingSystem_AddedInFlex"/>.</summary>
+    /// <summary>
+    /// Two oddities have a scenario of their own, because the retry goes wrong with them:
+    /// <see cref="Homographs_AddedAfterTheImport"/> and <see cref="WritingSystemTests.WritingSystem_AddedInFlex"/>.
+    /// </summary>
     [Fact]
     public Task Untidy_AddedAfterTheImport() => Check(SyncedProject.New, _ =>
-        Add([.. UntidyProject.Oddities.Keys.Except([.. UntidyProject.OwnScenario, "writing system in both lists"])]));
+        Add([.. UntidyProject.Oddities.Keys.Except([.. UntidyProject.OwnScenario, Homographs, "writing system in both lists"])]));
+
+    [Fact]
+    public Task Homographs_AddedAfterTheImport() => Check(SyncedProject.New, _ => Add(Homographs));
 
     public static TheoryData<string> OwnScenario => [.. UntidyProject.OwnScenario];
 

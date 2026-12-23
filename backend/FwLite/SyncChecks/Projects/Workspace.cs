@@ -78,7 +78,7 @@ public sealed class Workspace : IAsyncDisposable
     /// <summary>Copies a FLEx project from another workspace, with its synced state.</summary>
     public FlexProject AddCopy(FlexProject original)
     {
-        var copy = new FlexProject(new FwDataProject(original.Project.Name, FlexFolder), _services.GetRequiredService<FwDataFactory>());
+        var copy = new FlexProject(new FwDataProject(original.Project.Name, FlexFolder), _services.GetRequiredService<FwDataFactory>(), original);
         DirectoryHelper.Copy(original.Project.ProjectFolder, copy.Project.ProjectFolder);
         File.Copy(original.SyncedStatePath, copy.SyncedStatePath);
         return copy;

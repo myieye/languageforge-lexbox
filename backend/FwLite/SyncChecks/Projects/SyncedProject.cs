@@ -55,6 +55,9 @@ public class SyncedProject(Func<Workspace, Task<FlexProject>> addFlexProject)
         var workspace = new Workspace();
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Directory.Delete(workspace.Folder, true);
         var flex = await addFlexProject(workspace);
-        return (await workspace.Import(flex, "project"), flex);
+        var fwLite = await workspace.Import(flex, "project");
+        // Now, because scenarios that run at the same time share what this reads
+        flex.ReadFiles();
+        return (fwLite, flex);
     }
 }
