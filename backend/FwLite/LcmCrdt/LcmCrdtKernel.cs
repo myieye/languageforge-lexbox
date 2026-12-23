@@ -470,7 +470,10 @@ public static class LcmCrdtKernel
             .Add(2, "Plugins", v => v
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
-                .Change<DeleteChange<Plugin>>());
+                .Change<DeleteChange<Plugin>>())
+            .Add(3, "Component links", v => v
+                //a link takes its entry from its sense, and loops through a sense are kept
+                .Change<AddEntryComponentChange>(invalidateFrom: 0));
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration
