@@ -2,6 +2,7 @@ using FwDataMiniLcmBridge.Api;
 using LcmCrdt;
 using MiniLcm.Exceptions;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 
 namespace FwLiteProjectSync;
 
@@ -28,7 +29,9 @@ public static class CrdtRepairs
                         continue;
                     }
 
-                    if (!Translation.IsMissingTranslationId(snapshotTranslation.Id))
+                    // older versions stored translations created without an id under the empty id
+                    var isEmptyId = snapshotTranslation.Id == Guid.Empty;
+                    if (!isEmptyId && !Translation.IsMissingTranslationId(snapshotTranslation.Id))
                     {
                         // already has a valid ID
                         continue;
@@ -37,7 +40,8 @@ public static class CrdtRepairs
                     // Match the crdt API translation ID behaviour
                     // Change objects need to handle the Default ID rather than the MissingTranslationId,
                     // because the API returns the Default ID and thus needs to anticipate it being passed back in.
-                    snapshotTranslation.Id = exampleSentence.DefaultFirstTranslationId;
+                    // The API returns an empty ID as it is.
+                    if (!isEmptyId) snapshotTranslation.Id = exampleSentence.DefaultFirstTranslationId;
 
                     ExampleSentence? fwDataExampleSentence;
                     try
@@ -55,7 +59,13 @@ public static class CrdtRepairs
                         continue;
                     }
 
-                    var fwDataTranslation = fwDataExampleSentence.Translations.FirstOrDefault();
+                    // fwdata keeps translations in no particular order, so prefer the one with the same text
+                    // and never take one that belongs to another translation: two with the same id would lose one
+                    var otherTranslations = exampleSentence.Translations.Skip(1).ToArray();
+                    var fwDataTranslation = fwDataExampleSentence.Translations
+                        .FirstOrDefault(t => HasSameText(snapshotTranslation, t) && otherTranslations.All(o => o.Id != t.Id))
+                        ?? fwDataExampleSentence.Translations
+                            .FirstOrDefault(t => otherTranslations.All(o => o.Id != t.Id && !HasSameText(o, t)));
                     if (fwDataTranslation?.Id is null)
                     {
                         // fwdata translation was deleted.
@@ -74,6 +84,11 @@ public static class CrdtRepairs
                     {
                         // crdt translation was deleted.
                         // nothing to do. The deletion will sync to the fwdata translation.
+                    }
+                    else if (crdtExampleSentence!.Translations.Any(t => t.Id == validTranslationId)
+                        || (isEmptyId && crdtTranslation.Id != Guid.Empty))
+                    {
+                        // already has the ID, or the translation without one was deleted and this is another one
                     }
                     else
                     {
@@ -96,5 +111,7 @@ public static class CrdtRepairs
         activity?.AddTag("Sync.CrdtRepairs.SyncedTranslationIds", syncedIdCount);
         return syncedIdCount;
     }
+
+    private static bool HasSameText(Translation a, Translation b) => ExampleSentenceSync.DiffToUpdate(a, b) is null;
 #pragma warning restore CS0618 // Type or member is obsolete
 }

@@ -27,6 +27,12 @@ public static class ExampleSentenceSync
         var updateObjectInput = DiffToUpdate(beforeExampleSentence, afterExampleSentence);
         if (updateObjectInput is not null)
             await api.SubmitUpdateExampleSentence(entryId, senseId, beforeExampleSentence.Id, updateObjectInput);
+        // new translations may come without an id; an empty id that was there before belongs to a translation stored without one
+        var storedWithoutId = beforeExampleSentence.Translations.Count(t => t.Id == Guid.Empty);
+        foreach (var translation in afterExampleSentence.Translations.Where(t => t.Id == Guid.Empty).Skip(storedWithoutId).ToArray())
+        {
+            translation.Id = Guid.NewGuid();
+        }
         var translationChanges = await DiffCollection.Diff(beforeExampleSentence.Translations,
             afterExampleSentence.Translations,
             new TranslationDiffApi(api, entryId, senseId, beforeExampleSentence.Id));

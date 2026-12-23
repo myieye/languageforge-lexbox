@@ -291,13 +291,15 @@ public class SyncContextTests
         act.Should().NotThrow();
     }
 
-    [Fact]
-    public void LegacyMissingTranslationIdsAcrossExamples_DoNotThrow()
-    {
-        // the legacy placeholder id recurs on many examples and moves around as examples change; never a move
 #pragma warning disable CS0618
-        var legacyId = Translation.MissingTranslationId;
+    public static TheoryData<Guid> MissingTranslationIds => [Translation.MissingTranslationId, Guid.Empty];
 #pragma warning restore CS0618
+
+    [Theory]
+    [MemberData(nameof(MissingTranslationIds))]
+    public void LegacyMissingTranslationIdsAcrossExamples_DoNotThrow(Guid legacyId)
+    {
+        // a missing id recurs on many examples and moves around as examples change; never a move
         var sense = NewSense();
         sense.ExampleSentences =
         [
