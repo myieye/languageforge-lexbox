@@ -27,6 +27,7 @@ public record RawObject(
 
     public const string OtherAllomorphClass = "MoForm(not the lexeme form)";
     public const string OtherTranslationClass = "CmTranslation(not of an example)";
+    public const string PublicationClass = "CmPossibility(publication)";
     public const string VariantClass = "LexEntryRef(variant)";
 
     public static RawObject Read(XElement element)
@@ -77,6 +78,9 @@ public record RawObject(
     {
         // Scripture has translations too
         if (Class == "CmTranslation" && OwnerId is not null && objects.GetValueOrDefault(OwnerId)?.Class != "LexExampleSentence") return this with { Class = OtherTranslationClass };
+        // FwLite syncs the publications, but no other list that has this class of items
+        if (Class == "CmPossibility" && OwnerId is not null && objects.GetValueOrDefault(OwnerId)?.OwnerId is { } listOwner
+            && objects.GetValueOrDefault(listOwner)?.OwnedObjects.GetValueOrDefault("PublicationTypes", []).Contains(OwnerId) == true) return this with { Class = PublicationClass };
         // An entry has the same class of object for its lexeme form, which FwLite syncs, and for its other allomorphs
         if (Class is "MoStemAllomorph" or "MoAffixAllomorph" && OwnerId is not null
             && objects.GetValueOrDefault(OwnerId)?.OwnedObjects.GetValueOrDefault("AlternateForms", []).Contains(Id) == true) return this with { Class = OtherAllomorphClass };

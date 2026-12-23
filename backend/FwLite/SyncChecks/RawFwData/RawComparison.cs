@@ -32,9 +32,15 @@ public class RawComparison
     private readonly Dictionary<(FindingKind Kind, string Subject), int> _findings = [];
     private readonly HashSet<string> _changedObjects = [];
     private readonly HashSet<string> _onlyDateModifiedChanged = [];
+    private readonly Lazy<HashSet<string>> _usedGrammaticalInfo;
 
-    private RawComparison(RawProject before, RawProject target, IReadOnlyDictionary<string, RawObject> resultObjects) =>
+    private RawComparison(RawProject before, RawProject target, IReadOnlyDictionary<string, RawObject> resultObjects)
+    {
         (_before, _target, _resultObjects) = (before, target, resultObjects);
+        _usedGrammaticalInfo = new(() => resultObjects.Values.Where(o => o.Class == "LexSense")
+            .SelectMany(o => o.Parts.GetValueOrDefault(new("MorphoSyntaxAnalysis"))?.Elements("objsur") ?? [])
+            .Select(reference => reference.Attribute("guid")!.Value).ToHashSet());
+    }
 
     /// <summary>How many changes reached the result, by class and property.</summary>
     public IReadOnlyDictionary<string, int> Applied => _applied;
@@ -74,7 +80,7 @@ public class RawComparison
         _resultObjects.TryGetValue(reference.Attribute("guid")!.Value, out var owned) && owned.OwnerId == ownerId;
 
     private static bool IsOwningCollection(string className, XElement value, string property) =>
-        PropertyValue.IsUnordered(className, property) && value.Elements("objsur").All(o => o.Attribute("t")!.Value == "o");
+        PropertyValue.IsUnordered(className, property) && value.HasElements && value.Elements("objsur").All(o => o.Attribute("t")!.Value == "o");
 
     private XElement? WithoutDeleted(XElement? value)
     {
@@ -131,10 +137,11 @@ public class RawComparison
             var subject = $"{className}.{property}";
             var support = FwLiteSupport.Of(subject);
             if (fromTarget != Difference.None && IgnoredDifferences.IsIgnored(subject, fromTarget)) return;
-            // A new object gets defaults for what FwLite doesn't know, and there is no old value that could be harmed
+            // There is no old value that could be harmed, so what FwLite doesn't know may be missing. What it does write has to be right.
             if (fromTarget != Difference.None && support == Support.Backlog && before is null)
             {
-                Add(_leftBehind, subject);
+                if (r is null || (target is null ? IsUsedGrammaticalInfo(id) : FwLiteSupport.MayDifferInNewObject(subject))) Add(_leftBehind, subject);
+                else AddFinding(target is null ? FindingKind.Damaged : FindingKind.WrongValue, Describe(subject, fromTarget));
                 return;
             }
             if (PropertyValue.Compare(b, t) == Difference.None) AddFinding(FindingKind.Damaged, Describe(subject, fromTarget));
@@ -145,6 +152,9 @@ public class RawComparison
             else Add(_leftBehind, subject);
         }
     }
+
+    // FwLite only knows the part of speech, so it can need another object than FLEx did
+    private bool IsUsedGrammaticalInfo(string id) => _resultObjects[id].Class.EndsWith("Msa") && _usedGrammaticalInfo.Value.Contains(id);
 
     // Sync sets it to the time of the sync, which is right only on an entry that did change, itself or in an object it owns
     private void JudgeDateModified()
