@@ -181,6 +181,10 @@ msgstr "{0} Server"
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 
+#: src/project/sync/UnsentChanges.svelte
+msgid "{num, plural, one {# change on this device hasn't been sent yet.} other {# changes on this device haven't been sent yet.}}"
+msgstr "{num, plural, one {# change on this device hasn't been sent yet.} other {# changes on this device haven't been sent yet.}}"
+
 #. Number of changes in sync operation
 #: src/lib/plugins/PluginSandbox.svelte
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
@@ -610,6 +614,10 @@ msgstr "All activity types"
 #: src/lib/activity/ActivityFilter.svelte
 msgid "All authors"
 msgstr "All authors"
+
+#: src/project/sync/UnsentChanges.svelte
+msgid "All changes on this device have been sent."
+msgstr "All changes on this device have been sent."
 
 #. Option in the morph type filter list that selects or clears every morph type at once.
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -1890,14 +1898,8 @@ msgstr "Error checking for updates: {0}"
 
 #. Error notification
 #: src/project/ProjectSidebar.svelte
-#: src/project/sync/SyncMethodList.svelte
 msgid "Error getting sync status"
 msgstr "Error getting sync status"
-
-#. Error notification
-#: src/project/sync/FwLiteSyncView.svelte
-msgid "Error getting sync status."
-msgstr "Error getting sync status."
 
 #: src/project/tasks/TaskView.svelte
 msgid "Every entry already has this field filled in."
@@ -2572,6 +2574,7 @@ msgstr "Last change: #"
 
 #. Label showing the timestamp of the last local sync in the sync panel. # is replaced by a formatted relative date component (e.g., "5 minutes ago").
 #: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncMethodList.svelte
 msgid "Last sync: #"
 msgstr "Last sync: #"
 
@@ -3003,6 +3006,7 @@ msgstr "Network"
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncMethodList.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Never"
 msgstr "Never"
@@ -4617,6 +4621,11 @@ msgstr "Sync Changes"
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 
+#: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncMethodList.svelte
+msgid "Sync failed"
+msgstr "Sync failed"
+
 #. Section title
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Sync FieldWorks Lite and FieldWorks Classic"
@@ -4669,11 +4678,6 @@ msgstr "Synced newest"
 msgid "Synced oldest"
 msgstr "Synced oldest"
 
-#. Status showing sync source server
-#: src/home/HomeView.svelte
-msgid "Synced with {0}"
-msgstr "Synced with {0}"
-
 #: src/project/sync/folder-sync-messages.ts
 msgid "Synced with the folder. You can remove the drive."
 msgstr "Synced with the folder. You can remove the drive."
@@ -4698,6 +4702,10 @@ msgstr "Syncing with the folder..."
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Syncing..."
 msgstr "Syncing..."
+
+#: src/home/HomeView.svelte
+msgid "Syncs with {0}"
+msgstr "Syncs with {0}"
 
 #. Theme option
 #: src/lib/activity/utils.ts
@@ -5095,6 +5103,7 @@ msgstr "Try {0}"
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/sync/FwLiteSyncView.svelte
 msgid "Try again"
 msgstr "Try again"
 

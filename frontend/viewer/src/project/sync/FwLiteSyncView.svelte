@@ -8,6 +8,7 @@
   import {fade} from 'svelte/transition';
   import {t, T} from 'svelte-i18n-lingui';
   import SyncArrow from './SyncArrow.svelte';
+  import UnsentChanges from './UnsentChanges.svelte';
   import {cn} from '$lib/utils';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useSyncStatusService} from '$lib/services/sync-status-service';
@@ -18,7 +19,8 @@
   import DevContent from '$lib/layout/DevContent.svelte';
 
   interface Props {
-    syncStatus: SyncStatus;
+    /** undefined until the first sync has a result */
+    syncStatus?: SyncStatus;
     server?: ILexboxServer;
     serverId?: string;
     projectCode?: string;
@@ -48,41 +50,44 @@
   }: Props = $props();
 
   const service = useSyncStatusService();
-  const status = resource(() => syncCount, async (_, _prev, {signal}) => {
-    const [pendingCommits, latestSyncedCommitDate] = await Promise.all([
-      service.getLocalStatus(),
+  // Doesn't ask the server, so what's unsent also shows on a bad connection
+  const local = resource(() => syncCount, async (_, _prev, {signal}) => {
+    const [unsentCount, lastSyncDate] = await Promise.all([
+      service.countUnsentCommits(),
       service.getLatestSyncedCommitDate(),
     ]);
     // Our calls can't be cancelled, so drop the result if a newer load has started
     signal.throwIfAborted();
-    return {pendingCommits, latestSyncedCommitDate};
+    return {unsentCount, lastSyncDate};
   });
-  // Local status shouldn't fail, so report it like any unexpected error
+  const remote = resource(() => syncCount, async (_, _prev, {signal}) => {
+    const pendingCommits = await service.getLocalStatus();
+    signal.throwIfAborted();
+    return pendingCommits?.remote;
+  });
+  // Neither should fail, so report it like any unexpected error
   $effect(() => {
-    if (status.error) onErrorEvent(status.error);
+    const error = local.error ?? remote.error;
+    if (error) onErrorEvent(error);
   });
 
-  let remoteToLocalCount = $derived(status.current?.pendingCommits?.remote);
-  let localToRemoteCount = $derived(status.current?.pendingCommits?.local);
-  let lastLocalSyncDate = $derived(status.current?.latestSyncedCommitDate ? new Date(status.current.latestSyncedCommitDate) : undefined);
+  let remoteToLocalCount = $derived(remote.current);
+  let localToRemoteCount = $derived(local.current?.unsentCount);
+  let lastLocalSyncDate = $derived(local.current?.lastSyncDate ? new Date(local.current.lastSyncDate) : undefined);
   const serverName = $derived(server?.displayName ?? serverId ?? 'unknown');
   const serverProjectUrl = $derived(`${server?.authority}/project/${encodeURIComponent(projectCode ?? '')}`);
   const heading = $derived($t`Sync your changes with other FieldWorks Lite users`);
   const cloudIcon = $derived(syncStatus === SyncStatus.Offline ? 'i-mdi-cloud-off-outline' : 'i-mdi-cloud-outline');
 
   async function sync() {
-    const result = await service.triggerCrdtSync();
-    if (!result.isSynced) {
+    try {
+      const result = await service.triggerCrdtSync();
       // Couldn't sync (offline, server unreachable, or not logged in): the backend has already published the
-      // real sync status, which re-renders this view, so give gentle feedback instead of optimistically
-      // zeroing the counts.
-      AppNotification.display($t`Couldn't sync right now — your local changes are safe.`, {type: 'warning', timeout: 'short'});
-      await status.refetch();
-      return;
+      // real sync status, which re-renders this view, so only give gentle feedback.
+      if (!result.isSynced) AppNotification.display($t`Couldn't sync right now — your local changes are safe.`, {type: 'warning', timeout: 'short'});
+    } finally {
+      await Promise.all([local.refetch(), remote.refetch()]);
     }
-    // Optimistically update status, then query it
-    if (status.current) status.mutate({...status.current, pendingCommits: {local: 0, remote: 0}});
-    await status.refetch();
   }
 
   function onSyncClick() {
@@ -118,6 +123,7 @@
       {/if}
     </T>
   </span>
+  <UnsentChanges count={localToRemoteCount} class="block" />
 </div>
 <div in:fade class="grid grid-rows-[auto] grid-cols-[1fr_auto_1fr] gap-y-4 gap-x-8">
   <!-- Status local to remote -->
@@ -137,10 +143,12 @@
       <span class="text-end" class:font-bold={Number(remoteToLocalCount)} class:text-primary={Number(remoteToLocalCount)}>{remoteToLocalCount ?? '?'}</span>
       <SyncArrow dir="down" tailLength={40}  size={1.5} class={cn('translate-y-px', Number(remoteToLocalCount) && 'text-primary')} />
       <div class="flex flex-col gap-2 mx-2">
-        {#if syncStatus === SyncStatus.Success}
-          {#if remoteToLocalCount === 0 && localToRemoteCount === 0}
+        {#if syncStatus === SyncStatus.Success || syncStatus === SyncStatus.UnknownError || (!syncStatus && server)}
+          {#if syncStatus === SyncStatus.UnknownError}
+            <span class="text-destructive">{$t`Sync failed`}</span>
+          {:else if remoteToLocalCount === 0 && localToRemoteCount === 0}
             <span>{$t`Up to date`}</span>
-          {:else}
+          {:else if remoteToLocalCount || localToRemoteCount}
             <span>{$t`Pending`}</span>
           {/if}
           <Button
@@ -153,7 +161,7 @@
             iconProps={{ class: 'size-5' }}>
             <!-- Both labels take space so the button doesn't resize -->
             <span class="grid">
-              <span class="col-start-1 row-start-1" class:invisible={syncing === 'lite'}>{$t`Auto syncing`}</span>
+              <span class="col-start-1 row-start-1" class:invisible={syncing === 'lite'}>{syncStatus === SyncStatus.UnknownError ? $t`Try again` : $t`Auto syncing`}</span>
               <span class="col-start-1 row-start-1" class:invisible={syncing !== 'lite'}>{$t`Syncing...`}</span>
             </span>
           </Button>
@@ -164,7 +172,7 @@
             text={$t`Login`}
             status={{loggedIn: false, server: server}}
             statusChange={s => onLoginStatusChange(s)}/>
-        {:else if syncStatus === SyncStatus.NoServer || !server}
+        {:else}
           {#if serverId || server}
             <span>{$t`Unknown server`}</span>
           {:else}
@@ -177,8 +185,6 @@
               </DevContent>
             {/if}
           {/if}
-        {:else}
-          <div class="text-destructive">{$t`Error getting sync status.`}</div>
         {/if}
         </div>
         <SyncArrow dir="up" tailLength={40} size={1.5} class={cn('-translate-y-px', Number(localToRemoteCount) && 'text-primary')}/>

@@ -35,6 +35,7 @@
     getSyncStatus: () => data.remoteStatus ? Promise.resolve(data.remoteStatus) : new Promise(() => {}),
     triggerFwHeadlessSync: () => delay(1000).then(() => ({status: SyncJobStatusEnum.Success})),
     countPendingCrdtCommits: () => Promise.resolve(data.localStatus),
+    countUnsentCommits: () => Promise.resolve(server && data.localStatus?.local),
     getLatestSyncedCommitDate: () => Promise.resolve(data.latestSyncedCommitDate),
     executeSync: () => delay(1000).then(() => ({isSynced: true, missingFromLocal: [], missingFromRemote: []})),
     getCurrentServer: () => Promise.resolve(server),

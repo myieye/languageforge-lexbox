@@ -104,6 +104,14 @@
     <Toaster />
   </StoryState>
 </Story>
+<Story name="Sync failed">
+  <StoryState channel="beta" authorName="Pat">
+    <FakeSyncService {server} fieldWorksSync data={{localStatus: {local: 3, remote: 0}, latestSyncedCommitDate: oneDayAgo}}>
+      <OpenSyncDialog syncStatus={SyncStatus.UnknownError} />
+    </FakeSyncService>
+    <Toaster />
+  </StoryState>
+</Story>
 <Story name="No FieldWorks Classic sync">
   <StoryState channel="beta" authorName="Pat">
     <FakeSyncService {server} fieldWorksSync={false} data={{localStatus: {local: 1, remote: 12}, latestSyncedCommitDate: oneHourAgo}}>

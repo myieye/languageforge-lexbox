@@ -196,7 +196,7 @@
                       <Anchor {...props} href={`/project/${project.code}`}>
                         <ProjectListItem {project}
                                          {loading}
-                                         subtitle={!server ? $t`Local only` : $t`Synced with ${server.displayName}`}
+                                         subtitle={!server ? $t`Local only` : $t`Syncs with ${server.displayName}`}
                         >
                           {#snippet icon()}
                             <FwLiteLogo/>

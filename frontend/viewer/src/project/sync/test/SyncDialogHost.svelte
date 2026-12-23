@@ -4,11 +4,13 @@
   import type {ISyncServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
   import {initProjectContext} from '$project/project-context.svelte';
   import SyncDialog from '../../SyncDialog.svelte';
+  import type {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
   import {untrack} from 'svelte';
 
-  const {syncService, supportedFeatures}: {
+  const {syncService, supportedFeatures, syncStatus}: {
     syncService: ISyncServiceJsInvokable,
     supportedFeatures: IMiniLcmJsInvokable['supportedFeatures'],
+    syncStatus?: SyncStatus,
   } = $props();
 
   initProjectContext({
@@ -25,5 +27,5 @@
 </script>
 
 <Router>
-  <SyncDialog bind:this={dialog} />
+  <SyncDialog bind:this={dialog} {syncStatus} />
 </Router>

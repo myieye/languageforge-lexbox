@@ -1,5 +1,6 @@
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import type {DemoSyncState} from '$project/demo/demo-sync-state';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 
 export { }; // for some reason this is required in order to make global changes
@@ -18,6 +19,8 @@ declare global {
       updateCustomView: (customView: ICustomView) => Promise<ICustomView>;
       /** Gives the demo project data with this role (by default it has none, which counts as a manager). */
       setProjectRole: (role: UserProjectRole) => void;
+      /** Connects the demo project to a server and reports this sync state. */
+      setSyncState: (state: DemoSyncState) => Promise<void>;
     };
   }
 }
