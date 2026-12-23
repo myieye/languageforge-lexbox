@@ -54,7 +54,9 @@ public static class FwLiteWebServer
             circuitOptions.DetailedErrors = true;
             // Resuming an expired circuit leaves the page blank, because the viewer isn't started again. Without it, the page reloads.
             circuitOptions.PersistedCircuitInMemoryMaxRetained = 0;
-        });
+        })
+        // By default a message over 32 KB drops the connection. Saving a big entry sends more, and sends it again on reconnecting.
+        .AddHubOptions(hubOptions => hubOptions.MaximumReceiveMessageSize = null);
         if (builder.Configuration.GetValue("FwLiteWeb:EnableFileLogging", true) &&
             builder.Configuration.GetValue<string>("FwLiteWeb:LogFileName") is { Length: > 0 } logFileName)
         {
@@ -80,15 +82,16 @@ public static class FwLiteWebServer
 // Configure the HTTP request pipeline.
         if (app.Environment.IsDevelopment())
         {
-            // A closing page sends its last edit over the web socket and tells Blazor separately that it is closed. That can
+            app.UseDirectoryBrowser();
+        }
+
+        // A closing page sends its last edit over the web socket and tells Blazor separately that it is closed. That can
         // arrive first, and then the edit is dropped. The browser doesn't wait for the answer.
         app.Use(async (context, next) =>
         {
             if (context.Request.Path == "/_blazor/disconnect") await Task.Delay(TimeSpan.FromSeconds(1));
             await next(context);
         });
-        app.UseDirectoryBrowser();
-        }
 
         if (app.Services.GetRequiredService<IOptions<FwLiteWebConfig>>().Value.CorsAllowAny)
         {

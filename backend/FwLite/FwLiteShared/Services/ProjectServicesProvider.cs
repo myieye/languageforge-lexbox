@@ -182,20 +182,24 @@ public class ProjectScope
             MediaFilesService?.Dispose();
 
             await miniLcm.WaitForRunningSaves();
-            MiniLcm.Value.Dispose();
-            MiniLcm.Dispose();
-            await serviceScope.DisposeAsync();
-            if (AfterCleanup is not null)
+            // An error must not skip the rest of this cleanup, or the other scopes' cleanup on shutdown
+            try
             {
-                try
-                {
-                    await AfterCleanup();
-                }
-                catch (Exception e)
-                {
-                    // Don't skip the rest of this cleanup, or the other scopes' cleanup on shutdown
-                    logger.LogError(e, "Error after disposing project scope {ProjectName}", projectName);
-                }
+                MiniLcm.Value.Dispose();
+                MiniLcm.Dispose();
+                await serviceScope.DisposeAsync();
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Error disposing project scope {ProjectName}", projectName);
+            }
+            try
+            {
+                if (AfterCleanup is not null) await AfterCleanup();
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Error after disposing project scope {ProjectName}", projectName);
             }
             //cleanup the dotnet object reference, this will not trigger this callback again
             Cleanup?.Dispose();

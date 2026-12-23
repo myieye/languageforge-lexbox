@@ -52,6 +52,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
     IKeepAwake keepAwake,
     ProjectEventBus projectEventBus,
     StartupProjectWarmup startupProjectWarmup,
+    ProjectSaveQueue saveQueue,
     IServiceProvider serviceProvider)
 {
     private IProjectProvider? FwDataProjectProvider => projectProviders.FirstOrDefault(p => p.DataFormat == ProjectDataFormat.FwData);
@@ -279,6 +280,8 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         return Task.Run(async () =>
         {
             await startupProjectWarmup.WaitUntilDone();
+            // A save that runs later would bring back an empty database file
+            if (crdtProjectsService.GetProject(code) is { } project) await saveQueue.WaitForRunningSaves(project);
             await crdtProjectsService.DeleteProject(code);
         });
     }

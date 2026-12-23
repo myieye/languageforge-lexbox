@@ -1,4 +1,5 @@
 using FwLiteShared.Analytics;
+using FwLiteShared.Projects;
 using FwLiteShared.Services;
 using FwLiteShared.Sync;
 using FwLiteShared.Tests.AppUpdate;
@@ -121,6 +122,31 @@ public class ProjectServicesProviderTests : IDisposable
 
         entry!.CitationForm["de"].Should().Be("typed 8");
         await Task.WhenAll(saves);
+    }
+
+    [Fact]
+    public async Task DeletingAnEntryOrTheProject_LetsTheSentEditsFinishFirst()
+    {
+        await using var services = await StartWithExampleProject();
+        await using var circuit = services.CreateAsyncScope();
+        var scope = await circuit.ServiceProvider.GetRequiredService<ProjectServicesProvider>().OpenCrdtProject("example");
+        var api = scope!.MiniLcm.Value;
+        var before = (await api.GetEntries())[0];
+
+        List<Task> saves = [];
+        for (var i = 1; i <= 8; i++)
+        {
+            var after = WithCitationForm(before, $"typed {i}");
+            saves.Add(api.UpdateEntry(before, after));
+            before = after;
+        }
+        saves.Add(api.DeleteEntry(before.Id));
+        var leavingTheProject = scope.CleanupAsync();
+        await circuit.ServiceProvider.GetRequiredService<CombinedProjectsService>().DeleteProject("example");
+
+        saves.Should().OnlyContain(save => save.IsCompletedSuccessfully);
+        await leavingTheProject;
+        Directory.GetFiles(_projectPath, "example*").Should().BeEmpty();
     }
 
     private async Task<ServiceProvider> StartWithExampleProject()
