@@ -33,4 +33,22 @@ export class ProjectPage {
     await this.entriesList.entryWithText(filter).click();
     await this.entryView.waitForEntryLoaded();
   }
+
+  /** Syncs with the FieldWorks project in Lexbox and checks how many changes each side got. */
+  async syncWithFieldWorksClassic({fwdataChanges, crdtChanges}: {fwdataChanges: number; crdtChanges: number}) {
+    function changes(count: number) {
+      return count === 1 ? '1 change' : `${count} changes`;
+    }
+    await this.page.getByRole('button', {name: 'Sync Changes'}).click();
+    const dialog = this.page.getByRole('dialog');
+    await dialog.getByRole('button', {name: 'FieldWorks Classic (in Lexbox)'}).click();
+    await dialog.getByRole('button', {name: 'Sync', exact: true}).click();
+    await expect(
+      this.page.getByText(
+        `Sync complete. ${changes(fwdataChanges)} were applied to FieldWorks Classic. ${changes(crdtChanges)} were applied to FieldWorks Lite.`,
+      ),
+    ).toBeVisible({timeout: 120_000});
+    // It closes itself once both sides are up to date
+    await expect(dialog).toBeHidden();
+  }
 }
