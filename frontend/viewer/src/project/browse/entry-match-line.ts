@@ -1,10 +1,9 @@
-// Finds the field value that explains why an entry is among the results from definitions and examples,
-// for a row that doesn't show the match itself.
+// Finds the field value that explains why an entry is among the search results, for a row that doesn't show the match itself.
 import type {IEntry} from '$lib/dotnet-types';
 import {findTextMatches, type TextMatchOptions} from '$lib/utils/text-match';
 import {asString} from '$project/data/writing-system-service.svelte';
 
-export type MatchField = 'definition' | 'example' | 'translation';
+export type MatchField = 'lexemeForm' | 'citationForm' | 'gloss' | 'definition' | 'example' | 'translation';
 
 export interface EntryMatchLine {
   field: MatchField;
@@ -25,13 +24,23 @@ const MAX_LENGTH = 80;
 // Short enough that the match lands inside the two lines the row shows, after the label, on a narrow list.
 const LEAD = 24;
 
-/** The first match in sense order: per sense its definition, then its examples, each followed by its translations. */
+/**
+ * The first match in the fields every search covers (word, then glosses). Without one, the first match in sense order:
+ * per sense its definition, then its examples, each followed by its translations.
+ */
 export function findEntryMatchLine(entry: IEntry, options: EntryMatchOptions): EntryMatchLine | undefined {
   const query = options.query.trim();
   if (!query) return undefined;
   const {vernacular, analysis} = options;
 
   function* candidates(): Generator<[MatchField, string, string | undefined]> {
+    for (const ws of vernacular) {
+      yield ['lexemeForm', ws, entry.lexemeForm[ws]];
+      yield ['citationForm', ws, entry.citationForm[ws]];
+    }
+    for (const sense of entry.senses) {
+      for (const ws of analysis) yield ['gloss', ws, sense.gloss[ws]];
+    }
     for (const sense of entry.senses) {
       for (const ws of analysis) yield ['definition', ws, asString(sense.definition?.[ws])];
       for (const example of sense.exampleSentences) {

@@ -181,6 +181,29 @@ test.describe('Results from definitions and examples', () => {
     });
   });
 
+  test('a word result that matched in a gloss the row does not show gets a line that does', async ({page}) => {
+    const {list} = parts(page);
+    // the row shows the definition, so the gloss "thing" that found it is hidden
+    await list.searchInput.fill('thing');
+    const hidden = list.entryRows.filter({hasText: 'qzmorethree'}).first();
+    await expect(hidden.getByTestId('match-line')).toContainText('Gloss');
+    await expect(hidden.getByTestId('match-line')).toContainText('thing');
+    // this one's definition has the word too, so its row already shows it
+    const shown = list.entryRows.filter({hasText: 'qzmoretwo'}).first();
+    await expect(shown).toContainText('another thing');
+    await expect(shown.getByTestId('match-line')).toHaveCount(0);
+  });
+
+  test('a space around the search text changes nothing', async ({page}) => {
+    const {list, button} = parts(page);
+    await list.searchInput.fill(` ${DEFINITION_WORD} `);
+    await expect(button).toContainText('2 more results');
+    // two letters and a space are not three letters
+    await list.searchInput.fill('qz ');
+    await expect(list.entryRows.first()).toContainText('qzmore');
+    await expect(button).toHaveCount(0);
+  });
+
   test('a slow answer shows a spinner and skeleton rows, then the rows', async ({page}) => {
     const {list, label, button, moreRows} = parts(page);
     await list.searchInput.fill(DEFINITION_WORD);

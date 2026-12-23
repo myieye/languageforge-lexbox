@@ -79,8 +79,21 @@ describe('findEntryMatchLine', () => {
     expect(findEntryMatchLine(e, {query: '  ', ...writingSystems})).toBeUndefined();
   });
 
-  it('finds nothing when only a core field matches', () => {
-    expect(findEntryMatchLine(entry(sense('pot')), {query: 'mtsuko', ...writingSystems})).toBeUndefined();
+  it('finds a word or a gloss before a definition or an example', () => {
+    const first = sense('a pot for water', [example('mtsuko ukulu')]);
+    const second = sense('');
+    second.gloss = {pt: 'pote de agua', en: 'water pot'};
+    const e = entry(first, second);
+    e.citationForm = {seh: 'mitsuko'};
+    expect(findEntryMatchLine(e, {query: 'mtsuko', ...writingSystems})).toEqual({field: 'lexemeForm', wsId: 'seh', text: 'mtsuko'});
+    expect(findEntryMatchLine(e, {query: 'mits', ...writingSystems})?.field).toBe('citationForm');
+    expect(findEntryMatchLine(e, {query: 'water', ...writingSystems})).toEqual({field: 'gloss', wsId: 'en', text: 'water pot'});
+    expect(findEntryMatchLine(e, {query: 'agua', ...writingSystems})).toEqual({field: 'gloss', wsId: 'pt', text: 'pote de agua'});
+  });
+
+  it('finds right-to-left text without its vowel points', () => {
+    const e = entry(sense('\u05E9\u05B8\u05C1\u05DC\u05D5\u05B9\u05DD'));
+    expect(findEntryMatchLine(e, {query: '\u05E9\u05DC\u05D5\u05DD', ...writingSystems})?.field).toBe('definition');
   });
 
   it('cuts a long value to a window around the match', () => {

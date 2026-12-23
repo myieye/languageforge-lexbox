@@ -154,7 +154,7 @@
   const MORE_COUNT_CAP = 100;
   // The rule of MiniLcm SearchQuery.SupportsExtraFields: 3 letters, combining marks not counted.
   function supportsMoreFields(text: string): boolean {
-    return [...text.normalize('NFC')].filter(char => !/\p{Mn}/u.test(char)).length >= 3;
+    return [...text.trim().normalize('NFC')].filter(char => !/\p{Mn}/u.test(char)).length >= 3;
   }
   const moreFields = $derived(moreFieldsMode !== 'off');
   // The section follows the word results on screen, so it never runs ahead of them.
@@ -569,6 +569,7 @@
                         onclick={() => onSelectEntry(entry)}
                         sortWs={shownSortWs}
                         {previewDictionary}
+                        searchMatch={{query: shownSearch, matchDiacritics: shownMatchDiacritics}}
                         {@attach highlightSearchMatches(shownSearch, {matchDiacritics: shownMatchDiacritics})}/>
             </EntryMenu>
           {:else}

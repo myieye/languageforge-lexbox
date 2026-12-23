@@ -81,12 +81,12 @@ list, then under **View** choose **FieldWorks Classic**. Some FieldWorks Classic
 ## Search your words
 
 Type in the box above the word list. FieldWorks Lite looks in the word itself and in its
-glosses, and marks what matched.
+glosses, and marks what matched. If the list doesn't show the text that matched, the word gets
+an extra line with it.
 
 When your search has 3 letters or more, it can also look in definitions, example sentences
 and their translations. If it finds any there, a button after the words says how many, for
-example **3 more results**, **In definitions and examples**. Select it to list them. Each
-one shows the text that matched. On a project you opened from FieldWorks Classic on this
+example **3 more results**, **In definitions and examples**. Select it to list them. On a project you opened from FieldWorks Classic on this
 computer, the button says **Search definitions and examples** and looks only when you select it.
 
 To get these results for every search, select the filter icon in the search box and check

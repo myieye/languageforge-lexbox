@@ -9,6 +9,8 @@
   import type {Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {entityConfig} from '$lib/views/entity-config';
+  import {pt, tvt} from '$lib/views/view-text';
   import {findEntryMatchLine, type MatchField} from './entry-match-line';
   import {findSearchMatchRanges} from '$lib/utils/search-highlight';
   import type {TextMatchOptions} from '$lib/utils/text-match';
@@ -21,8 +23,8 @@
     /** Writing system being sorted by; the shown headword prefers it. Undefined = default vernacular. */
     sortWs?: string;
     /**
-     * The search that found this entry in a definition or an example. When the row shows no match itself,
-     * it adds one line with the text that matched.
+     * The search that found this entry. When the row shows no match itself (it matched in the gloss of a later
+     * sense, another writing system, an example, ...), it adds one line with the text that matched.
      */
     searchMatch?: TextMatchOptions & {query: string};
   };
@@ -44,6 +46,9 @@
   const partOfSpeech = $derived(entry?.senses?.[0]?.partOfSpeech);
 
   const matchFieldLabels: Record<MatchField, string> = $derived({
+    lexemeForm: pt($tvt(entityConfig.entry.lexemeForm.label), viewService.currentView),
+    citationForm: pt($tvt(entityConfig.entry.citationForm.label), viewService.currentView),
+    gloss: $t`Gloss`,
     definition: $t`Definition`,
     example: $t`Example`,
     translation: $t`Translation`,
@@ -141,7 +146,8 @@
       <!-- The label is inline and the text flows on from it, so the text wraps to the full width of the row. -->
       <div class="mt-1 text-sm line-clamp-2 wrap-break-word" data-testid="match-line">
         <span class="me-1 text-xs text-muted-foreground" data-no-search-highlight>{matchLine.label} · {matchLine.wsLabel}</span>
-        {matchLine.text}
+        <!-- isolated, so right-to-left text keeps its order next to the label -->
+        <bdi>{matchLine.text}</bdi>
       </div>
     {/if}
   {/if}
