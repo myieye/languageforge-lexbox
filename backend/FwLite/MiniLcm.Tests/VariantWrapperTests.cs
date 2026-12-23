@@ -82,6 +82,15 @@ public class VariantWrapperTests
     }
 
     [Fact]
+    public async Task UpdateEntry_TurningAComponentIntoAVariantTheOtherWay_IsAllowed()
+    {
+        _a.Components = [Component(_a, _b)];
+        _b.ComplexForms = [Component(_a, _b)];
+        await _api.UpdateEntry(_a, _a with { Components = [], Variants = [Variant.FromEntries(_b, _a)] });
+        _inner.Verify(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi>()), Times.Once);
+    }
+
+    [Fact]
     public async Task CreateEntry_VariantOfAndMainOfTheSameEntry_Throws()
     {
         var entry = NewEntry();

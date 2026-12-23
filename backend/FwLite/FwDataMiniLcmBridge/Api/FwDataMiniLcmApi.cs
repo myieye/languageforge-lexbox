@@ -1377,27 +1377,17 @@ public class FwDataMiniLcmApi(
     private static void ThrowIfFieldWorksRefuses(ILexEntry owner, ICmObject target)
     {
         if (FieldWorksRefusesLink(owner, target))
-            throw new ValidationException("FieldWorks refuses this link, because it would create a loop.");
+            throw RefusedLinkException();
     }
 
-    /// <summary>Tells the user, because the update itself skips refused links like a sync does</summary>
-    private void ThrowIfFieldWorksRefusesNewLinks(Entry before, Entry after)
-    {
-        var existing = Links(before).ToHashSet();
-        foreach (var (complexFormId, componentId, _) in Links(after).Where(l => !existing.Contains(l)))
-        {
-            if (EntriesRepository.TryGetObject(complexFormId, out var complexForm)
-                // the sense may be created by this update, its entry never is
-                && EntriesRepository.TryGetObject(componentId, out var component))
-                ThrowIfFieldWorksRefuses(complexForm, component);
-        }
+    private static ValidationException RefusedLinkException() =>
+        new("FieldWorks refuses this link, because it would create a loop.");
 
-        static IEnumerable<(Guid, Guid, Guid?)> Links(Entry entry) => entry.Components.Concat(entry.ComplexForms)
-            .Select(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId));
-    }
+    private bool _skippedRefusedLink;
 
     /// <summary>
     /// A sync must not fail on a link FieldWorks refuses. Skipping it is enough: the next sync finds it missing here and undoes it in the CRDT.
+    /// <see cref="UpdateEntry(Entry, Entry, IMiniLcmApi?)"/> does tell the user.
     /// </summary>
     private bool SkipRefusedLink(ComplexFormComponent component)
     {
@@ -1405,6 +1395,7 @@ public class FwDataMiniLcmApi(
             return false;
         logger.LogWarning("Skipped a component link that would create a loop in FieldWorks: {ComplexFormEntryId} to {ComponentEntryId}, sense {ComponentSenseId}",
             component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
+        _skippedRefusedLink = true;
         return true;
     }
 
@@ -1548,8 +1539,9 @@ public class FwDataMiniLcmApi(
             "Revert entry",
             async () =>
             {
-                ThrowIfFieldWorksRefusesNewLinks(before, after);
+                _skippedRefusedLink = false;
                 await EntrySync.SyncFull(before, after, api ?? this);
+                if (_skippedRefusedLink) throw RefusedLinkException();
             });
         return await GetEntry(after.Id) ?? throw new NullReferenceException("unable to find entry with id " + after.Id);
     }

@@ -303,8 +303,9 @@ public partial class MiniLcmApiValidationWrapper(
         var existingVariants = before.VariantOf.Concat(before.Variants).Select(v => v.Key()).ToHashSet();
         await ThrowIfMainSenseNotInEntry(after,
             after.VariantOf.Concat(after.Variants).Where(v => !existingVariants.Contains(v.Key())));
-        // Links removed in the same update still count, because they can be removed after the new ones are added
-        await ThrowIfCreatesLoop([..ToLinks(after).Except(ToLinks(before))]);
+        var linksBefore = ToLinks(before);
+        var linksAfter = ToLinks(after);
+        await ThrowIfCreatesLoop([..linksAfter.Except(linksBefore)], removed: [..linksBefore.Except(linksAfter)]);
         return await _api.UpdateEntry(before, after, api ?? this);
     }
 
@@ -365,7 +366,7 @@ public partial class MiniLcmApiValidationWrapper(
     private static LinkGraph.Link ToLink(Variant v) =>
         new(v.VariantEntryId, v.MainEntryId, v.MainSenseId is not null);
 
-    private async Task ThrowIfCreatesLoop(LinkGraph.Link[] added)
+    private async Task ThrowIfCreatesLoop(LinkGraph.Link[] added, LinkGraph.Link[]? removed = null)
     {
         foreach (var link in added)
         {
@@ -377,8 +378,10 @@ public partial class MiniLcmApiValidationWrapper(
         {
             foreach (var link in added.Where(l => l.FromEntryId == entryId)) yield return link;
             if (await ReadApi.GetEntry(entryId) is not { } entry) yield break;
-            foreach (var component in entry.Components) yield return ToLink(component);
-            foreach (var variant in entry.VariantOf) yield return ToLink(variant);
+            foreach (var link in entry.Components.Select(ToLink).Concat(entry.VariantOf.Select(ToLink)))
+            {
+                if (removed?.Contains(link) is not true) yield return link;
+            }
         }
     }
 
