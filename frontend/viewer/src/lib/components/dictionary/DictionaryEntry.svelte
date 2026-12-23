@@ -7,6 +7,8 @@
   import type {Snippet} from 'svelte';
   import Headwords from './Headwords.svelte';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {showsField} from '$lib/views/view-data';
+  import type {FieldId} from '$lib/views/entity-config';
   let {
     entry,
     showLinks = false,
@@ -31,7 +33,7 @@
     hideExamples?: boolean;
     /** Render senses as one flowing line (no line break per sense) — for compact previews */
     inline?: boolean;
-    /** false shows every writing system, not just the current view's */
+    /** false shows every field and writing system, not just the current view's */
     respectView?: boolean;
   } = $props();
 
@@ -48,7 +50,14 @@
     (respectView ? wsService.viewAnalysis(viewService.currentView) : wsService.analysis).filter((ws) => !ws.isAudio),
   );
 
-  let senses = $derived(entry.senses.map(getRenderedContent));
+  function shows(fieldId: FieldId): boolean {
+    return !respectView || showsField(viewService.currentView, fieldId);
+  }
+  const showSenses = $derived(
+    (['partOfSpeechId', 'gloss', 'definition', 'sentence', 'translations'] as const).some(shows),
+  );
+
+  let senses = $derived(showSenses ? entry.senses.map(getRenderedContent) : []);
 
   /**
    * Returns the rendered content for a sense.
@@ -59,13 +68,14 @@
   function getRenderedContent(sense: ISense) {
     return {
       id: sense.id,
-      partOfSpeech: partsOfSpeech.current.find((pos) => pos.id === sense.partOfSpeechId)?.label,
+      partOfSpeech:
+        shows('partOfSpeechId') && partsOfSpeech.current.find((pos) => pos.id === sense.partOfSpeechId)?.label,
       glossesAndDefs: analysisWs
         .map((ws) => ({
           wsId: ws.wsId,
           wsAbbr: ws.abbreviation,
-          gloss: sense.gloss[ws.wsId],
-          definition: asString(sense.definition[ws.wsId]),
+          gloss: shows('gloss') && sense.gloss[ws.wsId],
+          definition: shows('definition') && asString(sense.definition[ws.wsId]),
           color: wsService.wsColor(ws.wsId, 'analysis'),
         }))
         .filter(({gloss, definition}) => gloss || definition),
@@ -73,11 +83,11 @@
         id: example.id,
         sentences: [
           ...vernacularWs.map((ws) => ({
-            text: asString(example.sentence[ws.wsId]),
+            text: shows('sentence') && asString(example.sentence[ws.wsId]),
             color: wsService.wsColor(ws.wsId, 'vernacular'),
           })),
           ...analysisWs.map((ws) => ({
-            text: asString(example.translations[0]?.text?.[ws.wsId]),
+            text: shows('translations') && asString(example.translations[0]?.text?.[ws.wsId]),
             color: wsService.wsColor(ws.wsId, 'analysis'),
           })),
         ].filter(({text}) => !!text),
