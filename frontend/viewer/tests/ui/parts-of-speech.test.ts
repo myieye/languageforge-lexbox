@@ -73,6 +73,12 @@ test.describe('Parts of speech', () => {
   test('renames one everywhere', async ({page}) => {
     await openFirstEntry(page);
     const before = (await picker(page).innerText()).trim();
+    // German isn't a language of the project, so the form doesn't show it
+    await page.evaluate(async (name) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const pos = (await api.getPartsOfSpeech()).find((p) => p.name.en === name)!;
+      await api.updatePartOfSpeech(pos, {...pos, name: {...pos.name, de: 'Deutsch'}});
+    }, before);
     await openList(page);
     await listDialog(page).getByRole('button', {name: `Rename ${before}`, exact: true}).click();
     const form = page.getByRole('dialog', {name: 'Rename part of speech'});
@@ -90,6 +96,10 @@ test.describe('Parts of speech', () => {
     await expect(listDialog(page)).toHaveCount(0);
     await expect(picker(page)).toHaveText(/Renamed/);
     expect(await names(page)).not.toContain(before);
+    const renamed = await page.evaluate(async () =>
+      (await window.__PLAYWRIGHT_UTILS__.demoApi.getPartsOfSpeech()).find((pos) => pos.name.en === 'Renamed'),
+    );
+    expect(renamed!.name).toEqual({en: 'Renamed', de: 'Deutsch'});
     await expect(page.getByRole('row').getByText(before, {exact: true})).toHaveCount(0);
   });
 
