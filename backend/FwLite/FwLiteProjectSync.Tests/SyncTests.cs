@@ -835,6 +835,65 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
     }
 
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task ComplexFormTypeAddedToEntryInCrdtAndThenDeleted_DoesNotBlockSync(bool deletedInCrdt, bool newEntry)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var type = await fwdataApi.CreateComplexFormType(new ComplexFormType() { Id = Guid.NewGuid(), Name = new() { { "en", "test type" } } });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var entryId = newEntry ? (await crdtApi.CreateEntry(new Entry() { LexemeForm = { { "en", "Pear" } } })).Id : _testEntry.Id;
+        await crdtApi.AddComplexFormType(entryId, type.Id);
+        await (deletedInCrdt ? crdtApi.DeleteComplexFormType(type.Id) : fwdataApi.DeleteComplexFormType(type.Id));
+
+        await AssertSyncsWithoutDeletedReference(projectSnapshot, entryId, entry => entry.ComplexFormTypes.Select(t => t.Id), type.Id);
+    }
+
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task PublicationAddedToEntryInCrdtAndThenDeleted_DoesNotBlockSync(bool deletedInCrdt, bool newEntry)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var publication = await fwdataApi.CreatePublication(new Publication() { Id = Guid.NewGuid(), Name = new() { { "en", "test publication" } } });
+        // FwData puts existing entries in a new publication
+        await fwdataApi.RemovePublication(_testEntry.Id, publication.Id);
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var entryId = newEntry ? (await crdtApi.CreateEntry(new Entry() { LexemeForm = { { "en", "Pear" } } })).Id : _testEntry.Id;
+        await crdtApi.AddPublication(entryId, publication.Id);
+        await (deletedInCrdt ? crdtApi.DeletePublication(publication.Id) : fwdataApi.DeletePublication(publication.Id));
+
+        await AssertSyncsWithoutDeletedReference(projectSnapshot, entryId, entry => entry.PublishIn.Select(p => p.Id), publication.Id);
+    }
+
+    private async Task AssertSyncsWithoutDeletedReference(ProjectSnapshot projectSnapshot, Guid entryId, Func<Entry, IEnumerable<Guid>> references, Guid deletedId)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        references((await fwdataApi.GetEntry(entryId))!).Should().NotContain(deletedId);
+
+        // the next sync sees that FwData doesn't have the reference and removes it from CRDT
+        await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        references((await crdtApi.GetEntry(entryId))!).Should().NotContain(deletedId);
+
+        var thirdSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        thirdSync.Should().Be(new SyncResult(CrdtChanges: 0, FwdataChanges: 0));
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task LegacySnapshotWithoutMorphTypesAddsThemToEmptyCrdt()
