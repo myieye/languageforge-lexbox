@@ -34,6 +34,10 @@
     <Compile Include="..\..\FwHeadless\Services\FlexBridgeMetadataCache.cs" Link="Projects\FlexBridgeMetadataCache.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Builds the fixtures against old releases, so it doesn't compile here -->
+    <Compile Remove="Upgrade\fixtures\**" />
+  </ItemGroup>
+  <ItemGroup>
     <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Replay\*.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
