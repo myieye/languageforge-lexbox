@@ -1,5 +1,7 @@
 using LcmCrdt.Data;
+using LcmCrdt.Objects;
 using LinqToDB.EntityFrameworkCore;
+using SIL.Harmony.Changes;
 
 namespace LcmCrdt;
 
@@ -8,6 +10,27 @@ internal record HomographPromotion(Guid EntryId, int NewNumber);
 
 internal static class HomographResolver
 {
+    /// <summary>
+    /// This is our primitive logic for now:
+    /// If 0, we assume the caller did not specify a number, so we're responsible
+    /// for keeping homograph numbers accurate.
+    /// That's it.
+    /// There are other scenarios that we're NOT handling correctly for now:
+    /// Deletes, headword changes, non 0's for inserted entries coming from fwdata etc.
+    /// These will be automatically corrected after 2 fw-headless syncs.
+    /// </summary>
+    /// <returns>the change that promotes the existing entry, if it needs one</returns>
+    internal static async Task<IChange[]> AssignNumber(Entry entry, MiniLcmRepository repo)
+    {
+        if (entry.HomographNumber != 0) return [];
+        var resolution = await ResolveForNewEntry(entry, repo);
+        entry.HomographNumber = resolution.NewEntryNumber;
+        if (resolution.Promotion is not { } promotion) return [];
+        var patchDoc = new SystemTextJsonPatch.JsonPatchDocument<Entry>();
+        patchDoc.Replace(e => e.HomographNumber, promotion.NewNumber);
+        return [.. patchDoc.ToChanges(promotion.EntryId)];
+    }
+
     /// <summary>
     /// Resolves the homograph number for a new entry by finding existing entries in the
     /// same "homograph scope" (same headword + SecondaryOrder) and assigning a number one higher than the max.

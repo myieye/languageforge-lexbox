@@ -302,6 +302,22 @@ internal static class ActivityChangeInfoResolver
         string? Label(MultiString multiString) => BestAlternative(multiString.Values, writingSystemOrder, v => v);
     }
 
+    /// <summary>The name of an object that a person knows it by, in the first writing system that has one.</summary>
+    public static string? PlainName(object? obj, WritingSystems writingSystems)
+    {
+        var name = obj switch
+        {
+            Entry e => EntryQueryHelpers.ComputeHeadwords(e, new Dictionary<MorphTypeKind, MorphType>()),
+            PartOfSpeech p => p.Name,
+            SemanticDomain d => d.Name,
+            Publication p => p.Name,
+            ComplexFormType t => t.Name,
+            _ => null
+        };
+        var label = name is null ? null : BestAlternative(name.Values, BuildWsOrder(writingSystems), v => v);
+        return obj is SemanticDomain { Code: var code } ? $"{code} {label}".Trim() : label;
+    }
+
     // A projected load paired with its deleted-id recovery — the two always go together for a label load, so a
     // deleted object can still be named. (LoadNamed recovers internally.)
     private static async Task<Dictionary<Guid, T>> LoadWithRecovery<T>(ICrdtDbContext db,

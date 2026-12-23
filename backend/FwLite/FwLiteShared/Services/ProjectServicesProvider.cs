@@ -72,7 +72,7 @@ public class ProjectServicesProvider(
                 scope.ProjectData = projectData;
                 scope.Server = server;
                 scope.SetCrdtServices(
-                    ActivatorUtilities.CreateInstance<HistoryServiceJsInvokable>(scopedServices),
+                    ActivatorUtilities.CreateInstance<HistoryServiceJsInvokable>(scopedServices, project),
                     ActivatorUtilities.CreateInstance<SyncServiceJsInvokable>(scopedServices),
                     ActivatorUtilities.CreateInstance<MediaFilesServiceJsInvokable>(scopedServices)
                 );
