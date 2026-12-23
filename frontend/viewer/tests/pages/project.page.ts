@@ -48,7 +48,10 @@ export class ProjectPage {
         `Sync complete. ${changes(fwdataChanges)} were applied to FieldWorks Classic. ${changes(crdtChanges)} were applied to FieldWorks Lite.`,
       ),
     ).toBeVisible({timeout: 120_000});
-    // It closes itself once both sides are up to date
-    await expect(dialog).toBeHidden();
+    // It closes itself, except when a change from the server arrives while it checks for more changes
+    await expect(async () => {
+      if (await dialog.isVisible()) await this.page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden({timeout: 1000});
+    }).toPass({timeout: 30_000});
   }
 }
