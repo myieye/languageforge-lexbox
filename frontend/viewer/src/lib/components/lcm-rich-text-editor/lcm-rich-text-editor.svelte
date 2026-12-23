@@ -204,6 +204,8 @@
     if (!editor) return;
     const newDoc = valueToDoc();
     if (newDoc.eq(editor.state.doc)) return;
+    // Replacing the same text while it is being typed would move the caret and break a composition (e.g. Korean)
+    if (editor.hasFocus() && newDoc.textContent.normalize() === editor.state.doc.textContent.normalize()) return;
     editor.updateState(newState(newDoc));
     if (prevSelection) prevSelection = editor.state.selection;
   });

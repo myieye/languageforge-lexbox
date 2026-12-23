@@ -22,6 +22,19 @@
   }
 
   useIdleService().onLeaving(commitAnyChanges);
+
+  let ref = $state<HTMLInputElement | null>(null);
+
+  // A refresh can bring back the same text in another encoding. Writing that to the input being typed in
+  // would move the caret and break a composition (e.g. Korean).
+  function shownValue() {
+    const shown = ref === document.activeElement ? ref?.value : undefined;
+    return typeof guard.value === 'string' && shown?.normalize() === guard.value.normalize() ? shown : guard.value;
+  }
 </script>
 
-<Input bind:value={guard.value} {...mergeProps({onchange: commitAnyChanges}, rest)} />
+<Input
+  bind:ref
+  bind:value={shownValue, (newValue) => (guard.value = newValue)}
+  {...mergeProps({onchange: commitAnyChanges}, rest)}
+/>

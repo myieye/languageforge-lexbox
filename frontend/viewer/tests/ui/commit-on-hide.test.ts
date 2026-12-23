@@ -52,6 +52,32 @@ test.describe('Text typed in a field that still has focus', () => {
     });
   }
 
+  test('keeps the caret and the text as typed while it is saved', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+    // The real backend stores text decomposed
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const updateEntry = api.updateEntry.bind(api);
+      api.updateEntry = (before, after) => updateEntry(before, JSON.parse(JSON.stringify(after).normalize('NFD')) as typeof after);
+    });
+    await projectPage.selectEntryByFilter(headword);
+    const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
+    const definition = page.locator('[data-field-id="definition"] [contenteditable="true"]').first();
+    for (const [field, word] of [[gloss, 'one'], [definition, 'two']] as const) {
+      await field.click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type(`\u00e9 \u00e9 ${word}`);
+      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+      await leavePage(page, 'visibilitychange');
+      await expect.poll(async () => JSON.stringify(await projectPage.api.getEntry(entryId))).toContain(`e\u0301 e\u0301 ${word}`);
+      await page.waitForTimeout(600); // the refresh after the save
+      await page.keyboard.type('X');
+      expect(await field.evaluate((e) => (e instanceof HTMLInputElement ? e.value : e.textContent))).toBe(`\u00e9 \u00e9X ${word}`);
+    }
+  });
+
   test('is saved by a real reload', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
