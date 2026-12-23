@@ -30,10 +30,7 @@ Makes about 20 edits, syncs each one twice, and reports damage, lost edits and e
 
 Past bugs that can be switched on: 1887, 1912 (use with `noop`), 2035, 2052, 2252, 2304, 2318, 2367, 2374, 2577, 3145. Most need the last commit on this branch, which adds switches to the product code. Drop that commit before reusing anything here.
 
-Two switches currently pass on sena-3 when they should fail:
-
-- **1887** with `wsOrder`: sena-3 has only two vernacular writing systems, so the scenario moves the last one to where it already is. `wsOrder` tests nothing there, with or without the switch. It needs a project with three or more.
-- **2577** with `moveExample`: cause unknown.
+**1887** passes on sena-3 when it should fail. sena-3 has only two vernacular writing systems, so `wsOrder` moves the last one to where it already is, and tests nothing there with or without the switch. It needs a project with three or more.
 
 ## Writing system scenarios
 
