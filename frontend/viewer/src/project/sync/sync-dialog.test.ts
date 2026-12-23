@@ -393,6 +393,13 @@ describe('SyncDialog', () => {
       expect(text()).not.toContain('Pending');
     }, 60_000);
 
+    it('has no green dot after a sync that left something unsent', async () => {
+      await openDialog(fakeSyncService(), true, SyncStatus.Success);
+      await vi.waitFor(() => expect(text()).toContain(threeUnsent));
+      expect(document.querySelector('.bg-green-500')).toBeNull();
+      expect(document.querySelector('.bg-amber-500')).not.toBeNull();
+    }, 60_000);
+
     it('says nothing when the count is unknown', async () => {
       const syncService = fakeSyncService();
       syncService.countUnsentChanges.mockResolvedValue(undefined);

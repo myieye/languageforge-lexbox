@@ -8,9 +8,11 @@ using FwLiteShared.Services;
 using FwLiteShared.Sync;
 using FwLiteShared.Tests.AppUpdate;
 using LcmCrdt;
+using LcmCrdt.Changes.Comments;
 using LexCore.Entities;
 using LexCore.Sync;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -104,6 +106,23 @@ public class SyncServiceTests : IAsyncLifetime
 
         _device.LastStatus.Should().Be(SyncStatus.UnknownError, "the last sync's success no longer holds");
         (await _device.Sync.CountUnsentChanges()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AFailureAfterTheWorkWasSent_IsntReportedAsAFailedSync()
+    {
+        await _otherDevice.Data.AddChange(Guid.NewGuid(), new CreateUserCommentChange(new UserComment { Id = Guid.NewGuid(), CommentThreadId = Guid.NewGuid(), Text = "test" }));
+        await _otherDevice.Sync.ExecuteSync();
+        await _device.Edit();
+        await using (var dbContext = await _device.Scope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync())
+        {
+            await dbContext.Database.ExecuteSqlAsync($"DROP TABLE UnreadComments");
+        }
+
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<Exception>("marking comments as unread needs that table");
+
+        _device.LastStatus.Should().Be(SyncStatus.Success);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(0);
     }
 
     [Fact]
