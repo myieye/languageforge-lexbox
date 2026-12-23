@@ -172,3 +172,90 @@ test.describe('The list is as it was left', () => {
     await expect(page.getByText('Select a word to view details')).toBeVisible();
   });
 });
+
+test.describe('Next and previous word', () => {
+  test('follow the list, also with quick presses, and stop at its ends', async () => {
+    await createWords('qstep', 4);
+    await listSearch().fill('qstep');
+    await expect(headwords()).toHaveCount(4);
+    await headwords().first().click();
+    await expect(openHeadword('qstep1')).toBeVisible();
+    await expect(previousWord()).toHaveAttribute('aria-disabled', 'true');
+
+    await nextWord().evaluate((button: HTMLElement) => { for (let i = 0; i < 3; i++) button.click(); });
+    await expect(openHeadword('qstep4')).toBeVisible();
+    await expect(projectPage.entriesList.selectedEntry).toContainText('qstep4');
+    await expect(nextWord()).toHaveAttribute('aria-disabled', 'true');
+    await nextWord().click({force: true}); // Playwright waits for a button that is off to turn on
+    await expect(openHeadword('qstep4')).toBeVisible();
+
+    await page.keyboard.press('Alt+PageUp');
+    await expect(openHeadword('qstep3')).toBeVisible();
+  });
+
+  test('go on from its place when an edit takes the word out of the filtered list', async () => {
+    await createWords('qleave', 4);
+    await listSearch().fill('qleav');
+    await filterMissing('Senses');
+    await expect(headwords()).toHaveCount(4);
+    await headwords().nth(1).click();
+    await expect(openHeadword('qleave2')).toBeVisible();
+    await projectPage.entryView.addSense('filled in');
+    await expect(headwords()).toHaveText(['qleave1', 'qleave3', 'qleave4']);
+    await expect(openHeadword('qleave2')).toBeVisible();
+
+    await nextWord().click();
+    await expect(openHeadword('qleave3')).toBeVisible();
+    await previousWord().click();
+    await expect(openHeadword('qleave1')).toBeVisible();
+  });
+
+  test('do nothing for a word the search does not list', async () => {
+    await createWords('qgone', 2);
+    await listSearch().fill('qgone');
+    await expect(headwords()).toHaveCount(2);
+    await headwords().first().click();
+    await expect(openHeadword('qgone1')).toBeVisible();
+    await listSearch().fill('qgone2');
+    await expect(headwords()).toHaveCount(1);
+    await expect(nextWord()).toHaveAttribute('aria-disabled', 'true');
+    await expect(previousWord()).toHaveAttribute('aria-disabled', 'true');
+    await expect(openHeadword('qgone1')).toBeVisible();
+  });
+
+  test('reach far down a list that is not loaded yet', async () => {
+    const total = await projectPage.api.countEntries();
+    await projectPage.entriesList.scrollToEnd();
+    await projectPage.entriesList.entryRows.last().click();
+    await expect(nextWord()).toHaveAttribute('aria-disabled', 'true');
+    expect(total).toBeGreaterThan(50);
+    await previousWord().click();
+    await expect(nextWord()).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  test('on a phone, and Back returns to the list at that word', async () => {
+    await openOnPhone();
+    await projectPage.entriesList.entryRows.first().click();
+    for (let i = 0; i < 15; i++) await nextWord().click();
+    const expected = await projectPage.api.getHeadwordAtIndex(15);
+    await expect(openHeadword(expected)).toBeVisible();
+    await page.goBack();
+    await expect(listSearch()).toBeVisible();
+    await expect(projectPage.entriesList.selectedEntry).toContainText(expected);
+    await expect(projectPage.entriesList.selectedEntry).toBeInViewport();
+  });
+});
+
+test('arrow keys move between the rows of the list', async () => {
+  await createWords('qarrow', 3);
+  await listSearch().fill('qarrow');
+  await expect(headwords()).toHaveCount(3);
+  const rows = projectPage.entriesList.entryRows;
+  await rows.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(rows.first()).toBeFocused();
+  await expect(projectPage.entriesList.selectedEntry).toHaveCount(0);
+});

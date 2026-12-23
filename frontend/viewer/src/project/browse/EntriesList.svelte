@@ -469,6 +469,73 @@
     onSelectEntry(entry);
   }
 
+  // --- Stepping to the previous or next entry. Places count the entries only: the word results, then the section after them. ---
+  const placeCount = $derived((results?.count ?? 0) + (moreRowsShown ? moreResults?.count ?? 0 : 0));
+  /** Undefined until it is looked up, -1 when the entry is in neither part of the list. */
+  const selectedPlace = $derived.by(() => {
+    if (!selectedEntryId || !results) return undefined;
+    const wordIndex = results.indexById.get(selectedEntryId);
+    if (wordIndex !== -1 || !moreRowsShown) return wordIndex;
+    const moreIndex = moreResults?.indexById.get(selectedEntryId);
+    return moreIndex === undefined || moreIndex < 0 ? moreIndex : results.count + moreIndex;
+  });
+  // An edit can take the entry out of a filtered list, for example once its missing gloss is filled in.
+  // Stepping then goes on from where it was: the entry now in its place is the next one.
+  let lastPlace = $state.raw<{id: string, queryKey: string, place: number}>();
+  watch(() => [selectedEntryId, results?.queryKey, selectedPlace] as const, ([id, queryKey, place]) => {
+    if (id && queryKey && place !== undefined && place >= 0) lastPlace = {id, queryKey, place};
+  });
+  function placeBeside(place: number | undefined, direction: 1 | -1): number | undefined {
+    let beside: number;
+    if (place !== undefined && place >= 0) {
+      beside = place + direction;
+    } else {
+      if (!lastPlace || lastPlace.id !== selectedEntryId || lastPlace.queryKey !== results?.queryKey) return undefined;
+      beside = direction === 1 && place === -1 ? lastPlace.place : lastPlace.place + direction;
+    }
+    return beside >= 0 && beside < placeCount ? beside : undefined;
+  }
+
+  export function canStep(direction: 1 | -1): boolean {
+    return placeBeside(selectedPlace, direction) !== undefined;
+  }
+
+  async function stepOnce(direction: 1 | -1): Promise<void> {
+    // A refresh during a lookup makes its answer meaningless, so ask again on the new results.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const from = results;
+      if (!entryLoader || !from || !selectedEntryId) return;
+      const row = await rowIndexOf(entryLoader, selectedEntryId);
+      if (from !== results) continue;
+      const place = placeBeside(row < from.count ? row : row - moreStart + from.count, direction);
+      if (place === undefined) return;
+      const entry = await (place < from.count
+        ? entryLoader.getOrLoadEntryByIndex(place)
+        : moreLoader?.getOrLoadEntryByIndex(place - from.count));
+      if (from !== results) continue;
+      if (entry) onSelectEntry(entry);
+      return;
+    }
+  }
+  // One after the other, so pressing the button three times goes three entries on.
+  let stepping = Promise.resolve();
+  export function step(direction: 1 | -1): Promise<void> {
+    return stepping = stepping.then(() => stepOnce(direction)).catch((error: unknown) => {
+      AppNotification.error($t`Failed to load entries`, error instanceof Error ? error.message : undefined);
+    });
+  }
+
+  /** Up and down move between the rows, so a long list doesn't take a Tab per row. Enter opens the row, as before. */
+  function onListKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    const rows = [...tableElem?.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton]), [data-more-label] button') ?? []];
+    const current = rows.findIndex(row => row === event.target);
+    if (current < 0) return;
+    event.preventDefault();
+    rows[current + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+  }
+
   export async function selectNextEntry(): Promise<IEntry | undefined> {
     const next = await entryLoader?.getNextEntry(selectedEntryId);
     if (next) onSelectEntry(next);
@@ -576,7 +643,9 @@
     {/if}
   </p>
 {/if}
-<div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}>
+<!-- The keys come from the rows, which are buttons. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem} onkeydown={onListKeydown}>
   {#if progressBar.visible}
     <div class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-primary/20" role="progressbar" aria-label={$t`Loading...`}>
       <div class="h-full w-2/5 bg-primary animate-indeterminate-bar motion-reduce:animate-none"></div>

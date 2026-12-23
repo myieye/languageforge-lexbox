@@ -46,11 +46,14 @@
     onClose,
     showClose = false,
     showComments = $bindable(false),
+    step = undefined,
   }: {
     entryId: string;
     onClose?: () => void;
     showClose?: boolean;
     showComments?: boolean;
+    /** Previous and next in the word list. Left out when there is no list to step through. */
+    step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean};
   } = $props();
 
   // Reactive firewall:
@@ -192,6 +195,16 @@
         </h2>
         <div class="flex shrink-0">
           <ReadonlyChip />
+          {#if step}
+            {@const previous = pt($t`Previous entry`, $t`Previous word`, viewService.currentView)}
+            {@const next = pt($t`Next entry`, $t`Next word`, viewService.currentView)}
+            <!-- Up and down, as in the list, so there is nothing to mirror in a right-to-left interface.
+                 aria-disabled keeps the focus on the button at the end of the list. -->
+            <Button variant="ghost" size="icon" icon="i-mdi-chevron-up" title={previous} aria-label={previous} aria-keyshortcuts="Alt+PageUp"
+              aria-disabled={!step.can(-1)} class="aria-disabled:opacity-50" onclick={() => step.to(-1)} />
+            <Button variant="ghost" size="icon" icon="i-mdi-chevron-down" title={next} aria-label={next} aria-keyshortcuts="Alt+PageDown"
+              aria-disabled={!step.can(1)} class="aria-disabled:opacity-50" onclick={() => step.to(1)} />
+          {/if}
           {#if features.comments}
             <div class="relative">
               <Button

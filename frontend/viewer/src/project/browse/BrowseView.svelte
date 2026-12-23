@@ -119,12 +119,19 @@
     if (browseState.selectedId === restoredId) browseState.selectedId = '';
   });
 
+  const step = {
+    to: (direction: 1 | -1) => void entriesList?.step(direction),
+    can: (direction: 1 | -1) => !!entriesList?.canStep(direction),
+  };
+
   async function onClose() {
     // Selected id is preserved by MasterDetailView so we can scroll back to it.
     await entriesList?.showSelected();
   }
 </script>
 <Hotkey key="e" disabled={!features.write} onHotkey={() => void newEntry()} />
+<Hotkey key="PageUp" modifier="alt" onHotkey={() => step.to(-1)} />
+<Hotkey key="PageDown" modifier="alt" onHotkey={() => step.to(1)} />
 <SidebarPrimaryAction>
   {#snippet children(isOpen: boolean)}
     <PrimaryNewEntryButton active={!IsMobile.value && isOpen} onclick={newEntry}/>
@@ -176,6 +183,7 @@
             entryId={detailSelectedId}
             onClose={close}
             {showClose}
+            step={entriesList && step}
             bind:showComments={() => commentsOpen.current, (v) => commentsOpen.current = v}
           />
         </div>
