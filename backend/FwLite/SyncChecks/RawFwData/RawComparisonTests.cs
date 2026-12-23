@@ -1,0 +1,303 @@
+using System.Text;
+using SyncChecks.Checks;
+
+namespace SyncChecks.RawFwData;
+
+/// <summary>A comparison that misses something makes every check built on it pass, so each of its verdicts is tested here.</summary>
+public class RawComparisonTests
+{
+    private const string EntryId = "10000000-0000-0000-0000-000000000001";
+    private const string SenseId = "20000000-0000-0000-0000-000000000001";
+    private const string NewSenseId = "20000000-0000-0000-0000-000000000002";
+    private const string MsaA = "30000000-0000-0000-0000-00000000000a";
+    private const string MsaB = "30000000-0000-0000-0000-00000000000b";
+    private const string MsaC = "30000000-0000-0000-0000-00000000000c";
+    private const string MsaD = "30000000-0000-0000-0000-00000000000d";
+    private const string Noun = "40000000-0000-0000-0000-00000000000a";
+    private const string Verb = "40000000-0000-0000-0000-00000000000b";
+
+    private static string Entry(string properties, string id = EntryId) => $"""<rt class="LexEntry" guid="{id}">{properties}</rt>""";
+    private static string Sense(string properties, string id = SenseId, string owner = EntryId) =>
+        $"""<rt class="LexSense" guid="{id}" ownerguid="{owner}">{properties}</rt>""";
+    private static string Msa(string id, string partOfSpeech) =>
+        $"""<rt class="MoStemMsa" guid="{id}" ownerguid="{EntryId}"><PartOfSpeech><objsur guid="{partOfSpeech}" t="r" /></PartOfSpeech></rt>""";
+    private static string Gloss(string text, string ws = "en") => $"""<Gloss><AUni ws="{ws}">{text}</AUni></Gloss>""";
+    private static string Definition(string runs) => $"""<Definition><AStr ws="en">{runs}</AStr></Definition>""";
+    private static string Owned(string property, params string[] ids) =>
+        $"<{property}>{string.Concat(ids.Select(id => $"""<objsur guid="{id}" t="o" />"""))}</{property}>";
+
+    private static RawProject Project(params string[] objects) => RawProject.Parse(Xml(objects));
+    private static string Xml(params string[] objects) =>
+        $"""<?xml version="1.0" encoding="utf-8"?><languageproject version="7000072">{string.Concat(objects)}</languageproject>""";
+
+    private static RawComparison Compare(string before, string target, string result) =>
+        RawComparison.Compare(Project(before), Project(target), Project(result));
+
+    [Fact]
+    public void SameProjects_HaveNothingToReport()
+    {
+        var comparison = Compare(Sense(Gloss("a")), Sense(Gloss("a")), Sense(Gloss("a")));
+        comparison.Findings.Should().BeEmpty();
+        comparison.Applied.Should().BeEmpty();
+        comparison.LeftBehind.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ResultMatchesTarget_IsApplied()
+    {
+        var comparison = Compare(Sense(Gloss("a")), Sense(Gloss("b")), Sense(Gloss("b")));
+        comparison.Findings.Should().BeEmpty();
+        comparison.Applied.Should().Equal(new Dictionary<string, int> { ["LexSense.Gloss"] = 1 });
+    }
+
+    [Fact]
+    public void SupportedPropertyLeftBehind_IsNotApplied()
+    {
+        var comparison = Compare(Sense(Gloss("a")), Sense(Gloss("b")), Sense(Gloss("a")));
+        comparison.Findings.Should().Equal(new Finding(FindingKind.NotApplied, "LexSense.Gloss"));
+    }
+
+    [Fact]
+    public void BacklogPropertyLeftBehind_IsCountedButNoFinding()
+    {
+        var comparison = Compare(Entry(Bibliography("a")), Entry(Bibliography("b")), Entry(Bibliography("a")));
+        comparison.Findings.Should().BeEmpty();
+        comparison.LeftBehind.Should().Equal(new Dictionary<string, int> { ["LexEntry.Bibliography"] = 1 });
+    }
+
+    [Fact]
+    public void BacklogPropertyLost_IsDamaged()
+    {
+        Compare(Entry(Bibliography("a")), Entry(Bibliography("a")), Entry("")).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.Bibliography"));
+    }
+
+    private static string Bibliography(string text) => $"""<Bibliography><AUni ws="en">{text}</AUni></Bibliography>""";
+
+    [Fact]
+    public void ResultMatchesNeither_IsWrongValue()
+    {
+        Compare(Sense(Gloss("a")), Sense(Gloss("b")), Sense(Gloss("c"))).Findings
+            .Should().Equal(new Finding(FindingKind.WrongValue, "LexSense.Gloss"));
+    }
+
+    [Fact]
+    public void OnlyResultChanged_IsDamaged()
+    {
+        Compare(Sense(Gloss("a")), Sense(Gloss("a")), Sense(Gloss("b"))).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.Gloss"));
+    }
+
+    [Fact]
+    public void PropertyThatIsNotListed_IsAFindingEvenWhenItWasApplied()
+    {
+        const string property = "<Invented val=\"1\" />";
+        Compare(Sense(""), Sense(property), Sense(property)).Findings
+            .Should().Equal(new Finding(FindingKind.UnlistedProperty, "LexSense.Invented"));
+    }
+
+    [Fact]
+    public void LostObject_IsDamaged()
+    {
+        var both = Entry(Owned("Senses", SenseId)) + Sense(Gloss("a"));
+        Compare(both, both, Entry(Owned("Senses", SenseId))).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.(deleted)"));
+    }
+
+    [Fact]
+    public void ExtraObject_IsDamaged()
+    {
+        Compare(Entry(""), Entry(""), Entry("") + Sense(Gloss("a"))).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.(created)"));
+    }
+
+    [Fact]
+    public void ObjectThatWasNotCreated_IsNotApplied()
+    {
+        Compare(Entry(""), Entry(Owned("Senses", SenseId)) + Sense(Gloss("a")), Entry("")).Findings.Should().BeEquivalentTo(
+        [
+            new Finding(FindingKind.NotApplied, "LexSense.(created)"),
+            new Finding(FindingKind.NotApplied, "LexEntry.Senses"),
+        ]);
+    }
+
+    [Fact]
+    public void ObjectThatWasNotDeleted_IsNotApplied()
+    {
+        Compare(Sense("") + Entry(""), Entry(""), Sense("") + Entry("")).Findings
+            .Should().Equal(new Finding(FindingKind.NotApplied, "LexSense.(deleted)"));
+    }
+
+    [Fact]
+    public void ObjectUnderAnotherOwner_IsDamaged()
+    {
+        const string otherEntry = "10000000-0000-0000-0000-000000000002";
+        var entries = Entry("") + Entry("", otherEntry);
+        Compare(entries + Sense(""), entries + Sense(""), entries + Sense("", owner: otherEntry)).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.(owner)"));
+    }
+
+    [Fact]
+    public void OneWritingSystemLost_IsDamagedEvenWhenAnotherOneWasApplied()
+    {
+        const string before = """<Gloss><AUni ws="en">a</AUni><AUni ws="fr">x</AUni></Gloss>""";
+        const string target = """<Gloss><AUni ws="en">b</AUni><AUni ws="fr">x</AUni></Gloss>""";
+        var comparison = Compare(Sense(before), Sense(target), Sense(Gloss("b")));
+        comparison.Applied["LexSense.Gloss"].Should().Be(1);
+        comparison.Findings.Should().Equal(new Finding(FindingKind.Damaged, "LexSense.Gloss"));
+    }
+
+    [Fact]
+    public void SequenceInAnotherOrder_IsDamaged()
+    {
+        Compare(Entry(Owned("Senses", SenseId, NewSenseId)), Entry(Owned("Senses", SenseId, NewSenseId)), Entry(Owned("Senses", NewSenseId, SenseId)))
+            .Findings.Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.Senses"));
+    }
+
+    [Fact]
+    public void CollectionInAnotherOrder_IsTheSame()
+    {
+        Compare(Entry(Owned("MorphoSyntaxAnalyses", MsaA, MsaB)), Entry(Owned("MorphoSyntaxAnalyses", MsaA, MsaB)), Entry(Owned("MorphoSyntaxAnalyses", MsaB, MsaA)))
+            .Findings.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("""<Run ws="en">a  b</Run>""", """<Run ws="en">a b</Run>""", Difference.WhitespaceOnly)]
+    [InlineData("""<Run ws="en"> </Run>""", """<Run ws="en"></Run>""", Difference.WhitespaceOnly)]
+    [InlineData("""<Run ws="en">é</Run>""", "<Run ws=\"en\">e\u0301</Run>", Difference.NormalFormOnly)]
+    [InlineData("""<Run ws="en">ab</Run>""", """<Run ws="en">a</Run><Run ws="en">b</Run>""", Difference.RunSplitOnly)]
+    [InlineData("""<Run ws="en" bold="on">a</Run>""", """<Run ws="en">a</Run>""", Difference.StyleOnly)]
+    [InlineData("""<Run ws="en">a</Run>""", """<Run ws="fr">a</Run>""", Difference.StyleOnly)]
+    public void SubtleTextDifference_IsReportedAsWhatItIs(string before, string after, Difference expected)
+    {
+        Compare(Sense(Definition(before)), Sense(Definition(before)), Sense(Definition(after))).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, $"LexSense.Definition ({expected})"));
+    }
+
+    [Fact]
+    public void EmptyTextInsteadOfNone_IsReportedAsThat()
+    {
+        Compare(Sense(""), Sense(""), Sense(Gloss(""))).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.Gloss (EmptyVsMissing)"));
+    }
+
+    [Fact]
+    public void DateInAnotherFormat_IsTheSame()
+    {
+        Compare(Entry("""<DateCreated val="2020-1-2 3:04:05.0" />"""), Entry("""<DateCreated val="2020-1-2 3:04:05.0" />"""), Entry("""<DateCreated val="2020-01-02 03:04:05.000" />"""))
+            .Findings.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void DateCreatedChanged_IsDamaged()
+    {
+        Compare(Entry("""<DateCreated val="2020-1-2 3:04:05.0" />"""), Entry("""<DateCreated val="2020-1-2 3:04:05.0" />"""), Entry("""<DateCreated val="2020-1-2 4:04:05.0" />"""))
+            .Findings.Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.DateCreated"));
+    }
+
+    [Fact]
+    public void DateModified_MayChangeWhenAnOwnedObjectChanged()
+    {
+        const string oldDate = """<DateModified val="2020-1-2 3:04:05.0" />""";
+        const string newDate = """<DateModified val="2026-1-2 3:04:05.0" />""";
+        Compare(Entry(oldDate) + Sense(Gloss("a")), Entry(oldDate) + Sense(Gloss("b")), Entry(newDate) + Sense(Gloss("b")))
+            .Findings.Should().BeEmpty();
+        Compare(Entry(oldDate) + Sense(Gloss("a")), Entry(oldDate) + Sense(Gloss("a")), Entry(newDate) + Sense(Gloss("a")))
+            .Findings.Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.DateModified (nothing else changed)"));
+    }
+
+    [Fact]
+    public void NewObjectWithAnotherId_IsMatchedByContent()
+    {
+        // The result has the same two objects under other ids, and in another order
+        var target = Entry(Owned("MorphoSyntaxAnalyses", MsaA, MsaB)) + Msa(MsaA, Noun) + Msa(MsaB, Verb) + Sense(MsaReference(MsaA));
+        var result = Entry(Owned("MorphoSyntaxAnalyses", MsaC, MsaD)) + Msa(MsaC, Verb) + Msa(MsaD, Noun) + Sense(MsaReference(MsaD));
+        var comparison = Compare(Entry("") + Sense(""), target, result);
+        comparison.Findings.Should().BeEmpty();
+        comparison.Applied["MoStemMsa.(created)"].Should().Be(2);
+
+        // The sense now has the wrong one of them
+        var swapped = result.Replace(MsaReference(MsaD), MsaReference(MsaC));
+        Compare(Entry("") + Sense(""), target, swapped).Findings
+            .Should().Equal(new Finding(FindingKind.WrongValue, "LexSense.MorphoSyntaxAnalysis"));
+    }
+
+    private static string MsaReference(string id) => $"""<MorphoSyntaxAnalysis><objsur guid="{id}" t="r" /></MorphoSyntaxAnalysis>""";
+
+    [Fact]
+    public void NewObjectWithAnotherIdThatIsMissing_DoesNotShiftTheOthers()
+    {
+        var target = Entry(Owned("MorphoSyntaxAnalyses", MsaA, MsaB)) + Msa(MsaA, Noun) + Msa(MsaB, Verb);
+        var result = Entry(Owned("MorphoSyntaxAnalyses", MsaC)) + Msa(MsaC, Verb);
+        Compare(Entry(""), target, result).Findings.Should().BeEquivalentTo(
+        [
+            new Finding(FindingKind.NotApplied, "MoStemMsa.(created)"),
+            new Finding(FindingKind.WrongValue, "LexEntry.MorphoSyntaxAnalyses"),
+        ]);
+    }
+
+    [Fact]
+    public void NewObjectsThatCannotBeToldApart_AreReported()
+    {
+        const string adjective = "40000000-0000-0000-0000-00000000000c";
+        var target = Entry(Owned("MorphoSyntaxAnalyses", MsaA, MsaB)) + Msa(MsaA, Noun) + Msa(MsaB, Verb);
+        var result = Entry(Owned("MorphoSyntaxAnalyses", MsaC)) + Msa(MsaC, adjective);
+        Compare(Entry(""), target, result).Findings
+            .Should().Contain(new Finding(FindingKind.AmbiguousMatch, "MoStemMsa.(created)"));
+    }
+
+    [Fact]
+    public void CustomFieldDefinitionAndModelVersion_AreCompared()
+    {
+        const string field = """<AdditionalFields><CustomField name="Secret" class="LexEntry" type="MultiUnicode" /></AdditionalFields>""";
+        var damaged = RawProject.Parse(Xml(Entry("")).Replace("7000072", "7000073"));
+        RawComparison.FindDamage(Project(field, Entry("")), damaged).Should().BeEquivalentTo(
+        [
+            new Finding(FindingKind.Damaged, "(custom field definition).(deleted)"),
+            new Finding(FindingKind.Damaged, "(project).ModelVersion"),
+        ]);
+    }
+
+    [Fact]
+    public void CustomFieldValue_IsComparedWithoutNamingTheField()
+    {
+        const string value = """<Custom name="Secret"><AUni ws="en">a</AUni></Custom>""";
+        RawComparison.FindDamage(Project(Entry(value)), Project(Entry("")))
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.(custom field)"));
+    }
+
+    [Fact]
+    public void UnknownElement_IsRefused()
+    {
+        var read = () => Project("<Surprise />");
+        read.Should().Throw<InvalidDataException>();
+    }
+
+    [Fact]
+    public async Task OtherFiles_AreCompared()
+    {
+        var folder = Directory.CreateTempSubdirectory("SyncChecks").FullName;
+        try
+        {
+            var project = new FwDataMiniLcmBridge.FwDataProject("p", folder);
+            Directory.CreateDirectory(Path.Combine(project.ProjectFolder, "WritingSystemStore"));
+            await File.WriteAllTextAsync(project.FilePath, Xml(Entry("")), Encoding.UTF8);
+            var ldml = Path.Combine(project.ProjectFolder, "WritingSystemStore", "en.ldml");
+            var settings = Path.Combine(project.ProjectFolder, "settings.xml");
+            await File.WriteAllTextAsync(ldml, """<ldml><identity><language type="en" /></identity></ldml>""");
+            await File.WriteAllTextAsync(settings, "a");
+            var before = RawProject.Load(project);
+            await File.WriteAllTextAsync(ldml, """<ldml><identity><language type="fr" /></identity></ldml>""");
+            await File.WriteAllTextAsync(settings, "b");
+            RawComparison.FindDamage(before, RawProject.Load(project)).Should().BeEquivalentTo(
+            [
+                new Finding(FindingKind.Damaged, "(writing system file).identity/language"),
+                new Finding(FindingKind.Damaged, "(other file).Content"),
+            ]);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+}

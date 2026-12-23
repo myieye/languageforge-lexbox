@@ -1,0 +1,132 @@
+using System.Xml.Linq;
+using SyncChecks.Checks;
+
+namespace SyncChecks.RawFwData;
+
+/// <summary>
+/// Judges a FLEx project that a change was synced onto, by comparing every property of every object in three projects:
+/// the one before the change, the one in which FLEx made the change, and the sync's result.
+/// </summary>
+/// <remarks>
+/// <list type="table">
+/// <item><term>Result matches the target</term><description>Applied.</description></item>
+/// <item><term>Result still matches the project before</term><description>
+/// Left behind. That is a finding if <see cref="FwLiteSupport"/> says FwLite supports the property, otherwise it is counted.</description></item>
+/// <item><term>Result matches neither</term><description><see cref="FindingKind.WrongValue"/></description></item>
+/// <item><term>Result changed, though the other two agree</term><description><see cref="FindingKind.Damaged"/></description></item>
+/// </list>
+/// A change to a property that <see cref="FwLiteSupport"/> doesn't list is a finding even if it was applied, <see cref="FindingKind.UnlistedProperty"/>.
+/// </remarks>
+public class RawComparison
+{
+    public const string Created = "(created)";
+    public const string Deleted = "(deleted)";
+    public const string Owner = "(owner)";
+    private const string DateModified = "DateModified";
+
+    private readonly Dictionary<string, int> _applied = [];
+    private readonly Dictionary<string, int> _leftBehind = [];
+    private readonly Dictionary<(FindingKind Kind, string Subject), int> _findings = [];
+    private readonly HashSet<string> _changedObjects = [];
+    private readonly HashSet<string> _onlyDateModifiedChanged = [];
+
+    /// <summary>How many changes reached the result, by class and property.</summary>
+    public IReadOnlyDictionary<string, int> Applied => _applied;
+
+    /// <summary>How many changes FwLite doesn't support and left alone, by class and property. This is the backlog.</summary>
+    public IReadOnlyDictionary<string, int> LeftBehind => _leftBehind;
+
+    public IReadOnlyList<Finding> Findings => [.. _findings.Select(f => new Finding(f.Key.Kind, f.Key.Subject, f.Value))];
+
+    /// <summary>Whether FLEx changed anything that FwLite should sync.</summary>
+    public static bool HasSupportedChange(RawProject before, RawProject target) =>
+        Compare(before, target, target).Applied.Keys.Any(subject => FwLiteSupport.Of(subject) == Support.Supported);
+
+    /// <summary>Everything that differs between two versions of a project that should be the same.</summary>
+    public static IReadOnlyList<Finding> FindDamage(RawProject before, RawProject result) =>
+        ReferenceEquals(before, result) ? [] : Compare(before, before, result).Findings;
+
+    public static RawComparison Compare(RawProject before, RawProject target, RawProject result)
+    {
+        var comparison = new RawComparison();
+        var (resultObjects, ambiguous) = NewObjectMatcher.UseTargetIds(before, target, result);
+        foreach (var className in ambiguous) comparison.AddFinding(FindingKind.AmbiguousMatch, $"{className}.{Created}");
+        foreach (var id in before.Objects.Keys.Union(target.Objects.Keys).Union(resultObjects.Keys))
+        {
+            comparison.CompareObject(
+                before.Objects.GetValueOrDefault(id),
+                target.Objects.GetValueOrDefault(id),
+                resultObjects.GetValueOrDefault(id));
+        }
+        comparison.JudgeDateModified(resultObjects);
+        return comparison;
+    }
+
+    private void CompareObject(RawObject? before, RawObject? target, RawObject? result)
+    {
+        var (id, className) = (result ?? target ?? before)! switch { var o => (o.Id, o.Class) };
+        // FwLite can't know of a change to these files, so the only right result is that they stay the same
+        if (className == RawProject.OtherFileClass) target = before;
+
+        Judge(before is null ? Created : Deleted, Text(before?.Class), Text(target?.Class), Text(result?.Class));
+        // When the object itself is missing or extra, a list of its properties would only repeat that
+        if (result is null || target is null) return;
+
+        Judge(Owner, Text(before?.OwnerId), Text(target?.OwnerId), Text(result.OwnerId));
+        var objects = new[] { before, target, result }.OfType<RawObject>().ToArray();
+        foreach (var part in objects.SelectMany(o => o.Parts.Keys).Distinct())
+        {
+            // An empty property element says nothing beside the texts another version has in it
+            if (part.WritingSystem is null && objects.Any(o => o.Parts.Keys.Any(p => p.Property == part.Property && p.WritingSystem is not null))) continue;
+            var (b, t, r) = (Value(before), Value(target), Value(result));
+            if (part.Property == DateModified)
+            {
+                if (PropertyValue.Compare(b, r) != Difference.None && PropertyValue.Compare(t, r) != Difference.None) _onlyDateModifiedChanged.Add(id);
+                continue;
+            }
+            Judge(part.ReportedName, b, t, r);
+
+            XElement? Value(RawObject? obj) => obj?.Parts.GetValueOrDefault(part);
+        }
+
+        void Judge(string property, XElement? b, XElement? t, XElement? r)
+        {
+            var fromTarget = PropertyValue.Compare(t, r);
+            var fromBefore = PropertyValue.Compare(b, r);
+            if (fromTarget == Difference.None && fromBefore == Difference.None) return;
+            _changedObjects.Add(id);
+
+            var subject = $"{className}.{property}";
+            var support = FwLiteSupport.Of(subject);
+            if (fromTarget != Difference.None && IgnoredDifferences.IsIgnored(subject, fromTarget)) return;
+            if (PropertyValue.Compare(b, t) == Difference.None) AddFinding(FindingKind.Damaged, Describe(subject, fromTarget));
+            else if (fromTarget != Difference.None && fromBefore != Difference.None) AddFinding(FindingKind.WrongValue, Describe(subject, fromTarget));
+            else if (support == Support.Unlisted) AddFinding(FindingKind.UnlistedProperty, subject);
+            else if (fromTarget == Difference.None) Add(_applied, subject);
+            else if (support == Support.Supported) AddFinding(FindingKind.NotApplied, Describe(subject, fromTarget));
+            else Add(_leftBehind, subject);
+        }
+    }
+
+    // Sync sets it to the time of the sync, which is right only on an entry that did change, itself or in an object it owns
+    private void JudgeDateModified(IReadOnlyDictionary<string, RawObject> resultObjects)
+    {
+        var changed = new HashSet<string>();
+        foreach (var changedId in _changedObjects)
+        {
+            for (var id = changedId; id is not null && changed.Add(id); id = resultObjects.GetValueOrDefault(id)?.OwnerId) { }
+        }
+        foreach (var id in _onlyDateModifiedChanged.Except(changed))
+            AddFinding(FindingKind.Damaged, $"{resultObjects[id].Class}.{DateModified} (nothing else changed)");
+    }
+
+    private static string Describe(string subject, Difference difference) =>
+        difference == Difference.Value ? subject : $"{subject} ({difference})";
+
+    private static XElement? Text(string? text) => text is null ? null : new XElement("Uni", text);
+
+    private void AddFinding(FindingKind kind, string subject) => Add(_findings, (kind, subject));
+
+    private static void Add<T>(Dictionary<T, int> counts, T key) where T : notnull =>
+        counts[key] = counts.GetValueOrDefault(key) + 1;
+}
