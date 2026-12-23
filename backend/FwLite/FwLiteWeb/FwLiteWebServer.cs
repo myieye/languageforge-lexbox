@@ -49,7 +49,12 @@ public static class FwLiteWebServer
             //todo os should be web, when the server is running remotely to the client, but linux runs the server locally so we will default using the OS to determine the platform (the default value)
         });
         builder.Logging.AddDebug();
-        builder.Services.AddRazorComponents().AddInteractiveServerComponents(circuitOptions => circuitOptions.DetailedErrors = true);
+        builder.Services.AddRazorComponents().AddInteractiveServerComponents(circuitOptions =>
+        {
+            circuitOptions.DetailedErrors = true;
+            // Resuming an expired circuit leaves the page blank, because the viewer isn't started again. Without it, the page reloads.
+            circuitOptions.PersistedCircuitInMemoryMaxRetained = 0;
+        });
         if (builder.Configuration.GetValue("FwLiteWeb:EnableFileLogging", true) &&
             builder.Configuration.GetValue<string>("FwLiteWeb:LogFileName") is { Length: > 0 } logFileName)
         {
