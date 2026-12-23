@@ -122,7 +122,7 @@ public class SyncContext
         return entries.SelectMany(e => e.Senses)
             .SelectMany(s => s.ExampleSentences)
             .SelectMany(x => x.Translations, (x, t) => (ChildId: t.Id, ParentId: x.Id))
-            .Where(t => !Translation.IsMissingTranslationId(t.ChildId))// the legacy placeholder id recurs across examples, so it can never identify a move
+            .Where(t => t.ChildId != Guid.Empty && !Translation.IsMissingTranslationId(t.ChildId))// an empty or legacy placeholder id recurs across examples, so it can never identify a move
             .GroupBy(t => t.ChildId)
             .Select(g => (ChildId: g.Key, ParentId: g.First().ParentId));
     }
