@@ -244,6 +244,41 @@ test.describe('Typing with an input method in a rich-text field', () => {
     await expectSaved(page, note, 'en', [{text: 'abx', ws: 'en'}]);
   });
 
+  test('a line break can be undone', async ({page}) => {
+    const note = await openNote(page, []);
+    await note.click();
+    await page.keyboard.type('ab');
+    await page.waitForTimeout(600); // longer than the undo history's grouping of quick edits
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.type('x');
+    await expectSaved(page, note, 'en', [{text: 'abx', ws: 'en'}]);
+  });
+
+  test('a composition that never gets any text saves nothing', async ({page}) => {
+    const note = await openNote(page, []);
+    const updates = () => page.evaluate(() => (window as unknown as {updates: number}).updates);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const updateEntry = api.updateEntry.bind(api);
+      const counter = Object.assign(window, {updates: 0});
+      api.updateEntry = (...args) => {
+        counter.updates++;
+        return updateEntry(...args);
+      };
+    });
+    await note.click();
+    for (const type of ['compositionstart', 'compositionend']) await note.dispatchEvent(type);
+    await note.blur();
+    await page.waitForTimeout(500);
+    expect(await updates()).toBe(0);
+    // the counter does see a save
+    await note.click();
+    await composeKaba();
+    await expectSaved(page, note, 'en', [{text: 'kaba', ws: 'en'}]);
+    expect(await updates()).toBe(1);
+  });
+
   test('ordinary typing in a never-filled field can be undone, erased and composed over', async ({page}) => {
     const note = await openNote(page, []);
     await note.click();
