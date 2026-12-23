@@ -5,6 +5,8 @@ import {vt, type ViewText} from './view-text';
 export interface FieldData {
   helpId: string;
   label: ViewText;
+  /** One of the few fields the new word dialog offers */
+  newEntry?: true;
   /** Text with a value per writing system: which ones, and whether it's rich text */
   text?: {ws: 'vernacular' | 'analysis'; rich: boolean};
 }
@@ -54,6 +56,7 @@ export const entityConfig = {
       label: vt(msg`Lexeme form`, msg`Word`),
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Lexeme_Form_field.htm',
       text: {ws: 'vernacular', rich: false},
+      newEntry: true,
     },
     morphType: {
       label: msg`Morph type`,
@@ -63,6 +66,7 @@ export const entityConfig = {
       label: vt(msg`Citation form`, msg`Display as`),
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Citation_Form_field.htm',
       text: {ws: 'vernacular', rich: false},
+      newEntry: true,
     },
     complexForms: {
       label: vt(msg`Complex forms`, msg`Part of`),
@@ -97,15 +101,18 @@ export const entityConfig = {
       label: msg`Gloss`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Sense_level_fields/Gloss_field_Sense.htm',
       text: {ws: 'analysis', rich: false},
+      newEntry: true,
     },
     definition: {
       label: msg`Definition`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Sense_level_fields/definition_field.htm',
       text: {ws: 'analysis', rich: true},
+      newEntry: true,
     },
     partOfSpeechId: {
       label: vt(msg`Grammatical info.`, msg`Part of speech`),
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Sense_level_fields/Grammatical_Info_field.htm',
+      newEntry: true,
     },
     semanticDomains: {
       label: msg`Semantic domains`,
@@ -157,4 +164,11 @@ export function isBorrowedField(entityType: EntityType, fieldId: string): fieldI
 
 export function entityFieldIds<T extends EntityType>(entityType: T): EntityFields<T>[] {
   return Object.keys(entityConfig[entityType]).filter((k): k is EntityFields<T> => k !== '$label');
+}
+
+export function newEntryFieldIds(): FieldId[] {
+  return Object.values(entityConfig)
+    .flatMap(fields => Object.entries<FieldData | ViewText>(fields))
+    .filter(([, field]) => typeof field === 'object' && 'newEntry' in field)
+    .map(([fieldId]) => fieldId as FieldId);
 }
