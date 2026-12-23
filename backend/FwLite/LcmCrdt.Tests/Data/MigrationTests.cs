@@ -87,6 +87,27 @@ public partial class MigrationTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProjectedForeignKeysNoAction_RebuildsSnapshotsOnlyWhenAProjectedRowIsMissing(bool rowIsMissing)
+    {
+        await _helper.InitializeAsync();
+        var api = _helper.Services.GetRequiredService<IMiniLcmApi>();
+        var dataModel = _helper.Services.GetRequiredService<DataModel>();
+        await using var dbContext = await _helper.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var before = await TakeProjectSnapshot(api);
+        var example = before.Entries.SelectMany(e => e.Senses).SelectMany(s => s.ExampleSentences).First();
+
+        await dbContext.Database.ExecuteSqlAsync($"DELETE FROM __EFMigrationsHistory WHERE MigrationId LIKE '%_ProjectedForeignKeysNoAction'");
+        if (rowIsMissing) await dbContext.ExampleSentences.Where(e => e.Id == example.Id).ExecuteDeleteAsync();
+        await dbContext.Database.MigrateAsync();
+        var result = await dataModel.ReconcileModelVersions();
+
+        result.FullRegeneration.Should().Be(rowIsMissing);
+        (await TakeProjectSnapshot(api)).Should().BeEquivalentTo(before);
+    }
+
+    [Theory]
     [InlineData(RegressionTestHelper.RegressionVersion.v1)]
     [InlineData(RegressionTestHelper.RegressionVersion.v2)]
     [Trait("Category", "Verified")]

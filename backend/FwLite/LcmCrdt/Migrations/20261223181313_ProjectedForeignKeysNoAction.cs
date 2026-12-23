@@ -27,6 +27,25 @@ public partial class _20261223181313_ProjectedForeignKeysNoAction : Migration
             CREATE TABLE "__BumpSchemaVersion" ("Id" INTEGER);
             DROP TABLE "__BumpSchemaVersion";
             """);
+
+        // The cascades left projects with rows missing from these tables, though their snapshots are still there.
+        // For those, forget the applied model versions, so DataModel.ReconcileModelVersions, which runs right after the
+        // migrations, rebuilds everything from the commits.
+        migrationBuilder.Sql("""
+            WITH "Latest" AS (
+                SELECT s."EntityId", s."EntityIsDeleted",
+                    row_number() OVER (PARTITION BY s."EntityId" ORDER BY c."DateTime" DESC, c."Counter" DESC, c."Id" DESC) AS "Rank"
+                FROM "Snapshots" s JOIN "Commits" c ON c."Id" = s."CommitId"
+                WHERE s."TypeName" IN ('ComplexFormComponent', 'ExampleSentence', 'Sense')
+            )
+            DELETE FROM "LocalState"
+            WHERE "Key" = 'harmony:modelVersions' AND EXISTS (
+                SELECT 1 FROM "Latest"
+                WHERE "Rank" = 1 AND NOT "EntityIsDeleted" AND "EntityId" NOT IN (
+                    SELECT "Id" FROM "ComplexFormComponents"
+                    UNION ALL SELECT "Id" FROM "ExampleSentence"
+                    UNION ALL SELECT "Id" FROM "Sense"));
+            """);
     }
 
     /// <inheritdoc />
