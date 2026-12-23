@@ -14,7 +14,6 @@ describe('AppNotification.promise', () => {
     return toast.getActiveToasts()[0];
   }
 
-
   beforeEach(() => {
     toast.dismiss();
   });
