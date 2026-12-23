@@ -1,5 +1,6 @@
 using MiniLcm.Models;
 using SIL.LCModel;
+using SyncChecks.GeneratedProjects;
 using SyncChecks.Projects;
 using SyncChecks.RawFwData;
 using Xunit.Abstractions;
@@ -65,6 +66,7 @@ public class PictureTests(ITestOutputHelper output) : FootprintTests(output)
         var file = pictures[1].References("PictureFile")[0];
         return new()
         {
+            FirstInFlex = NamePictureFolder,
             InFwLite = api => api.EditEntry(entry, e => e.Senses[0].Pictures[0].MediaUri = e.Senses[0].Pictures[1].MediaUri),
             Edited = new(pictures[0].Id, "Picture.MediaUri", FwLiteFile(files, file)),
             Expected = [new(pictures[0].Id, "CmPicture.PictureFile", file)],
@@ -95,6 +97,7 @@ public class PictureTests(ITestOutputHelper output) : FootprintTests(output)
         return new()
         {
             ChosenIds = [id],
+            FirstInFlex = NamePictureFolder,
             InFwLite = async api => await api.CreatePicture(entry.Guid, sense.Guid, new()
             {
                 Id = id,
@@ -192,6 +195,9 @@ public class PictureTests(ITestOutputHelper output) : FootprintTests(output)
             StoredChanges = new Dictionary<string, int> { ["ReorderSensePictureChange"] = 1 },
         };
     });
+
+    // FLEx gives the folder this name and keeps all pictures in it. When there is none, sync adds one.
+    private static void NamePictureFolder(ProjectEditor flex) => flex.Set(flex.Cache.LangProject.PicturesOC.First(), "Name", ("en", CmFolderTags.LocalPictures));
 
     private static string FwLiteFile(RawProject files, string file) => ReferencedMediaAdapter.UriOf(files.Objects[file].Value("InternalPath")).ToString();
 }

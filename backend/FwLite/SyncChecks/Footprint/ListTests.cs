@@ -11,6 +11,7 @@ public class ListTests(ITestOutputHelper output) : FootprintTests(output)
 {
     private const string Class = RawObject.PublicationClass;
 
+    /// <summary>FLEx stores where an entry is not published, so every entry has to be taken out of a new publication.</summary>
     [Fact]
     public Task Publication_CreatedInFwLite() => Check(SyncedProject.Untidy, files =>
     {
@@ -25,11 +26,19 @@ public class ListTests(ITestOutputHelper output) : FootprintTests(output)
                 new(list.Id, "CmPossibilityList.Possibilities", $"{string.Join(' ', list.References("Possibilities"))} {id}"),
                 new($"{id}", $"{Class}.(created)", list.Id),
                 new($"{id}", $"{Class}.Name[en]", "new"),
+                .. files.All("LexEntry").Select(e =>
+                    new ObjectChange(e.Id, "LexEntry.DoNotPublishIn", string.Join(' ', e.References("DoNotPublishIn").Append($"{id}").Order(StringComparer.Ordinal)))),
             ],
+            // liblcm also tidies up the entries it writes
+            ControlInFlex = flex =>
+            {
+                var publication = flex.Cache.ServiceLocator.GetInstance<ICmPossibilityFactory>().Create(id, flex.Get<ICmPossibilityList>(list.Id));
+                foreach (var entry in flex.Cache.LangProject.LexDbOA.Entries) entry.DoNotPublishInRC.Add(publication);
+            },
         };
     });
 
-    /// <summary>FLEx stores where an entry is not published, so every entry is in a new publication.</summary>
+    /// <summary>For the same reason, every entry is in a publication that FLEx adds.</summary>
     [Fact]
     public Task Publication_CreatedInFlex() => Check(SyncedProject.Untidy, files =>
     {

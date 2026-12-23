@@ -122,7 +122,7 @@ public class LexemeFormTests(ITestOutputHelper output) : FootprintTests(output)
             Edited = new(form.Id, $"{form.Class}.(owner)", $"{into}"),
             Expected =
             [
-                new($"{into}", $"Entry.LexemeForm[{Vernacular}]", lexemeForm),
+                .. files.Vernacular.Where(ws => form.Text("Form", ws) != "").Select(ws => new ObjectChange($"{into}", $"Entry.LexemeForm[{ws}]", form.Text("Form", ws))),
                 new($"{into}", "Entry.MorphType", $"{kind}"),
                 new($"{into}", "Entry.Senses", string.Join(' ', senses.Select(s => s.Id))),
                 new(merged.Id, "Entry.(deleted)", ""),

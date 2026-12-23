@@ -50,6 +50,19 @@ public class ExampleTests(ITestOutputHelper output) : FootprintTests(output)
     });
 
     [Fact]
+    public Task Translation_EditedInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        var translation = files.Owned(files.Owned(files.Senses(files.Entry("translations"))[0], "Examples")[0], "Translations")[0].Id;
+        return new()
+        {
+            InFlex = flex => flex.Set(flex.Get<ICmTranslation>(translation), "Translation", ("en", "edited")),
+            Edited = new(translation, "CmTranslation.Translation[en]", "edited"),
+            Expected = [new(translation, "Translation.Text[en]", "edited")],
+            StoredChanges = new Dictionary<string, int> { ["UpdateTranslationChange"] = 1 },
+        };
+    });
+
+    [Fact]
     public Task Reference_EditedInFwLite() => Check(SyncedProject.Untidy, files =>
     {
         var entry = files.Entry("mixed languages");
