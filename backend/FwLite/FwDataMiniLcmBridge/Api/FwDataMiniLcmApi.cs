@@ -1541,7 +1541,22 @@ public class FwDataMiniLcmApi(
         var previousSenseId = between?.Previous;
         var nextSenseId = between?.Next;
 
-        var previousSense = previousSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == previousSenseId) : null;
+        var otherSenses = lexEntry.AllSenses.Where(s => s != lexSense).ToList();
+        var previousSense = previousSenseId.HasValue ? otherSenses.Find(s => s.Guid == previousSenseId) : null;
+        var nextSense = nextSenseId.HasValue ? otherSenses.Find(s => s.Guid == nextSenseId) : null;
+
+        if (lexSense.SensesOS.Count > 0)
+        {
+            var followingSense = previousSense is null ? nextSense : otherSenses.ElementAtOrDefault(otherSenses.IndexOf(previousSense) + 1);
+            if (followingSense?.Owner == lexSense)
+            {
+                // it only moves within its own subsenses, so the ones from there on can stay
+                MoveSubsensesInFront(lexSense, followingSense);
+                return;
+            }
+            MoveSubsensesInFront(lexSense);
+        }
+
         if (previousSense is not null)
         {
             if (previousSense.SensesOS.Count > 0)
@@ -1569,7 +1584,6 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        var nextSense = nextSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == nextSenseId) : null;
         if (nextSense is not null)
         {
             // todo the user might have wanted it to be a subsense of whatever is before nextSense
@@ -1582,7 +1596,21 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        lexEntry.SensesOS.Add(lexSense);
+        // not Add: that lists a sense that is already last a second time
+        lexEntry.SensesOS.Insert(lexEntry.SensesOS.Count, lexSense);
+    }
+
+    /// <summary>
+    /// MiniLcm's senses are a flat list, so moving a sense must not move its subsenses, and it can end up below them.
+    /// Moves the subsenses before <paramref name="until"/> (default: all) out of the sense, to right before it.
+    /// </summary>
+    private static void MoveSubsensesInFront(ILexSense lexSense, ILexSense? until = null)
+    {
+        var siblings = lexSense.Owner is ILexSense parent ? parent.SensesOS : lexSense.Entry.SensesOS;
+        foreach (var subsense in lexSense.SensesOS.TakeWhile(s => s != until).ToArray())
+        {
+            siblings.Insert(siblings.IndexOf(lexSense), subsense);
+        }
     }
 
     // inserting/adding also re-parents an example currently owned by a different sense (LCM owning sequences move on insert)
