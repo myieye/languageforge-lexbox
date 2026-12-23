@@ -31,10 +31,10 @@
     tabWithinFilter,
     trackActiveDescendant,
   } from '../ui/select/select-list';
-  import {onDestroy, tick, untrack} from 'svelte';
+  import {onDestroy, tick} from 'svelte';
   import {SvelteMap, SvelteSet} from 'svelte/reactivity';
   import {StompGuard} from '../stomp/stomp-guard.svelte';
-  import {useIdleService} from '$lib/services/idle-service';
+  import {commitWhenAway} from '$lib/services/idle-service';
   import {onEditorCommit} from '../editor/editor-root.svelte';
 
   type Value = ReadonlyDeep<MutableValue>;
@@ -109,10 +109,7 @@
     }
   }
 
-  const idleService = useIdleService();
-  $effect(() => {
-    if (idleService.isIdle) untrack(commitAnyChanges);
-  });
+  commitWhenAway(commitAnyChanges);
   onDestroy(commitAnyChanges);
   onEditorCommit(() => {
     open = false;
