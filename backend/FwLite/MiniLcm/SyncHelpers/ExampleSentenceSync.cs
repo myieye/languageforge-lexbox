@@ -61,9 +61,9 @@ public static class ExampleSentenceSync
             nameof(ExampleSentence.Sentence),
             beforeExampleSentence.Sentence,
             afterExampleSentence.Sentence));
-        if (!Equals(beforeExampleSentence.Reference, afterExampleSentence.Reference))
+        if (MultiStringDiff.HasChanged(beforeExampleSentence.Reference, afterExampleSentence.Reference, out var newReference))
         {
-            patchDocument.Replace(exampleSentence => exampleSentence.Reference, afterExampleSentence.Reference);
+            patchDocument.Replace(exampleSentence => exampleSentence.Reference, newReference);
         }
 
         if (patchDocument.Operations.Count == 0) return null;
