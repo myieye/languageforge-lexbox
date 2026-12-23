@@ -19,7 +19,7 @@ export interface EntryMatchOptions extends TextMatchOptions {
   /** Non-audio writing systems, in project order. */
   vernacular: readonly string[];
   analysis: readonly string[];
-  /** The lexeme form with its morph markers, as a search matches it. Without this, the stored form. */
+  /** The lexeme form with its morph markers. A search matches those only where there is no citation form. */
   displayLexemeForm?: (wsId: string) => string | undefined;
 }
 
@@ -36,10 +36,14 @@ const LEAD = 24;
 export function findEntryMatchLine(entry: IEntry, options: EntryMatchOptions): EntryMatchLine | undefined {
   const query = options.query.trim();
   if (!query) return undefined;
-  const {vernacular, analysis, displayLexemeForm = (ws: string) => entry.lexemeForm[ws]} = options;
+  const {vernacular, analysis, displayLexemeForm} = options;
+
+  function searchedLexemeForm(ws: string): string | undefined {
+    return entry.citationForm[ws]?.trim() || !displayLexemeForm ? entry.lexemeForm[ws] : displayLexemeForm(ws);
+  }
 
   function* candidates(vernacular: WsIds, analysis: WsIds): Generator<[MatchField, string, string | undefined]> {
-    for (const ws of vernacular(entry.lexemeForm)) yield ['lexemeForm', ws, displayLexemeForm(ws)];
+    for (const ws of vernacular(entry.lexemeForm)) yield ['lexemeForm', ws, searchedLexemeForm(ws)];
     for (const ws of vernacular(entry.citationForm)) yield ['citationForm', ws, entry.citationForm[ws]];
     for (const sense of entry.senses) {
       for (const ws of analysis(sense.gloss)) yield ['gloss', ws, sense.gloss[ws]];

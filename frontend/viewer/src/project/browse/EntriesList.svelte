@@ -358,13 +358,22 @@
 
   let tableElem = $state<HTMLElement>();
   const moreRowsShown = $derived(moreFields && showMoreSection && !moreMissing && !!moreResults);
+  let onMoreSettled: (() => void)[] = [];
+  watch(() => morePending, pending => {
+    if (pending) return;
+    onMoreSettled.forEach(resolve => resolve());
+    onMoreSettled = [];
+  });
   /** The entry's row in the whole list: among the word results, or else in the section after them. -1 when it's in neither. */
   async function rowIndexOf(words: EntryLoaderService, id: string): Promise<number> {
     // loaded rows of the section are known not to be word results, which saves looking there
-    const loadedIndex = moreRowsShown ? moreResults?.indexById.get(id) ?? -1 : -1;
+    const loadedIndex = moreRowsShown && !morePending ? moreResults?.indexById.get(id) ?? -1 : -1;
     if (loadedIndex >= 0 && !words.results?.indexById.has(id)) return moreStart + loadedIndex;
     const wordIndex = await words.getOrLoadEntryIndex(id);
-    if (wordIndex >= 0 || !moreRowsShown) return wordIndex;
+    if (wordIndex >= 0) return wordIndex;
+    // The section still has the rows of the last search or sort: its answer has to come from the new ones.
+    if (morePending) await new Promise<void>(resolve => onMoreSettled.push(resolve));
+    if (!moreRowsShown) return -1;
     const moreIndex = await moreLoader?.getOrLoadEntryIndex(id).catch(() => -1) ?? -1;
     return moreIndex >= 0 ? moreStart + moreIndex : -1;
   }
@@ -386,7 +395,7 @@
   });
   // The section loads after the word results and moves with them, so its rows are looked up again then.
   watch(() => ({shown: moreRowsShown, moreResults, moreStart, wordCount: results?.count ?? 0}), (current, previous) => {
-    if (current.shown || previous?.shown) follower.onRowsMoved(Math.min(current.wordCount, previous?.wordCount ?? 0));
+    if (current.shown || previous?.shown) void follower.onRowsMoved(Math.min(current.wordCount, previous?.wordCount ?? 0));
   });
 
   $effect(() => {

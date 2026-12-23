@@ -254,6 +254,55 @@ test.describe('Results from definitions and examples', () => {
     });
   });
 
+  test('a selected entry among the extra results stays in view when the results are reordered', async ({page}) => {
+    test.setTimeout(60_000);
+    const {list, button, moreRows} = parts(page);
+    // more than one batch, so the entry's new place isn't among the rows that load first
+    for (let i = 0; i < 70; i++) await createEntry(page, `qzmany${String(i).padStart(2, '0')}`, `many qzscrollword ${i}`);
+    await list.searchInput.fill('qzscrollword');
+    await button.click();
+    const target = moreRows.filter({hasText: 'qzmany01'});
+    await target.click();
+    await expect(target).toHaveAttribute('aria-selected', 'true');
+    const entryId = new URL(page.url()).searchParams.get('entryId')!;
+    const scrollTop = await list.getScrollTop();
+
+    await test.step('Another sort order', async () => {
+      await page.getByTestId('sort-menu-trigger').click();
+      // Headword is listed ascending then descending
+      await page.getByRole('menuitem', {name: 'Headword'}).last().click();
+      await expect.poll(() => list.getScrollTop()).toBeGreaterThan(scrollTop + 2000);
+      await expect(target).toBeInViewport();
+      await expect(list.showSelectedButton).toHaveCount(0);
+    });
+
+    await test.step('An edit that moves it', async () => {
+      const {updatedHeadword} = await projectPage.api.updateEntryHeadwordPrepend(await projectPage.api.getEntryIndex(entryId), 'zzz');
+      await expect(moreRows.first()).toContainText(updatedHeadword);
+      await expect(moreRows.first()).toBeInViewport();
+      await expect(list.showSelectedButton).toHaveCount(0);
+    });
+
+    await test.step('Not after scrolling away from it', async () => {
+      await moreRows.first().hover();
+      await page.mouse.wheel(0, 3000);
+      await expect(list.showSelectedButton).toBeVisible();
+      await page.getByTestId('sort-menu-trigger').click();
+      await page.getByRole('menuitem', {name: 'Headword'}).first().click();
+      await expect(moreRows.first()).toContainText('qzmany00');
+      await expect(list.showSelectedButton).toBeVisible();
+    });
+
+    await test.step('A new search starts at the top', async () => {
+      await list.showSelectedButton.click();
+      await expect(list.selectedEntry).toBeInViewport();
+      await list.searchInput.fill('qzscrollwor');
+      await expect.poll(() => list.getScrollTop()).toBe(0);
+      await expect(list.showSelectedButton).toBeVisible();
+      expect(await list.getScrollTop()).toBe(0);
+    });
+  });
+
   test('a failed load says so and can be tried again', async ({page}) => {
     const {list, label, button, moreRows} = parts(page);
     await list.searchInput.fill(DEFINITION_WORD);
@@ -277,6 +326,42 @@ test.describe('Results from definitions and examples', () => {
       await expect(label.getByRole('alert')).toBeVisible();
       await expect(moreRows).toHaveCount(0);
     });
+  });
+
+  test('a word result is not listed again among the extra results', async ({page}) => {
+    const {list, button, moreRows} = parts(page);
+    await createEntry(page, `${DEFINITION_WORD}self`, `also a ${DEFINITION_WORD}`);
+    await list.searchInput.fill(DEFINITION_WORD);
+    await expect(button).toContainText('2 more results');
+    await button.click();
+    await expect(moreRows).toHaveCount(2);
+    await expect(moreRows.filter({hasText: `${DEFINITION_WORD}self`})).toHaveCount(0);
+    await expect(list.entryRows.filter({hasText: `${DEFINITION_WORD}self`})).toHaveCount(1);
+  });
+
+  test('a late count of an earlier search does not replace the current one', async ({page}) => {
+    const {list, button} = parts(page);
+    await page.evaluate((slowQuery) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const state = Object.assign(window as unknown as {slowCount: PromiseWithResolvers<void>, slowAnswered: Promise<number>}, {slowCount: Promise.withResolvers<void>()});
+      const countEntries = api.countEntries.bind(api);
+      api.countEntries = (query, options) => {
+        if (!options?.searchFields || query !== slowQuery) return countEntries(query, options);
+        return state.slowAnswered = state.slowCount.promise.then(() => countEntries(query, options));
+      };
+    }, DEFINITION_WORD);
+    await list.searchInput.fill(DEFINITION_WORD);
+    await page.waitForFunction(() => 'slowAnswered' in window);
+    await list.searchInput.fill(TRANSLATION_WORD);
+    await expect(button).toContainText('1 more result');
+
+    await page.evaluate(async () => {
+      const state = window as unknown as {slowCount: PromiseWithResolvers<void>, slowAnswered: Promise<number>};
+      state.slowCount.resolve();
+      await state.slowAnswered;
+      await new Promise(requestAnimationFrame);
+    });
+    await expect(button).toContainText('1 more result');
   });
 
   test('when only the count fails, the button is offered without a number', async ({page}) => {

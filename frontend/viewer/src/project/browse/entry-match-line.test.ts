@@ -75,6 +75,15 @@ describe('findEntryMatchLine', () => {
     expect(findEntryMatchLine(e, {query: 'mts', ...options})?.field).toBe('lexemeForm');
   });
 
+  it('does not add markers to the lexeme form of an affix that has a citation form', () => {
+    // a search doesn't add them either, so only the example can be why "-mts" found it
+    const e = entry(sense('pot', [example('put -mts here')]));
+    e.citationForm = {seh: 'mitsuko'};
+    const options = {...writingSystems, displayLexemeForm: (wsId: string) => `-${e.lexemeForm[wsId]}`};
+    expect(findEntryMatchLine(e, {query: '-mts', ...options})).toEqual({field: 'example', wsId: 'seh', text: 'put -mts here'});
+    expect(findEntryMatchLine(e, {query: 'mts', ...options})).toEqual({field: 'lexemeForm', wsId: 'seh', text: 'mtsuko'});
+  });
+
   it('skips audio writing systems', () => {
     const line = findEntryMatchLine(entry(sense('water.wav', [], 'en-Zxxx-x-audio')), {query: 'water', ...writingSystems});
     expect(line).toBeUndefined();

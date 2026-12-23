@@ -126,11 +126,19 @@ export class SelectedEntryFollower {
     };
   }
 
-  /** Call when rows from `firstRow` on moved, appeared or went without a load or data change of `loader`. Never scrolls. */
-  onRowsMoved(firstRow: number): void {
+  /**
+   * Call when rows from `firstRow` on moved, appeared or went without a load or data change of `loader`.
+   * Scrolls only when that took the selected entry off screen.
+   */
+  async onRowsMoved(firstRow: number): Promise<void> {
     if (!this.#ready) return;
-    if (this.#selectedIndex !== undefined && this.#selectedIndex >= 0 && this.#selectedIndex < firstRow) return;
-    void this.#locate();
+    const previousIndex = this.#selectedIndex;
+    if (previousIndex !== undefined && previousIndex >= 0 && previousIndex < firstRow) return;
+    const wasVisible = !this.#ownScrollPending && this.#rowPosition(previousIndex) === 'visible';
+    const inputCount = this.#userInputCount;
+    const index = await this.#locate();
+    if (index === undefined || index === previousIndex || !wasVisible || inputCount !== this.#userInputCount) return;
+    if (index >= 0 && this.#rowPosition(index) !== 'visible') this.#scrollToRow(index);
   }
 
   onLayoutChange(): void {
