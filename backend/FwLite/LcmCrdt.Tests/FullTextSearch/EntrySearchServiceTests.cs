@@ -533,6 +533,22 @@ public class EntrySearchServiceTests : IAsyncLifetime
         (await _service.EntrySearchRecords.AsNoTracking().SingleAsync(r => r.Id == entry.Id)).Example.Should().Be("wanderer");
     }
 
+    [Fact]
+    public async Task RegeneratingSnapshotsLeavesTheSearchTableComplete()
+    {
+        var (fromId, toId, senseId) = await CreateEntriesWithSenseToMove();
+        var example = await fixture.Api.CreateExampleSentence(fromId, senseId, new ExampleSentence { Sentence = { ["fr"] = new RichString("wanderer", "fr") } });
+        var targetSense = await fixture.Api.CreateSense(toId, new Sense { Gloss = { ["es"] = "target" } });
+        await fixture.Api.MoveExampleSentence(toId, targetSense.Id, example.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await fixture.Api.DeleteEntry(fromId);
+
+        await fixture.DataModel.RegenerateSnapshots();
+
+        var records = await _service.EntrySearchRecords.AsNoTracking().ToArrayAsync();
+        records.Should().ContainSingle(r => r.Id == toId).Which.Example.Should().Be("wanderer");
+        records.Should().NotContain(r => r.Id == fromId);
+    }
+
     // the order of an entry's senses in its record is not defined, and doesn't matter to a search
     private static (Guid, string) Words(EntrySearchRecord record)
     {
