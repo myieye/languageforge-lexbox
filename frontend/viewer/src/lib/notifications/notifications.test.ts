@@ -32,4 +32,18 @@ describe('AppNotification.promise', () => {
     await vi.waitFor(() => expect(current()).toMatchObject({type: 'error', title: 'Failed'}));
     expect(current().action).toBeUndefined();
   });
+
+  it('offers the error action only when the promise fails', async () => {
+    const errorAction = {label: 'Reopen', onClick: () => {}};
+    AppNotification.promise(Promise.reject(new Error('no launcher')), {...options, errorAction});
+    expect(current().action).toBeUndefined();
+    await vi.waitFor(() => expect(current()).toMatchObject({type: 'error', title: 'Failed', action: errorAction}));
+    // svelte-sonner's own update must not take it away again
+    await new Promise(resolve => setTimeout(resolve));
+    expect(current()).toMatchObject({type: 'error', title: 'Failed', action: errorAction});
+
+    toast.dismiss();
+    AppNotification.promise(Promise.resolve(), {...options, errorAction});
+    await vi.waitFor(() => expect(current()).toMatchObject({type: 'success', action: options.action}));
+  });
 });

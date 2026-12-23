@@ -35,14 +35,17 @@
       if (!opened) throw new Error('Unable to open in FieldWorks');
     }
 
+    const reopen = {
+      label: $t`Reopen`,
+      onClick: () => window.location.reload(),
+    };
     AppNotification.promise(triggerOpenInFlex(), {
       loading: $t`Opening in FieldWorks…`,
       success: $t`This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen.`,
       error: $t`Unable to open in FieldWorks`,
-      action: {
-        label: $t`Reopen`,
-        onClick: () => window.location.reload(),
-      },
+      action: reopen,
+      // the project is closed before FieldWorks is launched, so it may need reopening after a failure too
+      errorAction: reopen,
     });
   }
 
