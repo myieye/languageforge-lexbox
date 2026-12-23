@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>SIL.Harmony.Linq2db</RootNamespace>
+        <IsPackable>true</IsPackable>
+        <Description>linq2db integration for the Harmony CRDT library.</Description>
+        <PackageTags>$(PackageTags);linq2db</PackageTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\SIL.Harmony\SIL.Harmony.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="linq2db.EntityFrameworkCore" />
+      <PackageReference Include="linq2db.Extensions" />
+    </ItemGroup>
+
+</Project>
