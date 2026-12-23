@@ -19,7 +19,9 @@ public class FilledInProjectTests(ITestOutputHelper output)
 
         using var reopened = workspace.Open(project);
         var contents = new ProjectContents(reopened);
-        contents.Read().Should().Equal(generated);
+        var read = contents.Read();
+        generated.Except(read).Should().BeEmpty();
+        read.Except(generated).Should().BeEmpty();
 
         var model = new LexiconModel(new ProjectEditor(reopened, "read-only").Model);
         var empty = model.Classes

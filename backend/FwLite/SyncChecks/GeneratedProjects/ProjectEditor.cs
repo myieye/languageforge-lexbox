@@ -4,6 +4,7 @@ using SIL.LCModel.Application;
 using SIL.LCModel.Core.Cellar;
 using SIL.LCModel.Core.KernelInterfaces;
 using SIL.LCModel.Core.Text;
+using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 
 namespace SyncChecks.GeneratedProjects;
@@ -49,6 +50,7 @@ public class ProjectEditor(LcmCache cache, string idSeed)
     {
         var list = cache.ServiceLocator.GetInstance<ICmPossibilityListFactory>().CreateUnowned(NextId("CmPossibilityList"), name, Ws("en"));
         list.ItemClsid = CmCustomItemTags.kClassId;
+        list.WsSelector = WritingSystemServices.kwsAnals;
         return list;
     }
 

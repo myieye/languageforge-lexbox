@@ -1,8 +1,8 @@
 using SIL.LCModel;
-using SIL.LCModel.Application.ApplicationServices;
 using SIL.LCModel.Core.Cellar;
 using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
+using SIL.WritingSystems;
 
 namespace SyncChecks.GeneratedProjects;
 
@@ -21,6 +21,7 @@ public class FilledInProject
     {
         ["StTxtPara.TextObjects"] = "a leftover of the old text analysis, which liblcm never uses",
         ["StTxtPara.AnalyzedTextObjects"] = "a leftover of the old text analysis, which liblcm never uses",
+        ["MoMorphType.SubPossibilities"] = "FLEx doesn't let users add to the list of morph types (it is marked as closed)",
         ["MoBinaryCompoundRule.Linker"] = LinkerReason,
         ["MoCoordinateCompound.Linker"] = LinkerReason,
         ["MoEndoCompound.Linker"] = LinkerReason,
@@ -50,6 +51,7 @@ public class FilledInProject
 
     private SortedDictionary<string, string> Fill()
     {
+        NameWritingSystems();
         WritePicture();
         AddCustomFields(_editor.CreateCustomList("Filled-in list"));
         AddLists();
@@ -59,6 +61,17 @@ public class FilledInProject
         var filler = new PropertyFiller(_editor);
         filler.Fill(_roots);
         return filler.Problems;
+    }
+
+    private void NameWritingSystems()
+    {
+        // liblcm knows the names of real languages only
+        foreach (var tag in VernacularWritingSystems)
+        {
+            var ws = Cache.ServiceLocator.WritingSystemManager.Get(tag);
+            ws.Language = new LanguageSubtag(ws.Language, $"Filled-in {tag}");
+            ws.Abbreviation = tag[^4..];
+        }
     }
 
     private void WritePicture()

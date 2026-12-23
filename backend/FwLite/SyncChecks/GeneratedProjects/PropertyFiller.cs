@@ -81,6 +81,7 @@ public class PropertyFiller(ProjectEditor editor)
         {
             if (_filled.Contains((obj.ClassID, property)) && !OwnsMissingClass(property)) continue;
             var name = _lexicon.NameOf(obj.ClassID, property);
+            if (FilledInProject.CannotBeFilled.ContainsKey(name)) continue;
             try
             {
                 Fill(obj, property);
