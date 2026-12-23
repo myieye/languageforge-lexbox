@@ -11,6 +11,7 @@ public static class ReplayKnownFailures
         .. SameBug("#3204",
             "FLEx hid or removed writing systems. Sync adds them back to FLEx, and the next sync crashes. That ended the scenario, so the backward sync was not checked.",
             (Crash, "Forward again: ValidationException in MiniLcmValidators.ValidateAndThrow", [("cf1566a28cb7", 1)]),
+            (Damaged, "(shared settings).(created)", [("cf1566a28cb7", 2)]),
             (Damaged, "(shared settings).Abbreviation", [("cf1566a28cb7", 3)]),
             (Damaged, "LangProject.AnalysisWss", [("cf1566a28cb7", 1)]),
             (Damaged, "LangProject.CurAnalysisWss", [("cf1566a28cb7", 1)]),
@@ -50,6 +51,10 @@ public static class ReplayKnownFailures
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a part of speech. Sync creates it too, but at another place in the list.",
             (WrongValue, "CmPossibilityList.Possibilities", [("6ec6a25d6087", 1)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
+            "FLEx added a translation that isn't a free translation. Sync creates it as a free translation.",
+            (WrongValue, "CmTranslation.Type", [("fac44ee798af", 1), ("a2c7779e90db", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx deleted a publication. Sync then stores a change for each entry that was in it, though deleting the publication already did that.",

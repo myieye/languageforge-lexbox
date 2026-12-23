@@ -5,6 +5,7 @@ using LexCore.Sync;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
+using MiniLcm.Wrappers;
 using SyncChecks.Checks;
 
 namespace SyncChecks.Projects;
@@ -15,6 +16,9 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
     private readonly ProjectSnapshotService _syncedStates = services.GetRequiredService<ProjectSnapshotService>();
 
     public CrdtMiniLcmApi Api => api;
+
+    /// <summary>What the app edits through, for users</summary>
+    public IMiniLcmApi UserApi { get; } = services.GetRequiredService<MiniLcmApiUserFacingWrappers>().Apply(api, api.Project);
 
     public Task<ProjectSnapshot> Read() => api.TakeProjectSnapshot();
 
@@ -34,6 +38,17 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
         var syncedState = await _syncedStates.GetProjectSnapshot(flexApi.Project);
         var service = services.GetRequiredService<CrdtFwdataProjectSyncService>();
         return syncedState is null ? await service.Import(api, flexApi) : await service.Sync(api, flexApi, syncedState);
+    }
+
+    /// <summary>Copies the database as it is now.</summary>
+    public async Task CopyTo(string path)
+    {
+        await using var connection = new SqliteConnection($"Data Source={api.Project.DbPath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "VACUUM INTO $path";
+        command.Parameters.AddWithValue("$path", path);
+        await command.ExecuteNonQueryAsync();
     }
 
     /// <summary>How many changes the project's history holds, by type.</summary>

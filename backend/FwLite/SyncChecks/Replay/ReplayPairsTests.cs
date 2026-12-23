@@ -1,3 +1,6 @@
+using SyncChecks.Checks;
+using SyncChecks.RawFwData;
+
 namespace SyncChecks.Replay;
 
 public class ReplayPairsTests
@@ -22,4 +25,43 @@ public class ReplayPairsTests
         ReplayPairs.Varied.SelectMany(p => p.SupportedChanges).Distinct()
             .Should().BeEquivalentTo(ReplayPairs.All.SelectMany(p => p.SupportedChanges).Distinct());
     }
+
+    // Sync could stop carrying these and replay would still pass. Take one off when the list of commits has a change to it.
+    [Fact]
+    public void SupportedPropertiesThatNoCommitChanges_AreKnown()
+    {
+        var changed = ReplayPairs.All.SelectMany(p => p.SupportedChanges).Select(ChangeKinds.Subject);
+        FwLiteSupport.SupportedSubjects.Except(changed).Should().BeEquivalentTo(
+        [
+            "LexEntry.CitationForm",
+            "LexEntry.LexemeForm",
+            "LexEntry.LiteralMeaning",
+            "MoStemAllomorph.(owner)",
+            "MoAffixAllomorph.(deleted)",
+            "MoAffixAllomorph.(owner)",
+            "MoAffixAllomorph.Form",
+            "MoAffixAllomorph.MorphType",
+            "LexSense.Pictures",
+            "LexExampleSentence.Reference",
+            "CmPicture.(created)",
+            "CmPicture.(deleted)",
+            "CmPicture.(owner)",
+            "CmPicture.Caption",
+            "CmPicture.PictureFile",
+            "CmTranslation.(owner)",
+            "LexEntryRef.ComponentLexemes",
+            "PartOfSpeech.Name",
+            "MoMorphType.Abbreviation",
+            "MoMorphType.Name",
+            // Commits do change these, but the list was written before they counted as supported. HistorySurvey will add them.
+            "CmPossibility(publication).(created)",
+            "CmPossibility(publication).(deleted)",
+            "CmPossibility(publication).Name",
+            "(shared settings).Abbreviation",
+        ]);
+    }
+
+    [Fact]
+    public void KnownFailures_AreForCommitsInTheList() =>
+        ReplayKnownFailures.All.SelectMany(k => k.Scenarios.Keys).Should().BeSubsetOf(ReplayPairs.All.Select(p => p.Scenario));
 }

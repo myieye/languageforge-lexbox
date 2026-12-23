@@ -52,11 +52,11 @@ public static class ReplayScenario
 
             step = "Backward again";
             await SyncAgain(fwLite, before);
-            return new(Sum(findings), comparison.Applied, comparison.LeftBehind);
+            return new(Finding.Sum(findings), comparison.Applied, comparison.LeftBehind);
         }
         catch (Exception e)
         {
-            return new(Sum([.. findings, CrashFinding.From(step, e)]), new Dictionary<string, int>(), new Dictionary<string, int>());
+            return new(Finding.Sum([.. findings, CrashFinding.From(step, e)]), new Dictionary<string, int>(), new Dictionary<string, int>());
         }
 
         async Task SyncAgain(FwLiteProject fwLite, FlexProject flex)
@@ -68,8 +68,4 @@ public static class ReplayScenario
             findings.AddRange(RawComparison.FindDamage(again.FlexBefore, again.FlexAfter));
         }
     }
-
-    // Several steps can find the same thing, and a known failure lists it once
-    private static IReadOnlyList<Finding> Sum(IEnumerable<Finding> findings) =>
-        [.. findings.GroupBy(f => (f.Kind, f.Subject)).Select(g => new Finding(g.Key.Kind, g.Key.Subject, g.Sum(f => f.Count)))];
 }

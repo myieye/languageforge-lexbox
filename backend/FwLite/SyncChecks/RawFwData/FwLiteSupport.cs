@@ -77,8 +77,13 @@ public static class FwLiteSupport
         "MoMorphType.Abbreviation",
         "MoMorphType.Name",
 
+        $"{RawObject.PublicationClass}.(created)",
+        $"{RawObject.PublicationClass}.(deleted)",
+        $"{RawObject.PublicationClass}.Name",
+
         "LangProject.CurAnalysisWss",
         "LangProject.CurVernWss",
+        $"{RawProject.SharedSettingsClass}.Abbreviation",
     ];
 
     private const string GrammaticalInfo = "Grammatical info. FwLite syncs only its part of speech, compared as LexSense.(part of speech).";
@@ -158,6 +163,17 @@ public static class FwLiteSupport
         ["PartOfSpeech.SubPossibilities"] = "Sub-parts of speech, which FwLite shows in one list",
         ["PartOfSpeech.UnderColor"] = PossibilityField,
         ["PartOfSpeech.UnderStyle"] = PossibilityField,
+        [$"{RawObject.PublicationClass}.Abbreviation"] = PossibilityField,
+        [$"{RawObject.PublicationClass}.BackColor"] = PossibilityField,
+        [$"{RawObject.PublicationClass}.DateCreated"] = PossibilityField,
+        [$"{RawObject.PublicationClass}.Description"] = PossibilityField,
+        [$"{RawObject.PublicationClass}.ForeColor"] = PossibilityField,
+        [$"{RawObject.PublicationClass}.Hidden"] = PossibilityField,
+        [$"{RawObject.PublicationClass}.IsProtected"] = "Marks the main publication, which FwLite reads but never changes",
+        [$"{RawObject.PublicationClass}.SortSpec"] = PossibilityField,
+        [$"{RawObject.PublicationClass}.SubPossibilities"] = PossibilityField,
+        [$"{RawObject.PublicationClass}.UnderColor"] = PossibilityField,
+        [$"{RawObject.PublicationClass}.UnderStyle"] = PossibilityField,
 
         ["MoStemAllomorph.IsAbstract"] = "Allomorph field",
         ["MoStemAllomorph.LiftResidue"] = "Left over from a LIFT import",
@@ -178,8 +194,8 @@ public static class FwLiteSupport
     {
         [RawProject.ProjectClass] = "The version of FLEx's data model",
         [RawProject.CustomFieldClass] = "Custom fields",
-        [RawProject.WritingSystemClass] = "FwLite creates writing systems, but doesn't sync later changes to these files",
-        [RawProject.SharedSettingsClass] = "Settings that all users of the FLEx project share",
+        [RawProject.WritingSystemClass] = "FwLite syncs only the font of these files",
+        [RawProject.SharedSettingsClass] = "Settings that all users of the FLEx project share. FwLite syncs only the abbreviations of writing systems.",
         [RawProject.OtherFileClass] = "Files that only FLEx writes",
         [RawObject.OtherAllomorphClass] = "Allomorphs",
         [RawObject.OtherTranslationClass] = "Scripture",
@@ -199,7 +215,7 @@ public static class FwLiteSupport
         ["LexRefType"] = "Lexical relations",
         ["ReversalIndex"] = "Reversal indexes",
         ["ReversalIndexEntry"] = "Reversal indexes",
-        ["CmPossibility"] = "Items of many lists. FwLite syncs only publications, and replay compares those on the FwLite side.",
+        ["CmPossibility"] = "Items of many lists. Publications have a class of their own here.",
         ["CmPossibilityList"] = "The lists themselves",
         ["CmCustomItem"] = "Items of custom lists",
         ["CmLocation"] = "The list of locations",
@@ -229,6 +245,19 @@ public static class FwLiteSupport
         ["ScrSection"] = "Scripture",
         ["ScrTxtPara"] = "Scripture",
     };
+
+    public static IReadOnlyCollection<string> SupportedSubjects => Supported;
+
+    /// <summary>Backlog properties in which an object that sync creates may differ from the one FLEx created, each with the reason.</summary>
+    private static readonly Dictionary<string, string> MayDifferInNewObjects = new()
+    {
+        ["LexEntry.DateCreated"] = "The time of the sync",
+        ["PartOfSpeech.DateCreated"] = "The time of the sync",
+        [$"{RawObject.PublicationClass}.DateCreated"] = "The time of the sync",
+        ["LexSense.MorphoSyntaxAnalysis"] = GrammaticalInfo,
+    };
+
+    public static bool MayDifferInNewObject(string subject) => MayDifferInNewObjects.ContainsKey(subject);
 
     /// <param name="subject"><c>Class.Property</c></param>
     public static Support Of(string subject)

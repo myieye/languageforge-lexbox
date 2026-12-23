@@ -2,6 +2,8 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- Whole projects are kept in memory. Without this, one thread collects garbage while all tests wait, over half of the time. -->
+    <ServerGarbageCollector>true</ServerGarbageCollector>
     <!-- Chorus looks for the Mercurial folder in the parents of the output folder too, and finds it there after a clean build -->
     <Mercurial4ChorusDestDir>$(MSBuildProjectDirectory)</Mercurial4ChorusDestDir>
   </PropertyGroup>

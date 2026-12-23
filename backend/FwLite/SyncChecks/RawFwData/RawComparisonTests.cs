@@ -82,6 +82,42 @@ public class RawComparisonTests
         comparison.LeftBehind.Should().ContainKey(created);
     }
 
+    [Fact]
+    public void BacklogPropertyOfANewObject_MayNotGetAWrongValue()
+    {
+        const string example = "20000000-0000-0000-0000-000000000003";
+        static string Translation(string type) =>
+            $"""<rt class="LexExampleSentence" guid="{example}"><Translations><objsur guid="{MsaA}" t="o" /></Translations></rt>"""
+            + $"""<rt class="CmTranslation" guid="{MsaA}" ownerguid="{example}">{type}</rt>""";
+        const string type = $"""<Type><objsur guid="{Noun}" t="r" /></Type>""";
+        const string otherType = $"""<Type><objsur guid="{Verb}" t="r" /></Type>""";
+        Compare("", Translation(type), Translation("")).Findings.Should().BeEmpty();
+        Compare("", Translation(type), Translation(otherType)).Findings.Should().Equal(new Finding(FindingKind.WrongValue, "CmTranslation.Type"));
+        Compare("", Translation(""), Translation(otherType)).Findings.Should().Equal(new Finding(FindingKind.WrongValue, "CmTranslation.Type"));
+    }
+
+    [Fact]
+    public void ExtraObjectOfABacklogClass_IsDamaged()
+    {
+        const string allomorph = $"""<rt class="MoStemAllomorph" guid="{MsaA}" ownerguid="{EntryId}" />""";
+        var extra = Entry(Owned("AlternateForms", MsaA)) + allomorph;
+        Compare("", Entry(""), extra).Findings.Should().BeEquivalentTo(
+        [
+            new Finding(FindingKind.Damaged, "MoForm(not the lexeme form).(created)"),
+            new Finding(FindingKind.WrongValue, "LexEntry.AlternateForms"),
+        ]);
+    }
+
+    [Fact]
+    public void ExtraGrammaticalInfo_IsDamagedUnlessASenseUsesIt()
+    {
+        var before = Entry(Owned("Senses", SenseId)) + Sense(MsaReference(MsaA)) + Entry(Owned("MorphoSyntaxAnalyses", MsaA), OtherEntryId) + Msa(MsaA, Noun).Replace(EntryId, OtherEntryId);
+        var unused = before.Replace(Owned("Senses", SenseId), Owned("Senses", SenseId) + Owned("MorphoSyntaxAnalyses", MsaB)) + Msa(MsaB, Noun);
+        var used = unused.Replace(MsaReference(MsaA), MsaReference(MsaB));
+        Compare(before, before, unused).Findings.Should().Contain(new Finding(FindingKind.Damaged, "MoStemMsa.(created)"));
+        Compare(before, before, used).Findings.Should().NotContain(f => f.Subject == "MoStemMsa.(created)");
+    }
+
     private static string Bibliography(string text) => $"""<Bibliography><AUni ws="en">{text}</AUni></Bibliography>""";
 
     [Fact]
@@ -180,6 +216,14 @@ public class RawComparisonTests
         Compare(Sense(Definition(before)), Sense(Definition(before)), Sense(Definition(after))).Findings
             .Should().Equal(new Finding(FindingKind.Damaged, $"LexSense.Definition ({expected})"));
     }
+
+    [Theory]
+    [InlineData("""<Run ws="en">a</Run><Run ws="en" moveableObj="1" />""", """<Run ws="en">a</Run><Run ws="en" moveableObj="2" />""")]
+    [InlineData("""<Run ws="en">a</Run><Run ws="en" moveableObj="1" />""", """<Run ws="en">a</Run>""")]
+    [InlineData("""<Run ws="en" moveableObj="1" />""", """<Run ws="en" />""")]
+    public void ObjectEmbeddedInText_IsNotAnEmptyRun(string before, string after) =>
+        Compare(Sense(Definition(before)), Sense(Definition(before)), Sense(Definition(after))).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.Definition (StyleOnly)"));
 
     [Theory]
     [InlineData("""<Run ws="en">ab</Run>""", """<Run ws="en">a</Run><Run ws="en">b</Run>""")]
@@ -287,6 +331,28 @@ public class RawComparisonTests
     {
         RawComparison.FindDamage(Project(Entry(Owned("Senses", SenseId)), Sense("")), Project(Entry(""), Sense("")))
             .Should().Contain(new Finding(FindingKind.BrokenOwnership, "LexSense"));
+    }
+
+    [Fact]
+    public void EmptiedCollection_IsDamaged()
+    {
+        const string domains = $"""<SemanticDomains><objsur guid="{Noun}" t="r" /></SemanticDomains>""";
+        Compare(Sense(domains), Sense(domains), Sense("<SemanticDomains />")).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.SemanticDomains"));
+    }
+
+    [Fact]
+    public void Publications_AreSupportedUnlikeTheItemsOfOtherLists()
+    {
+        const string lexDb = "50000000-0000-0000-0000-000000000001";
+        const string list = "50000000-0000-0000-0000-000000000002";
+        static string Project(string listProperty, string name) =>
+            $"""<rt class="LexDb" guid="{lexDb}">{Owned(listProperty, list)}</rt>"""
+            + $"""<rt class="CmPossibilityList" guid="{list}" ownerguid="{lexDb}">{Owned("Possibilities", Noun)}</rt>"""
+            + $"""<rt class="CmPossibility" guid="{Noun}" ownerguid="{list}"><Name><AUni ws="en">{name}</AUni></Name></rt>""";
+        Compare(Project("PublicationTypes", "a"), Project("PublicationTypes", "b"), Project("PublicationTypes", "a")).Findings
+            .Should().Equal(new Finding(FindingKind.NotApplied, "CmPossibility(publication).Name"));
+        Compare(Project("UsageTypes", "a"), Project("UsageTypes", "b"), Project("UsageTypes", "a")).Findings.Should().BeEmpty();
     }
 
     [Fact]

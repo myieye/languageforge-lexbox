@@ -83,7 +83,7 @@ public class RawProject(IReadOnlyDictionary<string, RawObject> objects)
                 }
             }
         }
-        foreach (var obj in objects.Values.Where(o => o.Class is "LexSense" or "CmTranslation" or "MoStemAllomorph" or "MoAffixAllomorph").ToArray()) objects[obj.Id] = obj.Complete(objects);
+        foreach (var obj in objects.Values.Where(o => o.Class is "LexSense" or "CmTranslation" or "MoStemAllomorph" or "MoAffixAllomorph" or "CmPossibility").ToArray()) objects[obj.Id] = obj.Complete(objects);
 
         static void Expect(bool expected, string found)
         {

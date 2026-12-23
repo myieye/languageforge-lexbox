@@ -28,6 +28,14 @@ public enum FindingKind
     UnlistedProperty,
     /// <summary>Syncing again without edits wrote changes.</summary>
     SecondSyncNotEmpty,
+    /// <summary>Sync stored another number of changes of a type in FwLite's history than the edit needs. The count is what it stored.</summary>
+    StoredChangesDiffer,
+    /// <summary>In FwLite, two items of a list have the same position in it.</summary>
+    EqualOrder,
+    /// <summary>After the sync, the MiniLcm API reads something else from FwLite than from FLEx.</summary>
+    SidesDiffer,
+    /// <summary>Syncing again from the synced state of before the sync, as after a failed Send/Receive, changed something.</summary>
+    ChangedByRetry,
     /// <summary>FLEx data that was there after the sync is gone after closing and opening the project.</summary>
     LostOnSave,
     /// <summary>The state saved for the next sync isn't read back the way it was written.</summary>
@@ -59,5 +67,9 @@ public enum FindingKind
 /// <param name="Subject">What is affected, usually <c>Class.Property</c>. Never project content, because it ends up in public CI logs.</param>
 public record Finding(FindingKind Kind, string Subject, int Count = 1)
 {
+    /// <summary>Adds up the same finding from several steps, because a known failure lists it once.</summary>
+    public static IReadOnlyList<Finding> Sum(IEnumerable<Finding> findings) =>
+        [.. findings.GroupBy(f => (f.Kind, f.Subject)).Select(g => new Finding(g.Key.Kind, g.Key.Subject, g.Sum(f => f.Count)))];
+
     public override string ToString() => $"{Kind}: {Subject} x{Count}";
 }
