@@ -11,7 +11,7 @@ public static class CrdtRepairs
 #pragma warning disable CS0618 // Type or member is obsolete
     /// <summary>
     /// Gives translations that were synced without an ID the ID of their fwdata translation, in the snapshot and in the crdt.
-    /// It only assigns IDs. A translation it can't match keeps its missing ID, and the sync then replaces it with fwdata's.
+    /// It only assigns IDs. A translation it can't match is replaced with fwdata's by the sync, or kept beside it if the crdt edited it.
     /// </summary>
     public static async Task<int> SyncMissingTranslationIds(Entry[] snapshotEntries, FwDataMiniLcmApi fwDataApi, CrdtMiniLcmApi crdtApi)
     {
@@ -71,33 +71,35 @@ public static class CrdtRepairs
         // fwdata may have the Default ID: a new translation with it gets created there as it is
         bool IsMissing(Translation t) => t.Id == Guid.Empty
             || (t.Id == snapshotExample.DefaultFirstTranslationId && fwDataExample.Translations.All(f => f.Id != t.Id));
-        var snapshotMissing = snapshotExample.Translations.Where(IsMissing).ToArray();
         // translations that share the empty ID can only be deleted together and are never reordered, so these line up
         var crdtMissing = crdtExample.Translations.Where(IsMissing).ToArray();
-        var unmatched = snapshotMissing.Select((s, i) => (Snapshot: s, Crdt: crdtMissing.ElementAtOrDefault(i))).ToList();
+        var unmatched = snapshotExample.Translations.Where(IsMissing)
+            .Select((s, i) => (Snapshot: s, Crdt: crdtMissing.ElementAtOrDefault(i))).ToList();
         var candidates = fwDataExample.Translations.Where(f => snapshotExample.Translations.All(s => s.Id != f.Id)).ToList();
         var matches = new List<(Translation, Translation?, Guid)>();
 
         // fwdata has no record of which translation it was, but the texts were the same at the last sync
-        Match(ExampleSentenceSync.HaveSameText);
-        // Any that are left were edited in fwdata, or deleted and maybe replaced. While the crdt still has the translation,
-        // a wrong guess never deletes one from fwdata. If the crdt deleted it, a guess could delete a new one, so then we don't guess.
-        unmatched.RemoveAll(u => u.Crdt is null);
-        Match((snapshot, fwData) => snapshot.Text.Any(t => t.Value.Equals(fwData.Text[t.Key])));
-        Match((_, _) => true);
-        return matches;
-
-        void Match(Func<Translation, Translation, bool> isMatch)
+        foreach (var pair in unmatched.ToArray())
         {
-            foreach (var pair in unmatched.ToArray())
-            {
-                var fwData = candidates.Find(f => isMatch(pair.Snapshot, f));
-                if (fwData is null) continue;
-                matches.Add((pair.Snapshot, pair.Crdt, fwData.Id));
-                candidates.Remove(fwData);
-                unmatched.Remove(pair);
-            }
+            var fwData = candidates.Find(f => ExampleSentenceSync.HaveSameText(pair.Snapshot, f));
+            if (fwData is null) continue;
+            matches.Add((pair.Snapshot, pair.Crdt, fwData.Id));
+            candidates.Remove(fwData);
+            unmatched.Remove(pair);
         }
+
+        // The others were edited in fwdata, or deleted and maybe replaced. We don't guess, because a wrong guess writes a crdt edit
+        // onto another translation. If the crdt edited one too, it gets an ID of its own, so the sync keeps it beside those in fwdata.
+        // One the crdt didn't edit needs nothing: the sync replaces it with what fwdata has.
+        // Without any candidates it was deleted in fwdata, and that wins as usual.
+        if (candidates.Count == 0) return matches;
+        foreach (var (snapshotTranslation, crdtTranslation) in unmatched)
+        {
+            if (crdtTranslation is null || ExampleSentenceSync.HaveSameText(snapshotTranslation, crdtTranslation)) continue;
+            snapshotExample.Translations.Remove(snapshotTranslation);
+            matches.Add((snapshotTranslation, crdtTranslation, Guid.NewGuid()));
+        }
+        return matches;
     }
 
     private static async Task<Dictionary<Guid, ExampleSentence>> GetExamplesById(IMiniLcmReadApi api)

@@ -594,11 +594,11 @@ public class CrdtRepairTests(SyncFixture fixture) : IClassFixture<SyncFixture>, 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task BothTranslationsWithoutIdsEditedInFwData_KeepsACrdtEditInAnotherWritingSystem(bool otherOrderInFwData)
+    public async Task FwDataEditsLookLikeAnotherTranslation_CrdtEditIsNotWrittenOntoIt(bool otherOrderInFwData)
     {
         // arrange
-        Translation NewTranslation(string en, string fr) => new() { Id = Guid.NewGuid(), Text = { { "en", new RichString(en, "en") }, { "fr", new RichString(fr, "fr") } } };
-        var (first, second) = (NewTranslation("first", "un"), NewTranslation("second", "deux"));
+        var first = new Translation { Id = Guid.NewGuid(), Text = { { "en", new RichString("morning", "en") } } };
+        var second = new Translation { Id = Guid.NewGuid(), Text = { { "en", new RichString("evening", "en") }, { "fr", new RichString("soir", "fr") } } };
         var fwEntry = TestEntry();
         fwEntry.SingleExampleSentence().Translations = otherOrderInFwData ? [second, first] : [first, second];
         fwEntry = await FwDataApi.CreateEntry(fwEntry);
@@ -608,20 +608,41 @@ public class CrdtRepairTests(SyncFixture fixture) : IClassFixture<SyncFixture>, 
         await CreateCrdtEntryWithTranslationId(crdtEntry, Guid.Empty);
         await _fixture.RegenerateAndGetSnapshot();
         await CrdtApi.UpdateTranslation(entryId, senseId, exampleId, Guid.Empty,
-            new UpdateObjectInput<Translation>().Set(t => t.Text["fr"], new RichString("premier", "fr")));
-        foreach (var translation in new[] { first, second })
-        {
-            await FwDataApi.UpdateTranslation(entryId, senseId, exampleId, translation.Id, new UpdateObjectInput<Translation>()
-                .Set(t => t.Text["en"], new RichString(translation.Text["en"].GetPlainText() + " edited", "en")));
-        }
+            new UpdateObjectInput<Translation>().Set(t => t.Text["es"], new RichString("manana", "es")));
+        await FwDataApi.UpdateTranslation(entryId, senseId, exampleId, first.Id,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("dawn", "en")));
+        await FwDataApi.UpdateTranslation(entryId, senseId, exampleId, second.Id,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("morning", "en")));
+
+        // act
+        var secondSync = await SyncTwice();
+
+        // assert - it's unclear which one FW Lite edited, so that version is kept beside the ones from fwdata
+        await AssertTranslations(entryId, "dawn", "morning", "morning");
+        var translations = (await FwDataApi.GetEntry(entryId))!.SingleExampleSentence().Translations;
+        string TextOf(Translation t) => string.Join(",", t.Text.OrderBy(v => v.Key.Code).Select(v => $"{v.Key}:{v.Value.GetPlainText()}"));
+        translations.ToDictionary(t => t.Id, TextOf).Should().Contain(first.Id, "en:dawn").And.Contain(second.Id, "en:morning,fr:soir")
+            .And.ContainValue("en:morning,es:manana");
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+
+    [Theory]
+    [MemberData(nameof(MissingTranslationIds))]
+    public async Task BothSidesEditedTheTranslation_KeepsBothVersions(Guid missingId)
+    {
+        // arrange
+        var (fwEntry, crdtEntry, _) = await CreateSyncedEntryMissingTranslationId(missingId);
+        var (entryId, senseId, exampleId) = (fwEntry.Id, fwEntry.Senses.Single().Id, fwEntry.SingleExampleSentence().Id);
+        await CrdtApi.UpdateTranslation(entryId, senseId, exampleId, crdtEntry.SingleTranslation().Id,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("crdt edit", "en")));
+        await FwDataApi.UpdateTranslation(entryId, senseId, exampleId, fwEntry.SingleTranslation().Id,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("fwdata edit", "en")));
 
         // act
         var secondSync = await SyncTwice();
 
         // assert
-        await AssertTranslations(entryId, "first edited", "second edited");
-        (await FwDataApi.GetEntry(entryId))!.SingleExampleSentence().Translations
-            .Select(t => t.Text["fr"].GetPlainText()).Should().BeEquivalentTo("premier", "deux");
+        await AssertTranslations(entryId, "crdt edit", "fwdata edit");
         secondSync.Should().Be(new SyncResult(0, 0));
     }
 
