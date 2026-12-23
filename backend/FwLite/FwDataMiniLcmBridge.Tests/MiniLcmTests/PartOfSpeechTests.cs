@@ -84,6 +84,16 @@ public class PartOfSpeechTests(ProjectLoaderFixture fixture) : PartOfSpeechTests
         retrievedEntry!.PartOfSpeechId.Should().BeNull();
     }
 
+    [Fact]
+    public async Task CreatePartOfSpeech_FillsTheAbbreviationFromTheName()
+    {
+        var created = await Api.CreatePartOfSpeech(new PartOfSpeech { Name = { { "en", "Ideophone" } } });
+
+        var fwApi = (FwDataMiniLcmApi)BaseApi;
+        var lcmPos = fwApi.Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(created.Id);
+        lcmPos.Abbreviation.get_String(fwApi.Cache.DefaultAnalWs).Text.Should().Be("Ideophone");
+    }
+
     // Nested parts of speech only exist in FwData (CmPossibility.SubPossibilities); MiniLcm sees a flat list.
     private IPartOfSpeech CreateLcmPartOfSpeech(string name, IPartOfSpeech? parent = null)
     {
