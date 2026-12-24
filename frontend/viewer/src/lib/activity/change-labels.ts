@@ -20,7 +20,7 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   RemoveComplexFormTypeChange: msg`Remove complex form type`,
   AddPublicationChange: vt(msg`Add entry to publication`, msg`Add word to publication`),
   RemovePublicationChange: vt(msg`Remove entry from publication`, msg`Remove word from publication`),
-  ReplacePublicationChange: msg`Change publication`,
+  ReplacePublicationChange: vt(msg`Move entry to another publication`, msg`Move word to another publication`),
 
   CreateSenseChange: vt(msg`Add sense`, msg`Add meaning`),
   'jsonPatch:Sense': vt(msg`Edit sense`, msg`Edit meaning`),
@@ -44,7 +44,8 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   AddTranslationChange: msg`Add translation`,
   UpdateTranslationChange: msg`Edit translation`,
   RemoveTranslationChange: msg`Remove translation`,
-  SetFirstTranslationIdChange: msg`Choose default translation`,
+  // Sync repairs old data with it; nobody chose anything
+  SetFirstTranslationIdChange: msg`Repair translation`,
 
   'create:remote-resource': msg`Add media file`,
   'create:pendingUpload': msg`Add media file to upload later`,

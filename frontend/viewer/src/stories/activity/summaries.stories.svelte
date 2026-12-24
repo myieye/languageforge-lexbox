@@ -43,7 +43,7 @@
     {label: 'Unlinked component', fact: {kind: 'componentLink', action: 'remove'}, info: {entry: {id: 'Apple tree', headword: 'Apple tree', homographNumber: 0}}},
     {label: 'Edit numbered sense', fact: {kind: 'setField', entity: 'sense', fieldId: 'definition', ws: 'en', value: 'land along a river'}, info: {entry: {id: 'Bank', headword: 'Bank', homographNumber: 2}, sense: {label: 'shore', number: 1}}},
     {label: 'Edit unnamed sense', fact: {kind: 'setField', entity: 'sense', fieldId: 'definition', ws: 'en', value: 'a fruit'}, info: {entry: {id: 'Apfel', headword: 'Apfel', homographNumber: 2}, sense: {}}},
-    {label: 'Set default translation', fact: {kind: 'setDefaultTranslation'}, info: {entry: {id: 'Apfel', headword: 'Apfel', homographNumber: 0}, sense: {label: 'apple'}}},
+    {label: 'Repaired translation', fact: {kind: 'setDefaultTranslation'}, info: {entry: {id: 'Apfel', headword: 'Apfel', homographNumber: 0}, sense: {label: 'apple'}}},
     {label: 'Long value (data pill)', fact: {kind: 'setField', entity: 'sense', fieldId: 'definition', ws: 'en', value: 'a long definition that shows how the value pill stands apart from the surrounding template words'}, info: {entry: {id: 'Apfel', headword: 'Apfel', homographNumber: 0}, sense: {label: 'apple'}}},
   ];
 </script>

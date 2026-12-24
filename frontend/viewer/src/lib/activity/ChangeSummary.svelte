@@ -219,7 +219,7 @@
   {:else}{$t`Removed component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {/if}
 {:else if fact.kind === 'setDefaultTranslation'}
-  {$t`Set default translation`}
+  {$t`Repaired translation`}
 {:else if fact.kind === 'createObject'}
   {@const name = info?.objectName ?? fact.label}
   {$t`Created ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}

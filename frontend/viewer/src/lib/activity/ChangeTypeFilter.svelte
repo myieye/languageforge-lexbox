@@ -142,7 +142,7 @@
         aria-expanded={isExpanded(section)}
         disabled={!!query}
         onclick={() => expanded.has(section.id) ? expanded.delete(section.id) : expanded.add(section.id)}>
-        <Icon icon={isExpanded(section) ? 'i-mdi-chevron-down' : 'i-mdi-chevron-right'} class="size-4" />
+        <Icon icon={isExpanded(section) ? 'i-mdi-chevron-down' : 'i-mdi-chevron-right'} class={cn('size-4', !isExpanded(section) && 'rtl:rotate-180')} />
       </button>
       <button type="button" role="checkbox" aria-checked={state === 'some' ? 'mixed' : state}
         class={cn(OPTION_ROW, rowClass, 'grow font-medium')} data-row onkeydown={onListKeydown}

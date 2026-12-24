@@ -28,7 +28,8 @@ version doesn't have yet. Update the app to see what it was.
 ## See the history of one word
 
 Open the word's menu and choose **History**. It lists the changes to the word itself, and each
-time it was linked to a component or a complex form, or such a link was removed. This also works
-when the other word was deleted later.
+time it was linked to a component or a complex form, or such a link was removed. When the link
+went away because the other word was deleted, you see when it was added, and the other word is
+marked as deleted.
 
 Each meaning and example has a history of its own, behind its clock button.

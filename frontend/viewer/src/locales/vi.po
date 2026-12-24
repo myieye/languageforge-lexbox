@@ -1038,11 +1038,6 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
-msgid "Change publication"
-msgstr ""
-
-#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
-#: src/lib/activity/change-labels.ts
 msgid "Change semantic domain"
 msgstr ""
 
@@ -1098,11 +1093,6 @@ msgstr "Đang kiểm tra cập nhật..."
 
 #: src/project/sync/FolderPicker.svelte
 msgid "Choose a folder"
-msgstr ""
-
-#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
-#: src/lib/activity/change-labels.ts
-msgid "Choose default translation"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -3295,6 +3285,11 @@ msgstr "Di chuyển"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
+msgid "Move entry to another publication"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
 msgid "Move example to another meaning"
 msgstr ""
 
@@ -3311,6 +3306,11 @@ msgstr ""
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move sense to another entry"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Move word to another publication"
 msgstr ""
 
 #. Badge or screen-reader marker in the activity change preview: this change only moved the item to another place in its list (e.g. reordered senses)
@@ -4472,6 +4472,16 @@ msgstr ""
 msgid "Repair current project"
 msgstr ""
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Repair translation"
+msgstr ""
+
+#. Activity-log line. Sync gave an example's translation a new internal id; nobody edited the text. No chip follows.
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Repaired translation"
+msgstr ""
+
 #. Button to overwrite audio file
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Replace audio"
@@ -4839,11 +4849,6 @@ msgstr ""
 #. Activity-log line. A leading chip names the publication. Means this publication was marked as the project's single main (default) publication.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Set as the main publication"
-msgstr ""
-
-#. Activity-log line. The default/primary free translation of an example sentence was set; no chip follows.
-#: src/lib/activity/ChangeSummary.svelte
-msgid "Set default translation"
 msgstr ""
 
 #. Activity-log line. The FieldWorks homograph number (disambiguates entries with the same headword) was set; a chip with the number follows.
