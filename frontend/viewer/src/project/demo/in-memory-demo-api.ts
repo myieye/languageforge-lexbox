@@ -9,6 +9,8 @@ import {
   type IExampleSentence,
   type IFilterQueryOptions,
   type IIndexQueryOptions,
+  type IEntryLetter,
+  SortField,
   type IMiniLcmFeatures,
   type IMiniLcmJsInvokable,
   type IMorphTypeWithEntryCount,
@@ -481,6 +483,22 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     await delay(100);
     const entries = this.getFilteredSortedEntries(query, options);
     return entries.findIndex(e => e.id === entryId);
+  }
+
+  /** Goes by the first character. The backends also know digraphs. */
+  async getEntryLetters(query?: string, options?: IIndexQueryOptions): Promise<IEntryLetter[]> {
+    await delay(100);
+    if (options && options.order.field !== SortField.Headword) return [];
+    const defaultWs = writingSystems.vernacular[0].wsId;
+    const sortWs = pickWs(options?.order.writingSystem ?? defaultWs, defaultWs);
+    const letters: IEntryLetter[] = [];
+    this.getFilteredSortedEntries(query, options).forEach((entry, index) => {
+      const letter = (entry.citationForm[sortWs] || entry.lexemeForm[sortWs] || '').match(/^\p{L}/u)?.[0] ?? '';
+      const current = letters.at(-1);
+      if (current && (!letter || current.letter.localeCompare(letter, sortWs, {sensitivity: 'base'}) === 0)) return;
+      letters.push({letter, index});
+    });
+    return letters;
   }
 
   getWritingSystems(): Promise<IWritingSystems> {

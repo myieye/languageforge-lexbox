@@ -176,6 +176,7 @@
                      {clearedGridifyFilter}
                      onClearFilters={() => query.filters = clearedFilters(query.filters)}
                      onShowAll={showAll}
+                     letterBar
                      onSelectEntry={(e) => select(e?.id ?? '')}
                      previewDictionary={entryMode === 'preview'}/>
       </div>
