@@ -103,7 +103,7 @@ public class SyncService(
 
             await UploadPendingMedia();
             var unsyncedCommits = await syncRepository.GetUnsyncedCommits();
-            var syncResults = await dataModel.SyncWith(remoteModel);
+            var syncResults = await syncResultsProcessor.SyncWith(remoteModel, skipNotifications);
             if (!syncResults.IsSynced)
             {
                 logger.LogWarning("Did not sync with server, {ProjectName}", project.Name);

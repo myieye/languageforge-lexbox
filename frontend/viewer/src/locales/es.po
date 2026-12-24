@@ -4989,10 +4989,6 @@ msgstr ""
 msgid "Reorder senses"
 msgstr ""
 
-#: src/lib/activity/change-labels.ts
-msgid "Reorder variant types"
-msgstr ""
-
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Reorder writing systems"

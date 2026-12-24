@@ -119,4 +119,20 @@ public class SyncRepository(IDbContextFactory<LcmCrdtDbContext> dbContextFactory
             return null;
         }
     }
+
+    /// <summary>
+    /// A peer may send commits we already have, e.g. when it retries, or resends all of a client's commits to recover missing ones.
+    /// </summary>
+    public async Task<Commit[]> WithoutKnownCommits(Commit[] commits)
+    {
+        if (commits.Length == 0) return [];
+        var ids = commits.Select(c => c.Id).ToArray();
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        // EF.Parameter sends the ids as one parameter, a first sync can hold more commits than SQLite allows parameters
+        var known = await dbContext.Set<Commit>()
+            .Where(c => EF.Parameter(ids).Contains(c.Id))
+            .Select(c => c.Id)
+            .ToHashSetAsync();
+        return [.. commits.Where(c => !known.Contains(c.Id))];
+    }
 }

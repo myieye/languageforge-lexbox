@@ -203,6 +203,30 @@ public class SyncServiceTests : IAsyncLifetime
         (await _device.Sync.CountUnsentChanges()).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, null)]
+    [InlineData(HttpStatusCode.OK, "add")]
+    public async Task WhenOnlyTheUploadFails_ReceivedCommentsAreUnreadAndAnnounced(HttpStatusCode response, string? lost)
+    {
+        // Comments that come with a project's first commit don't become unread
+        await _device.Edit();
+        await _device.Sync.ExecuteSync();
+        await _otherDevice.Data.AddChange(Guid.NewGuid(), new CreateUserCommentChange(new UserComment { Id = Guid.NewGuid(), CommentThreadId = Guid.NewGuid(), Text = "test" }));
+        await _otherDevice.Sync.ExecuteSync();
+        await _device.Edit();
+        _lexbox.UploadResponse = response;
+        _lexbox.LoseConnectionOn = lost;
+        var announced = 0;
+        using var _ = _services.GetRequiredService<GlobalEventBus>().OnGlobalEvent.Subscribe(e => { if (e is ProjectEvent { Event: CommentsChangedEvent }) announced++; });
+
+        await _device.Sync.SafeExecuteSync();
+
+        await using var dbContext = await _device.Scope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        (await dbContext.UnreadComments.CountAsync()).Should().Be(1);
+        announced.Should().Be(1);
+        _device.LastStatus.Should().Be(lost is null ? SyncStatus.UnknownError : SyncStatus.Offline);
+    }
+
     [Fact]
     public async Task WhenOnlyTheUploadFails_AnotherDevicesEditsDontCountAsUnsent()
     {
