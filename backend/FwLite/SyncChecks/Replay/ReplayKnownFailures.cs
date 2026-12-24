@@ -24,10 +24,6 @@ public static class ReplayKnownFailures
             (WrongValue, "(shared settings).LanguageName", [("cf1566a28cb7", 1)])),
 
         .. SameBug("#3246",
-            "FLEx changed the morph type of an existing entry",
-            (NotApplied, "MoStemAllomorph.MorphType", [("cdaa868cb260", 67), ("46de7b5cf060", 122), ("6ec6a25d6087", 7), ("fc2da7ec3853", 2), ("594857a4001e", 4)])),
-
-        .. SameBug("#3246",
             "Homograph numbers drift: FLEx numbers homographs itself, so the number FwLite syncs is overwritten or was already different",
             (Damaged, "LexEntry.HomographNumber", [("2612c66affb0", 1), ("46de7b5cf060", 1)]),
             (DiffersFromImport, "Entries.HomographNumber", [("2612c66affb0", 1), ("46de7b5cf060", 4), ("cf1566a28cb7", 1), ("594857a4001e", 2), ("73f56f17d9d2", 1)]),
@@ -35,8 +31,8 @@ public static class ReplayKnownFailures
             (WrongValue, "LexEntry.HomographNumber", [("2612c66affb0", 12), ("46de7b5cf060", 3), ("a57a55e0f7d1", 2), ("594857a4001e", 4)])),
 
         .. SameBug("#3246",
-            "The second sync takes back what the first could not write to FLEx: homograph numbers and morph types",
-            (SecondSyncNotEmpty, "Backward again, jsonPatch:Entry", [("2612c66affb0", 17), ("cdaa868cb260", 73), ("46de7b5cf060", 127), ("935e6a9e7834", 2), ("a57a55e0f7d1", 2), ("6ec6a25d6087", 7), ("fc2da7ec3853", 2), ("594857a4001e", 8), ("73f56f17d9d2", 1)]),
+            "The second sync takes back what the first could not write to FLEx: homograph numbers",
+            (SecondSyncNotEmpty, "Backward again, jsonPatch:Entry", [("2612c66affb0", 17), ("cdaa868cb260", 6), ("46de7b5cf060", 5), ("935e6a9e7834", 2), ("a57a55e0f7d1", 2), ("594857a4001e", 4), ("73f56f17d9d2", 1)]),
             (SecondSyncNotEmpty, "Forward again, jsonPatch:Entry", [("2612c66affb0", 1), ("46de7b5cf060", 4), ("cf1566a28cb7", 1), ("594857a4001e", 2), ("73f56f17d9d2", 1)])),
 
         .. SameBug("#3246",
