@@ -10,6 +10,17 @@ public class WritingSystemCollationExtractorTests
     // Validating a collation needs SLDR and ICU
     public WritingSystemCollationExtractorTests() => ProjectLoader.Init();
 
+    [Fact]
+    public void WritingSystemWithoutACollation_UsesTheDefault()
+    {
+        var ws = Ws("es", new SystemCollationDefinition { LanguageTag = "es" });
+        ws.DefaultCollation = null;
+        ws.Collations.Clear();
+        ws.DefaultCollation.Should().BeNull();
+
+        WritingSystemCollationExtractor.Extract(ws).Should().Be((null, null));
+    }
+
     private static CoreWritingSystemDefinition Ws(string tag, CollationDefinition collation) =>
         new(tag) { DefaultCollation = collation };
 
