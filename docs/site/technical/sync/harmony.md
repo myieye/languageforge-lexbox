@@ -25,6 +25,8 @@ To find those, each side reports per client id how many commits it has, a hash o
 Normally only commits after that time are sent. When the count or hash shows that older ones are missing, the hash
 usually tells which, and those are sent too. When it doesn't, that client's whole history is sent and the receiver skips
 what it has.
+If a push with older commits fails (refused, or too big for the connection), the newer ones are sent again without
+them, so edits still arrive. The sync still reports the error, and the next one tries the older commits again.
 
 ## What triggers a client sync
 
