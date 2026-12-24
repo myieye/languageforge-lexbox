@@ -272,6 +272,14 @@
     storeDraft(draft.sent);
   }
 
+  /** Not the notice above it: Enter there would throw the draft away. */
+  function focusFirstField(event?: Event) {
+    const field = dialogContent?.querySelector<HTMLElement>('[data-field-id] input');
+    if (!field) return;
+    event?.preventDefault();
+    field.focus();
+  }
+
   function keepDraft() {
     if (!open) return;
     editor?.commitFields();
@@ -355,7 +363,7 @@
 <Dialog.Root bind:open={() => open, (value) => { if (!value) close(); }}>
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
-  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown}
+  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onOpenAutoFocus={focusFirstField}
     class="sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
@@ -366,14 +374,14 @@
       {#if continuing}
         <div role="status" class="mb-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
           {pt($t`Continuing your unfinished entry.`, $t`Continuing your unfinished word.`, viewService.currentView)}
-          <Button variant="outline" size="xs" onclick={() => { drafts.delete(entry.id); startNew(); }}>{$t`Start new`}</Button>
+          <Button variant="outline" size="xs" onclick={() => { drafts.delete(entry.id); startNew(); focusFirstField(); }}>{$t`Start new`}</Button>
         </div>
       {:else if offered}
         {@const draft = offered}
         {@const headword = writingSystemService.viewBestHeadword(draft.entry, viewService.currentView)}
         <div role="status" class="mb-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span class="truncate">{pt($t`Unfinished entry: ${headword}`, $t`Unfinished word: ${headword}`, viewService.currentView)}</span>
-          <Button variant="outline" size="xs" onclick={() => { keepDraft(); continueDraft(draft); }}>{$t`Continue`}</Button>
+          <Button variant="outline" size="xs" onclick={() => { keepDraft(); continueDraft(draft); focusFirstField(); }}>{$t`Continue`}</Button>
         </div>
       {/if}
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
