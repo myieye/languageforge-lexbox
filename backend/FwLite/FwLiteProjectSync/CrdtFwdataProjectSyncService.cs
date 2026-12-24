@@ -27,9 +27,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return (DryRunSyncResult)await Sync(crdtApi, fwdataApi, projectSnapshot, true);
     }
 
-    public virtual async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false)
+    public virtual async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false, IReadOnlySet<Guid>? labHeldEntries = null)
     {
-        return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot);
+        return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot, labHeldEntries);
     }
 
     public async Task<DryRunSyncResult> ImportDryRun(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi)
@@ -42,7 +42,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot: null);
     }
 
-    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot)
+    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot, IReadOnlySet<Guid>? labHeldEntries = null)
     {
         using var activity = FwLiteProjectSyncActivitySource.Value.StartActivity();
         if (crdtApi is not CrdtMiniLcmApi crdt) // maybe the argument type should be changed?
@@ -104,7 +104,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot);
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, labHeldEntries ?? new HashSet<Guid>());
 
         if (!dryRun)
         {
@@ -124,7 +124,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return new SyncResult(entryCount, 0);
     }
 
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, IReadOnlySet<Guid> labHeldEntries)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
@@ -152,7 +152,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
+        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries,
+            LabFlexHold.Hide(await crdtApi.GetAllEntries().ToArrayAsync(), currentFwDataEntries, labHeldEntries), fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
     }

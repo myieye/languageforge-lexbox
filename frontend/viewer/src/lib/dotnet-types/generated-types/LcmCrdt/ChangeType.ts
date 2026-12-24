@@ -26,6 +26,9 @@ export type ChangeType =
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
+  | 'LabDecideSuggestionChange'
+  | 'LabReviseSuggestionChange'
+  | 'LabSuggestChange'
   | 'MoveExampleSentenceToSenseChange'
   | 'MoveSenseToEntryChange'
   | 'RemoveComplexFormTypeChange'
@@ -97,6 +100,9 @@ export const knownChangeTypes = [
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
+  'LabDecideSuggestionChange',
+  'LabReviseSuggestionChange',
+  'LabSuggestChange',
   'MoveExampleSentenceToSenseChange',
   'MoveSenseToEntryChange',
   'RemoveComplexFormTypeChange',
