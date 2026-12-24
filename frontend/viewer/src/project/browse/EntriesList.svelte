@@ -452,7 +452,7 @@
   watch(() => [results, canShowLetters] as const, () => {
     const asked = results;
     if (!asked || !canShowLetters || !entryLoader) return;
-    entryLoader.loadLetters().catch((error: unknown) => {
+    void entryLoader.loadLetters().catch((error: unknown) => {
       // The list works without the bar, so this isn't worth a message.
       console.error('Failed to load the letters of the list', error);
       return asked === results ? [] : undefined;
