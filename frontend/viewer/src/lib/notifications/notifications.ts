@@ -55,9 +55,11 @@ export class AppNotification {
     });
   }
 
-  public static error(message: string, detail?: string, clipboardText?: string): void {
+  /** @param id Replaces an open notification that has the same one. */
+  public static error(message: string, detail?: string, clipboardText?: string, id?: string): void {
     clipboardText ??= `${message}${detail ? `\n\n${detail}` : ''}`;
     toast.error(message, {
+      id,
       duration: INFINITY,
       description: detail,
       action: {

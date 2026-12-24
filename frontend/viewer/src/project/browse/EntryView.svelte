@@ -152,7 +152,7 @@
     if (shownSnapshot?.id === id && entry?.id === id) { // not while still switching to another entry
       const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(shownSnapshot, entry, refreshed);
       const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
-      if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
+      if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts, 'part');
     }
     setEntry(refreshed);
   }

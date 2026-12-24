@@ -36,6 +36,8 @@
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
+  import {useNotifyNotSaved} from '../entry-autosave.svelte';
+  import {changedTexts} from '../merge-edit';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
@@ -62,6 +64,8 @@
   export function commit() {
     return editor?.commit();
   }
+
+  const notifyNotSaved = useNotifyNotSaved();
 
   // New senses and examples are drafted in a dialog and only join the entry when the user confirms.
   // A draft outlives its dialog's close (the next open replaces it): the fields stay mounted through the
@@ -93,7 +97,10 @@
     if (!draftExample) return;
     const example = $state.snapshot(draftExample);
     const sense = entry.senses.find(s => s.id === example.senseId);
-    if (!sense) throw new Error(`Sense ${example.senseId} not found`);
+    if (!sense) { // deleted elsewhere meanwhile
+      notifyNotSaved(entry, changedTexts(undefined, example), 'part');
+      return;
+    }
     sense.exampleSentences = [...sense.exampleSentences, example];
     entry = entry; // examples counts are not updated without this
     highlighted = { entity: example };

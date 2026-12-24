@@ -2,7 +2,7 @@ import {onDestroy} from 'svelte';
 
 import {ConnectionLostError, isConnectionLost, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
 import {logError} from '$lib/errors/global-errors';
-import {changedTexts, mergeEdits, same, type Edit} from './merge-edit';
+import {changedTexts, mergeEdit, mergeEdits, same, type Conflict, type Edit} from './merge-edit';
 
 /**
  * - waiting: not sent, because the connection is lost or an earlier edit is unanswered.
@@ -11,12 +11,16 @@ import {changedTexts, mergeEdits, same, type Edit} from './merge-edit';
  */
 type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'unanswered'};
 
+/** What of an edited object is gone, if that is why the edit isn't saved. */
+export type Removed = 'all' | 'part';
+
 type Options<T> = {
   /** Unique for the project and the type of object. */
   storageKey: () => string;
   load: (id: string) => Promise<T | undefined>;
-  save: (before: T, after: T) => Promise<unknown>;
-  onNotSaved: (edited: T, typedTexts: string[]) => void;
+  /** Resolves to what is saved then. */
+  save: (before: T, after: T) => Promise<T>;
+  onNotSaved: (edited: T, typedTexts: string[], removed?: Removed) => void;
 };
 
 /**
@@ -90,7 +94,7 @@ export class Autosave<T extends {id: string}> {
     const edits = this.#unsaved.get(id);
     if (!edits || !isInterrupted(edits)) return;
     const {merged, conflicts} = mergeEdits<T | undefined>(edits, current);
-    if (conflicts.length) this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts));
+    if (conflicts.length) this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts), whatIsRemoved(current, conflicts));
     if (!current || !merged || same(current, merged)) {
       this.#settle(id, []);
       return;
@@ -104,17 +108,29 @@ export class Autosave<T extends {id: string}> {
     const {before, after} = edit;
     const {id} = after;
     try {
-      await unlessConnectionLost(() => this.options.save(before, after));
+      const saved = await unlessConnectionLost(() => this.options.save(before, after));
+      // The backend accepts an edit to a part that was deleted, and drops it.
+      const dropped = mergeEdit(before, after, saved).conflicts.flatMap((c) => (c.deleted ? c.texts : []));
+      if (dropped.length) this.options.onNotSaved(after, dropped, 'part');
     } catch (error) {
       if (error instanceof ConnectionLostError) {
         edit.status = 'unanswered';
         this.#keep(id, this.#unsaved.get(id) ?? []);
         return;
       }
-      this.options.onNotSaved(after, changedTexts(before, after));
       logError(error); // not shown, as it would cover the message with the text
+      this.options.onNotSaved(after, changedTexts(before, after), await this.#whatIsRemoved(edit));
     }
     this.#settle(id, (this.#unsaved.get(id) ?? []).filter((e) => e !== edit));
+  }
+
+  async #whatIsRemoved({before, after}: Edit<T>): Promise<Removed | undefined> {
+    try {
+      const current = await unlessConnectionLost(() => this.options.load(after.id));
+      return whatIsRemoved(current, current ? mergeEdit(before, after, current).conflicts : []);
+    } catch {
+      return undefined;
+    }
   }
 
   #settle(id: string, left: UnsavedEdit<T>[]): void {
@@ -146,6 +162,12 @@ export class Autosave<T extends {id: string}> {
 /** Edits after an interrupted one can't be sent, because it isn't known what they are based on. */
 function isInterrupted<T>(edits: UnsavedEdit<T>[]): boolean {
   return edits.length > 0 && edits[0].status !== 'sent';
+}
+
+function whatIsRemoved(current: unknown, conflicts: Conflict[]): Removed | undefined {
+  if (!current) return 'all';
+  const typed = conflicts.filter((c) => c.texts.length);
+  return typed.length && typed.every((c) => c.deleted) ? 'part' : undefined;
 }
 
 function tryStorage<R>(action: (storage: Storage) => R): R | undefined {
