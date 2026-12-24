@@ -94,37 +94,25 @@
       editable() {
         return !readonly;
       },
-      handlePaste(view, _event, slice) {
+      handlePaste(view, event, slice) {
+        const lines = textSlice(event.clipboardData, slice);
+        if (!lines) return true; // e.g. a picture
         if (view.state.doc.content.size === 0) {
           // if the field is cleared, the resulting selection breaks paste (on older devices at least)
           selectAll(view);
         }
-
-        // When a user copies a whole field. It includes the trailing <br>.
-        // Pasting it often causes errors, so we remove them.
-        function withoutBrs(nodes: readonly Node[]): Node[] {
-          return nodes
-            .filter((node) => node.type.name !== textSchema.nodes.br.name)
-            .map((node) => {
-              if (node.isText) return node;
-              return node.copy(Fragment.fromArray(withoutBrs(node.content.content)));
-            });
-        }
-        const cleanFragment = Fragment.fromArray(withoutBrs(slice.content.content));
-        const cleanSlice = new Slice(cleanFragment, slice.openStart, slice.openEnd);
-
-        // Below code is copied from prosemirror's doPaste
-        // https://github.com/ProseMirror/prosemirror-view/blob/381c163b0abde96cabd609a8c4fc72ed2891b0e1/src/input.ts#L624
-        function sliceSingleNode(slice: Slice): Node | null {
-          return slice.openStart == 0 && slice.openEnd == 0 && slice.content.childCount == 1
-            ? slice.content.firstChild
-            : null;
-        }
-        let singleNode = sliceSingleNode(cleanSlice);
-        let tr = singleNode
-          ? view.state.tr.replaceSelectionWith(singleNode, false)
-          : view.state.tr.replaceSelection(cleanSlice);
+        const tr = view.state.tr.replaceSelection(lines);
         view.dispatch(tr.scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
+        return true;
+      },
+      handleDrop(view, event, slice, moved) {
+        const position = view.posAtCoords({left: event.clientX, top: event.clientY});
+        const lines = textSlice(event.dataTransfer, slice);
+        if (moved || !position || !lines) return false; // ProseMirror moves text within the field
+        const {tr} = view.state;
+        tr.setSelection(TextSelection.near(tr.doc.resolve(position.pos))).replaceSelection(lines);
+        view.focus();
+        view.dispatch(tr.setMeta('uiEvent', 'drop'));
         return true;
       },
       handleDOMEvents: {
@@ -397,6 +385,34 @@
 
   function richSpanFromNode(node: Node): IRichSpan {
     return {...(node.attrs.richSpan as IRichSpan), text: replaceNewLineWithLineSeparator(node.textContent)};
+  }
+
+  /**
+   * Pasted or dropped content as text of a single span. No formatting is kept, and only the plain text says
+   * where its lines end: ProseMirror joins the blocks of HTML, because the schema has none.
+   */
+  function textSlice(data: DataTransfer | null, {content}: Slice): Slice | undefined {
+    const html = data?.getData('text/html') ?? '';
+    let text = (data?.getData('text/plain') || content.textBetween(0, content.size)).replace(/\r\n?/g, newLine);
+    // other programs end the last line or spreadsheet row too. Text of an editor like this one has only its own breaks
+    if (!html.includes('data-pm-slice')) text = text.replace(/\n+$/, '');
+    // spreadsheets put quotes around a cell with several lines. In other tables quotes belong to the text
+    if (/office:excel|google-sheets|LibreOffice/.test(html)) {
+      text = text.replace(/(?<=^|[\t\n])"((?:[^"]|"")*)"(?=[\t\n]|$)/g, (quoted, cell: string) =>
+        cell.includes(newLine) ? cell.replaceAll('""', '"') : quoted,
+      );
+    }
+    text = text
+      // Word uses \v for a line break within a paragraph and \f for a page break
+      .replace(/[\v\f\u2028\u2029]/g, newLine)
+      // between spreadsheet cells. FieldWorks doesn't let tabs into these fields either
+      .replaceAll('\t', ' ')
+      // FieldWorks can't save other control characters: it drops them, so every sync would find a difference
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\0-\x08\x0e-\x1f\ufffe\uffff]/g, '');
+    if (!text) return;
+    // open on both sides, so that it joins the span it lands in
+    return new Slice(Fragment.from(textSchema.node('span', {}, textSchema.text(text))), 1, 1);
   }
 
   function selectAll(editor: EditorView) {
