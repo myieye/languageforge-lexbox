@@ -12,7 +12,9 @@ On **My Projects**, choose **Create Project** (you need a verified email address
 it). The form asks for:
 
 - **Name**: usually the name of the language you are working on.
-- **Project type**: FieldWorks, WeSay (LIFT), OneStory Editor, OurWord or Adapt It.
+- **Project type**: FieldWorks, WeSay (LIFT), OneStory Editor, OurWord or Adapt It. If you pick
+  the wrong one, lexbox.org corrects it from the project's files after the next Send/Receive that
+  sends changes.
 - **Organization**: the [organization](/lexbox/organizations) the project belongs to, if
   any.
 - **Purpose**: **Language Project** for real work, or **Training**/**Testing** for practice

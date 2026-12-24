@@ -33,7 +33,7 @@ public class InitFwDataProjectJobDbTests(TestingServicesFixture testing)
             .ThrowsAsync(new HttpRequestException("hgweb blip"));
         var projectService = new ProjectService(dbContext, hgService.Object,
             serviceProvider.GetRequiredService<IOptions<HgConfig>>(),
-            Mock.Of<IMemoryCache>(), Mock.Of<IEmailService>(), null!);
+            Mock.Of<IMemoryCache>(), Mock.Of<IEmailService>(), null!, NullLogger<ProjectService>.Instance);
         var projectId = await projectService.CreateProject(
             new(null, "Init finalize retry", "", "init-finalize-retry", ProjectType.FLEx, RetentionPolicy.Test, false, null, null),
             fwDataInitStatus: FwDataInitStatus.InProgress);

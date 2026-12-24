@@ -375,79 +375,16 @@ public class ProjectMutations
 
     [Error<NotFoundException>]
     [Error<DbError>]
-    [Error<UnauthorizedAccessException>]
+    [AdminRequired]
     [UseMutationConvention]
     [UseFirstOrDefault]
     [UseProjection]
-    public async Task<IQueryable<Project>> UpdateProjectLexEntryCount(string code,
-        IPermissionService permissionService,
+    public async Task<IQueryable<Project>> RefreshProjectMetadata(Guid projectId,
         ProjectService projectService,
         LexBoxDbContext dbContext)
     {
-        var projectId = await projectService.LookupProjectId(code);
-        if (projectId is null) throw NotFoundException.ForType<Project>();
-        await permissionService.AssertCanManageProject(projectId.Value);
-        var project = await dbContext.Projects.FindAsync(projectId);
+        var project = await projectService.RefreshProjectMetadata(projectId);
         NotFoundException.ThrowIfNull(project);
-        var result = await projectService.UpdateLexEntryCount(code);
-        return dbContext.Projects.Where(p => p.Id == projectId);
-    }
-
-    [Error<NotFoundException>]
-    [Error<DbError>]
-    [Error<UnauthorizedAccessException>]
-    [UseMutationConvention]
-    [UseFirstOrDefault]
-    [UseProjection]
-    public async Task<IQueryable<Project>> UpdateProjectLanguageList(string code,
-        IPermissionService permissionService,
-        ProjectService projectService,
-        LexBoxDbContext dbContext)
-    {
-        var projectId = await projectService.LookupProjectId(code);
-        if (projectId is null) throw NotFoundException.ForType<Project>();
-        await permissionService.AssertCanManageProject(projectId.Value);
-        var project = await dbContext.Projects.FindAsync(projectId);
-        NotFoundException.ThrowIfNull(project);
-        await projectService.UpdateProjectLangTags(projectId.Value);
-        return dbContext.Projects.Where(p => p.Id == projectId);
-    }
-
-    [Error<NotFoundException>]
-    [Error<DbError>]
-    [Error<UnauthorizedAccessException>]
-    [UseMutationConvention]
-    [UseFirstOrDefault]
-    [UseProjection]
-    public async Task<IQueryable<Project>> UpdateLangProjectId(string code,
-        IPermissionService permissionService,
-        ProjectService projectService,
-        LexBoxDbContext dbContext)
-    {
-        var projectId = await projectService.LookupProjectId(code);
-        if (projectId is null) throw NotFoundException.ForType<Project>();
-        await permissionService.AssertCanManageProject(projectId.Value);
-        var project = await dbContext.Projects.FindAsync(projectId);
-        NotFoundException.ThrowIfNull(project);
-        await projectService.UpdateProjectLangProjectId(projectId.Value);
-        return dbContext.Projects.Where(p => p.Id == projectId);
-    }
-
-    [Error<NotFoundException>]
-    [Error<DbError>]
-    [Error<UnauthorizedAccessException>]
-    [UseMutationConvention]
-    [UseFirstOrDefault]
-    [UseProjection]
-    public async Task<IQueryable<Project>> UpdateFLExModelVersion(string code,
-        IPermissionService permissionService,
-        ProjectService projectService,
-        LexBoxDbContext dbContext)
-    {
-        var projectId = await projectService.LookupProjectId(code);
-        if (projectId is null) throw NotFoundException.ForType<Project>();
-        await permissionService.AssertCanManageProject(projectId.Value);
-        await projectService.UpdateFLExModelVersion(projectId.Value);
         return dbContext.Projects.Where(p => p.Id == projectId);
     }
 

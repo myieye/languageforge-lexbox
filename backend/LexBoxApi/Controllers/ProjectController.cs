@@ -208,23 +208,6 @@ public class ProjectController(
         return Ok();
     }
 
-    [HttpPost("updateProjectType/{id}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [AdminRequired]
-    public async Task<ActionResult<Project>> UpdateProjectType(Guid id)
-    {
-        var project = await lexBoxDbContext.Projects.FindAsync(id);
-        if (project is null) return NotFound();
-        if (project.Type == ProjectType.Unknown)
-        {
-            project.Type = await hgService.DetermineProjectType(project.Code);
-            await lexBoxDbContext.SaveChangesAsync();
-        }
-
-        return project;
-    }
-
     [HttpPost("setProjectType")]
     [AdminRequired]
     public async Task<ActionResult> SetProjectType(string projectCode,
@@ -255,28 +238,40 @@ public class ProjectController(
         return await hgService.DetermineProjectType(project.Code);
     }
 
-    [HttpPost("updateProjectTypesForUnknownProjects")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    /// <summary>
+    /// Backfill for the metadata that's normally refreshed after each push, including the project type.
+    /// </summary>
+    /// <returns>Projects whose type changed, and projects that failed, keyed by project code</returns>
+    [HttpPost("refreshProjectMetadata")]
     [AdminRequired]
-    public async Task<ActionResult<Dictionary<string, ProjectType>>> UpdateProjectTypesForUnknownProjects(int limit =
-            50,
-        int offset = 0)
+    public async Task<ActionResult<Dictionary<string, string>>> RefreshProjectMetadata(int limit = 50, int offset = 0)
     {
-        var projects = lexBoxDbContext.Projects
-            .Where(p => p.Type == ProjectType.Unknown)
+        var projectIds = await lexBoxDbContext.Projects
             .OrderBy(p => p.Code)
             .Skip(offset)
             .Take(limit)
-            .AsAsyncEnumerable();
-        var result = new Dictionary<string, ProjectType>();
-        await foreach (var project in projects)
+            .Select(p => p.Id)
+            .ToListAsync();
+        var result = new Dictionary<string, string>();
+        foreach (var projectId in projectIds)
         {
-            project.Type = await hgService.DetermineProjectType(project.Code);
-            result.Add(project.Code, project.Type);
+            var project = await lexBoxDbContext.Projects
+                .Include(p => p.FlexProjectMetadata)
+                .SingleOrDefaultAsync(p => p.Id == projectId);
+            if (project is null) continue; // deleted since the page was read
+            var oldType = project.Type;
+            try
+            {
+                await projectService.UpdateProjectMetadata(project, countEntries: true);
+                await lexBoxDbContext.SaveChangesAsync();
+                if (project.Type != oldType) result.Add(project.Code, $"{oldType} -> {project.Type}");
+            }
+            catch (Exception e)
+            {
+                lexBoxDbContext.ChangeTracker.Clear();
+                result.Add(project.Code, $"Failed: {e.Message}");
+            }
         }
-
-        await lexBoxDbContext.SaveChangesAsync();
         return result;
     }
 
@@ -447,49 +442,8 @@ public class ProjectController(
         return File(stream, "application/zip", filename);
     }
 
-    [HttpPost("updateMissingLanguageList")]
-    public async Task<ActionResult<string[]>> UpdateMissingLanguageList(int limit = 10)
-    {
-        var projects = lexBoxDbContext.Projects
-            .Include(p => p.FlexProjectMetadata)
-            .Where(p => p.Type == ProjectType.FLEx && p.LastCommit != null && p.FlexProjectMetadata!.WritingSystems == null)
-            .Take(limit)
-            .AsAsyncEnumerable();
-        var codes = new List<string>(limit);
-        await foreach (var project in projects)
-        {
-            codes.Add(project.Code);
-            project.FlexProjectMetadata ??= new FlexProjectMetadata();
-            project.FlexProjectMetadata.WritingSystems = await hgService.GetProjectWritingSystems(project.Code);
-        }
-
-        await lexBoxDbContext.SaveChangesAsync();
-
-        return Ok(codes);
-    }
-
-    [HttpPost("updateMissingLangProjectId")]
-    public async Task<ActionResult<string[]>> UpdateMissingLangProjectId(int limit = 10)
-    {
-        var projects = lexBoxDbContext.Projects
-            .Include(p => p.FlexProjectMetadata)
-            .Where(p => p.Type == ProjectType.FLEx && p.LastCommit != null && p.FlexProjectMetadata!.LangProjectId == null)
-            .Take(limit)
-            .AsAsyncEnumerable();
-        var codes = new List<string>(limit);
-        await foreach (var project in projects)
-        {
-            codes.Add(project.Code);
-            project.FlexProjectMetadata ??= new FlexProjectMetadata();
-            project.FlexProjectMetadata.LangProjectId = await hgService.GetProjectIdOfFlexProject(project.Code);
-        }
-
-        await lexBoxDbContext.SaveChangesAsync();
-
-        return Ok(codes);
-    }
-
     [HttpPost("queueUpdateProjectMetadataTask")]
+    [AdminRequired]
     public async Task<ActionResult> QueueUpdateProjectMetadataTask(string projectCode)
     {
         await UpdateProjectMetadataJob.Queue(scheduler, projectCode);

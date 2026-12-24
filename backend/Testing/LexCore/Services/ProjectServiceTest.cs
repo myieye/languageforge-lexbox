@@ -10,6 +10,7 @@ using Moq;
 using Npgsql;
 using FluentAssertions;
 using LexCore.Config;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Testing.Fixtures;
 
@@ -38,7 +39,9 @@ public class ProjectServiceTest
 
     public ProjectServiceTest(TestingServicesFixture testing)
     {
-        var hgService = Mock.Of<IHgService>(service => service.GetProjectWritingSystems(It.IsAny<ProjectCode>(), It.IsAny<CancellationToken>()) == Task.FromResult(_writingSystems));
+        var hgService = Mock.Of<IHgService>(service =>
+            service.GetProjectWritingSystems(It.IsAny<ProjectCode>(), It.IsAny<CancellationToken>()) == Task.FromResult<ProjectWritingSystems?>(_writingSystems)
+            && service.DetermineProjectType(It.Is<ProjectCode>(c => c.Value.StartsWith("wesay"))) == Task.FromResult(ProjectType.WeSay));
         var serviceProvider = testing.ConfigureServices();
         _lexBoxDbContext = serviceProvider.GetRequiredService<LexBoxDbContext>();
         _projectService = new ProjectService(
@@ -47,7 +50,8 @@ public class ProjectServiceTest
             serviceProvider.GetRequiredService<IOptions<HgConfig>>(),
             Mock.Of<IMemoryCache>(),
             Mock.Of<IEmailService>(),
-            null!
+            null!,
+            NullLogger<ProjectService>.Instance
         );
     }
 
@@ -60,14 +64,35 @@ public class ProjectServiceTest
     }
 
     [Fact]
-    public async Task CanUpdateProjectLangTags()
+    public async Task UpdateProjectMetadataReadsLangTags()
     {
         var projectId = await _projectService.CreateProject(
             new(null, "TestProject", "Test", "test2", ProjectType.FLEx, RetentionPolicy.Test, false, null, null));
-        await _projectService.UpdateProjectLangTags(projectId);
+        await _projectService.RefreshProjectMetadata(projectId);
         var project = await _lexBoxDbContext.Projects.Include(p => p.FlexProjectMetadata).SingleAsync(p => p.Id == projectId);
         project.FlexProjectMetadata.Should().NotBeNull();
         project.FlexProjectMetadata.WritingSystems.Should().BeEquivalentTo(_writingSystems);
+    }
+
+    [Fact]
+    public async Task UpdateProjectMetadataRetypesProjectToMatchRepo()
+    {
+        var projectId = await _projectService.CreateProject(
+            new(null, "TestProject", "Test", "wesay-declared-flex", ProjectType.FLEx, RetentionPolicy.Test, false, null, null));
+        await _projectService.RefreshProjectMetadata(projectId);
+        var project = await _lexBoxDbContext.Projects.Include(p => p.FlexProjectMetadata).SingleAsync(p => p.Id == projectId);
+        project.Type.Should().Be(ProjectType.WeSay);
+        project.FlexProjectMetadata!.WritingSystems.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UpdateProjectMetadataKeepsDeclaredTypeForEmptyRepo()
+    {
+        var projectId = await _projectService.CreateProject(
+            new(null, "TestProject", "Test", "empty-declared-flex", ProjectType.FLEx, RetentionPolicy.Test, false, null, null));
+        await _projectService.RefreshProjectMetadata(projectId);
+        var project = await _lexBoxDbContext.Projects.SingleAsync(p => p.Id == projectId);
+        project.Type.Should().Be(ProjectType.FLEx);
     }
 
     [Fact]
