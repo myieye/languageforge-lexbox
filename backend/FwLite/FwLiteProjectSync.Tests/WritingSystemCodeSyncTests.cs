@@ -177,6 +177,35 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         File.ReadAllText(_fixture.FwDataApi.Project.FilePath).Should().NotContain("typed later");
     }
 
+    [Fact]
+    public async Task ACodeThatFieldWorksWouldShorten_StopsTheSync_WhenFieldWorksNeverHadIt()
+    {
+        await _fixture.CrdtApi.CreateWritingSystem(Create("es-Latn", "Lite"));
+
+        (await FluentActions.Awaiting(Sync).Should().ThrowAsync<WritingSystemCodeException>()).WithMessage("*'es-Latn'*'es'*");
+    }
+
+    [Fact]
+    public async Task AnOrdinaryCodeThatFieldWorksRemoved_IsAddedBack()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("de", "De"));
+        await Sync();
+        var cache = _fixture.FwDataApi.Cache;
+        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            var all = cache.ServiceLocator.WritingSystems;
+            var de = all.VernacularWritingSystems.Single(ws => ws.Id == "de");
+            all.CurrentVernacularWritingSystems.Remove(de);
+            all.VernacularWritingSystems.Remove(de);
+        });
+        await ReopenFieldWorks();
+        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en");
+
+        await Sync();
+
+        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "de");
+    }
+
     /// <summary>Renames a writing system in the files, as FieldWorks does when a user replaces one with another.</summary>
     private async Task EditFieldWorksFiles(string code, string newCode)
     {
