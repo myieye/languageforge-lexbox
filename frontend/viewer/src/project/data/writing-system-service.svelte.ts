@@ -256,7 +256,7 @@ export class WritingSystemService {
 
   firstSentenceOrTranslationVal(example: IExampleSentence | undefined): string {
     if (!example) return '';
-    return this.first(example.sentence, this.vernacular) || this.firstTranslationVal(example);
+    return this.first(example.sentence, this.vernacularNoAudio) || this.firstTranslationVal(example);
   }
 
   firstTranslationVal(example: IExampleSentence | undefined): string {

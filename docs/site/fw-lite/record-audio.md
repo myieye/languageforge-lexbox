@@ -17,8 +17,8 @@ project **Manager** turns it on once:
 3. Choose **Turn on audio**. This also works without an internet connection.
 
 Everyone who works on the project then gets an audio row for words and example sentences, and
-tasks for recording them. Others see it the next time they open the project after a sync. In
-FieldWorks Classic it appears after a FieldWorks sync.
+tasks for recording them. Others see it after their next sync. In FieldWorks Classic it appears
+after a FieldWorks sync.
 
 One audio row serves all the ways a language is written, for example in two scripts or in IPA.
 To record another language of the project, open the view options and choose
@@ -40,4 +40,4 @@ start and again to stop. If your device can't record, choose **Select file** ins
   to turn it on.
 - **Your view hides it.** A custom view can show only some languages. Choose another view in
   the view options, or ask a manager to add the audio language to that view.
-- **It was turned on by someone else.** Open the project again after it has synced.
+- **It was turned on by someone else.** It appears once your project has synced.

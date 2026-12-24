@@ -43,7 +43,8 @@ describe('AudioSetupService', () => {
       service = new AudioSetupService(context, writingSystems);
     });
     await vi.waitFor(() => expect(context.featuresLoaded).toBe(true));
-    return {service, api, writingSystems};
+    const receive = (ws: IWritingSystem) => { current = [...current, ws]; };
+    return {service, api, writingSystems, receive};
   }
 
   it.each([
@@ -81,5 +82,16 @@ describe('AudioSetupService', () => {
     expect(service.isOn).toBe(true);
     expect(service.missing).toEqual([]);
     expect(writingSystems.vernacular).toEqual([text, audio]);
+  });
+
+  it.each([UserProjectRole.Manager, UserProjectRole.Editor])('shows %s a writing system from a sync', async (role) => {
+    const {service, receive} = await setup({role});
+    await vi.waitFor(() => expect(service.isOn).toBe(false));
+    receive(audio);
+
+    await service.refetch();
+
+    expect(service.isOn).toBe(true);
+    expect(service.missing).toEqual([]);
   });
 });

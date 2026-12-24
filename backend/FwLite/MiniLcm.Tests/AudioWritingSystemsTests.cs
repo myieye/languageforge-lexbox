@@ -51,6 +51,17 @@ public class AudioWritingSystemsTests
     }
 
     [Fact]
+    public void FindMissing_NamesANamelessLanguageByItsCode()
+    {
+        var nameless = Ws("qaa-x-abc", name: "");
+        nameless.Abbreviation = "";
+
+        var audio = AudioWritingSystems.FindMissing(new WritingSystems { Vernacular = [nameless] }).Should().ContainSingle().Subject;
+
+        (audio.Name, audio.Abbreviation).Should().Be(("qaa-x-abc", "qaa-x-abc"));
+    }
+
+    [Fact]
     public void FindMissing_TakesTheDetailsOfAnAnalysisOneWithTheSameId()
     {
         var missing = AudioWritingSystems.FindMissing(new WritingSystems

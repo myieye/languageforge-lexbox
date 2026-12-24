@@ -42,6 +42,10 @@ export class AudioSetupService {
 
   async turnOn(audioWsId: string): Promise<void> {
     await this.#projectContext.api.turnOnAudio(audioWsId);
-    await Promise.all([this.#writingSystemService.refetch(), this.#missing.refetch()]);
+    await this.refetch();
+  }
+
+  async refetch(): Promise<void> {
+    await Promise.all([this.#writingSystemService.refetch(), this.canTurnOn ? this.#missing.refetch() : undefined]);
   }
 }

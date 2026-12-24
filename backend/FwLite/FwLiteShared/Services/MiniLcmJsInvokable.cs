@@ -194,6 +194,9 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<WritingSystem> TurnOnAudio(WritingSystemId audioWsId)
     {
+        // Like custom views and plugins: it changes the project for everyone
+        if (api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.Role != UserProjectRole.Manager)
+            throw new UnauthorizedAccessException("Only managers can turn on audio.");
         var writingSystem = await _wrappedApi.TurnOnAudio(audioWsId);
         OnDataChanged();
         return writingSystem;

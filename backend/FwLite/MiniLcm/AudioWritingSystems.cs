@@ -48,8 +48,9 @@ public static class AudioWritingSystems
             Id = Guid.NewGuid(),
             WsId = wsId,
             Type = WritingSystemType.Vernacular,
-            Name = source.Name,
-            Abbreviation = source.Abbreviation,
+            // Both can be empty in FieldWorks, but are required
+            Name = string.IsNullOrEmpty(source.Name) ? source.WsId.Code : source.Name,
+            Abbreviation = string.IsNullOrEmpty(source.Abbreviation) ? source.WsId.Code : source.Abbreviation,
             Font = source.Font,
         };
     }

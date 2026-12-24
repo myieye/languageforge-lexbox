@@ -42,6 +42,17 @@ test('a manager turns on audio from a word, and unsaved text stays', async ({pag
   await expect(page.getByRole('button', {name: 'Select file'})).toBeVisible();
 });
 
+test('a row that a teammate turned on appears without reopening, and unsaved text stays', async ({page}) => {
+  const word = await openWord(page, {role: UserProjectRole.Editor});
+  await word.getByRole('textbox').first().fill('typed before');
+  await expect(word.getByRole('button', {name: 'Add audio'})).toHaveCount(0);
+
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.receiveAudio('seh-Zxxx-x-audio'));
+
+  await expect(word.getByRole('button', {name: 'Add audio'})).toHaveCount(1);
+  await expect(word.getByRole('textbox').first()).toHaveValue('typed before');
+});
+
 test('Not now changes nothing', async ({page}) => {
   const word = await openWord(page);
   const before = await vernacularIds(page);

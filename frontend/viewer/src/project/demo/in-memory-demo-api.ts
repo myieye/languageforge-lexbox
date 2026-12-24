@@ -163,6 +163,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
         inMemoryLexboxApi.removeAudio();
         await writingSystemService.refetch();
       },
+      async receiveAudio(audioWsId: string) {
+        await inMemoryLexboxApi.turnOnAudio(audioWsId);
+        inMemoryLexboxApi.#projectEventBus.notifyWritingSystemsChanged();
+      },
       setHasHardwareKeyboard(value: boolean) {
         hasHardwareKeyboard = value;
         refreshPlatformFeatures();
