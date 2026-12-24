@@ -81,8 +81,8 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         Log("Sync changed FLEx", flexChanges);
         Log("Sync changed FwLite", fwLiteChanges);
         log($"Sync stored: {string.Join(", ", sync.StoredChanges)}");
-        await JudgeFlex(scenario, chosenIds, [.. flexChanges.Where(c => !FollowsRemovedComponent(c, sync.FlexBefore, sync.FlexAfter)
-            && (scenario.Expected is not null || !FollowsCreatedOrDeletedReference(c, sync.FlexBefore, sync.FlexAfter)))]);
+        await JudgeFlex(scenario, chosenIds, [.. flexChanges.Where(c => scenario.Expected is not null
+            || (!FollowsRemovedComponent(c, sync.FlexBefore, sync.FlexAfter) && !FollowsCreatedOrDeletedReference(c, sync.FlexBefore, sync.FlexAfter)))]);
         JudgeFwLite(scenario, fwLiteChanges, sync.StoredChanges);
         _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter));
         _findings.AddRange(SnapshotComparison.Compare(FindingKind.SidesDiffer, synced, sync.FlexRead));
