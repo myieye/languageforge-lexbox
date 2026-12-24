@@ -21,11 +21,22 @@ export function mergeEdit<T>(before: T, after: T, current: T): {merged: T; confl
 
 /**
  * Redoes edits that were made one after the other, of which any may be in `current` already.
- * Conflicts are only what is missing from their final result.
+ * Conflicts are only what is missing from the final result of edits that build on each other.
  */
 export function mergeEdits<T>(edits: Edit<T>[], current: T): {merged: T; conflicts: Conflict[]} {
   const merged = edits.reduce((result, {before, after}) => mergeEdit(before, after, result).merged, current);
-  return {merged, conflicts: mergeEdit(edits[0].before, edits.at(-1)!.after, merged).conflicts};
+  return {merged, conflicts: joinEdits(edits).flatMap(({before, after}) => mergeEdit(before, after, merged).conflicts)};
+}
+
+/** Not every edit builds on the one before: it may have been made where that one wasn't shown. */
+function joinEdits<T>(edits: Edit<T>[]): Edit<T>[] {
+  const joined: Edit<T>[] = [];
+  for (const {before, after} of edits) {
+    const last = joined.at(-1);
+    if (last && same(last.after, before)) last.after = after;
+    else joined.push({before, after});
+  }
+  return joined;
 }
 
 function merge(before: unknown, after: unknown, current: unknown, conflicts: Conflict[]): unknown {

@@ -63,7 +63,7 @@ export class Autosave<T extends {id: string}> {
       return;
     }
     const last = edits.at(-1);
-    if (last?.status === 'waiting') this.#keep(id, [...edits.slice(0, -1), {...last, after}]);
+    if (last?.status === 'waiting' && same(last.after, before)) this.#keep(id, [...edits.slice(0, -1), {...last, after}]);
     else this.#keep(id, [...edits, {before, after, status: 'waiting'}]);
     void this.#recover(id);
   }
