@@ -316,6 +316,61 @@ test.describe('Variants', () => {
     expect(await storedLinks(page, seeded.free.id, 'variants')).toEqual([]);
   });
 
+  test('a link that is still being added when another word is opened goes to the word it was added to', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    await projectPage.selectEntryByFilter(seeded.main.headword);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const original = api.getVariantTypes.bind(api);
+      api.getVariantTypes = async () => {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        document.body.dataset.loaded = 'true';
+        return original();
+      };
+    });
+    await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
+    const dialog = page.getByRole('dialog', {name: 'Add variant'});
+    await pick(dialog, seeded.free.headword);
+    await expect(dialog).toBeHidden();
+    await projectPage.selectEntryByFilter(seeded.dialect.headword);
+    await expect(field(page, 'variantOf')).toContainText(seeded.main.headword);
+    await expect(page.locator('body[data-loaded]')).toBeAttached();
+    await expect.poll(async () => (await storedLinks(page, seeded.main.id, 'variants')).map(link => link.variantEntryId))
+      .toContain(seeded.free.id);
+    expect(await storedLinks(page, seeded.dialect.id, 'variants')).toEqual([]);
+    await expect(field(page, 'variants')).not.toContainText(seeded.free.headword);
+  });
+
+  test('types ticked while the new link is still being saved are kept', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    await projectPage.selectEntryByFilter(seeded.free.headword);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const original = api.updateEntry.bind(api);
+      window.name = '0';
+      api.updateEntry = async (before, after) => {
+        window.name = String(Number(window.name) + 1);
+        // As the backend does it: only what differs from "before" is written, and a link that exists isn't added again
+        const stored = (await api.getEntry(after.id))!;
+        const variants = after.variants.map(link => before.variants.some(b => b.variantEntryId === link.variantEntryId)
+          ? link : stored.variants.find(s => s.variantEntryId === link.variantEntryId) ?? link);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        return original(before, {...after, variants});
+      };
+    });
+    const variants = field(page, 'variants');
+    await variants.getByRole('button', {name: 'Variant', exact: true}).click();
+    await pick(page.getByRole('dialog', {name: 'Add variant'}), seeded.dialect.headword);
+    await variants.getByRole('button', {name: seeded.dialect.headword}).click();
+    await page.getByRole('menuitemcheckbox', {name: 'Plural'}).click();
+    await page.keyboard.press('Escape');
+    // The second save waits for the first
+    expect(await page.evaluate(() => window.name)).toBe('1');
+    await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variants'))[0]?.types, {timeout: 10_000})
+      .toEqual([{id: pluralType, order: 1}]);
+    await expect(variants.getByRole('button', {name: seeded.dialect.headword})).toContainText('Plural');
+  });
+
   test('a reader sees the links but can\'t change them', async ({page}) => {
     const {projectPage, seeded} = await open(page, {role: UserProjectRole.Observer});
     await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setWrite(false));

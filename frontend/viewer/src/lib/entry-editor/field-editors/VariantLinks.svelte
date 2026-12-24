@@ -106,12 +106,17 @@
     return field === 'variantOf' ? [entry, picked] as const : [picked, entry] as const;
   }
 
-  function refuse({entry: picked}: EntrySenseSelection) {
+  let newLinkTypes: IVariant['types'] = [];
+
+  async function refuse({entry: picked}: EntrySenseSelection) {
     const [variantEntry, mainEntry] = ends(picked);
-    return refuseLoop({fromId: variantEntry.id, toId: mainEntry.id, picked});
+    const reason = await refuseLoop({fromId: variantEntry.id, toId: mainEntry.id, picked});
+    // While the dialog is still open: a link added later could miss the entry, if the user has opened another one
+    if (!reason) newLinkTypes = await defaultVariantTypes();
+    return reason;
   }
 
-  async function add({entry: picked, sense}: EntrySenseSelection) {
+  function add({entry: picked, sense}: EntrySenseSelection) {
     const [variantEntry, mainEntry] = ends(picked);
     const variant: IVariant = {
       id: randomId(),
@@ -120,7 +125,7 @@
       mainEntryId: mainEntry.id,
       mainSenseId: sense?.id,
       mainHeadword: writingSystemService.firstHeadword(mainEntry),
-      types: await defaultVariantTypes(),
+      types: newLinkTypes,
       hideMinorEntry: false,
       comment: {},
     };
@@ -167,7 +172,7 @@
   {/snippet}
   {#snippet actions()}
     <EntryOrSensePicker title={field === 'variantOf' ? $t`Add variant of` : $t`Add variant`} description={pickerDescription}
-      mode={field === 'variantOf' ? 'entries-and-senses' : 'only-entries'} {refuse} pick={(e) => void add(e)} {disableEntry} {disableSense}>
+      mode={field === 'variantOf' ? 'entries-and-senses' : 'only-entries'} {refuse} pick={(e) => add(e)} {disableEntry} {disableSense}>
       {#snippet trigger({props})}
         <Button {...props} icon="i-mdi-plus" size="xs">
           {field === 'variantOf' ? $t`Variant of` : $t`Variant`}
