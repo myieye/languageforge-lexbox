@@ -40,7 +40,7 @@ async function deleteWithHistory(page: Page, entryId: string) {
 }
 
 function notSaved(page: Page) {
-  return page.locator('[data-sonner-toast]').filter({hasText: /Some of your last changes to ".+" were not saved/});
+  return page.locator('[data-sonner-toast]').filter({hasText: /Some of your last changes to ".+" were not saved|(removed or moved|deleted) while you were changing it/});
 }
 
 test('text that was typed but not saved when the entry was deleted is kept', async ({page}) => {

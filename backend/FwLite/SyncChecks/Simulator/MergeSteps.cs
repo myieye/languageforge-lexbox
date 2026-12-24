@@ -51,11 +51,12 @@ public class MergeSteps
 public class ObservedSync(MergeSteps steps, MiniLcmImport import, ILogger<CrdtFwdataProjectSyncService> logger, MiniLcmApiValidationWrapperFactory validation,
     CrdtProjectsService projects, FwDataFactory factory) : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory)
 {
-    public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false)
+    public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
+        Func<SyncResult, Task>? beforeSave = null)
     {
         await steps.Reach(MergeStep.Pulled);
         steps.FlexFileBeforeSync = File.GetLastWriteTimeUtc(fwdataApi.Project.FilePath);
-        var result = await base.Sync(crdtApi, fwdataApi, projectSnapshot, dryRun);
+        var result = await base.Sync(crdtApi, fwdataApi, projectSnapshot, dryRun, beforeSave);
         if (steps.IsWatched(MergeStep.Synced)) WaitUntilWritten(fwdataApi);
         await steps.Reach(MergeStep.Synced);
         return result;

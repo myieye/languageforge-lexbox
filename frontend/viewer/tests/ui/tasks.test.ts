@@ -283,7 +283,7 @@ async function leaveWithoutPartOfSpeech(page: Page, words: Record<string, number
       await api.createEntry({
         id, lexemeForm: {seh: headword}, citationForm: {}, note: {}, literalMeaning: {},
         senses: Array.from({length: senseCount}, sense),
-        components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+        components: [], complexForms: [], variantOf: [], variants: [], complexFormTypes: [], publishIn: [],
       } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
     }
   }, words);

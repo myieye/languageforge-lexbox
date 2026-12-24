@@ -72,6 +72,9 @@ public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLogging
         return incoming < 0 ? incoming : outgoing < 0 ? outgoing : incoming + outgoing;
     }
 
+    public Task<bool> ContainsCommit(FwDataProject project, string commitMessage) =>
+        SendReceiveHelpers.ContainsCommit(project.ProjectFolder, commitMessage, progress);
+
     public Task CommitFile(string filePath, string commitMessage) => SendReceiveHelpers.CommitFile(filePath, commitMessage, progress);
 
     public Task InitRepo(string folder) => throw new NotSupportedException("Only for creating projects");
