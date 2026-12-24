@@ -256,12 +256,13 @@ public static class EntrySync
         {
             // a moved-in descendant still lives under its old parent, so it can't ride along in the create;
             // create the entry without it, then let the entry sync move it in.
-            if (!context.HasMovedInDescendants(afterEntry))
-                return (1, await api.CreateEntry(afterEntry, CreateEntryOptions.WithoutComplexFormsAndComponents));
-            var payload = context.WithoutMovedInDescendants(afterEntry);
-            var created = await api.CreateEntry(payload, CreateEntryOptions.WithoutComplexFormsAndComponents);
-            var changes = 1 + await SyncWithoutComplexFormsAndComponents(payload, afterEntry, api, context);
-            return (changes, created with { Senses = afterEntry.Senses });
+            var payload = context.HasMovedInDescendants(afterEntry) ? context.WithoutMovedInDescendants(afterEntry) : afterEntry;
+            await api.CreateEntry(payload, CreateEntryOptions.WithoutComplexFormsAndComponents);
+            var changes = 1;
+            if (payload != afterEntry) changes += await SyncWithoutComplexFormsAndComponents(payload, afterEntry, api, context);
+            // Not the links the API returns: when an earlier sync stopped half way, the entry exists there and can have new ones,
+            // and they would be taken for removed
+            return (changes, afterEntry with { Components = [], ComplexForms = [], VariantOf = [], Variants = [] });
         }
 
         public override Task<int> Remove(Entry entry)

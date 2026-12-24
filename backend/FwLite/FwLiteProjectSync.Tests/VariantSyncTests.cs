@@ -860,6 +860,27 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>The next sync takes the entry for a new one, although Lite has it already</summary>
+    [Fact]
+    public async Task LinksAddedToANewEntryAfterASyncThatStopped_Stay()
+    {
+        await Import();
+        var entry = await Crdt.CreateEntry(new() { LexemeForm = { { "en", "new" } } });
+        await fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        await Crdt.CreateVariant(Variant.FromEntries(entry, _main, SenseId));
+        await Crdt.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry, _main));
+
+        await Sync();
+        await Sync(); // FieldWorks gave the new complex form a type
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            (await VariantOf(api, entry)).Should().ContainSingle();
+            (await api.GetEntry(entry.Id))!.Components.Should().ContainSingle();
+        }
+        await ShouldBeInSync();
+    }
+
     /// <summary>The device that moved the sense didn't know the links, and the one that added them didn't know the move</summary>
     [Fact]
     public async Task LinksAddedWhileTheSenseMovedElsewhere_FollowItInTheNextSync()
