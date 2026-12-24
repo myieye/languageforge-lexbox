@@ -143,6 +143,8 @@ public static class MergeRoutes
         PendingMergeService pendingMergeService,
         SyncHostedService syncHostedService,
         SnapshotAtCommitService snapshotAtCommitService,
+        CrdtProjectsService projectsService,
+        CrdtSyncService crdtSyncService,
         IOptions<FwHeadlessConfig> config,
         // required: the snapshot is the merge base, so it must come from a fixed commit, not the live CRDT copy,
         // which harmony syncs and lexicon API writes change at any time
@@ -178,8 +180,35 @@ public static class MergeRoutes
         {
             activity?.SetStatus(ActivityStatusCode.Ok, "A merge is pending");
             return TypedResults.Problem(
-                "The last merge hasn't reached FieldWorks yet. Sync again to finish it, or set discardPendingMerge to replace its snapshot too",
+                "The last merge isn't finished yet. Sync again to finish it, or set discardPendingMerge to replace its snapshot too",
                 statusCode: StatusCodes.Status409Conflict);
+        }
+        if (await pendingMergeService.Get(fwDataProject) is { Sent: true } sentMerge)
+        {
+            // FW Lite users may already have this merge and may have changed it again. So it's never dropped, but finished here:
+            // without it in our own database and in the new snapshot, the next sync would write FieldWorks' values over their changes.
+            if (!preserveAllFieldWorksCommits)
+            {
+                activity?.SetStatus(ActivityStatusCode.Ok, "A sent merge is pending");
+                return TypedResults.Problem(
+                    $"The merge {sentMerge.Id} was already sent to FieldWorks, so it can't be discarded. Sync the project to finish it, " +
+                    "or set preserveAllFieldWorksCommits=true as well, which keeps it in the new snapshot",
+                    statusCode: StatusCodes.Status409Conflict);
+            }
+            try
+            {
+                await using var fork = await projectsService.OpenFork(new CrdtProject("crdt", PendingMergeService.ForkPath(fwDataProject)));
+                await crdtSyncService.SyncWithFork(fork.Services.GetRequiredService<DataModel>());
+            }
+            catch (Exception e)
+            {
+                activity?.AddException(e);
+                return TypedResults.Problem(
+                    $"The merge {sentMerge.Id} was sent to FieldWorks, but the database with FieldWorks' changes can't be read: {e.Message}. " +
+                    "The only way on is to delete the project's pending_merge folder by hand and to call this again. The next sync then takes FieldWorks' " +
+                    "values of that merge once more, and writes them over what FW Lite users have changed in the same fields since",
+                    statusCode: StatusCodes.Status409Conflict);
+            }
         }
         if (!await projectSnapshotService.RegenerateProjectSnapshotAtCommit(snapshotAtCommitService, fwDataProject, commitId, preserveAllFieldWorksCommits))
         {

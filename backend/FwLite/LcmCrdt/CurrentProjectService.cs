@@ -175,6 +175,13 @@ public class CurrentProjectService(
         await RefreshProjectData();
     }
 
+    internal async Task ChangeClientId(Guid clientId)
+    {
+        await using var dbContext = await DbContextFactory.CreateDbContextAsync();
+        await dbContext.ProjectData.ExecuteUpdateAsync(calls => calls.SetProperty(p => p.ClientId, clientId));
+        await RefreshProjectData();
+    }
+
     public async Task UpdateLastUser(string? userName, string? userId)
     {
         if (userName is null && userId is null) return;

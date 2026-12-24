@@ -155,6 +155,24 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
             .And.OnlyContain(m => m.StartsWith("FieldWorks Lite sync "));
     }
 
+    /// <summary>Some file systems keep only whole seconds, so a save right after the last write doesn't change the file's time</summary>
+    [Fact]
+    public async Task ASaveInTheSameSecondAsTheLastWrite_IsStillNoticed()
+    {
+        await using var simulation = await template.StartSimulation();
+        var fwDataFile = simulation.FwDataProject.FilePath;
+        // as if a Send/Receive had just written the file, at the start of a second
+        while (DateTime.UtcNow.Millisecond > 50) await Task.Delay(10);
+        File.SetLastWriteTimeUtc(fwDataFile, WholeSeconds(DateTime.UtcNow));
+
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.PullFails);
+        File.SetLastWriteTimeUtc(fwDataFile, WholeSeconds(File.GetLastWriteTimeUtc(fwDataFile)));
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    private static DateTime WholeSeconds(DateTime time) => new(time.Ticks - time.Ticks % TimeSpan.TicksPerSecond, time.Kind);
+
     [Fact]
     public async Task AMergeThatWasNeverSaved_IsNotMistakenForWhatElseIsUncommitted()
     {
@@ -179,6 +197,10 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
     public async Task RandomSequence(int seed)
     {
         var random = new Random(seed);
@@ -187,12 +209,23 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         var log = new List<string>();
         for (var i = 0; i < 12; i++)
         {
-            switch (random.Next(7))
+            var edit = $"lite{i}";
+            switch (random.Next(8))
             {
                 case 0 or 1:
-                    await simulation.EditInLite($"lite{i}");
-                    expected = expected with { LiteWord = $"lite{i}" };
-                    log.Add($"lite{i}");
+                    await simulation.EditInLite(edit);
+                    expected = expected with { LiteWord = edit };
+                    log.Add(edit);
+                    break;
+                case 7:
+                    var onServer = random.Next(2) == 0;
+                    log.Add($"{edit} {(onServer ? "on server " : "")}when merging");
+                    simulation.DuringNextMerge = async () =>
+                    {
+                        await (onServer ? simulation.EditOnServer(edit) : simulation.EditInLite(edit));
+                        expected = expected with { LiteWord = edit };
+                        log.Add($"({edit})");
+                    };
                     break;
                 case 2:
                     simulation.EditInFieldWorks($"fieldworks{i}");
@@ -213,7 +246,7 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         }
         simulation.Hub.NextFault = null;
         simulation.NextCrash = null;
-        simulation.Hub.BeforeNextSend = null;
+        simulation.DuringNextMerge = null;
 
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
@@ -250,6 +283,20 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         result.Result.Should().BeOfType<Ok>();
         PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
         (await simulation.GlossesInSnapshot()).LiteWord.Should().Be("one");
+    }
+
+    /// <summary>A sync that stopped after the merge's snapshot became the project's leaves only the record, which means nothing any more</summary>
+    [Fact]
+    public async Task RegeneratingTheSnapshot_WorksAfterAStopAtTheEndOfAMerge()
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, fault: null, CrashPoint.AfterReplacingTheSnapshot);
+
+        var result = await simulation.RegenerateSnapshot(discardPendingMerge: true);
+
+        result.Result.Should().BeOfType<Ok>();
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
     }
 
     [Fact]
@@ -294,6 +341,8 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         { null, CrashPoint.BeforeSavingFwData, true },
         { null, CrashPoint.WhileReplacingFwData, false },
         { null, CrashPoint.AfterSendReceive, true },
+        { null, CrashPoint.BeforeUpload, false },
+        { null, CrashPoint.AfterUpload, true },
     };
 
     [Fact]

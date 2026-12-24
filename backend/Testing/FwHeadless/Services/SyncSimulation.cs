@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless;
@@ -18,6 +19,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Models;
+using MiniLcm.Validators;
 using Moq;
 using SIL.Harmony;
 using SIL.Harmony.Core;
@@ -96,9 +98,10 @@ public enum CrashPoint
     /// <summary>liblcm has renamed the old project file, but not the new one</summary>
     WhileReplacingFwData,
     AfterSendReceive,
-    AfterReplacingTheSnapshot,
     BeforeUpload,
     AfterUpload,
+    BeforeReplacingTheSnapshot,
+    AfterReplacingTheSnapshot,
 }
 
 /// <summary>
@@ -124,6 +127,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     public Word LiteWord => template.LiteWord;
     public Word FieldWorksWord => template.FieldWorksWord;
     public FwDataProject FwDataProject => Config.GetFwDataProject(ProjectCode, ProjectId);
+    private CrdtProject ServerProject => new("crdt", Config.GetCrdtFile(ProjectCode, ProjectId));
     public FwHeadlessConfig Config { get; } = new()
     {
         LexboxUrl = "https://test.lexbox.com/",
@@ -139,13 +143,32 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     public SyncHostedService SyncHostedService { get; } =
         new(null!, NullLogger<SyncHostedService>.Instance, new MemoryCache(new MemoryCacheOptions()));
 
+    /// <summary>Runs once, when a merge has compared everything and has written nothing down yet</summary>
+    public Func<Task>? DuringNextMerge { get; set; }
+
+    /// <summary>Merges say that they change nothing in FwData, even if they do</summary>
+    public bool CountNoFwDataChanges { get; set; }
+
+    public bool LexboxIsDown { get; set; }
+
+    /// <summary>The next upload of a merge works, and then Lexbox can't be reached</summary>
+    public bool LoseLexboxAfterUpload { get; set; }
+
+    /// <summary>The next merge isn't sent to Lexbox, and nobody notices</summary>
+    public bool LoseNextUpload { get; set; }
+
     /// <summary>Runs when a pending merge is finished or given up</summary>
     public Action? BeforeRemovingPendingMerge { get; set; }
 
+    private bool _killed;
+
     private void CrashAt(CrashPoint point)
     {
+        // A killed process doesn't get to handle its exception
+        if (_killed) throw new SimulatedCrashException();
         if (NextCrash != point) return;
         NextCrash = null;
+        _killed = true;
         throw new SimulatedCrashException();
     }
 
@@ -173,10 +196,13 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     /// <summary>Every sync gets its own services, as if FwHeadless had been restarted</summary>
     public async Task<SyncJobResult> Sync(bool onlyHarmony = false)
     {
+        _killed = false;
         if (NextCrash == CrashPoint.WhileReplacingFwData)
         {
             Hub.BeforeNextSend += () =>
             {
+                // left over from a sync that ended before it sent anything
+                if (NextCrash != CrashPoint.WhileReplacingFwData) return;
                 File.Move(FwDataProject.FilePath, Path.ChangeExtension(FwDataProject.FilePath, "tmp"));
                 CrashAt(CrashPoint.WhileReplacingFwData);
             };
@@ -199,12 +225,14 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         }
     }
 
-    public async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateSnapshot(bool discardPendingMerge = false, bool whileSyncing = false)
+    public async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateSnapshot(bool discardPendingMerge = false, bool whileSyncing = false,
+        bool preserveAllFieldWorksCommits = false)
     {
+        _killed = false;
         await using var services = BuildServices();
         await using var scope = services.CreateAsyncScope();
         var projectContext = scope.ServiceProvider.GetRequiredService<CurrentProjectService>();
-        await projectContext.SetupProjectContext(new CrdtProject("crdt", Config.GetCrdtFile(ProjectCode, ProjectId)));
+        await projectContext.SetupProjectContext(ServerProject);
         await using var dbContext = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         var lastCommit = (await dbContext.Set<Commit>().ToArrayAsync()).DefaultOrder().Last();
         if (whileSyncing) SyncHostedService.QueueJob(ProjectId);
@@ -215,8 +243,11 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             scope.ServiceProvider.GetRequiredService<PendingMergeService>(),
             SyncHostedService,
             scope.ServiceProvider.GetRequiredService<SnapshotAtCommitService>(),
+            scope.ServiceProvider.GetRequiredService<CrdtProjectsService>(),
+            scope.ServiceProvider.GetRequiredService<CrdtSyncService>(),
             Options.Create(Config),
             lastCommit.Id,
+            preserveAllFieldWorksCommits: preserveAllFieldWorksCommits,
             discardPendingMerge: discardPendingMerge);
     }
 
@@ -236,7 +267,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     {
         await using var services = BuildServices();
         await using var scope = services.CreateAsyncScope();
-        var api = await scope.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", Config.GetCrdtFile(ProjectCode, ProjectId)));
+        var api = await scope.ServiceProvider.OpenCrdtProject(ServerProject);
         await api.UpdateSense(LiteWord.EntryId, LiteWord.SenseId, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], gloss));
     }
 
@@ -269,6 +300,36 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         return new(Gloss(LiteWord), Gloss(FieldWorksWord));
     }
 
+    /// <summary>What Lexbox has, and so everyone who uses FW Lite</summary>
+    public async Task<Commit[]> CommitsInLexbox()
+    {
+        await using var scope = LexboxServices.CreateAsyncScope();
+        return await Commits(scope.ServiceProvider, _lexboxProject);
+    }
+
+    /// <summary>What is in the Harmony database that FwHeadless keeps</summary>
+    public async Task<Commit[]> CommitsOnServer()
+    {
+        await using var services = BuildServices();
+        await using var scope = services.CreateAsyncScope();
+        return await Commits(scope.ServiceProvider, ServerProject);
+    }
+
+    /// <summary>The client id of the Harmony database that FwHeadless keeps</summary>
+    public async Task<Guid> ServerClientId()
+    {
+        await using var services = BuildServices();
+        await using var scope = services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(ServerProject)).ClientId;
+    }
+
+    private static async Task<Commit[]> Commits(IServiceProvider services, CrdtProject project)
+    {
+        await services.OpenCrdtProject(project);
+        await using var dbContext = await services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        return [.. (await dbContext.Set<Commit>().Include(c => c.ChangeEntities).AsNoTracking().ToArrayAsync()).DefaultOrder()];
+    }
+
     /// <summary>All the places a finished sync should leave the same</summary>
     public async Task<Glosses[]> GlossesEverywhere() =>
         [await GlossesInLite(), GlossesInFieldWorks(), GlossesInFwDataFile(), await GlossesInSnapshot()];
@@ -299,45 +360,85 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         services.AddLcmCrdtClientCore();
         services.Configure<LcmCrdtConfig>(c => c.ProjectPath = folder.FullName);
         services.AddFwLiteProjectSync();
+        services.AddSingleton(this);
+        services.AddScoped<CrdtFwdataProjectSyncService, InterruptibleMerge>();
         services.AddScoped<PendingMergeService>(sp => new KillablePendingMerges(this, sp.GetRequiredService<ProjectSnapshotService>()));
         services.AddSingleton<ISendReceiveService>(Hub);
         services.AddSingleton(Mock.Of<ISyncJobStatusService>());
         services.AddSingleton(Mock.Of<IProjectMetadataService>());
         services.AddSingleton(Mock.Of<IProjectLookupService>(s => s.GetProjectCode(ProjectId) == ValueTask.FromResult<string?>(ProjectCode)));
         SyncWorkerTestHarness.AddFakeLexboxConnection(services, Config);
-        SyncWorkerTestHarness.AddFakeMedia(services, Config, Hub);
-        services.AddScoped<CrdtSyncService>(sp => new FakeLexboxSync(this, sp.GetRequiredService<DataModel>()));
+        SyncWorkerTestHarness.AddFakeMedia(services, Config, ProjectId, Hub);
+        services.AddScoped<CrdtSyncService>(sp => new FakeLexboxSync(this, sp.GetRequiredService<DataModel>(),
+            isUpload: sp.GetRequiredService<CurrentProjectService>().Project.DbPath != ServerProject.DbPath));
         return services.BuildServiceProvider(validateScopes: true);
     }
 
-    private sealed class FakeLexboxSync(SyncSimulation simulation, DataModel dataModel)
-        : CrdtSyncService(null!, null!, null!, null!, NullLogger<CrdtSyncService>.Instance)
+    /// <param name="isUpload">Whether this is the fork of a merge, which only syncs to send the merge to Lexbox</param>
+    private sealed class FakeLexboxSync(SyncSimulation simulation, DataModel dataModel, bool isUpload)
+        : CrdtSyncService(null!, null!, null!, dataModel, NullLogger<CrdtSyncService>.Instance)
     {
         public override async Task SyncHarmonyProject()
         {
-            // the first Harmony sync of a run is before the merge
-            var isUpload = _syncs++ > 0;
             if (isUpload) simulation.CrashAt(CrashPoint.BeforeUpload);
+            if (simulation.LexboxIsDown) throw new HttpRequestException("Lexbox is down");
+            if (isUpload && simulation.LoseNextUpload)
+            {
+                simulation.LoseNextUpload = false;
+                return;
+            }
             await simulation.InLexbox(async (_, lexbox) => (await dataModel.SyncWith(lexbox)).IsSynced.Should().BeTrue());
             if (isUpload) simulation.CrashAt(CrashPoint.AfterUpload);
+            if (isUpload && simulation.LoseLexboxAfterUpload) simulation.LexboxIsDown = true;
         }
 
-        private int _syncs;
+        public override Task SyncWithFork(DataModel fork)
+        {
+            if (simulation._killed) throw new SimulatedCrashException();
+            return base.SyncWithFork(fork);
+        }
+
+    }
+
+    private sealed class InterruptibleMerge(SyncSimulation simulation, MiniLcmImport import, ILogger<CrdtFwdataProjectSyncService> logger,
+        MiniLcmApiValidationWrapperFactory validation, CrdtProjectsService projects, FwDataFactory factory)
+        : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory)
+    {
+        public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
+            Func<Task>? beforeSave = null)
+        {
+            var result = await base.Sync(crdtApi, fwdataApi, projectSnapshot, dryRun, async () =>
+            {
+                if (simulation.DuringNextMerge is { } action)
+                {
+                    simulation.DuringNextMerge = null;
+                    await action();
+                }
+                simulation.CrashAt(CrashPoint.BeforeRecordingTheMerge);
+                if (beforeSave is not null) await beforeSave();
+            });
+            return simulation.CountNoFwDataChanges ? result with { FwdataChanges = 0 } : result;
+        }
     }
 
     private sealed class KillablePendingMerges(SyncSimulation simulation, ProjectSnapshotService snapshots) : PendingMergeService(snapshots)
     {
-        public override async Task<PendingMerge> Start(IMiniLcmReadApi crdtApi, FwDataProject project)
+        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project)
         {
-            simulation.CrashAt(CrashPoint.BeforeRecordingTheMerge);
-            var pendingMerge = await base.Start(crdtApi, project);
+            var pendingMerge = await base.Start(fork, project);
             simulation.CrashAt(CrashPoint.BeforeSavingFwData);
             return pendingMerge;
         }
 
-        public override void Finish(FwDataProject project)
+        public override Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
         {
             simulation.CrashAt(CrashPoint.AfterSendReceive);
+            return base.MarkSent(project, pendingMerge);
+        }
+
+        public override void Finish(FwDataProject project)
+        {
+            simulation.CrashAt(CrashPoint.BeforeReplacingTheSnapshot);
             base.Finish(project);
         }
 

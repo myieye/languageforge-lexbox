@@ -37,6 +37,7 @@ internal enum SyncStep
     Import,
     RegenerateSnapshot,
     StartPendingMerge,
+    MarkSent,
     FinishPendingMerge,
     HarmonySync
 }
@@ -284,7 +285,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
 
         // Register after AddLcmCrdtClientCore so our mocks win over any defaults.
         AddFakeLexboxConnection(services, Config, authSuccess, Steps.Add);
-        AddFakeMedia(services, Config, SendReceiveMock.Object, Steps.Add);
+        AddFakeMedia(services, Config, ProjectId, SendReceiveMock.Object, Steps.Add);
 
         var syncService = new Mock<CrdtFwdataProjectSyncService>(
             MockBehavior.Strict,
@@ -295,11 +296,12 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             null!);
 
         syncService
-            .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false, It.IsAny<Func<SyncResult, Task>?>()))
-            .Returns(async (IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _, Func<SyncResult, Task>? beforeSave) =>
+            .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false, It.IsAny<Func<Task>?>()))
+            .Returns(async (IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _, Func<Task>? beforeSave) =>
             {
                 RecordMerge(Sync, fwdataApi);
-                if (beforeSave is not null) await beforeSave(syncResult);
+                if (beforeSave is not null) await beforeSave();
+                if (syncResult.FwdataChanges > 0) File.SetLastWriteTimeUtc(fwdataApi.Project.FilePath, DateTime.UtcNow.AddSeconds(1));
                 return syncResult;
             });
 
@@ -323,10 +325,16 @@ internal sealed class SyncWorkerTestHarness : IDisposable
 
         var pendingMergeService = new Mock<PendingMergeService>(MockBehavior.Strict, snapshotService.Object);
         pendingMergeService.Setup(s => s.Get(It.IsAny<FwDataProject>())).ReturnsAsync((PendingMerge?)null);
+        pendingMergeService.Setup(s => s.NewForkPath(It.IsAny<FwDataProject>())).CallBase();
         pendingMergeService
-            .Setup(s => s.Start(It.IsAny<IMiniLcmReadApi>(), It.IsAny<FwDataProject>()))
+            .Setup(s => s.Start(It.IsAny<CrdtMiniLcmApi>(), It.IsAny<FwDataProject>()))
             .Callback(() => Steps.Add(StartPendingMerge))
-            .ReturnsAsync(new PendingMerge("0a1b2c3d", DateTimeOffset.UtcNow, DateTime.UtcNow));
+            .ReturnsAsync((CrdtMiniLcmApi _, FwDataProject project) =>
+                new PendingMerge("0a1b2c3d", DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(project.FilePath)));
+        pendingMergeService
+            .Setup(s => s.MarkSent(It.IsAny<FwDataProject>(), It.IsAny<PendingMerge>()))
+            .Callback(() => Steps.Add(MarkSent))
+            .ReturnsAsync((FwDataProject _, PendingMerge pendingMerge) => pendingMerge with { Sent = true });
         pendingMergeService
             .Setup(s => s.Finish(It.IsAny<FwDataProject>()))
             .Callback(() => Steps.Add(FinishPendingMerge));
@@ -358,7 +366,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
     }
 
     /// <summary>The real media sync pulls in extra infrastructure we don't want in unit tests</summary>
-    internal static void AddFakeMedia(IServiceCollection services, FwHeadlessConfig config, ISendReceiveService sendReceiveService, Action<SyncStep>? onStep = null)
+    internal static void AddFakeMedia(IServiceCollection services, FwHeadlessConfig config, Guid projectId, ISendReceiveService sendReceiveService, Action<SyncStep>? onStep = null)
     {
         var mediaFileService = new Mock<MediaFileService>(MockBehavior.Strict, null!, Options.Create(config), sendReceiveService);
         mediaFileService
@@ -366,7 +374,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Callback(() => onStep?.Invoke(MediaSyncFwData))
             .ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
         mediaFileService
-            .Setup(s => s.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmCrdt.MediaServer.LcmMediaService>()))
+            .Setup(s => s.SyncMediaFiles(projectId, It.IsAny<LcmCrdt.MediaServer.LcmMediaService>()))
             .Callback(() => onStep?.Invoke(MediaSyncCrdt))
             .Returns(Task.CompletedTask);
         services.AddSingleton(mediaFileService.Object);
