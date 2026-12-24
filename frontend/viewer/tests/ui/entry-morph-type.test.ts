@@ -105,7 +105,7 @@ test.describe('Morph type of an existing entry', () => {
     const citationForm = page.locator('[data-field-id="citationForm"]:visible').getByRole('textbox').first();
     await select.click();
     await page.getByRole('option', {name: 'root', exact: true}).click();
-    await expect(page.getByText('Refused morph type').first()).toBeVisible();
+    await expect(page.getByText(`Some of your last changes to "${LEXEME}" were not saved`)).toBeVisible();
     await expect(select).toHaveText('stem');
 
     await citationForm.fill('typed later');

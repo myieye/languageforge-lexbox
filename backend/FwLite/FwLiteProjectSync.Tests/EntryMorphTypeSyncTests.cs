@@ -86,6 +86,27 @@ public class EntryMorphTypeSyncTests(SyncFixture fixture) : IClassFixture<SyncFi
         await ExpectMorphType(entry.Id, to, to);
     }
 
+    // FieldWorks removes the components of a new root, which are stored like the links of a variant
+    [Theory]
+    [InlineData(MorphTypeKind.Root)]
+    [InlineData(MorphTypeKind.BoundRoot)]
+    [InlineData(MorphTypeKind.Phrase)]
+    public async Task AVariantKeepsItsLinksWhenItsTypeChanges(MorphTypeKind to)
+    {
+        var main = await CreateInFwData("main", MorphTypeKind.Stem);
+        var variant = await CreateInFwData("variant", MorphTypeKind.Stem);
+        await FwData.CreateVariant(Variant.FromEntries(variant, main));
+        await Import();
+        await Change(_lite, variant.Id, e => e.MorphType = to);
+
+        await Sync();
+
+        await ExpectMorphType(variant.Id, to, to);
+        await ExpectNothingToSync();
+        foreach (var api in new[] { _lite, FwData })
+            (await api.GetEntry(variant.Id))!.VariantOf.Should().ContainSingle(v => v.MainEntryId == main.Id);
+    }
+
     [Theory]
     [InlineData(MorphTypeKind.Prefix)]
     [InlineData(MorphTypeKind.Suffix)]
