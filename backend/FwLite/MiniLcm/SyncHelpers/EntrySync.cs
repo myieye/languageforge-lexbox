@@ -260,9 +260,12 @@ public static class EntrySync
             var created = await api.CreateEntry(payload, CreateEntryOptions.WithoutComplexFormsAndComponents);
             var changes = 1;
             if (payload != afterEntry) changes += await SyncWithoutComplexFormsAndComponents(payload, afterEntry, api, context);
-            // Without the links the API returns: when an earlier sync stopped half way, the entry exists there and can have new ones,
-            // and they would be taken for removed
-            return (changes, created with { Senses = afterEntry.Senses, Components = [], ComplexForms = [], VariantOf = [], Variants = [] });
+            // When an earlier sync stopped half way, the entry exists there and can have new links. They would be taken for removed,
+            // so only links that both have count as synced. Those of variants have values that can differ
+            var variantOf = from existing in created.VariantOf
+                            join after in afterEntry.VariantOf on VariantSync.Target(existing) equals VariantSync.Target(after)
+                            select VariantSync.WithOnlyWhatBothHave(existing, after);
+            return (changes, created with { Senses = afterEntry.Senses, Components = [], ComplexForms = [], VariantOf = [.. variantOf], Variants = [] });
         }
 
         public override Task<int> Remove(Entry entry)

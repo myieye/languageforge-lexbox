@@ -209,17 +209,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             {
                 if (!crdtLinks.TryGetValue(Target(fwDataLink), out var crdtLink)) continue;
                 if (links.TryGetValue(Target(fwDataLink), out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;
-                links[Target(fwDataLink)] = crdtLink with
-                {
-                    Types = [.. crdtLink.Types.Where(t => fwDataLink.Types.Any(f => f.Id == t.Id))],
-                    Comment = new(crdtLink.Comment.Where(c => fwDataLink.Comment.ContainsKey(c.Key)).ToDictionary()),
-                };
+                links[Target(fwDataLink)] = VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink);
             }
             return entry with { VariantOf = [.. links.Values] };
         })];
 
-        // Without the entry of the sense: it differs while a move isn't synced
-        static (Guid, Guid) Target(Variant link) => (link.VariantEntryId, link.MainSenseId ?? link.MainEntryId);
+        static (Guid, Guid) Target(Variant link) => VariantSync.Target(link);
     }
 
     private static VariantType[] WithTypesAddedOnBothSides(VariantType[] snapshot, VariantType[] fwData, VariantType[] crdt)

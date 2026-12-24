@@ -901,6 +901,34 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>Lite has the new entry and its links from the sync that stopped, but the saved snapshot doesn't</summary>
+    [Fact]
+    public async Task LinksOfANewEntryChangedAfterASyncThatStopped_KeepTheChangesOfBothSides()
+    {
+        var other = await CreateEntry("other");
+        await Import();
+        var entry = await FwData.CreateEntry(new() { LexemeForm = { { "en", "new" } } });
+        var link = await FwData.CreateVariant(Variant.FromEntries(entry, _main));
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry, _main));
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry, other));
+        await fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        await FwData.UpdateVariant(link, link with { Comment = new() { { "en", new RichString("a comment", "en") } } });
+        await FwData.AddVariantType(link, Free);
+        await Crdt.AddVariantType((await VariantOf(Crdt, entry)).Single(), Dialectal);
+
+        await Sync();
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var synced = (await VariantOf(api, entry)).Single();
+            synced.Comment.Should().ContainKey("en");
+            synced.Types.Select(t => t.Id).Should().BeEquivalentTo([Free, Dialectal]);
+            (await api.GetEntry(entry.Id))!.Components.Select(c => c.ComponentEntryId).Should().Equal(_main.Id, other.Id);
+        }
+        await ShouldBeInSync();
+    }
+
     /// <summary>The device that moved the sense didn't know the links, and the one that added them didn't know the move</summary>
     [Fact]
     public async Task LinksAddedWhileTheSenseMovedElsewhere_FollowItInTheNextSync()
