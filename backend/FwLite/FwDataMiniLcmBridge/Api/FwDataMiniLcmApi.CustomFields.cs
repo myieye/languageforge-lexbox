@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge.Api.UpdateProxy;
 using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using SIL.LCModel;
@@ -84,17 +85,33 @@ public partial class FwDataMiniLcmApi
             {
                 CustomFieldType.SingleText => ReadSingleText(obj, flid),
                 CustomFieldType.PlainMultiText => ReadPlainTexts(obj, flid),
-                _ => FromLcmMultiString((IMultiString)Cache.DomainDataByFlid.get_MultiStringProp(obj.Hvo, flid))
+                _ => FromLcmMultiString((IMultiString)GetCustomMultiString(obj, flid))
             };
             if (texts.Count > 0) values.Texts[field.Id] = texts;
         }
         return values;
     }
 
+    /// <summary>
+    /// Even reading one adds it to liblcm's dictionary of custom values. Entries are read on several threads,
+    /// and liblcm locks the cache too when it fills that dictionary while loading an object.
+    /// </summary>
+    private ITsMultiString GetCustomMultiString(ICmObject obj, int flid)
+    {
+        lock (Cache) return Cache.DomainDataByFlid.get_MultiStringProp(obj.Hvo, flid);
+    }
+
+    private void SetCustomString(ICmObject obj, int flid, ITsString? value)
+    {
+        lock (Cache) Cache.DomainDataByFlid.SetString(obj.Hvo, flid, value);
+    }
+
     /// <summary>The field only says which language FieldWorks offers for a new text, so the text itself says what it is in</summary>
     private RichMultiString ReadSingleText(ICmObject obj, int flid)
     {
-        var text = ToRichString(Cache.DomainDataByFlid.get_StringProp(obj.Hvo, flid));
+        ITsString value;
+        lock (Cache) value = Cache.DomainDataByFlid.get_StringProp(obj.Hvo, flid);
+        var text = ToRichString(value);
         if (text is null || text.IsEmpty) return [];
         var ws = text.Spans[0].Ws;
         return new() { [ws] = WithMediaUri(text, ws) };
@@ -103,7 +120,7 @@ public partial class FwDataMiniLcmApi
     private RichMultiString ReadPlainTexts(ICmObject obj, int flid)
     {
         var texts = new RichMultiString();
-        foreach (var (ws, text) in FromLcmMultiString(Cache.DomainDataByFlid.get_MultiStringProp(obj.Hvo, flid)).Values)
+        foreach (var (ws, text) in FromLcmMultiString(GetCustomMultiString(obj, flid)).Values)
         {
             texts[ws] = new RichString(text, ws);
         }
@@ -127,8 +144,9 @@ public partial class FwDataMiniLcmApi
         foreach (var (fieldId, ws, text) in texts)
         {
             var (field, flid) = fields[fieldId];
-            if (field.Type == CustomFieldType.SingleText) WriteSingleText(obj, flid, ws, text);
-            else WriteMultiText(Cache.DomainDataByFlid.get_MultiStringProp(obj.Hvo, flid), field, ws, text);
+            if (field.Type != CustomFieldType.SingleText) WriteMultiText(GetCustomMultiString(obj, flid), field, ws, text);
+            // A new text replaces the old one, and if it can't be written yet, the old one must stay
+            else if (text is { IsEmpty: false } || !texts.Any(t => t.FieldId == fieldId && t.Text is { IsEmpty: false })) WriteSingleText(obj, flid, ws, text);
         }
     }
 
@@ -137,21 +155,23 @@ public partial class FwDataMiniLcmApi
         if (text is null || text.IsEmpty)
         {
             // It clears the text in ws, and there is none if another language replaced it
-            if (ReadSingleText(obj, flid).ContainsKey(ws)) Cache.DomainDataByFlid.SetString(obj.Hvo, flid, null);
+            if (ReadSingleText(obj, flid).ContainsKey(ws)) SetCustomString(obj, flid, null);
             return;
         }
-        if (ws.IsAudio)
+        // With more runs it isn't a recording, see WithMediaUri
+        if (ws.IsAudio && text.Spans.Count == 1)
         {
             // Like other audio: one that can't be resolved yet is left for a later sync
             if (FromMediaUri(text.GetPlainText()) is not { } path) return;
             text = new RichString(path, ws);
         }
-        Cache.DomainDataByFlid.SetString(obj.Hvo, flid, RichTextMapping.ToTsString(text, id => GetWritingSystemHandle(id)));
+        SetCustomString(obj, flid, RichTextMapping.ToTsString(text, id => GetWritingSystemHandle(id)));
     }
 
     private void WriteMultiText(ITsMultiString value, CustomFieldDefinition field, WritingSystemId ws, RichString? text)
     {
         if (text is null || text.IsEmpty) value.set_String(GetWritingSystemHandle(ws), null);
+        else if (!UpdateRichMultiStringDictionaryProxy.ShouldSet(ws, text)) return;
         else if (field.Type == CustomFieldType.PlainMultiText) value.SetString(this, ws, text.GetPlainText());
         else value.SetString(this, ws, text);
     }

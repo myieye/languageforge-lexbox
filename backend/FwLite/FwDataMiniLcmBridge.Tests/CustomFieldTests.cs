@@ -6,6 +6,7 @@ using FwDataMiniLcmBridge.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm.Exceptions;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using SIL.LCModel;
 using SIL.LCModel.Application;
@@ -239,6 +240,53 @@ public class CustomFieldTests : IAsyncLifetime
         (await Read()).Should().BeEmpty();
         await Set(fieldId, "en", new RichString("one"));
         (await Read())[fieldId].Keys.Should().Equal("en");
+    }
+
+    private const string AudioWs = "en-Zxxx-x-audio";
+
+    [Fact]
+    public async Task ARecordingThatIsNotThereYet_KeepsTheTextItReplaces()
+    {
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = AudioWs, Name = "audio", Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Analysis });
+        AddField(LexSenseTags.kClassId, "Text", CellarPropertyType.String, WritingSystemServices.kwsAnal);
+        var fieldId = Id("Text", "String");
+        await Set(fieldId, "en", new RichString("one"));
+        var before = new CustomFieldValues { Texts = await Read() };
+        var after = new CustomFieldValues { Texts = { [fieldId] = new() { [AudioWs] = new RichString(MediaUri.NotFoundString, AudioWs) } } };
+
+        await Api.SetCustomFieldTexts<Sense>(_entryId, _senseId, CustomFieldValues.Diff(before, after));
+        (await Read())[fieldId]["en"].GetPlainText().Should().Be("one");
+    }
+
+    [Fact]
+    public async Task ATextThatStartsInAnAudioLanguage_IsTheSameAfterWritingItBack()
+    {
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = AudioWs, Name = "audio", Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Analysis });
+        AddField(LexSenseTags.kClassId, "Text", CellarPropertyType.String, WritingSystemServices.kwsAnal);
+        var text = new RichString([new RichSpan { Text = "rec.wav", Ws = AudioWs }, new RichSpan { Text = " see note", Ws = "en" }]);
+        await Set(Id("Text", "String"), AudioWs, text);
+        await SaveAndClose();
+        (await Read())[Id("Text", "String")][AudioWs].Should().BeEquivalentTo(text);
+    }
+
+    /// <summary>The app reads entries on several threads, and liblcm adds each unused field it is asked for to a dictionary</summary>
+    [Fact]
+    public async Task ReadingOnSeveralThreads_Works()
+    {
+        for (var i = 0; i < 12; i++) AddField(LexSenseTags.kClassId, "Unused" + i, CellarPropertyType.MultiUnicode, WritingSystemServices.kwsAnals);
+        var api = Api;
+        for (var i = 0; i < 60; i++)
+        {
+            await api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "word" + i }, Senses = [.. Enumerable.Range(0, 50).Select(_ => new Sense { Id = Guid.NewGuid() })] });
+        }
+
+        await SaveAndClose();
+        api = Api;
+        var entryIds = api.EntriesRepository.AllInstances().Select(e => e.Guid).ToArray();
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(thread => Task.Run(async () =>
+        {
+            for (var i = 0; i < entryIds.Length; i++) await api.GetEntry(entryIds[(i + thread * 7) % entryIds.Length]);
+        })));
     }
 
     [Theory]
