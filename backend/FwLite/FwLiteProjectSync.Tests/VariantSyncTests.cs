@@ -749,6 +749,45 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>Lite moved the sense, FieldWorks deleted, edited or added links to it: they aren't under the same entry anymore</summary>
+    [Fact]
+    public async Task LinksChangedInFieldWorks_ToASenseThatMovedInLite_KeepTheChanges()
+    {
+        var newOwner = await CreateEntry("new owner");
+        var third = await CreateEntry("third");
+        await FwData.CreateVariant(LinkWithEverything(SenseId));
+        await FwData.CreateVariant(Link(OtherSenseId, Free));
+        var first = await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(third, _main, SenseId));
+        var second = await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(third, _main, OtherSenseId));
+        await Import();
+        await Sync(); // FieldWorks gave the new complex form a type
+
+        foreach (var senseId in new[] { SenseId, OtherSenseId })
+            await Crdt.MoveSense(newOwner.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await FwData.DeleteVariant(Link(SenseId));
+        var link = (await VariantOf(FwData, _variant)).Single();
+        await FwData.UpdateVariant(link, link with
+        {
+            Types = [new() { Id = Dialectal }],
+            Comment = new() { { "en", new RichString("from FieldWorks", "en") } },
+        });
+        await FwData.DeleteComplexFormComponent(first);
+        await FwData.CreateVariant(Variant.FromEntries(third, _main, SenseId));
+
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var synced = (await VariantOf(api, _variant)).Should().ContainSingle().Subject;
+            synced.Key().Should().Be((_variant.Id, newOwner.Id, OtherSenseId));
+            synced.Types.Select(t => t.Id).Should().Equal(Dialectal);
+            synced.Comment["en"].GetPlainText().Should().Be("from FieldWorks");
+            (await VariantOf(api, third)).Should().ContainSingle().Which.Key().Should().Be((third.Id, newOwner.Id, SenseId));
+            (await api.GetEntry(third.Id))!.Components.Should().ContainSingle().Which.ComponentSenseId.Should().Be(second.ComponentSenseId);
+        }
+        await ShouldBeInSync();
+    }
+
     /// <summary>What "Merge entries" does in FLEx: the senses move to the entry that stays, the other entry goes</summary>
     [Theory]
     [InlineData(Side.FwData, false)]
