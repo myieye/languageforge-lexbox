@@ -45,17 +45,18 @@ public class LabSenseOnlyTests
     }
 
     /// <summary>Every order of the commits by time, and each of them arriving in two orders</summary>
-    private static async Task<string[][]> InEveryOrder(int count, Func<Setup, IChange[]> changes, bool toSense = true)
+    private static async Task<string[][]> InEveryOrder(int count, Func<Setup, IChange[]> changes, Func<Setup, Task> prepare)
     {
         List<string[]> results = [];
         foreach (var order in Permutations([.. Enumerable.Range(0, count)]))
         {
             await using var s = await Setup.Create();
+            await prepare(s);
+            await s.Devices.Sync();
             var all = changes(s);
             var time = DateTimeOffset.UtcNow;
             Commit[] commits = [.. order.Select((i, minute) => SyncedCommit.Create(time.AddMinutes(minute + 1), all[i]))];
             foreach (var commit in commits) await ((ISyncable)s.Devices.First.DataModel).AddRangeFromSync([commit]);
-            commits = [.. order.Select((i, minute) => SyncedCommit.Create(time.AddMinutes(minute + 1), all[i]))];
             var missing = (await s.Devices.First.DataModel.GetChanges(await s.Devices.Second.DataModel.GetSyncState())).MissingFromClient;
             foreach (var commit in missing.OrderByDescending(c => c.HybridDateTime.DateTime))
                 await ((ISyncable)s.Devices.Second.DataModel).AddRangeFromSync([commit]);
@@ -134,6 +135,58 @@ public class LabSenseOnlyTests
         (await Setup.Shown(s.Devices.Second)).Should().HaveCount(2);
     }
 
+    /// <summary>Test 5: the same link on two devices with different types, in both orders</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheSameLinkAddedOnTwoDevices_HasTheTypesOfBoth(bool firstDeviceSyncsFirst)
+    {
+        await using var s = await Setup.Create();
+        var link = MiniLcm.Models.Variant.FromEntries(s.Variant, s.Mains[0], s.Senses[0]);
+        await s.Devices.First.Api.CreateVariant(link with { Types = [new() { Id = s.Types[0] }], HideMinorEntry = true });
+        await s.Devices.Second.Api.CreateVariant(link with { Types = [new() { Id = s.Types[1] }], Comment = new() { { "en", new RichString("c", "en") } } });
+
+        await s.Devices.Sync(firstDeviceSyncsFirst);
+
+        await s.Devices.ShouldBothHave(async d => (await d.Api.GetEntry(s.Variant.Id))!.VariantOf
+            .Select(v => (string.Join(',', v.Types.Select(t => t.Id)), v.HideMinorEntry, v.Comment.Count)).ToArray(), ($"{s.Types[0]},{s.Types[1]}", true, 1));
+    }
+
+    /// <summary>
+    /// Test 5: deleted on one device, deleted and added again on the other. The last one by time decides. The price of one id for a link:
+    /// a delete by a device that only knew the first link also takes the one that was added again
+    /// </summary>
+    [Fact]
+    public async Task ADeleteAndAReAdd_InEveryOrder_TheLastOneDecides()
+    {
+        var results = await InEveryOrder(4, s =>
+        {
+            var add = new AddVariantChange(s.Variant.Id, null, s.Senses[0]);
+            return [new DeleteChange<Variant>(add.EntityId), add, new AddVariantTypeChange(add.EntityId, s.Types[0]), new MoveSenseToEntryChange(s.Senses[0], s.Mains[1].Id, 1)];
+        }, async s => await s.Devices.First.Api.CreateVariant(MiniLcm.Models.Variant.FromEntries(s.Variant, s.Mains[0], s.Senses[0])));
+
+        results.Should().HaveCount(24);
+        foreach (var result in results)
+            (result.Length == 2).Should().Be(result[0].IndexOf('0') < result[0].IndexOf('1'), result[0]);
+    }
+
+    /// <summary>What a device that hadn't seen the second link deletes, by time after it was added</summary>
+    [Fact]
+    public async Task ALateDeleteOfTheFirstLink_AlsoDeletesTheOneAddedAgain()
+    {
+        await using var s = await Setup.Create();
+        var link = MiniLcm.Models.Variant.FromEntries(s.Variant, s.Mains[0], s.Senses[0]);
+        await s.Devices.First.Api.CreateVariant(link);
+        await s.Devices.Sync();
+        await s.Devices.First.Api.DeleteVariant(link);
+        await s.Devices.First.Api.CreateVariant(link);
+        await s.Devices.Second.Api.DeleteVariant(link);
+
+        await s.Devices.Sync();
+
+        (await Setup.Shown(s.Devices.First)).Should().BeEmpty();
+    }
+
     /// <summary>Test 2: shuffled arrival on the second device, one commit at a time, then a full rebuild</summary>
     [Theory]
     [MemberData(nameof(Seeds))]
@@ -151,11 +204,7 @@ public class LabSenseOnlyTests
             var kind = links.Count == 0 ? 0 : random.Next(20);
             IChange change = kind switch
             {
-                < 6 => new AddVariantChange(new Variant
-                {
-                    Id = Guid.NewGuid(), VariantEntryId = Pick(entries).Id, MainEntryId = Pick(entries).Id,
-                    MainSenseId = random.Next(4) > 0 ? Pick(s.Senses) : null, Types = [new() { Id = Pick(s.Types) }]
-                }),
+                < 6 => new AddVariantChange(Pick(entries).Id, Pick(entries).Id, random.Next(4) > 0 ? Pick(s.Senses) : null),
                 < 10 => new MoveSenseToEntryChange(Pick(s.Senses), Pick(entries).Id, random.Next(4)),
                 < 13 => new AddVariantTypeChange(Pick(links), Pick(s.Types)),
                 < 15 => new RemoveVariantTypeChange(Pick(links), Pick(s.Types)),
@@ -170,9 +219,9 @@ public class LabSenseOnlyTests
         await ((ISyncable)s.Devices.First.DataModel).AddRangeFromSync(commits);
         var shown = await Setup.Shown(s.Devices.First);
         var copies = (await s.Devices.First.DataModel.GetChanges(await s.Devices.Second.DataModel.GetSyncState())).MissingFromClient;
-        var adds = copies.Where(c => c.ChangeEntities.Single().Change is AddVariantChange).OrderBy(_ => random.Next());
-        var rest = copies.Where(c => c.ChangeEntities.Single().Change is not AddVariantChange).OrderBy(_ => random.Next());
-        foreach (var chunk in adds.Concat(rest).Chunk(5)) await ((ISyncable)s.Devices.Second.DataModel).AddRangeFromSync(chunk);
+        var adds = copies.Where(c => c.ChangeEntities.Single().Change is AddVariantChange).OrderBy(c => c.HybridDateTime.DateTime).DistinctBy(c => c.ChangeEntities.Single().EntityId).ToArray();
+        var rest = copies.Except(adds).OrderBy(_ => random.Next());
+        foreach (var chunk in adds.OrderBy(_ => random.Next()).Concat(rest).Chunk(5)) await ((ISyncable)s.Devices.Second.DataModel).AddRangeFromSync(chunk);
         (await Setup.Shown(s.Devices.Second)).Should().Equal(shown);
         await s.Devices.Second.DataModel.RegenerateSnapshots();
         (await Setup.Shown(s.Devices.Second)).Should().Equal(shown);

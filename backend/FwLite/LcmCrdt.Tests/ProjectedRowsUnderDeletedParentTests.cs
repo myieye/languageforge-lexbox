@@ -174,9 +174,9 @@ public class ProjectedRowsUnderDeletedParentTests : IAsyncLifetime
     [Fact]
     public async Task DeletingAnEntry_DeletesVariantLinksOnBothSides()
     {
-        await _fixture.DataModel.AddChange(Guid.NewGuid(), new AddVariantChange(Guid.NewGuid(), _firstEntryId, _secondEntryId));
-        await _fixture.DataModel.AddChange(Guid.NewGuid(), new AddVariantChange(Guid.NewGuid(), _thirdEntryId, _firstEntryId));
-        await _fixture.DataModel.AddChange(Guid.NewGuid(), new AddVariantChange(Guid.NewGuid(), _thirdEntryId, _firstEntryId, _senseId));
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new AddVariantChange(_firstEntryId, _secondEntryId));
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new AddVariantChange(_thirdEntryId, _firstEntryId));
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new AddVariantChange(_thirdEntryId, _firstEntryId, _senseId));
         (await Db.Variants.CountAsync()).Should().Be(3);
 
         await _fixture.Api.DeleteEntry(_firstEntryId);
@@ -188,10 +188,9 @@ public class ProjectedRowsUnderDeletedParentTests : IAsyncLifetime
     [Fact]
     public async Task SenseMovedOffAnEntryDeletedInTheSameSync_KeepsAVariantLinkedAfterTheMove()
     {
-        var variantId = Guid.NewGuid();
         await Sync(
             CommitAt(1, new MoveSenseToEntryChange(_senseId, _secondEntryId, 1)),
-            CommitAt(2, new AddVariantChange(variantId, _thirdEntryId, _firstEntryId, _senseId)),
+            CommitAt(2, new AddVariantChange(_thirdEntryId, _firstEntryId, _senseId)),
             CommitAt(3, new DeleteChange<Entry>(_firstEntryId)));
 
         (await _fixture.Api.GetEntry(_thirdEntryId))!.VariantOf.Single().MainEntryId.Should().Be(_secondEntryId);
@@ -201,14 +200,13 @@ public class ProjectedRowsUnderDeletedParentTests : IAsyncLifetime
     [Fact]
     public async Task DeletingAndAddingTheSameLinkInOneSync_KeepsTheNewOne()
     {
-        var (oldId, newId) = (Guid.NewGuid(), Guid.NewGuid());
-        await Sync(CommitAt(1, new AddVariantChange(oldId, _thirdEntryId, _firstEntryId)));
+        await Sync(CommitAt(1, new AddVariantChange(_thirdEntryId, _firstEntryId)));
 
         await Sync(
-            CommitAt(2, new DeleteChange<Variant>(oldId)),
-            CommitAt(3, new AddVariantChange(newId, _thirdEntryId, _firstEntryId)));
+            CommitAt(2, new DeleteChange<Variant>(AddVariantChange.LinkId(_thirdEntryId, _firstEntryId))),
+            CommitAt(3, new AddVariantChange(_thirdEntryId, _firstEntryId)));
 
-        (await Db.Variants.SingleAsync()).Id.Should().Be(newId);
+        (await Db.Variants.CountAsync()).Should().Be(1);
         await AssertProjectedTablesMatchTheHistory();
     }
 

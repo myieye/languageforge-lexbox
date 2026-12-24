@@ -189,7 +189,6 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// When both sides added the same link since the last sync, the CRDT keeps its own, and its values would overwrite FieldWorks's.
     /// So this takes the CRDT's as the last synced link, but only what FieldWorks has too: the first diff then brings FieldWorks's
     /// values to the CRDT, and the second one what only the CRDT has to FieldWorks.
-    /// The CRDT also keeps its own when it was added offline before the synced one: then it has another id than in the snapshot.
     /// </summary>
     private static async Task<Entry[]> WithVariantsAddedOnBothSides(Entry[] snapshot, Entry[] fwData, IMiniLcmApi crdtApi)
     {
@@ -203,8 +202,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             foreach (var fwDataLink in fwDataEntry.VariantOf)
             {
                 if (!crdtLinks.TryGetValue(fwDataLink.Ends(), out var crdtLink)) continue;
-                if (links.TryGetValue(fwDataLink.Ends(), out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;
-                links[fwDataLink.Ends()] = VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink);
+                links.TryAdd(fwDataLink.Ends(), VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink));
             }
             return entry with { VariantOf = [.. links.Values] };
         })];

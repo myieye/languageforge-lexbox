@@ -276,7 +276,8 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
             HideMinorEntry = true,
             Comment = new() { { "en", new RichString("test comment") } }
         };
-        var addVariantChange = new AddVariantChange(variant);
+        variant.Id = AddVariantChange.LinkId(variantEntry.Id, sense.Id);
+        var addVariantChange = new AddVariantChange(variantEntry.Id, null, sense.Id);
         yield return new ChangeWithDependencies(addVariantChange, [createVariantEntryChange, createEntryChange, createSenseChange, createVariantTypeChange]);
 
         var addVariantTypeChange = new AddVariantTypeChange(variant.Id, variantType2.Id);

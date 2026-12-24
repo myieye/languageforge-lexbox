@@ -28,8 +28,7 @@ public class CrdtVariantApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
     {
         if (await repo.FindVariant(variant) is not null) return;
         await variantTypesApi.StoreStandardTypesOnFirstUse();
-        // Never the caller's id: it can belong to a link that was deleted, and FwData has none
-        await harmonyChangeWriter.AddChange(new AddVariantChange(variant with { Id = Guid.NewGuid() }));
+        await harmonyChangeWriter.AddChanges(AddVariantChange.CreateChanges(variant));
     }
 
     public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi api)

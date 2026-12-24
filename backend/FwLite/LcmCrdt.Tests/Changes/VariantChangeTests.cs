@@ -34,8 +34,10 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
 
     private Task Apply(params IChange[] changes) => Apply(fixture, changes);
 
-    private static AddVariantChange Link(Guid variantId, Guid mainId, Guid? senseId = null, params Guid[] types) =>
-        new(Guid.NewGuid(), variantId, mainId, senseId, [..types.Select(t => new VariantTypeRef { Id = t })]);
+    private static AddVariantChange Link(Guid variantId, Guid mainId, Guid? senseId = null) => new(variantId, mainId, senseId);
+
+    private static IChange[] WithTypes(AddVariantChange link, params Guid[] types) =>
+        [link, ..types.Select(t => new AddVariantTypeChange(link.EntityId, t))];
 
     private static AddEntryComponentChange Component(Guid complexFormId, Guid componentId, Guid? senseId = null) =>
         new(Guid.NewGuid(), 1, complexFormId, componentId, senseId);
@@ -57,14 +59,22 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         var variant = await CreateEntry(fixture, "colour");
         var main = await CreateEntry(fixture, "color");
         var type = await CreateType(fixture, "spelling");
-        var change = new AddVariantChange(Guid.NewGuid(), variant.EntryId, main.EntryId, main.SenseId,
-            [new VariantTypeRef { Id = type }], true, new() { { "en", new RichString("British") } });
-
-        await Apply(change);
-
-        (await Get(change.EntityId)).Should().BeEquivalentTo(new Variant
+        var changes = AddVariantChange.CreateChanges(new Variant
         {
-            Id = change.EntityId,
+            VariantEntryId = variant.EntryId,
+            MainEntryId = main.EntryId,
+            MainSenseId = main.SenseId,
+            Types = [new VariantTypeRef { Id = type }],
+            HideMinorEntry = true,
+            Comment = new() { { "en", new RichString("British", "en") } }
+        }).ToArray();
+
+        await Apply(changes);
+
+        var id = changes[0].EntityId;
+        (await Get(id)).Should().BeEquivalentTo(new Variant
+        {
+            Id = id,
             VariantEntryId = variant.EntryId,
             VariantHeadword = "colour",
             MainEntryId = main.EntryId,
@@ -95,9 +105,10 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         var variant = await CreateEntry(fixture, "variant");
         var main = await CreateEntry(fixture, "main");
         Guid[] types = [await CreateType(fixture, "a"), await CreateType(fixture, "b"), await CreateType(fixture, "c")];
-        var link = Link(variant.EntryId, main.EntryId, null, [..types, types[0]]);
+        var link = Link(variant.EntryId, main.EntryId);
+        var add = WithTypes(link, [..types, types[0]]);
 
-        await Apply(link);
+        await Apply(add);
 
         (await Get(link.EntityId)).Types.Select(t => t.Id).Should().Equal(types);
     }
@@ -110,9 +121,10 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         var deleted = await CreateType(fixture, "deleted");
         await Apply(new DeleteChange<VariantType>(deleted));
         var (unknown, unknown2) = (Guid.NewGuid(), Guid.NewGuid());
-        var link = Link(variant.EntryId, main.EntryId, null, deleted, unknown);
+        var link = Link(variant.EntryId, main.EntryId);
+        var add = WithTypes(link, deleted, unknown);
 
-        await Apply(link, new AddVariantTypeChange(link.EntityId, deleted), new AddVariantTypeChange(link.EntityId, unknown2));
+        await Apply([..add, new AddVariantTypeChange(link.EntityId, deleted), new AddVariantTypeChange(link.EntityId, unknown2)]);
 
         (await Get(link.EntityId)).Types.Select(t => t.Id).Should().Equal(unknown, unknown2);
         await fixture.DataModel.RegenerateSnapshots();
@@ -125,8 +137,9 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         var variant = await CreateEntry(fixture, "variant");
         var main = await CreateEntry(fixture, "main");
         var (a, b, c) = (await CreateType(fixture, "a"), await CreateType(fixture, "b"), await CreateType(fixture, "c"));
-        var link = Link(variant.EntryId, main.EntryId, null, a, b);
-        await Apply(link);
+        var link = Link(variant.EntryId, main.EntryId);
+        var add = WithTypes(link, a, b);
+        await Apply(add);
 
         await Apply(new AddVariantTypeChange(link.EntityId, c), new AddVariantTypeChange(link.EntityId, a));
         (await Get(link.EntityId)).Types.Select(t => t.Id).Should().Equal(a, b, c);
@@ -244,21 +257,21 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TheSameLinkAddedOnTwoDevices_KeepsTheEarlierOneWithItsTypes(bool firstDeviceSyncsFirst)
+    public async Task TheSameLinkAddedOnTwoDevices_IsOneLinkWithTheTypesOfBoth(bool firstDeviceSyncsFirst)
     {
         await using var devices = await TwoDevices.Create();
         var (variant, main) = (await CreateEntry(devices.First, "variant"), await CreateEntry(devices.First, "main"));
         var (type1, type2) = (await CreateType(devices.First, "1"), await CreateType(devices.First, "2"));
         await devices.Sync();
-        var earlier = Link(variant.EntryId, main.EntryId, null, type1);
-        var later = Link(variant.EntryId, main.EntryId, null, type2);
+        var earlier = WithTypes(Link(variant.EntryId, main.EntryId), type1);
+        var later = WithTypes(Link(variant.EntryId, main.EntryId), type2);
 
         await Apply(devices.First, earlier);
         await Apply(devices.Second, later);
         await devices.Sync(firstDeviceSyncsFirst);
 
         await devices.ShouldBothHave(Links, (variant.EntryId, main.EntryId, null));
-        await devices.ShouldBothHave(TypesOf(earlier.EntityId), $"{type1}");
+        await devices.ShouldBothHave(TypesOf(earlier[0].EntityId), $"{type1},{type2}");
     }
 
     [Theory]
@@ -291,15 +304,15 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         var type = await CreateType(devices.First, "deleted");
         await devices.Sync();
         IChange[] delete = [new DeleteChange<VariantType>(type), new DeleteChange<VariantType>(types[0])];
-        var newLink = Link(variant.EntryId, main.EntryId, null, type, types[1]);
-        IChange[] use = [new AddVariantTypeChange(link, type), newLink];
+        var newLink = WithTypes(Link(variant.EntryId, main.EntryId), type, types[1]);
+        IChange[] use = [new AddVariantTypeChange(link, type), ..newLink];
 
         await Apply(devices.First, deleteFirst ? delete : use);
         await Apply(devices.Second, deleteFirst ? use : delete);
         await devices.Sync(firstDeviceSyncsFirst);
 
         await devices.ShouldBothHave(TypesOf(link), $"{types[1]}");
-        await devices.ShouldBothHave(TypesOf(newLink.EntityId), $"{types[1]}");
+        await devices.ShouldBothHave(TypesOf(newLink[0].EntityId), $"{types[1]}");
     }
 
     [Theory]
@@ -408,7 +421,7 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
             var kind = links.Count == 0 ? random.Next(6) : random.Next(24);
             return kind switch
             {
-                < 6 => Link(Pick(entries), Pick(entries), MaybeSense(), [Pick(types), Pick(types)]),
+                < 6 => Link(Pick(entries), Pick(entries), MaybeSense()),
                 < 9 => Component(Pick(entries), Pick(entries), MaybeSense()),
                 < 14 => new AddVariantTypeChange(Pick(links), Pick(types)),
                 < 18 => new RemoveVariantTypeChange(Pick(links), Pick(types)),
@@ -462,8 +475,9 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         var (variant, main) = (await CreateEntry(devices.First, "variant"), await CreateEntry(devices.First, "main"));
         var types = new Guid[count];
         for (var i = 0; i < count; i++) types[i] = await CreateType(devices.First, $"type {i}");
-        var link = Link(variant.EntryId, main.EntryId, null, types);
-        await Apply(devices.First, link);
+        var link = Link(variant.EntryId, main.EntryId);
+        var add = WithTypes(link, types);
+        await Apply(devices.First, add);
         await devices.Sync();
         return (link.EntityId, types);
     }

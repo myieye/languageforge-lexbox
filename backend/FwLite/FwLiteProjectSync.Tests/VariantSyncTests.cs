@@ -702,8 +702,7 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
     {
         await Import();
         var unknown = Guid.NewGuid();
-        await fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(),
-            new AddVariantChange(Guid.NewGuid(), _variant.Id, _main.Id, types: [new() { Id = unknown }, new() { Id = Free }]));
+        await fixture.Services.GetRequiredService<DataModel>().AddChanges(Guid.NewGuid(), AddVariantChange.CreateChanges(Link(null, unknown, Free)));
 
         await Sync();
 
