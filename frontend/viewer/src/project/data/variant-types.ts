@@ -24,6 +24,11 @@ export const standardVariantTypes: IVariantType[] = [
   {id: '0c4663b3-4d9a-47af-b9a1-c8565d8112ed', name: {en: 'Spelling Variant'}},
 ];
 
+/** None yet, or adding them stopped halfway. FieldWorks doesn't let anyone delete "Unspecified". */
+export function lacksStandardTypes(types: IVariantType[]): boolean {
+  return types.every(({id}) => id !== unspecifiedVariantTypeId && standardVariantTypes.some(type => type.id === id));
+}
+
 /**
  * The types a new link starts with: "Unspecified Variant", as in FieldWorks, when the project has it.
  * A project from before variants has none. Without a server it gets the standard ones; with one they come from FieldWorks,
@@ -36,8 +41,10 @@ export function useDefaultVariantTypes(): () => Promise<IVariantTypeRef[]> {
 
   return async () => {
     let types = await api.getVariantTypes();
-    if (!types.length && projectContext.projectType === 'crdt' && !projectContext.projectData?.originDomain) {
-      for (const type of standardVariantTypes) await api.createVariantType(type);
+    const isLocal = projectContext.projectType === 'crdt' && !projectContext.projectData?.originDomain;
+    if (isLocal && lacksStandardTypes(types)) {
+      // "Unspecified" comes last: until it is there, they aren't complete. Creating one that exists does nothing.
+      for (const type of standardVariantTypes.toReversed()) await api.createVariantType(type);
       types = await api.getVariantTypes();
     }
     await variantTypes.refetch();

@@ -11,7 +11,7 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import type {ReadonlyDeep} from 'type-fest';
   import {useLinkedEntries} from '../linked-entries.svelte';
-  import {useRefuseLoop} from '../link-loops';
+  import {useRefuseLink} from '../link-loops';
   import {linkLabel, senseLabelInEntry} from '../sense-ref';
   import {toggleTypes, variantKey, type TypeToggle} from '../variant-links';
 
@@ -36,7 +36,7 @@
   const viewService = useViewService();
   const typeNames = useVariantTypeNames();
   const defaultVariantTypes = useDefaultVariantTypes();
-  const refuseLoop = useRefuseLoop();
+  const refuseLink = useRefuseLink();
   const linkedEntries = useLinkedEntries(() => value.map(linkedEntryId));
 
   // Saved together when the menu closes: a save per tick would be compared with an entry the previous one hadn't updated yet
@@ -108,9 +108,9 @@
 
   let newLinkTypes: IVariant['types'] = [];
 
-  async function refuse({entry: picked}: EntrySenseSelection) {
+  async function refuse({entry: picked, sense}: EntrySenseSelection) {
     const [variantEntry, mainEntry] = ends(picked);
-    const reason = await refuseLoop({fromId: variantEntry.id, toId: mainEntry.id, picked});
+    const reason = await refuseLink({fromId: variantEntry.id, toId: mainEntry.id, picked, sense});
     // While the dialog is still open: a link added later could miss the entry, if the user has opened another one
     if (!reason) newLinkTypes = await defaultVariantTypes();
     return reason;
@@ -133,7 +133,7 @@
     onchange(value);
   }
 
-  // Not the only check: refuseLoop finds longer circles
+  // Not the only check: refuseLink finds longer circles
   function disableEntry(e: IEntry): false | {reason: string, disableSenses?: true} {
     const view = viewService.currentView;
     if (e.id === entry.id) return {reason: pt($t`Current Entry`, $t`Current Word`, view), disableSenses: true};

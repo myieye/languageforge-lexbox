@@ -943,6 +943,10 @@ msgstr ""
 msgid "Can use the internet"
 msgstr ""
 
+#: src/lib/entry-editor/link-loops.ts
+msgid "Can't link {0}, because it was deleted."
+msgstr ""
+
 #. Relevant view: Lite
 #. Error in the dialog that links two entries. Example of a circle: A is a variant of B, B is a component of C, and the user links C to A. {0} = headword of the selected entry
 #: src/lib/entry-editor/link-loops.ts

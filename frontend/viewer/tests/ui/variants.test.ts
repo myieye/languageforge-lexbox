@@ -230,22 +230,32 @@ test.describe('Variants', () => {
       .toEqual([{id: pluralType, order: 1}, {id: spelling, order: 2}]);
   });
 
-  test('a project without variant types gets the standard ones with its first variant, once', async ({page}) => {
+  test('a project without variant types gets the standard ones with its first variant, once, also when adding them stops halfway', async ({page}) => {
     const {projectPage, seeded} = await open(page);
     await page.evaluate(() => {
-      (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_variantTypes: unknown[]})._variantTypes = [];
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      (api as unknown as {_variantTypes: unknown[]})._variantTypes = [];
+      const original = api.createVariantType.bind(api);
+      let calls = 0;
+      api.createVariantType = type => ++calls === 4 ? Promise.reject(new Error('stopped halfway')) : original(type);
     });
     function typeNames() {
-      return page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getVariantTypes()).map(type => type.name.en));
+      return page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getVariantTypes()).map(type => type.name.en!).sort());
     }
     await projectPage.selectEntryByFilter(seeded.free.headword);
     expect(await typeNames()).toEqual([]);
     const variants = field(page, 'variants');
+    await variants.getByRole('button', {name: 'Variant', exact: true}).click();
+    const dialog = page.getByRole('dialog', {name: 'Add variant'});
+    await pick(dialog, seeded.dialect.headword);
+    await expect.poll(typeNames).toHaveLength(3);
+    await page.getByRole('button', {name: 'Close toast'}).click({timeout: 5000});
+    await dialog.getByRole('button', {name: 'Cancel'}).click({timeout: 5000});
     for (const headword of [seeded.dialect.headword, seeded.plural.headword]) {
       await variants.getByRole('button', {name: 'Variant', exact: true}).click();
       await pick(page.getByRole('dialog', {name: 'Add variant'}), headword);
       await expect(variants.getByRole('button', {name: headword})).toContainText('Unspecified Variant');
-      expect(await typeNames()).toEqual(['Unspecified Variant', 'Dialectal Variant', 'Free Variant', 'Irregularly Inflected Form', 'Plural', 'Past', 'Spelling Variant']);
+      expect(await typeNames()).toEqual(['Dialectal Variant', 'Free Variant', 'Irregularly Inflected Form', 'Past', 'Plural', 'Spelling Variant', 'Unspecified Variant']);
     }
   });
 
@@ -402,22 +412,33 @@ test.describe('Variants', () => {
     await expect(field(page, 'variants')).not.toContainText(seeded.free.headword);
   });
 
-  test('types ticked while the new link is still being saved are kept', async ({page}) => {
+  test('types ticked while the new link is still being saved are kept, and what someone else changed too', async ({page}) => {
     const {projectPage, seeded} = await open(page);
     await projectPage.selectEntryByFilter(seeded.free.headword);
     await page.evaluate(() => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       const original = api.updateEntry.bind(api);
       window.name = '0';
-      api.updateEntry = async (before, after) => {
+      let lastSave: Promise<unknown> = Promise.resolve();
+      // As the backend does it: one save after the other, only what differs from "before" is written, and a link that exists isn't added again
+      api.updateEntry = (before, after) => {
         window.name = String(Number(window.name) + 1);
-        // As the backend does it: only what differs from "before" is written, and a link that exists isn't added again
-        const stored = (await api.getEntry(after.id))!;
-        const variants = after.variants.map(link => before.variants.some(b => b.variantEntryId === link.variantEntryId)
-          ? link : stored.variants.find(s => s.variantEntryId === link.variantEntryId) ?? link);
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        return original(before, {...after, variants});
+        const save = lastSave.then(async () => {
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          const stored = (await api.getEntry(after.id))!;
+          const isLink = (a: {variantEntryId: string}) => (b: {variantEntryId: string}) => a.variantEntryId === b.variantEntryId;
+          const variants = after.variants.map(link => before.variants.some(isLink(link)) ? link : stored.variants.find(isLink(link)) ?? link);
+          const citationForm = JSON.stringify(before.citationForm) === JSON.stringify(after.citationForm) ? stored.citationForm : after.citationForm;
+          return original(before, {...after, variants, citationForm});
+        });
+        lastSave = save;
+        return save;
       };
+      // Someone else's edit arrives during the first save
+      setTimeout(() => void api.getEntry(seededId()).then(entry => original(entry, {...entry, citationForm: {seh: 'by someone else'}})), 1000);
+      function seededId() {
+        return new URLSearchParams(location.search).get('entryId')!;
+      }
     });
     const variants = field(page, 'variants');
     await variants.getByRole('button', {name: 'Variant', exact: true}).click();
@@ -425,11 +446,32 @@ test.describe('Variants', () => {
     await variants.getByRole('button', {name: seeded.dialect.headword}).click();
     await page.getByRole('menuitemcheckbox', {name: 'Plural'}).click();
     await page.keyboard.press('Escape');
-    // The second save waits for the first
-    expect(await page.evaluate(() => window.name)).toBe('1');
+    expect(await storedLinks(page, seeded.free.id, 'variants')).toEqual([]); // so the saves do overlap
+    await expect.poll(() => page.evaluate(() => window.name)).toBe('2');
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variants'))[0]?.types, {timeout: 10_000})
       .toEqual([{id: pluralType, order: 1}]);
     await expect(variants.getByRole('button', {name: seeded.dialect.headword})).toContainText('Plural');
+    await expect(page.locator('[data-field-id="citationForm"]').getByRole('textbox').first()).toHaveValue('by someone else');
+  });
+
+  test('a word or meaning that someone else deleted while the dialog was open is refused with a message', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    await projectPage.selectEntryByFilter(seeded.free.headword);
+    await field(page, 'variantOf').getByRole('button', {name: 'Variant of', exact: true}).click();
+    const dialog = page.getByRole('dialog', {name: 'Add variant of'});
+    await dialog.getByPlaceholder('Find word...').fill(seeded.main.headword);
+    await dialog.getByRole('row', {name: seeded.main.headword}).first().click();
+    await dialog.getByText(/·\s*second$/).click();
+    await page.evaluate(({id, senseId}) => window.__PLAYWRIGHT_UTILS__.demoApi.deleteSense(id, senseId), {id: seeded.main.id, senseId: seeded.senseIds[1]});
+    await dialog.getByRole('button', {name: /^Select/}).click();
+    await expect(dialog.getByRole('alert')).toHaveText(`Can't link ${seeded.main.headword} (2 · second), because it was deleted.`);
+
+    await dialog.getByText('Word only').click();
+    await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(id), seeded.main.id);
+    await dialog.getByRole('button', {name: /^Select/}).click();
+    await expect(dialog.getByRole('alert')).toHaveText(`Can't link ${seeded.main.headword}, because it was deleted.`);
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    expect(await storedLinks(page, seeded.free.id, 'variantOf')).toEqual([]);
   });
 
   test('on a phone a long type leaves room for the word, and the list of types shows that it goes on', async ({page}) => {
