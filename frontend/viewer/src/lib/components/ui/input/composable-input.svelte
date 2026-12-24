@@ -46,7 +46,7 @@
       bind:value
     />
     {#if !value && snippetPlaceholder}
-      <label for={id} class="absolute pointer-events-none text-foreground/50 x-ellipsis whitespace-nowrap px-2">
+      <label for={id} class="absolute pointer-events-none text-muted-foreground x-ellipsis whitespace-nowrap px-2">
         {@render snippetPlaceholder()}
       </label>
     {/if}

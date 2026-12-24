@@ -190,19 +190,19 @@ describe('headwords', () => {
   });
 });
 
-describe('viewFirstDefOrGlossVal', () => {
+describe('viewFirstDefOrGlossIn', () => {
   const service = serviceWith([], [ws('en'), ws('pt')]);
 
   it("prefers the view's analysis writing systems", () => {
     const sense = senseWith({gloss: {en: 'house', pt: 'casa'}});
 
-    expect(service.viewFirstDefOrGlossVal(sense, viewWith({analysis: ['pt']}))).toBe('casa');
+    expect(service.viewFirstDefOrGlossIn(sense, viewWith({analysis: ['pt']}))).toEqual({ws: ws('pt'), value: 'casa'});
   });
 
   it('falls back to every analysis writing system when the view has no value', () => {
     const sense = senseWith({gloss: {en: 'house'}});
 
-    expect(service.viewFirstDefOrGlossVal(sense, viewWith({analysis: ['pt']}))).toBe('house');
+    expect(service.viewFirstDefOrGlossIn(sense, viewWith({analysis: ['pt']}))).toEqual({ws: ws('en'), value: 'house'});
   });
 
   it('leaves out fields the view hides', () => {

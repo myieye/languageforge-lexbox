@@ -115,10 +115,12 @@
         id: example.id,
         sentences: [
           ...vernacularWs.map((ws) => ({
+            wsId: ws.wsId,
             text: shows('sentence', inView) && asString(example.sentence[ws.wsId]),
             color: wsService.wsColor(ws.wsId, 'vernacular'),
           })),
           ...analysisWs.map((ws) => ({
+            wsId: ws.wsId,
             text: shows('translations', inView) && asString(example.translations[0]?.text?.[ws.wsId]),
             color: wsService.wsColor(ws.wsId, 'analysis'),
           })),
@@ -181,10 +183,11 @@
         {#each sense.glossesAndDefs as glossAndDef (glossAndDef.wsId)}
           <sub class="-mr-0.5" data-no-search-highlight>{glossAndDef.wsAbbr}</sub>
           {#if glossAndDef.gloss}
-            <span class={glossAndDef.color}>{glossAndDef.gloss}</span>{#if glossAndDef.definition};{/if}
+            <span class={glossAndDef.color} lang={glossAndDef.wsId}>{glossAndDef.gloss}</span
+            >{#if glossAndDef.definition};{/if}
           {/if}
           {#if glossAndDef.definition}
-            <span class={glossAndDef.color}>{glossAndDef.definition}</span>
+            <span class={glossAndDef.color} lang={glossAndDef.wsId}>{glossAndDef.definition}</span>
           {/if}
           <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it is deliberately an empty string with no whitespace -->
           {''}
@@ -197,7 +200,7 @@
               {@const first = j === 0}
               {@const last = j === example.sentences.length - 1}
               {#if j > 0};{/if}
-              {#if first}[{/if}<span class={sentence.color}>{sentence.text}</span>{#if last}]{/if}
+              {#if first}[{/if}<span class={sentence.color} lang={sentence.wsId}>{sentence.text}</span>{#if last}]{/if}
             {/each}
           </span>
         {/each}

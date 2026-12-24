@@ -25,6 +25,7 @@
 <StompSafeInput
   {readonly}
   bind:value
+  lang={ws.wsId}
   title={`${ws.name} (${ws.wsId})`}
   placeholder={ws.abbreviation}
   {autofocus}
