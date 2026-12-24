@@ -13,6 +13,15 @@ function connection(page: Page, state: 'lost' | 'restored') {
   return page.evaluate((state) => window.dispatchEvent(new Event(`fwlite-connection-${state}`)), state);
 }
 
+function collectErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => {
+    // harmless, and the app's global error handler ignores it too. WebKit reports it here, Chromium doesn't
+    if (!error.message.includes('ResizeObserver loop')) errors.push(error.message);
+  });
+  return errors;
+}
+
 test.describe('Text typed in a task', () => {
   const TASK = '/testing/project-view/tasks?taskId=sense-no-definition-en';
   let ids: string[];
@@ -66,8 +75,7 @@ test.describe('Text typed in a task', () => {
   };
   for (const [way, leave] of Object.entries(closing)) {
     test(`is saved once by ${way}`, async ({page}) => {
-      const errors: Error[] = [];
-      page.on('pageerror', (error) => errors.push(error));
+      const errors = collectErrors(page);
       const field = await open(page, '!!one');
       await countSaves(page);
       await field.pressSequentially('half a defini');
@@ -82,8 +90,7 @@ test.describe('Text typed in a task', () => {
 
   for (const [way, leave] of Object.entries(closing)) {
     test(`is saved as a new example by ${way}, and the list stays usable`, async ({page}) => {
-      const errors: Error[] = [];
-      page.on('pageerror', (error) => errors.push(error));
+      const errors = collectErrors(page);
       await page.evaluate(() => {
         history.pushState({}, '', '/testing/project-view/tasks?taskId=example-sentence-seh');
         window.dispatchEvent(new PopStateEvent('popstate'));
@@ -135,8 +142,7 @@ test.describe('Text typed in a task', () => {
   });
 
   test('is saved by Back', async ({page}) => {
-    const errors: Error[] = [];
-    page.on('pageerror', (error) => errors.push(error));
+    const errors = collectErrors(page);
     // Back leaves the task on a computer
     await page.evaluate(() => {
       history.pushState({}, '', '/testing/project-view/tasks');
@@ -713,8 +719,7 @@ test.describe('A half-written comment', () => {
   });
 
   test('to a conversation that fills a narrow panel is kept too', async ({page}) => {
-    const errors: Error[] = [];
-    page.on('pageerror', (error) => errors.push(error));
+    const errors = collectErrors(page);
     await page.setViewportSize({width: 1000, height: 720});
     await startButton().click();
     await newComment.fill('question');
