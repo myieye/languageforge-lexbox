@@ -88,6 +88,25 @@ test.describe('Text typed in a task', () => {
     await expect(page.locator('body')).toHaveAttribute('data-saves', '1');
   });
 
+  test('is saved by Back', async ({page}) => {
+    const errors: Error[] = [];
+    page.on('pageerror', (error) => errors.push(error));
+    // Back leaves the task on a computer
+    await page.evaluate(() => {
+      history.pushState({}, '', '/testing/project-view/tasks');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await page.locator('[data-recent-task-id="sense-no-definition-en"]').click();
+    const field = await open(page, '!!one');
+    await countSaves(page);
+    await field.pressSequentially('before Back');
+    await page.goBack();
+    await expect(field).toBeHidden();
+    await expect.poll(() => definition(page, 0)).toEqual(saved('before Back'));
+    await expect(page.locator('body')).toHaveAttribute('data-saves', '1');
+    expect(errors).toEqual([]);
+  });
+
   test('is not saved by Skip, but still there when the word comes up again', async ({page}) => {
     const dialog = page.getByRole('dialog');
     await countSaves(page);
@@ -362,7 +381,8 @@ test.describe('A half-filled new word', () => {
   });
 
   test('only opened with a search text is not kept', async ({page}) => {
-    await openDialog('zzother');
+    await openDialog('-zzother');
+    await page.waitForTimeout(800); // by now the morph type follows the marker
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await openDialog();
@@ -616,6 +636,24 @@ test.describe('An entry edited in a dialog', () => {
       await expect.poll(() => new DemoProjectPage(page).api.getEntryLexeme(id)).toBe('!!changed');
     });
   }
+
+  test('Cancel after the page was hidden does not undo a newer change from elsewhere', async ({page}) => {
+    const {id, dialog, lexeme} = await openDialog(page);
+    const {api} = new DemoProjectPage(page);
+    await lexeme.fill('!!changed');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await expect.poll(() => api.getEntryLexeme(id)).toBe('!!changed');
+    await page.waitForTimeout(300);
+    await page.evaluate(async (id) => {
+      const demoApi = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await demoApi.getEntry(id))!;
+      await demoApi.updateEntry(entry, {...entry, lexemeForm: {seh: '!!newer'}});
+    }, id);
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toBeHidden();
+    await page.waitForTimeout(1000);
+    expect(await api.getEntryLexeme(id)).toBe('!!newer');
+  });
 
   test('is not undone by Cancel while it loads the next time', async ({page}) => {
     const {id, dialog, lexeme} = await openDialog(page);

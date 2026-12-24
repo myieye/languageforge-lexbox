@@ -21,7 +21,7 @@
   import type {Overrides} from '$lib/views/view-data';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import {pt} from '$lib/views/view-text';
-  import {untrack} from 'svelte';
+  import {onDestroy, untrack} from 'svelte';
   import type {ReadonlyDeep} from 'type-fest';
   import {useViewService} from '$lib/views/view-service.svelte';
 
@@ -29,7 +29,7 @@
     entry = $bindable(),
     completed,
     total,
-    task,
+    task: currentTask,
     onNextEntry = () => {
     },
     onCompletedSubject = () => {
@@ -42,6 +42,8 @@
     onNextEntry?: () => void | Promise<void>,
     onCompletedSubject?: (subject: TaskSubject) => void,
   } = $props();
+  // Fixed, because saving on destroy needs it after it is gone. Keyed by its id in TaskView.
+  const task = untrack(() => currentTask);
   const viewService = useViewService();
   const shownFields = $derived([...task.subjectFields, ...task.optionalFields ?? []]);
   const autosave = useEntryAutosave();
@@ -139,6 +141,7 @@
   }
 
   useIdleService().onLeaving(saveWhatWasTyped);
+  onDestroy(saveWhatWasTyped); // Back on a computer removes the task without closing it
 
   function close() {
     if (!entry) return;
@@ -235,7 +238,7 @@
       <div class="flex flex-col gap-4 p-4 pb-0">
         <Separator/>
         <p class="text-lg">
-          {pt(task.prompt, viewService.currentView)}
+          {pt(currentTask.prompt, viewService.currentView)}
         </p>
         {#if subject}
           {#key subject}

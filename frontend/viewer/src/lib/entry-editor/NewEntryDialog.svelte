@@ -273,7 +273,7 @@
     editor?.commitFields();
     const typed = {...$state.snapshot(entry), senses: sense ? [$state.snapshot(sense)] : []};
     const sent = drafts.get(entry.id)?.sent;
-    if (sent || changedTexts({...defaultEntry(), ...request.entry}, typed).length) storeDraft(sent);
+    if (sent || changedTexts({...defaultEntry(), ...request.entry, morphType: entry.morphType}, typed).length) storeDraft(sent);
     else drafts.delete(entry.id);
   }
 

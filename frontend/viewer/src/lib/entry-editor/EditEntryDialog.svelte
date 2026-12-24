@@ -5,7 +5,7 @@
   import type {IEntry} from '$lib/dotnet-types';
   import {copy} from '$lib/entry-editor/copy';
   import {useEntryAutosave, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
-  import {same} from '$lib/entry-editor/merge-edit';
+  import {mergeEdit, same, type Edit} from '$lib/entry-editor/merge-edit';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
@@ -77,8 +77,15 @@
 
   function cancel() {
     // saved when the page was hidden
-    if (saved && loaded && !same(saved, loaded)) autosave.save(saved, loaded);
+    if (saved && loaded && !same(saved, loaded)) void undo({before: saved, after: loaded});
     open = false;
+  }
+
+  async function undo({before, after}: Edit<ReadonlyDeep<IEntry>>) {
+    if (autosave.hasUnsaved(after.id)) return autosave.save(before, after);
+    // only where nobody changed it since
+    const current: ReadonlyDeep<IEntry> | undefined = await api.getEntry(after.id);
+    if (current) autosave.save(current, mergeEdit(before, after, current).merged);
   }
 
   useBackHandler({addToStack: () => open, onBack: close, key: 'edit-entry-dialog'});
