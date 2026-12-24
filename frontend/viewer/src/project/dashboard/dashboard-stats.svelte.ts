@@ -164,7 +164,7 @@ export class DashboardStats {
       ...TasksService.makeEntryTasks(vernacular),
       ...TasksService.makeSenseTasks(analysis),
       ...TasksService.makeExampleSentenceTasks(vernacular),
-      ...TasksService.makeTranslationTasks(analysis),
+      ...TasksService.makeTranslationTasks(analysis, vernacular),
     ];
     function taskFilter(field: FieldId, wsId?: string): string {
       const filter = TasksService.findIn(tasks, field, wsId)?.gridifyFilter;

@@ -331,6 +331,23 @@ test('task drawer: the total is what is left to fill in, not always 10', async (
   });
 });
 
+test('task drawer: Skip leaves the total as it was', async ({page}) => {
+  await page.goto(`${tasksUrl}?taskId=missing-part-of-speech`);
+  await leaveWithoutPartOfSpeech(page, {'!!one': 1, '!!two': 1, '!!zwei': 1});
+  const dialog = page.getByRole('dialog');
+  const progress = dialog.getByRole('progressbar', {name: 'Progress'});
+  await page.getByRole('row', {name: /!!one/}).click();
+  await expect(progress).toHaveAttribute('aria-valuetext', '0 of 3 done');
+  // A recount would now never finish, and leave no total.
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    api.getEntries = () => new Promise(() => {});
+  });
+  await dialog.getByRole('button', {name: 'Skip'}).click();
+  await expect(dialog.getByText('!!two')).toBeVisible();
+  await expect(progress).toHaveAttribute('aria-valuetext', '0 of 3 done');
+});
+
 test('task drawer: says which language to fill in, by name', async ({page}) => {
   await page.goto(`${tasksUrl}?taskId=entry-no-headword-seh-fonipa-x-etic`);
   await expect(page.getByRole('heading', {level: 1, name: 'Word or Display as'})).toBeVisible();

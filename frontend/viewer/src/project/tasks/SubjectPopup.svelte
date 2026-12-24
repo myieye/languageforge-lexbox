@@ -139,7 +139,10 @@
   // Counted when the drawer opens and then kept, so that saving doesn't move the goal.
   let countedTotal = $state<number>();
   let latestCount = 0;
-  watch(() => [!!entry, task.id], () => {
+  // derived, or watch would count again for every next word
+  const isOpen = $derived(!!entry);
+  const taskId = $derived(task.id);
+  watch([() => isOpen, () => taskId], () => {
     countedTotal = undefined;
     const thisCount = ++latestCount;
     if (!entry) return;

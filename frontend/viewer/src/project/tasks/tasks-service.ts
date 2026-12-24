@@ -243,7 +243,7 @@ export class TasksService {
     subscribeLanguageChange();
     return [
       ...TasksService.makeExampleSentenceTasks(this.writingSystemService.vernacular),
-      ...TasksService.makeTranslationTasks(this.writingSystemService.analysis),
+      ...TasksService.makeTranslationTasks(this.writingSystemService.analysis, this.writingSystemService.vernacular),
     ];
   }
 
@@ -279,7 +279,8 @@ export class TasksService {
       : '';
   }
 
-  public static *makeTranslationTasks(analysis: IWritingSystem[]) {
+  public static *makeTranslationTasks(analysis: IWritingSystem[], vernacular: IWritingSystem[]) {
+    const hasSentence = TasksService.hasExampleSentenceFilter(vernacular);
     for (const writingSystem of analysis) {
       const taskTranslation: Task = {
         id: `example-translation-${writingSystem.wsId}`,
@@ -292,8 +293,9 @@ export class TasksService {
         subjectWritingSystemType: writingSystem.type,
         prompt: writingSystem.isAudio ? gt`Record a Translation of the Example sentence` : gt`Translate the Example sentence`,
         taskKind: 'provide-missing',
-        // Only examples with a sentence, or "to go" could never reach 0.
-        gridifyFilter: `Senses.ExampleSentences.SentenceTranslation[${writingSystem.wsId}]=`,
+        // The second part looks only at examples with a sentence, or "to go" could never reach 0.
+        // It counts a sentence in any writing system, so the first keeps out those only in ones that aren't shown.
+        gridifyFilter: [hasSentence, `Senses.ExampleSentences.SentenceTranslation[${writingSystem.wsId}]=`].filter(Boolean).join(', '),
         getSubjectValue: s => TasksService.getTranslationValue(s as IExampleSentence, writingSystem.wsId),
         isComplete: s => !!TasksService.getTranslationValue(s as IExampleSentence, writingSystem.wsId)
       };
