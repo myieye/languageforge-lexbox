@@ -335,7 +335,7 @@ public class SyncWorker(
                 ? await syncService.Import(miniLcmApi, fwdataApi)
                 : await syncService.Sync(miniLcmApi, fwdataApi, projectSnapshot);
         }
-        catch (WritingSystemCodeException e)
+        catch (Exception e) when (e is WritingSystemCodeException or MissingWritingSystemException)
         {
             activity?.SetStatus(ActivityStatusCode.Error, e.Message);
             return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
