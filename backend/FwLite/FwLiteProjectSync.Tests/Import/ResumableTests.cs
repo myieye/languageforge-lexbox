@@ -1,4 +1,6 @@
+using LcmCrdt;
 using LcmCrdt.Tests;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using MiniLcm;
 using MiniLcm.Import;
@@ -112,6 +114,10 @@ public class ResumableTests : IAsyncLifetime
             projectImporter: new ProjectImporter(NullLogger<ProjectImporter>.Instance),
             validationWrapperFactory: null!
         );
+
+        // As MiniLcmImport creates it. Otherwise it shows the standard variant types of a project without FieldWorks
+        await _fixture.DbContext.ProjectData.ExecuteUpdateAsync(p => p.SetProperty(d => d.FwProjectId, Guid.NewGuid()));
+        await _fixture.GetService<CurrentProjectService>().RefreshProjectData();
 
         // Act: retry until all are imported
         var maxTries = 30;

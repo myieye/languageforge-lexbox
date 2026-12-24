@@ -352,7 +352,7 @@ public partial class CrdtProjectsService(
         try
         {
             await CopyDb(source, tempPath);
-            return await OpenCopy(new CrdtProject(source.Name, tempPath) { IsCopy = true }, () => EnsureDeleteProject(tempPath, suppressException: true));
+            return await OpenCopy(new CrdtProject(source.Name, tempPath), () => EnsureDeleteProject(tempPath, suppressException: true));
         }
         catch
         {
@@ -378,7 +378,7 @@ public partial class CrdtProjectsService(
         provider.GetRequiredService<SetupCollationInterceptor>().InvalidateWritingSystems(LcmCrdtKernel.DbConnectionString(path));
 
         await CopyDb(source, path);
-        var fork = await OpenFork(new CrdtProject(source.Name, path) { IsCopy = true });
+        var fork = await OpenFork(new CrdtProject(source.Name, path));
         try
         {
             await fork.Services.GetRequiredService<CurrentProjectService>().ChangeClientId(clientId);

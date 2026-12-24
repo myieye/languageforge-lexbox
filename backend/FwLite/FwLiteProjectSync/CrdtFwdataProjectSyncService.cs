@@ -218,7 +218,10 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return [.. snapshot.Select(entry =>
         {
             if (!fwDataEntries.TryGetValue(entry.Id, out var fwDataEntry)) return entry;
-            var links = entry.VariantOf.DistinctBy(Target).ToDictionary(Target);
+            // A second link to a sense, under its old entry, is out of date
+            var links = entry.VariantOf
+                .OrderByDescending(v => crdtLinks.GetValueOrDefault(Target(v))?.MainEntryId == v.MainEntryId)
+                .DistinctBy(Target).ToDictionary(Target);
             foreach (var fwDataLink in fwDataEntry.VariantOf)
             {
                 if (!crdtLinks.TryGetValue(Target(fwDataLink), out var crdtLink)) continue;
