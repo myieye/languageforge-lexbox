@@ -150,7 +150,7 @@
                 <span class="text-muted-foreground font-medium leading-none" title={`${ws.name} (${ws.wsId})`}>
                   {ws.abbreviation}
                 </span>
-                <span class="break-words" class:line-clamp-1={captionsCollapsed}>{text}</span>
+                <span class="break-words" data-ws={ws.wsId} class:line-clamp-1={captionsCollapsed}>{text}</span>
               {/each}
             </div>
             <span
