@@ -28,7 +28,7 @@ export class HomePage {
   }
 
   loginButton(server: Server) {
-    return this.serverSection(server).locator('a:has-text("Login")');
+    return this.serverSection(server).getByRole('button', {name: 'Login'});
   }
 
   serverProjects(server: Server) {
