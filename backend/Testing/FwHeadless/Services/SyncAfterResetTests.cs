@@ -1,0 +1,107 @@
+using LexCore.Sync;
+using Microsoft.AspNetCore.Http.HttpResults;
+
+namespace Testing.FwHeadless.Services;
+
+/// <summary>
+/// A project reset deletes the FieldWorks project here, but not the Harmony database and the snapshot.
+/// Only a repo that builds on the last merge may be merged with those.
+/// </summary>
+[Collection(nameof(SyncSimulationTemplate))]
+public class SyncAfterResetTests(SyncSimulationTemplate template)
+{
+    private const string Initial = SyncSimulation.InitialGloss;
+    private static readonly SyncSimulation.Glosses Synced = new("lite", "fieldworks");
+
+    /// <summary>Returns the simulation after two syncs, with a backup from between them and one from after them</summary>
+    private async Task<(SyncSimulation Simulation, object OldBackup, object NewBackup)> StartWithBackups()
+    {
+        var simulation = await template.StartSimulation();
+        var oldBackup = simulation.Hub.Backup();
+        await simulation.EditInLite("lite");
+        simulation.EditInFieldWorks("fieldworks");
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(Synced);
+        return (simulation, oldBackup, simulation.Hub.Backup());
+    }
+
+    [Theory]
+    [InlineData(1)]
+    // The second one would find the older backup here
+    [InlineData(2)]
+    public async Task AnOlderBackup_IsNotMerged_AsOftenAsSomeoneTries(int resets)
+    {
+        var (simulation, oldBackup, _) = await StartWithBackups();
+        await using var _s = simulation;
+        for (var i = 0; i < resets; i++)
+        {
+            await simulation.ResetProject();
+            simulation.Hub.Restore(oldBackup);
+            var result = await simulation.Sync();
+            result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+            result.Error.Should().Contain("doesn't have everything from the last FieldWorks Lite sync");
+        }
+        await simulation.Sync(onlyHarmony: true);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+
+        (await simulation.GlossesInLite()).Should().Be(Synced);
+        (await simulation.GlossesInSnapshot()).Should().Be(Synced);
+        simulation.GlossesInFieldWorks().Should().Be(new SyncSimulation.Glosses(Initial, Initial), "nothing was sent");
+    }
+
+    [Fact]
+    public async Task AnOlderBackup_IsMerged_OnceFieldWorksSentWhatIsMissing()
+    {
+        var (simulation, oldBackup, newBackup) = await StartWithBackups();
+        await using var _s = simulation;
+        await simulation.ResetProject();
+        simulation.Hub.Restore(oldBackup);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+
+        simulation.Hub.SendFromFieldWorks(newBackup);
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(Synced);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ABackupWithTheLastSync_IsMerged(bool editedSince)
+    {
+        var (simulation, _, _) = await StartWithBackups();
+        await using var _s = simulation;
+        var expected = Synced;
+        if (editedSince)
+        {
+            simulation.EditInFieldWorks("newer");
+            await simulation.EditInLite("newer too");
+            expected = new("newer too", "newer");
+        }
+        await simulation.ResetProject();
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(expected);
+    }
+
+    /// <summary>What an admin can do if there is only an older backup</summary>
+    [Fact]
+    public async Task AnOlderBackup_WithASnapshotOfThatTime_GetsTheNewerEditsBack()
+    {
+        await using var simulation = await template.StartSimulation();
+        var oldBackup = simulation.Hub.Backup();
+        var lastCommitInOldBackup = (await simulation.CommitsOnServer()).Last().Id;
+        await simulation.EditInLite("lite");
+        simulation.EditInFieldWorks("fieldworks");
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        await simulation.ResetProject();
+        simulation.Hub.Restore(oldBackup);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+
+        (await simulation.RegenerateSnapshot(commitId: lastCommitInOldBackup)).Result.Should().BeOfType<Ok>();
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(Synced);
+    }
+}

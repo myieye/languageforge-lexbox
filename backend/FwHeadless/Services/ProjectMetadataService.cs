@@ -41,6 +41,21 @@ public class ProjectMetadataService(IOptions<FwHeadlessConfig> config, ILogger<P
         return _store.ReadAsync(projectId, metadata => metadata?.SyncBlocked);
     }
 
+    public async Task RecordRepoResetAsync(Guid projectId, string[] lastCommits)
+    {
+        await _store.UpdateAsync(projectId, metadata => metadata.RepoReset ??= new RepoReset(lastCommits, DateTime.UtcNow));
+    }
+
+    public Task<RepoReset?> GetRepoResetAsync(Guid projectId)
+    {
+        return _store.ReadAsync(projectId, metadata => metadata?.RepoReset);
+    }
+
+    public async Task ClearRepoResetAsync(Guid projectId)
+    {
+        await _store.UpdateAsync(projectId, metadata => metadata.RepoReset = null);
+    }
+
     /// <summary>
     /// Internal metadata store that handles file I/O with locking.
     /// </summary>
@@ -143,7 +158,14 @@ public class ProjectMetadataService(IOptions<FwHeadlessConfig> config, ILogger<P
 public class ProjectMetadata
 {
     public SyncBlockedInfo? SyncBlocked { get; set; }
+    public RepoReset? RepoReset { get; set; }
 }
+
+/// <summary>
+/// The FieldWorks project was deleted here, but not the snapshot of the last merge with it.
+/// </summary>
+/// <param name="LastCommits">The hg commits (normally one) that whatever replaces the project must build on. Empty if we couldn't find out.</param>
+public record RepoReset(string[] LastCommits, DateTime ResetAt);
 
 public class SyncBlockedInfo
 {

@@ -1,3 +1,5 @@
+using FwDataMiniLcmBridge;
+using FwLiteProjectSync;
 using LexCore.Exceptions;
 using Microsoft.Extensions.Options;
 
@@ -7,13 +9,16 @@ public class ProjectDeletionService(
     IOptions<FwHeadlessConfig> config,
     IProjectLookupService projectLookupService,
     SyncHostedService syncHostedService,
+    ISendReceiveService srService,
+    IProjectMetadataService metadataService,
     ILogger<ProjectDeletionService> logger)
 {
     private readonly FwHeadlessConfig _config = config.Value;
 
     /// <summary>
     /// Deletes only the FwData repo folder (Mercurial repository).
-    /// Preserves the CRDT database and project snapshot.
+    /// Preserves the CRDT database and project snapshot, so the next merge is only safe with a repo that has everything from the last one.
+    /// That's recorded here, and checked by the <see cref="SyncWorker"/>.
     /// </summary>
     public async Task<bool> DeleteRepo(Guid projectId)
     {
@@ -25,7 +30,11 @@ public class ProjectDeletionService(
             return false;
         }
 
-        var fwDataFolder = _config.GetFwDataProject(projectCode, projectId).ProjectFolder;
+        var fwDataProject = _config.GetFwDataProject(projectCode, projectId);
+        if (ProjectSnapshotService.HasSyncedSuccessfully(fwDataProject))
+            await metadataService.RecordRepoResetAsync(projectId, await GetLastCommits(fwDataProject));
+
+        var fwDataFolder = fwDataProject.ProjectFolder;
         if (Directory.Exists(fwDataFolder))
         {
             logger.LogInformation("Deleting repo for project {ProjectCode} ({ProjectId})", projectCode, projectId);
@@ -44,6 +53,20 @@ public class ProjectDeletionService(
             logger.LogInformation("Repo for project {ProjectCode} ({ProjectId}) does not exist", projectCode, projectId);
         }
         return true;
+    }
+
+    private async Task<string[]> GetLastCommits(FwDataProject fwDataProject)
+    {
+        try
+        {
+            return await srService.GetSharedHeads(fwDataProject);
+        }
+        catch (Exception e)
+        {
+            // A broken repo is a reason for a reset, so it can't stop one
+            logger.LogWarning(e, "Failed to find the last commits of {FwDataFolder}", fwDataProject.ProjectFolder);
+            return [];
+        }
     }
 
     /// <summary>

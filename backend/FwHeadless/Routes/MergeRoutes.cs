@@ -142,6 +142,7 @@ public static class MergeRoutes
         ProjectSnapshotService projectSnapshotService,
         PendingMergeService pendingMergeService,
         SyncHostedService syncHostedService,
+        IProjectMetadataService metadataService,
         SnapshotAtCommitService snapshotAtCommitService,
         CrdtProjectsService projectsService,
         CrdtSyncService crdtSyncService,
@@ -222,6 +223,8 @@ public static class MergeRoutes
             return TypedResults.NotFound($"Commit {commitId} not found");
         }
         if (hasPendingMerge) pendingMergeService.Abandon(fwDataProject);
+        // The admin chose a snapshot for the repo that is there now
+        await metadataService.ClearRepoResetAsync(projectId);
         return TypedResults.Ok();
     }
 

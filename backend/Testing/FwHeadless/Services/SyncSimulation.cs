@@ -228,7 +228,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     }
 
     public async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateSnapshot(bool discardPendingMerge = false, bool whileSyncing = false,
-        bool preserveAllFieldWorksCommits = false)
+        bool preserveAllFieldWorksCommits = false, Guid? commitId = null)
     {
         _killed = false;
         await using var services = BuildServices();
@@ -244,13 +244,21 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             scope.ServiceProvider.GetRequiredService<ProjectSnapshotService>(),
             scope.ServiceProvider.GetRequiredService<PendingMergeService>(),
             SyncHostedService,
+            scope.ServiceProvider.GetRequiredService<IProjectMetadataService>(),
             scope.ServiceProvider.GetRequiredService<SnapshotAtCommitService>(),
             scope.ServiceProvider.GetRequiredService<CrdtProjectsService>(),
             scope.ServiceProvider.GetRequiredService<CrdtSyncService>(),
             Options.Create(Config),
-            lastCommit.Id,
+            commitId ?? lastCommit.Id,
             preserveAllFieldWorksCommits: preserveAllFieldWorksCommits,
             discardPendingMerge: discardPendingMerge);
+    }
+
+    /// <summary>What Lexbox's project reset does here</summary>
+    public async Task ResetProject()
+    {
+        await using var services = BuildServices();
+        (await ActivatorUtilities.CreateInstance<ProjectDeletionService>(services, SyncHostedService).DeleteRepo(ProjectId)).Should().BeTrue();
     }
 
     /// <summary>What an admin does to a broken repository</summary>
@@ -382,7 +390,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         services.AddScoped<PendingMergeService>(sp => new KillablePendingMerges(this, sp.GetRequiredService<ProjectSnapshotService>()));
         services.AddSingleton<ISendReceiveService>(Hub);
         services.AddSingleton(Mock.Of<ISyncJobStatusService>());
-        services.AddSingleton(Mock.Of<IProjectMetadataService>());
+        services.AddSingleton<IProjectMetadataService, ProjectMetadataService>();
         services.AddSingleton(Mock.Of<IProjectLookupService>(s => s.GetProjectCode(ProjectId) == ValueTask.FromResult<string?>(ProjectCode)));
         SyncWorkerTestHarness.AddFakeLexboxConnection(services, Config);
         SyncWorkerTestHarness.AddFakeMedia(services, Config, ProjectId, Hub);

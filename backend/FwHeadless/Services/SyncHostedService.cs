@@ -323,6 +323,13 @@ public class SyncWorker(
             return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
         }
         await using var deferCloseFwData = fwDataFactory.DeferCloseAsync(fwDataProject);
+        // A Harmony sync merges nothing, and is part of repairing such a project.
+        // Before the media sync, which would take files that an older backup doesn't have for deleted ones
+        if (!onlyHarmony && await CheckRepoAfterReset(fwDataProject) is { } refusal)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, refusal.Error);
+            return refusal;
+        }
         //always do this as existing projects need to run this even if they didn't S&R due to no pending changes
         await mediaFileService.SyncMediaFiles(fwdataApi.Cache);
 
@@ -360,6 +367,27 @@ public class SyncWorker(
 
         activity?.SetStatus(result.Error is null ? ActivityStatusCode.Ok : ActivityStatusCode.Error, result.Error ?? "Sync finished");
         return result;
+    }
+
+    /// <summary>
+    /// After a reset, the project's snapshot is still the one of the last merge. If the FieldWorks project that is there now is older than that,
+    /// the merge would take every newer word for a deleted one, and delete it for everyone who uses FW Lite.
+    /// </summary>
+    /// <returns>Why the project may not be merged, or null if it may</returns>
+    private async Task<SyncJobResult?> CheckRepoAfterReset(FwDataProject fwDataProject)
+    {
+        if (await metadataService.GetRepoResetAsync(projectId) is not { } reset) return null;
+        if (await srService.BuildsOn(fwDataProject, reset.LastCommits))
+        {
+            await metadataService.ClearRepoResetAsync(projectId);
+            return null;
+        }
+        logger.LogError("Refusing to merge: the project was reset at {ResetAt}, and doesn't build on {LastCommits}", reset.ResetAt, reset.LastCommits);
+        return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible,
+            "Nothing was synced, to protect the newest words. This project was reset on Lexbox, and the FieldWorks project that is there now " +
+            (reset.LastCommits is [] ? "may not have" : "doesn't have") + " everything from the last FieldWorks Lite sync. " +
+            "Syncing would delete what is missing from FieldWorks Lite. Send/Receive from a computer that has the newest FieldWorks project and then sync again, " +
+            "or ask a Lexbox admin for help.");
     }
 
     /// <summary>

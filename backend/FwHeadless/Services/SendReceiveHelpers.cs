@@ -166,6 +166,30 @@ public static class SendReceiveHelpers
     }
 
     /// <summary>
+    /// Leaves out our own commits that were never pushed: a backup of the repository on Lexbox can't have those.
+    /// </summary>
+    public static Task<string[]> GetSharedHeads(string folder, IProgress? progress = null) =>
+        FindCommits(folder, "heads(ancestors(.) and public())", progress);
+
+    public static async Task<bool> BuildsOn(string folder, string[] commits, IProgress? progress = null)
+    {
+        // id() finds nothing if there is no such commit, where a plain hash would be an error
+        var revisions = string.Join(" or ", commits.Select(commit => $"id({commit})"));
+        return commits.Length > 0 && (await FindCommits(folder, $"ancestors(.) and ({revisions})", progress)).Length == commits.Length;
+    }
+
+    private static async Task<string[]> FindCommits(string folder, string revisions, IProgress? progress)
+    {
+        using var activity = FwHeadlessActivitySource.Value.StartActivity();
+        activity?.SetTag("app.folder", folder);
+        // Otherwise hg would use a repository in a folder above
+        if (!Directory.Exists(Path.Join(folder, ".hg"))) throw new InvalidOperationException($"There is no hg repository in {folder}");
+        var result = await Task.Run(() => HgRunner.Run($"hg log -r {EscapeShellArg(revisions)} -T \"node: {{node}}\\n\"", folder, 60, progress ?? new NullProgress()));
+        if (result.ExitCode != 0) throw new InvalidOperationException($"Failed to look for commits, exit code {result.ExitCode}: {result.StandardError}");
+        return [.. result.StandardOutput.Split('\n').Where(line => line.StartsWith("node: ")).Select(line => line["node: ".Length..].Trim())];
+    }
+
+    /// <summary>
     /// Whether FieldWorks users have moved on to a branch with a newer model than ours. LfMergeBridge refuses to work then,
     /// but only in a Send/Receive that pulls something. The next one would commit to the branch that they have left.
     /// </summary>
