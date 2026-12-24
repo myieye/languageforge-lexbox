@@ -9,6 +9,7 @@
   import {ThreadStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ThreadStatus';
   import type {ClassValue} from 'clsx';
   import {resource, watch} from 'runed';
+  import {untrack} from 'svelte';
   import CommentPanel from './CommentPanel.svelte';
   import type {ThreadView} from './types';
   import {SvelteSet} from 'svelte/reactivity';
@@ -18,6 +19,7 @@
     subjectType,
     subjectId,
     unreadComments = null,
+    newThreadText = $bindable(''),
     class: className,
     onUnreadCommentsChange,
   }: {
@@ -26,6 +28,8 @@
     subjectId: string;
     /** When null, unread comments are fetched for the subject. When set, used as-is (no fetch). */
     unreadComments?: IUserComment[] | null;
+    /** The comment being written. It belongs to the subject, so the caller keeps it per subject. */
+    newThreadText?: string;
     class?: ClassValue;
     onUnreadCommentsChange?: (comments: IUserComment[]) => void;
   } = $props();
@@ -39,9 +43,8 @@
   const canResolve = $derived(canComment && !!projectContext.features.write);
 
   let saving = $state(false);
-  let newThreadText = $state('');
   let editingCommentId = $state<string>();
-  let addingComment = $state(false);
+  let addingComment = $state(untrack(() => !!newThreadText));
   const expandedThreadIds = new SvelteSet<string>();
   let mobileThreadId = $state<string | null>(null);
 
@@ -141,8 +144,6 @@
     () => open,
     (isOpen) => {
       if (isOpen) return;
-      addingComment = false;
-      newThreadText = '';
       editingCommentId = undefined;
       expandedThreadIds.clear();
       mobileThreadId = null;

@@ -25,7 +25,7 @@
   import UnreadCommentBadge from '$project/browse/filter/UnreadCommentBadge.svelte';
   import {QueryParamStateBool} from '$lib/utils/url.svelte';
   import {watch} from 'runed';
-  import {onMount, untrack} from 'svelte';
+  import {untrack} from 'svelte';
   import {useWritingSystemService, type WritingSystemSelection} from '$project/data';
   import {useBrowseState} from './browse-state.svelte';
   import {clearedFilters, hasUserFilters, toGridifyFilter} from './list-query';
@@ -110,13 +110,20 @@
 
   // The word may have been deleted while another page was open. Read before MasterDetailView changes it.
   const restoredId = untrack(() => browseState.selectedId);
-  onMount(async () => {
-    if (!restoredId || await projectContext.maybeApi?.getEntry(restoredId)) return;
-    if (browseState.selectedId === restoredId) browseState.selectedId = '';
+  // After a reload the view is on screen before the project is open.
+  watch(() => projectContext.maybeApi, api => {
+    if (!api || !restoredId) return;
+    void api.getEntry(restoredId).then(entry => {
+      if (!entry && browseState.selectedId === restoredId) browseState.selectedId = '';
+    });
   });
 
   const step = {
-    to: (direction: 1 | -1) => void entriesList?.step(direction),
+    to: (direction: 1 | -1) => {
+      // On a phone, Back would close the comments and bring back the word they were opened for.
+      if (IsMobile.value && step.can(direction)) commentsOpen.current = false;
+      void entriesList?.step(direction);
+    },
     can: (direction: 1 | -1) => !!entriesList?.canStep(direction),
   };
 
@@ -169,11 +176,7 @@
                      {clearedGridifyFilter}
                      onClearFilters={() => query.filters = clearedFilters(query.filters)}
                      onShowAll={showAll}
-                     onSelectEntry={(e) => {
-                       // On a phone, Back would close the comments and bring back the word they were opened for.
-                       if (IsMobile.value) commentsOpen.current = false;
-                       select(e?.id ?? '');
-                     }}
+                     onSelectEntry={(e) => select(e?.id ?? '')}
                      previewDictionary={entryMode === 'preview'}/>
       </div>
     {/snippet}

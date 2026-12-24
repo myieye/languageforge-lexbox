@@ -159,7 +159,7 @@
 
   // How many entries the offered button would bring back: the same count again with the filter it leaves.
   // Until it is in, nothing is claimed.
-  let hidden = $state.raw<{queryKey: string, count: number}>();
+  let hidden = $state.raw<{query: EntryQuery, count: number}>();
   const saysWhatIsHidden = $derived(!!onClearFilters && !!onShowAll);
   const filterAfterButton = $derived(filtersActive ? clearedGridifyFilter : undefined);
   watch(() => [results, saysWhatIsHidden, miniLcmApi, filterAfterButton] as const, ([shown, wanted, api, gridifyFilter]) => {
@@ -169,13 +169,16 @@
       filter: gridifyFilter ? {gridifyFilter} : undefined,
       matchDiacritics: shown.query.matchDiacritics,
     }).then(total => {
-      if (isCurrent()) hidden = {queryKey: shown.queryKey, count: Math.max(0, total - shown.count)};
+      if (isCurrent()) hidden = {query: shown.query, count: Math.max(0, total - shown.count)};
     }).catch((error: unknown) => {
       console.error('Failed to count the entries hidden by filters', error);
       if (isCurrent()) hidden = undefined;
     });
   });
-  const hiddenCount = $derived(hidden && hidden.queryKey === results?.queryKey ? hidden.count : 0);
+  // Another sort order hides just as many, so the line stays put.
+  const hiddenCount = $derived(hidden && results && hidden.query.search === results.query.search
+    && hidden.query.gridifyFilter === results.query.gridifyFilter
+    && hidden.query.matchDiacritics === results.query.matchDiacritics ? hidden.count : 0);
 
   // --- Results from definitions and examples: a second section under the word results ---
   // MiniLcm ExtraSearchFields.AllOnly: definitions, examples and their translations, minus the entries the word results have.
@@ -485,9 +488,10 @@
   const selectedPlace = $derived.by(() => {
     if (!selectedEntryId || !results) return undefined;
     const wordIndex = results.indexById.get(selectedEntryId);
-    if (wordIndex !== -1 || !moreRowsShown) return wordIndex;
-    const moreIndex = moreResults?.indexById.get(selectedEntryId);
-    return moreIndex === undefined || moreIndex < 0 ? moreIndex : results.count + moreIndex;
+    if ((wordIndex ?? -1) >= 0 || !moreRowsShown) return wordIndex;
+    // A loaded row of the section is never looked up among the word results.
+    const moreIndex = moreResults?.indexById.get(selectedEntryId) ?? -1;
+    return moreIndex >= 0 ? results.count + moreIndex : wordIndex;
   });
   // An edit can take the entry out of a filtered list, for example once its missing gloss is filled in.
   // Stepping then goes on from where it was: the entry now in its place is the next one.
