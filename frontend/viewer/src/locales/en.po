@@ -2453,6 +2453,7 @@ msgstr "Go to Entry"
 
 #. Button under "Project not found" that returns to the list of projects.
 #: src/DotnetProjectView.svelte
+#: src/project/sync/NotOnLexbox.svelte
 msgid "Go to home page"
 msgstr "Go to home page"
 
@@ -5242,6 +5243,10 @@ msgstr "This plugin runs from an entry's menu. Pick an entry to preview it with.
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 msgstr "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 
+#: src/project/sync/NotOnLexbox.svelte
+msgid "This project isn't on Lexbox"
+msgstr "This project isn't on Lexbox"
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."
 msgstr "This rebuilds the project's stored data from its history of changes."
@@ -5282,6 +5287,10 @@ msgstr "This will synchronize the FieldWorks Lite and FieldWorks Classic copies 
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "This word may already exist"
+
+#: src/project/sync/NotOnLexbox.svelte
+msgid "To work with others, download a project from Lexbox on the home page. What you did in this project won't be copied to it."
+msgstr "To work with others, download a project from Lexbox on the home page. What you did in this project won't be copied to it."
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
@@ -5970,6 +5979,10 @@ msgstr "You're offline and this plugin's file isn't on this device yet. Connect 
 #: src/project/dashboard/DashboardView.svelte
 msgid "You've passed every milestone. What an achievement!"
 msgstr "You've passed every milestone. What an achievement!"
+
+#: src/project/sync/NotOnLexbox.svelte
+msgid "Your changes are saved on this device, but they can't be synced through Lexbox."
+msgstr "Your changes are saved on this device, but they can't be synced through Lexbox."
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."

@@ -16,6 +16,7 @@
   import {Button} from '$lib/components/ui/button';
   import IfOnce from '$lib/components/if-once/if-once.svelte';
   import FwLiteSyncView from './sync/FwLiteSyncView.svelte';
+  import NotOnLexbox from './sync/NotOnLexbox.svelte';
   import FwClassicSyncView from './sync/FwClassicSyncView.svelte';
   import FolderSyncSection from './sync/FolderSyncSection.svelte';
   import WifiSyncSection from './sync/WifiSyncSection.svelte';
@@ -33,6 +34,8 @@
   const service = useSyncStatusService();
   const features = useFeatures();
   let server = $derived(projectContext.server);
+  // The server itself loads later, and can be one this app doesn't know
+  const notOnLexbox = $derived(!!projectContext.projectData && !projectContext.projectData.serverId && !server);
   const showClassic = $derived(!!server && !!features.fieldWorksSync);
   const platformFeatures = usePlatformFeaturesService();
   const showFolder = $derived(platformFeatures.features.supportsFolderSync && hasFlag('folder-sync'));
@@ -108,17 +111,21 @@
     {/if}
     <!-- Views stay mounted after they're first shown, so going back and forth doesn't reload their status -->
     <IfOnce show={shown === 'lite'}>
-      <FwLiteSyncView
-        {syncStatus}
-        {server}
-        serverId={projectContext.projectData?.serverId}
-        projectCode={projectContext.projectData?.code}
-        bind:syncing
-        {syncCount}
-        explainFieldWorksSync={!!server && !features.fieldWorksSync}
-        showHeading={!hasChoice}
-        {onLoginStatusChange}
-        onUploadClick={() => uploadDialog?.openDialog()} />
+      {#if notOnLexbox}
+        <NotOnLexbox onUploadClick={() => uploadDialog?.openDialog()} />
+      {:else}
+        <FwLiteSyncView
+          {syncStatus}
+          {server}
+          serverId={projectContext.projectData?.serverId}
+          projectCode={projectContext.projectData?.code}
+          bind:syncing
+          {syncCount}
+          explainFieldWorksSync={!!server && !features.fieldWorksSync}
+          showHeading={!hasChoice}
+          {onLoginStatusChange}
+          onUploadClick={() => uploadDialog?.openDialog()} />
+      {/if}
     </IfOnce>
     {#if showClassic}
       <IfOnce show={shown === 'classic'}>

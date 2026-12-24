@@ -2458,6 +2458,7 @@ msgstr ""
 
 #. Button under "Project not found" that returns to the list of projects.
 #: src/DotnetProjectView.svelte
+#: src/project/sync/NotOnLexbox.svelte
 msgid "Go to home page"
 msgstr ""
 
@@ -5247,6 +5248,10 @@ msgstr ""
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 msgstr "Este proyecto está ahora abierto en FieldWorks. Para continuar trabajando en FieldWorks Lite, cierre el proyecto en FieldWorks y haga clic en Vuelva a abrir."
 
+#: src/project/sync/NotOnLexbox.svelte
+msgid "This project isn't on Lexbox"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."
 msgstr ""
@@ -5287,6 +5292,10 @@ msgstr "Esto sincronizará las copias de FieldWorks Lite y FieldWorks Classic de
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "Es posible que esta palabra ya exista"
+
+#: src/project/sync/NotOnLexbox.svelte
+msgid "To work with others, download a project from Lexbox on the home page. What you did in this project won't be copied to it."
+msgstr ""
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
@@ -5975,6 +5984,10 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "You've passed every milestone. What an achievement!"
 msgstr "Has superado cada hito. ¡Qué logro!"
+
+#: src/project/sync/NotOnLexbox.svelte
+msgid "Your changes are saved on this device, but they can't be synced through Lexbox."
+msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."
