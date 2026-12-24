@@ -432,7 +432,8 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var writingSystems = await dbContext.WritingSystemsOrdered.ToArrayAsync();
         var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
         await entrySearchRecordsTable
-            .BulkCopyAsync(dbContext.Set<Entry>()
+            // not tracked, or an entry this context already knows comes back with its old text
+            .BulkCopyAsync(dbContext.Entries
                 .LoadWith(e => e.Senses).ThenLoad(s => s.ExampleSentences)
                 .AsQueryable()
                 .Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup))
@@ -461,7 +462,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         return await EntrySearchRecordsTable.AnyAsync(r => Sql.Expr<bool>($"{r.Example} IS NULL"));
     }
 
-    private static EntrySearchRecord ToEntrySearchRecord(Entry entry, WritingSystem[] writingSystems,
+    internal static EntrySearchRecord ToEntrySearchRecord(Entry entry, WritingSystem[] writingSystems,
         IReadOnlyDictionary<MorphTypeKind, MorphType> morphTypeLookup)
     {
         // Include headwords (with morph tokens) for ALL vernacular writing systems (space-separated).
