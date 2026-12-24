@@ -233,6 +233,30 @@ public class FaultScenarios : IAsyncLifetime
         await _world.SettleAndJudge(nameof(AnFwLiteEditArrives_BeforeTheServerNotesWhatIsSynced));
     }
 
+    public static IEnumerable<object[]> CrashPairs() =>
+        from first in Enum.GetValues<CrashPoint>() from second in Enum.GetValues<CrashPoint>()
+        where first != CrashPoint.HalfNoted && second != CrashPoint.HalfNoted
+        where second is CrashPoint.Synced or CrashPoint.Sent or CrashPoint.Published || first == second
+        select new object[] { first, second };
+
+    [Theory]
+    [MemberData(nameof(CrashPairs))]
+    public async Task SecondLook_TheServerIsKilledTwice_AndTheSameWordIsEditedAgain(CrashPoint first, CrashPoint second)
+    {
+        await EditOnBothSides();
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+        await _world.CrashDuringMerge(first);
+        await _world.EditGloss(FwLite, 0, 0);
+        await _world.Sync(FwLite);
+        // no claims about who has what after this one: how far it got depends on what the first crash left
+        await _world.Simulation.CrashDuringMerge(second);
+        await _world.EditGloss(FwLite, 0, 0);
+        await _world.Sync(FwLite);
+        await _world.MergeAfterUnknownCrash();
+        await _world.SettleAndJudge($"twice {first} {second}");
+    }
+
     // Different fields and entries, so nothing may lose
     /// <returns>The FwLite user's new gloss of the first sense</returns>
     private async Task<string> EditOnBothSides()

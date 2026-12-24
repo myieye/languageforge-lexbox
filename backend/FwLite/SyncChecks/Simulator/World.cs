@@ -272,6 +272,16 @@ public sealed class World : IAsyncDisposable
         await CheckHubs(" (after a failed merge)");
     }
 
+    /// <summary>A merge after a kill that the log doesn't know the outcome of: what the hubs hold is only judged after it.</summary>
+    public async Task MergeAfterUnknownCrash()
+    {
+        LogPulledAndSynced();
+        await Simulation.Server.Merge();
+        Log.Synced(ServerFlex, HgHub);
+        Log.Synced(ServerFwLite, Lexbox);
+        await CheckHubs(RightAfterMerge);
+    }
+
     public async Task CrashDuringMerge(CrashPoint point)
     {
         await CheckHubs(BeforeMerge);
