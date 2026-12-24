@@ -35,12 +35,13 @@ public static class EntrySync
         Entry[] afterEntries,
         IMiniLcmApi api)
     {
-        // A variant link is on both entries. When both are here, the variant entry's side is enough
+        // A link is on both entries. When both are here, the side of the complex form or variant is enough.
+        // The other side would even remove the link when its sense has moved, from the entry that had the sense
         var entryIds = afterEntries.Select(e => e.Id).ToHashSet();
         // A link to a sense names the sense's entry. When the sense has moved, it is still the same link
         var senseOwners = afterEntries.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
-        beforeEntries = [.. beforeEntries.Select(WithoutRepeatedVariants).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
-        afterEntries = [.. afterEntries.Select(WithoutRepeatedVariants).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
+        beforeEntries = [.. beforeEntries.Select(WithoutRepeatedLinks).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
+        afterEntries = [.. afterEntries.Select(WithoutRepeatedLinks).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
 
         // Every removed link goes before any is added: until then a new link can seem to close a loop, and would be dropped for good
         var (changes, remainingEntries) = await RemoveComplexFormsAndComponents(beforeEntries, afterEntries, api);
@@ -48,9 +49,14 @@ public static class EntrySync
             new ObjectWithIdCollectionReplaceDiffApi<Entry>(
                 (before, after) => SyncComplexFormsAndComponents(before, after, api)));
 
-        Entry WithoutRepeatedVariants(Entry entry) => entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId))
-            ? entry with { Variants = [.. entry.Variants.Where(v => !entryIds.Contains(v.VariantEntryId))] }
-            : entry;
+        Entry WithoutRepeatedLinks(Entry entry) =>
+            entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId)) || entry.ComplexForms.Any(c => entryIds.Contains(c.ComplexFormEntryId))
+                ? entry with
+                {
+                    Variants = [.. entry.Variants.Where(v => !entryIds.Contains(v.VariantEntryId))],
+                    ComplexForms = [.. entry.ComplexForms.Where(c => !entryIds.Contains(c.ComplexFormEntryId))],
+                }
+                : entry;
     }
 
     private static Entry WithLinksOnTheirSensesEntry(Entry entry, Dictionary<Guid, Guid> senseOwners)
