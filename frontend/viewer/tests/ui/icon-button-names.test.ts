@@ -34,6 +34,8 @@ test('entry editor buttons and boxes have accessible names', async ({page}) => {
       morphType,
       components: [],
       complexForms: [],
+      variantOf: [],
+      variants: [],
       complexFormTypes: [],
       publishIn: [],
       homographNumber: 0,
