@@ -474,10 +474,10 @@
 {#if label}
   <div class={className} {...rest}>
     <Label>{label}</Label>
-    <div bind:this={elementRef}></div>
+    <div bind:this={elementRef} data-ws={normalWs}></div>
   </div>
 {:else}
-  <div bind:this={elementRef} class={className} {...rest}></div>
+  <div bind:this={elementRef} data-ws={normalWs} class={className} {...rest}></div>
 {/if}
 
 <style global>

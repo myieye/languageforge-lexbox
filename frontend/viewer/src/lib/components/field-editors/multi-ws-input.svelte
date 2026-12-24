@@ -51,6 +51,7 @@
           bind:value={value[ws.wsId]}
           id={inputId}
           lang={ws.wsId}
+          data-ws={ws.wsId}
           aria-labelledby="{labeledBy ?? ''} {labelId}"
           aria-describedby={note ? noteId : undefined}
           aria-invalid={note?.severity === 'error' || undefined}

@@ -183,11 +183,11 @@
         {#each sense.glossesAndDefs as glossAndDef (glossAndDef.wsId)}
           <sub class="-mr-0.5" data-no-search-highlight>{glossAndDef.wsAbbr}</sub>
           {#if glossAndDef.gloss}
-            <span class={glossAndDef.color} lang={glossAndDef.wsId}>{glossAndDef.gloss}</span
+            <span class={glossAndDef.color} lang={glossAndDef.wsId} data-ws={glossAndDef.wsId}>{glossAndDef.gloss}</span
             >{#if glossAndDef.definition};{/if}
           {/if}
           {#if glossAndDef.definition}
-            <span class={glossAndDef.color} lang={glossAndDef.wsId}>{glossAndDef.definition}</span>
+            <span class={glossAndDef.color} lang={glossAndDef.wsId} data-ws={glossAndDef.wsId}>{glossAndDef.definition}</span>
           {/if}
           <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it is deliberately an empty string with no whitespace -->
           {''}
@@ -200,7 +200,7 @@
               {@const first = j === 0}
               {@const last = j === example.sentences.length - 1}
               {#if j > 0};{/if}
-              {#if first}[{/if}<span class={sentence.color} lang={sentence.wsId}>{sentence.text}</span>{#if last}]{/if}
+              {#if first}[{/if}<span class={sentence.color} lang={sentence.wsId} data-ws={sentence.wsId}>{sentence.text}</span>{#if last}]{/if}
             {/each}
           </span>
         {/each}

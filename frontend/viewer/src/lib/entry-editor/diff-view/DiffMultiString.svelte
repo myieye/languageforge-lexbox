@@ -43,7 +43,7 @@
       {#if ws.isAudio}
         <DiffAudio before={before?.[ws.wsId]} after={after?.[ws.wsId]} />
       {:else}
-        <DiffShell>
+        <DiffShell wsId={ws.wsId}>
           <DiffText before={before?.[ws.wsId]} after={after?.[ws.wsId]} />
         </DiffShell>
       {/if}

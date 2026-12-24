@@ -192,7 +192,7 @@
   }
 
   let entry = $derived(entryResource.current ?? undefined);
-  const bestHeadword = $derived(entry ? writingSystemService.viewBestHeadword(entry, viewService.currentView) : '');
+  const bestHeadword = $derived(entry && writingSystemService.viewBestHeadwordIn(entry, viewService.currentView));
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
   const headwordTitle = $derived((entry && writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView)) || $t`Untitled`);
   // An edit typed into the outgoing entry after its commit can't be saved once the next entry arrives
@@ -271,8 +271,9 @@
         <!-- flex-1 truncates a long unbreakable headword so it can't push the actions off screen. -->
         <h2
           class="ml-4 text-2xl font-semibold mb-2 min-w-0 flex-1 truncate max-md:text-center"
+          data-ws={bestHeadword?.ws.wsId}
           title={headwordTitle}>
-          {#if bestHeadword}{bestHeadword}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
+          {#if bestHeadword}{bestHeadword.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
         </h2>
         <div class="flex shrink-0">
           <div class="flex h-9 items-center px-1"><VariantBadge {entry} /></div>

@@ -172,7 +172,7 @@ export class WritingSystemService {
   }
 
   /** {@link viewBestHeadword} plus the writing system the headword came from, so a fallback can be labelled. */
-  viewBestHeadwordIn(entry: ReadonlyDeep<IEntry>, view: View, wsId?: string): {ws: IWritingSystem, value: string} | undefined {
+  viewBestHeadwordIn(entry: ReadonlyDeep<IEntry>, view: View, wsId?: string): TextIn | undefined {
     const viewWs = this.viewVernacularNoAudio(view);
     const preferred = wsId ? this.getWritingSystem(wsId, 'vernacular') : viewWs[0];
     const candidates = [...(preferred ? [preferred] : []), ...viewWs, ...this.vernacularNoAudio];
@@ -232,16 +232,21 @@ export class WritingSystemService {
     return this.first(sense.definition, this.analysis) || this.first(sense.gloss, this.analysis) || '';
   }
 
-  /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems, leaves out the fields it hides and says which one the text is in. */
-  viewFirstDefOrGlossIn(sense: ISense | undefined, view: View): {ws: IWritingSystem, value: string} | undefined {
+  /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems and leaves out the fields it hides. */
+  viewFirstDefOrGlossVal(sense: ISense | undefined, view: View): string {
+    return this.viewFirstDefOrGlossIn(sense, view)?.value ?? '';
+  }
+
+  /** {@link viewFirstDefOrGlossVal} plus the writing system it came from. */
+  viewFirstDefOrGlossIn(sense: ISense | undefined, view: View): TextIn | undefined {
     if (!sense) return undefined;
     const viewAnalysis = this.viewAnalysis(view).filter(ws => !ws.isAudio);
     const definition = showsField(view, 'definition') ? sense.definition : {};
     const gloss = showsField(view, 'gloss') ? sense.gloss : {};
-    return this.#firstIn(definition, viewAnalysis)
-      || this.#firstIn(gloss, viewAnalysis)
-      || this.#firstIn(definition, this.analysis)
-      || this.#firstIn(gloss, this.analysis);
+    return this.firstIn(definition, viewAnalysis)
+      ?? this.firstIn(gloss, viewAnalysis)
+      ?? this.firstIn(definition, this.analysis)
+      ?? this.firstIn(gloss, this.analysis);
   }
 
   /** Gloss before definition, preferring the view's analysis writing systems. */
@@ -273,16 +278,19 @@ export class WritingSystemService {
   }
 
   first(value: ReadonlyDeep<IMultiString | IRichMultiString>, writingSystems: IWritingSystem[] = this.allWritingSystems()): string | undefined {
-    return this.#firstIn(value, writingSystems)?.value;
+    return this.firstIn(value, writingSystems)?.value;
   }
 
-  #firstIn(value: ReadonlyDeep<IMultiString | IRichMultiString>, writingSystems: IWritingSystem[]): {ws: IWritingSystem, value: string} | undefined {
+  /** {@link first} plus the writing system the text came from. */
+  firstIn(value: ReadonlyDeep<IMultiString | IRichMultiString>, writingSystems: IWritingSystem[]): TextIn | undefined {
     return firstTruthy(writingSystems, ws => {
       const text = asString(value[ws.wsId]);
       return text ? {ws, value: text} : undefined;
     });
   }
 }
+
+type TextIn = {ws: IWritingSystem, value: string};
 
 export function asString(value: ReadonlyDeep<IRichString> | string | undefined): string | undefined {
   if (!value || typeof value === 'string') return value;

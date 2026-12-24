@@ -128,7 +128,7 @@
             {#if fallbackWs}
               <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
             {/if}
-            {#if best?.value}<span lang={best.ws.wsId}>{best.value}</span><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+            {#if best?.value}<span lang={best.ws.wsId} data-ws={best.ws.wsId}>{best.value}</span><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
           </span>
           <span class="flex shrink-0 items-center gap-1">
             <VariantBadge {entry} />
@@ -137,7 +137,7 @@
         </h2>
         {#if entry.senses.length}
           <div class="flex justify-between items-end">
-            <div class="text-sm text-muted-foreground" lang={sensePreview?.ws.wsId}>
+            <div class="text-sm text-muted-foreground" lang={sensePreview?.ws.wsId} data-ws={sensePreview?.ws.wsId}>
               {sensePreview?.value}
             </div>
             {#if partOfSpeech}
@@ -157,7 +157,7 @@
       <div class="mt-1 text-sm line-clamp-2 wrap-break-word" data-testid="match-line">
         <span class="me-1 text-xs text-muted-foreground" data-no-search-highlight>{matchLine.label} · {matchLine.wsLabel}</span>
         <!-- isolated, so right-to-left text keeps its order next to the label -->
-        <bdi lang={matchLine.wsId}>{matchLine.text}</bdi>
+        <bdi lang={matchLine.wsId} data-ws={matchLine.wsId}>{matchLine.text}</bdi>
       </div>
     {/if}
   {/if}

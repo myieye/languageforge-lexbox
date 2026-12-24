@@ -22,15 +22,17 @@
 
   const writingSystemService = useWritingSystemService();
   const partOfSpeech = $derived(sense.partOfSpeech && writingSystemService.pickBestAlternative(sense.partOfSpeech.name, 'analysis').trim());
+  const gloss = $derived(writingSystemService.firstIn(sense.gloss, writingSystemService.analysis));
+  const definition = $derived(writingSystemService.firstIn(sense.definition, writingSystemService.analysis));
 </script>
 
 <ListItem {...rest}>
   <div class="flex justify-between items-center">
-    <p class="font-medium text-xl">{#if number}<span class="font-bold">{number}</span>&nbsp;·&nbsp;{/if}{writingSystemService.firstGloss(sense).padStart(1, '–')}</p>
+    <p class="font-medium text-xl">{#if number}<span class="font-bold">{number}</span>&nbsp;·&nbsp;{/if}<span lang={gloss?.ws.wsId} data-ws={gloss?.ws.wsId}>{gloss?.value ?? '–'}</span></p>
     {@render badge?.()}
   </div>
   <div class="flex justify-between items-baseline">
-    <p class="text-muted-foreground">{writingSystemService.firstDef(sense).padStart(1, '–')}</p>
+    <p class="text-muted-foreground" lang={definition?.ws.wsId} data-ws={definition?.ws.wsId}>{definition?.value ?? '–'}</p>
     {#if partOfSpeech}
       <Badge class="max-w-1/2 shrink">
         <span class="truncate" title={partOfSpeech}>{partOfSpeech}</span>
