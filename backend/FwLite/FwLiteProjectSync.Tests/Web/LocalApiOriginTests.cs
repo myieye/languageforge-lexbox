@@ -20,7 +20,7 @@ public class LocalApiOriginTests(LocalApiFixture server) : IClassFixture<LocalAp
     [Theory]
     [InlineData(OtherSite)]
     [InlineData("null")] // a sandboxed frame or a local file
-    [InlineData("http://localhost:1")] // another server on this machine
+    [InlineData("http://127.0.0.1:1")] // another server on this machine
     public async Task OtherSitesCantReadProjects(string origin)
     {
         (await Send(HttpMethod.Get, "/api/localProjects", ("Origin", origin))).Should().Be(HttpStatusCode.Forbidden);

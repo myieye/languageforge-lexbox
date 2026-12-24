@@ -16,6 +16,7 @@ public class LocalApiFixture : IAsyncLifetime
     private WebApplication? _app;
 
     protected virtual string[] ExtraArgs => [];
+    public IServiceProvider Services => _app!.Services;
     public RecordingBackgroundSyncService Sync { get; } = new();
     public Uri Url { get; private set; } = null!;
     public HttpClient Client { get; private set; } = null!;
@@ -31,6 +32,7 @@ public class LocalApiFixture : IAsyncLifetime
                 "--FwLite:UseDevAssets=false",
                 $"--LcmCrdt:ProjectPath={Path.Combine(_folder, "projects")}",
                 $"--FwDataBridge:ProjectsFolder={Path.Combine(_folder, "fwdata")}",
+                $"--FwDataBridge:TemplatesFolder={Path.Combine(AppContext.BaseDirectory, "Templates")}",
                 $"--Auth:CacheFileName={Path.Combine(_folder, "msal.json")}",
                 ..ExtraArgs
             ],
