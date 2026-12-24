@@ -20,6 +20,8 @@ export function useRestoreEntry(): (entryId: string) => Promise<IEntry> {
       [LeftOutPartKind.ComplexFormType]: gt`Complex form type`,
       [LeftOutPartKind.Component]: gt`Component`,
       [LeftOutPartKind.ComplexForm]: pt(gt`Complex form`, gt`Part of`, view),
+      [LeftOutPartKind.VariantOf]: gt`Variant of`,
+      [LeftOutPartKind.Variant]: gt`Variant`,
     };
     return `${labels[kind]}: ${name || gt`Untitled`}`;
   }

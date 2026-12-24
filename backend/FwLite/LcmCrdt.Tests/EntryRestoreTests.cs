@@ -64,12 +64,14 @@ public class EntryRestoreTests : IAsyncLifetime
         [typeof(Sense)] = null,
         [typeof(ExampleSentence)] = null,
         [typeof(ComplexFormComponent)] = null,
+        [typeof(Variant)] = null,
         [typeof(CommentThread)] = "stays when its subject is deleted",
         [typeof(UserComment)] = "stays when its subject is deleted",
         [typeof(PartOfSpeech)] = "belongs to the project",
         [typeof(Publication)] = "belongs to the project",
         [typeof(SemanticDomain)] = "belongs to the project",
         [typeof(ComplexFormType)] = "belongs to the project",
+        [typeof(VariantType)] = "belongs to the project",
         [typeof(MorphType)] = "belongs to the project",
         [typeof(WritingSystem)] = "belongs to the project",
         [typeof(CustomView)] = "belongs to the project",
@@ -108,6 +110,9 @@ public class EntryRestoreTests : IAsyncLifetime
         var domain = await Api.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = "1.1", Name = { ["en"] = "Sky" } });
         var publication = await Api.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "Main" } });
         var type = await Api.CreateComplexFormType(new ComplexFormType { Id = Guid.NewGuid(), Name = new() { ["en"] = "Compound" } });
+        var variant = await CreateEntry("variant");
+        var mainEntry = await CreateEntry("main entry", NewSense("main sense"));
+        VariantType[] variantTypes = [await CreateVariantType("Spelling"), await CreateVariantType("Dialectal")];
         RichMultiString Rich(string text) => new() { ["en"] = new RichString(text, "en") };
         var id = Guid.NewGuid();
         var sense = new Sense
@@ -152,14 +157,30 @@ public class EntryRestoreTests : IAsyncLifetime
                 new() { Id = Guid.NewGuid(), ComplexFormEntryId = complexForm.Id, ComponentEntryId = id, ComponentSenseId = sense.Id },
                 new() { Id = Guid.NewGuid(), ComplexFormEntryId = complexForm.Id, ComponentEntryId = id },
             ],
+            VariantOf = [NewVariant(id, mainEntry.Id, mainEntry.Senses[0].Id), NewVariant(id, mainEntry.Id)],
+            Variants = [NewVariant(variant.Id, id, sense.Id), NewVariant(variant.Id, id)],
         }, CreateEntryOptions.AsIs);
         return (await Api.GetEntry(id))!;
+
+        Variant NewVariant(Guid variantId, Guid mainId, Guid? mainSenseId = null) => new()
+        {
+            Id = Guid.NewGuid(),
+            VariantEntryId = variantId,
+            MainEntryId = mainId,
+            MainSenseId = mainSenseId,
+            Types = [variantTypes[1].ToRef(1), variantTypes[0].ToRef(2)],
+            HideMinorEntry = true,
+            Comment = Rich("comment"),
+        };
     }
+
+    private async Task<VariantType> CreateVariantType(string name) =>
+        await Api.CreateVariantType(new VariantType { Id = Guid.NewGuid(), Name = new() { ["en"] = name } });
 
     // Fails for a new property until CreateFullEntry sets it, which makes RestoresEverything compare it.
     private static void AssertEveryPropertyIsSet(Entry entry)
     {
-        foreach (var obj in new object[] { entry, entry.Senses[0], entry.Senses[0].ExampleSentences[0], entry.Senses[0].Pictures[0] })
+        foreach (var obj in new object[] { entry, entry.Senses[0], entry.Senses[0].ExampleSentences[0], entry.Senses[0].Pictures[0], entry.VariantOf.Single(v => v.MainSenseId is not null) })
         {
             foreach (var property in obj.GetType().GetProperties().Where(p => p.CanWrite && p.Name != nameof(IObjectWithId.DeletedAt)))
             {
@@ -299,6 +320,8 @@ public class EntryRestoreTests : IAsyncLifetime
         await Api.DeleteComplexFormType(entry.ComplexFormTypes[0].Id);
         await Api.DeleteEntry(entry.Components[0].ComponentEntryId);
         await Api.DeleteEntry(entry.ComplexForms[0].ComplexFormEntryId);
+        await Api.DeleteEntry(entry.VariantOf[0].MainEntryId);
+        await Api.DeleteEntry(entry.Variants[0].VariantEntryId);
 
         var restored = await Service.RestoreEntry(entry.Id);
 
@@ -309,12 +332,16 @@ public class EntryRestoreTests : IAsyncLifetime
             new LeftOutPart(LeftOutPartKind.ComplexFormType, "Compound"),
             new LeftOutPart(LeftOutPartKind.Component, "component"),
             new LeftOutPart(LeftOutPartKind.ComplexForm, "complex form"),
+            new LeftOutPart(LeftOutPartKind.VariantOf, "main entry"),
+            new LeftOutPart(LeftOutPartKind.Variant, "variant"),
         ]);
         var expected = entry.Copy();
         expected.PublishIn = [];
         expected.ComplexFormTypes = [];
         expected.Components = [];
         expected.ComplexForms = [];
+        expected.VariantOf = [];
+        expected.Variants = [];
         expected.Senses[0].PartOfSpeech = null;
         expected.Senses[0].PartOfSpeechId = null;
         expected.Senses[0].SemanticDomains = [];
@@ -337,6 +364,58 @@ public class EntryRestoreTests : IAsyncLifetime
 
         (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
         (await Api.GetEntry(component.Id))!.ComplexForms.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BothEndsOfAVariantLinkDeleted_LinkComesBackWithTheSecondOne(bool restoreVariantFirst)
+    {
+        var main = await CreateEntry("main entry");
+        var variant = await CreateEntry("variant");
+        await Api.CreateVariant(Variant.FromEntries(variant, main));
+        await Api.DeleteEntry(variant.Id);
+        await Api.DeleteEntry(main.Id);
+
+        await Service.RestoreEntry(restoreVariantFirst ? variant.Id : main.Id);
+        (await Service.RestoreEntry(restoreVariantFirst ? main.Id : variant.Id)).LeftOut.Should().BeEmpty();
+
+        (await Api.GetEntry(variant.Id))!.VariantOf.Should().ContainSingle();
+        (await Api.GetEntry(main.Id))!.Variants.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task VariantTypeDeletedMeanwhile_IsOnlyMissingFromTheLink()
+    {
+        var entry = await CreateFullEntry();
+        await Api.DeleteEntry(entry.Id);
+        var deletedType = entry.VariantOf[0].Types[0].Id;
+        await Api.DeleteVariantType(deletedType);
+
+        var restored = (await Service.RestoreEntry(entry.Id)).Entry;
+
+        var expected = entry.Copy();
+        foreach (var link in expected.VariantOf.Concat(expected.Variants)) link.Types.RemoveAll(t => t.Id == deletedType);
+        AssertSame(restored, expected);
+    }
+
+    [Fact]
+    public async Task RemovedOrNowImpossibleVariantLinks_StayAway()
+    {
+        var (entry, removed, other) = (await CreateEntry("entry"), await CreateEntry("removed"), await CreateEntry("other"));
+        await Api.DeleteVariant(await Api.CreateVariant(Variant.FromEntries(entry, removed)));
+        await Api.CreateVariant(Variant.FromEntries(entry, other));
+        var third = await CreateEntry("third");
+        await Api.CreateVariant(Variant.FromEntries(third, entry));
+        await Api.DeleteEntry(entry.Id);
+        // With both old links back, this one closes a loop. The old one that closes it stays away.
+        await Api.CreateVariant(Variant.FromEntries(other, third));
+
+        var restored = (await Service.RestoreEntry(entry.Id)).Entry;
+
+        restored.VariantOf.Concat(restored.Variants).Should().ContainSingle();
+        (await Api.GetEntry(other.Id))!.VariantOf.Should().ContainSingle();
+        (await Api.GetEntry(removed.Id))!.Variants.Should().BeEmpty();
     }
 
     [Fact]
@@ -619,6 +698,49 @@ public class EntryRestoreTests : IAsyncLifetime
 
         var link = (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
         (link.ComponentEntryId, link.ComponentSenseId).Should().Be((target.Id, senseId));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task VariantOfASenseThatWasMovedMeanwhile_FollowsTheSense(bool restoreVariant)
+    {
+        var target = await CreateEntry("target");
+        var main = await CreateEntry("main entry", NewSense("moves"));
+        var variant = await CreateEntry("variant");
+        var senseId = main.Senses[0].Id;
+        await Api.CreateVariant(Variant.FromEntries(variant, main, senseId));
+        var offline = await AddSyncedDevice();
+        var deletedId = restoreVariant ? variant.Id : main.Id;
+        await Api.DeleteEntry(deletedId);
+        await offline.Api.MoveSense(target.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await SyncWith(offline);
+
+        (await Service.RestoreEntry(deletedId)).LeftOut.Should().BeEmpty();
+        await SyncWith(offline);
+
+        foreach (var api in new[] { Api, offline.Api })
+        {
+            var link = (await api.GetEntry(variant.Id))!.VariantOf.Should().ContainSingle().Subject;
+            (link.MainEntryId, link.MainSenseId).Should().Be((target.Id, senseId));
+        }
+    }
+
+    [Fact]
+    public async Task VariantLinkEditedOfflineWhileDeleted_IsRestoredWithTheEdit()
+    {
+        var main = await CreateEntry("main entry");
+        var variant = await CreateEntry("variant");
+        var type = await CreateVariantType("Spelling");
+        var link = await Api.CreateVariant(Variant.FromEntries(variant, main));
+        var offline = await AddSyncedDevice();
+        await Api.DeleteEntry(main.Id);
+        await offline.Api.AddVariantType(link, type.Id);
+        await SyncWith(offline);
+
+        await Service.RestoreEntry(main.Id);
+
+        (await Api.GetEntry(variant.Id))!.VariantOf.Should().ContainSingle().Which.Types.Should().ContainSingle(t => t.Id == type.Id);
     }
 
     // A row whose parent is missing would fail the foreign key check, and with it every later sync

@@ -21,6 +21,10 @@ public class RestoreEntrySyncTests : IAsyncLifetime
     private async Task<Guid> CreateSyncedEntry()
     {
         var component = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        var main = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "ananas" }, Senses = [new Sense { Gloss = { ["en"] = "main" } }] });
+        var variant = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "pine-apple" } });
+        var type = await FwData.GetVariantTypes().FirstOrDefaultAsync()
+            ?? await FwData.CreateVariantType(new VariantType { Id = Guid.NewGuid(), Name = new() { ["en"] = "Spelling" } });
         var id = Guid.NewGuid();
         await FwData.CreateEntry(new Entry
         {
@@ -36,10 +40,23 @@ public class RestoreEntrySyncTests : IAsyncLifetime
                 }
             ],
             Components = [new() { ComplexFormEntryId = id, ComponentEntryId = component.Id }],
+            VariantOf = [NewVariant(id, main.Id, main.Senses[0].Id)],
+            Variants = [NewVariant(variant.Id, id)],
         });
+        (await FwData.GetEntry(id)).Should().Match<Entry>(e => e.VariantOf.Count == 1 && e.Variants.Count == 1);
         await _fixture.SyncService.Import(Crdt, FwData);
         (await Sync()).Should().Be((0, 0));
         return id;
+
+        Variant NewVariant(Guid variantId, Guid mainId, Guid? mainSenseId = null) => new()
+        {
+            VariantEntryId = variantId,
+            MainEntryId = mainId,
+            MainSenseId = mainSenseId,
+            Types = [type.ToRef(1)],
+            HideMinorEntry = true,
+            Comment = { ["en"] = new RichString("comment", "en") },
+        };
     }
 
     private async Task<(int CrdtChanges, int FwDataChanges)> Sync()

@@ -65,7 +65,7 @@ Some things may not come back:
 
 - Links to things that no longer exist, such as another deleted word or a deleted
   publication. FieldWorks Lite lists what it left out.
-- Information that only FieldWorks Classic knows, such as pronunciations and variants, if the
+- Information that only FieldWorks Classic knows, such as pronunciations, if the
   deletion has already reached it. If you notice a mistake, restore the word soon.
 - A meaning, example sentence or link that someone added to the word while offline, if it reaches you
   only after you restored the word. Ask them to add it again.
