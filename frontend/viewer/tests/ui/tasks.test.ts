@@ -81,7 +81,7 @@ test('tasks page: Back skips field picks on desktop but steps out of a field on 
   });
 });
 
-type DoubleSaveWindow = {senseSaves: number, holdIndexLookups?: Promise<void>, releaseIndexLookups?: () => void};
+type DoubleSaveWindow = {saves: number, holdIndexLookups?: Promise<void>, releaseIndexLookups?: () => void};
 
 test('task drawer: Next again while moving to the next entry does not save the subject twice', async ({page}) => {
   await page.goto(`${tasksUrl}?taskId=missing-part-of-speech`);
@@ -89,11 +89,11 @@ test('task drawer: Next again while moving to the next entry does not save the s
   await page.evaluate(async () => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const w = window as unknown as DoubleSaveWindow;
-    w.senseSaves = 0;
-    const updateSense = api.updateSense.bind(api);
-    api.updateSense = async (...args) => {
-      w.senseSaves++;
-      const result = await updateSense(...args);
+    w.saves = 0;
+    const updateEntry = api.updateEntry.bind(api);
+    api.updateEntry = async (...args) => {
+      w.saves++;
+      const result = await updateEntry(...args);
       // Like a slow real save: the list drops the saved entry first, so finding the next one asks the api.
       while ([...document.querySelectorAll('[role=row]')].some(row => row.textContent?.includes('doublesave'))) {
         await new Promise(resolve => setTimeout(resolve, 50));
@@ -130,7 +130,7 @@ test('task drawer: Next again while moving to the next entry does not save the s
   await page.evaluate(() => (window as unknown as DoubleSaveWindow).releaseIndexLookups!());
 
   await expect(dialog.getByText('!!doublesave')).toBeHidden();
-  expect(await page.evaluate(() => (window as unknown as DoubleSaveWindow).senseSaves)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as DoubleSaveWindow).saves)).toBe(1);
 });
 
 test('task drawer: a ticked semantic domain is saved by Next and dropped by Skip, with the list still open', async ({page}) => {

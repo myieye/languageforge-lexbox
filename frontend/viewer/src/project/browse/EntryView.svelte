@@ -14,6 +14,7 @@
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
   import {useEntryAutosave, useNotifyNotSaved} from '$lib/entry-editor/entry-autosave.svelte';
+  import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/entry-persistence.svelte';
   import {mergeEdit} from '$lib/entry-editor/merge-edit';
   import {AppNotification} from '$lib/notifications/notifications';
@@ -294,16 +295,7 @@
           </Alert.Root>
         </div>
       {/if}
-      {#if autosave.interrupted}
-        <div class="mb-2 px-2">
-          <Alert.Root variant="destructive">
-            <Icon icon="i-mdi-alert-circle" />
-            <Alert.Description>
-              {$t`Not saved yet: your last changes will be saved when the connection is back.`}
-            </Alert.Description>
-          </Alert.Root>
-        </div>
-      {/if}
+      <UnsavedAlert />
     </header>
     <!-- The entry pane always renders; only the comments pane comes and goes, so opening or
          closing comments never re-creates the editor (same reason MasterDetailView keeps its

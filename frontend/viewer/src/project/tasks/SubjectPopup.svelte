@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {type IEntry, WritingSystemType} from '$lib/dotnet-types';
+  import {type IEntry, type IExampleSentence, type ISense, WritingSystemType} from '$lib/dotnet-types';
   import * as Drawer from '$lib/components/ui/drawer';
   import * as Editor from '$lib/components/editor';
   import {Button, XButton} from '$lib/components/ui/button';
@@ -9,14 +9,20 @@
   import EntryEditorPrimitive from '$lib/entry-editor/object-editors/EntryEditorPrimitive.svelte';
   import ExampleEditorPrimitive from '$lib/entry-editor/object-editors/ExampleEditorPrimitive.svelte';
   import {Separator} from '$lib/components/ui/separator';
-  import {EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
+  import {useDrafts} from '$lib/entry-editor/drafts.svelte';
+  import {useEntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
+  import {mergeEdit, same, type Edit} from '$lib/entry-editor/merge-edit';
+  import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
   import {Progress} from '$lib/components/ui/progress';
   import {t} from 'svelte-i18n-lingui';
   import type {TaskSubject} from './subject.svelte';
+  import {findObject, objectOf, withSubject, type SubjectObject} from './task-edit.svelte';
   import type {Overrides} from '$lib/views/view-data';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import {pt} from '$lib/views/view-text';
   import {untrack} from 'svelte';
+  import type {ReadonlyDeep} from 'type-fest';
   import {useViewService} from '$lib/views/view-service.svelte';
 
   let {
@@ -38,11 +44,18 @@
   } = $props();
   const viewService = useViewService();
   const shownFields = $derived([...task.subjectFields, ...task.optionalFields ?? []]);
-  const entryPersistence = new EntryPersistence(() => entry);
-  //need to create a snapshot, otherwise changes to the subjects will trigger this derived and it will skip to the next subject
-  let subjects = $derived(TasksService.subjects(task, $state.snapshot(entry)));
+  const autosave = useEntryAutosave();
+  /** What was typed before Skip. */
+  const skipped = useDrafts<Edit<ReadonlyDeep<SubjectObject>>>('task');
+  // a snapshot, otherwise changes to the subjects will trigger this derived and it will skip to the next subject
+  const openedEntry = $derived(entry && (autosave.withUnsaved(entry.id, $state.snapshot(entry)) as IEntry));
+  /** The entry with what was saved here. */
+  let savedEntry = $derived<ReadonlyDeep<IEntry> | undefined>(openedEntry);
+  let subjects = $derived(TasksService.subjects(task, openedEntry).map((subject) => untrack(() => withSkippedText(subject))));
   let subjectIndex = $state(0);
   let subject = $derived(subjects.at(subjectIndex));
+  /** The subject as it was shown or last saved, to notice what is typed. */
+  let untouched = $derived(subject && untrack(() => $state.snapshot(objectOf(subject))));
   const overrides = $derived.by((): Overrides => {
     if (task.overrides) return task.overrides;
     if (!task.subjectWritingSystemId) return {};
@@ -60,37 +73,87 @@
 
   let editor = $state<Editor.Root>();
 
+  function skippedKey(subject: TaskSubject): string {
+    // a new sense or example gets another id each time, so it goes by what it is added to
+    const isNew = !findObject(openedEntry!, subject);
+    const {id} = isNew ? (subject.exampleSentence ? subject.sense! : subject.entry) : objectOf(subject);
+    return `${task.id}:${id}`;
+  }
+
+  function withSkippedText(subject: TaskSubject): TaskSubject {
+    const draft = skipped.get(skippedKey(subject));
+    if (!draft) return subject;
+    const {merged} = mergeEdit(draft.before, draft.after, findObject(openedEntry!, subject) ?? objectOf(subject));
+    if (subject.exampleSentence) subject.exampleSentence = merged as IExampleSentence;
+    else if (subject.sense) subject.sense = merged as ISense;
+    else subject.entry = merged as IEntry;
+    return subject;
+  }
+
+  function isTouched(): boolean {
+    return !!subject && !same(untouched, $state.snapshot(objectOf(subject)));
+  }
+
+  function savedObject(): ReadonlyDeep<SubjectObject> | undefined {
+    return savedEntry && subject && findObject(savedEntry, subject);
+  }
+
+  function isCompleteAsSaved(): boolean {
+    const saved = savedObject();
+    return !!saved && task.isComplete(saved as SubjectObject);
+  }
+
+  function save() {
+    if (!subject || !savedEntry) return;
+    const after = withSubject(savedEntry, subject);
+    if (!same(savedEntry, after)) autosave.save(savedEntry, after);
+    savedEntry = after;
+    untouched = $state.snapshot(objectOf(subject));
+    skipped.delete(skippedKey(subject));
+  }
+
+  function saveWhatWasTyped() {
+    editor?.commitFields();
+    if (isTouched()) save();
+  }
+
+  useIdleService().onLeaving(saveWhatWasTyped);
+
+  function close() {
+    if (!entry) return;
+    saveWhatWasTyped();
+    if (subject && !advancing && isCompleteAsSaved()) onCompletedSubject(subject);
+    entry = undefined;
+  }
+
+  function skip() {
+    if (!subject || !isTouched()) return;
+    // saved when the page was hidden, so the word doesn't come up again
+    if (isCompleteAsSaved()) return save();
+    const key = skippedKey(subject);
+    const before = savedObject() ?? skipped.get(key)?.before ?? untouched!;
+    skipped.set(key, {before, after: $state.snapshot(objectOf(subject))});
+  }
+
   // Enter or Next again before the next subject shows would complete the same subject twice.
-  let saving = false;
-  async function onNext(skip: boolean = false) {
-    if (saving) return;
-    saving = true;
+  let advancing = false;
+  async function onNext(skipping: boolean = false) {
+    if (advancing) return;
+    advancing = true;
     try {
-      await advance(skip);
+      await advance(skipping);
     } finally {
-      saving = false;
+      advancing = false;
     }
   }
 
-  async function advance(skip: boolean) {
-    if (!skip && (!subject || !isSubjectComplete())) return;
+  async function advance(skipping: boolean) {
+    if (!skipping && (!subject || !isSubjectComplete())) return;
     // Skip too: a field still holding uncommitted edits must let go before the next subject shows.
     await editor?.commit();
-    if (!skip && subject) {
-      switch (task.subjectType) {
-        case 'example-sentence':
-          if (!subject.exampleSentence) throw new Error('Example sentence is undefined');
-          await entryPersistence.updateExample(subject.exampleSentence);
-          break;
-        case 'entry':
-          if (!subject.entry) throw new Error('Entry is undefined');
-          await entryPersistence.updateEntry(subject.entry);
-          break;
-        case 'sense':
-          if (!subject.sense) throw new Error('Sense is undefined');
-          await entryPersistence.updateSense(subject.sense);
-      }
-      //update subject
+    if (skipping) skip();
+    else if (subject) {
+      save();
       onCompletedSubject(subject);
     }
 
@@ -129,14 +192,15 @@
   });
 </script>
 
-<Drawer.Root bind:open={() => !!entry, open => {if (!open) entry = undefined;}}>
+<Drawer.Root bind:open={() => !!entry, open => {if (!open) close();}}>
   <Drawer.Content class="mx-auto max-w-4xl">
-    <XButton onclick={() => entry = undefined} class="absolute right-2 top-2 z-10" />
+    <XButton onclick={close} class="absolute right-2 top-2 z-10" />
     <Drawer.Header class="flex-row flex-nowrap items-center gap-3 pe-10">
       <Progress value={completed} max={total} class="h-3 flex-1" aria-label={$t`Progress`} aria-valuetext={$t`${completed} of ${total} done`} />
       <span class="text-sm text-muted-foreground tabular-nums whitespace-nowrap" aria-hidden="true">{$t`${completed} of ${total} done`}</span>
 <!--      <Drawer.Title class="text-3xl text-center">{entry ? writingSystemService.headword(entry) : ''}</Drawer.Title>-->
     </Drawer.Header>
+    <UnsavedAlert />
     <!-- Without this a tall entry on a short screen pushes the field and buttons off the bottom. -->
     <div class="min-h-0 overflow-y-auto">
       <div class="mx-2 md:mx-4 shadow-inner rounded-md p-4">
