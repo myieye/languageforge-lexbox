@@ -125,14 +125,28 @@ public sealed class FwLiteUser : IAsyncDisposable
         var project = await services.GetRequiredService<CurrentProjectService>().GetProjectData();
         var remote = await services.GetRequiredService<CrdtHttpSyncService>().CreateProjectSyncable(project, _client);
         var syncDate = DateTimeOffset.UtcNow;
-        var result = await services.GetRequiredService<DataModel>().SyncWith(remote);
+        var syncRepository = services.GetRequiredService<SyncRepository>();
+        var dataModel = services.GetRequiredService<DataModel>();
+        var unsynced = await syncRepository.GetUnsyncedCommits();
+        var result = await dataModel.SyncWith(remote);
         if (!result.IsSynced) throw new InvalidOperationException($"Couldn't sync with {_lexbox.Url}");
         if (BeforeNoting is { } action)
         {
             BeforeNoting = null;
             await action();
         }
-        await services.GetRequiredService<SyncRepository>().UpdateSyncDate(syncDate);
+        await syncRepository.UpdateSyncDate(syncDate, await CommitsOnServer());
+
+        // As SyncService.CommitsOnServer
+        async Task<Guid[]> CommitsOnServer()
+        {
+            var sent = result.MissingFromRemote.Select(c => c.Id).ToHashSet();
+            if (unsynced.All(c => sent.Contains(c.Id))) return [.. sent];
+            var localState = await dataModel.GetSyncState();
+            var serverState = await remote.GetSyncState();
+            return [.. sent, .. unsynced.Where(c => serverState.GetClientState(c.ClientId) is { } state
+                && (state.OnlyHasTimestamp || state == localState.GetClientState(c.ClientId))).Select(c => c.Id)];
+        }
     }
 
     /// <summary>Changes an entry the way the app does: with a copy from before the edit and one from after it.</summary>

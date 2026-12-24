@@ -28,6 +28,20 @@ async function enableComments(): Promise<void> {
   });
 }
 
+async function addUnreadComments(entryIds: string[]): Promise<void> {
+  await page.evaluate(async (entryIds) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const now = new Date().toISOString();
+    for (const entryId of entryIds) {
+      const [threadId, commentId] = [crypto.randomUUID(), crypto.randomUUID()];
+      await api.createCommentThread(
+        {id: threadId, subjectId: entryId, subjectType: 'Entry' as never, status: 'Open' as never, authorId: 'someone', createdAt: now, updatedAt: now},
+        {id: commentId, commentThreadId: threadId, text: 'about it', authorId: 'someone', authorName: 'Someone', createdAt: now, updatedAt: now});
+      await api.markCommentsUnread([commentId]);
+    }
+  }, entryIds);
+}
+
 /**
  * Leaves the demo page for the one the app uses, which is on screen before its project is open.
  * The demo's data stands in for the backend. Opening it again reads the saved state, as a reload does.
@@ -492,17 +506,17 @@ test.describe('Next and previous word', () => {
   test('on a phone, the unread filter still opens the comments with the first word', async () => {
     await openOnPhone();
     await enableComments();
-    await createWords('qunread', 2);
+    await addUnreadComments(await createWords('qunread', 2));
     await listSearch().fill('qunread');
     await expect(headwords()).toHaveCount(2);
     await page.getByRole('button', {name: '3 unread comments'}).click();
     await expect(page).toHaveURL(/commentsOpen=true/);
     await headwords().first().click();
     await expect(openHeadword('qunread1')).toBeVisible();
-    await expect(page.getByText('No open conversations')).toBeVisible();
+    await expect(page.getByText('about it').first()).toBeVisible();
     await nextWord().click();
     await expect(openHeadword('qunread2')).toBeVisible();
-    await expect(page.getByText('No open conversations')).toHaveCount(0);
+    await expect(page.getByText('about it')).toHaveCount(0);
   });
 
   test('on a phone, and Back returns to the list at that word', async () => {
