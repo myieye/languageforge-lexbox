@@ -21,7 +21,7 @@ public class WritingSystemRandomSyncTests(ITestOutputHelper output)
     private static readonly string[] Codes =
         ["es", "fr", "en-Zxxx-x-audio", "qaa-x-abc", "qaa-Zxxx-x-abc-audio"];
 
-    public static TheoryData<int> Seeds => [.. Enumerable.Range(1, int.TryParse(Environment.GetEnvironmentVariable("WS_SYNC_SEEDS"), out var count) ? count : 6)];
+    public static TheoryData<int> Seeds => [.. Enumerable.Range(1, int.TryParse(Environment.GetEnvironmentVariable("WS_SYNC_SEEDS"), out var count) ? count : 12)];
 
     private record RawLists(string Vernacular, string CurrentVernacular, string Analysis, string CurrentAnalysis);
 
