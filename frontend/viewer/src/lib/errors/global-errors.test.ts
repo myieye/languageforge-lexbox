@@ -114,7 +114,7 @@ describe('onErrorEvent', () => {
   });
 
   it('leaves out calls that fail because the connection is lost, but no other error', () => {
-    const shown = vi.spyOn(AppNotification, 'error').mockImplementation(() => {});
+    const shown = vi.spyOn(AppNotification, 'error').mockReturnValue(() => {});
 
     connection('lost');
     onErrorEvent(notConnected);
