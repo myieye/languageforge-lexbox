@@ -1,9 +1,12 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
+using System.Xml.Linq;
 using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes.Entries;
 using LexCore.Sync;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
@@ -219,6 +222,50 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         return entryRef;
     }
 
+    /// <summary>FwHeadless doesn't do this yet: it refuses a project that Lite uploaded</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AProjectThatJoinsFieldWorks_TakesItsTypes(bool usedBefore)
+    {
+        var joining = SyncFixture.Create("variant-join-" + Guid.NewGuid().ToString("N")[..8], "VariantSyncTestsJoin");
+        await joining.InitializeAsync();
+        try
+        {
+            var (fwData, crdt) = (joining.FwDataApi, joining.CrdtApi);
+            await SetFieldWorksId(null);
+            if (usedBefore) await crdt.UpdateVariantType(Free, new UpdateObjectInput<VariantType>().Set(t => t.Name["en"], "named in Lite"));
+            (await crdt.GetVariantTypes().CountAsync()).Should().Be(7);
+            await fwData.UpdateVariantType(Free, new UpdateObjectInput<VariantType>().Set(t => t.Name["en"], "named in FieldWorks"));
+            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Do", "Undo", fwData.Cache.ActionHandlerAccessor,
+                () => ((ILexEntryType)fwData.Cache.ServiceLocator.GetObject(Dialectal)).IsProtected = false);
+            await fwData.DeleteVariantType(Dialectal);
+            await SetFieldWorksId(fwData.ProjectId);
+
+            await joining.SyncService.Import(crdt, fwData);
+            var snapshot = await joining.RegenerateAndGetSnapshot();
+            await joining.SyncService.Sync(crdt, fwData, snapshot);
+
+            foreach (var api in new IMiniLcmApi[] { fwData, crdt })
+            {
+                var types = (await api.GetVariantTypes().ToArrayAsync()).ToDictionary(t => t.Id, t => t.Name["en"]);
+                types.Should().HaveCount(6).And.NotContainKey(Dialectal);
+                types[Free].Should().Be("named in FieldWorks");
+            }
+
+            async Task SetFieldWorksId(Guid? id)
+            {
+                await using var dbContext = await joining.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+                await dbContext.ProjectData.ExecuteUpdateAsync(p => p.SetProperty(d => d.FwProjectId, id));
+                await joining.Services.GetRequiredService<CurrentProjectService>().RefreshProjectData();
+            }
+        }
+        finally
+        {
+            await joining.DisposeAsync();
+        }
+    }
+
     /// <summary>In Lite the types are a set. FieldWorks keeps an order, which users can change there</summary>
     [Fact]
     public async Task TheOrderOfTypesInFieldWorks_IsNeverChanged()
@@ -241,6 +288,86 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         (await TypesOf(Crdt, _variant)).Should().Equal(Dialectal, Plural, Spelling);
         await ShouldBeInSync();
         (await TypesOf(FwData, _variant)).Should().Equal(Spelling, Dialectal, Plural);
+    }
+
+    /// <summary>The others read FieldWorks through liblcm. This one reads the saved project file</summary>
+    [Fact]
+    public async Task TheSavedProjectFile_KeepsTheOrderOfTypes()
+    {
+        var files = SyncFixture.Create("variant-file-" + Guid.NewGuid().ToString("N")[..8], "VariantSyncTestsFiles", mockFwProjectLoader: false);
+        await files.InitializeAsync();
+        try
+        {
+            var (fwData, crdt) = (files.FwDataApi, files.CrdtApi);
+            var main = await fwData.CreateEntry(new() { LexemeForm = { { "en", "main" } }, Senses = [new Sense { Gloss = { { "en", "main" } } }] });
+            var variant = await fwData.CreateEntry(new() { LexemeForm = { { "en", "variant" } } });
+            // In an order of its own, not by id or in the list
+            await fwData.CreateVariant(Variant.FromEntries(variant, main) with { Types = Refs(Spelling, Free, Dialectal) });
+            await fwData.CreateVariant(Variant.FromEntries(variant, main, main.Senses[0].Id) with { Types = Refs(Plural, Dialectal, Free) });
+            await files.SyncService.Import(crdt, fwData);
+            await files.RegenerateAndGetSnapshot();
+            fwData.Save();
+            var imported = RefsInFile();
+            imported.Should().HaveCount(2);
+
+            var links = (await VariantOf(crdt, variant)).ToDictionary(v => v.MainSenseId is null ? "entry" : "sense");
+            // The same set in another order, and a comment
+            await crdt.UpdateVariant(links["entry"], links["entry"] with
+            {
+                Types = Refs(Dialectal, Free, Spelling),
+                Comment = new() { { "en", new RichString("a comment", "en") } }
+            });
+            await Sync();
+            TypesInFile(imported[0]).Should().Equal(Spelling, Free, Dialectal);
+            RefsInFile()[0].ToString().Should().Contain("a comment");
+            RefsInFile()[1].ToString().Should().Be(imported[1].ToString(), "nobody edited it");
+
+            // Lite removes one and adds one, FieldWorks turns the other two around
+            await crdt.RemoveVariantType(links["sense"], Dialectal);
+            await crdt.AddVariantType(links["sense"], Spelling);
+            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Do", "Undo", fwData.Cache.ActionHandlerAccessor, () =>
+            {
+                var types = fwData.EntriesRepository.GetObject(variant.Id).VariantEntryRefs.Last().VariantEntryTypesRS;
+                var plural = types[0];
+                types.RemoveAt(0);
+                types.Add(plural);
+            });
+            await Sync();
+            TypesInFile(imported[1]).Should().Equal(Free, Plural, Spelling);
+
+            var synced = string.Join('\n', RefsInFile().Select(r => r.ToString()));
+            (await Sync()).Should().Be(new SyncResult(0, 0));
+            string.Join('\n', RefsInFile().Select(r => r.ToString())).Should().Be(synced);
+
+            async Task<SyncResult> Sync()
+            {
+                var snapshots = files.Services.GetRequiredService<ProjectSnapshotService>();
+                var result = await files.SyncService.Sync(crdt, fwData, (await snapshots.GetProjectSnapshot(fwData.Project))!);
+                await files.RegenerateAndGetSnapshot();
+                return result;
+            }
+
+            // The link to the entry first
+            XElement[] RefsInFile()
+            {
+                // liblcm writes the file in the background
+                var storage = fwData.Cache.ServiceLocator.DataSetup;
+                storage.GetType().GetMethod("CompleteAllCommits", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.Invoke(storage, []);
+                return [.. XDocument.Load(fwData.Project.FilePath).Descendants("rt")
+                    .Where(e => e.Attribute("class")!.Value == "LexEntryRef")
+                    .OrderBy(e => e.Element("ComponentLexemes")!.Element("objsur")!.Attribute("guid")!.Value != main.Id.ToString())];
+            }
+
+            Guid[] TypesInFile(XElement entryRef) => [.. RefsInFile()
+                .Single(e => e.Attribute("guid")!.Value == entryRef.Attribute("guid")!.Value)
+                .Element("VariantEntryTypes")!.Elements("objsur").Select(t => Guid.Parse(t.Attribute("guid")!.Value))];
+
+            static List<VariantTypeRef> Refs(params Guid[] types) => [.. types.Select(t => new VariantTypeRef { Id = t })];
+        }
+        finally
+        {
+            await files.DisposeAsync();
+        }
     }
 
     [Fact]
@@ -273,6 +400,28 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
 
         (await VariantOf(FwData, _variant)).Single().MainEntryId.Should().Be(other.Id);
         (await TypesOf(FwData, _variant)).Should().Equal(Spelling, Free, Dialectal);
+        await ShouldBeInSync();
+    }
+
+    [Theory]
+    [InlineData(Side.FwData)]
+    [InlineData(Side.Crdt)]
+    public async Task ATypeRemovedOnOneSide_WhileTheOtherAddsOne_BothHappen(Side removingSide)
+    {
+        await FwData.CreateVariant(Link(null, Free, Dialectal));
+        await Import();
+        await Api(removingSide).RemoveVariantType((await VariantOf(Api(removingSide), _variant)).Single(), Free);
+        var other = Api(Other(removingSide));
+        var link = (await VariantOf(other, _variant)).Single();
+        await other.AddVariantType(link, Spelling);
+        // To the other side nothing changed, so it is still removed
+        await other.RemoveVariantType(link, Free);
+        await other.AddVariantType(link, Free);
+
+        await Sync();
+
+        (await TypesOf(FwData, _variant)).Should().Equal(Dialectal, Spelling);
+        (await TypesOf(Crdt, _variant)).Should().BeEquivalentTo([Dialectal, Spelling]);
         await ShouldBeInSync();
     }
 
