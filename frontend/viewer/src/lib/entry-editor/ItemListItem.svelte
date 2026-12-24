@@ -9,6 +9,8 @@
     getDisplayName: (item: T) => string | undefined;
     /** Shown less prominently after the name */
     getDetail?: (item: T) => string | undefined;
+    /** Markup in place of the plain display name */
+    label?: Snippet<[T]>;
     onchange?: (value: T[]) => void;
     menuItems?: Snippet<[T]>;
     onMenuClose?: () => void;
@@ -29,6 +31,7 @@
     orderable = false,
     getDisplayName,
     getDetail,
+    label,
     onchange,
     menuItems,
     onMenuClose,
@@ -45,7 +48,11 @@
 
 <DropdownMenu.Root onOpenChange={(open) => open || onMenuClose?.()}>
   <DropdownMenu.Trigger class={badgeVariants({ class: 'max-w-full space-x-2 pr-1 text-sm' })}>
-    <span class="truncate" title={displayName}>{displayName}</span>
+    {#if label}
+      {@render label(item)}
+    {:else}
+      <span class="truncate" title={displayName}>{displayName}</span>
+    {/if}
     {#if detail}
       <!-- Gives way before the name does -->
       <span class="min-w-12 shrink-[999] truncate font-normal opacity-80" title={detail}>{detail}</span>
