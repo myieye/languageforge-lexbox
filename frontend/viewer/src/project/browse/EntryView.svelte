@@ -22,6 +22,7 @@
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {pt} from '$lib/views/view-text';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
   import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -299,18 +300,28 @@
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>
-  {:else if deletedEntry.current && !deletedEntry.loading}
+  {:else if !entryResource.loading && !deletedEntry.loading}
     <header class="p-2 md:p-0">
       <div class="mb-2 md:mb-4 flex">
         {#if showClose && onClose}
           <XButton onclick={onClose} size="icon" />
         {/if}
-        <h2 class="ml-4 text-2xl font-semibold min-w-0 flex-1 truncate">
-          {writingSystemService.viewBestHeadwordWithHomograph(deletedEntry.current.entry, viewService.currentView) || $t`Untitled`}
-        </h2>
+        {#if deletedEntry.current}
+          <h2 class="ml-4 text-2xl font-semibold min-w-0 flex-1 truncate">
+            {writingSystemService.viewBestHeadwordWithHomograph(deletedEntry.current.entry, viewService.currentView) || $t`Untitled`}
+          </h2>
+        {/if}
       </div>
-      <DeletedEntryAlert deletionSynced={deletedEntry.current.deletionSynced} {restore} />
+      {#if deletedEntry.current}
+        <DeletedEntryAlert deletionSynced={deletedEntry.current.deletionSynced} {restore} />
+      {/if}
     </header>
+    {#if !deletedEntry.current && !entryResource.error && !deletedEntry.error}
+      <!-- e.g. a link to a word that hasn't reached this device yet -->
+      <p class="grow grid place-items-center text-center text-muted-foreground">
+        {pt($t`Entry not found`, $t`Word not found`, viewService.currentView)}
+      </p>
+    {/if}
   {/if}
   {#if entryResource.loading && entryResource.current?.id !== entryId}
     <!-- Hidden for its first 300ms, so a fast load never flashes it; gone the moment the entry arrives -->
