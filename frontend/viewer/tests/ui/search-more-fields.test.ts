@@ -91,6 +91,8 @@ test.describe('Results from definitions and examples', () => {
       await expect(label).toContainText('2 more results');
       await expect(label).toBeFocused();
       await expect(moreRows.filter({hasText: 'qzmoreone'})).toContainText(`a thing of ${DEFINITION_WORD} kind`);
+      // the list hides new rows until it has measured them, and Tab skips what is hidden
+      await expect(moreRows.first()).toBeVisible();
       await page.keyboard.press('Tab');
       await expect(moreRows.first()).toBeFocused();
     });
