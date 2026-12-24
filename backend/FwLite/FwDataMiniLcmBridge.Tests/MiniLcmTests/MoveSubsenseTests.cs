@@ -62,16 +62,30 @@ public class MoveSubsenseTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
         Describe(entry.SensesOS).Should().Be(expected);
     }
 
-    [Fact]
-    public async Task MoveSense_ToAnotherEntry_TakesSubsensesAlong()
+    [Theory]
+    // moves are written like "p>u": move p to right below u
+    [InlineData("x,p(a(b),c),y", "t(u,v)", "p>u", "x,a(b),c,y", "t(u,p,v)")]
+    [InlineData("x(p(a(b),c),y)", "t", "p>t", "x(a(b),c,y)", "t,p")]
+    [InlineData("p(a(b),c)", "t", "a>t", "p(b,c)", "t,a")]
+    [InlineData("p(a)", "", "p>", "a", "p")]
+    // subsenses that move too stay with their parent, if the order allows it
+    [InlineData("p(a(b),c),y", "t", "p>t a>p b>a c>b", "y", "t,p(a(b),c)")]
+    [InlineData("p(a(b),c),y", "t(u)", "p>t a>p c>a", "b,y", "t(p(a,c),u)")]
+    [InlineData("p(a,b)", "t", "p>t b>p a>b", "", "t,p(b,a)")]
+    [InlineData("p(a,b)", "t,u", "p>t a>u", "b", "t,p,u,a")]
+    [InlineData("p(a)", "t", "a>t p>a", "", "t,a,p")]
+    public async Task MoveSense_ToAnotherEntry_LeavesSubsensesBehind(string source, string target, string moves, string expectedSource, string expectedTarget)
     {
-        var source = await CreateEntry("x,p(a(b),c),y");
-        var target = await CreateEntry("t(u,v)");
+        var sourceEntry = await CreateEntry(source);
+        var targetEntry = await CreateEntry(target);
 
-        await Move(target, "p", "u", "v", MoveKind.Reparent);
+        foreach (var move in moves.Split(' ').Select(m => m.Split('>')))
+        {
+            await Move(targetEntry, move[0], move[1] == "" ? null : move[1], null, MoveKind.Reparent);
+        }
 
-        Describe(source.SensesOS).Should().Be("x,y");
-        Describe(target.SensesOS).Should().Be("t(u,p(a(b),c),v)");
+        Describe(sourceEntry.SensesOS).Should().Be(expectedSource);
+        Describe(targetEntry.SensesOS).Should().Be(expectedTarget);
     }
 
     [Fact]
