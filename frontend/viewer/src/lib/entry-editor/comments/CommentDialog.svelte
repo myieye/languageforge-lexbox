@@ -7,6 +7,8 @@
   import {ConnectionLostError, isConnectionLost, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
   import {cn} from '$lib/utils';
   import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
+  import NameDialog from '$lib/author/NameDialog.svelte';
+  import {useCommentAuthor} from '$project/data';
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import type {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
   import {ThreadStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ThreadStatus';
@@ -39,9 +41,15 @@
   const api = useMiniLcmApi();
   const projectEventBus = useProjectEventBus();
   const projectContext = useProjectContext();
-  const currentUserId = $derived(projectContext.projectData?.lastUserId);
+  const commentAuthor = useCommentAuthor();
+  // a sync can switch the author to the Lexbox user, and the user can rename their local author
+  watch(() => open, isOpen => { if (isOpen) void commentAuthor.refetch(); });
+  projectEventBus.onSync(() => { if (open) void commentAuthor.refetch(); });
   // Commenters can comment but not edit the project, so resolving/reopening threads needs write access
-  const canComment = $derived(Boolean(currentUserId) && !!projectContext.features.commentWrite);
+  const canComment = $derived(!!projectContext.features.commentWrite);
+  // It is stored in the comment, so entering one later doesn't help
+  const needsName = $derived(!!commentAuthor.current?.id?.startsWith('anonymous:') && !commentAuthor.current.name);
+  let nameDialog = $state<NameDialog>();
   const canResolve = $derived(canComment && !!projectContext.features.write);
 
   let saving = $state(false);
@@ -142,9 +150,9 @@
 
   // Live updates: a comment arriving via sync (or any comment change) while the panel is open should
   // refresh the visible threads and unread markers, the same way the entry list reacts to entry changes.
-  projectEventBus.onCommentsChanged(() => {
+  projectEventBus.onCommentsChanged(({readStatusOnly}) => {
     if (!open) return;
-    void threadsResource.refetch();
+    if (!readStatusOnly) void threadsResource.refetch();
     void refetchUnreadIfNeeded();
   });
 
@@ -217,9 +225,15 @@
   async function sendNew(key: string, create: (comment: IUserComment, threadId: string) => Promise<unknown>): Promise<void> {
     // Sent before without an answer: this removes the draft if it did arrive
     if (drafts.get(key)?.sentText !== undefined && !isConnectionLost()) await threadsResource.refetch();
+    // or a draft that is sent right after opening the comments goes without a name
+    if (!commentAuthor.current && !isConnectionLost()) await commentAuthor.refetch();
     const draft = drafts.get(key);
     const text = draft?.text.trim();
     if (!draft || !text) return;
+    if (needsName) {
+      if (!await nameDialog!.ask()) return;
+      void commentAuthor.refetch();
+    }
     drafts.markSent(key);
     const now = new Date().toISOString();
     await send(key, () => create({id: draft.id, commentThreadId: draft.threadId, text, createdAt: now, updatedAt: now}, draft.threadId));
@@ -273,6 +287,7 @@
     });
   }
 </script>
+<NameDialog bind:this={nameDialog} />
 {#if open}
   <aside
     class={cn(
@@ -291,7 +306,6 @@
     {saving}
     {threadViews}
     {editingCommentId}
-    {currentUserId}
     {unreadThreadIds}
     {arrivals}
     onClose={() => onOpenChange(false)}

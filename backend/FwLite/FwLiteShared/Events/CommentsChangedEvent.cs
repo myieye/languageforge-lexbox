@@ -1,10 +1,12 @@
 namespace FwLiteShared.Events;
 
 /// <summary>
-/// Comment threads or comments changed; consumers re-query. Local read-status writes don't fire it.
+/// Comment threads, comments or their local read status changed; consumers re-query.
 /// </summary>
-public class CommentsChangedEvent : IFwEvent
+/// <param name="readStatusOnly">Someone read a comment here. A list of entries with unread comments keeps what it shows then.</param>
+public class CommentsChangedEvent(bool readStatusOnly) : IFwEvent
 {
+    public bool ReadStatusOnly { get; } = readStatusOnly;
     public FwEventType Type => FwEventType.CommentsChanged;
     public bool IsGlobal => false;
 }

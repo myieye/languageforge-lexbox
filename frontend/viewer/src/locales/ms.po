@@ -195,6 +195,10 @@ msgstr ""
 msgid "{num, plural, one {# change} other {# changes}}"
 msgstr "{num, plural, other {# perubahan}}"
 
+#: src/project/browse/filter/UnreadCommentBar.svelte
+msgid "{num, plural, one {# comment marked as read} other {# comments marked as read}}"
+msgstr ""
+
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
@@ -218,6 +222,7 @@ msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks 
 msgstr "{num, plural, other {# komit FieldWorks Lite baharu}}"
 
 #: src/project/browse/filter/UnreadCommentBadge.svelte
+#: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# komen belum dibaca} other {# komen belum dibaca}}"
 
@@ -2811,6 +2816,10 @@ msgstr "Pengurus"
 msgid "Manual update is required. Please follow the instructions provided."
 msgstr "Kemas kini manual diperlukan. Sila ikut arahan yang diberikan."
 
+#: src/project/browse/filter/UnreadCommentBar.svelte
+msgid "Mark all as read"
+msgstr ""
+
 #. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
 #: src/project/browse/SearchFilter.svelte
 msgid "Match diacritics exactly"
@@ -5225,6 +5234,10 @@ msgstr "Tidak dapat membuka dalam FieldWorks"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to upload the picture"
 msgstr "Tidak dapat memuat naik gambar"
+
+#: src/project/browse/filter/UnreadCommentBar.svelte
+msgid "Undo"
+msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Unfinished entry: {0}"

@@ -178,7 +178,8 @@
   });
 
   // Only a comment-filtered list can change on a comment event.
-  projectEventBus.onCommentsChanged(() => {
+  projectEventBus.onCommentsChanged(({readStatusOnly}) => {
+    if (readStatusOnly) return; // or an entry would vanish while its comments are being read
     if (!entryLoader || !gridifyFilter?.includes('Comment')) return;
     // a comment can move the selected entry into or out of the results
     follower.onDataChange(true);

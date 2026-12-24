@@ -261,11 +261,39 @@ public partial class MiniLcmApiNotifyWrapper(
         NotifyCommentsChanged();
     }
 
-    // Read-status writes stay silent on purpose: marking a thread read shouldn't refresh the entry list.
-    Task IMiniLcmWriteApi.MarkCommentRead(Guid commentId) => _api.MarkCommentRead(commentId);
-    Task IMiniLcmWriteApi.MarkCommentThreadUnread(Guid threadId) => _api.MarkCommentThreadUnread(threadId);
-    Task IMiniLcmWriteApi.MarkCommentThreadRead(Guid threadId) => _api.MarkCommentThreadRead(threadId);
-    Task IMiniLcmWriteApi.MarkAllCommentsRead() => _api.MarkAllCommentsRead();
+    // Not a full CommentsChanged: a thread that was just read must not make its entry vanish from a list of unread ones.
+    private void NotifyReadStatusChanged() => bus.PublishCommentsChanged(project, readStatusOnly: true);
+
+    async Task IMiniLcmWriteApi.MarkCommentRead(Guid commentId)
+    {
+        await _api.MarkCommentRead(commentId);
+        NotifyReadStatusChanged();
+    }
+
+    async Task IMiniLcmWriteApi.MarkCommentThreadUnread(Guid threadId)
+    {
+        await _api.MarkCommentThreadUnread(threadId);
+        NotifyReadStatusChanged();
+    }
+
+    async Task IMiniLcmWriteApi.MarkCommentThreadRead(Guid threadId)
+    {
+        await _api.MarkCommentThreadRead(threadId);
+        NotifyReadStatusChanged();
+    }
+
+    async Task<Guid[]> IMiniLcmWriteApi.MarkAllCommentsRead()
+    {
+        var commentIds = await _api.MarkAllCommentsRead();
+        NotifyCommentsChanged();
+        return commentIds;
+    }
+
+    async Task IMiniLcmWriteApi.MarkCommentsUnread(Guid[] commentIds)
+    {
+        await _api.MarkCommentsUnread(commentIds);
+        NotifyCommentsChanged();
+    }
 
     void IDisposable.Dispose()
     {
