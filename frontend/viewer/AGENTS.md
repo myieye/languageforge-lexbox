@@ -49,7 +49,7 @@ The generated files are located in `src/lib/dotnet-types/generated-types/`.
 | Suite | Location | Runnable here? |
 |---|---|---|
 | UI | `tests/ui/` | ✅ Yes — auto-starts a dev server with in-memory demo; no infra needed |
-| E2E | `tests/e2e/` | ❌ Needs a Lexbox kind cluster + published FwLiteWeb binary |
+| E2E | `tests/e2e/` | ❌ Needs a Lexbox kind cluster + published FwLiteWeb binary (`live-updates-reconnect.test.ts` needs only the binary) |
 | Launcher | `tests/launcher/` | ❌ Needs a published FwLiteWeb binary |
 | Manual | `**/*.manual.test.ts` | ⚠️ Opt-in — `pnpm test:manual`. Hits the network, so it is excluded from `pnpm test` and CI |
 | Docs screenshots | `tests/docs-screenshots/` | ✅ Not tests: `task docs:screenshots` regenerates the PNGs the docs site embeds (`docs/site/static/img/fw-lite/`) from the demo project and Storybook; see its README |
