@@ -227,7 +227,7 @@ public class CustomFieldChangeTests
         var (onEntry, date) = (Field(@class: CustomFieldClass.Entry), Field("GenDate"));
         var entry = await Seed(devices.First, onEntry, date);
         var senseId = entry.Senses[0].Id;
-        foreach (var fieldId in new[] { Guid.NewGuid(), onEntry.Id, date.Id })
+        foreach (var fieldId in new[] { Guid.NewGuid(), onEntry.Id, date.Id, entry.Id })
             await devices.First.Api.SetCustomFieldTexts<Sense>(entry.Id, senseId, [new(fieldId, "en", new RichString("text"))]);
         await devices.Sync();
         await BothHave(devices, entry);

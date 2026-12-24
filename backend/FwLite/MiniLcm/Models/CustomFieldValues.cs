@@ -16,7 +16,12 @@ public class CustomFieldValues
     private Dictionary<Guid, RichMultiString> _texts = [];
 
     /// <summary>By field id. A <see cref="CustomFieldType.SingleText"/> has one writing system: that of its first run</summary>
-    public Dictionary<Guid, RichMultiString> Texts { get => _texts; set => _texts = value ?? []; }
+    public Dictionary<Guid, RichMultiString> Texts
+    {
+        get => _texts;
+        // The API can send null for one field too
+        set => _texts = value?.Where(t => t.Value is not null).ToDictionary() ?? [];
+    }
 
     public CustomFieldValues Copy() => new() { Texts = Texts.ToDictionary(t => t.Key, t => t.Value.Copy()) };
 
