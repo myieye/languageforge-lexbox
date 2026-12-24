@@ -119,7 +119,10 @@ internal class FastProjection
         {
             var live = snapshots.Where(s => !s.EntityIsDeleted).ToList();
             if (live.Count == 0) continue;
-            await UpsertPerQueryAsync(connection, transaction, GetTableInfo(dbContext, type, sqlHelper), live);
+            var info = GetTableInfo(dbContext, type, sqlHelper);
+            // Rows can also take over each other's unique values, which no order of upserts can write for a swap
+            if (info.HasUniqueValues && live.Count > 1) await DeletePerQueryAsync(connection, transaction, info, live);
+            await UpsertPerQueryAsync(connection, transaction, info, live);
         }
     }
 
@@ -261,8 +264,17 @@ internal class FastProjection
             columns,
             pk,
             InsertSql: $"INSERT INTO {delimitedTable} ({columnList}) VALUES ({parameterList}) {onConflict};",
-            DeleteSql: $"DELETE FROM {delimitedTable} WHERE {pk.DelimitedName}=@p0;");
+            DeleteSql: $"DELETE FROM {delimitedTable} WHERE {pk.DelimitedName}=@p0;",
+            HasUniqueValues: HasUniqueValues(entityType));
     }
+
+    /// <summary>
+    /// Whether a row can want a value another row still holds. The unique index every projected table has on SnapshotId
+    /// doesn't count: a row always gets the id of a new snapshot.
+    /// </summary>
+    private static bool HasUniqueValues(IEntityType entityType) =>
+        entityType.GetIndexes().Any(i => i.IsUnique && i.Properties is not [{ Name: ObjectSnapshot.ShadowRefName }])
+        || entityType.GetKeys().Any(k => !k.IsPrimaryKey());
 
     internal sealed record ColumnInfo(
         string DelimitedName,
@@ -275,5 +287,6 @@ internal class FastProjection
         IReadOnlyList<ColumnInfo> Columns,
         ColumnInfo PrimaryKey,
         string InsertSql,
-        string DeleteSql);
+        string DeleteSql,
+        bool HasUniqueValues);
 }
