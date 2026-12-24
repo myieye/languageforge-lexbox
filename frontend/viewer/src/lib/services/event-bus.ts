@@ -12,6 +12,13 @@ import {delay} from '$lib/utils/time';
 import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
 import type {IProjectRoleChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectRoleChangedEvent';
 
+declare global {
+  interface Window {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- Blazor's own name
+    Blazor?: {defaultReconnectionHandler?: {onConnectionUp(): void}};
+  }
+}
+
 export enum CloseReason {
   User = 0,
   Locked = 1,
@@ -25,11 +32,15 @@ export class EventBus {
   private _onEvent = new Set<(event: IFwEvent) => void>();
   private _onProjectClosed = new Set<(reason: CloseReason) => void>();
   #jsEventListener: IJsEventListener;
+  #readNumber = 1;
+  #currentLoop = 0;
 
   private _lastEventCache: Record<string, Partial<Record<FwEventType, IFwEvent>>> = {};
   constructor() {
     this.#jsEventListener = useService(DotnetService.JsEventListener);
     void this.eventLoop(this.#jsEventListener);
+    // The read that was waiting may never be answered, so a new loop asks for the same events again.
+    onBackendReconnected(() => void this.eventLoop(this.#jsEventListener));
     this.onEvent(event => {
       if (isProjectEvent(event)) {
         this._lastEventCache[event.project.name] ??= {};
@@ -39,17 +50,24 @@ export class EventBus {
   }
 
   private async eventLoop(jsEventListener: IJsEventListener) {
+    const loop = ++this.#currentLoop;
     let failures = 0;
     while (true) {
       let events: IFwEvent[];
       try {
-        events = await jsEventListener.nextEventsAsync();
+        events = await jsEventListener.nextEventsAsync(this.#readNumber);
+        if (loop !== this.#currentLoop) return;
+        this.#readNumber++;
         failures = 0;
       } catch (error) {
+        if (loop !== this.#currentLoop) return;
+        // Not repeated: if the events can't be sent, they never will be.
+        this.#readNumber++;
         // One failed read must not end event delivery for the rest of the session, so keep reading.
         // Only the first failure in a row goes to the global error handler, so a lasting outage is one toast.
         if (failures++ === 0) setTimeout(() => { throw error; });
         await delay(Math.min(1000 * failures, 10_000));
+        if (loop !== this.#currentLoop) return;
         continue;
       }
       // An empty batch means the listener was disposed.
@@ -115,6 +133,17 @@ export class EventBus {
   public notifyEntryUpdated(entry: IEntry) {
     console.error('notifyEntryUpdated, no longer supported', entry);
   }
+}
+
+/** Only the web version has a connection to lose; in the apps the backend is in-process and Blazor has no such handler. */
+function onBackendReconnected(callback: () => void): void {
+  const handler = window.Blazor?.defaultReconnectionHandler;
+  if (!handler) return;
+  const onConnectionUp = handler.onConnectionUp.bind(handler);
+  handler.onConnectionUp = () => {
+    onConnectionUp();
+    callback();
+  };
 }
 
 export class ProjectEventBus {
