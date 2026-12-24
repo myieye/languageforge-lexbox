@@ -249,13 +249,13 @@ describe('SyncDialog', () => {
     }));
     await openDialog(syncService);
     await chooseMethod('FieldWorks Classic (in Lexbox)');
-    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been sent to Lexbox`));
     const syncButton = getButton(/^\s*Sync\s*$/);
     await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
     const notifications = await import('$lib/notifications/notifications');
     const display = vi.spyOn(notifications.AppNotification, 'display');
     syncButton.click();
-    await vi.waitFor(() => expect(display).toHaveBeenCalledWith(expect.stringContaining(`haven't been uploaded to Lexbox`), {type: 'warning'}));
+    await vi.waitFor(() => expect(display).toHaveBeenCalledWith(expect.stringContaining(`haven't been sent to Lexbox`), {type: 'warning'}));
     expect(syncService.triggerFwHeadlessSync).not.toHaveBeenCalled();
     display.mockRestore();
   }, 60_000);
@@ -266,7 +266,7 @@ describe('SyncDialog', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     await openDialog(syncService);
     await chooseMethod('FieldWorks Classic (in Lexbox)');
-    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been sent to Lexbox`));
     await vi.waitFor(() => expect(syncService.getSyncStatus).toHaveBeenCalled());
     logged.mockRestore();
   }, 60_000);
@@ -287,7 +287,7 @@ describe('SyncDialog', () => {
     const syncButton = getButton(/^\s*Sync\s*$/);
     await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
     expect(shownError).toHaveBeenCalledWith(expect.stringContaining('likely out of date'), expect.anything());
-    expect(document.body.textContent).not.toContain(`haven't been uploaded to Lexbox`);
+    expect(document.body.textContent).not.toContain(`haven't been sent to Lexbox`);
     syncButton.click();
     await vi.waitFor(() => expect(syncService.triggerFwHeadlessSync).toHaveBeenCalledOnce());
     shownError.mockRestore();
@@ -298,12 +298,12 @@ describe('SyncDialog', () => {
     syncService.executeSync.mockImplementation(() => Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []}));
     await openDialog(syncService);
     await chooseMethod('FieldWorks Classic (in Lexbox)');
-    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been sent to Lexbox`));
 
     const syncEvent = {type: FwEventType.Sync, isGlobal: false, status: SyncStatus.Success} satisfies ISyncEvent;
     const projectEvent = {type: FwEventType.ProjectEvent, isGlobal: true, project: {name: 'test-project'} as IProjectEvent['project'], event: syncEvent} satisfies IProjectEvent;
     (await import('$lib/services/event-bus')).useEventBus().notifyEvent(projectEvent);
-    await vi.waitFor(() => expect(document.body.textContent).not.toContain(`haven't been uploaded to Lexbox`));
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain(`haven't been sent to Lexbox`));
   }, 60_000);
 
   it('warns when both the upload and counting unsent changes fail', async () => {
@@ -313,7 +313,7 @@ describe('SyncDialog', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     await openDialog(syncService);
     await chooseMethod('FieldWorks Classic (in Lexbox)');
-    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been sent to Lexbox`));
     logged.mockRestore();
   }, 60_000);
 
@@ -344,13 +344,13 @@ describe('SyncDialog', () => {
     }));
     await openDialog(syncService);
     await chooseMethod('FieldWorks Classic (in Lexbox)');
-    await vi.waitFor(() => expect(document.body.textContent).toContain(`Changes on this device haven't been uploaded to Lexbox yet`));
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`Changes on this device haven't been sent to Lexbox yet`));
     const syncButton = getButton(/^\s*Sync\s*$/);
     await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
     const notifications = await import('$lib/notifications/notifications');
     const display = vi.spyOn(notifications.AppNotification, 'display');
     syncButton.click();
-    await vi.waitFor(() => expect(display).toHaveBeenCalledWith(expect.stringContaining(`haven't been uploaded to Lexbox`), {type: 'warning'}));
+    await vi.waitFor(() => expect(display).toHaveBeenCalledWith(expect.stringContaining(`haven't been sent to Lexbox`), {type: 'warning'}));
     expect(syncService.executeSync).toHaveBeenCalledTimes(2);
     expect(syncService.triggerFwHeadlessSync).not.toHaveBeenCalled();
     display.mockRestore();
@@ -458,7 +458,7 @@ describe('SyncDialog', () => {
     syncService.countUnsentChanges.mockImplementation(() => Promise.resolve(2));
     await openDialog(syncService);
     await chooseMethod('FieldWorks Classic (in Lexbox)');
-    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been sent to Lexbox`));
     back();
     await chooseMethod('USB Drive / Folder');
     await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
@@ -466,7 +466,7 @@ describe('SyncDialog', () => {
     await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledTimes(2));
     back();
     await chooseMethod('FieldWorks Classic (in Lexbox)');
-    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been sent to Lexbox`));
   }, 60_000);
 
   it('hides folder sync outside the beta channel', async () => {
