@@ -191,19 +191,44 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("lite", "last"));
     }
 
-    /// <summary>Harmony decides by the time of the last commit what to send, so commits can be left out without an error</summary>
-    [Fact]
-    public async Task AMergeThatDoesNotArrive_IsSentAgain()
+    public enum UploadFault { LexboxIsDown, LexboxGoesDownAfterIt, SomethingIsLeftOut }
+
+    /// <summary>
+    /// Nobody should have to press Sync again for that: a Harmony sync has to be enough, which FwHeadless does by itself.
+    /// Harmony decides by the time of the last commit what to send, so commits can also be left out without an error.
+    /// </summary>
+    [Theory]
+    [InlineData(UploadFault.LexboxIsDown, false)]
+    [InlineData(UploadFault.LexboxIsDown, true)]
+    [InlineData(UploadFault.LexboxGoesDownAfterIt, false)]
+    [InlineData(UploadFault.LexboxGoesDownAfterIt, true)]
+    [InlineData(UploadFault.SomethingIsLeftOut, false)]
+    [InlineData(UploadFault.SomethingIsLeftOut, true)]
+    public async Task FwLiteGetsAMergeWithTheNextHarmonySync_IfTheUploadFails(UploadFault fault, bool mergeChangesFwData)
     {
         await using var simulation = await template.StartSimulation();
+        var liteWord = Initial;
+        if (mergeChangesFwData) await simulation.EditInLite(liteWord = "lite");
         simulation.EditInFieldWorks("fieldworks");
-        simulation.LoseNextUpload = true;
+        simulation.LoseNextUpload = fault == UploadFault.SomethingIsLeftOut;
+        simulation.LoseLexboxAfterUpload = fault == UploadFault.LexboxGoesDownAfterIt;
+        simulation.DuringNextMerge = () =>
+        {
+            simulation.LexboxIsDown = fault == UploadFault.LexboxIsDown;
+            return Task.CompletedTask;
+        };
 
-        await simulation.Invoking(s => s.Sync()).Should().ThrowAsync<InvalidOperationException>().WithMessage("*didn't arrive*");
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.CrdtSyncFailed);
 
-        (await simulation.GlossesInSnapshot()).FieldWorksWord.Should().Be(Initial, "the next merge would undo the edit in FieldWorks");
+        simulation.LexboxIsDown = simulation.LoseLexboxAfterUpload = false;
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+        await simulation.Sync(onlyHarmony: true);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(liteWord, "fieldworks"));
+        (await simulation.CommitsOnServer()).Select(c => c.Id).Should().Equal((await simulation.CommitsInLexbox()).Select(c => c.Id));
+
+        await simulation.EditInLite(simulation.FieldWorksWord, "changed again");
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
-        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "fieldworks"));
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(liteWord, "changed again"));
     }
 
     /// <summary>FwHeadless is updated while a merge of the version before is pending</summary>

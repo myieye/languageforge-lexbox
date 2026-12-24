@@ -120,7 +120,9 @@ stops, the next one begins with that merge:
 Starting over costs nobody an edit, because nothing of the merge had left the fork. Once a merge is sent to FieldWorks, it's never
 started over: FW Lite users may already have it, and may have edited it again.
 
-If Lexbox can't be reached after the Send/Receive, FW Lite users get FieldWorks' changes with the next sync that works.
+If Lexbox can't be reached after the Send/Receive, the job fails with `CrdtSyncFailed`, but the merge is finished: FwHeadless's own
+database takes it straight from the fork, and FwHeadless keeps trying to sync that with Lexbox for about 25 minutes, and
+then again once a day.
 
 The admin routes `sync-harmony` and `regenerate-snapshot` answer `409` while a sync is queued or running, and no sync can
 start while they work. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.

@@ -150,16 +150,26 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     /// <summary>The next merge says that it changes FwData, even if it doesn't. Then there is nothing to commit.</summary>
     public bool CountTooManyChanges { get; set; }
 
+    public bool LexboxIsDown { get; set; }
+
+    /// <summary>The next upload of a merge works, and then Lexbox can't be reached</summary>
+    public bool LoseLexboxAfterUpload { get; set; }
+
     /// <summary>The next merge isn't sent to Lexbox, and nobody notices</summary>
     public bool LoseNextUpload { get; set; }
 
     /// <summary>Runs when a pending merge is finished or given up</summary>
     public Action? BeforeRemovingPendingMerge { get; set; }
 
+    private bool _killed;
+
     private void CrashAt(CrashPoint point)
     {
+        // A killed process doesn't get to handle its exception
+        if (_killed) throw new SimulatedCrashException();
         if (NextCrash != point) return;
         NextCrash = null;
+        _killed = true;
         throw new SimulatedCrashException();
     }
 
@@ -187,6 +197,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     /// <summary>Every sync gets its own services, as if FwHeadless had been restarted</summary>
     public async Task<SyncJobResult> Sync(bool onlyHarmony = false)
     {
+        _killed = false;
         if (NextCrash == CrashPoint.WhileReplacingFwData)
         {
             Hub.BeforeNextSend += () =>
@@ -380,11 +391,12 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     /// <param name="isUpload">Whether this is the fork of a merge, which only syncs to send the merge to Lexbox</param>
     private sealed class FakeLexboxSync(SyncSimulation simulation, DataModel dataModel, bool isUpload)
-        : CrdtSyncService(null!, null!, null!, null!, NullLogger<CrdtSyncService>.Instance)
+        : CrdtSyncService(null!, null!, null!, dataModel, NullLogger<CrdtSyncService>.Instance)
     {
         public override async Task SyncHarmonyProject()
         {
             if (isUpload) simulation.CrashAt(CrashPoint.BeforeUpload);
+            if (simulation.LexboxIsDown) throw new HttpRequestException("Lexbox is down");
             if (isUpload && simulation.LoseNextUpload)
             {
                 simulation.LoseNextUpload = false;
@@ -392,6 +404,13 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             }
             await simulation.InLexbox(async (_, lexbox) => (await dataModel.SyncWith(lexbox)).IsSynced.Should().BeTrue());
             if (isUpload) simulation.CrashAt(CrashPoint.AfterUpload);
+            if (isUpload && simulation.LoseLexboxAfterUpload) simulation.LexboxIsDown = true;
+        }
+
+        public override Task SyncWithFork(DataModel fork)
+        {
+            if (simulation._killed) throw new SimulatedCrashException();
+            return base.SyncWithFork(fork);
         }
 
     }
