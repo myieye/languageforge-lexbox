@@ -9,6 +9,7 @@
   import {MultiSelect, MultiWsInput, RichMultiWsInput, Select, type WsInputNote} from '$lib/components/field-editors';
   import ComplexFormComponents from '../field-editors/ComplexFormComponents.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
+  import VariantLinks from '../field-editors/VariantLinks.svelte';
   import type {EditorSubGridProps} from '$lib/components/editor/editor-sub-grid.svelte';
   import {mergeProps} from 'bits-ui';
   import {initSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
@@ -143,6 +144,30 @@
           labelSelector={(cft) => writingSystemService.pickBestAlternative(cft.name, 'analysis')}
           {readonly}
           idSelector="id" />
+      </Editor.Field.Body>
+    </Editor.Field.Root>
+
+    <Editor.Field.Root fieldId="variantOf" class={cn(fields.variantOf?.show || 'hidden')}>
+      <Editor.Field.Title name={$tvt(entityConfig.entry.variantOf.label)} helpId={entityConfig.entry.variantOf.helpId} />
+      <Editor.Field.Body>
+        <VariantLinks
+          field="variantOf"
+          onchange={() => onFieldChanged('variantOf')}
+          bind:value={entry.variantOf}
+          readonly
+          {entry} />
+      </Editor.Field.Body>
+    </Editor.Field.Root>
+
+    <Editor.Field.Root fieldId="variants" class={cn(fields.variants?.show || 'hidden')}>
+      <Editor.Field.Title name={$tvt(entityConfig.entry.variants.label)} helpId={entityConfig.entry.variants.helpId} />
+      <Editor.Field.Body>
+        <VariantLinks
+          field="variants"
+          onchange={() => onFieldChanged('variants')}
+          bind:value={entry.variants}
+          readonly
+          {entry} />
       </Editor.Field.Body>
     </Editor.Field.Root>
   {/if}

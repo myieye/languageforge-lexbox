@@ -265,6 +265,11 @@ msgstr "**Simpler terminology** (e.g. *Word* instead of *Lexeme form*, *Meaning*
 msgid "# part of #"
 msgstr "# part of #"
 
+#. A link between two dictionary entries: first # is the variant (e.g. another spelling, a dialect form or an irregular plural), second # is the main entry (a word plus maybe its sense)
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "# variant of #"
+msgstr "# variant of #"
+
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "1 reply"
 msgstr "1 reply"
@@ -570,6 +575,11 @@ msgstr "Added picture"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Added to {0}"
 msgstr "Added to {0}"
+
+#. Activity-log line, followed by the name of the type, e.g. "Plural"
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Added variant type"
+msgstr "Added variant type"
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Address"
@@ -1731,9 +1741,28 @@ msgstr "Edit Custom View"
 msgid "Edit Entry"
 msgstr "Edit Entry"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Edit main word"
+#. Button in the activity view. The main entry is the one a variant belongs to
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Edit main entry"
+msgstr "Edit main entry"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Edit main entry"
+#. Button in the activity view. The main word is the one a variant belongs to
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Edit main word"
+msgstr "Edit main word"
+
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Edit Picture"
 msgstr "Edit Picture"
+
+#. Button in the activity view: opens the entry that is a variant of another one
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Edit variant"
+msgstr "Edit variant"
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Edit whole word"
@@ -1760,6 +1789,12 @@ msgstr "Edited {0}"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Edited comment"
 msgstr "Edited comment"
+
+#. Activity-log line, followed by the main entry's headword. Something about the link changed, e.g. its comment
+#. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Edited the link as a variant of"
+msgstr "Edited the link as a variant of"
 
 #. Role selector option
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
@@ -2355,6 +2390,25 @@ msgstr "Go to Entry"
 msgid "Go to home page"
 msgstr "Go to home page"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Go to main word"
+#. Link in the activity view. The main entry is the one a variant belongs to
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Go to main entry"
+msgstr "Go to main entry"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Go to main entry"
+#. Link in the activity view. The main word is the one a variant belongs to
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Go to main word"
+msgstr "Go to main word"
+
+#. Link in the activity view: goes to the entry that is a variant of another one
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Go to variant"
+msgstr "Go to variant"
+
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to whole word"
 msgstr "Go to whole word"
@@ -2532,6 +2586,17 @@ msgstr "Installing Update..."
 msgid "Internet"
 msgstr "Internet"
 
+#. Warning in the dialog that confirms deleting an entry or one of its senses. {0} = headwords of its variants, separated by commas
+#. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
+#: src/lib/entry-editor/variant-links.ts
+msgid "It has variants: {0}. They won't be deleted, but they will no longer be linked to it."
+msgstr "It has variants: {0}. They won't be deleted, but they will no longer be linked to it."
+
+#. Shown in the dialog that confirms deleting an entry, so nobody deletes a variant as a duplicate. {0} = headword of the main entry
+#: src/lib/entry-editor/variant-links.ts
+msgid "It is a variant of {0}."
+msgstr "It is a variant of {0}."
+
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.
 #: src/DotnetProjectView.svelte
 msgid "It may have been deleted from this device."
@@ -2633,6 +2698,12 @@ msgstr "Lexeme form or Citation form is required"
 #: src/lib/components/ThemePicker.svelte
 msgid "Light"
 msgstr "Light"
+
+#. Activity-log line, followed by the main entry's headword
+#. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Linked as a variant of"
+msgstr "Linked as a variant of"
 
 #. Section header in the entry list view options popup. Controls whether the entry list shows simple rows or a preview. Options below it: "Simple" and "Preview".
 #: src/project/browse/EntryListViewOptions.svelte
@@ -3329,6 +3400,20 @@ msgstr "Observer"
 msgid "OCM codes"
 msgstr "OCM codes"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "of sense {0}"
+#. Follows a variant's headword and types: the meaning it is a variant of. {0} = number and gloss, e.g. "2 · house"
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "of meaning {0}"
+msgstr "of meaning {0}"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "of meaning {0}"
+#. Follows a variant's headword and types: the sense it is a variant of. {0} = number and gloss, e.g. "2 · house"
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "of sense {0}"
+msgstr "of sense {0}"
+
 #. Status indicator
 #: src/project/ProjectSidebar.svelte
 #: src/project/sync/FwLiteSyncView.svelte
@@ -4010,6 +4095,11 @@ msgstr "Removed from {0}"
 msgid "Removed picture"
 msgstr "Removed picture"
 
+#. Activity-log line, followed by the name of the type, e.g. "Plural"
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Removed variant type"
+msgstr "Removed variant type"
+
 #. Button to reopen in FieldWorks
 #: src/lib/components/OpenInFieldWorksButton.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -4038,6 +4128,11 @@ msgstr "Reordered {0}"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Reordered pictures"
 msgstr "Reordered pictures"
+
+#. Activity-log line, followed by the name of the type, e.g. "Plural"
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Reordered variant type"
+msgstr "Reordered variant type"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Repair current project"
@@ -5240,6 +5335,12 @@ msgstr "Unless internet access was turned on for it"
 msgid "Unless you choose to always allow its changes"
 msgstr "Unless you choose to always allow its changes"
 
+#. Activity-log line, followed by the main entry's headword. The entry is no longer a variant of it
+#. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Unlinked as a variant of"
+msgstr "Unlinked as a variant of"
+
 #: src/lib/entry-editor/comments/CommentThread.svelte
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "Unread"
@@ -5387,6 +5488,29 @@ msgstr "Uses the camera"
 msgid "Uses the internet"
 msgstr "Uses the internet"
 
+#. Small badge on an entry that is a variant of another one, and the button that adds a variant to an entry
+#. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
+#: src/lib/entry-editor/VariantBadge.svelte
+msgid "Variant"
+msgstr "Variant"
+
+#. Field label: the main entries this entry is a variant of. Also the button that adds one
+#. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
+#: src/lib/views/entity-config.ts
+msgid "Variant of"
+msgstr "Variant of"
+
+#. In the dictionary preview, right after the headword, in italics. {0} = headword of the main entry, maybe with the type: "colour (Dialectal Variant)"
+#: src/lib/components/dictionary/DictionaryEntry.svelte
+msgid "variant of {0}"
+msgstr "variant of {0}"
+
+#. Under a headword in the entry list, and the tooltip of the "Variant" badge. {0} = headword of the main entry
+#: src/lib/entry-editor/VariantBadge.svelte
+#: src/project/browse/EntryRow.svelte
+msgid "Variant of {0}"
+msgstr "Variant of {0}"
+
 #: src/lib/activity/ChangeSummary.svelte
 msgid "variant type"
 msgstr "variant type"
@@ -5394,6 +5518,17 @@ msgstr "variant type"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "variant types"
 msgstr "variant types"
+
+#. Label above a list of types such as "Plural" or "Dialectal Variant"
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Variant types"
+msgstr "Variant types"
+
+#. Field label: the other entries that are variants of this entry
+#. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
+#: src/lib/views/entity-config.ts
+msgid "Variants"
+msgstr "Variants"
 
 #. Section heading in custom view writing system picker.
 #. Labels the vernacular language writing systems (the language being documented).

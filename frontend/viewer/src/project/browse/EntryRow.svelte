@@ -2,6 +2,8 @@
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
+  import VariantBadge from '$lib/entry-editor/VariantBadge.svelte';
+  import {isVariant, mainHeadwords} from '$lib/entry-editor/variant-links';
   import Badge from '$lib/components/ui/badge/badge.svelte';
   import type {IEntry} from '$lib/dotnet-types';
   import {showsField} from '$lib/views/view-data';
@@ -74,7 +76,10 @@
         {/if}
         {#if best?.value}{best.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
       </span>
-      {@render badge?.()}
+      <span class="flex shrink-0 items-center gap-1">
+        <VariantBadge {entry} />
+        {@render badge?.()}
+      </span>
     </h2>
     {#if entry.senses.length}
       <div class="flex justify-between items-end">
@@ -87,6 +92,9 @@
           </Badge>
         {/if}
       </div>
+    {:else if isVariant(entry)}
+      <!-- Usually has no senses of its own, so the row would look like an empty entry -->
+      <div class="text-sm text-muted-foreground wrap-break-word" data-no-search-highlight>{$t`Variant of ${mainHeadwords(entry)}`}</div>
     {/if}
   {/if}
 </ListItem>

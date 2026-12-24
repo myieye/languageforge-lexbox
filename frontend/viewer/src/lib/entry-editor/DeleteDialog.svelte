@@ -1,6 +1,8 @@
 <script lang="ts" module>
   export type DeleteDialogOptions = {
     details?: string;
+    /** Plain text, so it can hold headwords */
+    warning?: string;
     isDangerous?: boolean;
   }
 </script>
@@ -16,6 +18,7 @@
   let subject = $state('');
   let description = $state<string>();
   let details = $state<string>();
+  let warning = $state<string>();
   let dangerous = $state(false);
   let confirmed = $state(false);
   const subjectWithDescription = $derived(description ? `${subject}: ${description}` : subject);
@@ -50,6 +53,7 @@
       subject = promptSubject;
       description = subjectDescription;
       details = options?.details;
+      warning = options?.warning;
       dangerous = !!options?.isDangerous;
       confirmed = false;
       open = true;
@@ -67,6 +71,9 @@
         <p>
           {$t`Are you sure you want to delete ${subjectWithDescription}?`}
         </p>
+        {#if warning}
+          <p class="wrap-break-word font-medium text-foreground">{warning}</p>
+        {/if}
         {#if details}
           <FwMarkdown md={details} />
         {/if}
