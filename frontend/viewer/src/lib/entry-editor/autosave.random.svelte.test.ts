@@ -10,7 +10,7 @@ type Component = {id: string; complexFormEntryId: string; componentEntryId: stri
 type Entry = {id: string; note: Record<string, string>; senses: Sense[]; components: Component[]; variants: IVariant[]};
 type Type = IVariant['types'][number];
 
-// Enough to find each bug it was tried with; use thousands after changing the save path
+// Try hundreds after changing the save path. Seed 280 fails only because the message lists a comment that was saved
 const SEEDS = 50;
 const STEPS = 40;
 
