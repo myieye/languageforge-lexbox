@@ -204,13 +204,13 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public Task<WritingSystem> CreateWritingSystem(WritingSystemType type, WritingSystem writingSystem)
     {
-        return _wrappedApi.CreateWritingSystem(writingSystem);
+        return Task.Run(async () => await _wrappedApi.CreateWritingSystem(writingSystem));
     }
 
     [JSInvokable]
     public async Task<WritingSystem> UpdateWritingSystem(WritingSystem before, WritingSystem after)
     {
-        var updatedWritingSystem = await _wrappedApi.UpdateWritingSystem(before, after);
+        var updatedWritingSystem = await Task.Run(async () => await _wrappedApi.UpdateWritingSystem(before, after));
         OnDataChanged();
         return updatedWritingSystem;
     }
