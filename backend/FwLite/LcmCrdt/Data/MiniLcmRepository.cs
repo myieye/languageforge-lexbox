@@ -80,6 +80,7 @@ public class MiniLcmRepository(
     public IQueryable<Entry> Entries => dbContext.Entries.ToLinqToDB();
     public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents;
     public IQueryable<ComplexFormType> ComplexFormTypes => dbContext.ComplexFormTypes;
+    public IQueryable<CustomFieldDefinition> CustomFieldDefinitions => dbContext.CustomFieldDefinitions;
     public IQueryable<MorphType> MorphTypes => dbContext.MorphTypes;
     public IQueryable<Sense> Senses => dbContext.Senses;
     public IQueryable<ExampleSentence> ExampleSentences => dbContext.ExampleSentences;
@@ -380,6 +381,11 @@ public class MiniLcmRepository(
         // Counting rows that sort before the entry would skip the sort for headword order: #3140.
         var sortedIds = await queryable.Select(e => e.Id).ToListAsyncEF();
         return sortedIds.IndexOf(entryId);
+    }
+
+    public async Task<HashSet<Guid>> GetCustomFieldIds()
+    {
+        return [.. await AsyncExtensions.ToArrayAsync(CustomFieldDefinitions.Select(f => f.Id))];
     }
 
     public Task<Publication?> GetMainPublication()

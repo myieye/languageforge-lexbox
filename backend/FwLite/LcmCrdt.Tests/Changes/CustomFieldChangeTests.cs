@@ -1,0 +1,362 @@
+using System.Text.Json;
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.CustomJsonPatches;
+using Microsoft.EntityFrameworkCore;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+using SystemTextJsonPatch;
+using SystemTextJsonPatch.Operations;
+
+namespace LcmCrdt.Tests.Changes;
+
+public class CustomFieldChangeTests
+{
+    private static readonly JsonSerializerOptions Options = TestJsonOptions.Harmony();
+
+    private static CustomFieldDefinition Field(string type = CustomFieldType.PlainMultiText, string @class = CustomFieldClass.Sense, string name = "Speaker") => new()
+    {
+        Id = CustomFieldDefinition.MakeId(@class, type, name), Class = @class, Type = type, Name = name, Label = name, WsSelector = -3, ValuesAreSynced = true
+    };
+
+    private static async Task<Entry> Seed(MiniLcmApiFixture device, params CustomFieldDefinition[] fields)
+    {
+        foreach (var field in fields) await device.Api.CreateCustomFieldDefinition(field);
+        return await device.Api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "word" },
+            Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "gloss" }, ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid() }] }]
+        });
+    }
+
+    private static Task Set(MiniLcmApiFixture device, Entry entry, CustomFieldDefinition field, string ws, string? text)
+    {
+        CustomFieldText[] texts = [new(field.Id, ws, text is null ? null : new RichString(text, ws))];
+        return field.Class switch
+        {
+            CustomFieldClass.Entry => device.Api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, texts),
+            CustomFieldClass.Sense => device.Api.SetCustomFieldTexts<Sense>(entry.Id, entry.Senses[0].Id, texts),
+            _ => device.Api.SetCustomFieldTexts<ExampleSentence>(entry.Id, entry.Senses[0].ExampleSentences[0].Id, texts)
+        };
+    }
+
+    private static string Describe(CustomFieldValues? values) => values is null ? "null" : string.Join("|", values.Texts.OrderBy(t => t.Key)
+        .SelectMany(t => t.Value.OrderBy(v => v.Key.Code).Select(v => $"{v.Key}={v.Value.GetPlainText()}")));
+
+    private static async Task<string[]> Read(MiniLcmApiFixture device, Entry entry)
+    {
+        var read = await device.Api.GetEntry(entry.Id);
+        if (read is null) return [];
+        return [Describe(read.CustomFields), .. read.Senses.Select(s => Describe(s.CustomFields)), .. read.Senses.SelectMany(s => s.ExampleSentences).Select(e => Describe(e.CustomFields))];
+    }
+
+    private static Task BothHave(TwoDevices devices, Entry entry, string onEntry = "", string onSense = "", string onExample = "") =>
+        devices.ShouldBothHave(d => Read(d, entry), onEntry, onSense, onExample);
+
+    public static TheoryData<bool, string> OrdersAndClasses()
+    {
+        var data = new TheoryData<bool, string>();
+        foreach (var order in new[] { true, false })
+        foreach (var @class in new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence })
+            data.Add(order, @class);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(OrdersAndClasses))]
+    public async Task EditsOfOneFieldOnTwoDevices(bool order, string @class)
+    {
+        await using var devices = await TwoDevices.Create();
+        var field = Field(@class: @class);
+        var entry = await Seed(devices.First, field);
+        await devices.Sync();
+        Task Expect(string text) => BothHave(devices, entry,
+            @class == CustomFieldClass.Entry ? text : "", @class == CustomFieldClass.Sense ? text : "", @class == CustomFieldClass.ExampleSentence ? text : "");
+
+        await Set(devices.First, entry, field, "en", "one");
+        await Set(devices.Second, entry, field, "fr", "un");
+        await devices.Sync(order);
+        await Expect("en=one|fr=un");
+
+        await Set(devices.First, entry, field, "en", "earlier");
+        await Set(devices.Second, entry, field, "en", "later");
+        await devices.Sync(order);
+        await Expect("en=later|fr=un");
+
+        await Set(devices.First, entry, field, "en", null);
+        await Set(devices.Second, entry, field, "fr", "deux");
+        await devices.Sync(order);
+        await Expect("fr=deux");
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ASingleText_NeverHasTwoLanguages(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var field = Field(CustomFieldType.SingleText);
+        var entry = await Seed(devices.First, field);
+        await devices.Sync();
+
+        await Set(devices.First, entry, field, "en", "one");
+        await Set(devices.Second, entry, field, "fr", "un");
+        await devices.Sync(order);
+        await BothHave(devices, entry, onSense: "fr=un");
+
+        // Clearing the text someone saw doesn't clear the one that replaced it
+        await Set(devices.First, entry, field, "en", "two");
+        await Set(devices.Second, entry, field, "fr", null);
+        await devices.Sync(order);
+        await BothHave(devices, entry, onSense: "en=two");
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ADeletedField_IgnoresEditsAndStartsEmptyWhenRemade(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var field = Field();
+        var entry = await Seed(devices.First, field);
+        await Set(devices.First, entry, field, "en", "old");
+        await devices.Sync();
+
+        await Set(devices.Second, entry, field, "fr", "offline, before the delete");
+        await devices.First.Api.DeleteCustomFieldDefinition(field.Id);
+        await Set(devices.Second, entry, field, "en", "offline, after the delete");
+        await devices.Sync(order);
+        await BothHave(devices, entry);
+        (await devices.First.DataModel.GetLatest<Sense>(entry.Senses[0].Id))!.CustomFields!.Texts.Should().BeEmpty();
+
+        await devices.First.Api.CreateCustomFieldDefinition(field);
+        await devices.Sync(order);
+        await BothHave(devices, entry);
+        await devices.ShouldBothHave(d => d.Api.GetCustomFieldDefinitions().ToArrayAsync().AsTask(), field);
+
+        await Set(devices.Second, entry, field, "en", "new");
+        await devices.Sync(order);
+        await BothHave(devices, entry, onSense: "en=new");
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task AFieldRemadeBeforeTheOfflineEditArrives_KeepsOnlyEditsAfterIt(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var field = Field();
+        var entry = await Seed(devices.First, field);
+        await Set(devices.First, entry, field, "en", "old");
+        await devices.Sync();
+
+        await devices.First.Api.DeleteCustomFieldDefinition(field.Id);
+        await Set(devices.Second, entry, field, "fr", "between");
+        await devices.First.Api.CreateCustomFieldDefinition(field);
+        await Set(devices.Second, entry, field, "pt", "after");
+        await devices.Sync(order);
+        await BothHave(devices, entry, onSense: "pt=after");
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task RemadeWithAnotherType_IsAnotherField(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var (old, remade) = (Field(CustomFieldType.SingleText), Field());
+        var entry = await Seed(devices.First, old);
+        await Set(devices.First, entry, old, "en", "old");
+        await devices.Sync();
+
+        await devices.First.Api.DeleteCustomFieldDefinition(old.Id);
+        await devices.First.Api.CreateCustomFieldDefinition(remade);
+        await Set(devices.Second, entry, old, "en", "still the old field");
+        await devices.Sync(order);
+        await BothHave(devices, entry);
+        await devices.ShouldBothHave(d => d.Api.GetCustomFieldDefinitions().ToArrayAsync().AsTask(), remade);
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task TwoDevicesThatMakeTheSameField_Agree(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var field = Field();
+        var entry = await Seed(devices.First);
+        await devices.Sync();
+        await devices.First.Api.CreateCustomFieldDefinition(field with { Label = "first" });
+        await devices.Second.Api.CreateCustomFieldDefinition(field with { Label = "second" });
+        await Set(devices.First, entry, field, "en", "one");
+        await Set(devices.Second, entry, field, "fr", "un");
+        await devices.Sync(order);
+        await BothHave(devices, entry, onSense: "en=one|fr=un");
+        await devices.ShouldBothHave(d => d.Api.GetCustomFieldDefinitions().ToArrayAsync().AsTask(), field with { Label = "first" });
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ADeletedSense_TakesEditsAndGivesThemBackWhenRestored(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var (onEntry, onSense, deletedField) = (Field(@class: CustomFieldClass.Entry), Field(), Field(name: "Deleted"));
+        var entry = await Seed(devices.First, onEntry, onSense, deletedField);
+        await Set(devices.First, entry, onEntry, "en", "on the entry");
+        await Set(devices.First, entry, onSense, "en", "before");
+        await Set(devices.First, entry, deletedField, "en", "gone with its field");
+        await devices.Sync();
+
+        await devices.First.Api.DeleteEntry(entry.Id);
+        await Set(devices.Second, entry, onSense, "fr", "offline");
+        await devices.Second.Api.DeleteCustomFieldDefinition(deletedField.Id);
+        await devices.Sync(order);
+        (await Read(devices.First, entry)).Should().BeEmpty();
+
+        await Undelete<Entry>(devices.First, entry.Id);
+        await Undelete<Sense>(devices.First, entry.Senses[0].Id);
+        await Undelete<ExampleSentence>(devices.First, entry.Senses[0].ExampleSentences[0].Id);
+        await devices.Sync(order);
+        await BothHave(devices, entry, onEntry: "en=on the entry", onSense: "en=before|fr=offline");
+    }
+
+    private static async Task Undelete<T>(MiniLcmApiFixture device, Guid id) where T : class, IObjectWithId
+    {
+        var patch = new JsonPatchDocument<T>();
+        patch.Operations.Add(new Operation<T>("replace", "/DeletedAt", null, null));
+        IChange change = typeof(T) == typeof(ExampleSentence)
+            ? new JsonPatchExampleSentenceChange(id, (JsonPatchDocument<ExampleSentence>)(object)patch)
+            : new JsonPatchChange<T>(id, patch);
+        await device.DataModel.AddChange(Guid.NewGuid(), change);
+    }
+
+    [Fact]
+    public async Task ValuesOfUnknownFields_AreIgnored()
+    {
+        await using var devices = await TwoDevices.Create();
+        var (onEntry, date) = (Field(@class: CustomFieldClass.Entry), Field("GenDate"));
+        var entry = await Seed(devices.First, onEntry, date);
+        var senseId = entry.Senses[0].Id;
+        foreach (var fieldId in new[] { Guid.NewGuid(), onEntry.Id, date.Id })
+            await devices.First.Api.SetCustomFieldTexts<Sense>(entry.Id, senseId, [new(fieldId, "en", new RichString("text"))]);
+        await devices.Sync();
+        await BothHave(devices, entry);
+    }
+
+    [Fact]
+    public async Task MovedObjects_KeepTheirValues()
+    {
+        await using var devices = await TwoDevices.Create();
+        var (onSense, onExample) = (Field(), Field(@class: CustomFieldClass.ExampleSentence));
+        var entry = await Seed(devices.First, onSense, onExample);
+        await Set(devices.First, entry, onSense, "en", "sense");
+        await Set(devices.First, entry, onExample, "en", "example");
+        var target = await Seed(devices.First);
+        await devices.First.Api.MoveSense(target.Id, entry.Senses[0].Id, new BetweenPosition(target.Senses[0].Id, null), MoveKind.Reparent);
+        await devices.Sync();
+        await devices.ShouldBothHave(d => Read(d, target), "", "", "en=sense", "", "en=example");
+    }
+
+    /// <summary>
+    /// Every order in which the commits of three devices can reach a fourth gives what a replay of the whole history gives
+    /// </summary>
+    [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(4), InlineData(5), InlineData(6)]
+    public async Task RandomEditsInAnyOrderOfArrival_EndLikeAFullReplay(int seed)
+    {
+        var random = new Random(seed);
+        await using var source = MiniLcmApiFixture.Create();
+        await source.InitializeAsync();
+        CustomFieldDefinition[] fields =
+        [
+            Field(), Field(CustomFieldType.SingleText), Field(CustomFieldType.RichMultiText), Field(@class: CustomFieldClass.Entry), Field(@class: CustomFieldClass.ExampleSentence)
+        ];
+        var entry = await Seed(source, fields);
+        for (var i = 0; i < 60; i++)
+        {
+            var field = fields[random.Next(fields.Length)];
+            var ws = new[] { "en", "fr", "pt" }[random.Next(3)];
+            await (random.Next(12) switch
+            {
+                0 => source.Api.DeleteCustomFieldDefinition(field.Id),
+                1 or 2 => source.Api.CreateCustomFieldDefinition(field),
+                3 => source.Api.UpdateCustomFieldDefinition(field with { Label = "label " + i }),
+                4 => Set(source, entry, field, ws, null),
+                5 => source.Api.UpdateSense(entry.Id, entry.Senses[0].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "gloss " + i)),
+                _ => Set(source, entry, field, ws, "text " + i)
+            });
+        }
+        await source.DataModel.RegenerateSnapshots();
+        var expected = await Read(source, entry);
+        var expectedFields = await source.Api.GetCustomFieldDefinitions().ToArrayAsync();
+        expected.Should().Contain(v => v.Length > 0, "otherwise this tests nothing");
+
+        var commits = (await source.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
+        for (var arrival = 0; arrival < 3; arrival++)
+        {
+            await using var device = MiniLcmApiFixture.Create(seedWs: false, projectId: source.GetService<CurrentProjectService>().ProjectData.Id);
+            await device.InitializeAsync();
+            // The project is there first, the edits arrive in batches out of order
+            var setup = commits.Take(commits.Length - 60).ToArray();
+            await ((ISyncable)device.DataModel).AddRangeFromSync(setup);
+            var edits = commits.Skip(setup.Length).ToArray();
+            random.Shuffle(edits);
+            foreach (var batch in edits.Chunk(random.Next(1, 12)))
+                await ((ISyncable)device.DataModel).AddRangeFromSync(batch);
+
+            (await Read(device, entry)).Should().Equal(expected);
+            (await device.Api.GetCustomFieldDefinitions().ToArrayAsync()).Should().BeEquivalentTo(expectedFields);
+            await device.DataModel.RegenerateSnapshots();
+            (await Read(device, entry)).Should().Equal(expected);
+        }
+    }
+
+    // What is stored in projects for good. If one of these fails, old projects can't be read any more: fix the code, not the text
+    public static TheoryData<string, IChange> SerializedChanges()
+    {
+        var id = new Guid("11111111-1111-1111-1111-111111111111");
+        var field = new Guid("22222222-2222-2222-2222-222222222222");
+        var text = new RichString("text", "en");
+        const string set = "\"FieldId\":\"22222222-2222-2222-2222-222222222222\",\"Ws\":\"en\",\"Text\":{\"Spans\":[{\"Text\":\"text\",\"Ws\":\"en\"}]},\"EntityId\":\"11111111-1111-1111-1111-111111111111\"}";
+        return new()
+        {
+            {
+                """{"$type":"CreateCustomFieldDefinitionChange","Class":"LexSense","Type":"MultiUnicode","Name":"Speaker","Label":"Who","Help":"help","WsSelector":-3,"ValuesAreSynced":true,"EntityId":"11111111-1111-1111-1111-111111111111"}""",
+                new CreateCustomFieldDefinitionChange(id, "LexSense", "MultiUnicode", "Speaker", "Who", "help", -3, true)
+            },
+            {
+                """{"$type":"EditCustomFieldDefinitionChange","Label":"Who","Help":null,"WsSelector":-4,"ValuesAreSynced":false,"EntityId":"11111111-1111-1111-1111-111111111111"}""",
+                new EditCustomFieldDefinitionChange(id, "Who", null, -4, false)
+            },
+            { """{"$type":"delete:CustomFieldDefinition","EntityId":"11111111-1111-1111-1111-111111111111"}""", new DeleteChange<CustomFieldDefinition>(id) },
+            { "{\"$type\":\"SetCustomFieldText:Entry\"," + set, new SetCustomFieldTextChange<Entry>(id, field, "en", text) },
+            { "{\"$type\":\"SetCustomFieldText:Sense\"," + set, new SetCustomFieldTextChange<Sense>(id, field, "en", text) },
+            { "{\"$type\":\"SetCustomFieldText:ExampleSentence\"," + set, new SetCustomFieldTextChange<ExampleSentence>(id, field, "en", text) },
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(SerializedChanges))]
+    public void SerializedChangesNeverChange(string json, IChange change)
+    {
+        JsonSerializer.Serialize(change, Options).Should().Be(json);
+        var read = JsonSerializer.Deserialize<IChange>(json, Options)!;
+        read.Should().BeOfType(change.GetType());
+        JsonSerializer.Serialize(read, Options).Should().Be(json);
+    }
+
+    [Theory]
+    [InlineData("replace", "/CustomFields", null)]
+    [InlineData("remove", "/customfields", null)]
+    [InlineData("add", "/CustomFields/Texts/bce3ca36-fddd-5539-8cd4-5c70ecbbf8fc", null)]
+    [InlineData("move", "/Gloss", "/CustomFields/Texts")]
+    public void PatchesOfCustomFields_AreRefused(string op, string path, string? from)
+    {
+        Refused<Entry>(patch => new JsonPatchChange<Entry>(Guid.NewGuid(), patch));
+        Refused<Sense>(patch => new JsonPatchChange<Sense>(Guid.NewGuid(), patch));
+        Refused<ExampleSentence>(patch => new JsonPatchExampleSentenceChange(Guid.NewGuid(), patch));
+
+        void Refused<T>(Func<JsonPatchDocument<T>, IChange> create) where T : class
+        {
+            var patch = new JsonPatchDocument<T>();
+            patch.Operations.Add(new Operation<T>(op, path, from));
+            FluentActions.Invoking(() => create(patch)).Should().Throw<NotSupportedException>().WithMessage("*custom fields*");
+        }
+    }
+
+    [Fact]
+    public async Task ADefinitionWithAnotherId_IsRefused()
+    {
+        await using var devices = await TwoDevices.Create();
+        await FluentActions.Awaiting(() => devices.First.Api.CreateCustomFieldDefinition(Field() with { Id = Guid.NewGuid() })).Should().ThrowAsync<ArgumentException>();
+    }
+}
