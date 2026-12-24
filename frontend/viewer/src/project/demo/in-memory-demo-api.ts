@@ -83,6 +83,7 @@ const missingFilters: Record<string, (entry: IEntry) => boolean> = {
 function labFilter(clause: string): ((entry: IEntry) => boolean) | undefined {
   if (!reviewLab.on || !clause.startsWith('LabReview=')) return undefined;
   const author = clause.slice('LabReview='.length);
+  if (author === 'mine') return entry => reviewLab.mine.some(i => i.entryId === entry.id);
   return entry => reviewLab.waitingOn(entry.id).some(i => !author || i.author === author);
 }
 
@@ -551,7 +552,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const ascending = options?.order?.ascending ?? true;
     const stem = morphTypes.find(m => m.kind === MorphTypeKind.Stem)!;
     if (options?.filter?.gridifyFilter?.includes('LabReview=')) {
-      return entries.sort((e1, e2) => reviewLab.waitingOn(e1.id)[0].date.getTime() - reviewLab.waitingOn(e2.id)[0].date.getTime());
+      const age = (e: IEntry) => (reviewLab.waitingOn(e.id)[0] ?? reviewLab.mine.find(i => i.entryId === e.id)).date.getTime();
+      return entries.sort((e1, e2) => age(e1) - age(e2));
     }
     return entries
       .sort((e1, e2) => {

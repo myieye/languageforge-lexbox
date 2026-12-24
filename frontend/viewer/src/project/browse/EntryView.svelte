@@ -31,6 +31,9 @@
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
+  import EntryReview from '$project/review-lab/EntryReview.svelte';
+  import {reviewLab} from '$project/review-lab/review-lab.svelte';
+  import SuggestingChip from '$project/review-lab/SuggestingChip.svelte';
 
   type DictionaryPreviewMode = 'show' | 'hide' | 'sticky';
 
@@ -46,11 +49,13 @@
     onClose,
     showClose = false,
     showComments = $bindable(false),
+    onReviewed,
   }: {
     entryId: string;
     onClose?: () => void;
     showClose?: boolean;
     showComments?: boolean;
+    onReviewed?: () => void;
   } = $props();
 
   // Reactive firewall:
@@ -124,6 +129,9 @@
   const sticky = $derived(dictionaryPreview === 'sticky');
 
   let deleted = $state(false);
+  // experiment: a word that isn't live has nothing to edit yet, except for its author
+  const someoneElsesSuggestion = $derived(reviewLab.on && !!entry && !reviewLab.live(entry.id)
+    && !reviewLab.mine.some(i => i.entryId === entry?.id && i.status === 'waiting'));
   const showCommentDialog = $derived(showComments && features.comments);
 
   const entryUnreadResource = resource(
@@ -191,6 +199,7 @@
           {#if bestHeadword}{bestHeadword}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
         </h2>
         <div class="flex shrink-0">
+          <SuggestingChip />
           <ReadonlyChip />
           {#if features.comments}
             <div class="relative">
@@ -235,10 +244,11 @@
         </div>
       {/if}
     </header>
+    <EntryReview entryId={entry.id} onDecided={onReviewed}>
     <!-- The entry pane always renders; only the comments pane comes and goes, so opening or
          closing comments never re-creates the editor (same reason MasterDetailView keeps its
          master pane mounted while the detail toggles). -->
-    <ResizablePaneGroup direction={commentsDirection} class="flex min-h-0 grow">
+    <ResizablePaneGroup direction={commentsDirection} class="flex h-full min-h-0 grow">
       <ResizablePane
         bind:this={entryPane}
         defaultSize={commentsLayout[0]}
@@ -262,7 +272,7 @@
                 bind:this={editor}
                 bind:ref={editorRef}
                 bind:entry
-                readonly={!features.write || deleted}
+                readonly={!features.write || deleted || someoneElsesSuggestion}
                 {...entryPersistence.entryEditorProps} />
             {/key}
           </div>
@@ -294,6 +304,7 @@
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>
+    </EntryReview>
   {/if}
   {#if entryResource.loading && entryResource.current?.id !== entryId}
     <!-- Hidden for its first 300ms, so a fast load never flashes it; gone the moment the entry arrives -->
