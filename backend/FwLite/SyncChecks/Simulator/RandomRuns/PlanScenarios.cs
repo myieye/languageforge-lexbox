@@ -122,6 +122,38 @@ public class PlanScenarios
         a syncs
         """);
 
+    // The next two work. They are here for the exam, because which seeds would find these bugs changes whenever the generator does.
+
+    [Fact]
+    public Task EditsInOneMoment_KeepTheirOrder() => Play(nameof(EditsInOneMoment_KeepTheirOrder),
+        """
+        a joins
+        b joins
+        time stands still
+        a edits Gloss of s1
+        a edits Gloss of s1
+        a edits Gloss of s1
+        a edits Gloss of s1
+        a edits Gloss of s1
+        a edits Gloss of s1
+        a edits Gloss of s1
+        a edits Gloss of s1
+        a syncs
+        b syncs
+        """);
+
+    [Fact]
+    public Task ASenseMovesIn_AfterSomeoneHasDeletedTheEntry() => Play(nameof(ASenseMovesIn_AfterSomeoneHasDeletedTheEntry),
+        """
+        a joins
+        b joins
+        b deletes e3
+        a moves s1 to e3
+        a syncs
+        b syncs
+        a syncs
+        """);
+
     private static async Task Play(string scenario, string plan)
     {
         var steps = plan.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
