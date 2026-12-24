@@ -189,27 +189,21 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("lite", "last"));
     }
 
-    public enum UploadFault { LexboxIsDown, LexboxGoesDownAfterIt, SomethingIsLeftOut }
+    public enum UploadFault { LexboxIsDown, AnswerLost }
 
-    /// <summary>
-    /// Nobody should have to press Sync again for that: a Harmony sync has to be enough, which FwHeadless does by itself.
-    /// Harmony decides by the time of the last commit what to send, so commits can also be left out without an error.
-    /// </summary>
+    /// <summary>Nobody should have to press Sync again for that: a Harmony sync has to be enough, which FwHeadless does by itself.</summary>
     [Theory]
     [InlineData(UploadFault.LexboxIsDown, false)]
     [InlineData(UploadFault.LexboxIsDown, true)]
-    [InlineData(UploadFault.LexboxGoesDownAfterIt, false)]
-    [InlineData(UploadFault.LexboxGoesDownAfterIt, true)]
-    [InlineData(UploadFault.SomethingIsLeftOut, false)]
-    [InlineData(UploadFault.SomethingIsLeftOut, true)]
+    [InlineData(UploadFault.AnswerLost, false)]
+    [InlineData(UploadFault.AnswerLost, true)]
     public async Task FwLiteGetsAMergeWithTheNextHarmonySync_IfTheUploadFails(UploadFault fault, bool mergeChangesFwData)
     {
         await using var simulation = await template.StartSimulation();
         var liteWord = Initial;
         if (mergeChangesFwData) await simulation.EditInLite(liteWord = "lite");
         simulation.EditInFieldWorks("fieldworks");
-        simulation.LoseNextUpload = fault == UploadFault.SomethingIsLeftOut;
-        simulation.LoseLexboxAfterUpload = fault == UploadFault.LexboxGoesDownAfterIt;
+        simulation.LoseAnswerToNextUpload = fault == UploadFault.AnswerLost;
         simulation.DuringNextMerge = () =>
         {
             simulation.LexboxIsDown = fault == UploadFault.LexboxIsDown;
@@ -218,7 +212,7 @@ public class MergeInForkTests(SyncSimulationTemplate template)
 
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.CrdtSyncFailed);
 
-        simulation.LexboxIsDown = simulation.LoseLexboxAfterUpload = false;
+        simulation.LexboxIsDown = false;
         PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
         await simulation.Sync(onlyHarmony: true);
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(liteWord, "fieldworks"));
@@ -229,8 +223,33 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(liteWord, "changed again"));
     }
 
+    public enum TakeFault { DatabaseRefusesCommits, ForkLeavesOutCommits }
+
+    /// <summary>The merge has to stay pending until FwHeadless' own database really has it.</summary>
+    [Theory]
+    [InlineData(TakeFault.DatabaseRefusesCommits)]
+    [InlineData(TakeFault.ForkLeavesOutCommits)]
+    public async Task AMergeThatOurDatabaseDoesntGet_IsFinishedByTheNextSync(TakeFault fault)
+    {
+        await using var simulation = await template.StartSimulation();
+        await simulation.EditInLite("one");
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.ForkLeavesOutCommits = fault == TakeFault.ForkLeavesOutCommits;
+        if (fault == TakeFault.DatabaseRefusesCommits) simulation.DuringNextMerge = simulation.LetServerDatabaseRefuseCommits;
+
+        await FluentActions.Awaiting(() => simulation.Sync()).Should().ThrowAsync<Exception>();
+
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeTrue();
+        (await simulation.GlossesInLite()).FieldWorksWord.Should().Be(Initial);
+        await simulation.EditInLite("two");
+        simulation.ForkLeavesOutCommits = false;
+        if (fault == TakeFault.DatabaseRefusesCommits) await simulation.LetServerDatabaseTakeCommits();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "fieldworks"));
+    }
+
     /// <summary>
-    /// FwHeadless is killed when Lexbox has the merge and FwHeadless' own database, which the new snapshot is made from, doesn't.
+    /// FwHeadless is killed when its own database has the merge and the project's snapshot doesn't, and then a Harmony sync gives it to everyone.
     /// A snapshot without the merge would make the next sync write FieldWorks' values again.
     /// </summary>
     [Theory]
@@ -240,8 +259,10 @@ public class MergeInForkTests(SyncSimulationTemplate template)
     {
         await using var simulation = await template.StartSimulation();
         simulation.EditInFieldWorks("fieldworks");
-        simulation.NextCrash = CrashPoint.AfterUpload;
+        simulation.NextCrash = CrashPoint.BeforeReplacingTheSnapshot;
         (await simulation.SyncUnlessKilled()).Should().BeNull();
+        await simulation.Sync(onlyHarmony: true);
+        (await simulation.GlossesInLite()).FieldWorksWord.Should().Be("fieldworks");
         await simulation.EditInLite(simulation.FieldWorksWord, "changed again");
 
         var result = await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: preserveAllFieldWorksCommits);
@@ -266,7 +287,7 @@ public class MergeInForkTests(SyncSimulationTemplate template)
     {
         await using var simulation = await template.StartSimulation();
         simulation.EditInFieldWorks("fieldworks");
-        simulation.NextCrash = CrashPoint.BeforeUpload;
+        simulation.NextCrash = CrashPoint.BeforeTakingTheMerge;
         (await simulation.SyncUnlessKilled()).Should().BeNull();
         await simulation.LetServerDatabaseRefuseCommits();
 
@@ -291,7 +312,7 @@ public class MergeInForkTests(SyncSimulationTemplate template)
     {
         await using var simulation = await template.StartSimulation();
         await simulation.EditInLite("one");
-        simulation.NextCrash = CrashPoint.BeforeUpload;
+        simulation.NextCrash = CrashPoint.BeforeTakingTheMerge;
         (await simulation.SyncUnlessKilled()).Should().BeNull();
         var fork = PendingMergeService.ForkPath(simulation.FwDataProject);
         if (damaged) await File.WriteAllTextAsync(fork, string.Concat(Enumerable.Repeat("not a database ", 1000)));

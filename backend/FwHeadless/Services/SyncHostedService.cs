@@ -103,7 +103,7 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
             CacheRecentSyncResult(projectId, result);
             if (_projectJobs.TryGetValue(projectId, out var job) && job.Sync is { } tcs && TryRemoveJob(projectId, job))
                 tcs.TrySetResult(result);
-            // Only our own database has what was merged, so it's up to the scheduler to try again
+            // The merge itself is finished, so a Harmony sync is all that's missing
             if (result.Status == SyncJobStatusEnum.CrdtSyncFailed)
                 services.GetRequiredService<HarmonySyncScheduler>().RequestSync(projectId);
         }
@@ -337,15 +337,12 @@ public class SyncWorker(
         var miniLcmApi = await services.OpenCrdtProject(crdtProject);
         var crdtSyncService = services.GetRequiredService<CrdtSyncService>();
 
+        // Before the next merge, which would otherwise start from a database and a snapshot without it
+        if (!onlyHarmony && await pendingMergeService.Get(fwDataProject) is not null) await TakeAndFinish(fwDataProject);
         // If the last merge was successful, we can sync the Harmony project, otherwise we risk pushing a partial sync
         if (ProjectSnapshotService.HasSyncedSuccessfully(fwDataProject) || onlyHarmony)
         {
             await crdtSyncService.SyncHarmonyProject();
-        }
-        // Before the next merge, which would otherwise start from a database and a snapshot without it
-        if (!onlyHarmony && await pendingMergeService.Get(fwDataProject) is { } sentMerge)
-        {
-            if (await PublishAndFinish(sentMerge, fwDataProject) is { } failure) return failure;
         }
         await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
 
@@ -442,52 +439,32 @@ public class SyncWorker(
             }
             logger.LogInformation("Send/Receive result after CRDT sync: {Output}", srResult.Output);
         }
-        pendingMerge = await pendingMergeService.MarkSent(fwDataProject, pendingMerge);
+        await pendingMergeService.MarkSent(fwDataProject, pendingMerge);
+        await TakeAndFinish(fwDataProject);
 
-        return await PublishAndFinish(pendingMerge, fwDataProject) ?? new SyncJobResult(result);
+        try
+        {
+            await services.GetRequiredService<CrdtSyncService>().SyncHarmonyProject();
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "The merge {MergeId} is finished, but the Harmony sync after it failed. It will be tried again", pendingMerge.Id);
+            return new SyncJobResult(SyncJobStatusEnum.CrdtSyncFailed, $"FieldWorks has the changes, but the sync with Lexbox after that failed: {e.Message}");
+        }
+        return new SyncJobResult(result);
     }
 
     /// <summary>
-    /// Gives a merge that FieldWorks already has to everyone else: the fork sends it to Lexbox, and our own database gets it from there.
-    /// If that fails, our own database gets it from the fork, and the <see cref="HarmonySyncScheduler"/> sends it.
-    /// Can be repeated, because everyone skips the commits that they have.
+    /// Our own database takes a merge that FieldWorks already has, and the merge's snapshot becomes the project's.
+    /// Can be repeated, because commits that are already there are skipped.
     /// </summary>
-    /// <returns>Why Lexbox doesn't have the merge yet, or null if it does</returns>
-    private async Task<SyncJobResult?> PublishAndFinish(PendingMerge pendingMerge, FwDataProject fwDataProject)
+    private async Task TakeAndFinish(FwDataProject fwDataProject)
     {
-        SyncJobResult? failure = null;
         await using (var fork = await projectsService.OpenFork(new CrdtProject("crdt", PendingMergeService.ForkPath(fwDataProject))))
         {
-            var crdtSyncService = services.GetRequiredService<CrdtSyncService>();
-            try
-            {
-                await fork.Services.GetRequiredService<CrdtSyncService>().SyncHarmonyProject();
-                await crdtSyncService.SyncHarmonyProject();
-                await EnsureMergeArrived(pendingMerge, fork.Services);
-            }
-            catch (Exception e)
-            {
-                logger.LogError(e, "Lexbox didn't get the merge {MergeId}, it will be sent later", pendingMerge.Id);
-                await crdtSyncService.SyncWithFork(fork.Services.GetRequiredService<DataModel>());
-                await EnsureMergeArrived(pendingMerge, fork.Services);
-                failure = new SyncJobResult(SyncJobStatusEnum.CrdtSyncFailed, $"FieldWorks has the changes, but Lexbox doesn't have them yet: {e.Message}");
-            }
+            await services.GetRequiredService<CrdtSyncService>().TakeMerge(fork.Services);
         }
         pendingMergeService.Finish(fwDataProject);
-        return failure;
-    }
-
-    // Harmony decides by time and client which commits to send, so it could leave some out without saying so
-    private async Task EnsureMergeArrived(PendingMerge pendingMerge, IServiceProvider forkServices)
-    {
-        var missing = (await GetMergeCommits(forkServices)).Except(await GetMergeCommits(services)).Count();
-        if (missing > 0) throw new InvalidOperationException($"{missing} commits of the merge {pendingMerge.Id} didn't arrive");
-    }
-
-    private static async Task<HashSet<Guid>> GetMergeCommits(IServiceProvider projectServices)
-    {
-        await using var dbContext = await projectServices.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
-        return await dbContext.Set<Commit>().Where(c => c.ClientId == FieldWorksClientId).Select(c => c.Id).ToHashSetAsync();
     }
 
     private static IDisposable StampFieldWorks(IServiceProvider projectServices) => projectServices.GetRequiredService<CommitMetadataInterceptor>()

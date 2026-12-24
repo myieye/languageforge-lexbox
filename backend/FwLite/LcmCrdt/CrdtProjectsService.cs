@@ -368,7 +368,7 @@ public partial class CrdtProjectsService(
     /// </param>
     /// <param name="clientId">
     /// Must not be the source's: Harmony takes two databases with the same client id for one, and would leave out commits.
-    /// May be the same for each fork, as long as the source has all commits of the earlier ones that were ever uploaded.
+    /// May be the same for each fork, as long as nobody but the source gets commits from a fork.
     /// </param>
     public async Task<CrdtProjectCopy> CreateFork(CrdtProject source, string path, Guid clientId)
     {
