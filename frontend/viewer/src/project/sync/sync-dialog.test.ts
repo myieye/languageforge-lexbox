@@ -263,22 +263,24 @@ describe('SyncDialog', () => {
 
   it('still syncs with FieldWorks Classic after a failed upload if this device has nothing unsent', async () => {
     const syncService = fakeSyncService();
-    syncService.executeSync.mockImplementation(() => Promise.reject(new Error('download failed')));
+    syncService.executeSync.mockImplementation(() => Promise.reject(new Error('FieldWorks Lite is likely out of date.')));
     syncService.countPendingCrdtCommits.mockImplementation(() => Promise.resolve({local: 0, remote: 1}));
     syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
       status: ProjectSyncStatusEnum.ReadyToSync,
       pendingCrdtChanges: 0,
       pendingMercurialChanges: 1,
     }));
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const notifications = await import('$lib/notifications/notifications');
+    const shownError = vi.spyOn(notifications.AppNotification, 'error');
     await openDialog(syncService);
     await chooseMethod('FieldWorks Classic (in Lexbox)');
     const syncButton = getButton(/^\s*Sync\s*$/);
     await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
+    expect(shownError).toHaveBeenCalledWith(expect.stringContaining('likely out of date'), expect.anything());
     expect(document.body.textContent).not.toContain(`haven't been uploaded to Lexbox`);
     syncButton.click();
     await vi.waitFor(() => expect(syncService.triggerFwHeadlessSync).toHaveBeenCalledOnce());
-    logged.mockRestore();
+    shownError.mockRestore();
   }, 60_000);
 
   it('stops warning once a sync in the background has uploaded the changes', async () => {

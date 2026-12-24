@@ -15,6 +15,7 @@
   import {cn} from '$lib/utils';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
+  import {onErrorEvent} from '$lib/errors/global-errors';
   import {useSyncStatusService} from '$lib/services/sync-status-service';
   import {resource, watch} from 'runed';
   import {useProjectEventBus} from '$lib/services/event-bus';
@@ -58,8 +59,8 @@
     try {
       isSynced = (await service.triggerCrdtSync()).isSynced;
     } catch (error) {
-      // e.g. Lexbox refused the changes
-      console.error('Failed to upload changes to Lexbox', error);
+      // e.g. Lexbox refused the changes, or this version is too old to read the ones it downloaded
+      onErrorEvent(error instanceof Error ? error : new Error(String(error)));
     }
     hasUnsentChanges = !isSynced && await countUnsentChanges() !== 0;
     return !hasUnsentChanges;
