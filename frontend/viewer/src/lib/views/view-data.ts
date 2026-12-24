@@ -33,6 +33,11 @@ export function fieldRecord<T extends FieldId>(fields: TypedViewField<T>[]): Par
   return Object.fromEntries(fields.map(f => [f.fieldId, f])) as Partial<Record<T, TypedViewField<T>>>;
 }
 
+export function showsField(view: View, fieldId: FieldId): boolean {
+  const fields: TypedViewField<FieldId>[] = [...view.entryFields, ...view.senseFields, ...view.exampleFields];
+  return fields.some(f => f.fieldId === fieldId && f.show);
+}
+
 interface BuiltInFieldView {
   show: boolean;
   order: number;

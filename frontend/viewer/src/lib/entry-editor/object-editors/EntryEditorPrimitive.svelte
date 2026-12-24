@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
-  import {MorphTypeKind, type IEntry} from '$lib/dotnet-types';
+  import {MorphTypeKind, type IEntry, type IWritingSystem} from '$lib/dotnet-types';
   import {objectTemplateAreas, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
   import {entityConfig, type EntryFieldId} from '../../views/entity-config';
@@ -28,6 +28,8 @@
     /** Changing the morph type later can leave the lexeme form's markers inconsistent, so only a new entry may set it */
     newEntry?: boolean;
     lexemeFormNotes?: Partial<Record<string, WsInputNote>>;
+    /** Defaults to the view's vernacular writing systems */
+    lexemeFormWs?: IWritingSystem[];
   }
 
   const {
@@ -39,6 +41,7 @@
     publishInDescription,
     newEntry = false,
     lexemeFormNotes,
+    lexemeFormWs,
     ...rest
   }: Props = $props();
 
@@ -55,6 +58,7 @@
 
   const entryFields = $derived(viewService.currentView.entryFields);
   const fields = $derived(fieldRecord(entryFields));
+  const lexemeFormWritingSystems = $derived(lexemeFormWs ?? writingSystemService.viewVernacular(viewService.currentView));
   const morphTypeOptions = $derived(morphTypes.current
     .filter(mt => mt.kind !== MorphTypeKind.Unknown)
     .map(mt => ({mt, group: morphTypeGroupIndex(mt.kind), label: morphTypeLabel(mt, writingSystemService)}))
@@ -72,7 +76,7 @@
           {readonly}
           {autofocus}
           notes={lexemeFormNotes}
-          writingSystems={writingSystemService.viewVernacular(viewService.currentView)} />
+          writingSystems={lexemeFormWritingSystems} />
     </Editor.Field.Body>
   </Editor.Field.Root>
 
@@ -101,6 +105,7 @@
           onchange={() => onFieldChanged('citationForm')}
           bind:value={entry.citationForm}
           {readonly}
+          autofocus={autofocus && !fields.lexemeForm?.show}
           writingSystems={writingSystemService.viewVernacular(viewService.currentView)} />
     </Editor.Field.Body>
   </Editor.Field.Root>
