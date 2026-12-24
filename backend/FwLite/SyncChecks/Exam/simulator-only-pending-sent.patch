@@ -1,6 +1,6 @@
 Made up: FwLite only sends what it hasn't noted as synced. An edit made just before that note is never sent.
 Test: FullyQualifiedName~AnEditIsMadeDuringASync_WhenEverythingElseIsSent
-Finding: LostEdit: LexSense.Gloss (before a merge)
+Finding: LostEdit: LexSense.Gloss (right after a merge)
 Project: Simulator/SyncChecks.Simulator.csproj
 diff --git a/backend/FwLite/LcmCrdt/RemoteSync/CrdtHttpSyncService.cs b/backend/FwLite/LcmCrdt/RemoteSync/CrdtHttpSyncService.cs
 index 06cbe39b8..8c8cf6998 100644

@@ -3,12 +3,20 @@
 Several people work on one project in FLEx and FW Lite, and the real FwHeadless merges their work. The tests check that nobody's edit gets lost.
 
 ```sh
-dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj                                         # everything
+dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj                                         # what CI runs
+SYNC_CHECKS_FULL_SIMULATION=1 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj           # everything
 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~Oracle"    # seconds
 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~FwLiteUser" # under a minute
 ```
 
 It needs Linux and Python 3.12 or older as `python3`. No Docker, no Postgres. `SYNC_CHECKS_KEEP_WORKSPACES=1` keeps the files, as for the other sync checks.
+
+Only the full run has these, and nothing starts it by itself:
+
+- `TheServerSendsWhileALargeProjectIsStillBeingWritten`, on sena-3. The small project is usually written before anyone can read it.
+- Four of the six orders in which three people can send a move, a delete and an edit
+
+Tests run one after another, because Chorus and FLEx Bridge keep static state. Nearly all the time went into starting Python: one Send/Receive runs `hg` about 25 times. So `PrivateRuntime` runs those commands through `chg`, which comes with Mercurial and hands them to an `hg` that is already running. The hub itself is a plain `hg serve`.
 
 ## Who takes part
 
@@ -33,7 +41,7 @@ It needs Linux and Python 3.12 or older as `python3`. No Docker, no Postgres. `S
 
 ## Who wins
 
-`FlexMergeTests`, `ThreeUserMergeTests` and `FwLiteUserTests` pin these rules. An edit that loses for any other reason is lost by a bug.
+`FlexMergeTests`, `ThreeUserMergeTests`, `FwLiteUserTests` and `FwLiteScenarios` pin these rules. An edit that loses for any other reason is lost by a bug.
 
 | Edits made at the same time | Result |
 |---|---|
@@ -47,6 +55,7 @@ It needs Linux and Python 3.12 or older as `python3`. No Docker, no Postgres. `S
 | Delete and edit, two FLEx users | The edit wins, whoever sends first |
 | Delete and edit, two FW Lite users | The delete wins |
 | Delete and edit, FW Lite and FLEx | The delete wins if FLEx sent before the merge, and the edit if FLEx sent during it |
+| FW Lite users move a sense and delete its old entry | It survives if the move was earlier, and goes with the entry if the delete was |
 | Two FLEx users move one sense to different entries | It ends up in both, once under a new id |
 
 A delete in FW Lite can also be undone by someone who never touched the entry. When a FLEx user merges with somebody else's work, Chorus changes `DateModified` of the entries it merges. If that is sent while FwHeadless merges, it counts as an edit of those entries.
@@ -57,7 +66,7 @@ A delete in FW Lite can also be undone by someone who never touched the entry. W
 
 ## Scenarios
 
-`MergeScenarios` and `FaultScenarios` only say who does what. `World` keeps the log and judges:
+`MergeScenarios`, `FaultScenarios`, `FwLiteScenarios` and `SaveScenarios` only say who does what. `World` keeps the log and judges:
 
 1. **Right after each merge, before anyone else syncs:** both hubs must hold everything the server had. Later syncs can bring a stranded edit along and hide the bug, so these findings end in "(right after a merge)".
 2. **At the end:** everybody syncs until nothing changes any more, in at most 6 rounds. Then these must agree with the log and each other: the hub's files, every user's device, a new download, and that download after replaying its history.
@@ -76,7 +85,8 @@ A failed Send/Receive leaves the server's FLEx project in one of two states:
 
 ## Not covered yet
 
-- Requests that get lost between FW Lite and Lexbox
+- Requests that never reach Lexbox, and answers to FwHeadless that get lost
+- Whether the sena-3 scenario would lose the race on a slower disk. It proves that sending starts before the file is written, and the edits arrived each time.
 - What the operating system hadn't written yet when the server was killed. A crash copy only has a half-written note of what is synced.
 - Random histories
 - Old versions of the app, media files and comments

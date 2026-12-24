@@ -1,4 +1,4 @@
-Made up: writing the FLEx project takes a second longer, and FwHeadless sends it before that without waiting.
+Made up: writing the FLEx project takes ten seconds longer, and FwHeadless sends it before that without waiting.
 Test: FullyQualifiedName~AnotherProgramHasTheServersFlexProjectOpen
 Finding: LostEdit: LexSense.Gloss (right after a merge)
 Project: Simulator/SyncChecks.Simulator.csproj
@@ -11,7 +11,7 @@ index 70cf3fd15..ad0c3f8ad 100644
          if (!dryRun)
          {
 -            fwdata.Save();
-+            _ = Task.Delay(TimeSpan.FromSeconds(1)).ContinueWith(_ => fwdata.Save(), TaskScheduler.Default);
++            _ = Task.Delay(TimeSpan.FromSeconds(10)).ContinueWith(_ => fwdata.Save(), TaskScheduler.Default);
              return syncResult;
          }
  
