@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {IChangeEntity} from '$lib/dotnet-types';
-import {changeBadge, changeKind, isReorder, parentCrumb} from './change-header';
+import {changeBadge, changeKind, isReorder, linkEnds, parentCrumb} from './change-header';
 
 function change($type?: string): IChangeEntity {
   return {index: 0, commitId: 'c', entityId: 'e', authoredModelVersion: 1, change: {entityId: 'e', ...($type ? {$type} : {})}};
@@ -54,6 +54,18 @@ describe('changeBadge', () => {
 
   it('gives an unknown change no badge', () => {
     expect(changeBadge('unknown', {after: x, reorder: false})).toBeUndefined();
+  });
+});
+
+describe('linkEnds', () => {
+  it('goes from the variant to its main entry, which can be a sense', () => {
+    expect(linkEnds('variant', {variantEntryId: 'v', variantHeadword: 'color', mainEntryId: 'm', mainHeadword: 'colour', mainSenseId: 's'}))
+      .toEqual({from: {id: 'v', headword: 'color'}, to: {id: 'm', headword: 'colour', senseId: 's'}});
+  });
+  it('goes from the component, which can be a sense, to the complex form', () => {
+    expect(linkEnds('complexFormComponent',
+      {componentEntryId: 'c', componentHeadword: 'apple', componentSenseId: 's', complexFormEntryId: 'f', complexFormHeadword: 'apple tree'}))
+      .toEqual({from: {id: 'c', headword: 'apple', senseId: 's'}, to: {id: 'f', headword: 'apple tree'}});
   });
 });
 

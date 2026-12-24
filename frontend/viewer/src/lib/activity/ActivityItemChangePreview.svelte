@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
-  import {type IActivityChangeInfo, type IChangeContext, type IChangeEntity, type IComplexFormComponent, type IEntry, type IExampleSentence, type ISense, type IVariant} from '$lib/dotnet-types';
+  import {type IActivityChangeInfo, type IChangeContext, type IChangeEntity, type IEntry, type IExampleSentence, type ISense, type IVariant} from '$lib/dotnet-types';
   import {T, t} from 'svelte-i18n-lingui';
   import {formatJsonForUi} from './utils';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -17,7 +17,7 @@
   import {useVariantTypeNames, useWritingSystemService} from '$project/data';
   import ActivityChangeHeader from './ActivityChangeHeader.svelte';
   import {senseInEntry, senseLabel} from '$lib/entry-editor/sense-ref';
-  import {changeBadge, changeKind, isLink, isReorder, parentCrumb} from './change-header';
+  import {changeBadge, changeKind, isLink, isReorder, linkEnds, parentCrumb} from './change-header';
   import {pt} from '$lib/views/view-text';
   import {existing, type SinceThen} from './since-then';
   import {cn} from '$lib/utils';
@@ -77,24 +77,7 @@
     }
   });
 
-  // A link reads "<from> part of <to>" or "<from> variant of <to>". The one side that can be a sense is the component or the main entry.
-  const link = $derived.by(() => {
-    if (kind === 'complexFormComponent') {
-      const cfc = anySnapshot as IComplexFormComponent | undefined;
-      return cfc && {
-        from: {id: cfc.componentEntryId, headword: cfc.componentHeadword, senseId: cfc.componentSenseId},
-        to: {id: cfc.complexFormEntryId, headword: cfc.complexFormHeadword, senseId: undefined},
-      };
-    }
-    if (kind === 'variant') {
-      const variant = anySnapshot as IVariant | undefined;
-      return variant && {
-        from: {id: variant.variantEntryId, headword: variant.variantHeadword, senseId: undefined},
-        to: {id: variant.mainEntryId, headword: variant.mainHeadword, senseId: variant.mainSenseId},
-      };
-    }
-    return undefined;
-  });
+  const link = $derived(linkEnds(kind, anySnapshot));
   const fromEntry = $derived(link && context.affectedEntries.find(e => e.id === link.from.id));
   const toEntry = $derived(link && context.affectedEntries.find(e => e.id === link.to.id));
 

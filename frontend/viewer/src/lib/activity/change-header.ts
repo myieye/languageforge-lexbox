@@ -1,4 +1,4 @@
-import type {IActivityChangeInfo, IChangeEntity} from '$lib/dotnet-types';
+import type {IActivityChangeInfo, IChangeEntity, IComplexFormComponent, IVariant} from '$lib/dotnet-types';
 import {formatSenseLabel} from '$lib/entry-editor/sense-ref';
 import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
 import {isObjectType} from '$lib/entry-editor/diff-view/diff-fields';
@@ -20,6 +20,28 @@ export function changeKind(entityType: string): ChangeKind {
 /** A link between two entries, named by both of them instead of by one. */
 export function isLink(kind: ChangeKind): kind is 'complexFormComponent' | 'variant' {
   return kind === 'complexFormComponent' || kind === 'variant';
+}
+
+type LinkEnd = {id: string; headword: string | undefined; senseId?: string};
+
+/** A link reads "<from> part of <to>" or "<from> variant of <to>". Only the component and the main entry can be a sense. */
+export function linkEnds(kind: ChangeKind, link: object | undefined): {from: LinkEnd; to: LinkEnd} | undefined {
+  if (!link) return undefined;
+  if (kind === 'complexFormComponent') {
+    const cfc = link as IComplexFormComponent;
+    return {
+      from: {id: cfc.componentEntryId, headword: cfc.componentHeadword, senseId: cfc.componentSenseId},
+      to: {id: cfc.complexFormEntryId, headword: cfc.complexFormHeadword},
+    };
+  }
+  if (kind === 'variant') {
+    const variant = link as IVariant;
+    return {
+      from: {id: variant.variantEntryId, headword: variant.variantHeadword},
+      to: {id: variant.mainEntryId, headword: variant.mainHeadword, senseId: variant.mainSenseId},
+    };
+  }
+  return undefined;
 }
 
 /** The change's serialized type discriminator, e.g. "SetOrderChange:Sense", which the generated IChange type leaves out. */

@@ -8,6 +8,7 @@ import {DemoProjectPage} from './demo-project.page';
 const dialectalType = '024b62c9-93b3-41a0-ab19-587a0030219a';
 const pluralType = 'a32f1d1c-4832-46a2-9732-c2276d6547e8';
 const unknownType = '00000000-0000-0000-0000-0000000000ff';
+const newType = '00000000-0000-0000-0000-0000000000ee';
 const unspecified = '3942addb-99fd-43e9-ab7d-99025ceb0d4e';
 const freeType = '4343b1ef-b54f-4fa4-9998-271319a6d74c';
 const spelling = '0c4663b3-4d9a-47af-b9a1-c8565d8112ed';
@@ -156,6 +157,46 @@ test.describe('Variants', () => {
     await expect(dialog).toBeHidden();
   });
 
+  test('deleting a meaning warns about the variants of that meaning only', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    await projectPage.selectEntryByFilter(seeded.main.headword);
+    await page.locator('.i-mdi-trash-can').nth(1).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText(`It has variants: ${seeded.plural.headword}.`);
+    await expect(dialog).not.toContainText(seeded.dialect.headword);
+  });
+
+  test('ticked types are added to what someone else changed on the link while the menu was open', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    await projectPage.selectEntryByFilter(seeded.main.headword);
+    const chip = field(page, 'variants').getByRole('button', {name: seeded.plural.headword});
+    await chip.click();
+    await page.getByRole('menuitemcheckbox', {name: 'Free Variant'}).click();
+    await page.evaluate(async ({id, variantId, type}) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await api.getEntry(id))!;
+      const variants = entry.variants.map(link => link.variantEntryId === variantId ? {...link, hideMinorEntry: true, types: [...link.types, {id: type, order: 2}]} : link);
+      await api.updateEntry(entry, {...entry, variants});
+    }, {id: seeded.main.id, variantId: seeded.plural.id, type: spelling});
+    await expect(chip).toContainText('Plural, Spelling Variant, Free Variant');
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await storedLinks(page, seeded.plural.id, 'variantOf'))[0])
+      .toMatchObject({hideMinorEntry: true, types: [{id: pluralType, order: 1}, {id: spelling, order: 2}, {id: freeType, order: 3}]});
+  });
+
+  test('a type that arrives with a sync gets its name on the links that use it', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    await projectPage.selectEntryByFilter(seeded.plural.headword);
+    await expect(field(page, 'variantOf')).toContainText('Plural');
+    await page.evaluate(async ({id, type}) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      await api.createVariantType({id: type, name: {en: 'Whispered'}});
+      const entry = (await api.getEntry(id))!;
+      await api.updateEntry(entry, {...entry, variantOf: entry.variantOf.map(link => ({...link, types: [{id: type, order: 1}]}))});
+    }, {id: seeded.plural.id, type: newType});
+    await expect(field(page, 'variantOf')).toContainText('Whispered');
+  });
+
   test('adding a variant links the picked word to this one, unspecified until a type is ticked', async ({page}) => {
     const {projectPage, seeded} = await open(page);
     await projectPage.selectEntryByFilter(seeded.main.headword);
@@ -280,7 +321,22 @@ test.describe('Variants', () => {
       await dialog.getByRole('button', {name: 'Cancel'}).click();
       await expect(page.locator(`[data-field-id="${fieldId}"]`)).not.toContainText(seeded.free.headword);
     }
-    // The shorter circle can't even be picked
+    // The other way round: main can't be a variant or complex form of free, seen from free
+    await projectPage.selectEntryByFilter(seeded.free.headword);
+    for (const [fieldId, button, dialogName] of [['variants', 'Variant', 'Add variant'], ['complexForms', 'Part of', 'Add part of']] as const) {
+      await page.locator(`[data-field-id="${fieldId}"]`).getByRole('button', {name: button, exact: true}).click();
+      const dialog = page.getByRole('dialog', {name: dialogName});
+      await pick(dialog, seeded.main.headword);
+      await expect(dialog.getByRole('alert')).toContainText(`Can't link ${seeded.main.headword}, because it would make a circle`);
+      await dialog.getByRole('button', {name: 'Cancel'}).click();
+    }
+    await projectPage.selectEntryByFilter(seeded.main.headword);
+    // Neither the shorter circle nor a second link to the same word can even be picked
+    await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
+    const variantDialog = page.getByRole('dialog', {name: 'Add variant'});
+    await variantDialog.getByPlaceholder('Find word...').fill(seeded.dialect.headword);
+    await expect(variantDialog.getByRole('row', {name: seeded.dialect.headword}).first()).toBeDisabled();
+    await variantDialog.getByRole('button', {name: 'Cancel'}).click();
     await field(page, 'variantOf').getByRole('button', {name: 'Variant of', exact: true}).click();
     const dialog = page.getByRole('dialog', {name: 'Add variant of'});
     await dialog.getByPlaceholder('Find word...').fill(seeded.dialect.headword);
