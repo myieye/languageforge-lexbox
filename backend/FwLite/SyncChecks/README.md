@@ -74,4 +74,4 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it:
 - Fonts of writing systems: a change that stays behind counts as backlog
 - Whether results change without a network connection. liblcm looks up new writing systems online.
 - Commits without a known failure list: only the 25 of a normal run and 7 that used to be in it have been through it, so a full run will report bugs that are known under other commits
-- Isolation from the machine's shared writing systems on Windows, where a process can't choose that folder
+- Full isolation from the user's shared writing systems on Windows. Each workspace has its own, but liblcm still looks at the user's while it opens a project, and only on Linux and macOS can a process choose that folder.

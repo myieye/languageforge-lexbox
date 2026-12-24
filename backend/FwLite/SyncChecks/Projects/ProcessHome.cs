@@ -5,6 +5,7 @@ namespace SyncChecks.Projects;
 /// <summary>
 /// liblcm shares writing system files between all projects of a user, and changes them when it saves a project.
 /// Each test process gets a folder of its own for them, so that results don't depend on the machine or on another test run.
+/// <see cref="WorkspaceProjectLoader"/> does the same for each scenario.
 /// </summary>
 public static class ProcessHome
 {
