@@ -272,21 +272,18 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         var variant = Variant.FromEntries(variantEntry, entry, sense.Id) with
         {
-            Types = [variantType.ToRef(1)],
+            Types = [variantType.ToRef()],
             HideMinorEntry = true,
             Comment = new() { { "en", new RichString("test comment") } }
         };
         var addVariantChange = new AddVariantChange(variant);
         yield return new ChangeWithDependencies(addVariantChange, [createVariantEntryChange, createEntryChange, createSenseChange, createVariantTypeChange]);
 
-        var addVariantTypeChange = new AddVariantTypeChange(variant.Id, variantType2.Id, new BetweenPosition(null, variantType.Id));
+        var addVariantTypeChange = new AddVariantTypeChange(variant.Id, variantType2.Id);
         yield return new ChangeWithDependencies(addVariantTypeChange, [createVariantType2Change, addVariantChange]);
 
-        var reorderVariantTypeChange = new ReorderVariantTypeChange(variant.Id, variantType2.Id, 1.5);
-        yield return new ChangeWithDependencies(reorderVariantTypeChange, [addVariantTypeChange]);
-
         var removeVariantTypeChange = new RemoveVariantTypeChange(variant.Id, variantType2.Id);
-        yield return new ChangeWithDependencies(removeVariantTypeChange, [reorderVariantTypeChange]);
+        yield return new ChangeWithDependencies(removeVariantTypeChange, [addVariantTypeChange]);
 
         yield return new ChangeWithDependencies(new MoveVariantWithSenseChange(variant.Id), [addVariantChange, setSenseEntryChange]);
         yield return new ChangeWithDependencies(new MoveComponentWithSenseChange(complexFormComponent.Id), [createComplexFormComponentChange, setSenseEntryChange]);

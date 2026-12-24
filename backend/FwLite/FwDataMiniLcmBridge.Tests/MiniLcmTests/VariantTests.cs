@@ -367,7 +367,6 @@ public class VariantTestsSharedRef(ProjectLoaderFixture fixture) : MiniLcmTestBa
 
         await Api.AddVariantType(main, Dialectal);
         await Api.RemoveVariantType(main, Spelling);
-        await Api.MoveVariantType(main, Spelling, new BetweenPosition(null, Dialectal));
 
         _sharedRef.ComponentLexemesRS.Should().HaveCount(2);
     }

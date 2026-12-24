@@ -186,7 +186,6 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             new JsonPatchChange<VariantType>(type, new JsonPatchDocument<VariantType>().Replace(t => t.Name["en"], "Spelling")),
             new AddVariantChange(link, variant.Id, main.Id, main.Senses[0].Id, [new VariantTypeRef { Id = deletedType }]),
             new AddVariantTypeChange(link, type),
-            new ReorderVariantTypeChange(link, type, 0),
             new RemoveVariantTypeChange(link, deletedType),
             new DeleteChange<VariantType>(deletedType),
             new JsonPatchChange<Variant>(link, new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true)),

@@ -57,20 +57,14 @@ public class CrdtVariantApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
         return ChangeExisting(variant, existing => new DeleteChange<Variant>(existing.Id));
     }
 
-    public Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null)
+    public Task AddVariantType(Variant variant, Guid variantTypeId)
     {
-        return ChangeExisting(variant, existing => new AddVariantTypeChange(existing.Id, variantTypeId, position));
+        return ChangeExisting(variant, existing => new AddVariantTypeChange(existing.Id, variantTypeId));
     }
 
     public Task RemoveVariantType(Variant variant, Guid variantTypeId)
     {
         return ChangeExisting(variant, existing => new RemoveVariantTypeChange(existing.Id, variantTypeId));
-    }
-
-    public Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
-    {
-        return ChangeExisting(variant, existing =>
-            new ReorderVariantTypeChange(existing.Id, variantTypeId, OrderPicker.PickOrder(existing.Types, position)));
     }
 
     /// <summary>A link that someone else deleted stays deleted. FieldWorks can still have the sense in the entry it was in before</summary>

@@ -85,7 +85,6 @@ internal static class ActivityChangeInfoResolver
                 case RemoveComplexFormTypeChange r: complexFormTypeIds.Add(r.ComplexFormTypeId); break;
                 case AddVariantTypeChange a: variantTypeIds.Add(a.VariantTypeId); break;
                 case RemoveVariantTypeChange r: variantTypeIds.Add(r.VariantTypeId); break;
-                case ReorderVariantTypeChange r: variantTypeIds.Add(r.VariantTypeId); break;
                 case AddEntryComponentChange a:
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
@@ -250,7 +249,7 @@ internal static class ActivityChangeInfoResolver
             // A deleted component link (e.g. "Removed component"): name the component from the recovered link.
             _ when change.Change.EntityType == typeof(ComplexFormComponent)
                    && components.TryGetValue(change.EntityId, out var link) => EntryTarget(link.ComponentEntryId),
-            AddVariantTypeChange or RemoveVariantTypeChange or ReorderVariantTypeChange => TextTarget(TargetLabel(change)),
+            AddVariantTypeChange or RemoveVariantTypeChange => TextTarget(TargetLabel(change)),
             // The subject is the variant, so name what it's a variant of
             _ when change.Change.EntityType == typeof(Variant)
                    && variants.TryGetValue(change.EntityId, out var variant) => EntryTarget(variant.MainEntryId),
@@ -276,7 +275,6 @@ internal static class ActivityChangeInfoResolver
             RemoveComplexFormTypeChange r when complexFormTypes.TryGetValue(r.ComplexFormTypeId, out var cft) => Label(cft.Name),
             AddVariantTypeChange a when variantTypes.TryGetValue(a.VariantTypeId, out var type) => Label(type.Name),
             RemoveVariantTypeChange r when variantTypes.TryGetValue(r.VariantTypeId, out var type) => Label(type.Name),
-            ReorderVariantTypeChange r when variantTypes.TryGetValue(r.VariantTypeId, out var type) => Label(type.Name),
             // Sense create/delete pair with the ResolveSubject override above: subject is the parent entry
             // headword, target names the sense ("gwa₁ · Added sense senseN").
             CreateSenseChange or DeleteChange<Sense> when senses.TryGetValue(change.EntityId, out var sense) => SenseLabel(sense),

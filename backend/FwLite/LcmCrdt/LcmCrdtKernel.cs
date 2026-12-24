@@ -517,7 +517,6 @@ public static class LcmCrdtKernel
                 .Change<DeleteChange<Variant>>()
                 .Change<AddVariantTypeChange>()
                 .Change<RemoveVariantTypeChange>()
-                .Change<ReorderVariantTypeChange>()
                 .Change<MoveVariantWithSenseChange>()
                 .Change<MoveComponentWithSenseChange>()
                 //its loop check now also follows variants

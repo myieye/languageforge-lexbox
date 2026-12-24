@@ -220,21 +220,15 @@ public partial class MiniLcmApiNotifyWrapper(
         NotifyVariantChanged(variant);
     }
 
-    async Task IMiniLcmWriteApi.AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position)
+    async Task IMiniLcmWriteApi.AddVariantType(Variant variant, Guid variantTypeId)
     {
-        await _api.AddVariantType(variant, variantTypeId, position);
+        await _api.AddVariantType(variant, variantTypeId);
         NotifyVariantChanged(variant);
     }
 
     async Task IMiniLcmWriteApi.RemoveVariantType(Variant variant, Guid variantTypeId)
     {
         await _api.RemoveVariantType(variant, variantTypeId);
-        NotifyVariantChanged(variant);
-    }
-
-    async Task IMiniLcmWriteApi.MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
-    {
-        await _api.MoveVariantType(variant, variantTypeId, position);
         NotifyVariantChanged(variant);
     }
 

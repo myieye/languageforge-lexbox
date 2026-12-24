@@ -340,19 +340,14 @@ public class CrdtMiniLcmApi(
         await variantApi.DeleteVariant(variant);
     }
 
-    public async Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null)
+    public async Task AddVariantType(Variant variant, Guid variantTypeId)
     {
-        await variantApi.AddVariantType(variant, variantTypeId, position);
+        await variantApi.AddVariantType(variant, variantTypeId);
     }
 
     public async Task RemoveVariantType(Variant variant, Guid variantTypeId)
     {
         await variantApi.RemoveVariantType(variant, variantTypeId);
-    }
-
-    public async Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
-    {
-        await variantApi.MoveVariantType(variant, variantTypeId, position);
     }
     #endregion
 

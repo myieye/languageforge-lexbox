@@ -420,9 +420,7 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
                 .WithoutStrictOrderingFor(e => e.VariantOf) // sorted by key
                 .WithoutStrictOrderingFor(e => e.Variants)
                 .For(e => e.VariantOf).Exclude(v => v.VariantHeadword)
-                .For(e => e.Variants).Exclude(v => v.MainHeadword)
-                .For(e => e.VariantOf).For(v => v.Types).Exclude(t => t.Order)
-                .For(e => e.Variants).For(v => v.Types).Exclude(t => t.Order);
+                .For(e => e.Variants).Exclude(v => v.MainHeadword);
             if (currentApiType == ApiType.FwData)
             {
                 // does not support changing MorphType yet (see UpdateEntryProxy.MorphType)

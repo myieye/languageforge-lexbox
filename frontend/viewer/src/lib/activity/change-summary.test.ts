@@ -276,7 +276,6 @@ describe('describeChange', () => {
     'delete:Variant',
     'AddVariantTypeChange',
     'RemoveVariantTypeChange',
-    'ReorderVariantTypeChange',
   ]);
 
   it('handles every backend change type (generated list) or allows it as intentionally generic', () => {
