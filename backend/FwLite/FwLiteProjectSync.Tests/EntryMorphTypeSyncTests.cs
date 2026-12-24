@@ -148,22 +148,25 @@ public class EntryMorphTypeSyncTests(SyncFixture fixture) : IClassFixture<SyncFi
     }
 
     [Theory]
-    [InlineData(MorphTypeKind.Suffix)]
-    [InlineData(MorphTypeKind.Circumfix)]
-    [InlineData(MorphTypeKind.Unknown)]
-    public async Task BlockedChangeFromAnOldAppIsResetAndSettles(MorphTypeKind blocked)
+    [InlineData(MorphTypeKind.Stem, MorphTypeKind.Suffix)]
+    [InlineData(MorphTypeKind.Stem, MorphTypeKind.Circumfix)]
+    [InlineData(MorphTypeKind.Stem, MorphTypeKind.Unknown)]
+    // The same kind of form object, but a circumfix has extra parts
+    [InlineData(MorphTypeKind.Suffix, MorphTypeKind.Circumfix)]
+    [InlineData(MorphTypeKind.Circumfix, MorphTypeKind.Suffix)]
+    public async Task BlockedChangeFromAnOldAppIsResetAndSettles(MorphTypeKind from, MorphTypeKind blocked)
     {
-        var entry = await CreateInFwData("word", MorphTypeKind.Stem);
+        var entry = await CreateInFwData("word", from);
         await Import();
         // Straight to the CRDT, like an app without the rule
         await Change(fixture.CrdtApi, entry.Id, e => { e.MorphType = blocked; e.CitationForm["en"] = "citation"; });
 
         await Sync();
-        await ExpectMorphType(entry.Id, blocked, MorphTypeKind.Stem);
+        await ExpectMorphType(entry.Id, blocked, from);
         (await FwData.GetEntry(entry.Id))!.CitationForm["en"].Should().Be("citation");
 
         await Sync();
-        await ExpectMorphType(entry.Id, MorphTypeKind.Stem, MorphTypeKind.Stem);
+        await ExpectMorphType(entry.Id, from, from);
         await ExpectNothingToSync();
     }
 
