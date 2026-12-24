@@ -136,6 +136,19 @@ and only together with `preserveAllFieldWorksCommits=true`, because the new snap
 fail and the route says what to do: delete `pending_merge/` by hand, at the cost of what FW Lite users changed since in the fields that FieldWorks
 changed in that merge. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
 
+**A repo that was reset.** An admin's project reset deletes FwHeadless's Mercurial working copy, but not its Harmony database or
+the snapshot. With an older backup in the repo, a merge would take everything newer for deleted in FieldWorks. So the reset
+records the last commit that FwHeadless and Lexbox both had, and the next job only merges if the new clone builds on it. Otherwise the job
+fails with `ProjectIncompatible` and changes nothing. That ends when:
+
+- a FieldWorks user who still has that commit does a Send/Receive, or
+- an admin restores a backup that has it, or
+- an admin accepts the repo as it is, with `regenerate-snapshot` at the last Harmony commit from before the backup. The next merge then adds
+  the newer entries to FwData.
+
+If the working copy was already gone or damaged at the reset, the last commit is unknown and only the last way is left. A repo that was
+rebuilt with new commit ids is refused too, even if it has the same entries.
+
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and
 checked again when its queued job starts. Only an admin can unblock it (or block a project by hand); there's no
