@@ -9,7 +9,7 @@ public static class ReplayKnownFailures
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
         .. SameBug("#3204",
-            "FLEx hid or removed writing systems. Sync adds them back to FLEx, but without their language name. The next sync takes the name liblcm knows, or the code if it knows none, for an edit in FLEx, and FwLite loses its own.",
+            "FLEx hid or removed writing systems. Sync adds them back to FLEx.",
             (Damaged, "(shared settings).(created)", [("cf1566a28cb7", 2)]),
             (Damaged, "(shared settings).Abbreviation", [("cf1566a28cb7", 3)]),
             (Damaged, "LangProject.AnalysisWss", [("cf1566a28cb7", 1)]),
@@ -18,10 +18,7 @@ public static class ReplayKnownFailures
             (Damaged, "LangProject.VernWss", [("cf1566a28cb7", 1)]),
             (DiffersFromImport, "WritingSystems.Analysis (count)", [("cf1566a28cb7", 1)]),
             (DiffersFromImport, "WritingSystems.Vernacular (count)", [("cf1566a28cb7", 1)]),
-            (Echo, "Forward, FLEx files", [("cf1566a28cb7", 1)]),
-            (SecondSyncNotEmpty, "Backward again, jsonPatch:WritingSystem", [("cf1566a28cb7", 3)]),
-            (SecondSyncNotEmpty, "Forward again, jsonPatch:WritingSystem", [("cf1566a28cb7", 2)]),
-            (WrongValue, "(shared settings).LanguageName", [("cf1566a28cb7", 1)])),
+            (Echo, "Forward, FLEx files", [("cf1566a28cb7", 1)])),
 
         .. SameBug("#3246",
             "Homograph numbers drift: FLEx numbers homographs itself, so the number FwLite syncs is overwritten or was already different",
