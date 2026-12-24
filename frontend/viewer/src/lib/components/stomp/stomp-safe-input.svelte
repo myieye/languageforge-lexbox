@@ -1,6 +1,7 @@
 <script lang="ts">
   import {untrack, type ComponentProps} from 'svelte';
   import {Input} from '../ui/input';
+  import ReplacedTextNote from './replaced-text-note.svelte';
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
   import {onEditorCommit} from '../editor/editor-root.svelte';
@@ -48,3 +49,4 @@
     rest,
   )}
 />
+<ReplacedTextNote text={guard.replacedText} />

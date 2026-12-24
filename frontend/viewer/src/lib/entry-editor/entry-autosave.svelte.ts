@@ -7,7 +7,7 @@ import {AppNotification} from '$lib/notifications/notifications';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
-import {Autosave} from './autosave.svelte';
+import {Autosave, type Removed} from './autosave.svelte';
 
 type EntryAutosave = Autosave<ReadonlyDeep<IEntry>>;
 
@@ -46,12 +46,17 @@ export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
   };
 }
 
-export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[]) => void {
+export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[], removed?: Removed) => void {
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
-  return (edited, typedTexts) => {
-    const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView);
+  return (edited, typedTexts, removed) => {
+    const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView) || gt`Untitled`;
     const text = typedTexts.join('\n');
-    AppNotification.error(gt`Some of your last changes to "${headword}" were not saved`, text, text);
+    const title =
+      removed === 'all' ? gt`"${headword}" was deleted while you were changing it`
+      : removed === 'part' ? gt`Part of "${headword}" was removed or moved while you were changing it`
+      : gt`Some of your last changes to "${headword}" were not saved`;
+    // A field that is removed is reported at once, and again when its text is saved.
+    AppNotification.error(title, text, text, `not-saved-${edited.id}-${text}`);
   };
 }
