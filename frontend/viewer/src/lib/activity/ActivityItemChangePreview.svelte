@@ -15,10 +15,9 @@
   import {useWritingSystemService} from '$project/data';
   import ActivityChangeHeader from './ActivityChangeHeader.svelte';
   import {senseInEntry, senseLabel} from '$lib/entry-editor/sense-ref';
-  import {changeLabelOverrides} from './change-type-groups';
-  import {changeType} from './change-summary';
+  import {changeLabel} from './change-labels';
   import {changeBadge, changeKind, isReorder, parentCrumb} from './change-header';
-  import {pt} from '$lib/views/view-text';
+  import {pt, tvt} from '$lib/views/view-text';
   import {existing, type SinceThen} from './since-then';
   import {cn} from '$lib/utils';
 
@@ -56,10 +55,6 @@
   const gone = $derived(!!diffBefore && !diffAfter);
   const fresh = $derived(!diffBefore && !!diffAfter);
 
-  const changeLabel = $derived.by(() => {
-    const override = changeLabelOverrides[changeType(change?.change)];
-    return override ? $t(override) : context.changeName;
-  });
   const kind = $derived(changeKind(context.entityType));
   const reorder = $derived(isReorder(change));
   const showNote = $derived(!since && !reorder);
@@ -134,7 +129,7 @@
 {/snippet}
 
 {#snippet commentIdentity()}
-  {context.entityType === 'CommentThread' ? $t`Conversation` : $t`Comment`}
+  {context.entityType === 'CommentThread' ? $t`Conversation` : $t({message: 'Comment', context: 'noun'})}
 {/snippet}
 
 {#snippet linkEnd(entry: IEntry | undefined, snapshotHeadword: string | undefined)}
@@ -179,7 +174,7 @@
 <div class={cn(gone && 'diff-gone', fresh && 'diff-new')}>
   {#if anchor || cfc || kind === 'comment'}
     <div class="mb-3">
-      <ActivityChangeHeader label={changeLabel} {crumbs} {badge} {actions} {now}
+      <ActivityChangeHeader label={change ? pt($tvt(changeLabel(change, context)), viewService.currentView) : context.changeName} {crumbs} {badge} {actions} {now}
                             identity={cfc ? componentIdentity : kind === 'comment' ? commentIdentity : anchorIdentity} />
     </div>
   {/if}

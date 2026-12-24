@@ -413,6 +413,10 @@ msgstr "Aktiviti"
 msgid "Activity type"
 msgstr ""
 
+#: src/lib/activity/ChangeTypeFilter.svelte
+msgid "Activity type: {0}"
+msgstr ""
+
 #. Error boundary title shown if the whole Activity view crashes while rendering.
 #: src/lib/activity/ActivityView.svelte
 msgid "Activity view failed"
@@ -431,7 +435,8 @@ msgstr ""
 msgid "Add audio"
 msgstr "Tambah audio"
 
-#: src/lib/activity/change-type-groups.ts
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
 msgid "Add comment"
 msgstr ""
 
@@ -442,9 +447,15 @@ msgstr ""
 msgid "Add complex form"
 msgstr "Tambah bentuk kompleks"
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add complex form type"
+msgstr ""
+
 #. Button to add component
 #. Adds an existing entry as a component of this compound word
 #. Example: If "sunflower" is a compound, add entries "sun" and "flower" as components
+#: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 msgid "Add component"
 msgstr "Tambah komponen"
@@ -459,6 +470,16 @@ msgstr ""
 msgid "Add entry “{0}”"
 msgstr ""
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add entry to publication"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add example"
+msgstr ""
+
 #. Button to add example sentence
 #. Adds sentence/phrase showing how a word is used in context
 #. Each example can have translation and source reference
@@ -467,6 +488,11 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add Example"
 msgstr "Tambah Contoh"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add meaning"
+msgstr ""
 
 #. Button label
 #. Relevant view: Lite
@@ -478,6 +504,16 @@ msgstr "Tambah Contoh"
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add Meaning"
 msgstr "Tambah Makna"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add media file"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add media file to upload later"
+msgstr ""
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Add my version"
@@ -495,9 +531,29 @@ msgstr "Tambah perkataan baharu"
 msgid "Add part of"
 msgstr "Tambah sebahagian daripada"
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add picture"
+msgstr ""
+
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Add Picture"
 msgstr "Tambah gambar"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add plugin"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add semantic domain"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add sense"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Add Meaning"
@@ -528,10 +584,20 @@ msgstr "Tambah ke kamus"
 msgid "Add to project"
 msgstr ""
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add translation"
+msgstr ""
+
 #. Dialog title
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Add Word"
 msgstr "Tambah Perkataan"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Add word to publication"
+msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Add your first entry to start building your dictionary."
@@ -762,6 +828,7 @@ msgstr ""
 msgid "Audio"
 msgstr "Audio"
 
+#. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Audio & media"
 msgstr ""
@@ -955,8 +1022,28 @@ msgstr ""
 msgid "Change entry “{0}”"
 msgstr ""
 
+#. Shown for a change that this version does not know. It was made by someone with a newer version.
+#: src/lib/activity/change-labels.ts
+msgid "Change from a newer version of FieldWorks Lite"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "Change it before adding"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Change part of speech"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Change publication"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Change semantic domain"
 msgstr ""
 
 #. Activity-log line. {0} = field label (e.g. "Part of speech") or singular list-item noun (e.g. "complex form type"). Used when the new value is unknown or not displayed.
@@ -1011,6 +1098,16 @@ msgstr "Menyemak kemas kini..."
 
 #: src/project/sync/FolderPicker.svelte
 msgid "Choose a folder"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Choose default translation"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Choose main publication"
 msgstr ""
 
 #. Button label
@@ -1091,11 +1188,16 @@ msgstr ""
 msgid "Color"
 msgstr "Warna"
 
-#: src/lib/activity/ActivityItemChangePreview.svelte
+#. Noun: one comment
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-#: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Comment"
 msgstr "Komen"
+
+#: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/entry-editor/diff-view/diff-fields.ts
+msgctxt "noun"
+msgid "Comment"
+msgstr ""
 
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Commenter"
@@ -1320,12 +1422,23 @@ msgstr "Mencipta"
 msgid "Create a new FieldWorks Lite project"
 msgstr "Buat projek FieldWorks Lite baru"
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Create complex form type"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Create custom view"
+msgstr ""
+
 #. Dialog title when creating a new custom view.
 #: src/lib/views/custom/CreateCustomViewDialog.svelte
 msgid "Create Custom View"
 msgstr "Buat Paparan Tersuai"
 
 #. Button label (view-dependent: "Create entry" in Classic, "Add new word" in Lite)
+#: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/NewEntryButton.svelte
 msgid "Create entry"
 msgstr "Cipta Entri"
@@ -1342,10 +1455,40 @@ msgstr "Cipta Entri"
 msgid "Create Example Project"
 msgstr "Cipta Projek Contoh"
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Create morph type"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Create part of speech"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Create publication"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Create semantic domain"
+msgstr ""
+
 #. Submit button in the create custom view dialog.
 #: src/lib/views/custom/CreateCustomViewDialog.svelte
 msgid "Create View"
 msgstr "Buat Pandangan"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Create word"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Create writing system"
+msgstr ""
 
 #. Activity-log line. {0} = singular noun for a vocabulary object type (e.g. "part of speech", "custom view"); a chip with the created item's name follows.
 #: src/lib/activity/ChangeSummary.svelte
@@ -1460,12 +1603,29 @@ msgstr "Hapus"
 msgid "Delete {0}"
 msgstr "Hapus {0}"
 
-#: src/lib/activity/change-type-groups.ts
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
 msgid "Delete comment"
 msgstr ""
 
-#: src/lib/activity/change-type-groups.ts
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete complex form type"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
 msgid "Delete conversation"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete custom view"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete entry"
 msgstr ""
 
 #. Relevant view: Classic
@@ -1475,9 +1635,54 @@ msgstr ""
 msgid "Delete Entry"
 msgstr "Padam Entri"
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete example"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete meaning"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete media file"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete part of speech"
+msgstr ""
+
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Delete Picture"
 msgstr "Padam Gambar"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete plugin"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete publication"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete semantic domain"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete sense"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete word"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Delete Entry"
@@ -1485,6 +1690,11 @@ msgstr "Padam Gambar"
 #: src/project/browse/EntryMenu.svelte
 msgid "Delete Word"
 msgstr "Padam Perkataan"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Delete writing system"
+msgstr ""
 
 #. Badge in the activity change preview: the item itself was deleted. Compare "Removed", where only a link was removed and the item still exists
 #: src/lib/activity/ActivityChangeHeader.svelte
@@ -1510,6 +1720,7 @@ msgstr ""
 msgid "Deleted comment"
 msgstr ""
 
+#. Line in the activity list, past tense
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Deleted conversation"
 msgstr ""
@@ -1731,7 +1942,7 @@ msgstr "Sunting"
 msgid "Edit {0}"
 msgstr ""
 
-#: src/lib/activity/change-type-groups.ts
+#: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "Edit comment"
 msgstr "Sunting komen"
@@ -1740,14 +1951,29 @@ msgstr "Sunting komen"
 msgid "Edit complex form"
 msgstr ""
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit complex form type"
+msgstr ""
+
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Edit component"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit custom view"
 msgstr ""
 
 #. Dialog title when editing an existing custom view.
 #: src/lib/views/custom/EditCustomViewDialog.svelte
 msgid "Edit Custom View"
 msgstr "Sunting Tinjauan Tersuai"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit entry"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Edit Word"
@@ -1756,12 +1982,72 @@ msgstr "Sunting Tinjauan Tersuai"
 msgid "Edit Entry"
 msgstr ""
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit example"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit meaning"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit media file details"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit morph type"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit part of speech"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit picture"
+msgstr ""
+
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Edit Picture"
 msgstr "Sunting Gambar"
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit plugin"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit publication"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit semantic domain"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit sense"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit translation"
+msgstr ""
+
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Edit whole word"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit word"
 msgstr ""
 
 #. Relevant view: Lite
@@ -1771,12 +2057,19 @@ msgstr ""
 msgid "Edit Word"
 msgstr ""
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Edit writing system"
+msgstr ""
+
 #. Tooltip/aria-label for the "changed" change-category badge icon on an activity row (paired with "Added", "Removed", "Reordered").
 #: src/lib/activity/ActivityView.svelte
 msgid "Edited"
 msgstr ""
 
 #. Activity-log line. {0} = singular noun for a vocabulary object type (e.g. "part of speech", "morph type"); a chip with the edited item's name follows.
+#: src/lib/activity/ChangeSummary.svelte
+#: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Edited {0}"
 msgstr ""
@@ -1828,6 +2121,7 @@ msgstr ""
 msgid "entries"
 msgstr ""
 
+#. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Entries"
 msgstr ""
@@ -2669,6 +2963,7 @@ msgstr "Terang"
 msgid "List mode"
 msgstr "Mod senarai"
 
+#. Group in the activity filter: parts of speech, semantic domains, writing systems, custom views and so on
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Lists & settings"
 msgstr ""
@@ -2873,6 +3168,7 @@ msgstr ""
 msgid "meanings"
 msgstr ""
 
+#. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Meanings"
 msgstr ""
@@ -2996,6 +3292,26 @@ msgstr ""
 #: src/lib/entry-editor/ItemListItem.svelte
 msgid "Move"
 msgstr "Gerak"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Move example to another meaning"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Move example to another sense"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Move meaning to another word"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Move sense to another entry"
+msgstr ""
 
 #. Badge or screen-reader marker in the activity change preview: this change only moved the item to another place in its list (e.g. reordered senses)
 #: src/lib/activity/ActivityChangeHeader.svelte
@@ -3140,6 +3456,11 @@ msgstr "Tiada audio"
 #: src/lib/activity/ActivityFilter.svelte
 msgid "No authors"
 msgstr "Tiada pengarang"
+
+#. Shown for a saved step that holds no changes
+#: src/lib/activity/ActivityView.svelte
+msgid "No changes"
+msgstr ""
 
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "No custom views yet. Create one to choose which fields and writing systems are shown."
@@ -4012,8 +4333,43 @@ msgstr "Tanggalkan"
 msgid "Remove audio"
 msgstr "Buang audio"
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Remove complex form type"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Remove component"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Remove entry from publication"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Remove from project"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Remove picture"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Remove semantic domain"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Remove translation"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Remove word from publication"
 msgstr ""
 
 #. In a plugin's change preview, after a field path like "Sense 2": this item will be deleted
@@ -4056,8 +4412,44 @@ msgstr ""
 msgid "Reopen"
 msgstr "Buka semula"
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Reopen conversation"
+msgstr ""
+
+#. Line in the activity list, past tense
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Reopened conversation"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Reorder components"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Reorder examples"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Reorder meanings"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Reorder pictures"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Reorder senses"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Reorder writing systems"
 msgstr ""
 
 #. Tooltip/aria-label for the "reordered" change-category badge icon on an activity row (paired with "Added", "Removed", "Edited").
@@ -4128,14 +4520,22 @@ msgstr ""
 msgid "Resolve"
 msgstr "Menyelesaikan"
 
-#: src/lib/activity/change-type-groups.ts
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Resolve conversation"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
 msgid "Resolve or reopen conversation"
 msgstr ""
 
+#. Status of a conversation (comments)
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "Resolved"
 msgstr ""
 
+#. Line in the activity list, past tense
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Resolved conversation"
 msgstr ""
@@ -4149,6 +4549,16 @@ msgstr "Mulakan semula"
 #: src/project/browse/EntryView.svelte
 msgid "Restore"
 msgstr "Pulihkan"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Restore entry"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Restore word"
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
@@ -4391,6 +4801,7 @@ msgstr ""
 msgid "senses"
 msgstr ""
 
+#. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Senses"
 msgstr ""
@@ -4490,6 +4901,7 @@ msgstr "Tunjukkan"
 msgid "Show {0} more..."
 msgstr "Tunjukkan {0} lagi..."
 
+#. Button that opens a group in the activity filter. {0} is the group, e.g. "Examples"
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Show {0} types"
 msgstr ""
@@ -4632,7 +5044,8 @@ msgstr "Mulakan perbualan"
 msgid "Start a conversation…"
 msgstr "Mulakan perbualan…"
 
-#: src/lib/activity/change-type-groups.ts
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
 msgid "Start conversation"
 msgstr ""
 
@@ -4648,6 +5061,7 @@ msgstr ""
 msgid "Starts with"
 msgstr "Bermula dengan"
 
+#. Status of a conversation (comments): Resolved or Unresolved
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Status"
 msgstr ""
@@ -5316,6 +5730,7 @@ msgstr ""
 msgid "Unread"
 msgstr "Belum dibaca"
 
+#. Status of a conversation (comments): not resolved yet
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "Unresolved"
 msgstr ""
@@ -5399,6 +5814,11 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "Upload file"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#: src/lib/activity/change-labels.ts
+msgid "Upload media file"
 msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
@@ -5639,6 +6059,7 @@ msgstr "Perkataan atau makna:"
 msgid "words"
 msgstr ""
 
+#. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Words"
 msgstr ""

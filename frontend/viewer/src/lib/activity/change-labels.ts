@@ -1,0 +1,106 @@
+import {msg} from 'svelte-i18n-lingui';
+import type {ChangeType} from '$lib/dotnet-types/generated-types/LcmCrdt/ChangeType';
+import type {IChangeContext, IChangeEntity} from '$lib/dotnet-types';
+import {changeType, isClosingThread} from './change-summary';
+import {vt, type ViewText} from '$lib/views/view-text';
+
+/**
+ * What each kind of change is called on screen: in the activity filter and as the title of a change. A new backend
+ * change type fails type-checking until it gets a name.
+ */
+/* eslint-disable @typescript-eslint/naming-convention -- keys are backend change-type discriminators */
+const CHANGE_LABELS: Record<ChangeType, ViewText> = {
+  CreateEntryChange: vt(msg`Create entry`, msg`Create word`),
+  'jsonPatch:Entry': vt(msg`Edit entry`, msg`Edit word`),
+  'delete:Entry': vt(msg`Delete entry`, msg`Delete word`),
+  AddEntryComponentChange: msg`Add component`,
+  'delete:ComplexFormComponent': msg`Remove component`,
+  'SetOrderChange:ComplexFormComponent': msg`Reorder components`,
+  AddComplexFormTypeChange: msg`Add complex form type`,
+  RemoveComplexFormTypeChange: msg`Remove complex form type`,
+  AddPublicationChange: vt(msg`Add entry to publication`, msg`Add word to publication`),
+  RemovePublicationChange: vt(msg`Remove entry from publication`, msg`Remove word from publication`),
+  ReplacePublicationChange: msg`Change publication`,
+
+  CreateSenseChange: vt(msg`Add sense`, msg`Add meaning`),
+  'jsonPatch:Sense': vt(msg`Edit sense`, msg`Edit meaning`),
+  'delete:Sense': vt(msg`Delete sense`, msg`Delete meaning`),
+  'SetOrderChange:Sense': vt(msg`Reorder senses`, msg`Reorder meanings`),
+  MoveSenseToEntryChange: vt(msg`Move sense to another entry`, msg`Move meaning to another word`),
+  SetPartOfSpeechChange: msg`Change part of speech`,
+  AddSemanticDomainChange: msg`Add semantic domain`,
+  RemoveSemanticDomainChange: msg`Remove semantic domain`,
+  ReplaceSemanticDomainChange: msg`Change semantic domain`,
+  CreateSensePictureChange: msg`Add picture`,
+  UpdateSensePictureChange: msg`Edit picture`,
+  RemoveSensePictureChange: msg`Remove picture`,
+  ReorderSensePictureChange: msg`Reorder pictures`,
+
+  CreateExampleSentenceChange: msg`Add example`,
+  'jsonPatch:ExampleSentence': msg`Edit example`,
+  'delete:ExampleSentence': msg`Delete example`,
+  'SetOrderChange:ExampleSentence': msg`Reorder examples`,
+  MoveExampleSentenceToSenseChange: vt(msg`Move example to another sense`, msg`Move example to another meaning`),
+  AddTranslationChange: msg`Add translation`,
+  UpdateTranslationChange: msg`Edit translation`,
+  RemoveTranslationChange: msg`Remove translation`,
+  SetFirstTranslationIdChange: msg`Choose default translation`,
+
+  'create:remote-resource': msg`Add media file`,
+  'create:pendingUpload': msg`Add media file to upload later`,
+  'uploaded:RemoteResource': msg`Upload media file`,
+  'set:remote-resource-metadata': msg`Edit media file details`,
+  'delete:RemoteResource': msg`Delete media file`,
+
+  CreateCommentThreadChange: msg`Start conversation`,
+  CreateUserCommentChange: msg`Add comment`,
+  EditUserCommentChange: msg`Edit comment`,
+  'delete:UserComment': msg`Delete comment`,
+  SetCommentThreadStatusChange: msg`Resolve or reopen conversation`,
+  'delete:CommentThread': msg`Delete conversation`,
+
+  CreatePartOfSpeechChange: msg`Create part of speech`,
+  'jsonPatch:PartOfSpeech': msg`Edit part of speech`,
+  'delete:PartOfSpeech': msg`Delete part of speech`,
+  CreateSemanticDomainChange: msg`Create semantic domain`,
+  'jsonPatch:SemanticDomain': msg`Edit semantic domain`,
+  'delete:SemanticDomain': msg`Delete semantic domain`,
+  CreatePublicationChange: msg`Create publication`,
+  'jsonPatch:Publication': msg`Edit publication`,
+  'delete:Publication': msg`Delete publication`,
+  SetMainPublicationChange: msg`Choose main publication`,
+  CreateComplexFormType: msg`Create complex form type`,
+  'jsonPatch:ComplexFormType': msg`Edit complex form type`,
+  'delete:ComplexFormType': msg`Delete complex form type`,
+  CreateMorphTypeChange: msg`Create morph type`,
+  'jsonPatch:MorphType': msg`Edit morph type`,
+  CreateWritingSystemChange: msg`Create writing system`,
+  'jsonPatch:WritingSystem': msg`Edit writing system`,
+  'delete:WritingSystem': msg`Delete writing system`,
+  'SetOrderChange:WritingSystem': msg`Reorder writing systems`,
+  CreateCustomViewChange: msg`Create custom view`,
+  EditCustomViewChange: msg`Edit custom view`,
+  'delete:CustomView': msg`Delete custom view`,
+  CreatePluginChange: msg`Add plugin`,
+  EditPluginChange: msg`Edit plugin`,
+  'delete:Plugin': msg`Delete plugin`,
+};
+/* eslint-enable @typescript-eslint/naming-convention */
+
+/** A change type this version doesn't have, so a newer one made it */
+export const UNKNOWN_CHANGE = msg`Change from a newer version of FieldWorks Lite`;
+
+export function changeTypeLabel(type: string): ViewText {
+  return Object.hasOwn(CHANGE_LABELS, type) ? CHANGE_LABELS[type as ChangeType] : UNKNOWN_CHANGE;
+}
+
+const RESTORE_ENTRY = vt(msg`Restore entry`, msg`Restore word`);
+
+/** The name of one change, which can say more than its type: what it did to a conversation, or that it brought an entry back. */
+export function changeLabel({change}: IChangeEntity, {entityType, previousSnapshot, snapshot}: IChangeContext): ViewText {
+  const undeleted = !!previousSnapshot?.deletedAt && !!snapshot && !snapshot.deletedAt;
+  if (undeleted && entityType === 'Entry') return RESTORE_ENTRY;
+  const type = changeType(change);
+  if (type === 'SetCommentThreadStatusChange') return isClosingThread(change) ? msg`Resolve conversation` : msg`Reopen conversation`;
+  return changeTypeLabel(type);
+}

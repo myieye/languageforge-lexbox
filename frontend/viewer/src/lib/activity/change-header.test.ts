@@ -73,7 +73,7 @@ describe('parentCrumb', () => {
 
   it('names the entry, and sense if any, that a comment is on', () => {
     expect(parentCrumb('comment', {entry: nyumba})).toEqual([nyumbaCrumb]);
-    expect(parentCrumb('comment', {entry: nyumba, sense: {label: 'house', number: 2}})).toEqual([nyumbaCrumb, {text: '2 house'}]);
+    expect(parentCrumb('comment', {entry: nyumba, sense: {label: 'house', number: 2}})).toEqual([nyumbaCrumb, {text: '2 · house'}]);
   });
 
   it('keeps the sense when the entry has no headword', () => {

@@ -11,20 +11,23 @@
   import OptionIndicator from '$lib/components/ui/select/option-indicator.svelte';
   import {DONE_LABEL, LONG_LIST, OPEN_MULTI_TRIGGER, OPEN_TRIGGER, OPTION_ROW} from '$lib/components/ui/select/select-list';
   import {cn} from '$lib/utils';
-  import {pt} from '$lib/views/view-text';
+  import {pt, tvt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
-  import {changeTypeSection, changeLabelOverrides, CHANGE_TYPE_SECTIONS, type ChangeTypeSection} from './change-type-groups';
+  import {changeTypeLabel} from './change-labels';
+  import {changeTypeSection, CHANGE_TYPE_SECTIONS, type ChangeTypeSection} from './change-type-groups';
+  import {toggleTypes, typeSelection} from './change-type-selection';
 
-  // Grouped tri-state filter over the generated change types (NN/g filter-hierarchy + PatternFly grouped
-  // checkbox select). Selection semantics: empty = no filter (everything shows); a non-empty set narrows
-  // the feed. Toggles apply instantly — the caller debounces the query, not this component.
-  let {changeTypes, selected, onSelectionChange}: {
+  // An empty selection means no filter. Toggles apply at once; the caller debounces the query.
+  let {changeTypes: allChangeTypes, selected, onSelectionChange}: {
     changeTypes: readonly IActivityChangeType[];
     selected: readonly string[];
     onSelectionChange: (keys: string[]) => void;
   } = $props();
 
   const viewService = useViewService();
+
+  // A conversation always starts with a comment, and the list shows only that comment, so "Add comment" covers both
+  const changeTypes = $derived(allChangeTypes.filter((ct) => ct.key !== 'CreateCommentThreadChange'));
 
   let open = $state(false);
   let search = $state('');
@@ -43,8 +46,7 @@
   }
 
   function typeLabel(ct: IActivityChangeType): string {
-    const override = changeLabelOverrides[ct.key];
-    return override ? $t(override) : ct.label;
+    return pt($tvt(changeTypeLabel(ct.key)), viewService.currentView);
   }
 
   type Section = {id: ChangeTypeSection; label: string; types: IActivityChangeType[]};
@@ -66,19 +68,13 @@
   function visibleTypes(section: Section): IActivityChangeType[] {
     return query ? section.types.filter(matches) : section.types;
   }
-  function selectedCount(types: IActivityChangeType[]): number {
-    return types.filter((ct) => selectedSet.has(ct.key)).length;
-  }
-
-  // Collapsed by default so ~6 header rows orient the eye; a group with a PARTIAL selection auto-expands
-  // when the popover opens (active state must never hide), and searching shows every match regardless.
+  // Groups start collapsed, except those with only some types ticked, so a tick is never hidden
   function onOpenChange(nowOpen: boolean) {
     if (!nowOpen) return;
     search = '';
     expanded.clear();
     for (const section of sections) {
-      const count = selectedCount(section.types);
-      if (count > 0 && count < section.types.length) expanded.add(section.id);
+      if (typeSelection(selected, section.types.map((ct) => ct.key)).state === 'some') expanded.add(section.id);
     }
   }
   watch(() => open, onOpenChange);
@@ -87,31 +83,12 @@
     return !!query || expanded.has(section.id);
   }
 
-  function apply(keys: Set<string>) {
-    onSelectionChange([...keys]);
-  }
-
-  function toggleType(key: string) {
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- transient copy, applied and discarded
-    const next = new Set(selectedSet);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    apply(next);
-  }
-
-  function toggleSection(types: IActivityChangeType[]) {
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- transient copy, applied and discarded
-    const next = new Set(selectedSet);
-    const allSelected = selectedCount(types) === types.length;
-    for (const ct of types) {
-      if (allSelected) next.delete(ct.key);
-      else next.add(ct.key);
-    }
-    apply(next);
+  function toggle(types: IActivityChangeType[]) {
+    onSelectionChange(toggleTypes(selected, types.map((ct) => ct.key), changeTypes.map((ct) => ct.key)));
   }
 
   function reset() {
-    apply(new Set());
+    onSelectionChange([]);
   }
 
   // The Reset button disappears once nothing is selected, so focus must move somewhere that stays
@@ -141,8 +118,6 @@
     else if (e.key === 'ArrowUp') moveFocus(e, -1);
   }
 
-  // Trigger summary: nothing selected → plain label; exactly one leaf (or exactly one whole group) → its
-  // name; anything else → a count. Never truncated name lists.
   const triggerLabel = $derived.by(() => {
     if (selected.length === 0) return $t`Activity type`;
     if (selected.length === 1) {
@@ -159,19 +134,19 @@
 
 {#snippet sectionRows(section: Section)}
   {@const types = visibleTypes(section)}
-  {@const count = selectedCount(types)}
-  {@const state = count === 0 ? false : count === types.length ? true : 'some'}
+  {@const {count, state} = typeSelection(selected, types.map((ct) => ct.key))}
   {#if types.length}
     <div class="flex items-center">
-      <button type="button" class="flex w-11 md:w-9 shrink-0 self-stretch items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+      <button type="button" class="flex w-11 md:w-9 shrink-0 self-stretch items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50 disabled:pointer-events-none"
         aria-label={$t`Show ${section.label} types`}
         aria-expanded={isExpanded(section)}
+        disabled={!!query}
         onclick={() => expanded.has(section.id) ? expanded.delete(section.id) : expanded.add(section.id)}>
         <Icon icon={isExpanded(section) ? 'i-mdi-chevron-down' : 'i-mdi-chevron-right'} class="size-4" />
       </button>
       <button type="button" role="checkbox" aria-checked={state === 'some' ? 'mixed' : state}
         class={cn(OPTION_ROW, rowClass, 'grow font-medium')} data-row onkeydown={onListKeydown}
-        onclick={() => toggleSection(types)}>
+        onclick={() => toggle(types)}>
         <span class="grow">{section.label}</span>
         {#if state === 'some'}
           <span class="text-xs font-normal text-muted-foreground">{count}/{types.length}</span>
@@ -183,7 +158,7 @@
       {#each types as ct (ct.key)}
         <button type="button" role="checkbox" aria-checked={selectedSet.has(ct.key)}
           class={cn(OPTION_ROW, rowClass, 'w-full ps-16 md:ps-14')} data-row onkeydown={onListKeydown}
-          onclick={() => toggleType(ct.key)}>
+          onclick={() => toggle([ct])}>
           <span class="grow">{typeLabel(ct)}</span>
           <OptionIndicator state={selectedSet.has(ct.key)} />
         </button>
@@ -198,6 +173,7 @@
     contentProps={IsMobile.value ? undefined : {class: 'w-80 p-0', align: 'start'}}>
     {#snippet trigger({props})}
       <Button {...props} bind:ref={triggerRef} variant="outline"
+        aria-label={active ? $t`Activity type: ${triggerLabel}` : undefined}
         class={cn('group min-w-0 grow justify-between font-normal', OPEN_TRIGGER, OPEN_MULTI_TRIGGER,
           active && 'rounded-e-none border-e-0 border-primary/50 font-medium')}>
         <span class="truncate">{triggerLabel}</span>
@@ -237,7 +213,6 @@
     </div>
   </ResponsivePopup>
   {#if active}
-    <!-- Clear the whole filter without opening the popover (PatternFly active-filter convention). -->
     <Button variant="outline" size="icon" class="shrink-0 rounded-s-none border-primary/50"
       aria-label={$t`Clear activity type filter`} onclick={() => { reset(); triggerRef?.focus(); }}>
       <Icon icon="i-mdi-close" class="size-4" />

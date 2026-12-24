@@ -39,7 +39,8 @@
   import {Icon} from '$lib/components/ui/icon';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {sinceThen} from './since-then';
-  import {changeLabelOverrides} from './change-type-groups';
+  import {changeLabel} from './change-labels';
+  import {pt, tvt} from '$lib/views/view-text';
   import {changeType} from './change-summary';
 
   const viewService = useViewService();
@@ -148,12 +149,11 @@
                 <div class="h-[700px]"></div>
               {:then context}
                 {@const since = sinceThen(context.entityType, context.snapshot, context.currentSnapshot, viewService.currentView)}
-                {@const override = changeLabelOverrides[changeType(change.change)]}
                 {@const noLaterChanges = since?.status === 'unchanged'}
                 {@const sinceOpen = !!since && !noLaterChanges}
                 <div class="change">
                   <div class="px-4 pt-2 flex font-semibold items-center">
-                    <span class="grow">{override ? $t(override) : context.changeName}</span>
+                    <span class="grow">{pt($tvt(changeLabel(change, context)), viewService.currentView)}</span>
 
                     {#if showHistoryButton}
                       <!-- change.entityId, not context.snapshot.id: some snapshots (e.g. writing systems) don't expose their id to JS -->

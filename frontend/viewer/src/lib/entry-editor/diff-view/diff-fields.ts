@@ -111,7 +111,7 @@ export const commentDiffRows: {
   CommentThread: DiffRows<ICommentThread>;
 } = {
   UserComment: {
-    text: {label: msg`Comment`, kind: 'text'},
+    text: {label: msg({message: 'Comment', context: 'noun'}), kind: 'text'},
     id: null,
     deletedAt: null,
     commentThreadId: null,

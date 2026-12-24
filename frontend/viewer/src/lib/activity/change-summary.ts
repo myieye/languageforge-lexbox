@@ -4,7 +4,7 @@ import type {IChangeEntity} from '$lib/dotnet-types';
 import type {IActivityChangeInfo} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityChangeInfo';
 import type {IActivityEntryName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityEntryName';
 import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
-import {isObjectType, type ObjectType} from '$lib/entry-editor/diff-view/diff-fields';
+import {isObjectType, objectDiffRows, type DiffRow, type ObjectType} from '$lib/entry-editor/diff-view/diff-fields';
 import {changeKind} from './change-header';
 import type {IActivityChange} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityChange';
 
@@ -34,6 +34,8 @@ export type BulkNoun =
 export type ChangeFact =
   | {kind: 'create'; entity: SummaryEntity; label?: string; audioOnly?: boolean}
   | {kind: 'delete'; entity: SummaryEntity}
+  // A patch whose fields aren't in any view
+  | {kind: 'edit'; entity: SummaryEntity}
   // `audio` marks a media value (a recording): the value/ws are dropped and the summary shows an audio marker.
   | {kind: 'setField'; entity: SummaryEntity; fieldId: FieldId; ws?: string; value: string; audio?: boolean}
   // The system-assigned homograph number (a jsonPatch on a non-view field) — surfaced specifically, not as a generic patch.
@@ -54,19 +56,20 @@ export type ChangeFact =
   | {kind: 'setMainPublication'}
   | {kind: 'createObject'; object: ObjectKind; label?: string}
   | {kind: 'editObject'; object: ObjectKind; label?: string}
-  // A decoded field edit on a vocab object. `field` is humanized from the patch path (vocab objects have no field-label config).
+  // A decoded field edit on a vocab object. `field` is the property name from the patch path.
   | {kind: 'editObjectField'; object: ObjectKind; field: string; ws?: string; value?: string; cleared?: boolean}
   | {kind: 'deleteObject'; object: ObjectKind}
   // A whole commit's worth of same-type creations collapsed to a count ("Created 100 semantic domains").
   | {kind: 'bulkCreate'; noun: BulkNoun; count: number}
   // A media resource (a substrate file — currently only audio recordings). `audio` is set when the commit
   // references this resource id from an audio writing system; `resourceId` lets the preview play it.
-  | {kind: 'mediaResource'; action: 'add' | 'delete' | 'upload'; resourceId?: string; audio?: boolean}
+  | {kind: 'mediaResource'; action: 'add' | 'delete' | 'upload' | 'update'; resourceId?: string; audio?: boolean}
   // A discussion comment (a develop feature). Thread *creation* is deliberately fact-less: it only ever
   // accompanies its first comment, whose fact carries the line.
   | {kind: 'comment'; action: 'add' | 'edit' | 'delete'; text?: string}
   | {kind: 'commentThread'; action: 'close' | 'reopen' | 'delete'}
-  | {kind: 'generic'; text: string};
+  // A change type this version doesn't know
+  | {kind: 'unknown'};
 
 function mainEntity(suffix: string): SummaryEntity | undefined {
   const kind = changeKind(suffix);
@@ -168,28 +171,6 @@ function normalizeFieldId(entity: SummaryEntity, pathSegment: string): FieldId |
   return ids.find((id) => id.toLowerCase() === target) as FieldId | undefined;
 }
 
-// Past-tense forms for the leading verb of a change type, so the generic fallback matches the past tense
-// of every purpose-built summary ("Created …", not "Create …"). Unknown leading words are just capitalized.
-const PAST_TENSE_VERB: Record<string, string> = {
-  create: 'Created', add: 'Added', set: 'Set', update: 'Updated', edit: 'Edited', delete: 'Deleted',
-  remove: 'Removed', replace: 'Replaced', move: 'Moved', reorder: 'Reordered', clear: 'Cleared',
-  upload: 'Uploaded', uploaded: 'Uploaded', merge: 'Merged',
-};
-
-/** Turns a change `$type` into a readable past-tense phrase (e.g. `create:remote-resource` → "Created remote resource"). */
-function humanizeType(type: string): string {
-  const words = type
-    .replace(/Change$/, '')
-    .replace(/:/g, ' ')
-    .replace(/[-_]/g, ' ')
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .toLowerCase()
-    .trim();
-  const [first, ...rest] = words.split(' ');
-  const head = PAST_TENSE_VERB[first] ?? (first.charAt(0).toUpperCase() + first.slice(1));
-  return [head, ...rest].join(' ');
-}
-
 function patchOpToFact(entity: SummaryEntity, op: unknown): ChangeFact | undefined {
   const path = (prop(op, 'path') as string) ?? '';
   const segments = path.split('/').filter(Boolean);
@@ -216,18 +197,19 @@ function patchOpToFact(entity: SummaryEntity, op: unknown): ChangeFact | undefin
   return {kind: 'setField', entity, fieldId, ws, value};
 }
 
-/** Humanizes a JSON-patch path segment (a property name) into a field label, e.g. `abbreviation` → "Abbreviation". */
-function humanizeFieldSegment(segment: string): string {
-  const spaced = segment.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+/** The untranslated label of a vocab object's field; none for the internal ones, which the preview hides too. */
+export function objectFieldLabel(object: ObjectKind, field: string): string | undefined {
+  const rows: Record<string, DiffRow | null> = objectDiffRows[(object.charAt(0).toUpperCase() + object.slice(1)) as ObjectType];
+  return Object.hasOwn(rows, field) ? rows[field]?.label : undefined;
 }
 
-/** Like {@link patchOpToFact} but for vocab objects, which have no field-label config — the field name is humanized from the patch path. */
+/** Like {@link patchOpToFact} but for vocab objects, whose field labels come from their diff rows. */
 function patchOpToObjectField(object: ObjectKind, op: unknown): ChangeFact | undefined {
   const path = (prop(op, 'path') as string) ?? '';
   const segments = path.split('/').filter(Boolean);
   if (!segments.length) return undefined;
-  const field = humanizeFieldSegment(segments[0]);
+  const field = segments[0].charAt(0).toLowerCase() + segments[0].slice(1);
+  if (!objectFieldLabel(object, field)) return undefined;
   const ws = segments[1];
 
   const opType = ((prop(op, 'op') as string) ?? '').toLowerCase();
@@ -237,6 +219,15 @@ function patchOpToObjectField(object: ObjectKind, op: unknown): ChangeFact | und
   if (value === undefined) return {kind: 'editObjectField', object, field, ws};
   if (value === '') return {kind: 'editObjectField', object, field, ws, cleared: true};
   return {kind: 'editObjectField', object, field, ws, value};
+}
+
+/**
+ * ThreadStatus has no string-enum converter, so tolerate both wire shapes: numeric (sqlite-stored change
+ * JSON: Open=0/Closed=1) and string (string-enum serializers elsewhere).
+ */
+export function isClosingThread(change: unknown): boolean {
+  const status = prop(change, 'status');
+  return status === 'Closed' || status === 1;
 }
 
 /** Handlers for non-prefixed change types, keyed by `$type`. */
@@ -284,13 +275,7 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateCommentThreadChange: () => [],
   CreateUserCommentChange: (c) => [{kind: 'comment', action: 'add', text: displayValue(prop(c, 'text'))}],
   EditUserCommentChange: (c) => [{kind: 'comment', action: 'edit', text: displayValue(prop(c, 'text'))}],
-  // ThreadStatus has no string-enum converter, so tolerate both wire shapes: numeric (sqlite-stored change
-  // JSON: Open=0/Closed=1) and string (string-enum serializers elsewhere).
-  SetCommentThreadStatusChange: (c) => {
-    const status = prop(c, 'status');
-    const closed = status === 'Closed' || status === 1;
-    return [{kind: 'commentThread', action: closed ? 'close' : 'reopen'}];
-  },
+  SetCommentThreadStatusChange: (c) => [{kind: 'commentThread', action: isClosingThread(c) ? 'close' : 'reopen'}],
 
   CreatePartOfSpeechChange: (c) => [{kind: 'createObject', object: 'partOfSpeech', label: labelOf(prop(c, 'name'))}],
   CreateSemanticDomainChange: (c) => [{kind: 'createObject', object: 'semanticDomain', label: semanticDomainLabel(c)}],
@@ -314,7 +299,7 @@ function jsonPatchFacts(suffix: string, change: unknown): ChangeFact[] {
     const facts = Array.isArray(operations)
       ? operations.map((op) => patchOpToFact(entity, op)).filter((f): f is ChangeFact => f !== undefined)
       : [];
-    return facts.length ? facts : [{kind: 'generic', text: humanizeType(`jsonPatch:${suffix}`)}];
+    return facts.length ? facts : [{kind: 'edit', entity}];
   }
   const object = objectKind(suffix);
   if (object) {
@@ -324,7 +309,7 @@ function jsonPatchFacts(suffix: string, change: unknown): ChangeFact[] {
       : [];
     return facts.length ? facts : [{kind: 'editObject', object}];
   }
-  return [{kind: 'generic', text: humanizeType(`jsonPatch:${suffix}`)}];
+  return [{kind: 'unknown'}];
 }
 
 function deleteFacts(suffix: string): ChangeFact[] {
@@ -335,7 +320,7 @@ function deleteFacts(suffix: string): ChangeFact[] {
   if (suffix === 'CommentThread') return [{kind: 'commentThread', action: 'delete'}];
   const object = objectKind(suffix);
   if (object) return [{kind: 'deleteObject', object}];
-  return [{kind: 'generic', text: humanizeType(`delete:${suffix}`)}];
+  return [{kind: 'unknown'}];
 }
 
 /** Describes everything a single change did. A JSON-patch change yields one fact per operation. */
@@ -346,18 +331,19 @@ export function describeChange(changeEntity: IChangeEntity): ChangeFact[] {
   // Media resources carry no kind in the change, and the field-set that references one lives in a separate
   // commit — so kind can't be derived here without fetching the file. Assume audio: it's the only resource
   // kind today.
-  if (type === 'create:remote-resource') return [{kind: 'mediaResource', action: 'add', resourceId: resourceIdOf(change), audio: true}];
+  if (type === 'create:remote-resource' || type === 'create:pendingUpload') return [{kind: 'mediaResource', action: 'add', resourceId: resourceIdOf(change), audio: true}];
   if (type === 'uploaded:RemoteResource') return [{kind: 'mediaResource', action: 'upload', resourceId: resourceIdOf(change), audio: true}];
   if (type === 'delete:RemoteResource') return [{kind: 'mediaResource', action: 'delete', resourceId: resourceIdOf(change), audio: true}];
+  if (type === 'set:remote-resource-metadata') return [{kind: 'mediaResource', action: 'update', resourceId: resourceIdOf(change), audio: true}];
   if (type.startsWith('jsonPatch:')) return jsonPatchFacts(type.slice('jsonPatch:'.length), change);
   if (type.startsWith('delete:')) return deleteFacts(type.slice('delete:'.length));
   if (type.startsWith('SetOrderChange:')) {
     const collection = ORDER_COLLECTION[type.slice('SetOrderChange:'.length)];
-    return collection ? [{kind: 'reorder', collection}] : [{kind: 'generic', text: humanizeType(type)}];
+    return collection ? [{kind: 'reorder', collection}] : [{kind: 'unknown'}];
   }
 
   const handler = TYPED_HANDLERS[type];
-  return handler ? handler(change) : [{kind: 'generic', text: humanizeType(type)}];
+  return handler ? handler(change) : [{kind: 'unknown'}];
 }
 
 
@@ -467,6 +453,7 @@ export function factCategory(fact: ChangeFact): FactCategory {
     case 'setHomograph':
     case 'changeField':
     case 'replaceItem':
+    case 'edit':
     case 'editObject':
     case 'editObjectField':
     case 'moveSense':
@@ -485,7 +472,7 @@ export function factCategory(fact: ChangeFact): FactCategory {
     case 'sensePicture':
       return fact.action === 'add' ? 'added' : fact.action === 'remove' ? 'removed' : fact.action === 'reorder' ? 'reordered' : 'changed';
     case 'mediaResource':
-      return fact.action === 'delete' ? 'removed' : 'added';
+      return fact.action === 'delete' ? 'removed' : fact.action === 'update' ? 'changed' : 'added';
     default:
       return 'other';
   }
