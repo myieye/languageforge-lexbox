@@ -1,9 +1,8 @@
 import {expect, test} from '@playwright/test';
-
 import {DemoProjectPage} from './demo-project.page';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
 
-test('icon-only entry editor buttons have accessible names', async ({page}) => {
+test('entry editor buttons and boxes have accessible names', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   const headword = 'qiconnames';
@@ -43,4 +42,14 @@ test('icon-only entry editor buttons have accessible names', async ({page}) => {
   await expect(page.getByRole('button', {name: 'More options', exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Play audio (Word: seh)', exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Audio options (Word: seh)', exact: true})).toBeVisible();
+  // named by their field, and not by their value
+  await expect(page.getByRole('combobox', {name: 'Part of speech', exact: true})).toHaveCount(2);
+  await expect(page.getByRole('combobox', {name: 'Semantic domains', exact: true})).toHaveCount(2);
+  await expect(page.getByRole('link', {name: 'Help', exact: true})).not.toHaveCount(0);
+
+  const unnamed = await page.getByRole('button', {name: /^$/})
+    .or(page.getByRole('combobox', {name: /^$/}))
+    .or(page.getByRole('link', {name: /^$/}))
+    .evaluateAll((elements) => elements.map((e) => e.outerHTML.slice(0, 200)));
+  expect(unnamed).toEqual([]);
 });

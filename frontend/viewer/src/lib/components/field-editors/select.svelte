@@ -13,6 +13,7 @@
   import {computeCommandScore} from 'bits-ui';
   import CommandSeparator from '../ui/command/command-separator.svelte';
   import ReadonlyField from './readonly-field.svelte';
+  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
   import {
@@ -25,6 +26,8 @@
   } from '../ui/select/select-list';
 
   type Value = ReadonlyDeep<MutableValue>;
+
+  const labelledBy = tryUseFieldBody()?.labelId;
 
   let {
     value = $bindable(),
@@ -200,6 +203,7 @@
       variant="outline"
       {...props}
       role="combobox"
+      aria-labelledby={labelledBy}
       aria-expanded={open}
       class={cn('w-full h-auto min-h-10 px-3 justify-between active:scale-100', OPEN_TRIGGER, className)}
     >
