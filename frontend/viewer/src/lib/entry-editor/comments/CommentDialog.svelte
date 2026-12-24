@@ -225,6 +225,8 @@
   async function sendNew(key: string, create: (comment: IUserComment, threadId: string) => Promise<unknown>): Promise<void> {
     // Sent before without an answer: this removes the draft if it did arrive
     if (drafts.get(key)?.sentText !== undefined && !isConnectionLost()) await threadsResource.refetch();
+    // or a draft that is sent right after opening the comments goes without a name
+    if (!commentAuthor.current && !isConnectionLost()) await commentAuthor.refetch();
     const draft = drafts.get(key);
     const text = draft?.text.trim();
     if (!draft || !text) return;
