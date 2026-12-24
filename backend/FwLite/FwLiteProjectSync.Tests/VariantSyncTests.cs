@@ -1175,6 +1175,38 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>The place and the types under the old entry are out of date. The CRDT keeps the link under the sense's entry</summary>
+    [Fact]
+    public async Task ASnapshotWithTheSameLinkUnderTheOldEntry_KeepsWhatFieldWorksChangedSince()
+    {
+        await FwData.CreateVariant(Link(SenseId, Free, Dialectal));
+        var (oldOwner, other) = (await CreateEntry("old owner"), await CreateEntry("other"));
+        var otherComponent = await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_variant, other));
+        var component = await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_variant, _main, SenseId));
+        await Import();
+        await Sync();
+        var snapshot = await SavedSnapshot();
+        var both = snapshot.Entries.Select(e => e.Id == _variant.Id
+            ? e with
+            {
+                Components = [e.Components.Single(c => c.ComponentSenseId == SenseId) with { ComponentEntryId = oldOwner.Id, Order = 0.5 }, .. e.Components],
+                VariantOf = [e.VariantOf.Single() with { MainEntryId = oldOwner.Id, Types = [new() { Id = Dialectal }] }, .. e.VariantOf],
+            }
+            : e).ToArray();
+        await FwData.MoveComplexFormComponent(component, new BetweenPosition<ComplexFormComponent>(null, otherComponent));
+        await FwData.RemoveVariantType(Link(SenseId), Free);
+
+        await fixture.SyncService.Sync(Crdt, FwData, snapshot with { Entries = both });
+        await fixture.RegenerateAndGetSnapshot();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            (await api.GetEntry(_variant.Id))!.Components.Select(c => c.ComponentEntryId).Should().Equal(_main.Id, other.Id);
+            (await TypesOf(api, _variant)).Should().Equal(Dialectal);
+        }
+        await ShouldBeInSync();
+    }
+
     /// <summary>The device that moved the sense didn't know the links, and the one that added them didn't know the move</summary>
     [Fact]
     public async Task LinksAddedWhileTheSenseMovedElsewhere_FollowItInTheNextSync()
