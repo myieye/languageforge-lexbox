@@ -31,7 +31,7 @@
   import {DEFAULT_DEBOUNCE_TIME} from '$lib/utils/time';
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
-  import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
+  import {linkLabel, senseLabelInEntry} from './sense-ref';
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
@@ -40,6 +40,7 @@
   interface Props {
     open?: boolean;
     title: string;
+    description?: string;
     disableEntry?: ((entry: IEntry) => false | { reason: string, disableSenses?: true }) | undefined;
     disableSense?: ((sense: ISense, entry: IEntry) => false | string) | undefined;
     mode?: 'entries-and-senses' | 'only-entries';
@@ -50,6 +51,7 @@
   let {
     open = $bindable(false),
     title,
+    description,
     disableEntry,
     disableSense,
     mode = 'entries-and-senses',
@@ -61,13 +63,10 @@
   let selectedEntry: IEntry | undefined = $state(undefined);
   let selectedSense: ISense | undefined = $state(undefined);
   let isEntryOrSenseOpen = $state(false);
-  const collapsedSelectionPreview = $derived.by(() => {
-    if (!selectedEntry) return '';
-    if (!selectedSense) {
-      return writingSystemService.viewBestHeadword(selectedEntry, viewService.currentView) || '';
-    }
-    return writingSystemService.firstGloss(selectedSense) || writingSystemService.firstDef(selectedSense) || '';
-  });
+  const collapsedSelectionPreview = $derived.by(() => selectedEntry && linkLabel(
+    writingSystemService.viewBestHeadwordWithHomograph(selectedEntry, viewService.currentView),
+    senseLabelInEntry(writingSystemService, viewService.currentView, selectedEntry, selectedSense?.id),
+  ));
 
   const api = useMiniLcmApi();
   let search = $state('');
@@ -153,9 +152,12 @@
   <Dialog.Trigger child={trigger} />
   <Dialog.Content class="pb-0 @container sm:min-h-[min(calc(100%-16px),30rem)]" style="grid-template-rows: auto 1fr auto">
     <Dialog.Header>
-      <Dialog.Title class="mb-4">
+      <Dialog.Title class={cn(!description && 'mb-4')}>
         {title}
       </Dialog.Title>
+      {#if description}
+        <Dialog.Description class="mb-4">{description}</Dialog.Description>
+      {/if}
       <ComposableInput bind:value={search} placeholder={pt($t`Find entry...`, $t`Find word...`, viewService.currentView)} autofocus class="px-1">
         {#snippet before()}
           <Icon icon="i-mdi-book-search-outline"/>
@@ -224,7 +226,7 @@
               <span class="flex items-center gap-1.5 truncate">
                 <span>{pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}</span>
                 <span class="text-foreground truncate">
-                  {collapsedSelectionPreview}{#if !selectedSense && collapsedSelectionPreview}<HomographNumber homographNumber={selectedEntry.homographNumber} />{/if}
+                  {collapsedSelectionPreview}
                 </span>
               </span>
               <Icon icon={isEntryOrSenseOpen ? 'i-mdi-chevron-down' : 'i-mdi-chevron-up'} class="size-5"/>
@@ -242,10 +244,11 @@
                   </Badge>
                 {/if}
               </ListItem>
-              {#each selectedEntry.senses as sense (sense.id)}
+              {#each selectedEntry.senses as sense, i (sense.id)}
                 {@const disabledSense = disableSense?.(sense, selectedEntry)}
                 <SenseRow
                   {sense}
+                  number={selectedEntry.senses.length > 1 ? i + 1 : undefined}
                   selected={selectedSense?.id === sense.id}
                   disabled={!!disabledSense}
                   onclick={() => select(selectedEntry, sense)}>
