@@ -52,7 +52,7 @@ public record WritingSystem: IObjectWithId<WritingSystem>, IOrderableNoId
     public double Order { get; set; }
 
     /// <summary>FieldWorks can have none. The code can stand in for a missing name, so it isn't one.</summary>
-    public bool HasName() => !string.IsNullOrEmpty(Name) && Name != WsId.Code;
+    public bool HasName() => !string.IsNullOrEmpty(Name) && !Name.Equals(WsId.Code, StringComparison.OrdinalIgnoreCase);
 
     public Guid[] GetReferences()
     {

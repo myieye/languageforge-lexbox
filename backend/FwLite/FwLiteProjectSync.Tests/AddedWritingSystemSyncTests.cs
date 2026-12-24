@@ -83,11 +83,13 @@ public class AddedWritingSystemSyncTests : IAsyncLifetime
         (await AssertSameWritingSystems()).Single(ws => ws.WsId == "qaa-x-new").Name.Should().Be("Name");
     }
 
-    [Fact]
-    public async Task ANameThatIsOnlyTheCode_IsNotWrittenToFieldWorks()
+    [Theory]
+    [InlineData("qaa-x-new")]
+    [InlineData("QAA-x-new")]
+    public async Task ANameThatIsOnlyTheCode_IsNotWrittenToFieldWorks(string name)
     {
         var ws = Create("qaa-x-new", "New");
-        ws.Name = "qaa-x-new";
+        ws.Name = name;
         await _fixture.FwDataApi.CreateWritingSystem(ws);
 
         var created = _fixture.FwDataApi.Cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems.Single(w => w.Id == "qaa-x-new");
