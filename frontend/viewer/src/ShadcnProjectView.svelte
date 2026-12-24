@@ -22,6 +22,7 @@
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
   import WritingSystemFonts from '$lib/writing-system/WritingSystemFonts.svelte';
+  import {useAppStorage} from '$lib/storage';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
 
   const {
@@ -48,7 +49,7 @@
   onMount(() => {
     onloaded(true);
   });
-  let open = $state(true);
+  const {sidebarOpen} = useAppStorage();
   const {base} = useRouter();
   const location = useLocation();
 
@@ -70,7 +71,7 @@
 <WritingSystemFonts/>
 <DialogsProvider/>
 <div class="h-screen flex PortalTarget overflow-hidden shadcn-root" {...rest}>
-  <Sidebar.Provider bind:open>
+  <Sidebar.Provider bind:open={() => sidebarOpen.current !== 'false', (open) => void sidebarOpen.set(String(open))}>
     <ProjectSidebar/>
     <Sidebar.Inset class="flex-1 relative">
       <Route path="/browse">

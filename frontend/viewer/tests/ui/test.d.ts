@@ -15,6 +15,8 @@ declare global {
       setWrite: (write: boolean) => Promise<void>;
       /** Turns comments on (they are off by default) and signs a user in to write them. */
       enableComments: (userId?: string) => Promise<void>;
+      /** Toggle the demo's "Open in FieldWorks" feature (off by default) and refetch project features. */
+      setOpenWithFlex: (openWithFlex: boolean) => Promise<void>;
       setHasHardwareKeyboard: (value: boolean) => void;
       /** Create a custom view and refresh the app's list of views. */
       addCustomView: (customView: ICustomView) => Promise<ICustomView>;

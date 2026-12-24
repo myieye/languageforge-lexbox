@@ -171,6 +171,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
         inMemoryLexboxApi.setWrite(write);
         await projectContext.refetchFeatures();
       },
+      async setOpenWithFlex(openWithFlex: boolean) {
+        inMemoryLexboxApi.setOpenWithFlex(openWithFlex);
+        await projectContext.refetchFeatures();
+      },
       setHasHardwareKeyboard(value: boolean) {
         hasHardwareKeyboard = value;
         refreshPlatformFeatures();
@@ -333,6 +337,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   #write = true;
+  #openWithFlex = false;
   /** Test-only: see setSyncState */
   #sync = false;
   #comments = false;
@@ -357,11 +362,17 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     this.#write = write;
   }
 
+  /** Test-only: toggle the "Open in FieldWorks" feature exposed by {@link supportedFeatures}. */
+  setOpenWithFlex(openWithFlex: boolean) {
+    this.#openWithFlex = openWithFlex;
+  }
+
   supportedFeatures() {
     return Promise.resolve({
       write: this.#write,
       sync: this.#sync,
       fieldWorksSync: this.#sync,
+      openWithFlex: this.#openWithFlex,
       audio: true,
       customViews: true,
       plugins: true,

@@ -9,6 +9,7 @@ export enum PreferenceKey {
 	AnalyticsUserId = "AnalyticsUserId",
 	AnalyticsOptOut = "AnalyticsOptOut",
 	LocalAuthorId = "LocalAuthorId",
-	LocalAuthorName = "LocalAuthorName"
+	LocalAuthorName = "LocalAuthorName",
+	SidebarOpen = "SidebarOpen"
 }
 /* eslint-enable */
