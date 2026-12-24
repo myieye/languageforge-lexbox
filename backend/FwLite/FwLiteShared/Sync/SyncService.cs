@@ -104,10 +104,10 @@ public class SyncService(
                 return syncResults;
             }
             logger.LogInformation("Synced project {ProjectName} with server", project.Name);
-            await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
             await syncRepository.UpdateSyncDate(syncDate);
             // After the sync date is saved: listeners recount pending commits, which are the ones without one
             UpdateSyncStatus(SyncStatus.Success);
+            await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
             await TryRefreshUserRole(server, project, refreshServerProjects);
             // Best-effort: if the push listener failed to start at project-open (e.g. user was offline), this
             // restarts it now that we know auth + network are healthy. If it's already running, the cache
