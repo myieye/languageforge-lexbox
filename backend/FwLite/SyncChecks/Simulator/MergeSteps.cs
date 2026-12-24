@@ -34,6 +34,9 @@ public class MergeSteps
 
     public void At(MergeStep step, Func<Task> action) => _actions.Add(step, action);
 
+    /// <summary>When the server's .fwdata file was last written before the sync</summary>
+    public DateTime FlexFileBeforeSync { get; set; }
+
     /// <summary>What a test asked for and the merge never came to</summary>
     public IReadOnlyCollection<MergeStep> NotReached => _actions.Keys;
 
@@ -51,6 +54,7 @@ public class ObservedSync(MergeSteps steps, MiniLcmImport import, ILogger<CrdtFw
     public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false)
     {
         await steps.Reach(MergeStep.Pulled);
+        steps.FlexFileBeforeSync = File.GetLastWriteTimeUtc(fwdataApi.Project.FilePath);
         var result = await base.Sync(crdtApi, fwdataApi, projectSnapshot, dryRun);
         if (steps.IsWatched(MergeStep.Synced)) WaitUntilWritten(fwdataApi);
         await steps.Reach(MergeStep.Synced);

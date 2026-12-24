@@ -8,14 +8,16 @@ namespace SyncChecks.Simulator;
 /// <summary>One project, the servers it is kept on, and the people who work on it.</summary>
 public sealed class Simulation : IAsyncDisposable
 {
-    private static Task<SyncedState>? _synced;
+    private static readonly Dictionary<StartProject, SyncedState> Synced = [];
 
     private readonly string _folder;
+    private readonly DeviceClock _serverClock;
     private readonly ServiceProvider _flexServices = FlexServices.Create();
     private readonly List<FwLiteUser> _fwLiteUsers = [];
 
-    private Simulation(string folder, LexboxHub lexbox)
+    private Simulation(string folder, LexboxHub lexbox, DeviceClock serverClock)
     {
+        _serverClock = serverClock;
         _folder = folder;
         HgHub = new HgHub(Path.Combine(folder, "hg"));
         Lexbox = lexbox;
@@ -28,19 +30,19 @@ public sealed class Simulation : IAsyncDisposable
     public HeadlessServer Server { get; private set; } = null!;
 
     /// <summary>A project that only FLEx users have so far.</summary>
-    public static Task<Simulation> StartUnsynced() => Start([], storage: null);
+    public static Task<Simulation> StartUnsynced(StartProject project = StartProject.Small) => Start(project, [], storage: null, new DeviceClock());
 
     /// <summary>A project that the server has already imported into FwLite, with nothing left to sync.</summary>
-    public static async Task<Simulation> Start()
+    public static async Task<Simulation> Start(StartProject project = StartProject.Small, DeviceClock? serverClock = null)
     {
-        var synced = await (_synced ??= SyncOnce());
-        return await Start(synced.Commits, synced.ServerStorage);
+        if (!Synced.TryGetValue(project, out var synced)) Synced[project] = synced = await SyncOnce(project);
+        return await Start(project, synced.Commits, synced.ServerStorage, serverClock ?? new DeviceClock());
     }
 
-    private static async Task<Simulation> Start(IReadOnlyList<ServerCommit> commits, string? storage)
+    private static async Task<Simulation> Start(StartProject project, IReadOnlyList<ServerCommit> commits, string? storage, DeviceClock serverClock)
     {
-        var simulation = new Simulation(Path.Combine(TestData.WorkspacesFolder, Guid.NewGuid().ToString("N")), await LexboxHub.Start(commits));
-        await SimulatedProject.AddTo(simulation.HgHub);
+        var simulation = new Simulation(Path.Combine(TestData.WorkspacesFolder, Guid.NewGuid().ToString("N")), await LexboxHub.Start(commits), serverClock);
+        await SimulatedProject.AddTo(simulation.HgHub, project);
         if (storage is not null) ProjectFiles.Copy(storage, simulation.ServerStorage);
         await simulation.StartServer();
         return simulation;
@@ -49,11 +51,11 @@ public sealed class Simulation : IAsyncDisposable
     private record SyncedState(IReadOnlyList<ServerCommit> Commits, string ServerStorage);
 
     // The first merge takes long, so each test process does it once
-    private static async Task<SyncedState> SyncOnce()
+    private static async Task<SyncedState> SyncOnce(StartProject project)
     {
         var storage = Path.Combine(TestData.WorkspacesFolder, $"synced-server-{Guid.NewGuid():N}");
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Directory.Delete(storage, true);
-        await using var simulation = await StartUnsynced();
+        await using var simulation = await StartUnsynced(project);
         var result = await simulation.Server.Merge();
         if (result.Error is not null) throw new InvalidOperationException($"The first merge failed: {result.Error}");
         await simulation.Server.DisposeAsync();
@@ -61,7 +63,7 @@ public sealed class Simulation : IAsyncDisposable
         return new SyncedState(simulation.Lexbox.Commits, storage);
     }
 
-    private async Task StartServer() => Server = await HeadlessServer.Start(ServerStorage, HgHub, Lexbox);
+    private async Task StartServer() => Server = await HeadlessServer.Start(ServerStorage, HgHub, Lexbox, _serverClock);
 
     public async Task RestartServer()
     {

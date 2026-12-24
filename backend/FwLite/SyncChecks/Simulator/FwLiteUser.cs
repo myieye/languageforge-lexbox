@@ -43,6 +43,13 @@ public sealed class FwLiteUser : IAsyncDisposable
 
     public CrdtMiniLcmApi Api { get; private set; } = null!;
 
+    /// <summary>What happens right after the next sync, before the app notes that everything is sent. Runs once.</summary>
+    public Func<Task>? BeforeNoting { get; set; }
+
+    /// <summary>How many edits the app says are waiting to be sent.</summary>
+    public async Task<int> CountPendingCommits() =>
+        await _app.ServiceProvider.GetRequiredService<SyncRepository>().CountPendingCommits() ?? throw new InvalidOperationException("Couldn't count the pending commits");
+
     /// <summary>Downloads the project to a new device.</summary>
     public static async Task<FwLiteUser> Download(string folder, LexboxHub lexbox, DeviceClock clock)
     {
@@ -76,6 +83,11 @@ public sealed class FwLiteUser : IAsyncDisposable
         var syncDate = DateTimeOffset.UtcNow;
         var result = await services.GetRequiredService<DataModel>().SyncWith(remote);
         if (!result.IsSynced) throw new InvalidOperationException($"Couldn't sync with {_lexbox.Url}");
+        if (BeforeNoting is { } action)
+        {
+            BeforeNoting = null;
+            await action();
+        }
         await services.GetRequiredService<SyncRepository>().UpdateSyncDate(syncDate);
     }
 

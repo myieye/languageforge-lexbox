@@ -41,6 +41,29 @@ public static class SimulatorKnownFailures
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss" + World.RightAfterMerge, 1),
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss", 1),
         KilledWhileNoting(FindingKind.Diverged, "LexSense.Gloss", 1),
+        SlowClock(FindingKind.Reverted, World.RightAfterMerge),
+        SlowClock(FindingKind.Reverted, ""),
+        SlowClock(FindingKind.Diverged, ""),
+        NotWritten("LexSense.Gloss", World.RightAfterMerge),
+        NotWritten("LexSense", World.RightAfterMerge),
+        NotWritten("LexSense.Gloss", ""),
+        NotWritten("LexSense", ""),
+        new(FindingKind.WrongReport, World.PendingCommitsSubject + " (too few)", KnownFailure.NoIssueFound,
+            """
+            Someone edits after their app has sent its commits and before SyncRepository.UpdateSyncDate runs, which marks every commit without a date as synced.
+            The app then says that nothing is waiting, although Lexbox doesn't have that edit. The next sync does send it.
+            """)
+        {
+            Scenarios = new Dictionary<string, int> { [nameof(FwLiteScenarios.AnEditIsMadeDuringASync_WhenEverythingElseIsSent)] = 1 },
+        },
+        new(FindingKind.WrongReport, World.PendingCommitsSubject + " (too many)", KnownFailure.NoIssueFound,
+            """
+            Sending fails after someone else's commits have been received. They get no sync date either, so the app counts them as edits that wait to be sent.
+            The next sync that works corrects it.
+            """)
+        {
+            Scenarios = new Dictionary<string, int> { [nameof(FwLiteScenarios.LexboxStoresAnUpload_AndTheAnswerGetsLost)] = 1 },
+        },
         LostPartOfSpeech(FindingKind.LostEdit, World.RightAfterMerge),
         LostPartOfSpeech(FindingKind.LostEdit, ""),
         LostPartOfSpeech(FindingKind.Diverged, ""),
@@ -79,6 +102,27 @@ public static class SimulatorKnownFailures
     {
         Scenarios = new Dictionary<string, int> { [$"{nameof(FaultScenarios.TheServerIsKilled)} {CrashPoint.Synced}"] = finding.Item3, [nameof(FaultScenarios.TheHubIsUnreachableAfterTheSync_AndIsBackTheNextTime)] = finding.Item3 },
     })];
+
+    private static KnownFailure SlowClock(FindingKind kind, string when) => new(kind, "LexSense.Gloss" + when, KnownFailure.NoIssueFound,
+        """
+        The same cause as for two FwLite users: the server keeps tenths of microseconds of its own commits, and Lexbox cuts them off.
+        A FLEx edit gets to FwLite, and someone whose clock is behind corrects it there. Their commit counts from the time that was cut, so on the server
+        it is older than the edit it corrects. FLEx users never get the correction, and FwLite users never see that.
+        It hits nine in ten such corrections, and the clock only has to be behind by the time between the merge and the correction.
+        """)
+    {
+        Scenarios = new Dictionary<string, int> { [nameof(FwLiteScenarios.SomeoneWithASlowClock_CorrectsWhatCameFromFlex)] = 1 },
+    };
+
+    private static KnownFailure NotWritten(string subject, string when) => new(FindingKind.LostEdit, subject + when, KnownFailure.NoIssueFound,
+        """
+        Something else writes the server's .fwdata file while the server has the project open. liblcm then refuses to write it, on its own thread, and only says so
+        through LfLcmUi.DisplayMessage, which prints it. The server goes on, sends the old file and notes everything as synced.
+        The next merge takes the old values for edits in FLEx, and undoes the FwLite edits everywhere.
+        """)
+    {
+        Scenarios = new Dictionary<string, int> { [nameof(SaveScenarios.SomethingElseChangesTheServersFlexFileDuringTheSync)] = 1 },
+    };
 
     private static KnownFailure LostPartOfSpeech(FindingKind kind, string when) => new(kind, "LexSense.PartOfSpeech" + when, KnownFailure.NoIssueFound,
         """

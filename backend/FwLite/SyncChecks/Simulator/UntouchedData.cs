@@ -27,6 +27,10 @@ public static class UntouchedData
         var added = result.Objects.Values.Where(obj => created.Contains(NameOf(obj))).ToArray();
         var withAddedSense = added.Select(obj => obj.OwnerId!).ToHashSet();
         skipped.UnionWith(added.SelectMany(result.WithOwned).Select(obj => obj.Id));
+        // The same goes for a sense that was moved, but not for what is in it
+        var moved = edited.Where(field => field.Name == Field.Owner).Select(field => field.Object).Except(created).ToHashSet();
+        withAddedSense.UnionWith(new[] { before, result }.SelectMany(project => project.Objects.Values).Where(obj => moved.Contains(NameOf(obj))).Select(obj => obj.OwnerId!));
+        skipped.ExceptWith(result.Objects.Values.Where(obj => moved.Contains(NameOf(obj))).Select(obj => obj.Id));
         withNewGrammaticalInfo.UnionWith(withAddedSense);
         return RawComparison.FindDamage(WithoutEdits(before), WithoutEdits(result));
 
@@ -34,6 +38,7 @@ public static class UntouchedData
             .Where(obj => !skipped.Contains(obj.Id) && !(obj.Class == RawProject.OtherFileClass && SplitFwData.Any(obj.Id.StartsWith)) && !(obj.Class.EndsWith("Msa") && withNewGrammaticalInfo.Contains(obj.OwnerId!)))
             .ToDictionary(obj => obj.Id, obj => obj with
             {
+                OwnerId = moved.Contains(NameOf(obj)) ? null : obj.OwnerId,
                 Parts = obj.Parts.Where(part => !IsEdited(obj, part.Key)).ToDictionary(),
                 OwnedObjects = obj.OwnedObjects.Where(owned => !(owned.Key == "Senses" && withAddedSense.Contains(obj.Id)) && !(owned.Key == GrammaticalInfo && withNewGrammaticalInfo.Contains(obj.Id))).ToDictionary(),
             }));
@@ -43,6 +48,7 @@ public static class UntouchedData
             DateModified => true,
             GrammaticalInfo => withNewGrammaticalInfo.Contains(obj.Id),
             "Senses" when withAddedSense.Contains(obj.Id) => true,
+            "MorphoSyntaxAnalysis" when moved.Contains(NameOf(obj)) => true,
             "MorphoSyntaxAnalysis" or "(part of speech)" => edited.Contains(new(NameOf(obj), FinalState.PartOfSpeech)),
             _ => edited.Contains(new(NameOf(obj), part.Property, part.WritingSystem)),
         };

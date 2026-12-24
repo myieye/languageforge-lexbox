@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Chorus;
 using FwDataMiniLcmBridge;
 using FwLiteProjectSync.Tests.Fixtures;
 using SyncChecks.Projects;
@@ -15,6 +14,7 @@ public sealed class HgHub : IDisposable
     private readonly string _folder;
     private readonly Process _server;
     private int _copies;
+    private (string Commit, NewClone Clone)? _lastRead;
 
     public HgHub(string folder)
     {
@@ -30,7 +30,7 @@ public sealed class HgHub : IDisposable
             allow_push = *
             refreshinterval = 0
             """);
-        _server = Process.Start(new ProcessStartInfo(MercurialLocation.PathToHgExecutable,
+        _server = Process.Start(new ProcessStartInfo(PrivateRuntime.Mercurial("hg"),
             ["serve", "--web-conf", config, "--address", "127.0.0.1", "--port", "0", "--print-url"])
         {
             RedirectStandardOutput = true,
@@ -53,12 +53,21 @@ public sealed class HgHub : IDisposable
         return copy;
     }
 
-    /// <summary>Builds the files from what the hub holds, so nobody's working copy can hide that something didn't arrive.</summary>
+    /// <summary>
+    /// Builds the files from what the hub holds, so nobody's working copy can hide that something didn't arrive.
+    /// Returns the same object as last time if nothing has been sent since.
+    /// </summary>
     public NewClone ReadNewClone(string code)
+    {
+        var head = Heads(code).Should().ContainSingle("everybody's work has to end up in one commit").Subject;
+        if (_lastRead?.Commit != head) _lastRead = (head, Clone(code, head));
+        return _lastRead.Value.Clone;
+    }
+
+    private NewClone Clone(string code, string head)
     {
         var project = new FwDataProject(code, Path.Combine(Path.GetDirectoryName(_folder)!, $"clone-{++_copies}"));
         Directory.CreateDirectory(project.ProjectsPath);
-        var head = Heads(code).Should().ContainSingle("everybody's work has to end up in one commit").Subject;
         new ProjectHistory(RepositoryFolder(code)).CheckOut(head, project);
         CheckOutLinkedFiles(code, head, project);
         // Says which commit the files are from, and isn't part of the project
@@ -71,7 +80,8 @@ public sealed class HgHub : IDisposable
     {
         var everything = project.ProjectFolder + "-with-media";
         MercurialTestHelper.HgArchive(RepositoryFolder(code), head, everything, exclude: ".hg*");
-        Directory.Move(Path.Combine(everything, "LinkedFiles"), Path.Combine(project.ProjectFolder, "LinkedFiles"));
+        var linkedFiles = Path.Combine(everything, "LinkedFiles");
+        if (Directory.Exists(linkedFiles)) Directory.Move(linkedFiles, Path.Combine(project.ProjectFolder, "LinkedFiles"));
         Directory.Delete(everything, true);
     }
 

@@ -42,8 +42,21 @@ public static class PrivateRuntime
         // Both as in the Dockerfile of FwHeadless
         Environment.SetEnvironmentVariable("ChorusRequirePlugins", "1");
         Environment.SetEnvironmentVariable("HGDEMANDIMPORT", "disable");
+        KeepMercurialRunning();
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Directory.Delete(Folder, true);
     }
+
+    // One Send/Receive runs hg about 25 times, and each spends 0.4 seconds on starting Python. chg is Mercurial's own answer to that:
+    // it hands the command to an hg that has already started. That one stops when the folder with its socket is gone.
+    private static void KeepMercurialRunning()
+    {
+        Environment.SetEnvironmentVariable("CHGHG", Mercurial("hg"));
+        Environment.SetEnvironmentVariable("CHGSOCKNAME", Path.Combine(Directory.CreateDirectory(Path.Combine(Folder, "chg")).FullName, "server"));
+        Environment.SetEnvironmentVariable("CHORUS_PATH_TO_HG_EXECUTABLE", Mercurial("chg"));
+    }
+
+    /// <summary>A program of the bundled Mercurial.</summary>
+    public static string Mercurial(string program) => Path.Combine(AppContext.BaseDirectory, "Mercurial", program);
 
     /// <summary>How many files Mercurial has had chorusmerge merge so far, on the .NET these tests run on.</summary>
     public static int CountMergedFiles() => File.Exists(Log) ? File.ReadLines(Log).Count(line => line.Contains("ChorusMerge.dll")) : 0;

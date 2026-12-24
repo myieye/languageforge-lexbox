@@ -29,10 +29,21 @@ public sealed class LexboxHub : IAsyncDisposable
         _app.MapGet("/api/crdt/checkConnection", () => Results.Ok());
         _app.MapGet("/api/crdt/{projectId}/get", (Guid projectId) => GetSyncState());
         _app.MapPost("/api/crdt/{projectId}/changes", GetChanges);
-        _app.MapPost("/api/crdt/{projectId}/add", (Guid projectId, ServerCommit[] added) => Add(projectId, added));
+        _app.MapPost("/api/crdt/{projectId}/add", (Guid projectId, ServerCommit[] added, HttpContext context) =>
+        {
+            Add(projectId, added);
+            if (!_losesNextAnswer) return;
+            _losesNextAnswer = false;
+            context.Abort();
+        });
     }
 
+    private bool _losesNextAnswer;
+
     public Uri Url { get; private set; } = null!;
+
+    /// <summary>Stores the next commits it gets, and then loses the connection before it can say so.</summary>
+    public void LoseNextAnswer() => _losesNextAnswer = true;
 
     /// <summary>All commits so far, in the order that decides which of two edits wins.</summary>
     public IReadOnlyList<ServerCommit> Commits
