@@ -98,12 +98,14 @@ public class SyncWorkerTests
             Sync,
             StartPendingMerge,
             PostSendReceive,
-            FinishPendingMerge,
-            HarmonySync);
+            MarkSent,
+            HarmonySync,
+            HarmonySync,
+            FinishPendingMerge);
     }
 
     [Fact]
-    public async Task ExecuteSync_CrdtChangesNoFwChanges_RegeneratesSnapshotWithoutPostSendReceive()
+    public async Task ExecuteSync_CrdtChangesNoFwChanges_FinishesMergeWithoutPostSendReceive()
     {
         using var h = new SyncWorkerTestHarness();
         var syncResult = new SyncResult(CrdtChanges: 5, FwdataChanges: 0);
@@ -119,12 +121,14 @@ public class SyncWorkerTests
             MediaSyncCrdt,
             GetSnapshot,
             Sync,
-            RegenerateSnapshot,
-            HarmonySync);
+            StartPendingMerge,
+            HarmonySync,
+            HarmonySync,
+            FinishPendingMerge);
     }
 
     [Fact]
-    public async Task ExecuteSync_NoChanges_RegeneratesSnapshotAnyway()
+    public async Task ExecuteSync_NoChanges_TakesNewSnapshotAnyway()
     {
         using var h = new SyncWorkerTestHarness();
         var syncResult = new SyncResult(CrdtChanges: 0, FwdataChanges: 0);
@@ -140,8 +144,10 @@ public class SyncWorkerTests
             MediaSyncCrdt,
             GetSnapshot,
             Sync,
-            RegenerateSnapshot,
-            HarmonySync);
+            StartPendingMerge,
+            HarmonySync,
+            HarmonySync,
+            FinishPendingMerge);
     }
 
     [Fact]
@@ -259,8 +265,7 @@ public class SyncWorkerTests
         ]);
         if (retrySucceeds)
         {
-            expectedSteps.Add(FinishPendingMerge);
-            expectedSteps.Add(HarmonySync);
+            expectedSteps.AddRange([MarkSent, HarmonySync, HarmonySync, FinishPendingMerge]);
         }
         h.Steps.Should().Equal(expectedSteps);
     }
@@ -420,8 +425,10 @@ public class SyncWorkerTests
             MediaSyncCrdt,
             GetSnapshot,
             Sync,
-            RegenerateSnapshot,
-            HarmonySync);
+            StartPendingMerge,
+            HarmonySync,
+            HarmonySync,
+            FinishPendingMerge);
     }
 
     [Fact]

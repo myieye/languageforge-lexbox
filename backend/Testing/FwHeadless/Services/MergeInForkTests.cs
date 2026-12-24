@@ -1,0 +1,254 @@
+using FwHeadless.Services;
+using LcmCrdt.Utils;
+using LexCore.Sync;
+
+namespace Testing.FwHeadless.Services;
+
+/// <summary>
+/// The merge writes to a copy of the Harmony database. Nobody may see anything of it before it has reached FieldWorks,
+/// and what others write in the meantime may not get mixed up with it.
+/// </summary>
+[Collection(nameof(SyncSimulationTemplate))]
+public class MergeInForkTests(SyncSimulationTemplate template)
+{
+    private const string Initial = SyncSimulation.InitialGloss;
+
+    [Theory]
+    [InlineData(CrashPoint.BeforeRecordingTheMerge)]
+    [InlineData(CrashPoint.BeforeSavingFwData)]
+    public async Task AStopInTheMiddleOfAMerge_ReachesNobody(CrashPoint crash)
+    {
+        await using var simulation = await template.StartSimulation();
+        var before = (await simulation.CommitsOnServer()).Select(c => c.Id).ToArray();
+        await simulation.EditInLite("lite");
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.NextCrash = crash;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+
+        // what FwHeadless does by itself, at any time
+        await simulation.Sync(onlyHarmony: true);
+
+        (await simulation.GlossesInLite()).Should().Be(new SyncSimulation.Glosses("lite", Initial));
+        (await simulation.CommitsOnServer()).Select(c => c.Id).Except(before).Should().ContainSingle("only FW Lite's edit is new");
+    }
+
+    public static TheoryData<SendReceiveFault?, CrashPoint?, bool> Interruptions
+    {
+        get
+        {
+            var data = new TheoryData<SendReceiveFault?, CrashPoint?, bool>();
+            // MergeFails needs an edit that arrives during the Send/Receive, and then leaves the same as CrashAfterCommit
+            foreach (var fault in Enum.GetValues<SendReceiveFault>().Except([SendReceiveFault.MergeFails])) data.Add(fault, null, true);
+            foreach (var crash in Enum.GetValues<CrashPoint>())
+            {
+                data.Add(null, crash, true);
+                // Without an edit in FW Lite, there is nothing to send to FieldWorks
+                if (crash is not (CrashPoint.WhileReplacingFwData or CrashPoint.AfterSendReceive)) data.Add(null, crash, false);
+            }
+            return data;
+        }
+    }
+
+    /// <summary>
+    /// FieldWorks edits a word, and the sync of that is interrupted. Whoever uses FW Lite then either doesn't have that edit yet,
+    /// or can change it again. That change has to stay.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Interruptions))]
+    public async Task WhatFwLiteChangesAfterSeeingFieldWorksEdit_Stays(SendReceiveFault? fault, CrashPoint? crash, bool alsoEditInLite)
+    {
+        await using var simulation = await template.StartSimulation();
+        var liteWord = Initial;
+        if (alsoEditInLite) await simulation.EditInLite(liteWord = "lite");
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.Hub.NextFault = fault;
+        simulation.NextCrash = crash;
+        (await simulation.SyncUnlessKilled())?.Status.Should().NotBe(SyncJobStatusEnum.Success);
+        simulation.Hub.NextFault.Should().BeNull("the fault should have happened");
+        simulation.NextCrash.Should().BeNull("the crash should have happened");
+        await simulation.Sync(onlyHarmony: true);
+
+        var fieldWorksWord = (await simulation.GlossesInLite()).FieldWorksWord;
+        if (fieldWorksWord != Initial) await simulation.EditInLite(simulation.FieldWorksWord, "changed again");
+        var expected = new SyncSimulation.Glosses(liteWord, fieldWorksWord == Initial ? "fieldworks" : "changed again");
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(expected);
+    }
+
+    /// <summary>Some changes are counted that change nothing in FwData, and then hg has no commit that could tell that the merge was sent.</summary>
+    [Fact]
+    public async Task AMergeWithoutACommit_IsFinishedToo()
+    {
+        await using var simulation = await template.StartSimulation();
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.CountTooManyChanges = true;
+        simulation.NextCrash = CrashPoint.AfterUpload;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        (await simulation.GlossesInLite()).FieldWorksWord.Should().Be("fieldworks");
+        await simulation.EditInLite(simulation.FieldWorksWord, "changed again");
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "changed again"));
+    }
+
+    /// <summary>The merge doesn't send that edit to FieldWorks, so it may not note that both sides have it.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AnEditArrivesDuringTheMerge_AndIsMergedByTheNextSync(bool onServer, bool mergeChangesFwData)
+    {
+        await using var simulation = await template.StartSimulation();
+        if (mergeChangesFwData) await simulation.EditInLite("one");
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.DuringNextMerge = () => onServer ? simulation.EditOnServer("two") : simulation.EditInLite("two");
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        simulation.DuringNextMerge.Should().BeNull("the edit should have been made");
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "fieldworks"));
+    }
+
+    [Fact]
+    public async Task GivenUpMerges_LeaveNoCommits()
+    {
+        await using var simulation = await template.StartSimulation();
+        var before = (await simulation.CommitsInLexbox()).Length;
+        await simulation.EditInLite("lite");
+        simulation.EditInFieldWorks("fieldworks");
+        foreach (var crash in new[] { CrashPoint.BeforeRecordingTheMerge, CrashPoint.BeforeSavingFwData })
+        {
+            simulation.NextCrash = crash;
+            (await simulation.SyncUnlessKilled()).Should().BeNull();
+            Directory.GetFiles(simulation.FwDataProject.ProjectsPath, "*.sqlite", SearchOption.AllDirectories)
+                .Should().HaveCount(2, "the last fork may stay for debugging, but not all of them");
+        }
+        simulation.Hub.NextFault = SendReceiveFault.ValidationFails;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        // the edit in FW Lite, and the one successful merge of the edit in FieldWorks
+        (await simulation.CommitsInLexbox()).Skip(before).Should().HaveCount(2);
+        (await simulation.CommitsOnServer()).Select(c => c.Id).Should().Equal((await simulation.CommitsInLexbox()).Select(c => c.Id));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ASuccessfulSync_LeavesNothingPending(bool editInLite, bool editInFieldWorks)
+    {
+        await using var simulation = await template.StartSimulation();
+        if (editInLite) await simulation.EditInLite("lite");
+        if (editInFieldWorks) simulation.EditInFieldWorks("fieldworks");
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        // The status page compares how many commits each has
+        (await simulation.CommitsOnServer()).Select(c => c.Id).Should().Equal((await simulation.CommitsInLexbox()).Select(c => c.Id));
+        Directory.GetFileSystemEntries(simulation.FwDataProject.ProjectsPath).Select(Path.GetFileName)
+            .Should().NotContain("pending_merge");
+    }
+
+    [Fact]
+    public async Task TheFirstSync_WritesToTheServersOwnDatabase()
+    {
+        await using var simulation = await template.StartSimulation();
+
+        var clientId = await simulation.ServerClientId();
+
+        (await simulation.CommitsOnServer()).Should().NotBeEmpty().And.OnlyContain(c => c.ClientId == clientId);
+    }
+
+    /// <summary>Harmony takes two databases that write with the same client id for one, and then leaves out commits.</summary>
+    [Fact]
+    public async Task EveryMerge_WritesAsFieldWorks_WithAClientIdOfItsOwn()
+    {
+        await using var simulation = await template.StartSimulation();
+        var serverClientId = await simulation.ServerClientId();
+        var before = (await simulation.CommitsInLexbox()).Select(c => c.Id).ToArray();
+
+        simulation.EditInFieldWorks("first");
+        await simulation.Sync();
+        simulation.EditInFieldWorks("given up");
+        simulation.NextCrash = CrashPoint.BeforeRecordingTheMerge;
+        await simulation.EditInLite("lite");
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        simulation.EditInFieldWorks("last");
+        await simulation.Sync();
+
+        var fromFieldWorks = (await simulation.CommitsInLexbox()).Where(c => !before.Contains(c.Id) && c.Metadata.AuthorName == CommitHelpers.FieldWorksAuthorName).ToArray();
+        fromFieldWorks.Should().HaveCount(2);
+        fromFieldWorks.Select(c => c.ClientId).Distinct().Should().ContainSingle().Which.Should().NotBe(serverClientId);
+        (await simulation.ServerClientId()).Should().Be(serverClientId);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("lite", "last"));
+    }
+
+    public enum UploadFault { LexboxIsDown, LexboxGoesDownAfterIt, SomethingIsLeftOut }
+
+    /// <summary>
+    /// Nobody should have to press Sync again for that: a Harmony sync has to be enough, which FwHeadless does by itself.
+    /// Harmony decides by the time of the last commit what to send, so commits can also be left out without an error.
+    /// </summary>
+    [Theory]
+    [InlineData(UploadFault.LexboxIsDown, false)]
+    [InlineData(UploadFault.LexboxIsDown, true)]
+    [InlineData(UploadFault.LexboxGoesDownAfterIt, false)]
+    [InlineData(UploadFault.LexboxGoesDownAfterIt, true)]
+    [InlineData(UploadFault.SomethingIsLeftOut, false)]
+    [InlineData(UploadFault.SomethingIsLeftOut, true)]
+    public async Task FwLiteGetsAMergeWithTheNextHarmonySync_IfTheUploadFails(UploadFault fault, bool mergeChangesFwData)
+    {
+        await using var simulation = await template.StartSimulation();
+        var liteWord = Initial;
+        if (mergeChangesFwData) await simulation.EditInLite(liteWord = "lite");
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.LoseNextUpload = fault == UploadFault.SomethingIsLeftOut;
+        simulation.LoseLexboxAfterUpload = fault == UploadFault.LexboxGoesDownAfterIt;
+        simulation.DuringNextMerge = () =>
+        {
+            simulation.LexboxIsDown = fault == UploadFault.LexboxIsDown;
+            return Task.CompletedTask;
+        };
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.CrdtSyncFailed);
+
+        simulation.LexboxIsDown = simulation.LoseLexboxAfterUpload = false;
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+        await simulation.Sync(onlyHarmony: true);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(liteWord, "fieldworks"));
+        (await simulation.CommitsOnServer()).Select(c => c.Id).Should().Equal((await simulation.CommitsInLexbox()).Select(c => c.Id));
+
+        await simulation.EditInLite(simulation.FieldWorksWord, "changed again");
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(liteWord, "changed again"));
+    }
+
+    /// <summary>FwHeadless is updated while a merge of the version before is pending</summary>
+    [Theory]
+    [InlineData(SendReceiveFault.PullFails)]
+    [InlineData(SendReceiveFault.PushFails)]
+    [InlineData(SendReceiveFault.AnswerLost)]
+    public async Task APendingMergeWithoutAFork_IsFinished(SendReceiveFault fault)
+    {
+        await using var simulation = await template.StartSimulation();
+        await simulation.EditInLite("one");
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.Hub.NextFault = fault;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        await simulation.MakePendingMergeOlder();
+        await simulation.EditInLite("two");
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "fieldworks"));
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+    }
+}
