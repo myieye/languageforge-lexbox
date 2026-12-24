@@ -137,6 +137,7 @@
         // Removing the focused editor from the DOM fires blur synchronously (in Chromium), inside the
         // {#if}/{#each} update that removed it. Svelte forbids writing state there unless untracked.
         blur: (view) => untrack(() => onblur(view)),
+        compositionstart: (view) => putCaretInSpan(view),
         keydown(_view, event) {
           if (event.key === 'Enter') {
             onEnterKey();
@@ -201,12 +202,72 @@
   });
 
   $effect(() => {
+    if (editor && canKeepDoc(editor, valueToDoc())) return;
     if (!editor) return;
     const newDoc = valueToDoc();
     if (newDoc.eq(editor.state.doc)) return;
     editor.updateState(newState(newDoc));
     if (prevSelection) prevSelection = editor.state.selection;
   });
+
+  function canKeepDoc({composing, state: {doc}}: EditorView, newDoc: Node): boolean {
+    // Rendering the span again would interrupt the composition
+    return (composing && newDoc.textContent === doc.textContent) || onlyLacksBr(doc, newDoc);
+  }
+
+  /**
+   * Text typed in an empty field leaves out the final <br>, and removing that text leaves an empty span.
+   * Neither needs a new state, which would drop the undo history. Only a final line break needs the <br>.
+   */
+  function onlyLacksBr(doc: Node, newDoc: Node): boolean {
+    if (doc.childCount !== 1 || newDoc.childCount > 1 || doc.textContent.endsWith(newLine)) return false;
+    const span = doc.child(0);
+    const text = span.textContent ? [textSchema.text(span.textContent)] : [];
+    const withBr = span.copy(Fragment.from([...text, textSchema.node('br')]));
+    return withBr.eq(newDoc.childCount ? newDoc.child(0) : emptySpan());
+  }
+
+  /**
+   * ProseMirror wraps text typed outside a span, or after its <br>, in a new one. That replaces the text node
+   * being composed, so the browser starts the composition over and its text ends up in the field twice.
+   * The same happens when the text replaces a selection from the start of a span into another one.
+   */
+  function putCaretInSpan(view: EditorView): void {
+    const {doc, selection, tr} = view.state;
+    const {$from: from, $to: to} = selection;
+    const replacesWholeSpan = from.parentOffset === 0 && !from.sameParent(to);
+    if (from.depth > 0 && !replacesWholeSpan && !isBr(from.nodeBefore) && doc.textContent) return;
+
+    if (!selection.empty) {
+      tr.deleteSelection();
+      // the first span stays behind when all of its text goes
+      const caret = tr.selection.$from;
+      if (caret.depth > 0 && !caret.parent.textContent) tr.delete(caret.before(), caret.after());
+    }
+
+    if (!tr.doc.textContent) {
+      tr.replaceWith(0, tr.doc.content.size, emptySpan());
+      tr.setSelection(TextSelection.create(tr.doc, 1));
+    } else if (tr.selection.$from.depth === 0) {
+      const {pos, nodeBefore} = tr.selection.$from;
+      const caret = nodeBefore ? pos - 1 - (nodeBefore.lastChild?.isText ? 0 : 1) : pos + 1;
+      tr.setSelection(TextSelection.create(tr.doc, caret));
+    } else if (isBr(tr.selection.$from.nodeBefore)) {
+      tr.setSelection(TextSelection.create(tr.doc, tr.selection.from - 1));
+    }
+
+    if (selection.empty) view.updateState(view.state.apply(tr.setMeta('addToHistory', false)));
+    else view.dispatch(tr);
+  }
+
+  function isBr(node: Node | null): boolean {
+    return node?.type === textSchema.nodes.br;
+  }
+
+  // Browsers only keep the caret in an empty span if it has a <br>
+  function emptySpan(): Node {
+    return textSchema.node('span', {}, [textSchema.node('br')]);
+  }
 
   function newState(doc: Node = valueToDoc()): EditorState {
     return EditorState.create({
@@ -232,7 +293,18 @@
             // If the field becomes empty, Siht+Enter results in a RangeError (seen in Chrome)
             // And there's no reason to add a new line to an empty field
             if (!state.doc.textContent) return true;
-            if (dispatch) dispatch(state.tr.insertText(newLine));
+            if (dispatch) {
+              const tr = state.tr.insertText(newLine);
+              // a line break at the end only shows if a <br> follows
+              if (tr.doc.lastChild?.lastChild?.isText) {
+                const textEnd = tr.doc.content.size - 1;
+                const caret = Math.min(tr.selection.from, textEnd);
+                tr.insert(textEnd, textSchema.node('br'));
+                // inserting moves the caret behind the <br>, where text can't go
+                tr.setSelection(TextSelection.create(tr.doc, caret));
+              }
+              dispatch(tr);
+            }
             return true;
           },
           // eslint-disable-next-line @typescript-eslint/naming-convention
