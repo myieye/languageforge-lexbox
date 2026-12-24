@@ -646,6 +646,57 @@ public class CrdtRepairTests(SyncFixture fixture) : IClassFixture<SyncFixture>, 
         secondSync.Should().Be(new SyncResult(0, 0));
     }
 
+    [Theory]
+    [MemberData(nameof(MissingTranslationIds))]
+    public async Task BothSidesMadeTheSameEdit_KeepsOneTranslation(Guid missingId)
+    {
+        // arrange
+        var (fwEntry, crdtEntry, _) = await CreateSyncedEntryMissingTranslationId(missingId);
+        var (entryId, senseId, exampleId) = (fwEntry.Id, fwEntry.Senses.Single().Id, fwEntry.SingleExampleSentence().Id);
+        var update = new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("corrected", "en"));
+        await CrdtApi.UpdateTranslation(entryId, senseId, exampleId, crdtEntry.SingleTranslation().Id, update);
+        await FwDataApi.UpdateTranslation(entryId, senseId, exampleId, fwEntry.SingleTranslation().Id, update);
+
+        // act
+        var secondSync = await SyncTwice();
+
+        // assert
+        await AssertTranslations(entryId, "corrected");
+        (await CrdtApi.GetEntry(entryId))!.SingleTranslation().Id.Should().Be(fwEntry.SingleTranslation().Id);
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+
+    [Fact]
+    public async Task SyncStoppedAfterTheRepair_CanBeRepeated()
+    {
+        // arrange
+        var fwEntry = TestEntry();
+        Translation[] stored = [.. new[] { "first", "second", "third" }.Select(text => new Translation { Id = Guid.NewGuid(), Text = { { "en", new RichString(text, "en") } } })];
+        fwEntry.SingleExampleSentence().Translations = [.. stored.Select(t => t.Copy())];
+        fwEntry = await FwDataApi.CreateEntry(fwEntry);
+        var (entryId, senseId, exampleId) = (fwEntry.Id, fwEntry.Senses.Single().Id, fwEntry.SingleExampleSentence().Id);
+        await CreateCrdtEntryWithTranslationId(fwEntry.Copy(), Guid.Empty);
+        await _fixture.RegenerateAndGetSnapshot();
+        await CrdtApi.UpdateTranslation(entryId, senseId, exampleId, Guid.Empty,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("crdt edit", "en")));
+        var firstText = (await CrdtApi.GetEntry(entryId))!.SingleExampleSentence().Translations.Select(t => t.Text["en"].GetPlainText()).ToArray();
+        var edited = fwEntry.SingleExampleSentence().Translations.Single(t => !firstText.Contains(t.Text["en"].GetPlainText()));
+        await FwDataApi.UpdateTranslation(entryId, senseId, exampleId, edited.Id,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("fwdata edit", "en")));
+        await using var dbContext = await _fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var commitsBefore = await EntityFrameworkQueryableExtensions.CountAsync(dbContext.Set<Commit>());
+
+        // act - the saved snapshot stays the one from before the repair
+        await CrdtRepairs.SyncMissingTranslationIds((await GetSnapshot()).Entries, FwDataApi, CrdtApi);
+        var repairCommits = await EntityFrameworkQueryableExtensions.CountAsync(dbContext.Set<Commit>()) - commitsBefore;
+        var secondSync = await SyncTwice();
+
+        // assert
+        repairCommits.Should().Be(1, "a repair that stops halfway must leave nothing behind");
+        await AssertTranslations(entryId, [.. firstText, "fwdata edit"]);
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+
     public enum MovedIn { Crdt, FwData }
 
     [Theory]
