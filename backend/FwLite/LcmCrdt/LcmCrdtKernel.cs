@@ -434,6 +434,13 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
                         json => JsonSerializer.Deserialize<List<Guid>>(json, (JsonSerializerOptions?)null) ?? new());
+            })
+            .Add<ReversalLink>(builder =>
+            {
+                builder.ToTable("ReversalLinks");
+                builder.HasOne<ReversalEntry>().WithMany().HasForeignKey(l => l.ReversalEntryId).OnDelete(DeleteBehavior.NoAction);
+                builder.HasOne<Sense>().WithMany().HasForeignKey(l => l.SenseId).OnDelete(DeleteBehavior.NoAction);
+                builder.HasIndex(l => new { l.ReversalEntryId, l.SenseId }).IsUnique();
             });
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
@@ -535,7 +542,9 @@ public static class LcmCrdtKernel
                 .Change<Changes.Reversals.AddReversalSenseChange>()
                 .Change<Changes.Reversals.RemoveReversalSenseChange>()
                 .Change<Changes.Reversals.MoveReversalEntryChange>()
-                .Change<DeleteChange<ReversalEntry>>());
+                .Change<DeleteChange<ReversalEntry>>()
+                .Change<Changes.Reversals.CreateReversalLinkChange>()
+                .Change<DeleteChange<ReversalLink>>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

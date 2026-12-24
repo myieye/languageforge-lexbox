@@ -16,7 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224222027_LabReversalEntries";
+    public override string LastMigrationId => "20261224222325_LabReversalLinks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -561,6 +561,40 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("ReversalEntries");
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.ReversalLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<double>("Order")
+                    .HasColumnType("REAL");
+
+                b.Property<Guid>("ReversalEntryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("SenseId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SenseId");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.HasIndex("ReversalEntryId", "SenseId")
+                    .IsUnique();
+
+                b.ToTable("ReversalLinks");
             });
 
         modelBuilder.Entity("MiniLcm.Models.SemanticDomain", b =>
@@ -1113,6 +1147,26 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.ReversalEntry", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.ReversalLink", b =>
+            {
+                b.HasOne("MiniLcm.Models.ReversalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("ReversalEntryId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("MiniLcm.Models.Sense", null)
+                    .WithMany()
+                    .HasForeignKey("SenseId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.ReversalLink", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 

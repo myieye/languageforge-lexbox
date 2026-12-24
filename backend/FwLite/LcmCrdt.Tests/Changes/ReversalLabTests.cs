@@ -28,6 +28,7 @@ public abstract class ReversalModel
     {
         "A" => new IdListModel(false),
         "A keeps ids" => new IdListModel(true),
+        "C" => new LinkObjectModel(),
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
 }
@@ -58,13 +59,26 @@ public class IdListModel(bool keepsDeletedSenses) : ReversalModel
     }
 }
 
+public class LinkObjectModel : ReversalModel
+{
+    public override IChange Link(Guid link, Guid entry, Guid sense) => new CreateReversalLinkChange(link, entry, sense);
+    public override IChange Unlink(Guid link, Guid entry, Guid sense) => new DeleteChange<ReversalLink>(link);
+    public override IChange[] CreateWithLinks(Guid entry, string form, (Guid Link, Guid Sense)[] links) =>
+        [Create(entry, form), .. links.Select((l, i) => new CreateReversalLinkChange(l.Link, entry, l.Sense, i))];
+    public override string FormsSql(string senseIds) =>
+        $"SELECT r.Form, l.SenseId FROM ReversalLinks l JOIN ReversalEntries r ON r.Id = l.ReversalEntryId WHERE l.SenseId IN ({senseIds})";
+
+    public override async Task<ILookup<Guid, Guid>> SensesByEntry(LcmCrdtDbContext db) =>
+        (await db.ReversalLinks.ToArrayAsync()).ToLookup(l => l.ReversalEntryId, l => l.SenseId);
+}
+
 /// <summary>
 /// Lab prototype. Devices write commits offline; every order in time is combined with every order of arrival, and each
 /// arrival order must give the same result, step by step and after a full rebuild.
 /// </summary>
 public class ReversalLabTests(MiniLcmApiFixture fixture, ITestOutputHelper output) : IClassFixture<MiniLcmApiFixture>
 {
-    public static TheoryData<string> Models => ["A", "A keeps ids"];
+    public static TheoryData<string> Models => ["A", "A keeps ids", "C"];
 
     private delegate IChange[] Write(Func<string, Guid> id);
     private record Op(string Name, string Device, Write Write);

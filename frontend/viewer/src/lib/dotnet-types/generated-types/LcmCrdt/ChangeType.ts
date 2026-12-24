@@ -22,6 +22,7 @@ export type ChangeType =
   | 'CreatePluginChange'
   | 'CreatePublicationChange'
   | 'CreateReversalEntryChange'
+  | 'CreateReversalLinkChange'
   | 'CreateSemanticDomainChange'
   | 'CreateSenseChange'
   | 'CreateSensePictureChange'
@@ -69,6 +70,7 @@ export type ChangeType =
   | 'delete:Publication'
   | 'delete:RemoteResource'
   | 'delete:ReversalEntry'
+  | 'delete:ReversalLink'
   | 'delete:SemanticDomain'
   | 'delete:Sense'
   | 'delete:UserComment'
@@ -108,6 +110,7 @@ export const knownChangeTypes = [
   'CreatePluginChange',
   'CreatePublicationChange',
   'CreateReversalEntryChange',
+  'CreateReversalLinkChange',
   'CreateSemanticDomainChange',
   'CreateSenseChange',
   'CreateSensePictureChange',
@@ -155,6 +158,7 @@ export const knownChangeTypes = [
   'delete:Publication',
   'delete:RemoteResource',
   'delete:ReversalEntry',
+  'delete:ReversalLink',
   'delete:SemanticDomain',
   'delete:Sense',
   'delete:UserComment',
