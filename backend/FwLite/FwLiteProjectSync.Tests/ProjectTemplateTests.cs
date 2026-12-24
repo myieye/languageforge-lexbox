@@ -69,7 +69,7 @@ public class ProjectTemplateTests : IAsyncLifetime
         var snapshot = await api.TakeProjectSnapshot();
         // Ship analysis WS only (every FW project has at least the "en" analysis WS);
         // CreateProjectFromTemplate adds the requested vernacular WS at runtime.
-        // It also adds the variant types, from CanonicalVariantTypes.
+        // A new project shows the standard variant types, and stores them on their first use.
         snapshot = snapshot with { WritingSystems = snapshot.WritingSystems with { Vernacular = [] }, VariantTypes = [] };
 
         Directory.CreateDirectory(TemplateDirectory);

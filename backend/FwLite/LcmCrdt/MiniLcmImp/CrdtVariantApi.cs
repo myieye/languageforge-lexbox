@@ -8,7 +8,7 @@ using SIL.Harmony.Changes;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtVariantApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
+public class CrdtVariantApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, CrdtVariantTypesApi variantTypesApi)
 {
     public async Task<Variant> CreateVariant(Variant variant)
     {
@@ -28,6 +28,7 @@ public class CrdtVariantApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
     private async Task SubmitCreateVariant(MiniLcmRepository repo, Variant variant)
     {
         if (await repo.FindVariant(variant) is not null) return;
+        await variantTypesApi.StoreStandardTypesOnFirstUse();
         // Never the caller's id: it can belong to a link that was deleted, and FwData has none
         await harmonyChangeWriter.AddChange(new AddVariantChange(variant with { Id = Guid.NewGuid() }));
     }
