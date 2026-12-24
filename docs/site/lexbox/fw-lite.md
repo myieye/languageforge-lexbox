@@ -69,6 +69,20 @@ Some changes in FieldWorks, such as adding a custom field, ask everyone on the t
 Send/Receive first. Count FieldWorks Lite as one more team member: do steps 1 to 3 above,
 make the change, then do steps 1 to 3 again.
 
+### Before a project is reset
+
+Sometimes a Lexbox admin has to reset a project: they empty it on Lexbox and put a backup back.
+A reset doesn't touch the FieldWorks Lite copy of the project. If the backup is older than the
+last sync, the next sync takes every newer word for one that was deleted in FieldWorks. It
+deletes those words, and undoes newer edits, for everyone who uses FieldWorks Lite. An older copy
+that someone sends from FieldWorks after the reset does the same.
+
+So press **Sync FieldWorks Lite** before the admin downloads the backup, and don't restore an
+older one. If an older backup is all you have, don't sync afterwards. Write to
+[lexbox_support@groups.sil.org](mailto:lexbox_support@groups.sil.org) first: as long as nobody
+has synced, the newer words can still be sent back to FieldWorks. Say so if the team has added
+audio or pictures since the backup, because those need extra care.
+
 ## Questions {/* #if-something-goes-wrong */}
 
 The [FieldWorks Lite FAQ](/fw-lite/faq) answers common questions, including
