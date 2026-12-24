@@ -145,6 +145,9 @@ public static class SimulatorKnownFailures
             {
                 [nameof(PlanScenarios.ASenseMovesOut_BeforeItsOldEntryIsDeleted_AndBothArriveTogether)] = 2,
                 [nameof(PlanScenarios.ASenseMovesOut_AndSomeoneHasAlreadyDeletedItsOldEntry)] = 2,
+                [RandomPlan(3)] = 2,
+                [RandomPlan(6)] = 2,
+                [RandomPlan(16)] = 2,
             },
         },
         .. new[] { (Class: "LexEntry", Count: 1), (Class: "LexSense", Count: 2), (Class: "LexExampleSentence", Count: 2) }.Select(lost =>
@@ -154,8 +157,11 @@ public static class SimulatorKnownFailures
             }),
         new(FindingKind.LostEdit, "LexEntry", "Harmony fork PR 2", NeverSentToLexbox)
         {
-            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.SomeoneWhoseClockIsSlightlyBehind_AddsAnEntry)] = 1 },
+            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.SomeoneWhoseClockIsSlightlyBehind_AddsAnEntry)] = 1, [RandomPlan(21)] = 1 },
         },
+        new(FindingKind.CameBack, "LexSense", "Harmony fork PR 2", NeverSentToLexbox) { Scenarios = new Dictionary<string, int> { [RandomPlan(21)] = 1 } },
+        new(FindingKind.CameBack, "LexExampleSentence", "Harmony fork PR 2", NeverSentToLexbox) { Scenarios = new Dictionary<string, int> { [RandomPlan(21)] = 1 } },
+        new(FindingKind.LostEdit, "PartOfSpeech", "Harmony fork PR 2", NeverSentToLexbox) { Scenarios = new Dictionary<string, int> { [RandomPlan(17)] = 1 } },
         new(FindingKind.SortedTooEarly, "(commit)", "Harmony fork PR 3", AfterBackgroundSync + "The edit then loses to the value that it replaced.")
         {
             Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.AnEditAfterABackgroundSync_WithASlowClock)] = 1 },
@@ -182,6 +188,8 @@ public static class SimulatorKnownFailures
             Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.AnEntryWithoutALexemeForm_IsPartOfAnother)] = 2 },
         },
     ];
+
+    private static string RandomPlan(int seed) => $"{nameof(RandomFwLiteTests.ARandomPlan_LosesNothing)} {seed}";
 
     private const string NeverSentToLexbox =
         """

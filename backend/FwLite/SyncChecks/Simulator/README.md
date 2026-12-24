@@ -96,7 +96,7 @@ The second one tries every seed in the range and prints each kind of failure onc
 
 **How a plan is judged.** Here the order of the commits decides everything, so `ExpectedProject` works out the one right result from the log and the commits' times, without the product. A device must show that after each of its steps, with what has reached it so far. At the end everybody syncs until nothing changes. Then all devices and a new download must show the same and have every commit, and replaying the whole history (`DataModel.RegenerateSnapshots`) must change neither what they show nor their snapshots.
 
-**When one fails.** The test shortens the plan as long as it fails in the same way, which can take minutes, and prints it. If several of the fixed seeds fail, only the first is shortened. Filter for one of the others, such as `DisplayName~"seed: 17)"`, to get a plan for it. For example:
+**When one fails.** The test shortens the plan as long as it fails in the same way, which can take minutes, and prints it. If several of the fixed seeds fail, only the first is shortened. Filter for one of the others, such as `DisplayName~"seed: 17"`, to get a plan for it. For example:
 
 ```
 a joins
