@@ -134,6 +134,23 @@ public class ComplexFormTests(ITestOutputHelper output) : FootprintTests(output)
         };
     });
 
+    /// <summary>The entry still is a complex form of that type, on both sides.</summary>
+    [Fact]
+    public Task AllComponentsOfAComplexFormWithAType_RemovedInFwLite() => Check(SyncedProject.FilledIn, files =>
+    {
+        var (complexForm, reference, _, _) = TwoComponents(files);
+        return new()
+        {
+            InFwLite = api => api.EditEntry(complexForm, e => e.Components.Clear()),
+            Edited = new(complexForm.Id, "Entry.Components", ""),
+            Expected =
+            [
+                .. new[] { "ComponentLexemes", "PrimaryLexemes", "ShowComplexFormsIn" }
+                    .Where(p => files.Objects[reference].References(p).Length > 0).Select(p => new ObjectChange(reference, $"LexEntryRef.{p}", "")),
+            ],
+        };
+    });
+
     [Fact]
     public Task Components_ReorderedInFlex() => Check(SyncedProject.FilledIn, files =>
     {

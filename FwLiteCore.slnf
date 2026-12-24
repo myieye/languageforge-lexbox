@@ -14,7 +14,8 @@
       "backend\\FwLite\\MiniLcm\\MiniLcm.csproj",
       "backend\\FwLite\\MiniLcm.Tests\\MiniLcm.Tests.csproj",
       "backend\\FwLite\\MiniLcmWeb\\MiniLcmWeb.csproj",
-      "backend\\FwLite\\SyncChecks\\SyncChecks.csproj"
+      "backend\\FwLite\\SyncChecks\\SyncChecks.csproj",
+      "backend\\FwLite\\SyncChecks\\Simulator\\SyncChecks.Simulator.csproj"
     ]
   }
 }

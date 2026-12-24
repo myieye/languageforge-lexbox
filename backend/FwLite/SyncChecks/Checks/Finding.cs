@@ -50,6 +50,36 @@ public enum FindingKind
     DevicesDiffer,
     /// <summary>The state saved for the next sync isn't read back the way it was written.</summary>
     SyncedStateNotRestored,
+    /// <summary>An edit that nobody replaced isn't there, although everybody has synced.</summary>
+    LostEdit,
+    /// <summary>A value that somebody had already replaced is back.</summary>
+    Reverted,
+    /// <summary>A value that nobody entered.</summary>
+    UnexplainedValue,
+    /// <summary>Something is still there although somebody deleted it who knew of every edit.</summary>
+    CameBack,
+    /// <summary>One of two edits made at the same time won, but not the one that should have.</summary>
+    WrongWinner,
+    /// <summary>An edit counts as older than one that its author had already seen, so it can lose to the value that it replaced.</summary>
+    SortedTooEarly,
+    /// <summary>Items of a list that nobody moved have changed places, or the only item that was moved isn't where it was put.</summary>
+    WrongOrder,
+    /// <summary>One of two edits made at the same time had to lose. It isn't a bug by itself, but each scenario says how often it happens.</summary>
+    OverwrittenByConflict,
+    /// <summary>An edit is gone because somebody else deleted the object at the same time.</summary>
+    OverwrittenByDelete,
+    /// <summary>Two places hold different values, although everybody has synced.</summary>
+    Diverged,
+    /// <summary>Every round of syncing changes something again, although nobody edits.</summary>
+    NeverSettles,
+    /// <summary>FwHeadless can't sync the project any more, whatever the users do.</summary>
+    Stuck,
+    /// <summary>What FwHeadless reports about a sync isn't what happened.</summary>
+    WrongReport,
+    /// <summary>FieldWorks' own code found something wrong with the project that wasn't wrong before the sync.</summary>
+    RejectedByFlex,
+    /// <summary>An edit from FwLite left something else in FLEx than the same edit made with FLEx's own code.</summary>
+    DiffersFromFlex,
 }
 
 /// <param name="Subject">What is affected, usually <c>Class.Property</c>. Never project content, because it ends up in public CI logs.</param>

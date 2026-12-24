@@ -10,7 +10,9 @@ Tests that syncing FW Lite with FieldWorks loses and damages nothing. They judge
 | `Replay` | Syncs what changed between two neighbouring FLEx commits |
 | `Footprint` | Makes one edit, syncs it, and checks that nothing else changed |
 | `Upgrade` | Opens and syncs projects made by old FW Lite releases. [Its own README](Upgrade/README.md) lists what can go wrong in an update. |
+| `FlexJudge` | Lets FieldWorks' own code decide whether a project is all right after a sync |
 | `GeneratedProjects` | Makes two FLEx projects: one that uses every lexicon property, and one with the oddities of old projects |
+| `Simulator` | Several people sharing a project through FwHeadless. A test project of its own, with [its own README](Simulator/README.md). |
 | `Exam` | Past and planted bugs as patches, to prove that the checks still catch them |
 
 ## Replay
@@ -54,6 +56,22 @@ An edit in FLEx uses liblcm, never our own code. FW Lite edits go through the sa
 
 Add a test to one of the `Footprint/*Tests.cs` classes. xunit runs classes in parallel, so keep them about equally long. Use `SyncedProject.Untidy` or `FilledIn` if they have the data: a scenario on sena-3 takes several times as long. A new object with a random id is called `new <class>`.
 
+## FLEx as judge
+
+The other checks compare with rules and values that we wrote. Here code from FieldWorks decides, in two ways.
+
+**`FlexJudgeTests`** make every kind of edit in FwLite, in four syncs, and then ask the judges. A complaint counts only if it wasn't there before. Sena-3 is judged only before the first and after the last sync, because that takes minutes.
+
+| Judge | If it complains, users get |
+|---|---|
+| The repair tool, which FLEx Bridge runs after every merge | Data that is removed or changed without asking |
+| FLEx Bridge: splits the project, validates each file like Send/Receive does, and builds it again | A Send/Receive that is taken back each time, or data that nobody else receives |
+| liblcm's rules: which objects need an owner, what FLEx offers for a reference, forms without a morph type, homograph numbers, headwords | Wrong or empty fields in FLEx, wrong numbers and headwords in the dictionary |
+
+`EveryEdit` holds the edits. If FwLite starts to support another property, the test on the untidy project fails until it is edited there. `JudgesTests` damage a project file by hand, to show that each judge does complain.
+
+**`SameEditTests`** make an edit in FwLite and sync it, and make the same edit in a copy with the code that FLEx's screens call. Both projects must then hold the same, also in what FwLite doesn't know of. Add a test there when sync replaces something that FLEx has a method for.
+
 ## Run it
 
 ```sh
@@ -79,15 +97,15 @@ Add `--logger "console;verbosity=detailed"` to see what each commit applied and 
 
 ### Add a known failure
 
-Add it to `ReplayKnownFailures.cs`, `FootprintKnownFailures.cs` or `UpgradeKnownFailures.cs`: the issue number, when it happens, and each finding as printed, with its count for each commit or test. It excuses only that finding, with that count, in those scenarios. This repository is public, so don't include any text from a project.
+Add it to `ReplayKnownFailures.cs`, `FootprintKnownFailures.cs`, `UpgradeKnownFailures.cs` or `FlexJudgeKnownFailures.cs`: the issue number, when it happens, and each finding as printed, with its count for each commit or test. It excuses only that finding, with that count, in those scenarios. This repository is public, so don't include any text from a project.
 
 ### Add a past bug to the exam
 
-Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it: `Test:` with a filter for the scenario, and `Finding:` with what it must report. Commit the patch, because the exam runs on a copy of the last commit, and run `run-exam.sh <issue>.patch`.
+Undo its fix, save the diff as `Exam/<issue>.patch`, and put these lines above it: `Test:` with a filter for the scenario, and `Finding:` with what it must report. If the scenario is in the simulator, add `Project: Simulator/SyncChecks.Simulator.csproj`. Commit the patch, because the exam runs on a copy of the last commit, and run `run-exam.sh <issue>.patch`.
 
 ## Not covered
 
-- Send/Receive, syncing with Lexbox, and media files. That includes past bug #2052, which was in FwHeadless's own handling of a failed Send/Receive: the exam has no patch for it, although `SendReceiveRolledBack` checks that sync copes with one.
+- Media files, and Send/Receive and syncing with Lexbox, which the simulator covers.
 - Hiding a writing system in FW Lite, and text in hidden ones, which need #3204
 - Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait.
 - What liblcm only prints, such as a failed save. A failed save is still found, because the project is read again from disk.
@@ -98,3 +116,4 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it:
 - Whether results change without a network connection. liblcm looks up new writing systems online.
 - Commits without a known failure list: only the 25 of a normal run and 7 that used to be in it have been through it, so a full run will report bugs that are known under other commits
 - Isolation from the machine's shared writing systems on Windows, where a process can't choose that folder
+- FLEx's screens, its parser and its dictionary export, which need Windows. What a finding means for them comes from reading their code.

@@ -1,0 +1,15 @@
+Planted: sync gives each type of a complex form a reference of its own, and only the first one has the components.
+Test: FullyQualifiedName~SameEditTests.ComponentsAndTypes_Added
+Finding: DiffersFromFlex: LexEntryRef.(extra)
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -1394,7 +1394,7 @@
+     internal void AddComplexFormType(ILexEntry lexEntry, Guid complexFormTypeId)
+     {
+         //do the same thing as LCM, use the first when adding if there's more than one
+-        var entryRef = lexEntry.ComplexFormEntryRefs.FirstOrDefault()
++        var entryRef = lexEntry.ComplexFormEntryRefs.FirstOrDefault(r => r.ComplexEntryTypesRS.Count == 0)
+             ?? AddComplexFormLexEntryRef(lexEntry);
+ 
+         var lexEntryType = ComplexFormTypesFlattened.Single(c => c.Guid == complexFormTypeId);
