@@ -24,7 +24,7 @@ public class ComplexFormTests(ITestOutputHelper output) : FootprintTests(output)
         };
     });
 
-    /// <summary>FwLite leaves the link with the old entry, and sync has to repair it. A new link like that is refused.</summary>
+    /// <summary>The link has to follow the sense, on both sides at once.</summary>
     [Fact]
     public Task ComponentSense_MovedToAnotherEntryInFwLite() => Check(SyncedProject.Untidy, files =>
     {
