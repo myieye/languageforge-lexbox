@@ -74,10 +74,24 @@ public class MediaCommitMetadataTests : IAsyncLifetime
         await SaveFile("pending.txt");
         _httpClientProvider.Status = ConnectionStatus.Online;
 
-        (await MediaService.UploadPendingResources()).Should().BeTrue();
+        (await MediaService.UploadPendingResources()).Should().Be(ConnectionStatus.Online);
 
         var commit = await SingleCommitWith<RemoteResourceUploadedChange<LcmFileMetadata>>();
         AssertCurrentUser(commit);
+    }
+
+    [Theory]
+    [InlineData(ConnectionStatus.Offline)]
+    [InlineData(ConnectionStatus.NoServer)]
+    [InlineData(ConnectionStatus.NotLoggedIn)]
+    public async Task UploadingAPendingFile_SaysWhyNothingWasUploaded(ConnectionStatus status)
+    {
+        _httpClientProvider.Status = status;
+        await SaveFile("pending.txt");
+
+        (await MediaService.UploadPendingResources()).Should().Be(status);
+
+        (await MediaService.AllResources()).Should().ContainSingle().Which.Remote.Should().BeFalse();
     }
 
     [Fact]

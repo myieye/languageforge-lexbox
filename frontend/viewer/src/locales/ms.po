@@ -3292,6 +3292,18 @@ msgstr "Nota"
 msgid "Nothing to copy"
 msgstr "Tiada yang boleh disalin"
 
+#: src/lib/media-manager/MediaManagerView.svelte
+msgid "Nothing was uploaded: couldn't connect to the server"
+msgstr ""
+
+#: src/lib/media-manager/MediaManagerView.svelte
+msgid "Nothing was uploaded: this project has no server"
+msgstr ""
+
+#: src/lib/media-manager/MediaManagerView.svelte
+msgid "Nothing was uploaded: you are not logged in"
+msgstr ""
+
 #. Short description under the field name in the Tasks list. Same in both views. Describes Part of speech (Lite) / Grammatical info. (Classic).
 #: src/project/tasks/tasks-service.ts
 msgid "Noun, verb and so on"
@@ -5701,6 +5713,18 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "Kamus anda bermula di sini"
+
+#: src/lib/media-manager/MediaManagerView.svelte
+msgid "Your files are saved on this device and will be uploaded once you log in and sync."
+msgstr ""
+
+#: src/lib/media-manager/MediaManagerView.svelte
+msgid "Your files are saved on this device and will be uploaded the next time you sync."
+msgstr ""
+
+#: src/lib/media-manager/MediaManagerView.svelte
+msgid "Your files are saved on this device."
+msgstr ""
 
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte

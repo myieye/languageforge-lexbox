@@ -337,11 +337,13 @@ public class LcmMediaService(
         if (path is not null && File.Exists(path)) File.Delete(path);
     }
 
-    public async Task<bool> UploadPendingResources()
+    /// <returns>Whether the server could be used. Nothing is uploaded unless this is <see cref="ConnectionStatus.Online"/>.</returns>
+    public async Task<ConnectionStatus> UploadPendingResources()
     {
-        if (await httpClientProvider.ConnectionStatus() != ConnectionStatus.Online) return false;
+        var status = await httpClientProvider.ConnectionStatus();
+        if (status != ConnectionStatus.Online) return status;
         await resourceService.UploadPendingResources(currentProjectService.ProjectData.ClientId, this, changeWriter.NewMetadata());
-        return true;
+        return status;
     }
 
     public async Task DownloadResources(IEnumerable<Guid> resourceIds)

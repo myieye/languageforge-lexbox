@@ -28,6 +28,7 @@ using System.Runtime.CompilerServices;
 using FwLiteShared.AppUpdate;
 using FwLiteShared.Sync;
 using MiniLcm.Media;
+using MiniLcm.Project;
 using MediaFile = MiniLcm.Media.MediaFile;
 using Microsoft.Extensions.Logging;
 using Reinforced.Typings.Generators;
@@ -124,6 +125,7 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<WritingSystemType>();
         builder.ExportAsEnum<ReadFileResult>().UseString();
         builder.ExportAsEnum<UploadFileResult>().UseString();
+        builder.ExportAsEnum<ConnectionStatus>().UseString();
         builder.ExportAsEnum<ThreadStatus>().UseString();
         builder.ExportAsEnum<SubjectType>().UseString();
         builder.ExportAsInterface<MiniLcmJsInvokable>()
