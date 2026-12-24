@@ -573,14 +573,16 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         var crdtApi = _fixture.CrdtApi;
         var fwdataApi = _fixture.FwDataApi;
         var type = await fwdataApi.CreateComplexFormType(new ComplexFormType() { Id = Guid.NewGuid(), Name = new() { { "en", "test type" } } });
+        var keptType = await fwdataApi.CreateComplexFormType(new ComplexFormType() { Id = Guid.NewGuid(), Name = new() { { "en", "kept type" } } });
         await _syncService.Import(crdtApi, fwdataApi);
         var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
 
         var entryId = newEntry ? (await crdtApi.CreateEntry(new Entry() { LexemeForm = { { "en", "Pear" } } })).Id : _testEntry.Id;
         await crdtApi.AddComplexFormType(entryId, type.Id);
+        await crdtApi.AddComplexFormType(entryId, keptType.Id);
         await (deletedInCrdt ? crdtApi.DeleteComplexFormType(type.Id) : fwdataApi.DeleteComplexFormType(type.Id));
 
-        await AssertSyncsWithoutDeletedReference(projectSnapshot, entryId, entry => entry.ComplexFormTypes.Select(t => t.Id), type.Id);
+        await AssertSyncsWithoutDeletedReference(projectSnapshot, entryId, entry => entry.ComplexFormTypes.Select(t => t.Id), type.Id, keptType.Id);
     }
 
     [Theory]
@@ -594,28 +596,31 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         var crdtApi = _fixture.CrdtApi;
         var fwdataApi = _fixture.FwDataApi;
         var publication = await fwdataApi.CreatePublication(new Publication() { Id = Guid.NewGuid(), Name = new() { { "en", "test publication" } } });
+        var keptPublication = await fwdataApi.CreatePublication(new Publication() { Id = Guid.NewGuid(), Name = new() { { "en", "kept publication" } } });
         // FwData puts existing entries in a new publication
         await fwdataApi.RemovePublication(_testEntry.Id, publication.Id);
+        await fwdataApi.RemovePublication(_testEntry.Id, keptPublication.Id);
         await _syncService.Import(crdtApi, fwdataApi);
         var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
 
         var entryId = newEntry ? (await crdtApi.CreateEntry(new Entry() { LexemeForm = { { "en", "Pear" } } })).Id : _testEntry.Id;
         await crdtApi.AddPublication(entryId, publication.Id);
+        await crdtApi.AddPublication(entryId, keptPublication.Id);
         await (deletedInCrdt ? crdtApi.DeletePublication(publication.Id) : fwdataApi.DeletePublication(publication.Id));
 
-        await AssertSyncsWithoutDeletedReference(projectSnapshot, entryId, entry => entry.PublishIn.Select(p => p.Id), publication.Id);
+        await AssertSyncsWithoutDeletedReference(projectSnapshot, entryId, entry => entry.PublishIn.Select(p => p.Id), publication.Id, keptPublication.Id);
     }
 
-    private async Task AssertSyncsWithoutDeletedReference(ProjectSnapshot projectSnapshot, Guid entryId, Func<Entry, IEnumerable<Guid>> references, Guid deletedId)
+    private async Task AssertSyncsWithoutDeletedReference(ProjectSnapshot projectSnapshot, Guid entryId, Func<Entry, IEnumerable<Guid>> references, Guid deletedId, Guid keptId)
     {
         var crdtApi = _fixture.CrdtApi;
         var fwdataApi = _fixture.FwDataApi;
         await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
-        references((await fwdataApi.GetEntry(entryId))!).Should().NotContain(deletedId);
+        references((await fwdataApi.GetEntry(entryId))!).Should().Contain(keptId).And.NotContain(deletedId);
 
         // the next sync sees that FwData doesn't have the reference and removes it from CRDT
         await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
-        references((await crdtApi.GetEntry(entryId))!).Should().NotContain(deletedId);
+        references((await crdtApi.GetEntry(entryId))!).Should().Contain(keptId).And.NotContain(deletedId);
 
         var thirdSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
         thirdSync.Should().Be(new SyncResult(CrdtChanges: 0, FwdataChanges: 0));
