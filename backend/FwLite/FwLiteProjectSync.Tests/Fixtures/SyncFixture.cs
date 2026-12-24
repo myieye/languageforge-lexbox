@@ -57,6 +57,7 @@ public class SyncFixture : IAsyncLifetime
     protected static readonly string DefaultVernacularWritingSystem = "en";
     private readonly string _projectName;
     private readonly string _projectFolder;
+    private readonly bool _mockFwProjectLoader;
     private readonly IDisposable _cleanup;
     private static readonly Lock _preCleanupLock = new();
     private static readonly HashSet<string> _preCleanupDone = [];
@@ -71,6 +72,7 @@ public class SyncFixture : IAsyncLifetime
         // underscores), so normalise it.
         _projectName = CrdtProjectsService.SanitizeProjectCode(projectName);
         _projectFolder = projectFolder;
+        _mockFwProjectLoader = mockFwProjectLoader;
         var crdtServices = new ServiceCollection()
             .AddSyncServices(projectFolder, mockFwProjectLoader);
         var rootServiceProvider = crdtServices.BuildServiceProvider();
@@ -100,8 +102,9 @@ public class SyncFixture : IAsyncLifetime
             .ProjectsFolder;
         Directory.CreateDirectory(projectsFolder);
         var fwDataProject = new FwDataProject(_projectName, projectsFolder);
-        _services.ServiceProvider.GetRequiredService<IProjectLoader>()
+        var cache = _services.ServiceProvider.GetRequiredService<IProjectLoader>()
             .NewProject(fwDataProject, "en", DefaultVernacularWritingSystem);
+        if (!_mockFwProjectLoader) cache.Dispose();
         FwDataApi = _services.ServiceProvider.GetRequiredService<FwDataFactory>().GetFwDataMiniLcmApi(fwDataProject, false);
 
         var crdtProjectsFolder =

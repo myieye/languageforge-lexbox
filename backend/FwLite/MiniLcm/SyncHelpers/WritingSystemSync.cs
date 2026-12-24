@@ -35,9 +35,13 @@ public static class WritingSystemSync
             // TODO: Throw? Or silently ignore?
             throw new InvalidOperationException($"Tried to change immutable WsId from {beforeWritingSystem.WsId} to {afterWritingSystem.WsId}");
         }
-        patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Name),
-            beforeWritingSystem.Name,
-            afterWritingSystem.Name));
+        // A missing name isn't an edit: the side that has one keeps it, and passes it on
+        if (afterWritingSystem.HasName())
+        {
+            patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Name),
+                beforeWritingSystem.Name,
+                afterWritingSystem.Name));
+        }
         patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Abbreviation),
             beforeWritingSystem.Abbreviation,
             afterWritingSystem.Abbreviation));

@@ -55,6 +55,8 @@ internal sealed class SyncWorkerTestHarness : IDisposable
     public Mock<ISyncJobStatusService> SyncJobStatusMock { get; } = new();
     public Mock<IProjectMetadataService> MetadataServiceMock { get; } = new();
 
+    public Exception? SyncException { get; set; }
+
     public FwHeadlessConfig Config { get; }
 
     public string ProjectFolder => Config.GetProjectFolder(ProjectCode, ProjectId);
@@ -299,6 +301,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false, It.IsAny<Func<Task>?>()))
             .Returns(async (IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _, Func<Task>? beforeSave) =>
             {
+                if (SyncException is not null) throw SyncException;
                 RecordMerge(Sync, fwdataApi);
                 if (beforeSave is not null) await beforeSave();
                 if (syncResult.FwdataChanges > 0) File.SetLastWriteTimeUtc(fwdataApi.Project.FilePath, DateTime.UtcNow.AddSeconds(1));

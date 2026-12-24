@@ -357,9 +357,18 @@ public class SyncWorker(
         }
 
         var projectSnapshot = await projectSnapshotService.GetProjectSnapshot(fwdataApi.Project);
-        var result = projectSnapshot is null
-            ? await ImportFwData(miniLcmApi, fwdataApi)
-            : await MergeInFork(crdtProject, fwdataApi, projectSnapshot, projectCode);
+        SyncJobResult result;
+        try
+        {
+            result = projectSnapshot is null
+                ? await ImportFwData(miniLcmApi, fwdataApi)
+                : await MergeInFork(crdtProject, fwdataApi, projectSnapshot, projectCode);
+        }
+        catch (WritingSystemCodeException e)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, e.Message);
+            return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
+        }
 
         activity?.SetStatus(result.Error is null ? ActivityStatusCode.Ok : ActivityStatusCode.Error, result.Error ?? "Sync finished");
         return result;

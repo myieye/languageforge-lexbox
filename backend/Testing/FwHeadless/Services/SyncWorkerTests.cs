@@ -1,5 +1,6 @@
 using FwDataMiniLcmBridge;
 using FwHeadless.Services;
+using FwLiteProjectSync;
 using LexCore.Sync;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -102,6 +103,19 @@ public class SyncWorkerTests
             HarmonySync,
             HarmonySync,
             FinishPendingMerge);
+    }
+
+    [Fact]
+    public async Task ExecuteSync_DifferentWritingSystemCodes_TellsWhyAndSendsNothing()
+    {
+        using var h = new SyncWorkerTestHarness();
+        h.SyncException = new WritingSystemCodeException("pt-br", "pt-BR");
+
+        var result = await h.RunAsync(new SyncResult(CrdtChanges: 1, FwdataChanges: 1));
+
+        result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        result.Error.Should().Contain("'pt-br'").And.Contain("'pt-BR'");
+        h.Steps.Should().NotContain([StartPendingMerge, PostSendReceive, RegenerateSnapshot, MarkSent]);
     }
 
     [Fact]

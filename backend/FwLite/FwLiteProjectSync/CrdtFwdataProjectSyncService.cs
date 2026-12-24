@@ -8,6 +8,7 @@ using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Validators;
+using SIL.WritingSystems;
 
 namespace FwLiteProjectSync;
 
@@ -73,6 +74,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             throw new InvalidOperationException("Project sync state does not match presence of snapshot.");
         }
 
+        await VerifyWritingSystemCodes(crdtApi, fwdataApi);
+
         await using var crdtCopy = dryRun ? await crdtProjectsService.OpenTempProjectCopy(crdt.Project) : null;
         if (dryRun)
         {
@@ -128,6 +131,22 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         LogRecordedRun(fwdataApi, "fwdata");
         return new DryRunSyncResult(syncResult.CrdtChanges, syncResult.FwdataChanges,
             GetRunRecords(crdtApi), GetRunRecords(fwdataApi));
+    }
+
+    /// <summary>
+    /// Text is looked up by the exact code, so where FieldWorks has pt-BR and we have pt-br, text from FieldWorks looks missing and can be overwritten.
+    /// </summary>
+    private static async Task VerifyWritingSystemCodes(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi)
+    {
+        static IEnumerable<string> Codes(WritingSystems all) => all.Vernacular.Concat(all.Analysis).Select(ws => ws.WsId.Code);
+        var fwCodes = Codes(await fwdataApi.GetWritingSystems()).ToHashSet();
+        foreach (var code in Codes(await crdtApi.GetWritingSystems()))
+        {
+            if (fwCodes.Contains(code)) continue;
+            // One that FieldWorks doesn't have yet would get FieldWorks' own spelling
+            var fwCode = fwCodes.FirstOrDefault(c => c.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? IetfLanguageTag.Canonicalize(code);
+            if (fwCode != code) throw new WritingSystemCodeException(code, fwCode);
+        }
     }
 
     private async Task<SyncResult> ImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, int entryCount)

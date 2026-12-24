@@ -74,6 +74,31 @@ public readonly record struct WritingSystemId: ISpanFormattable, ISpanParsable<W
         }
     }
 
+    /// <summary>
+    /// The code with the usual capitals: pt-br is pt-BR (RFC 5646, section 2.1.1).
+    /// FieldWorks does the same with <see cref="IetfLanguageTag.Canonicalize"/>, which can't be used here,
+    /// because it only works after the SLDR has been initialized. That one also leaves out a script that is implied (en-Latn is en).
+    /// </summary>
+    public WritingSystemId WithStandardCapitals()
+    {
+        if (Code == "default") return this;
+        var parts = Code.Split('-');
+        var privateUse = Array.FindIndex(parts, part => part is "x" or "X");
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = parts[i];
+            if (privateUse >= 0 && i > privateUse)
+                parts[i] = StandardSubtags.CommonPrivateUseVariants.TryGet(part, out var known) ? known.Code : part;
+            else if (i > 0 && part.Length == 2)
+                parts[i] = part.ToUpperInvariant();
+            else if (i > 0 && part.Length == 4 && char.IsAsciiLetter(part[0]))
+                parts[i] = char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant();
+            else
+                parts[i] = part.ToLowerInvariant();
+        }
+        return new WritingSystemId(string.Join('-', parts));
+    }
+
     public static implicit operator string(WritingSystemId ws) => ws.Code;
     public static implicit operator WritingSystemId(string code) => new(code);
     public static implicit operator WritingSystemId(ReadOnlySpan<char> code) => new(new string(code));

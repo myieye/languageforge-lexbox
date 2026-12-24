@@ -198,10 +198,10 @@ public class FwDataMiniLcmApi(
                 var isNew = !WritingSystemContainer.VernacularWritingSystems.Concat(WritingSystemContainer.AnalysisWritingSystems)
                     .Any(existing => existing.Id == writingSystem.WsId);
                 Cache.ServiceLocator.WritingSystemManager.GetOrSet(writingSystem.WsId.Code, out ws);
-                ws.Abbreviation = writingSystem.Abbreviation;
+                // One FieldWorks already has (in the other list, or hidden) keeps its details
+                if (isNew) ws.Abbreviation = writingSystem.Abbreviation;
                 // FieldWorks only knows the names of registered languages, not of private-use ones.
-                // The code stands in for a missing name, so it isn't one.
-                if (isNew && !string.IsNullOrEmpty(writingSystem.Name) && writingSystem.Name != writingSystem.WsId.Code) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
+                if (isNew && writingSystem.HasName()) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
                 // writingSystem.Font is intentionally not applied: we want to default to liblcm's per-language default.
                 // If FwLite ever lets users pick fonts, revisit this and UpdateWritingSystemProxy.Font (which already applies changes)
                 switch (type)
@@ -302,6 +302,10 @@ public class FwDataMiniLcmApi(
 
                     if (index < 0)
                         throw new InvalidOperationException("unable to find writing system with id " + between.Previous + " or " + between.Next);
+
+                    // Taking it out of its old place shifts everything after it
+                    var oldIndex = CollectionExtensions.IndexOf(list, ws);
+                    if (oldIndex >= 0 && oldIndex < index) index--;
 
                     LcmHelpers.AddOrMoveInList(list, index, ws);
                 }

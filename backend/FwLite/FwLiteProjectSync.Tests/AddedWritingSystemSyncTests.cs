@@ -83,11 +83,13 @@ public class AddedWritingSystemSyncTests : IAsyncLifetime
         (await AssertSameWritingSystems()).Single(ws => ws.WsId == "qaa-x-new").Name.Should().Be("Name");
     }
 
-    [Fact]
-    public async Task ANameThatIsOnlyTheCode_IsNotWrittenToFieldWorks()
+    [Theory]
+    [InlineData("qaa-x-new")]
+    [InlineData("QAA-x-new")]
+    public async Task ANameThatIsOnlyTheCode_IsNotWrittenToFieldWorks(string name)
     {
         var ws = Create("qaa-x-new", "New");
-        ws.Name = "qaa-x-new";
+        ws.Name = name;
         await _fixture.FwDataApi.CreateWritingSystem(ws);
 
         var created = _fixture.FwDataApi.Cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems.Single(w => w.Id == "qaa-x-new");
@@ -95,30 +97,74 @@ public class AddedWritingSystemSyncTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ALanguageFieldWorksHasInTheOtherList_KeepsItsName()
+    public async Task ALanguageFieldWorksHasInTheOtherList_KeepsItsNameAndAbbreviation()
     {
         await _fixture.FwDataApi.CreateWritingSystem(Create("qaa-x-new", "New", WritingSystemType.Analysis));
-        var vernacular = Create("qaa-x-new", "New");
+        await Sync();
+        var vernacular = Create("qaa-x-new", "Other");
         vernacular.Name = "Other";
-        await _fixture.FwDataApi.CreateWritingSystem(vernacular);
+        await _fixture.CrdtApi.CreateWritingSystem(vernacular);
 
-        (await _fixture.FwDataApi.GetWritingSystem("qaa-x-new", WritingSystemType.Analysis))!.Name.Should().Be("Name");
+        await Sync();
+        await Sync();
+
+        await AssertSameWritingSystems();
+        var analysis = (await _fixture.FwDataApi.GetWritingSystem("qaa-x-new", WritingSystemType.Analysis))!;
+        (analysis.Name, analysis.Abbreviation).Should().Be(("Name", "New"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ANameThatFieldWorksDoesNotHave_ComesFromFwLite(bool addedOnBothSides)
+    {
+        await _fixture.CrdtApi.CreateWritingSystem(Create("qaa-x-new", "New"));
+        // earlier versions didn't write the name of a new one
+        if (!addedOnBothSides) await RegenerateSnapshot();
+        var nameless = Create("qaa-x-new", "New");
+        nameless.Name = "";
+        await _fixture.FwDataApi.CreateWritingSystem(nameless);
+
+        await Sync();
+
+        (await AssertSameWritingSystems()).Single(ws => ws.WsId == "qaa-x-new").Name.Should().Be("Name");
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public async Task MovedLaterInFwLite_HasTheSamePlaceInFieldWorks()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("de", "De"));
+        await _fixture.FwDataApi.CreateWritingSystem(Create("es", "Es"));
+        await Sync();
+
+        await _fixture.CrdtApi.MoveWritingSystem("fr", WritingSystemType.Vernacular, new BetweenPosition<WritingSystemId?>("de", "es"));
+        await Sync();
+
+        (await AssertSameWritingSystems()).Select(ws => ws.WsId.Code).Should().Equal("en", "de", "fr", "es");
+        (await Sync()).Should().Be((0, 0));
     }
 
     /// <summary>FieldWorks decides about its details and its place.</summary>
     [Theory]
-    [InlineData("de", "de")]
-    [InlineData("pt-BR", "pt-br")]
-    public async Task AddedOnBothSides_IsOneWritingSystem(string fwCode, string liteCode)
+    [InlineData(WritingSystemType.Vernacular, "fr")]
+    [InlineData(WritingSystemType.Analysis, "es")]
+    public async Task AddedOnBothSides_IsOneWritingSystem(WritingSystemType type, string last)
     {
-        await _fixture.FwDataApi.CreateWritingSystem(Create(fwCode, "Fw"), new BetweenPosition<WritingSystemId?>("en", "fr"));
-        await _fixture.CrdtApi.CreateWritingSystem(Create(liteCode, "Lite"));
+        if (type == WritingSystemType.Analysis)
+        {
+            await _fixture.FwDataApi.CreateWritingSystem(Create(last, "Es", type));
+            await Sync();
+        }
+        await _fixture.FwDataApi.CreateWritingSystem(Create("de", "Fw", type), new BetweenPosition<WritingSystemId?>("en", last));
+        await _fixture.CrdtApi.CreateWritingSystem(Create("de", "Lite", type));
 
         await Sync();
 
-        var crdt = (await _fixture.CrdtApi.GetWritingSystems()).Vernacular;
-        crdt.Select(ws => (ws.WsId.Code, ws.Abbreviation)).Should().HaveCount(3).And.HaveElementAt(1, (liteCode, "Fw"));
-        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", fwCode, "fr");
+        await AssertSameWritingSystems();
+        var crdt = await _fixture.CrdtApi.GetWritingSystems();
+        (type == WritingSystemType.Vernacular ? crdt.Vernacular : crdt.Analysis).Select(ws => ws.WsId.Code).Should().Equal("en", "de", last);
+        (await _fixture.CrdtApi.GetWritingSystem("de", type))!.Abbreviation.Should().Be("Fw");
         (await Sync()).Should().Be((0, 0));
     }
 }
