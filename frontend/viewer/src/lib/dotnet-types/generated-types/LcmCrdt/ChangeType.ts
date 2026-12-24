@@ -26,6 +26,8 @@ export type ChangeType =
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
+  | 'LabUndeleteEntryChange'
+  | 'LabUndeleteSenseChange'
   | 'MoveExampleSentenceToSenseChange'
   | 'MoveSenseToEntryChange'
   | 'RemoveComplexFormTypeChange'
@@ -36,6 +38,7 @@ export type ChangeType =
   | 'ReorderSensePictureChange'
   | 'ReplacePublicationChange'
   | 'ReplaceSemanticDomainChange'
+  | 'SetAnnotationChange'
   | 'SetCommentThreadStatusChange'
   | 'SetFirstTranslationIdChange'
   | 'SetMainPublicationChange'
@@ -48,6 +51,7 @@ export type ChangeType =
   | 'UpdateTranslationChange'
   | 'create:pendingUpload'
   | 'create:remote-resource'
+  | 'delete:Annotation'
   | 'delete:CommentThread'
   | 'delete:ComplexFormComponent'
   | 'delete:ComplexFormType'
@@ -97,6 +101,8 @@ export const knownChangeTypes = [
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
+  'LabUndeleteEntryChange',
+  'LabUndeleteSenseChange',
   'MoveExampleSentenceToSenseChange',
   'MoveSenseToEntryChange',
   'RemoveComplexFormTypeChange',
@@ -107,6 +113,7 @@ export const knownChangeTypes = [
   'ReorderSensePictureChange',
   'ReplacePublicationChange',
   'ReplaceSemanticDomainChange',
+  'SetAnnotationChange',
   'SetCommentThreadStatusChange',
   'SetFirstTranslationIdChange',
   'SetMainPublicationChange',
@@ -119,6 +126,7 @@ export const knownChangeTypes = [
   'UpdateTranslationChange',
   'create:pendingUpload',
   'create:remote-resource',
+  'delete:Annotation',
   'delete:CommentThread',
   'delete:ComplexFormComponent',
   'delete:ComplexFormType',
