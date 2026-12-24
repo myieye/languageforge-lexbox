@@ -666,6 +666,26 @@ public class CrdtRepairTests(SyncFixture fixture) : IClassFixture<SyncFixture>, 
         secondSync.Should().Be(new SyncResult(0, 0));
     }
 
+    [Theory]
+    [MemberData(nameof(MissingTranslationIds))]
+    public async Task FwDataEditsTheTranslationAndAddsOneLikeTheCrdtEdit_KeepsEachTextOnce(Guid missingId)
+    {
+        // This looks the same as both sides making the same edit and fwdata adding another translation,
+        // so the crdt edit is matched to the one with the same text
+        var (fwEntry, crdtEntry, _) = await CreateSyncedEntryMissingTranslationId(missingId);
+        var (entryId, senseId, exampleId) = (fwEntry.Id, fwEntry.Senses.Single().Id, fwEntry.SingleExampleSentence().Id);
+        await CrdtApi.UpdateTranslation(entryId, senseId, exampleId, crdtEntry.SingleTranslation().Id,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("crdt edit", "en")));
+        await FwDataApi.UpdateTranslation(entryId, senseId, exampleId, fwEntry.SingleTranslation().Id,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("fwdata edit", "en")));
+        await FwDataApi.AddTranslation(entryId, senseId, exampleId, new Translation { Text = { { "en", new RichString("crdt edit", "en") } } });
+
+        var secondSync = await SyncTwice();
+
+        await AssertTranslations(entryId, "crdt edit", "fwdata edit");
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+
     [Fact]
     public async Task SyncStoppedAfterTheRepair_CanBeRepeated()
     {
