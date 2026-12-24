@@ -229,13 +229,14 @@
     {#if showSenses}
       {#each entry.senses as sense, i (sense.id)}
         {@const senseNumber = i + 1}
+        {@const senseSubject = pt($t`Sense ${senseNumber}`, $t`Meaning ${senseNumber}`, viewService.currentView)}
         <Editor.SubGrid class={cn(sense.id === highlighted?.entity.id && 'highlight')}>
           <div id="sense{i + 1}"></div> <!-- shouldn't be in the sticky header -->
 
           <ObjectHeader type="sense" index={i + 1} class={cn(modalMode || 'sticky',
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
             <EntityListItemActions {i}
-                subject={pt($t`Sense ${senseNumber}`, $t`Meaning ${senseNumber}`, viewService.currentView)}
+                subject={senseSubject}
                 items={entry.senses}
                 getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
                 {readonly}
@@ -253,7 +254,7 @@
                   <div id="example{i + 1}-{j + 1}"></div> <!-- shouldn't be in the sticky header -->
                   <ObjectHeader type="example" index={j + 1}>
                     <EntityListItemActions i={j} {readonly}
-                                           subject={$t`Example ${exampleNumber}`}
+                                           subject={`${$t`Example ${exampleNumber}`}, ${senseSubject}`}
                                            items={sense.exampleSentences}
                                            getDisplayName={example => writingSystemService.firstSentenceOrTranslationVal(example)}
                                            onmove={(newIndex) => moveExample(sense, example, newIndex)}

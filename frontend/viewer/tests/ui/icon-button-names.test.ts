@@ -42,10 +42,10 @@ test('entry editor buttons and boxes have accessible names', async ({page}) => {
 
   await projectPage.selectEntryByFilter(headword);
 
-  for (const name of ['Delete Meaning 1', 'Delete Meaning 2', 'Move Meaning 2']) {
+  for (const name of ['Delete Meaning 1', 'Delete Meaning 2', 'Move Meaning 2',
+    'Delete Example 1, Meaning 1', 'Delete Example 1, Meaning 2']) {
     await expect(page.getByRole('button', {name, exact: true})).toBeVisible();
   }
-  await expect(page.getByRole('button', {name: 'Delete Example 1', exact: true})).toHaveCount(2);
   await expect(page.getByRole('button', {name: 'View options', exact: true})).toHaveCount(2);
   await expect(page.getByRole('button', {name: 'More options', exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Play audio (Word: seh)', exact: true})).toBeVisible();
