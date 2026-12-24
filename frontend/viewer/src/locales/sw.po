@@ -3384,6 +3384,10 @@ msgstr ""
 msgid "Only if editing was turned on for it, and only with your approval"
 msgstr ""
 
+#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
+msgid "Only possible in FieldWorks Classic"
+msgstr ""
+
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
 msgstr ""
@@ -3977,6 +3981,10 @@ msgstr "Ondoa sauti"
 
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Remove from project"
+msgstr ""
+
+#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
+msgid "Remove the components first"
 msgstr ""
 
 #. In a plugin's change preview, after a field path like "Sense 2": this item will be deleted
