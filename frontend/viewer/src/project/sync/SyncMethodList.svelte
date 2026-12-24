@@ -9,11 +9,13 @@
   import flexLogo from '$lib/assets/flex-logo.png';
   import SyncMethodButton from './SyncMethodButton.svelte';
   import NearbyDevicesIcon from './NearbyDevicesIcon.svelte';
+  import UnsentChanges from './UnsentChanges.svelte';
   import {shortFolderPath} from './folder-sync-messages';
   import type {SyncMethod} from './sync-target';
 
   interface Props {
-    syncStatus: SyncStatus;
+    /** undefined until the first sync has a result */
+    syncStatus?: SyncStatus;
     showClassic: boolean;
     showFolder: boolean;
     showNearby: boolean;
@@ -30,8 +32,15 @@
   const service = useSyncStatusService();
   const lastSync = resource(() => syncCount, () => service.getLatestSyncedCommitDate());
   const lastSyncDate = $derived(lastSync.current ? new Date(lastSync.current) : undefined);
+  const unsent = resource(() => syncCount, async (_, _prev, {signal}) => {
+    const count = await service.countUnsentChanges();
+    // Our calls can't be cancelled, so drop the result if a newer load has started
+    signal.throwIfAborted();
+    return count;
+  });
   $effect(() => {
-    if (lastSync.error) onErrorEvent(lastSync.error);
+    const error = lastSync.error ?? unsent.error;
+    if (error) onErrorEvent(error);
   });
   const rememberedFolder = resource(() => showFolder, async (show) => show ? service.getRememberedSyncFolder() : undefined);
   const cloudIcon = $derived(syncStatus === SyncStatus.Offline ? 'i-mdi-cloud-off-outline' : 'i-mdi-cloud-outline');
@@ -43,11 +52,23 @@
     {#snippet description()}
       <span class="flex items-center gap-1.5">
         <span class="size-2 shrink-0 rounded-full"
-          class:bg-green-500={syncStatus === SyncStatus.Success}
-          class:bg-red-500={syncStatus !== SyncStatus.Success}></span>
+          class:bg-green-500={syncStatus === SyncStatus.Success && !unsent.current}
+          class:bg-amber-500={syncStatus === SyncStatus.Success && !!unsent.current}
+          class:bg-red-500={syncStatus && syncStatus !== SyncStatus.Success}
+          class:bg-muted-foreground={!syncStatus}></span>
         {#if syncStatus === SyncStatus.Success}
           <span>
             <T msg="Auto syncing. Last sync: #">
+              {#if !lastSyncDate}
+                <span>{$t`Never`}</span>
+              {:else}
+                <FormatRelativeDate date={lastSyncDate} live />
+              {/if}
+            </T>
+          </span>
+        {:else if !syncStatus}
+          <span>
+            <T msg="Last sync: #">
               {#if !lastSyncDate}
                 <span>{$t`Never`}</span>
               {:else}
@@ -62,9 +83,10 @@
         {:else if syncStatus === SyncStatus.NoServer}
           {$t`No server configured`}
         {:else}
-          {$t`Error getting sync status`}
+          {$t`Sync failed`}
         {/if}
       </span>
+      <UnsentChanges count={unsent.current} />
     {/snippet}
   </SyncMethodButton>
   <div class="flex flex-col divide-y rounded-lg border overflow-hidden">

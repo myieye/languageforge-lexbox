@@ -10,6 +10,7 @@ import {type ProjectContext, useProjectContext} from '$project/project-context.s
 import {onDestroy} from 'svelte';
 import {delay} from '$lib/utils/time';
 import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
+import type {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
 import type {IProjectRoleChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectRoleChangedEvent';
 
 export enum CloseReason {
@@ -132,6 +133,10 @@ export class ProjectEventBus {
 
   public notifyEntryUpdated(entry: IEntry) {
     this.notifyProjectEvent({changedEntryIds: [entry.id], deletedEntryIds: [], type: FwEventType.EntriesChanged, isGlobal: false} satisfies IEntriesChangedEvent);
+  }
+
+  public notifySync(status: SyncStatus) {
+    this.notifyProjectEvent({status, type: FwEventType.Sync, isGlobal: false} satisfies ISyncEvent);
   }
 
   private notifyProjectEvent<T extends IFwEvent>(event: T) {
