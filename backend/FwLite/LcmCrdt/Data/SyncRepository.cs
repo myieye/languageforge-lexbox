@@ -3,15 +3,29 @@ using System.Text.Json;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SIL.Harmony;
+using SIL.Harmony.Core;
 
 namespace LcmCrdt.Data;
 
 public class SyncRepository(IDbContextFactory<LcmCrdtDbContext> dbContextFactory, ILogger<SyncRepository> logger)
 {
     /// <summary>
-    /// Read this before syncing and pass it to <see cref="UpdateSyncDate"/> after: a commit made while the sync runs may not
-    /// have been sent, and one the server already had is missing from the sync results.
+    /// Syncs, and marks the commits the server now has as synced. The unsynced ones are read before syncing: a commit made
+    /// while the sync runs may not have been sent, and one the server already had is missing from the sync results.
     /// </summary>
+    public async Task<SyncResults> SyncWithServer(DataModel dataModel, ISyncable server, DateTimeOffset syncDate)
+    {
+        var unsyncedCommitIds = await GetUnsyncedCommitIds();
+        var results = await dataModel.SyncWith(server);
+        if (results.IsSynced)
+        {
+            await UpdateSyncDate(syncDate,
+                [.. unsyncedCommitIds, .. results.MissingFromLocal.Concat(results.MissingFromRemote).Select(c => c.Id)]);
+        }
+        return results;
+    }
+
     public async Task<Guid[]> GetUnsyncedCommitIds()
     {
         try

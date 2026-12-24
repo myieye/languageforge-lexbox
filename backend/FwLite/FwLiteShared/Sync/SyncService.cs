@@ -96,8 +96,7 @@ public class SyncService(
 
             await UploadPendingMedia();
             var syncDate = DateTimeOffset.UtcNow;//create sync date first to ensure it's consistent and not based on how long it takes to sync
-            var unsyncedCommitIds = await syncRepository.GetUnsyncedCommitIds();
-            var syncResults = await dataModel.SyncWith(remoteModel);
+            var syncResults = await syncRepository.SyncWithServer(dataModel, remoteModel, syncDate);
             if (!syncResults.IsSynced)
             {
                 logger.LogWarning("Did not sync with server, {ProjectName}", project.Name);
@@ -107,8 +106,6 @@ public class SyncService(
             logger.LogInformation("Synced project {ProjectName} with server", project.Name);
             UpdateSyncStatus(SyncStatus.Success);
             await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
-            await syncRepository.UpdateSyncDate(syncDate,
-                [.. unsyncedCommitIds, .. syncResults.MissingFromLocal.Concat(syncResults.MissingFromRemote).Select(c => c.Id)]);
             await TryRefreshUserRole(server, project, refreshServerProjects);
             // Best-effort: if the push listener failed to start at project-open (e.g. user was offline), this
             // restarts it now that we know auth + network are healthy. If it's already running, the cache

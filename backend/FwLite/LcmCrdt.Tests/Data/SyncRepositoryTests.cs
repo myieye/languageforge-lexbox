@@ -37,14 +37,8 @@ public class SyncRepositoryTests: IAsyncLifetime
     private static async Task AddCommit(MiniLcmApiFixture fixture) =>
         await fixture.Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "test" } });
 
-    // The same steps as SyncService.ExecuteSync
-    private async Task Sync(DateTimeOffset syncDate, ISyncable? server = null)
-    {
-        var unsynced = await _syncRepository.GetUnsyncedCommitIds();
-        var results = await _apiFixture.DataModel.SyncWith(server ?? _serverFixture.DataModel);
-        await _syncRepository.UpdateSyncDate(syncDate,
-            [.. unsynced, .. results.MissingFromLocal.Concat(results.MissingFromRemote).Select(c => c.Id)]);
-    }
+    private async Task Sync(DateTimeOffset syncDate, ISyncable? server = null) =>
+        await _syncRepository.SyncWithServer(_apiFixture.DataModel, server ?? _serverFixture.DataModel, syncDate);
 
     private async Task<Commit[]> LocalCommits() =>
         await _apiFixture.DbContext.Set<Commit>().AsNoTracking().ToArrayAsync();
