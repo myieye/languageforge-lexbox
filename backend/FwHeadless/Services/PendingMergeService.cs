@@ -58,6 +58,9 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
     public virtual async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project)
     {
         await projectSnapshotService.WriteProjectSnapshot(fork, SnapshotPath(project));
+        // Some file systems keep only whole seconds, so a save right after the last write would leave the file's time as it is.
+        // The time can't be set here instead: liblcm refuses to save a file whose time has changed.
+        if (DateTime.UtcNow - File.GetLastWriteTimeUtc(project.FilePath) < TimeSpan.FromSeconds(2)) await Task.Delay(TimeSpan.FromSeconds(2));
         var pendingMerge = new PendingMerge(Guid.NewGuid().ToString("N")[..8], DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(project.FilePath));
         // Written last, so when it exists, the snapshot is complete
         await WriteState(project, pendingMerge);

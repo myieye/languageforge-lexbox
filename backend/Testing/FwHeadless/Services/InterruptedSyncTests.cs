@@ -155,6 +155,24 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
             .And.OnlyContain(m => m.StartsWith("FieldWorks Lite sync "));
     }
 
+    /// <summary>Some file systems keep only whole seconds, so a save right after the last write doesn't change the file's time</summary>
+    [Fact]
+    public async Task ASaveInTheSameSecondAsTheLastWrite_IsStillNoticed()
+    {
+        await using var simulation = await template.StartSimulation();
+        var fwDataFile = simulation.FwDataProject.FilePath;
+        // as if a Send/Receive had just written the file, at the start of a second
+        while (DateTime.UtcNow.Millisecond > 50) await Task.Delay(10);
+        File.SetLastWriteTimeUtc(fwDataFile, WholeSeconds(DateTime.UtcNow));
+
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.PullFails);
+        File.SetLastWriteTimeUtc(fwDataFile, WholeSeconds(File.GetLastWriteTimeUtc(fwDataFile)));
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    private static DateTime WholeSeconds(DateTime time) => new(time.Ticks - time.Ticks % TimeSpan.TicksPerSecond, time.Kind);
+
     [Fact]
     public async Task AMergeThatWasNeverSaved_IsNotMistakenForWhatElseIsUncommitted()
     {

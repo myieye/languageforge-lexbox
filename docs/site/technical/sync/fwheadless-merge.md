@@ -118,7 +118,8 @@ stops, the next one begins with that merge:
 | hg doesn't have it, or Chorus undid it because it wasn't valid | Deletes the fork and starts over |
 
 Whether there is something to send depends on whether the FwData file was written, not on the number of changes that the
-merge reports. That number is counted by hand for each kind of change, and a missed one would never be sent.
+merge reports. That number is counted by hand for each kind of change, and a missed one would never be sent. FwHeadless tells by the
+file's time, so a merge waits 2 seconds if the file was written just before.
 
 Starting over costs nobody an edit, because nothing of the merge had left the fork. Once a merge is sent to FieldWorks, it's never
 started over: FW Lite users may already have it, and may have edited it again.
