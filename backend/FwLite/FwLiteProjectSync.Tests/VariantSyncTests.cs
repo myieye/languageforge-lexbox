@@ -382,15 +382,81 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>FieldWorks wins, and nothing that only one side has is lost</summary>
+    [Theory]
+    [InlineData("new link")]
+    [InlineData("old snapshot")]
+    [InlineData("added offline before the synced one")]
+    public async Task TheSameLinkFromBothSides_KeepsTheTypesAndCommentsOfBoth(string how)
+    {
+        var lite = Link(null, Free, Spelling) with { Comment = new() { { "en", new RichString("Lite", "en") }, { "fr", new RichString("only Lite", "fr") } } };
+        await Import();
+        if (how == "added offline before the synced one")
+        {
+            var dataModel = fixture.Services.GetRequiredService<DataModel>();
+            await using var device = LcmCrdt.Tests.MiniLcmApiFixture.Create(seedWs: false);
+            await device.InitializeAsync();
+            await device.DataModel.SyncWith(dataModel);
+            await device.Api.CreateVariant(lite);
+            await FwData.CreateVariant(LinkWithEverything());
+            await Sync();
+            await device.DataModel.SyncWith(dataModel);
+        }
+        else
+        {
+            await FwData.CreateVariant(LinkWithEverything());
+            await Crdt.CreateVariant(lite);
+            if (how == "old snapshot") await MakeSnapshotOld();
+        }
+
+        await Sync();
+
+        var merged = (await VariantOf(FwData, _variant)).Should().ContainSingle().Subject;
+        merged.Types.Select(t => t.Id).Should().BeEquivalentTo([Free, Dialectal, Spelling]);
+        merged.HideMinorEntry.Should().BeTrue();
+        merged.Comment["en"].GetPlainText().Should().Be("a comment");
+        merged.Comment["fr"].GetPlainText().Should().Be("only Lite");
+        await ShouldBeInSync();
+    }
+
     [Fact]
-    public async Task ASnapshotFromBeforeVariants_WithALiteLink_KeepsBothAndLiteWins()
+    public async Task TheSameTypeFromBothSides_KeepsTheNamesOfBoth()
+    {
+        await Import();
+        var id = Guid.NewGuid();
+        await FwData.CreateVariantType(new() { Id = id, Name = new() { { "en", "FieldWorks" } } });
+        await Crdt.CreateVariantType(new() { Id = id, Name = new() { { "en", "Lite" }, { "fr", "only Lite" } } });
+
+        await Sync();
+
+        (await FwData.GetVariantType(id))!.Name.Values.Values.Should().BeEquivalentTo("FieldWorks", "only Lite");
+        await ShouldBeInSync();
+    }
+
+    [Theory]
+    [InlineData(Side.FwData)]
+    [InlineData(Side.Crdt)]
+    public async Task ALinkWhoseSenseMovesIntoTheVariant_DoesntStopTheSync(Side side)
+    {
+        await FwData.CreateVariant(LinkWithEverything(SenseId));
+        await Import();
+        await Api(side).MoveSense(_variant.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await Sync();
+        await Sync();
+
+        (await VariantOf(Crdt, _variant)).Should().BeEmpty();
+        LexVariant.EntryRefsOS.Should().ContainSingle("FieldWorks keeps what only it can hold");
+        await ShouldBeInSync();
+    }
+
+    [Fact]
+    public async Task ASnapshotFromBeforeVariants_WithLiteLinks_KeepsBoth()
     {
         await FwData.CreateVariant(LinkWithEverything());
         await FwData.CreateVariant(Link(SenseId, Spelling));
         await Import();
         await Crdt.DeleteVariant(Link(SenseId));
-        var link = (await VariantOf(Crdt, _variant)).Single();
-        await Crdt.UpdateVariant(link, link with { HideMinorEntry = false });
         await Crdt.CreateVariant(Link(OtherSenseId));
         var type = await Crdt.CreateVariantType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "made in Lite" } } });
         await MakeSnapshotOld();
@@ -399,7 +465,6 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
 
         var links = await VariantOf(FwData, _variant);
         links.Should().HaveCount(3);
-        links.Single(l => l.MainSenseId is null).HideMinorEntry.Should().BeFalse();
         (await FwData.GetVariantType(type.Id)).Should().NotBeNull();
         await ShouldBeInSync();
     }
@@ -502,12 +567,12 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await Import();
         await SyncShouldChangeNothing();
         var link = (await VariantOf(Crdt, _variant)).Single(v => v.MainSenseId is null);
-        link.Types.Should().ContainSingle(t => t.Id == Dialectal);
+        link.Types.Should().ContainSingle(t => t.Id == Free);
 
-        await Crdt.UpdateVariant(link, link with { Types = [new() { Id = Free }], HideMinorEntry = true });
+        await Crdt.UpdateVariant(link, link with { Types = [new() { Id = Dialectal }], HideMinorEntry = true });
         await Sync();
 
-        LexVariant.EntryRefsOS.Should().HaveCount(4);
+        LexVariant.EntryRefsOS.Should().HaveCount(5, "the link left the shared ref");
         await ShouldBeInSync();
     }
 

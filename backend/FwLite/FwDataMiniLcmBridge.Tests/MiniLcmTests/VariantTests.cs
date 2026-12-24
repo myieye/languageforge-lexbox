@@ -1,6 +1,8 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.LCModel;
@@ -133,17 +135,15 @@ public class VariantTests(ProjectLoaderFixture fixture) : VariantTestsBase
     {
         var other = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", "other" } } });
         var shared = FwDataApi.AddVariantRef(_variantEntryId, [Spelling], _mainEntryId, other.Id);
-        var own = FwDataApi.AddVariantRef(_variantEntryId, [Dialectal], _mainEntryId);
-        var ignored = FwDataApi.AddVariantRef(_variantEntryId, [Past], _mainEntryId);
+        var ignored = FwDataApi.AddVariantRef(_variantEntryId, [Dialectal], _mainEntryId);
 
         var link = (await VariantOf()).Should().HaveCount(2).And.ContainSingle(v => v.MainEntryId == _mainEntryId).Subject;
-        link.Types.Select(t => t.Id).Should().Equal(Dialectal);
+        link.Types.Select(t => t.Id).Should().Equal(Spelling);
         (await Api.GetEntry(_mainEntryId))!.Variants.Should().ContainSingle().Which.Should().BeEquivalentTo(link);
 
         await Api.AddVariantType(link, Plural);
 
-        (await VariantOf()).Single(v => v.MainEntryId == _mainEntryId).Types.Select(t => t.Id).Should().Equal(Dialectal, Plural);
-        own.VariantEntryTypesRS.Should().HaveCount(2);
+        (await VariantOf()).Single(v => v.MainEntryId == _mainEntryId).Types.Select(t => t.Id).Should().Equal(Spelling, Plural);
         shared.VariantEntryTypesRS.Should().ContainSingle();
         ignored.VariantEntryTypesRS.Should().ContainSingle();
 
@@ -151,6 +151,38 @@ public class VariantTests(ProjectLoaderFixture fixture) : VariantTestsBase
 
         (await VariantOf()).Should().ContainSingle().Which.MainEntryId.Should().Be(other.Id);
         VariantLexEntry.EntryRefsOS.Should().Equal(shared);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenAnotherTargetLeavesASharedRef_TheLinkKeepsItsFields(bool delete)
+    {
+        var other = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", "other" } } });
+        FwDataApi.AddVariantRef(_variantEntryId, [Dialectal], _mainSenseId1, _mainEntryId);
+        FwDataApi.AddVariantRef(_variantEntryId, [Spelling], _mainEntryId, other.Id);
+        FwDataApi.AddVariantRef(_variantEntryId, [Past], _mainEntryId);
+        var before = (await VariantOf()).Single(v => v.MainEntryId == _mainEntryId && v.MainSenseId is null);
+
+        foreach (var link in (await VariantOf()).Where(v => v.Key() != before.Key()))
+        {
+            if (delete) await Api.DeleteVariant(link);
+            else await Api.AddVariantType(link, Plural);
+            (await VariantOf()).Single(v => v.Key() == before.Key()).Should().BeEquivalentTo(before);
+        }
+    }
+
+    [Fact]
+    public async Task AVariantOfItsOwnSense_IsLeftAlone()
+    {
+        FwDataApi.AddVariantRef(_variantEntryId, [Spelling], _mainSenseId1);
+        await Api.MoveSense(_variantEntryId, _mainSenseId1, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        var entry = (await Api.GetEntry(_variantEntryId))!;
+
+        entry.VariantOf.Should().BeEmpty();
+        entry.Variants.Should().BeEmpty();
+        VariantLexEntry.EntryRefsOS.Should().ContainSingle();
     }
 
     [Fact]
@@ -366,5 +398,55 @@ public class VariantTestsSharedRef(ProjectLoaderFixture fixture) : MiniLcmTestBa
         (await GetLinks()).Main.Types.Should().ContainSingle();
         _sharedRef.ComponentLexemesRS.Should().HaveCount(2);
         await FwDataApi.Invoking(api => api.UpdateVariant(main, main with { HideMinorEntry = false })).Should().ThrowAsync<FluentValidation.ValidationException>();
+    }
+}
+
+/// <summary>liblcm never makes a loop of entries, but a merge of the file in a Send/Receive could</summary>
+public class VariantLoopOnDiskTests
+{
+    [Fact]
+    public async Task LinksInALoopOfEntries_ArentRead()
+    {
+        await using var services = new ServiceCollection().AddTestFwDataBridge(mockProjectLoader: false).BuildServiceProvider();
+        var projectsFolder = services.GetRequiredService<IOptions<FwDataBridgeConfig>>().Value.ProjectsFolder;
+        Directory.CreateDirectory(projectsFolder);
+        var project = new FwDataProject($"variant-loop_{Guid.NewGuid()}", projectsFolder);
+        try
+        {
+            services.GetRequiredService<IProjectLoader>().NewProject(project, "en", "en").Dispose();
+            var factory = services.GetRequiredService<FwDataFactory>();
+            Guid[] ids = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+            using (var api = factory.GetFwDataMiniLcmApi(project, false))
+            {
+                foreach (var id in ids) await api.CreateEntry(new() { Id = id, LexemeForm = { { "en", "entry" } } });
+                api.AddVariantRef(ids[0], [], ids[1]);
+                api.AddVariantRef(ids[1], [], ids[2]);
+                api.Save();
+            }
+            await factory.CloseProjectAsync(project);
+
+            // the second link now goes back to the first entry
+            var refs = (await File.ReadAllTextAsync(project.FilePath)).Split("<rt ");
+            for (var i = 0; i < refs.Length; i++)
+            {
+                if (refs[i].Contains("class=\"LexEntryRef\"")) refs[i] = refs[i].Replace(ids[2].ToString(), ids[0].ToString());
+            }
+            await File.WriteAllTextAsync(project.FilePath, string.Join("<rt ", refs));
+
+            using var reloaded = factory.GetFwDataMiniLcmApi(project, false);
+            reloaded.EntriesRepository.GetObject(ids[1]).VariantEntryRefs.Single().ComponentLexemesRS.Single().Guid.Should().Be(ids[0]);
+            reloaded.EntriesRepository.GetObject(ids[0]).VariantEntryRefs.Single().ComponentLexemesRS.Single().Guid.Should().Be(ids[1]);
+            foreach (var id in ids)
+            {
+                var entry = (await reloaded.GetEntry(id))!;
+                entry.VariantOf.Should().BeEmpty();
+                entry.Variants.Should().BeEmpty();
+            }
+        }
+        finally
+        {
+            services.GetRequiredService<FwDataFactory>().Dispose();
+            if (Directory.Exists(project.ProjectFolder)) Directory.Delete(project.ProjectFolder, true);
+        }
     }
 }

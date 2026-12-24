@@ -92,14 +92,15 @@ once. FieldWorks Lite has one link per main entry or sense, each with its own va
 choice and comment. So:
 
 - Editing one link of a shared reference first gives it a reference of its own. The other links don't change.
-- When several references name the same main entry, only one of them is read and edited. All of them go when the link is
+- When several references name the same main entry, only the first of them is read and edited. All of them go when the link is
   deleted.
+- When both sides added the same link, it keeps the types and comments of both. FieldWorks wins where they differ.
 - When FieldWorks refuses a link because it would make a loop, the merge leaves it out and the next merge removes it from
   FieldWorks Lite too.
 - When a type is deleted in FieldWorks Lite, its sub-types stay. A type FieldWorks protects comes back with the next merge.
 
 FieldWorks Lite doesn't read the glosses, features and slots of irregularly inflected forms, how types are nested,
-references without a main entry, or the order of references. The merge leaves them as they are.
+references without a main entry, a variant of one of its own senses, loops of entries, or the order of references. The merge leaves them as they are.
 
 ## Failure modes
 
