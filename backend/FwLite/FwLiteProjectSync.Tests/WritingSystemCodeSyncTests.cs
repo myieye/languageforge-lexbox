@@ -8,6 +8,7 @@ using MiniLcm;
 using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using MiniLcm.Wrappers;
+using SIL.LCModel.Infrastructure;
 using SIL.WritingSystems;
 
 namespace FwLiteProjectSync.Tests;
@@ -113,6 +114,39 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         await ReopenFieldWorks();
         (await File.ReadAllTextAsync(_fixture.FwDataApi.Project.FilePath)).Should().Be(fwBefore).And.Contain("from FieldWorks");
         (await CrdtContent()).Should().Be(crdtBefore).And.Contain("from Lite");
+    }
+
+    /// <summary>The text of a hidden writing system is still there, and FieldWorks finds it with other capitals too.</summary>
+    [Fact]
+    public async Task ACodeThatIsSpelledDifferently_StillStopsTheSync_WhenFieldWorksHidIt()
+    {
+        var entryId = (await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { ["en"] = "a" } })).Id;
+        await Sync();
+        // What versions before the check made of a pt-br from FW Lite
+        await _fixture.CrdtApi.CreateWritingSystem(Create("pt-br", "Lite"));
+        await _fixture.RegenerateAndGetSnapshot();
+        await _fixture.FwDataApi.CreateWritingSystem(Create("pt-BR", "Fw"));
+        await SetText(_fixture.FwDataApi, "pt-BR", "from FieldWorks");
+        var cache = _fixture.FwDataApi.Cache;
+        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            var current = cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems;
+            current.Remove(current.Single(ws => ws.Id == "pt-BR"));
+        });
+        await ReopenFieldWorks();
+        await SetText(_fixture.CrdtApi, "pt-br", "from Lite");
+
+        await FluentActions.Awaiting(Sync).Should().ThrowAsync<WritingSystemCodeException>();
+
+        (await _fixture.FwDataApi.GetEntry(entryId))!.LexemeForm["pt-BR"].Should().Be("from FieldWorks");
+
+        async Task SetText(IMiniLcmApi api, string code, string text)
+        {
+            var before = (await api.GetEntry(entryId))!;
+            var after = before.Copy();
+            after.LexemeForm[code] = text;
+            await api.UpdateEntry(before, after);
+        }
     }
 
     /// <summary>Old projects can have a code that FieldWorks would shorten today, here to es.</summary>
