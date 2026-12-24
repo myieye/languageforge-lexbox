@@ -111,7 +111,7 @@
   }
 
   let loading = $derived(remoteStatus === undefined && !remote.error);
-  const notUploadedMessage = $derived($t`Changes on this device haven't been uploaded to Lexbox yet, so they can't be synced with FieldWorks Classic.`);
+  const notUploadedMessage = $derived($t`Changes on this device haven't been sent to Lexbox yet, so they can't be synced with FieldWorks Classic.`);
 
   async function sync() {
     // Otherwise the merge would run without this device's changes. The dialog blocks editing and local syncs upload
