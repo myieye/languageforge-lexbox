@@ -11,7 +11,7 @@ public static class EntryFakerHelper
         bool createComplexFormTypes = true,
         bool createComponents = true,
         bool createPublications = true,
-        bool createVariants = false)
+        bool createVariants = true)
     {
         var entry = autoFaker.Generate<Entry>();
         if (entryId.HasValue) entry.Id = entryId.Value;
@@ -29,7 +29,7 @@ public static class EntryFakerHelper
         bool createComplexFormTypes = true,
         bool createComponents = true,
         bool createPublications = true,
-        bool createVariants = false)
+        bool createVariants = true)
     {
         if (createComponents) await CreateComplexFormComponentEntry(entry, true, entry.Components, api);
         if (createComplexForms) await CreateComplexFormComponentEntry(entry, false, entry.ComplexForms, api);

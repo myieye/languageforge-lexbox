@@ -26,9 +26,9 @@ public class RegenerateHarmonySnapshotsTests
         var api = (CrdtMiniLcmApi)await scope.ServiceProvider.OpenCrdtProject(project);
         var dataModel = scope.ServiceProvider.GetRequiredService<DataModel>();
 
-        var entry = await AutoFaker.EntryReadyForCreation(api, createVariants: true);
+        var entry = await AutoFaker.EntryReadyForCreation(api);
         await api.CreateEntry(entry);
-        await api.CreateEntry(await AutoFaker.EntryReadyForCreation(api, createVariants: true));
+        await api.CreateEntry(await AutoFaker.EntryReadyForCreation(api));
 
         var beforeSnapshot = await dataModel.GetLatestSnapshotByObjectId(entry.Id);
         var beforeEntry = (Entry)beforeSnapshot.Entity.DbObject;

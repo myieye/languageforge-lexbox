@@ -364,6 +364,17 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
             ]),
         ];
 
+        // keep some, edit them, remove others and add new
+        after.VariantOf = [.. AutoFaker.Faker.Random.ListItems(before.VariantOf).Select(EditedVariant), .. after.VariantOf];
+        after.Variants = [.. AutoFaker.Faker.Random.ListItems(before.Variants).Select(EditedVariant), .. after.Variants];
+
+        static Variant EditedVariant(Variant variant) => variant with
+        {
+            Types = [.. AutoFaker.Faker.Random.Shuffle(AutoFaker.Faker.Random.ListItems(variant.Types).Select(t => t.Copy()))],
+            HideMinorEntry = AutoFaker.Faker.Random.Bool(),
+            Comment = AutoFaker.Generate<RichMultiString>(),
+        };
+
         // expected should not be round-tripped, because an api might manipulate it somehow.
         // We expect the final result to be equivalent to this "raw"/untouched, requested state.
         var expected = after.Copy();
@@ -405,7 +416,13 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
             // ComplexFormComponentTestsBase (see ComplexFormComponentHeadwords_UpdateWhenReferencedEntriesChange).
             options = options
                 .For(e => e.Components).Exclude(c => c.ComplexFormHeadword)
-                .For(e => e.ComplexForms).Exclude(c => c.ComponentHeadword);
+                .For(e => e.ComplexForms).Exclude(c => c.ComponentHeadword)
+                .WithoutStrictOrderingFor(e => e.VariantOf) // sorted by key
+                .WithoutStrictOrderingFor(e => e.Variants)
+                .For(e => e.VariantOf).Exclude(v => v.VariantHeadword)
+                .For(e => e.Variants).Exclude(v => v.MainHeadword)
+                .For(e => e.VariantOf).For(v => v.Types).Exclude(t => t.Order)
+                .For(e => e.Variants).For(v => v.Types).Exclude(t => t.Order);
             if (currentApiType == ApiType.FwData)
             {
                 // does not support changing MorphType yet (see UpdateEntryProxy.MorphType)
