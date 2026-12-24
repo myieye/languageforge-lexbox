@@ -23,8 +23,8 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
         // A morph type's prefix/postfix tokens feed into every entry's headword, so any morph-type
         // change invalidates the whole search table. Morph types are seeded and only ever modified
         // (never added or deleted) in normal use, so this is rare.
-        var morphTypeChanged = batch.Changes.Any(c => c.ClrType == typeof(MorphType));
-        if (morphTypeChanged)
+        // Writing systems matter because only text in one of the project's is indexed.
+        if (batch.Changes.Any(c => c.ClrType == typeof(MorphType) || ChangesIndexedWritingSystems(c)))
         {
             await EntrySearchService.RegenerateEntrySearchTable(dbContext);
             return;
@@ -33,8 +33,13 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
         var entryIdsToRemove = new List<Guid>();
         var entryIdsToUpdate = new HashSet<Guid>();
         var exampleSenseIds = new HashSet<Guid>();
-        foreach (var change in batch.Changes)
+        var changes = batch.Changes.Where(c => c.Entity is Entry or Sense or ExampleSentence).ToArray();
+        if (changes.Length == 0) return;
+        var writingSystems = await dbContext.WritingSystemsOrdered.ToArrayAsync();
+        var morphTypes = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
+        foreach (var change in changes)
         {
+            if (HasSameIndexedText(change, writingSystems, morphTypes)) continue;
             if (change.ClrType == typeof(Entry))
             {
                 if (change.Kind == ProjectedChangeKind.Delete) entryIdsToRemove.Add(change.EntityId);
@@ -86,6 +91,38 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
         // added in this batch; no separate newWritingSystems list is needed (unlike the EF path below,
         // which runs before SaveChanges commits).
         await EntrySearchService.UpdateEntrySearchTable(toUpdate, entryIdsToRemove, [], dbContext);
+    }
+
+    // Not their order: it only orders the text in a record, which no search looks at.
+    private static bool ChangesIndexedWritingSystems(ProjectedEntityChange change)
+    {
+        if (change.Entity is not WritingSystem current) return false;
+        return change.Kind == ProjectedChangeKind.Delete
+            || change.Previous is not WritingSystem previous
+            || (previous.WsId, previous.Type) != (current.WsId, current.Type);
+    }
+
+    // Replacing a record reads the whole search table (Id isn't indexed), so it's skipped when the text is the same.
+    // This compares what the index takes from the entity, so a newly indexed field can't be forgotten here.
+    private static bool HasSameIndexedText(ProjectedEntityChange change, WritingSystem[] writingSystems,
+        IReadOnlyDictionary<MorphTypeKind, MorphType> morphTypes)
+    {
+        return change.Kind != ProjectedChangeKind.Delete
+            && RecordOf(change.Previous) is { } previous
+            && previous == RecordOf(change.Entity);
+
+        // A record with only the text of this entity. Its parent's id is part of it, so a move counts as a difference.
+        EntrySearchRecord? RecordOf(object? entity)
+        {
+            var entry = entity switch
+            {
+                Entry e => e,
+                Sense sense => new Entry { Id = sense.EntryId, Senses = [sense] },
+                ExampleSentence example => new Entry { Id = example.SenseId, Senses = [new Sense { ExampleSentences = [example] }] },
+                _ => null
+            };
+            return entry is null ? null : EntrySearchService.ToEntrySearchRecord(entry, writingSystems, morphTypes);
+        }
     }
 
     private bool EntryTableNeedsRegeneration { get; set; } = false;
