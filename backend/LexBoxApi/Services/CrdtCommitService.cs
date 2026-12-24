@@ -61,36 +61,7 @@ public class CrdtCommitService(LexBoxDbContext dbContext)
 
     public async Task<int> ApproximatelyCountMissingCommits(Guid projectId, SyncState localState, SyncState remoteState)
     {
-        var linqToDbContext = dbContext.CreateLinqToDBContext();
-        var commits = linqToDbContext.GetTable<ServerCommit>().Where(c => c.ProjectId == projectId);
-        var count = 0;
-        //mirrors the send decision in Harmony's QueryHelpers.GetCommitsMissingFromRemote
-        foreach (var local in localState.ClientStates)
-        {
-            var remote = remoteState.GetClientState(local.ClientId);
-            //client is new to the other history
-            if (remote is null)
-            {
-                count += local.CommitCount;
-            }
-            //client has newer history than the other history, an older peer only reports its timestamp
-            else if (local.MaxTimestamp > remote.MaxTimestamp)
-            {
-                var afterHead = DateTimeOffset.FromUnixTimeMilliseconds(remote.MaxTimestamp + 1);
-                var newer = await commits
-                    .Where(c => c.ClientId == local.ClientId && c.HybridDateTime.DateTime >= afterHead)
-                    .CountAsync();
-                //a gap before the head, the whole client history is sent. Gaps that only the hash shows aren't counted.
-                var hasGap = !remote.OnlyHasTimestamp && local.CommitCount - newer != remote.CommitCount;
-                count += hasGap ? local.CommitCount : newer;
-            }
-            //same head but different commits, the whole client history is sent
-            else if (!remote.OnlyHasTimestamp && local != remote && local.CommitCount >= remote.CommitCount)
-            {
-                count += local.CommitCount;
-            }
-        }
-        return count;
+        return await dbContext.CrdtCommits(projectId).CountCommitsMissingFromRemote(localState, remoteState);
     }
 
     public async Task<SyncState> GetSyncState(Guid projectId)
