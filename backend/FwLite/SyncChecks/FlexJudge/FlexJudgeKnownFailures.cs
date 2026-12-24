@@ -14,6 +14,8 @@ public static class FlexJudgeKnownFailures
         .. Bug(KnownFailure.NoIssueFound, MovedToEntryWithoutSenses, "SameEditTests.Sense_MovedToAnEntryWithoutSenses", [new(DiffersFromFlex, "LexEntry.MorphoSyntaxAnalyses", 2)]),
         .. Bug(KnownFailure.NoIssueFound, MovedToEntryWithoutSenses, "FlexJudgeGeneratedTests.Untidy", InfoInOldEntry),
         .. Bug(KnownFailure.NoIssueFound, MovedToEntryWithoutSenses, "FlexJudgeGeneratedTests.FilledIn", InfoInOldEntry),
+        // Another sense still uses the info here, so the repair tool leaves it alone
+        .. Bug(KnownFailure.NoIssueFound, MovedToEntryWithoutSenses, "FlexJudgeSena3Tests.Sena3", [InfoInOldEntry[0]]),
         .. Bug(KnownFailure.NoIssueFound,
             "FLEx gives every sense grammatical info, with or without a part of speech. Sync creates none for a sense without a part of speech. FLEx's parser (HCLoader) goes by that info, so it doesn't know such an entry.",
             "SameEditTests.EntriesWithoutPartOfSpeech_Created", [new(DiffersFromFlex, "LexEntry.MorphoSyntaxAnalyses", 2), new(DiffersFromFlex, "LexSense.MorphoSyntaxAnalysis", 2)]),
@@ -29,6 +31,16 @@ public static class FlexJudgeKnownFailures
         .. Bug(KnownFailure.NoIssueFound,
             "Sync adds the components of a new complex form in the order in which it comes across the entries. FLEx makes the first one that is added the primary one, under which a root-based dictionary lists the complex form.",
             "SameEditTests.Components_Added", [new(DiffersFromFlex, "LexEntryRef.PrimaryLexemes")]),
+        .. Bug("#3246", "Two senses share their grammatical info. FLEx gives the edited one info of its own, and sync changes the info of both.", "SameEditTests.PartOfSpeechThatSensesShare_Changed",
+        [
+            new(DiffersFromFlex, "LexEntry.MorphoSyntaxAnalyses"),
+            new(DiffersFromFlex, "LexSense.MorphoSyntaxAnalysis"),
+            new(DiffersFromFlex, "LexSense.(part of speech)"),
+            new(DiffersFromFlex, "WfiMorphBundle.Msa"),
+        ]),
+        .. Bug(KnownFailure.NoIssueFound,
+            "A sense gets the part of speech of another sense of the entry. FLEx lets the two share their grammatical info, and sync leaves the entry with the same info twice.",
+            "SameEditTests.PartOfSpeech_ChangedToThatOfAnotherSense", [new(DiffersFromFlex, "LexEntry.MorphoSyntaxAnalyses")]),
     ];
 
     private static Finding[] InfoInOldEntry =>

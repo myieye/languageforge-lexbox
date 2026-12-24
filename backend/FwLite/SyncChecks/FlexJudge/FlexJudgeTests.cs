@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using SyncChecks.Checks;
 using SyncChecks.Footprint;
@@ -25,13 +26,14 @@ public abstract class FlexJudgeTests(ITestOutputHelper output)
 
     private const string MovedLexemeForm = "Only FLEx can move a form to another entry, by merging the two";
 
-    protected async Task<IReadOnlyList<string>> Check(SyncedProject project, bool canAddPublications = true, [CallerMemberName] string name = "")
+    protected async Task<IReadOnlyList<string>> Check(SyncedProject project, bool canAddPublications = true, bool judgeChanges = true, [CallerMemberName] string name = "")
     {
         await using var workspace = new Workspace();
         var (fwLite, flex) = await project.CopyTo(workspace);
         var findings = new List<Finding>();
         var changed = new HashSet<string>();
-        var before = await FlexJudges.Judge(workspace, flex, fwLite);
+        var judging = new Stopwatch();
+        var before = await Judge();
         Log("Before any edit", before);
         // It couldn't tell what sync does to the project either
         before.Where(c => c.Rule.Contains(FlexJudges.Crashed)).Should().BeEmpty("every judge has to cope with the project as it was");
@@ -46,7 +48,7 @@ public abstract class FlexJudgeTests(ITestOutputHelper output)
                 changed.UnionWith(RawChanges.Between(sync.FlexBefore, sync.FlexAfter, new HashSet<string>()).Select(c => c.SubjectWithoutWritingSystem.Split(" (")[0]));
                 // Judging takes longest, so what is moved is judged together with what is deleted.
                 // What is created can't wait: the next sync corrects some of it.
-                after = step == "Move" ? null : await FlexJudges.Judge(workspace, flex, fwLite);
+                after = step == "Move" || (step == "Change" && !judgeChanges) ? null : await Judge();
             }
             catch (Exception e)
             {
@@ -62,11 +64,20 @@ public abstract class FlexJudgeTests(ITestOutputHelper output)
         }
 
         var summed = Finding.Sum(findings);
+        output.WriteLine($"Judging took {judging.Elapsed.TotalSeconds:F0} s");
         output.WriteLine($"Findings: {string.Join("; ", summed)}");
         var notEdited = FwLiteSupport.SupportedSubjects.Except(changed).Order().ToArray();
         output.WriteLine($"Not edited: {string.Join(", ", notEdited)}");
         Verdict.AssertOnlyKnownFailures($"{GetType().Name}.{name}", summed, FlexJudgeKnownFailures.All);
         return notEdited;
+
+        async Task<IReadOnlyList<Complaint>> Judge()
+        {
+            judging.Start();
+            var complaints = await FlexJudges.Judge(workspace, flex, fwLite);
+            judging.Stop();
+            return complaints;
+        }
     }
 
     protected static void AssertEverythingEdited(IReadOnlyList<string> notEdited) => notEdited.Should().BeEquivalentTo(NotEdited.Keys);
@@ -94,6 +105,7 @@ public class FlexJudgeGeneratedTests(ITestOutputHelper output) : FlexJudgeTests(
 
 public class FlexJudgeSena3Tests(ITestOutputHelper output) : FlexJudgeTests(output)
 {
+    // Judging this project takes several times as long, so its changed entries are judged after the last step only
     [Fact]
-    public Task Sena3() => Check(SyncedProject.Sena3);
+    public Task Sena3() => Check(SyncedProject.Sena3, judgeChanges: false);
 }
