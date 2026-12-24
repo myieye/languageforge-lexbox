@@ -17,6 +17,7 @@ namespace MiniLcm.Models;
 [JsonDerivedType(typeof(CommentThread), nameof(CommentThread))]
 [JsonDerivedType(typeof(UserComment), nameof(UserComment))]
 [JsonDerivedType(typeof(MorphType), nameof(MorphType))]
+[JsonDerivedType(typeof(Annotation), nameof(Annotation))]
 public interface IObjectWithId
 {
     public Guid Id { get; }

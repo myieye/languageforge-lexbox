@@ -369,6 +369,11 @@ public static class LcmCrdtKernel
                 builder.HasIndex(c => c.CreatedAt);
             })
             .Add<MorphType>()
+            .Add<Annotation>(builder =>
+            {
+                builder.HasIndex(a => new { a.SubjectId, a.Kind });
+                builder.HasIndex(a => new { a.Kind, a.Value });
+            })
             .Add<ComplexFormComponent>(builder =>
             {
                 const string componentSenseId = "ComponentSenseId";
@@ -466,7 +471,13 @@ public static class LcmCrdtKernel
             .Add(2, "Plugins", v => v
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
-                .Change<DeleteChange<Plugin>>());
+                .Change<DeleteChange<Plugin>>())
+            // Experiment, never to be merged: a throwaway version
+            .Add(3, "Lab: side-car annotations", v => v
+                .Change<SetAnnotationChange>()
+                .Change<LabUndeleteEntryChange>()
+                .Change<LabUndeleteSenseChange>()
+                .Change<DeleteChange<Annotation>>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration
