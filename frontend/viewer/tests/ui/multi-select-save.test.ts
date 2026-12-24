@@ -26,6 +26,8 @@ test.describe('Multi-select save', () => {
         components: [],
         complexForms: [],
         complexFormTypes: [],
+        variantOf: [],
+        variants: [],
         publishIn: [],
         homographNumber: 0,
       }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});

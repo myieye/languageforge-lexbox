@@ -215,6 +215,37 @@ public partial class MiniLcmApiValidationWrapper(
 
     #endregion
 
+    #region VariantType
+
+    public async Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        await validators.ValidateAndThrow(variantType);
+        return await _api.CreateVariantType(variantType);
+    }
+
+    public Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        return _api.UpdateVariantType(id, update);
+    }
+
+    public Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        return _api.SubmitUpdateVariantType(id, update);
+    }
+
+    public async Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        await validators.ValidateAndThrow(after);
+        return await _api.UpdateVariantType(before, after, api ?? this);
+    }
+
+    public Task DeleteVariantType(Guid id)
+    {
+        return _api.DeleteVariantType(id);
+    }
+
+    #endregion
+
     #region MorphType
 
     public async Task<MorphType> CreateMorphType(MorphType morphType)
@@ -245,9 +276,9 @@ public partial class MiniLcmApiValidationWrapper(
         // Left out, they are created later, when the senses they point at may have moved
         if (options is null or { IncludeComplexFormsAndComponents: true })
         {
-            ComplexFormComponent[] links = [..entry.Components, ..entry.ComplexForms];
-            await ThrowIfComponentSenseNotInEntry(entry, links);
-            await ThrowIfCreatesLoop(ToLinks(entry, links));
+            await ThrowIfComponentSenseNotInEntry(entry, [..entry.Components, ..entry.ComplexForms]);
+            await ThrowIfMainSenseNotInEntry(entry, [..entry.VariantOf, ..entry.Variants]);
+            await ThrowIfCreatesLoop(ToLinks(entry));
         }
         return await _api.CreateEntry(entry, options);
     }
@@ -267,11 +298,12 @@ public partial class MiniLcmApiValidationWrapper(
         await validators.ValidateAndThrow(after);
         // Only new links: an existing one may point at a sense that has since moved to another entry.
         var existing = before.Components.Concat(before.ComplexForms).Select(ComponentKey).ToHashSet();
-        ComplexFormComponent[] links = [..after.Components, ..after.ComplexForms];
-        ComplexFormComponent[] newLinks = [..links.Where(c => !existing.Contains(ComponentKey(c)))];
-        await ThrowIfComponentSenseNotInEntry(after, newLinks);
-        await ThrowIfCreatesLoop(ToLinks(after, newLinks),
-            removed: [..ToLinks(before, [..before.Components, ..before.ComplexForms]).Except(ToLinks(after, links))]);
+        var existingVariants = before.VariantOf.Concat(before.Variants).Select(v => v.Key()).ToHashSet();
+        ComplexFormComponent[] newComponents = [..after.Components.Concat(after.ComplexForms).Where(c => !existing.Contains(ComponentKey(c)))];
+        Variant[] newVariants = [..after.VariantOf.Concat(after.Variants).Where(v => !existingVariants.Contains(v.Key()))];
+        await ThrowIfComponentSenseNotInEntry(after, newComponents);
+        await ThrowIfMainSenseNotInEntry(after, newVariants);
+        await ThrowIfCreatesLoop(ToLinks(after, newComponents, newVariants), removed: [..ToLinks(before).Except(ToLinks(after))]);
         return await _api.UpdateEntry(before, after, api ?? this);
     }
 
@@ -291,17 +323,33 @@ public partial class MiniLcmApiValidationWrapper(
         }
     }
 
-    private static void ThrowIfSenseEntryMismatch(Guid senseId, Guid? senseEntryId, Guid componentEntryId)
+    private async Task ThrowIfMainSenseNotInEntry(Entry entry, IEnumerable<Variant> variants)
     {
-        if (senseEntryId is not null && senseEntryId != componentEntryId)
+        foreach (var variant in variants)
+        {
+            if (variant.MainSenseId is not { } senseId) continue;
+            var mainEntryId = variant.MainEntryId == Guid.Empty ? entry.Id : variant.MainEntryId;
+            var senseEntryId = entry.Senses.Any(s => s.Id == senseId)
+                ? entry.Id
+                : (await ReadApi.GetSense(senseId))?.EntryId;
+            ThrowIfSenseEntryMismatch(senseId, senseEntryId, mainEntryId);
+        }
+    }
+
+    private static void ThrowIfSenseEntryMismatch(Guid senseId, Guid? senseEntryId, Guid linkedEntryId)
+    {
+        if (senseEntryId is not null && senseEntryId != linkedEntryId)
             throw new ValidationException(
-                $"Component sense {senseId} belongs to entry {senseEntryId}, not to component entry {componentEntryId}");
+                $"Linked sense {senseId} belongs to entry {senseEntryId}, not to linked entry {linkedEntryId}");
     }
 
     /// <summary>A new entry's links may leave out its own id</summary>
-    private static LinkGraph.Link[] ToLinks(Entry entry, ComplexFormComponent[] components)
+    private static LinkGraph.Link[] ToLinks(Entry entry) =>
+        ToLinks(entry, entry.Components.Concat(entry.ComplexForms), entry.VariantOf.Concat(entry.Variants));
+
+    private static LinkGraph.Link[] ToLinks(Entry entry, IEnumerable<ComplexFormComponent> components, IEnumerable<Variant> variants)
     {
-        return [..components.Select(ToLink).Select(l => l with
+        return [..components.Select(ToLink).Concat(variants.Select(ToLink)).Select(l => l with
         {
             FromEntryId = l.FromEntryId == Guid.Empty ? entry.Id : l.FromEntryId,
             ToEntryId = l.ToEntryId == Guid.Empty ? entry.Id : l.ToEntryId,
@@ -311,20 +359,23 @@ public partial class MiniLcmApiValidationWrapper(
     private static LinkGraph.Link ToLink(ComplexFormComponent c) =>
         new(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId is not null);
 
+    private static LinkGraph.Link ToLink(Variant v) =>
+        new(v.VariantEntryId, v.MainEntryId, v.MainSenseId is not null);
+
     private async Task ThrowIfCreatesLoop(LinkGraph.Link[] added, LinkGraph.Link[]? removed = null)
     {
         foreach (var link in added)
         {
             if (await LinkGraph.WouldCreateLoop(link, LinksFrom, throughSenses: true))
-                throw new ValidationException("This link would create a loop: an entry can't be a component of itself or of its own components.");
+                throw new ValidationException("This link would create a loop: an entry can't be a component or a variant of itself, also not through other entries.");
         }
 
         async IAsyncEnumerable<LinkGraph.Link> LinksFrom(Guid entryId)
         {
             foreach (var link in added.Where(l => l.FromEntryId == entryId)) yield return link;
-            foreach (var component in (await ReadApi.GetEntry(entryId))?.Components ?? [])
+            if (await ReadApi.GetEntry(entryId) is not { } entry) yield break;
+            foreach (var link in entry.Components.Select(ToLink).Concat(entry.VariantOf.Select(ToLink)))
             {
-                var link = ToLink(component);
                 if (removed?.Contains(link) is not true) yield return link;
             }
         }
@@ -391,6 +442,59 @@ public partial class MiniLcmApiValidationWrapper(
     public Task RemovePublication(Guid entryId, Guid publicationId)
     {
         return _api.RemovePublication(entryId, publicationId);
+    }
+
+    #endregion
+
+    #region Variant
+
+    public async Task<Variant> CreateVariant(Variant variant)
+    {
+        await validators.ValidateAndThrow(variant);
+        if (variant.MainSenseId is { } senseId)
+            ThrowIfSenseEntryMismatch(senseId, (await ReadApi.GetSense(senseId))?.EntryId, variant.MainEntryId);
+        await ThrowIfCreatesLoop([ToLink(variant)]);
+        return await _api.CreateVariant(variant);
+    }
+
+    public async Task SubmitCreateVariant(Variant variant)
+    {
+        await validators.ValidateAndThrow(variant);
+        await _api.SubmitCreateVariant(variant);
+    }
+
+    public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        await validators.ValidateAndThrow(after);
+        if (before.Key() != after.Key())
+            throw new ValidationException("A variant can't be changed to another entry or sense: delete it and create a new one.");
+        return await _api.UpdateVariant(before, after, api ?? this);
+    }
+
+    public async Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        await validators.ValidateAndThrow(update);
+        await _api.SubmitUpdateVariant(variant, update);
+    }
+
+    public Task DeleteVariant(Variant variant)
+    {
+        return _api.DeleteVariant(variant);
+    }
+
+    public Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null)
+    {
+        return _api.AddVariantType(variant, variantTypeId, position);
+    }
+
+    public Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        return _api.RemoveVariantType(variant, variantTypeId);
+    }
+
+    public Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
+    {
+        return _api.MoveVariantType(variant, variantTypeId, position);
     }
 
     #endregion

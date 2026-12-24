@@ -104,7 +104,7 @@ test('task drawer: Next again while moving to the next entry does not save the s
     await api.createEntry({
       id, lexemeForm: {seh: '!!doublesave'}, citationForm: {}, note: {}, literalMeaning: {},
       senses: [{id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
-      components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+      components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
     } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
   });
 
@@ -143,7 +143,7 @@ test('task drawer: a ticked semantic domain is saved by Next and dropped by Skip
       await api.createEntry({
         id, lexemeForm: {seh: headword}, citationForm: {}, note: {}, literalMeaning: {},
         senses: [{id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
-        components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+        components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
       } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
       ids.push(id);
     }
@@ -196,7 +196,7 @@ test('task drawer on a phone: a semantic domain picked in the drawer list stays 
     await api.createEntry({
       id, lexemeForm: {seh: '!!phonedomain'}, citationForm: {}, note: {}, literalMeaning: {},
       senses: [{id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
-      components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+      components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
     } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
     return id;
   });
@@ -248,7 +248,7 @@ test('task drawer: a tall entry on a short screen keeps Next on screen', async (
     await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
       id, lexemeForm: {seh: '!!tallentry'}, citationForm: {}, note: {}, literalMeaning: {},
       senses: [sense(), sense()],
-      components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+      components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
     } as unknown as Parameters<typeof window.__PLAYWRIGHT_UTILS__.demoApi.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
   });
 

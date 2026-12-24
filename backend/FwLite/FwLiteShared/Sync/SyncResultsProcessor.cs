@@ -156,6 +156,10 @@ public class SyncResultsProcessor(
                 yield return complexFormComponent.ComplexFormEntryId;
                 yield return complexFormComponent.ComponentEntryId;
                 break;
+            case Variant variant:
+                yield return variant.VariantEntryId;
+                yield return variant.MainEntryId;
+                break;
             default:
                 break;
         }

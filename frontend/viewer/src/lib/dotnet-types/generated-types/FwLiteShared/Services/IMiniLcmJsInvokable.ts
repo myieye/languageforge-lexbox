@@ -9,6 +9,7 @@ import type {IPartOfSpeech} from '../../MiniLcm/Models/IPartOfSpeech';
 import type {IPublication} from '../../MiniLcm/Models/IPublication';
 import type {ISemanticDomain} from '../../MiniLcm/Models/ISemanticDomain';
 import type {IComplexFormType} from '../../MiniLcm/Models/IComplexFormType';
+import type {IVariantType} from '../../MiniLcm/Models/IVariantType';
 import type {ICustomView} from '../../MiniLcm/Models/ICustomView';
 import type {IMorphTypeWithEntryCount} from '../../MiniLcm/Models/IMorphTypeWithEntryCount';
 import type {IFilterQueryOptions} from '../../MiniLcm/IFilterQueryOptions';
@@ -39,6 +40,7 @@ export interface IMiniLcmJsInvokable
 	getPublications() : Promise<IPublication[]>;
 	getSemanticDomains() : Promise<ISemanticDomain[]>;
 	getComplexFormTypes() : Promise<IComplexFormType[]>;
+	getVariantTypes() : Promise<IVariantType[]>;
 	getCustomViews() : Promise<ICustomView[]>;
 	getCustomView(id: string) : Promise<ICustomView | undefined>;
 	getComplexFormType(id: string) : Promise<IComplexFormType | undefined>;
@@ -62,6 +64,7 @@ export interface IMiniLcmJsInvokable
 	updateSemanticDomain(before: ISemanticDomain, after: ISemanticDomain) : Promise<ISemanticDomain>;
 	deleteSemanticDomain(id: string) : Promise<void>;
 	createComplexFormType(complexFormType: IComplexFormType) : Promise<IComplexFormType>;
+	createVariantType(variantType: IVariantType) : Promise<IVariantType>;
 	updateComplexFormType(before: IComplexFormType, after: IComplexFormType) : Promise<IComplexFormType>;
 	deleteComplexFormType(id: string) : Promise<void>;
 	createCustomView(customView: ICustomView) : Promise<ICustomView>;

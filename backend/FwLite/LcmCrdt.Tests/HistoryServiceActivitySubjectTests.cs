@@ -583,6 +583,30 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
     }
 
     [Fact]
+    public async Task ProjectActivity_ChangeInfo_NamesTheVariantAndWhatChanged()
+    {
+        var variantId = await CreateEntry("colour");
+        var mainId = await CreateEntry("color");
+        var (linkId, typeId) = (Guid.NewGuid(), Guid.NewGuid());
+        await DataModel.AddChange(ClientId, new CreateVariantTypeChange(typeId, new() { ["en"] = "Spelling" }), Meta());
+        await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, mainId), Meta());
+        await DataModel.AddChange(ClientId, new AddVariantTypeChange(linkId, typeId), Meta());
+        // Both are only left in snapshots then
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<Variant>(linkId), Meta());
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<VariantType>(typeId), Meta());
+
+        var changes = (await Service.ProjectActivity(0, 100, new ActivityQuery())).SelectMany(a => a.Changes).ToArray();
+
+        ActivityChangeInfo InfoOf<T>() => changes.Single(c => c.Entity.Change is T).Info;
+        InfoOf<CreateVariantTypeChange>().ObjectName.Should().Be("Spelling");
+        InfoOf<AddVariantChange>().EntryHeadword().Should().Be("colour");
+        InfoOf<AddVariantChange>().TargetText().Should().Be("color");
+        InfoOf<AddVariantTypeChange>().EntryHeadword().Should().Be("colour");
+        InfoOf<AddVariantTypeChange>().TargetText().Should().Be("Spelling");
+        InfoOf<SIL.Harmony.Changes.DeleteChange<Variant>>().TargetText().Should().Be("color");
+    }
+
+    [Fact]
     public async Task ProjectActivity_ChangeInfo_NamesExampleSentenceSubject()
     {
         var entryId = await CreateEntry("run");

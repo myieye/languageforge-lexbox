@@ -64,6 +64,10 @@
     TypeDiscriminator: CreateSensePictureChange
   },
   {
+    DerivedType: CreateVariantTypeChange,
+    TypeDiscriminator: CreateVariantTypeChange
+  },
+  {
     DerivedType: CreateWritingSystemChange,
     TypeDiscriminator: CreateWritingSystemChange
   },
@@ -92,12 +96,36 @@
     TypeDiscriminator: AddPublicationChange
   },
   {
+    DerivedType: AddVariantChange,
+    TypeDiscriminator: AddVariantChange
+  },
+  {
+    DerivedType: AddVariantTypeChange,
+    TypeDiscriminator: AddVariantTypeChange
+  },
+  {
+    DerivedType: MoveComponentWithSenseChange,
+    TypeDiscriminator: MoveComponentWithSenseChange
+  },
+  {
+    DerivedType: MoveVariantWithSenseChange,
+    TypeDiscriminator: MoveVariantWithSenseChange
+  },
+  {
     DerivedType: RemoveComplexFormTypeChange,
     TypeDiscriminator: RemoveComplexFormTypeChange
   },
   {
     DerivedType: RemovePublicationChange,
     TypeDiscriminator: RemovePublicationChange
+  },
+  {
+    DerivedType: RemoveVariantTypeChange,
+    TypeDiscriminator: RemoveVariantTypeChange
+  },
+  {
+    DerivedType: ReorderVariantTypeChange,
+    TypeDiscriminator: ReorderVariantTypeChange
   },
   {
     DerivedType: ReplacePublicationChange,
@@ -146,6 +174,14 @@
   {
     DerivedType: JsonPatchChange<Sense>,
     TypeDiscriminator: jsonPatch:Sense
+  },
+  {
+    DerivedType: JsonPatchChange<Variant>,
+    TypeDiscriminator: jsonPatch:Variant
+  },
+  {
+    DerivedType: JsonPatchChange<VariantType>,
+    TypeDiscriminator: jsonPatch:VariantType
   },
   {
     DerivedType: JsonPatchChange<WritingSystem>,
@@ -250,6 +286,14 @@
   {
     DerivedType: DeleteChange<UserComment>,
     TypeDiscriminator: delete:UserComment
+  },
+  {
+    DerivedType: DeleteChange<Variant>,
+    TypeDiscriminator: delete:Variant
+  },
+  {
+    DerivedType: DeleteChange<VariantType>,
+    TypeDiscriminator: delete:VariantType
   },
   {
     DerivedType: DeleteChange<WritingSystem>,

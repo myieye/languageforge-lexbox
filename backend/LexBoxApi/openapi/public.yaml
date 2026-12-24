@@ -246,7 +246,7 @@ paths:
       tags:
         - Lexicon
       summary: Update an entry
-      description: "Applies the difference between `before` (the entry as the caller last read it) and `after` (the entry as it should be now), so concurrent edits to other fields are kept. Both ids must match the route id. Returns the entry as stored.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
+      description: "Applies the difference between `before` (the entry as the caller last read it) and `after` (the entry as it should be now), so concurrent edits to other fields are kept. A list that is left out of `after`, e.g. `variantOf`, counts as empty. Both ids must match the route id. Returns the entry as stored.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
       parameters:
         - name: projectId
           in: path
@@ -637,6 +637,46 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+  '/api/lexicon/project/{projectId}/variant-types':
+    get:
+      tags:
+        - Lexicon
+      summary: List variant types
+      description: "Every variant type in the project, e.g. dialectal or spelling variant; the `types` of an entry's `variantOf` and `variants` refer to them by id.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VariantType'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   '/api/lexicon/project/{projectId}/morph-types':
     get:
       tags:
@@ -682,7 +722,7 @@ paths:
       tags:
         - Lexicon
       summary: Create an entry
-      description: "Creates the entry as given, including its senses, example sentences, complex forms and components, and adds it to the main publication. Ids may be supplied by the caller. Returns the created entry with a `Location` header.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
+      description: "Creates the entry as given, including its senses, example sentences, complex forms, components and variants, and adds it to the main publication. Ids may be supplied by the caller. Returns the created entry with a `Location` header.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
       parameters:
         - name: projectId
           in: path
@@ -1597,6 +1637,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ComplexFormType'
+        variantOf:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variant'
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variant'
         publishIn:
           type: array
           items:
@@ -2134,6 +2182,68 @@ components:
           $ref: '#/components/schemas/Entry'
     ValueTupleOfDateTimeOffsetAndlongAndGuid:
       type: object
+    Variant:
+      required:
+        - variantEntryId
+        - mainEntryId
+      type: object
+      properties:
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+        variantEntryId:
+          type: string
+          format: uuid
+        variantHeadword:
+          type: string
+          nullable: true
+        mainEntryId:
+          type: string
+          format: uuid
+        mainSenseId:
+          type: string
+          format: uuid
+          nullable: true
+        mainHeadword:
+          type: string
+          nullable: true
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/VariantTypeRef'
+        hideMinorEntry:
+          type: boolean
+        comment:
+          $ref: '#/components/schemas/RichMultiString'
+    VariantType:
+      required:
+        - name
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          $ref: '#/components/schemas/MultiString'
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+    VariantTypeRef:
+      required:
+        - id
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        order:
+          pattern: '^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$'
+          anyOf:
+            - type: number
+            - type: string
+          format: double
     WritingSystem:
       required:
         - wsId

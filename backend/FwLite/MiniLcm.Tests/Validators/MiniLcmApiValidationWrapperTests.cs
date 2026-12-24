@@ -43,6 +43,13 @@ public class MiniLcmApiValidationWrapperTests
                     continue;
                 }
 
+                if (target is { Name: "variant" } && TakesVariantAsKey.Contains(method.Name))
+                {
+                    if (thrown is not null)
+                        failures.Add($"{method.Name} only reads the key of its variant, so the rest must not make it fail");
+                    continue;
+                }
+
                 checkedMethods.Add(method.Name);
 
                 if (thrown is not ValidationException)
@@ -63,6 +70,16 @@ public class MiniLcmApiValidationWrapperTests
         checkedMethods.Should().HaveCountGreaterThan(validatable.Count, "otherwise the reflection stopped matching methods");
         failures.Should().BeEmpty();
     }
+
+    /// <summary>These find the link by its key and write nothing else of the parameter.</summary>
+    private static readonly HashSet<string> TakesVariantAsKey =
+    [
+        nameof(IMiniLcmWriteApi.DeleteVariant),
+        nameof(IMiniLcmWriteApi.SubmitUpdateVariant),
+        nameof(IMiniLcmWriteApi.AddVariantType),
+        nameof(IMiniLcmWriteApi.RemoveVariantType),
+        nameof(IMiniLcmWriteApi.MoveVariantType),
+    ];
 
     /// <summary>Every T we have an AbstractValidator for.</summary>
     private static HashSet<Type> ValidatableTypes()

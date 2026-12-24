@@ -9,6 +9,8 @@ export type ChangeType =
   | 'AddPublicationChange'
   | 'AddSemanticDomainChange'
   | 'AddTranslationChange'
+  | 'AddVariantChange'
+  | 'AddVariantTypeChange'
   | 'CreateCommentThreadChange'
   | 'CreateComplexFormType'
   | 'CreateCustomViewChange'
@@ -22,18 +24,23 @@ export type ChangeType =
   | 'CreateSenseChange'
   | 'CreateSensePictureChange'
   | 'CreateUserCommentChange'
+  | 'CreateVariantTypeChange'
   | 'CreateWritingSystemChange'
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
+  | 'MoveComponentWithSenseChange'
   | 'MoveExampleSentenceToSenseChange'
   | 'MoveSenseToEntryChange'
+  | 'MoveVariantWithSenseChange'
   | 'RemoveComplexFormTypeChange'
   | 'RemovePublicationChange'
   | 'RemoveSemanticDomainChange'
   | 'RemoveSensePictureChange'
   | 'RemoveTranslationChange'
+  | 'RemoveVariantTypeChange'
   | 'ReorderSensePictureChange'
+  | 'ReorderVariantTypeChange'
   | 'ReplacePublicationChange'
   | 'ReplaceSemanticDomainChange'
   | 'SetCommentThreadStatusChange'
@@ -61,6 +68,8 @@ export type ChangeType =
   | 'delete:SemanticDomain'
   | 'delete:Sense'
   | 'delete:UserComment'
+  | 'delete:Variant'
+  | 'delete:VariantType'
   | 'delete:WritingSystem'
   | 'jsonPatch:ComplexFormType'
   | 'jsonPatch:Entry'
@@ -70,6 +79,8 @@ export type ChangeType =
   | 'jsonPatch:Publication'
   | 'jsonPatch:SemanticDomain'
   | 'jsonPatch:Sense'
+  | 'jsonPatch:Variant'
+  | 'jsonPatch:VariantType'
   | 'jsonPatch:WritingSystem'
   | 'set:remote-resource-metadata'
   | 'uploaded:RemoteResource';
@@ -80,6 +91,8 @@ export const knownChangeTypes = [
   'AddPublicationChange',
   'AddSemanticDomainChange',
   'AddTranslationChange',
+  'AddVariantChange',
+  'AddVariantTypeChange',
   'CreateCommentThreadChange',
   'CreateComplexFormType',
   'CreateCustomViewChange',
@@ -93,18 +106,23 @@ export const knownChangeTypes = [
   'CreateSenseChange',
   'CreateSensePictureChange',
   'CreateUserCommentChange',
+  'CreateVariantTypeChange',
   'CreateWritingSystemChange',
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
+  'MoveComponentWithSenseChange',
   'MoveExampleSentenceToSenseChange',
   'MoveSenseToEntryChange',
+  'MoveVariantWithSenseChange',
   'RemoveComplexFormTypeChange',
   'RemovePublicationChange',
   'RemoveSemanticDomainChange',
   'RemoveSensePictureChange',
   'RemoveTranslationChange',
+  'RemoveVariantTypeChange',
   'ReorderSensePictureChange',
+  'ReorderVariantTypeChange',
   'ReplacePublicationChange',
   'ReplaceSemanticDomainChange',
   'SetCommentThreadStatusChange',
@@ -132,6 +150,8 @@ export const knownChangeTypes = [
   'delete:SemanticDomain',
   'delete:Sense',
   'delete:UserComment',
+  'delete:Variant',
+  'delete:VariantType',
   'delete:WritingSystem',
   'jsonPatch:ComplexFormType',
   'jsonPatch:Entry',
@@ -141,6 +161,8 @@ export const knownChangeTypes = [
   'jsonPatch:Publication',
   'jsonPatch:SemanticDomain',
   'jsonPatch:Sense',
+  'jsonPatch:Variant',
+  'jsonPatch:VariantType',
   'jsonPatch:WritingSystem',
   'set:remote-resource-metadata',
   'uploaded:RemoteResource',

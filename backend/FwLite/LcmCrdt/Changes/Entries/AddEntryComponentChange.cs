@@ -64,7 +64,7 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
                 ? commit.DateTime
                 : (DateTime?)null,
         };
-        if (component.DeletedAt is null && await CreatesLoopOrDuplicate(component, context, throughSenses: useOldRules))
+        if (component.DeletedAt is null && await CreatesLoopOrDuplicate(component, context, useOldRules))
         {
             component.DeletedAt = commit.DateTime;
         }
@@ -72,19 +72,18 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
         return component;
     }
 
-    private static async ValueTask<bool> CreatesLoopOrDuplicate(ComplexFormComponent component, IChangeContext context, bool throughSenses)
+    private static async ValueTask<bool> CreatesLoopOrDuplicate(ComplexFormComponent component, IChangeContext context, bool useOldRules)
     {
         var isDuplicate = await ComponentsOf(component.ComplexFormEntryId).AnyAsync(c =>
             c.ComponentEntryId == component.ComponentEntryId && c.ComponentSenseId == component.ComponentSenseId);
-        return isDuplicate || await LinkGraph.WouldCreateLoop(ToLink(component),
-            entryId => ComponentsOf(entryId).Select(ToLink),
-            throughSenses);
+        if (isDuplicate || await context.WouldCreateLoop(component.ToLink())) return true;
+        // Old apps only saw components, but refused more loops of them
+        return useOldRules && await LinkGraph.WouldCreateLoop(component.ToLink(),
+            entryId => ComponentsOf(entryId).Select(c => c.ToLink()),
+            throughSenses: true);
 
         IAsyncEnumerable<ComplexFormComponent> ComponentsOf(Guid entryId) => context.GetObjectsReferencing(entryId)
             .OfType<ComplexFormComponent>()
             .Where(c => c.DeletedAt is null && c.Id != component.Id && c.ComplexFormEntryId == entryId);
-
-        static LinkGraph.Link ToLink(ComplexFormComponent c) =>
-            new(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId is not null);
     }
 }

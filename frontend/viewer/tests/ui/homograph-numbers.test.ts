@@ -26,6 +26,8 @@ test.describe('Homograph numbers', () => {
           components: [],
           complexForms: [],
           complexFormTypes: [],
+          variantOf: [],
+          variants: [],
           publishIn: [],
           homographNumber,
         }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
@@ -70,7 +72,7 @@ test.describe('Homograph numbers', () => {
     await page.evaluate(async ({componentId, complexFormId, morphType}) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       const options = {includeComplexFormsAndComponents: true, autoAddMainPublication: false};
-      const blank = {citationForm: {}, note: {}, literalMeaning: {}, morphType, complexFormTypes: [], publishIn: []};
+      const blank = {citationForm: {}, note: {}, literalMeaning: {}, morphType, complexFormTypes: [], variantOf: [], variants: [], publishIn: []};
       const senseId = crypto.randomUUID();
       // the demo api doesn't mirror links, so both entries get it
       const link = {

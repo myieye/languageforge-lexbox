@@ -129,6 +129,12 @@ public class CrdtEntryApi(
                 yield return change;
             }
         }
+        //after the senses, because a variant can link to one. As for components, the entry that is created last adds the link
+        foreach (var variant in entry.VariantOf.Where(v => createdEntryIds.Contains(v.MainEntryId))
+                     .Concat(entry.Variants.Where(v => createdEntryIds.Contains(v.VariantEntryId))))
+        {
+            yield return new AddVariantChange(variant);
+        }
     }
 
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
@@ -163,7 +169,8 @@ public class CrdtEntryApi(
             ..options.IncludeComplexFormsAndComponents ?
                 await ToComplexFormComponents(entry.ComplexForms).ToArrayAsync() :
                 Enumerable.Empty<AddEntryComponentChange>(),
-            ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync()
+            ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync(),
+            ..options.IncludeComplexFormsAndComponents ? ToVariants() : []
         ]);
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
 
@@ -209,6 +216,14 @@ public class CrdtEntryApi(
                 }
             }
         }
+
+        IEnumerable<AddVariantChange> ToVariants() => entry.VariantOf.Concat(entry.Variants)
+            .Select(v => new AddVariantChange(v with
+            {
+                Id = Guid.NewGuid(),
+                VariantEntryId = v.VariantEntryId == default ? entry.Id : v.VariantEntryId,
+                MainEntryId = v.MainEntryId == default ? entry.Id : v.MainEntryId
+            }));
 
         async IAsyncEnumerable<AddComplexFormTypeChange> ToComplexFormTypes(IList<ComplexFormType> complexFormTypes)
         {

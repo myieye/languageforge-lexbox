@@ -13,6 +13,8 @@ public class CrdtMiniLcmApi(
     CrdtMorphTypeApi morphTypeApi,
     CrdtPartsOfSpeechApi partsOfSpeechApi,
     CrdtComplexFormTypesApi complexFormTypesApi,
+    CrdtVariantTypesApi variantTypesApi,
+    CrdtVariantApi variantApi,
     CrdtEntryApi entryApi,
     CrdtSenseApi senseApi,
     CrdtExampleSentenceApi exampleSentenceApi,
@@ -277,6 +279,83 @@ public class CrdtMiniLcmApi(
     }
     #endregion
 
+    #region VariantApi
+    public IAsyncEnumerable<VariantType> GetVariantTypes()
+    {
+        return variantTypesApi.GetVariantTypes();
+    }
+
+    public async Task<VariantType?> GetVariantType(Guid id)
+    {
+        return await variantTypesApi.GetVariantType(id);
+    }
+
+    public async Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        return await variantTypesApi.CreateVariantType(variantType);
+    }
+
+    public async Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        await variantTypesApi.SubmitUpdateVariantType(id, update);
+    }
+
+    public async Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        return await variantTypesApi.UpdateVariantType(id, update);
+    }
+
+    public async Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        return await variantTypesApi.UpdateVariantType(before, after, api ?? this);
+    }
+
+    public async Task DeleteVariantType(Guid id)
+    {
+        await variantTypesApi.DeleteVariantType(id);
+    }
+
+    public async Task<Variant> CreateVariant(Variant variant)
+    {
+        return await variantApi.CreateVariant(variant);
+    }
+
+    public async Task SubmitCreateVariant(Variant variant)
+    {
+        await variantApi.SubmitCreateVariant(variant);
+    }
+
+    public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        return await variantApi.UpdateVariant(before, after, api ?? this);
+    }
+
+    public async Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        await variantApi.SubmitUpdateVariant(variant, update);
+    }
+
+    public async Task DeleteVariant(Variant variant)
+    {
+        await variantApi.DeleteVariant(variant);
+    }
+
+    public async Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null)
+    {
+        await variantApi.AddVariantType(variant, variantTypeId, position);
+    }
+
+    public async Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        await variantApi.RemoveVariantType(variant, variantTypeId);
+    }
+
+    public async Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
+    {
+        await variantApi.MoveVariantType(variant, variantTypeId, position);
+    }
+    #endregion
+
     #region MorphTypeApi
     public IAsyncEnumerable<MorphType> GetMorphTypes()
     {
@@ -424,6 +503,12 @@ public class CrdtMiniLcmApi(
     {
         await senseApi.SubmitMoveSense(entryId, senseId, position, kind);
     }
+
+    /// <inheritdoc cref="CrdtSenseApi.MoveLinksToTheirSensesEntry"/>
+    public Task<int> MoveLinksToTheirSensesEntry() => senseApi.MoveLinksToTheirSensesEntry();
+
+    /// <returns>the entry of each sense, by sense id</returns>
+    public Task<Dictionary<Guid, Guid>> GetSenseEntryIds() => senseApi.GetSenseEntryIds();
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
     {
