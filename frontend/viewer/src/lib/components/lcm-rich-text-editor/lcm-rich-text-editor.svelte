@@ -44,7 +44,7 @@
   }: {
     value: IRichString | undefined;
     /**
-     * when set, we will underline text not in this writing system
+     * when set, we will underline text not in this writing system, and mark the text as being in it
      */
     normalWs?: string;
     label?: string;
@@ -83,6 +83,7 @@
         // todo: the distribution of props between the editor and the elementRef is not good
         // there should probably be a wrapper component that provides the elementRef to this one
         ...(id ? {id} : {}),
+        ...(normalWs ? {lang: normalWs} : {}),
         ...(ariaLabelledby ? {'aria-labelledby': ariaLabelledby} : {}),
         ...(ariaLabel ? {'aria-label': ariaLabel} : {}),
         role: 'textbox',

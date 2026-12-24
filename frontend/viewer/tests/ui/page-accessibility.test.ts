@@ -12,7 +12,26 @@ test('the page tells the browser which language the app is in', async ({page}) =
   }
 });
 
-test('grey text in the word list is dark enough in every light theme', async ({page}) => {
+test('dictionary text keeps its own language when the app is in another one', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  await page.evaluate(() => localStorage.setItem('locale', 'fr'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  const row = projectPage.entriesList.entryRows.filter({hasText: 'a building for dwelling'}).first();
+  await expect(row.locator('[lang="en"]')).toHaveText('a building for dwelling');
+  await expect(row.locator('[lang="seh"]')).toContainText('nyumba');
+  await row.click();
+
+  await expect(page.locator('[data-field-id="gloss"] [lang="en"]').first()).toHaveValue('house');
+  await expect(page.locator('[data-field-id="definition"] [lang="en"]').first()).toHaveText('a building for dwelling');
+  // the dictionary preview
+  await expect(page.locator('strong [lang="seh"]').first()).toContainText('nyumba');
+  await expect(page.locator('span[lang="en"]', {hasText: 'a building for dwelling'})).toBeVisible();
+  await expect(page.locator('span[lang="en"]', {hasText: 'My house is big'})).toBeVisible();
+});
+
+test('grey text in the word list is dark enough in every theme', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   await projectPage.entriesList.entryRows.first().click();
@@ -47,13 +66,14 @@ test('grey text in the word list is dark enough in every light theme', async ({p
       selectedRow: '[role="row"][aria-selected="true"] .text-muted-foreground',
       searchHint: 'input.real-input + label',
     };
-    return ['blue', 'green', 'rose', 'orange', 'violet', 'stone'].flatMap((theme) => {
+    return ['light', 'dark'].flatMap((mode) => ['blue', 'green', 'rose', 'orange', 'violet', 'stone'].flatMap((theme) => {
+      document.documentElement.classList.toggle('dark', mode === 'dark');
       document.documentElement.setAttribute('data-theme', theme);
-      return Object.entries(texts).map(([name, selector]) => ({theme, name, contrast: contrast(document.querySelector(selector)!)}));
-    });
+      return Object.entries(texts).map(([name, selector]) => ({mode, theme, name, contrast: contrast(document.querySelector(selector)!)}));
+    }));
   });
 
-  expect(contrasts).toHaveLength(18);
+  expect(contrasts).toHaveLength(36);
   // WCAG 2.2, 1.4.3
   expect(contrasts.filter((c) => c.contrast < 4.5)).toEqual([]);
 });

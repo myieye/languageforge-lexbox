@@ -232,13 +232,14 @@ export class WritingSystemService {
     return this.first(sense.definition, this.analysis) || this.first(sense.gloss, this.analysis) || '';
   }
 
-  /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems. */
-  viewFirstDefOrGlossVal(sense: ISense | undefined, view: View): string {
-    if (!sense) return '';
+  /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems and says which one the text is in. */
+  viewFirstDefOrGlossIn(sense: ISense | undefined, view: View): {ws: IWritingSystem, value: string} | undefined {
+    if (!sense) return undefined;
     const viewAnalysis = this.viewAnalysis(view).filter(ws => !ws.isAudio);
-    return this.first(sense.definition, viewAnalysis)
-      || this.first(sense.gloss, viewAnalysis)
-      || this.firstDefOrGlossVal(sense);
+    return this.#firstIn(sense.definition, viewAnalysis)
+      || this.#firstIn(sense.gloss, viewAnalysis)
+      || this.#firstIn(sense.definition, this.analysis)
+      || this.#firstIn(sense.gloss, this.analysis);
   }
 
   /** Gloss before definition, preferring the view's analysis writing systems. */
@@ -270,7 +271,14 @@ export class WritingSystemService {
   }
 
   first(value: ReadonlyDeep<IMultiString | IRichMultiString>, writingSystems: IWritingSystem[] = this.allWritingSystems()): string | undefined {
-    return firstTruthy(writingSystems, ws => asString(value[ws.wsId]));
+    return this.#firstIn(value, writingSystems)?.value;
+  }
+
+  #firstIn(value: ReadonlyDeep<IMultiString | IRichMultiString>, writingSystems: IWritingSystem[]): {ws: IWritingSystem, value: string} | undefined {
+    return firstTruthy(writingSystems, ws => {
+      const text = asString(value[ws.wsId]);
+      return text ? {ws, value: text} : undefined;
+    });
   }
 }
 
