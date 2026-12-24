@@ -77,7 +77,9 @@ describe('mergeEdit', () => {
     // FieldWorks gives every link the same empty id
     const [mine, stored] = [{...link, id: 'made up'}, {...link, id: '0', variantHeadword: 'v'}];
     const otherStored = {...other, id: '0'};
-    const entryWith = (...variants: object[]) => ({id: 'e', variants});
+    function entryWith(...variants: object[]) {
+      return {id: 'e', variants};
+    }
 
     const added = mergeEdit<object>(entryWith(otherStored), entryWith(otherStored, mine), entryWith(otherStored, stored));
     expect(added).toEqual({merged: entryWith(otherStored, stored), conflicts: []});

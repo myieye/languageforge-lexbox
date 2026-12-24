@@ -240,7 +240,7 @@ test.describe('Variants', () => {
       api.createVariantType = type => ++calls === 4 ? Promise.reject(new Error('stopped halfway')) : original(type);
     });
     function typeNames() {
-      return page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getVariantTypes()).map(type => type.name.en!).sort());
+      return page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getVariantTypes()).map(type => type.name.en).sort());
     }
     await projectPage.selectEntryByFilter(seeded.free.headword);
     expect(await typeNames()).toEqual([]);
@@ -426,8 +426,10 @@ test.describe('Variants', () => {
         const save = lastSave.then(async () => {
           await new Promise(resolve => setTimeout(resolve, 2000));
           const stored = (await api.getEntry(after.id))!;
-          const isLink = (a: {variantEntryId: string}) => (b: {variantEntryId: string}) => a.variantEntryId === b.variantEntryId;
-          const variants = after.variants.map(link => before.variants.some(isLink(link)) ? link : stored.variants.find(isLink(link)) ?? link);
+          const variants = after.variants.map(link => {
+            const isLink = (other: typeof link) => other.variantEntryId === link.variantEntryId;
+            return before.variants.some(isLink) ? link : stored.variants.find(isLink) ?? link;
+          });
           const citationForm = JSON.stringify(before.citationForm) === JSON.stringify(after.citationForm) ? stored.citationForm : after.citationForm;
           return original(before, {...after, variants, citationForm});
         });
@@ -435,7 +437,7 @@ test.describe('Variants', () => {
         return save;
       };
       // Someone else's edit arrives during the first save
-      setTimeout(() => void api.getEntry(seededId()).then(entry => original(entry, {...entry, citationForm: {seh: 'by someone else'}})), 1000);
+      setTimeout(() => void api.getEntry(seededId()).then(entry => original(entry!, {...entry!, citationForm: {seh: 'by someone else'}})), 1000);
       function seededId() {
         return new URLSearchParams(location.search).get('entryId')!;
       }
