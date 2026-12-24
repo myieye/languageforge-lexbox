@@ -68,7 +68,7 @@ public class CrdtEntryApi(
     public async Task BulkCreateEntries(IAsyncEnumerable<Entry> entries)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        var semanticDomains = await repo.SemanticDomains.ToDictionaryAsync(sd => sd.Id, sd => sd);
+        var semanticDomains = await repo.SemanticDomains.ToDictionaryAsync(sd => sd.Id, sd => sd.ToReference());
         //we're using this change list to ensure that we partially commit in case of an error
         //this lets us attempt an import again skipping the entries that were already imported
         var changeList = new List<IChange>(1300);

@@ -15,7 +15,7 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
         EntryId = entryId;
         Order = sense.Order;
         Definition = sense.Definition;
-        SemanticDomains = sense.SemanticDomains;
+        SemanticDomains = [..sense.SemanticDomains.Select(sd => sd.ToReference())];
         Gloss = sense.Gloss;
         PartOfSpeechId = sense.PartOfSpeech?.Id ?? sense.PartOfSpeechId;
         Pictures = sense.Pictures;

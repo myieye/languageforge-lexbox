@@ -486,13 +486,20 @@ public class FwDataMiniLcmApi(
 
     internal SemanticDomain FromLcmSemanticDomain(ICmSemanticDomain semanticDomain)
     {
+        var result = SemanticDomainReference(semanticDomain);
+        result.Description = FromLcmMultiString(semanticDomain.Description);
+        return result;
+    }
+
+    /// <summary>What a sense holds, see <see cref="SemanticDomain.ToReference"/></summary>
+    private SemanticDomain SemanticDomainReference(ICmSemanticDomain semanticDomain)
+    {
         return new SemanticDomain
         {
             Id = semanticDomain.Guid,
             Name = FromLcmMultiString(semanticDomain.Name),
             Abbreviation = FromLcmMultiString(semanticDomain.Abbreviation),
             Code = LcmHelpers.GetSemanticDomainCode(semanticDomain),
-            Description = FromLcmMultiString(semanticDomain.Description),
             OcmCodes = semanticDomain.OcmCodes,
             LouwNidaCodes = semanticDomain.LouwNidaCodes,
             Predefined = CanonicalGuidsSemanticDomain.CanonicalSemDomGuids.Contains(semanticDomain.Guid),
@@ -1012,7 +1019,7 @@ public class FwDataMiniLcmApi(
             PartOfSpeech = pos is null ? null : FromLcmPartOfSpeech(pos),
             PartOfSpeechId = pos?.Guid,
             Pictures = [.. sense.PicturesOS.Select(picture => FromLcmPicture(sense.Guid, picture))],
-            SemanticDomains = [.. sense.SemanticDomainsRC.Select(FromLcmSemanticDomain)],
+            SemanticDomains = [.. sense.SemanticDomainsRC.Select(SemanticDomainReference)],
             ExampleSentences = [.. sense.ExamplesOS.Select(sentence => FromLexExampleSentence(sense.Guid, sentence))]
         };
         return s;

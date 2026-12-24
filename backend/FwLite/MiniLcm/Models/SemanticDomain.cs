@@ -56,6 +56,17 @@ public class SemanticDomain : IPossibility, IObjectWithId<SemanticDomain>
     {
     }
 
+    /// <summary>
+    /// The copy a sense, or a change to one, holds: without <see cref="Description"/>,
+    /// which would otherwise be stored again for every sense and every snapshot of it.
+    /// </summary>
+    public SemanticDomain ToReference()
+    {
+        var reference = Copy();
+        reference.Description = new();
+        return reference;
+    }
+
     public SemanticDomain Copy()
     {
         return new SemanticDomain

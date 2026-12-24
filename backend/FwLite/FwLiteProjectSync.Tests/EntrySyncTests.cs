@@ -317,6 +317,8 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
             await roundTripApi.PrepareToCreateEntry(before);
             await roundTripApi.PrepareToCreateEntry(after);
         }
+        before.UseSemanticDomainReferences();
+        after.UseSemanticDomainReferences();
 
         // keep some old senses, remove others
         var someRandomBeforeSenses = AutoFaker.Faker.Random.ListItems(before.Senses).Select(createdSense =>
