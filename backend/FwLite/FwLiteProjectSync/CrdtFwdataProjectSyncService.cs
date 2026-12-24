@@ -5,6 +5,7 @@ using LcmCrdt;
 using LexCore.Sync;
 using Microsoft.Extensions.Logging;
 using MiniLcm;
+using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Validators;
 
@@ -152,9 +153,26 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
+        var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
+        await RemoveDeletedReferences(crdtEntries, crdtApi);
+        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, crdtEntries, fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
+    }
+
+    /// <summary>
+    /// CRDT entries keep their complex form types and publications when those are deleted, but FwData can't add a deleted one.
+    /// The next sync removes them from CRDT, because FwData's entry doesn't have them.
+    /// </summary>
+    private static async Task RemoveDeletedReferences(Entry[] entries, IMiniLcmApi crdtApi)
+    {
+        var complexFormTypeIds = await crdtApi.GetComplexFormTypes().Select(t => t.Id).ToHashSetAsync();
+        var publicationIds = await crdtApi.GetPublications().Select(p => p.Id).ToHashSetAsync();
+        foreach (var entry in entries)
+        {
+            entry.ComplexFormTypes.RemoveAll(t => !complexFormTypeIds.Contains(t.Id));
+            entry.PublishIn.RemoveAll(p => !publicationIds.Contains(p.Id));
+        }
     }
 
     private void LogRecordedRun(IMiniLcmApi api, string type)
