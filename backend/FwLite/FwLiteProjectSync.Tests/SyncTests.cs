@@ -561,6 +561,40 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
     }
 
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SemanticDomainDescriptionOnOnlyOneSideOfASenseIsNoChange(bool inSnapshot)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var domain = await fwdataApi.CreateSemanticDomain(new SemanticDomain
+        {
+            Id = Guid.NewGuid(),
+            Name = { { "en", "Sky" } },
+            Abbreviation = { { "en", "1.1" } },
+            Description = { { "en", new RichString("Use this domain for words related to the sky.", "en") } },
+        });
+        var entry = await fwdataApi.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "cloud" } },
+            Senses = [new Sense { Gloss = { { "en", "cloud" } }, SemanticDomains = [domain] }],
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var snapshotDomain = projectSnapshot.Entries.Single(e => e.Id == entry.Id).Senses.Single().SemanticDomains.Single();
+        snapshotDomain.Description.Should().BeEmpty();
+        // what a sync by an older version left behind
+        if (inSnapshot) snapshotDomain.Description = domain.Description;
+
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        result.CrdtChanges.Should().Be(0);
+        result.FwdataChanges.Should().Be(0);
+        (await crdtApi.GetSemanticDomain(domain.Id)).Should().BeEquivalentTo(domain);
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task LegacySnapshotWithoutMorphTypesAddsThemToEmptyCrdt()

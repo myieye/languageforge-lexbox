@@ -125,6 +125,34 @@ public abstract class SemanticDomainTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task SenseHoldsSemanticDomainsWithoutTheirDescription()
+    {
+        var domain = await Api.CreateSemanticDomain(new SemanticDomain
+        {
+            Id = Guid.NewGuid(),
+            Name = new MultiString { { "en", "Sky" } },
+            Abbreviation = new MultiString { { "en", "1.1" } },
+            Description = new RichMultiString { { "en", new RichString("Use this domain for words related to the sky.") } },
+        });
+        var entry = await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "cloud" } },
+            Senses = [new Sense { SemanticDomains = { domain } }, new Sense()],
+        });
+        await Api.AddSemanticDomainToSense(entry.Senses[1].Id, domain);
+
+        entry = (await Api.GetEntry(entry.Id))!;
+        entry.Senses.Should().HaveCount(2);
+        entry.Senses.Should().AllSatisfy(sense =>
+        {
+            var held = sense.SemanticDomains.Should().ContainSingle().Subject;
+            held.Should().BeEquivalentTo(domain, options => options.Excluding(sd => sd.Description));
+            held.Description.Should().BeEmpty();
+        });
+        (await Api.GetSemanticDomain(domain.Id))!.Description.Should().NotBeEmpty();
+    }
+
+    [Fact]
     public async Task UpdateSense_AddSemanticDomain()
     {
         var entry = await GetEntry();

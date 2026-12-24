@@ -58,9 +58,10 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         Sense sense,
         IQueryable<SemanticDomain> semanticDomains)
     {
-        sense.SemanticDomains = await semanticDomains
+        var domains = await semanticDomains
             .Where(sd => sense.SemanticDomains.Select(s => s.Id).Contains(sd.Id))
             .ToListAsync();
+        sense.SemanticDomains = [..domains.Select(sd => sd.ToReference())];
 
         foreach (var change in NewSenseChanges(entryId, sense))
         {

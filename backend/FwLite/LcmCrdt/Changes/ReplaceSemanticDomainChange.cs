@@ -1,14 +1,27 @@
+using System.Text.Json.Serialization;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
 
 namespace LcmCrdt.Changes;
 
-public class ReplaceSemanticDomainChange(Guid oldSemanticDomainId, SemanticDomain semanticDomain, Guid entityId)
-    : EditChange<Sense>(entityId), ISelfNamedType<ReplaceSemanticDomainChange>
+public class ReplaceSemanticDomainChange : EditChange<Sense>, ISelfNamedType<ReplaceSemanticDomainChange>
 {
-    public Guid OldSemanticDomainId { get; } = oldSemanticDomainId;
-    public SemanticDomain SemanticDomain { get; } = semanticDomain;
+    public ReplaceSemanticDomainChange(Guid oldSemanticDomainId, SemanticDomain semanticDomain, Guid entityId)
+        : this(entityId, oldSemanticDomainId, semanticDomain.ToReference())
+    {
+    }
+
+    // keeps the payload as it is, see AddSemanticDomainChange
+    [JsonConstructor]
+    private ReplaceSemanticDomainChange(Guid entityId, Guid oldSemanticDomainId, SemanticDomain semanticDomain) : base(entityId)
+    {
+        OldSemanticDomainId = oldSemanticDomainId;
+        SemanticDomain = semanticDomain;
+    }
+
+    public Guid OldSemanticDomainId { get; }
+    public SemanticDomain SemanticDomain { get; }
 
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
