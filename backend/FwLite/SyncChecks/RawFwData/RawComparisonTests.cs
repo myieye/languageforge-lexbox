@@ -261,6 +261,18 @@ public class RawComparisonTests
     }
 
     [Fact]
+    public void DateOfTheProject_IsDamagedOnlyIfNothingElseIsDated()
+    {
+        const string oldDate = """<DateModified val="2020-1-2 3:04:05.0" />""";
+        const string newDate = """<DateModified val="2026-1-2 3:04:05.0" />""";
+        static string Dated(string projectDate, string entryDate) => $"""<rt class="LangProject" guid="{MsaD}">{projectDate}</rt>""" + Entry(entryDate);
+        var before = Dated(oldDate, oldDate);
+        Compare(before, before, Dated(newDate, newDate)).Findings.Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.DateModified (nothing else changed)"));
+        Compare(before, before, Dated(oldDate, newDate)).Findings.Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.DateModified (nothing else changed)"));
+        Compare(before, before, Dated(newDate, oldDate)).Findings.Should().Equal(new Finding(FindingKind.Damaged, "LangProject.DateModified (nothing else changed)"));
+    }
+
+    [Fact]
     public void NewObjectWithAnotherId_IsMatchedByContent()
     {
         // The result has the same two objects under other ids, and in another order

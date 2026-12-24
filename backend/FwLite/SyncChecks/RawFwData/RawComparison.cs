@@ -165,8 +165,10 @@ public class RawComparison
         {
             for (var id = changedId; id is not null && changed.Add(id); id = _resultObjects.GetValueOrDefault(id)?.OwnerId) { }
         }
-        // liblcm also dates the project itself every time it saves
-        if (changed.Count > 0) changed.UnionWith(_resultObjects.Values.Where(o => o.Class == "LangProject").Select(o => o.Id));
+        // liblcm also dates the project itself after any change, but not in 2 minutes of each hour (UndoStack.EndUndoTaskCommon).
+        // So its date is only a finding when there is nothing else that it can come from.
+        var projects = _onlyDateModifiedChanged.Where(id => _resultObjects[id].Class == "LangProject").ToArray();
+        if (changed.Count > 0 || _onlyDateModifiedChanged.Count > projects.Length) changed.UnionWith(projects);
         foreach (var id in _onlyDateModifiedChanged.Except(changed))
             AddFinding(FindingKind.Damaged, $"{_resultObjects[id].Class}.{DateModified} (nothing else changed)");
     }
