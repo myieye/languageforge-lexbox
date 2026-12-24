@@ -78,13 +78,8 @@ list, then under **View** choose **FieldWorks Classic**. Some FieldWorks Classic
 
 ## Comment on a word
 
-Open a word and choose **Comments** to ask a question about it or answer someone else's. You
-can comment without an account too: your comments then show the name you gave FieldWorks Lite.
-
-The number with a speech bubble above the word list counts the comments you haven't read yet. Select it
-to see only the words that have them. **Mark all as read** clears them all at once, in the whole
-project, and **Undo** brings them back. What you have read is remembered on each device
-separately. Comments that were already there when you downloaded the project count as read.
+Open a word and choose **Comments** to ask a question about it or answer someone else's. See
+[Discuss words with comments](/fw-lite/comments).
 
 ## Your changes sync on their own
 

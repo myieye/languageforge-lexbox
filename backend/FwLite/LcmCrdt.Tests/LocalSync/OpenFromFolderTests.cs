@@ -2,6 +2,7 @@ using System.Text.Json;
 using FwLiteShared.Sync;
 using Microsoft.Data.Sqlite;
 using FwLiteShared.LocalSync;
+using LcmCrdt.Changes.Comments;
 using LcmCrdt.MediaServer;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Media;
@@ -30,6 +31,7 @@ public class OpenFromFolderTests : IAsyncLifetime
         {
             AddLocalSyncServices(services);
             services.Configure<LcmCrdtConfig>(config => config.ProjectPath = _otherDeviceProjects.Path);
+            services.AddSingleton<ILocalAuthorProvider, PreferencesLocalAuthorProvider>();
         });
     }
 
@@ -131,7 +133,30 @@ public class OpenFromFolderTests : IAsyncLifetime
         (await UnreadOnOtherDevice()).Should().Equal("new");
     }
 
-    private Task AddComment(string text) => _source.Api.CreateCommentThread(
+    // e.g. after restoring an older copy of the project
+    [Fact]
+    public async Task CommentsThisDeviceWroteBeforeLoggingInAreNotUnreadWhenTheyComeBack()
+    {
+        var thread = await AddComment("before");
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await OpenOnOtherDevice();
+        var projects = _otherDevice.GetService<CrdtProjectsService>();
+        await projects.UpdateProjectServerInfo(projects.GetProject("sena-3")!, "Real Person", "lexbox-user-1", UserProjectRole.Editor);
+
+        foreach (var authorId in new[] { _otherDevice.GetService<ILocalAuthorProvider>().GetLocalAuthor()!.Id, "someone-else" })
+        {
+            await _source.DataModel.AddChange(Guid.NewGuid(), new CreateUserCommentChange(new UserComment
+            {
+                Text = $"by {authorId}", AuthorId = authorId, CommentThreadId = thread.Id
+            }));
+        }
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await _otherDevice.GetService<FolderProjectOpener>().SyncWithFolder("sena-3", Path.Combine(_folder.Path, "sena-3"));
+
+        (await UnreadOnOtherDevice()).Should().Equal("by someone-else");
+    }
+
+    private Task<CommentThread> AddComment(string text) => _source.Api.CreateCommentThread(
         new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = Guid.NewGuid() },
         new UserComment { Id = Guid.NewGuid(), Text = text });
 

@@ -61,6 +61,20 @@ test.describe('Unread comments', () => {
     await expect(rows()).toHaveCount(2);
   });
 
+  test('are marked as read in the open word too, and its comments stay open', async ({page}) => {
+    await badge(page).click();
+    await rows().filter({hasText: entries[0].headword}).first().click();
+    await expect(page.getByRole('button', {name: 'Comments, 1 unread'})).toHaveAttribute('aria-pressed', 'true'); // the filter opens them
+    const thread = page.getByRole('button', {name: new RegExp(`about ${entries[0].headword}`)});
+    await expect(thread).toHaveAccessibleName(/Unread/);
+
+    await markAll(page).click();
+
+    await expect(page.getByRole('button', {name: 'Comments', exact: true})).toBeVisible();
+    await expect(thread).toBeVisible();
+    await expect(thread).not.toHaveAccessibleName(/Unread/);
+  });
+
   test('can still be undone after the connection was lost', async ({page}) => {
     await badge(page).click();
     await markAll(page).click();
