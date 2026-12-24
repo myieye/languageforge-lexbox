@@ -5,7 +5,8 @@ import {FwLiteLauncher} from './helpers/fw-lite-launcher';
 import {deleteProject} from './helpers/project-operations';
 import {ProjectPage} from '../pages/project.page';
 
-const code = 'reconnect-test';
+// Unique, so that a developer's own project is never deleted.
+const code = `reconnect-test-${Date.now()}`;
 
 // Needs no Lexbox: the project is local, and the edits are made through FwLiteWeb's own API.
 test('Live updates: words added while the connection is down show up after each reconnect', async ({page, request}, testInfo) => {
@@ -18,7 +19,6 @@ test('Live updates: words added while the connection is down show up after each 
       logFile: testInfo.outputPath('fw-lite-server.log'),
     });
     const backendUrl = launcher.getBaseUrl();
-    await deleteProject(page, backendUrl, code);
     const created = await request.post(`${backendUrl}/api/project/create-demo?name=${code}`);
     expect(created.ok()).toBe(true);
 
