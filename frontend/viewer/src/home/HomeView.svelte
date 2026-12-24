@@ -28,6 +28,7 @@
   import HomeRow from './HomeRow.svelte';
   import HomeRowPlaceholders from './HomeRowPlaceholders.svelte';
   import HomeSectionHeading from './HomeSectionHeading.svelte';
+  import LabMergedHome from './LabMergedHome.svelte';
   import {Loader} from './loader.svelte';
   import OpenFromFolderItem from './OpenFromFolderItem.svelte';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
@@ -170,6 +171,9 @@
 </AppBar>
 <div class="mx-auto md:w-full md:py-4 max-w-2xl">
   <div class="grow hidden md:block"></div>
+  {#if localStorage.getItem('home-design') === 'b'}
+    <LabMergedHome/>
+  {:else}
   <div class="space-y-4 md:space-y-8">
     <section>
       <HomeSectionHeading title={$t`Local`}>
@@ -265,6 +269,7 @@
       {/if}
     {/if}
   </div>
+  {/if}
 
   <div class="md:grow-2"></div>
 
