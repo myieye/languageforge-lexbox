@@ -96,6 +96,14 @@ public class MiniLcmRepository(
     public IQueryable<UserComment> UserComments => dbContext.UserComments;
 
 
+    /// <summary>A deleted type still has its snapshots</summary>
+    public async Task<bool> HadVariantTypes()
+    {
+        if (await EntityFrameworkQueryableExtensions.AnyAsync(VariantTypes)) return true;
+        var standardTypes = CanonicalVariantTypes.All.Select(t => t.Id).ToArray();
+        return await EntityFrameworkQueryableExtensions.AnyAsync(dbContext.Set<ObjectSnapshot>(), s => standardTypes.Contains(s.EntityId));
+    }
+
     private WritingSystem? _defaultVernacularWs;
     private WritingSystem? _defaultAnalysisWs;
     public async ValueTask<WritingSystem?> GetWritingSystem(WritingSystemId id, WritingSystemType type)

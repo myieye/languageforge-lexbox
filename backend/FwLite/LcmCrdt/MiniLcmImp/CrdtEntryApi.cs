@@ -15,6 +15,7 @@ namespace LcmCrdt.MiniLcmImp;
 public class CrdtEntryApi(
     MiniLcmRepositoryFactory repoFactory,
     HarmonyChangeWriter harmonyChangeWriter,
+    CrdtVariantTypesApi variantTypesApi,
     ILogger<CrdtEntryApi> logger)
 {
     // Flush threshold (in accumulated IChange records) for BulkCreateEntries; internal so tests can force multi-batch behavior.
@@ -70,6 +71,7 @@ public class CrdtEntryApi(
         await foreach (var entry in entries)
         {
             entryCount++;
+            if (HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
             changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds));
             createdEntryIds.Add(entry.Id);
             if (changeList.Count > BulkCreateBatchSize)
@@ -87,6 +89,8 @@ public class CrdtEntryApi(
 
         logger.LogInformation("Added {Count} entries", entryCount);
     }
+
+    private static bool HasVariants(Entry entry) => entry.VariantOf.Count > 0 || entry.Variants.Count > 0;
 
     private IEnumerable<IChange> CreateEntryChanges(Entry entry,
         Dictionary<Guid, SemanticDomain> semanticDomains,
@@ -170,6 +174,7 @@ public class CrdtEntryApi(
                 entry.PublishIn.Add(mainPublication);
             }
         }
+        if (options.IncludeComplexFormsAndComponents && HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
         await harmonyChangeWriter.AddChanges((IEnumerable<IChange>)[
             new CreateEntryChange(entry),
             ..homographPromotionChange is null ? [] : new[] { homographPromotionChange },

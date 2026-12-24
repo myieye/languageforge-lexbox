@@ -18,8 +18,6 @@ public class CrdtProject(string code, string dbPath) : IProjectIdentifier
     public ProjectDataFormat DataFormat => ProjectDataFormat.Harmony;
     public string DbPath { get; } = dbPath;
     public ProjectData? Data { get; set; }
-    /// <summary>A throwaway copy of another project. Opening it adds nothing to it</summary>
-    internal bool IsCopy { get; init; }
 }
 
 /// <summary>
