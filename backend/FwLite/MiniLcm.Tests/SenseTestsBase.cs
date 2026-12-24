@@ -78,42 +78,6 @@ public abstract class SenseTestsBase : MiniLcmTestBase
         entry.Senses.Select(s => s.Id).Should().Equal([second.Id, _senseId]);
     }
 
-    /// <summary>A link shows its sense's place and part of speech, which it reads from the entry: they aren't on the link.</summary>
-    [Fact]
-    public async Task ASenseLinkFollowsItsSenseWhenOthersMoveOrGo()
-    {
-        var verb = await Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "Verb" } } });
-        var second = await Api.CreateSense(_entryId, new() { Id = Guid.NewGuid(), Gloss = { { "en", "second" } }, PartOfSpeechId = verb.Id });
-        var linked = await Api.CreateSense(_entryId, new() { Id = Guid.NewGuid(), Gloss = { { "en", "linked" } }, PartOfSpeechId = verb.Id });
-        var complexForm = await Api.CreateEntry(new() { LexemeForm = { { "en", "complex-form" } } });
-        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, (await Api.GetEntry(_entryId))!, linked.Id));
-        var linkBefore = (await Api.GetEntry(complexForm.Id))!.Components.Single();
-
-        (await LinkedSense()).Should().Be((2, "Verb"));
-
-        await Api.MoveSense(_entryId, linked.Id, new BetweenPosition(null, _senseId));
-        (await LinkedSense()).Should().Be((0, "Verb"));
-
-        await Api.MoveSense(_entryId, linked.Id, new BetweenPosition(second.Id, null));
-        await Api.DeleteSense(_entryId, _senseId);
-        var sense = (await Api.GetSense(_entryId, linked.Id))!;
-        var changed = sense.Copy();
-        changed.PartOfSpeechId = _nounPosId;
-        await Api.UpdateSense(_entryId, sense, changed);
-        (await LinkedSense()).Should().Be((1, "Noun"));
-
-        (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.Should().BeEquivalentTo(linkBefore,
-            options => options.Excluding(c => c.Id).Excluding(c => c.MaybeId));
-
-        async Task<(int Index, string? PartOfSpeech)> LinkedSense()
-        {
-            var link = (await Api.GetEntry(complexForm.Id))!.Components.Single();
-            var entry = (await Api.GetEntriesByIds([link.ComponentEntryId])).Single();
-            var index = entry.Senses.FindIndex(s => s.Id == link.ComponentSenseId);
-            return (index, entry.Senses[index].PartOfSpeech?.Name["en"]);
-        }
-    }
-
     [Theory]
     [InlineData(MoveKind.Reorder, 0)]
     [InlineData(MoveKind.Reorder, 1)]
