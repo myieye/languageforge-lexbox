@@ -88,6 +88,28 @@ public class SharedOrderTests : IAsyncLifetime
         static Guid SenseId(char letter) => new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte)letter);
     }
 
+    [Fact]
+    public async Task ASenseAddedAfterAGroupWithOneOrder_StaysAfterIt_WhenAnotherDeviceMakesRoomInTheGroup()
+    {
+        await using var other = MiniLcmApiFixture.Create(seedWs: false, _projectId);
+        await other.InitializeAsync("other-device", _projectId);
+        var entryId = (await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "pear" } })).Id;
+        // y has the lowest id, so it would come first if it shared an order
+        Guid[] ids = [.. Enumerable.Range(1, 5).Select(i => new Guid(i, 0, 0, new byte[8]))];
+        var (y, a, b, c, x) = (ids[0], ids[1], ids[2], ids[3], ids[4]);
+        foreach (var (id, order) in new[] { (a, 1), (b, 1), (c, 2) })
+        {
+            await _fixture.DataModel.AddChange(Guid.NewGuid(), new CreateSenseChange(new Sense { Id = id, Order = order }, entryId));
+        }
+        await _fixture.DataModel.SyncWith(other.DataModel);
+
+        await _fixture.Api.CreateSense(entryId, new Sense { Id = x }, new BetweenPosition(a, b));
+        await other.Api.CreateSense(entryId, new Sense { Id = y }, new BetweenPosition(b, c));
+        await _fixture.DataModel.SyncWith(other.DataModel);
+
+        (await _fixture.Api.GetEntry(entryId))!.Senses.Select(s => s.Id).Should().Equal(a, x, b, y, c);
+    }
+
     public enum Ordered { Sense, SenseFromOtherEntry, ExampleSentence, ExampleSentenceFromOtherSense, Component, WritingSystem, Picture }
 
     [Theory]

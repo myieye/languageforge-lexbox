@@ -155,7 +155,7 @@ public class OrderPickerTests : IAsyncLifetime
 
     [Theory]
     // orders of the siblings, previous, next, then the siblings' orders after making room, with the new item's in brackets
-    [InlineData("1,2,2,3", 1, 2, "1,2,[2.25],2.5,3")]
+    [InlineData("1,2,2,3", 1, 2, "1,2,[2.125],2.25,3")]
     [InlineData("1,2,2", 1, 2, "1,2,[2.25],2.5")]
     [InlineData("1,2,2,2", 1, 2, "1,2,[2.1667],2.3333,2.6667")]
     [InlineData("1,2,2,2", 2, 3, "1,2,2.3333,[2.5],2.6667")]
@@ -163,7 +163,7 @@ public class OrderPickerTests : IAsyncLifetime
     [InlineData("2,2", null, 0, "[1],2,2")]
     [InlineData("1,2,3", 0, 2, "1,[1.5],2,3")] // someone else added the middle one
     [InlineData("1,2,3", 0, null, "1,[1.5],2,3")]
-    [InlineData("1,1.0000000000000002,2", 0, 1, "1,[1.25],1.5,2")] // no number in between
+    [InlineData("1,1.0000000000000002,2", 0, 1, "1,[1.125],1.25,2")] // no number in between
     public void Place_MakesRoom(string siblings, int? previous, int? next, string expected)
     {
         var pictures = siblings.Split(',').Select((order, i) => new Picture { Id = ItemId(i), Order = double.Parse(order) }).ToList();

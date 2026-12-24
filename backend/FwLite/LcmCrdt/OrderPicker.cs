@@ -35,7 +35,7 @@ public static class OrderPicker
     /// <summary>
     /// Finds an order that no sibling has. Siblings can already share an order (two people who each append an item
     /// while offline pick the same one, and so did older versions), and halving a gap often enough also leaves no number in it.
-    /// Then all siblings in that group but the first move up, to below the order that an appended item would get.
+    /// Then all siblings in that group but the first move up.
     /// Where they move doesn't depend on which item goes where, so devices that do this at the same time agree on it,
     /// and don't change the sequence of siblings that nobody touched.
     /// </summary>
@@ -75,7 +75,8 @@ public static class OrderPicker
         while (true)
         {
             var isLast = end + 1 == siblings.Count;
-            var limit = isLast ? first + 1 : Math.Min(first + 1, siblings[end + 1].Order);
+            // below what a device that hasn't seen this gives to an item that it places after the group
+            var limit = isLast ? first + 1 : Math.Min(first + 1, Middle(first, siblings[end + 1].Order));
             var step = (limit - first) / (end + 1 - start);
             if (isLast || step >= MinStep)
                 return Enumerable.Range(0, end + 1 - start).ToDictionary(i => siblings[start + i].Id, i => first + step * i);
