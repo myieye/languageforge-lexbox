@@ -428,6 +428,16 @@ msgstr "Activité"
 msgid "Activity view failed"
 msgstr ""
 
+#. Button. {0} = the name the user typed for a new part of speech
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+msgid "Add \"{0}\""
+msgstr ""
+
+#. Screen reader label of a button that adds a standard part of speech to the project. {0} = its name, such as "Adverb"
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+msgid "Add {0}"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
@@ -493,6 +503,11 @@ msgstr ""
 #: src/lib/entry-editor/NewEntryButton.svelte
 msgid "Add new word"
 msgstr "Ajouter un nouveau mot"
+
+#. Last row in the list of parts of speech, opens a dialog to add a new one or rename an existing one
+#: src/lib/entry-editor/field-editors/PartOfSpeechPicker.svelte
+msgid "Add or rename..."
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Add complex form"
@@ -2278,6 +2293,12 @@ msgstr "Rechercher une entrée..."
 msgid "Find nearby devices"
 msgstr ""
 
+#. Search box in a list of parts of speech; what you type can also become a new one
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+msgid "Find or type a new name"
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Find entry..."
 #. Search field placeholder in picker
@@ -2557,6 +2578,7 @@ msgstr "dans {0}"
 msgid "In definitions and examples"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "In this project"
@@ -3577,6 +3599,10 @@ msgstr "Partie du discours"
 msgid "parts of speech"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+msgid "Parts of speech"
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Password"
 msgstr ""
@@ -4083,6 +4109,15 @@ msgstr ""
 msgid "Removed picture"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+msgid "Rename {0}"
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+msgid "Rename part of speech"
+msgstr ""
+
 #. Button to reopen in FieldWorks
 #: src/lib/components/OpenInFieldWorksButton.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -4260,6 +4295,7 @@ msgstr "Même mot"
 
 #: src/lib/author/NameDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "Save"
 msgstr "Enregistrer"
 
@@ -4524,6 +4560,10 @@ msgstr "Partager le fichier de données du projet"
 msgid "Share this project on a new Wi-Fi network"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+msgid "Shared with everyone in this project."
+msgstr ""
+
 #. Button label
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Show"
@@ -4663,6 +4703,11 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
 msgstr "Champ spécifique"
+
+#. Heading above parts of speech that FieldWorks suggests and that the project does not have yet
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+msgid "Standard list"
+msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
@@ -4887,6 +4932,10 @@ msgstr ""
 msgid "The markers in \"{0}\" can't be used this way."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+msgid "The new name shows on every word that uses it."
+msgstr ""
+
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "The new version asks to change the dictionary"
 msgstr ""
@@ -5051,6 +5100,10 @@ msgstr ""
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+msgid "This name is already in the list."
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
@@ -5377,6 +5430,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
 #: src/lib/restore/use-restore-entry.ts
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte

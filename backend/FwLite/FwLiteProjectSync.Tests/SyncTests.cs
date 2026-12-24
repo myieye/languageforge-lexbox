@@ -617,6 +617,115 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task StandardPartOfSpeechAddedOnBothSides_StaysOneItemWhereFieldWorksPutIt()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var verb = await CreatePartOfSpeechInFwData("Verb");
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        // FieldWorks nests it below Verb, FW Lite only has a flat list
+        var transitiveVerbId = new Guid("54712931-442f-42d5-8634-f12bd2e310ce");
+        var partOfSpeechRepository = fwdataApi.Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>();
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create nested POS",
+            "Remove nested POS",
+            fwdataApi.Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                var transitiveVerb = fwdataApi.Cache.ServiceLocator.GetInstance<IPartOfSpeechFactory>()
+                    .Create(transitiveVerbId, partOfSpeechRepository.GetObject(verb.Id));
+                transitiveVerb.Name.set_String(fwdataApi.Cache.DefaultAnalWs, "Transitive verb");
+            });
+        await crdtApi.CreatePartOfSpeech(new() { Id = transitiveVerbId, Name = { { "en", "Transitive verb" } }, Predefined = true });
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        (await crdtApi.GetPartsOfSpeech().CountAsync(pos => pos.Id == transitiveVerbId)).Should().Be(1);
+        partOfSpeechRepository.GetObject(transitiveVerbId).Owner.Guid.Should().Be(verb.Id);
+        await AssertNextSyncIsQuiet();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechAddedUsedAndRenamedInCrdt_ReachesFwData()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var senseId = (await crdtApi.GetEntry(_testEntry.Id))!.Senses[0].Id;
+
+        var created = await crdtApi.CreatePartOfSpeech(new() { Name = { { "en", "Ideofone" } } });
+        await crdtApi.SetSensePartOfSpeech(senseId, created.Id);
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        (await fwdataApi.GetPartOfSpeech(created.Id))!.Name["en"].Should().Be("Ideofone");
+        (await fwdataApi.GetEntry(_testEntry.Id))!.Senses[0].PartOfSpeechId.Should().Be(created.Id);
+
+        projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var renamed = created.Copy();
+        renamed.Name["en"] = "Ideophone";
+        await crdtApi.UpdatePartOfSpeech(created, renamed, crdtApi);
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        (await fwdataApi.GetPartOfSpeech(created.Id))!.Name["en"].Should().Be("Ideophone");
+        // someone may have changed it in FieldWorks, so a rename leaves it alone
+        fwdataApi.Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(created.Id)
+            .Abbreviation.AnalysisDefaultWritingSystem.Text.Should().Be("Ideofone");
+        await AssertNextSyncIsQuiet();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechDeletedInFwData_CanBeAddedAgainInCrdt()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var verb = new PartOfSpeech { Id = new Guid("86ff66f6-0774-407a-a0dc-3eeaf873daf7"), Name = { { "en", "Verb" } }, Predefined = true };
+        await fwdataApi.CreatePartOfSpeech(verb);
+        await _syncService.Import(crdtApi, fwdataApi);
+        await fwdataApi.DeletePartOfSpeech(verb.Id);
+        await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        (await crdtApi.GetPartOfSpeech(verb.Id)).Should().BeNull();
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var senseId = (await crdtApi.GetEntry(_testEntry.Id))!.Senses[0].Id;
+
+        await crdtApi.CreatePartOfSpeech(verb);
+        await crdtApi.SetSensePartOfSpeech(senseId, verb.Id);
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        (await fwdataApi.GetPartOfSpeech(verb.Id))!.Name["en"].Should().Be("Verb");
+        (await fwdataApi.GetEntry(_testEntry.Id))!.Senses[0].PartOfSpeechId.Should().Be(verb.Id);
+        await AssertNextSyncIsQuiet();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechRenamedOnBothSides_KeepsTheNameFromFieldWorks()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var before = await CreatePartOfSpeechInFwData("Adverb");
+        var lcmPos = fwdataApi.Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(before.Id);
+        void EditInFieldWorks(Action edit) => UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Edit POS",
+            "Revert POS", fwdataApi.Cache.ServiceLocator.ActionHandler, edit);
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        EditInFieldWorks(() => lcmPos.Name.set_String(fwdataApi.Cache.DefaultAnalWs, "From FieldWorks"));
+        var after = before.Copy();
+        after.Name["en"] = "From Lite";
+        await crdtApi.UpdatePartOfSpeech(before, after, crdtApi);
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        (await crdtApi.GetPartOfSpeech(before.Id))!.Name["en"].Should().Be("From FieldWorks");
+        (await fwdataApi.GetPartOfSpeech(before.Id))!.Name["en"].Should().Be("From FieldWorks");
+        await AssertNextSyncIsQuiet();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task PartsOfSpeechSyncInEntries()
     {
         var crdtApi = _fixture.CrdtApi;

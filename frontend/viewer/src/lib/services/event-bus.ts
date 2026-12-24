@@ -5,6 +5,7 @@ import type {IFwEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Even
 import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
 import type {IEntriesChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IEntriesChangedEvent';
 import type {ICommentsChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ICommentsChangedEvent';
+import type {IPartsOfSpeechChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IPartsOfSpeechChangedEvent';
 import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import {onDestroy} from 'svelte';
@@ -183,6 +184,14 @@ export class ProjectEventBus {
     });
   }
 
+  public onPartsOfSpeechChanged(callback: (event: IPartsOfSpeechChangedEvent) => void) {
+    this.onProjectEvent(event => {
+      if (isPartsOfSpeechChangedEvent(event)) {
+        callback(event);
+      }
+    });
+  }
+
   public onSync(callback: (event: ISyncEvent) => void) {
     const lastEvent = this.eventBus.getLastEvent<ISyncEvent>(this.projectCode, FwEventType.Sync);
     if (lastEvent) callback(lastEvent);
@@ -219,6 +228,10 @@ function isEntriesChangedEvent(event: IFwEvent): event is IEntriesChangedEvent {
 
 function isCommentsChangedEvent(event: IFwEvent): event is ICommentsChangedEvent {
   return event.type === FwEventType.CommentsChanged;
+}
+
+function isPartsOfSpeechChangedEvent(event: IFwEvent): event is IPartsOfSpeechChangedEvent {
+  return event.type === FwEventType.PartsOfSpeechChanged;
 }
 
 function isProjectEvent(event: IFwEvent): event is IProjectEvent {

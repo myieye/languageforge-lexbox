@@ -84,6 +84,30 @@ public class PartOfSpeechTests(ProjectLoaderFixture fixture) : PartOfSpeechTests
         retrievedEntry!.PartOfSpeechId.Should().BeNull();
     }
 
+    [Fact]
+    public async Task CreatePartOfSpeech_FillsTheAbbreviationFromTheName()
+    {
+        var created = await Api.CreatePartOfSpeech(new PartOfSpeech { Name = { { "en", "Ideophone" } } });
+
+        GetLcmPartOfSpeech(created.Id).Abbreviation.AnalysisDefaultWritingSystem.Text.Should().Be("Ideophone");
+    }
+
+    [Fact]
+    public async Task CreatePartOfSpeech_IsKnownToTheCatalogOfFieldWorks()
+    {
+        // FieldWorks recognizes an item of its catalog by this. One it doesn't recognize it adds again, with the same guid
+        var verbId = new Guid("86ff66f6-0774-407a-a0dc-3eeaf873daf7");
+        await Api.DeletePartOfSpeech(verbId);
+        await Api.CreatePartOfSpeech(new PartOfSpeech { Id = verbId, Name = { { "en", "Verb" } }, Predefined = true });
+        var custom = await Api.CreatePartOfSpeech(new PartOfSpeech { Name = { { "en", "Ideophone" } } });
+
+        GetLcmPartOfSpeech(verbId).CatalogSourceId.Should().Be("Verb");
+        GetLcmPartOfSpeech(custom.Id).CatalogSourceId.Should().BeNullOrEmpty();
+    }
+
+    private IPartOfSpeech GetLcmPartOfSpeech(Guid id) =>
+        ((FwDataMiniLcmApi)BaseApi).Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(id);
+
     // Nested parts of speech only exist in FwData (CmPossibility.SubPossibilities); MiniLcm sees a flat list.
     private IPartOfSpeech CreateLcmPartOfSpeech(string name, IPartOfSpeech? parent = null)
     {
