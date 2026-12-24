@@ -116,10 +116,15 @@ stops, the next one begins with that merge:
 "Starts over" isn't perfect: a FieldWorks edit that was already merged into Harmony is merged again, and wins over a
 newer FW Lite edit of the same field. The same goes for a job that stops in the middle of the merge.
 
+The admin routes `sync-harmony` and `regenerate-snapshot` answer `409` while a sync is queued or running, and no sync can
+start while they work. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
+
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and
 checked again when its queued job starts. Only an admin can unblock it (or block a project by hand); there's no
 button for it.
 
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
-Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data.
+Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data. When FieldWorks users have upgraded
+the project to a newer data model than FwHeadless has, every Send/Receive fails until FwHeadless is updated too.
+Otherwise it would commit to the branch those users have left.

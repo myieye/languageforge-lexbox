@@ -108,7 +108,8 @@ public static class MergeRoutes
             return TypedResults.NotFound("Project not found");
         }
 
-        if (syncHostedService.IsJobQueuedOrRunning(projectId)) return SyncInProgress(activity);
+        using var reservation = syncHostedService.TryReserve(projectId);
+        if (reservation is null) return SyncInProgress(activity);
 
         // Fresh scope so the worker's CurrentProjectService isn't the one the request-pipeline
         // middleware already set the project context on (which would trip SetupProjectContext).
@@ -167,7 +168,9 @@ public static class MergeRoutes
             return TypedResults.NotFound("Project not found");
         }
 
-        if (syncHostedService.IsJobQueuedOrRunning(projectId)) return SyncInProgress(activity);
+        // Until the end, or a sync could leave another pending merge behind, which would be discarded without anyone having asked for it
+        using var reservation = syncHostedService.TryReserve(projectId);
+        if (reservation is null) return SyncInProgress(activity);
 
         var fwDataProject = config.Value.GetFwDataProject(projectId);
         var hasPendingMerge = PendingMergeService.Exists(fwDataProject);

@@ -136,6 +136,12 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     /// <summary>Where the next sync that gets there is killed</summary>
     public CrashPoint? NextCrash { get; set; }
 
+    public SyncHostedService SyncHostedService { get; } =
+        new(null!, NullLogger<SyncHostedService>.Instance, new MemoryCache(new MemoryCacheOptions()));
+
+    /// <summary>Runs when a pending merge is finished or given up</summary>
+    public Action? BeforeRemovingPendingMerge { get; set; }
+
     private void CrashAt(CrashPoint point)
     {
         if (NextCrash != point) return;
@@ -160,7 +166,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     }
 
     /// <summary>Every sync gets its own services, as if FwHeadless had been restarted</summary>
-    public async Task<SyncJobResult> Sync()
+    public async Task<SyncJobResult> Sync(bool onlyHarmony = false)
     {
         if (NextCrash == CrashPoint.WhileReplacingFwData)
         {
@@ -172,7 +178,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         }
         await using var services = BuildServices();
         await using var scope = services.CreateAsyncScope();
-        return await ActivatorUtilities.CreateInstance<SyncWorker>(scope.ServiceProvider, ProjectId).ExecuteSync(CancellationToken.None);
+        return await ActivatorUtilities.CreateInstance<SyncWorker>(scope.ServiceProvider, ProjectId).ExecuteSync(CancellationToken.None, onlyHarmony);
     }
 
     /// <summary>Returns null if the sync was killed</summary>
@@ -196,14 +202,13 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         await projectContext.SetupProjectContext(new CrdtProject("crdt", Config.GetCrdtFile(ProjectCode, ProjectId)));
         await using var dbContext = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         var lastCommit = (await dbContext.Set<Commit>().ToArrayAsync()).DefaultOrder().Last();
-        var syncHostedService = new SyncHostedService(null!, NullLogger<SyncHostedService>.Instance, new MemoryCache(new MemoryCacheOptions()));
-        if (whileSyncing) syncHostedService.QueueJob(ProjectId);
+        if (whileSyncing) SyncHostedService.QueueJob(ProjectId);
         return await MergeRoutes.RegenerateProjectSnapshot(ProjectId,
             projectContext,
             scope.ServiceProvider.GetRequiredService<IProjectLookupService>(),
             scope.ServiceProvider.GetRequiredService<ProjectSnapshotService>(),
             scope.ServiceProvider.GetRequiredService<PendingMergeService>(),
-            syncHostedService,
+            SyncHostedService,
             scope.ServiceProvider.GetRequiredService<SnapshotAtCommitService>(),
             Options.Create(Config),
             lastCommit.Id,
@@ -324,6 +329,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
         protected override void Remove(FwDataProject project)
         {
+            simulation.BeforeRemovingPendingMerge?.Invoke();
             simulation.CrashAt(CrashPoint.AfterReplacingTheSnapshot);
             base.Remove(project);
         }

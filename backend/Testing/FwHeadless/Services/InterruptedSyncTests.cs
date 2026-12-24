@@ -223,6 +223,50 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
     }
 
     [Fact]
+    public async Task RegeneratingTheSnapshot_KeepsSyncsOutUntilItIsDone()
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.PushFails);
+        QueueJobResult? whileRegenerating = null;
+        simulation.BeforeRemovingPendingMerge = () => whileRegenerating = simulation.SyncHostedService.QueueJob(simulation.ProjectId);
+
+        await simulation.RegenerateSnapshot(discardPendingMerge: true);
+
+        whileRegenerating.Should().Be(QueueJobResult.SyncAlreadyRunning);
+        simulation.SyncHostedService.QueueJob(simulation.ProjectId).Should().Be(QueueJobResult.Queued);
+    }
+
+    /// <summary>An admin may need it because the merge can't be sent. The merge has to survive it, for the next full sync.</summary>
+    [Theory]
+    [MemberData(nameof(PendingMergesForHarmonySync))]
+    public async Task HarmonySync_WorksAndKeepsThePendingMerge(SendReceiveFault? fault, CrashPoint? crash, bool deleteRepo)
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, fault, crash);
+        if (deleteRepo) simulation.DeleteRepo();
+        simulation.Hub.NextFault = SendReceiveFault.PullFails;
+
+        (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeTrue();
+        simulation.Hub.NextFault = null;
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    public static TheoryData<SendReceiveFault?, CrashPoint?, bool> PendingMergesForHarmonySync => new()
+    {
+        { SendReceiveFault.PullFails, null, false },
+        { SendReceiveFault.PushFails, null, false },
+        { SendReceiveFault.PushFails, null, true },
+        { SendReceiveFault.AnswerLost, null, true },
+        { SendReceiveFault.ValidationFails, null, false },
+        { null, CrashPoint.BeforeSavingFwData, false },
+        { null, CrashPoint.BeforeSavingFwData, true },
+        { null, CrashPoint.WhileReplacingFwData, false },
+        { null, CrashPoint.AfterSendReceive, true },
+    };
+
+    [Fact]
     public async Task RegeneratingTheSnapshot_IsRefusedWhileASyncIsQueued()
     {
         await using var simulation = await template.StartSimulation();

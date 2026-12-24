@@ -7,6 +7,12 @@ public class SendReceiveService(IOptions<FwHeadlessConfig> config, SafeLoggingPr
 {
     public async Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(FwDataProject project, string? projectCode, string? commitMessage = null)
     {
+        if (await SendReceiveHelpers.HasMovedToNewerModel(project.ProjectFolder, config.Value.SendReceiveBranchName, progress))
+        {
+            return new SendReceiveHelpers.LfMergeBridgeResult(
+                $"Sync failure: FieldWorks users have upgraded the project to a newer data model than {config.Value.FdoDataModelVersion}");
+        }
+
         return await SendReceiveHelpers.SendReceive(
             project: project,
             projectCode: projectCode,

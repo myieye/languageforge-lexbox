@@ -1,3 +1,4 @@
+using System.Globalization;
 using Chorus.VcsDrivers.Mercurial;
 using FwDataMiniLcmBridge;
 using SIL.Progress;
@@ -162,6 +163,24 @@ public static class SendReceiveHelpers
         var result = await Task.Run(() => HgRunner.Run($"hg log -r {EscapeShellArg(revisions)} -T \"node: {{node}}\\n\"", folder, 60, progress ?? new NullProgress()));
         if (result.ExitCode != 0) throw new InvalidOperationException($"Failed to look for a commit, exit code {result.ExitCode}: {result.StandardError}");
         return result.StandardOutput.Contains("node: ");
+    }
+
+    /// <summary>
+    /// Whether FieldWorks users have moved on to a branch with a newer model than ours. LfMergeBridge refuses to work then,
+    /// but only in the Send/Receive that pulls the new branch. The next one would commit to the branch that they have left.
+    /// </summary>
+    public static async Task<bool> HasMovedToNewerModel(string folder, string ourBranch, IProgress? progress = null)
+    {
+        // LfMergeBridge handles that itself
+        if (!Directory.Exists(Path.Join(folder, ".hg"))) return false;
+        // Our own commits stay on the old branch, so they say nothing about where the others are
+        var revision = $"max(not user('literal:{HgUsername}'))";
+        var result = await Task.Run(() => HgRunner.Run($"hg log -r {EscapeShellArg(revision)} -T \"branch: {{branch}}\\n\"", folder, 60, progress ?? new NullProgress()));
+        if (result.ExitCode != 0) throw new InvalidOperationException($"Failed to look for the newest branch, exit code {result.ExitCode}: {result.StandardError}");
+        var branch = result.StandardOutput.Split('\n').FirstOrDefault(line => line.StartsWith("branch: "))?["branch: ".Length..].Trim();
+        // Not all branches are model versions: a new repository starts on "default"
+        return decimal.TryParse(branch, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var theirs)
+            && theirs > decimal.Parse(ourBranch, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
     }
 
     public static async Task CommitFile(string filePath, string commitMessage, IProgress? progress = null)

@@ -38,7 +38,7 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
     private readonly ConcurrentDictionary<Guid, ProjectJob> _projectJobs = new();
 
     /// <summary>
-    /// Exactly one of <see cref="Sync"/> or <see cref="Creation"/> is set. The TaskCompletionSource carries the
+    /// Exactly one of <see cref="Sync"/> or <see cref="Creation"/> is set, or neither for <see cref="TryReserve"/>. The TaskCompletionSource carries the
     /// outcome to anyone long-polling AwaitSyncFinished or AwaitCreationFinished.
     /// <see cref="SyncStarted"/> distinguishes a queued sync (which will pick up any changes made before it starts)
     /// from a running one (which might not).
@@ -55,6 +55,9 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
 
         public static ProjectJob ForCreation() =>
             new(null, new TaskCompletionSource<ProjectCreationStatus>(TaskCreationOptions.RunContinuationsAsynchronously));
+
+        // To someone who wants to sync, it's the same as a running sync
+        public static ProjectJob ForReservation() => new(null, null, SyncStarted: true);
     }
 
     private TaskCompletionSource<SyncJobResult>? GetSyncJob(Guid projectId) =>
@@ -133,6 +136,16 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
         CacheRecentCreationResult(projectId, result);
         if (_projectJobs.TryGetValue(projectId, out var job) && job.Creation is { } tcs && TryRemoveJob(projectId, job))
             tcs.TrySetResult(result);
+    }
+
+    /// <summary>
+    /// Keeps the project from being synced or created until the result is disposed.
+    /// Returns null if a sync is queued or running, or if something else has reserved the project.
+    /// </summary>
+    public IDisposable? TryReserve(Guid projectId)
+    {
+        var reservation = ProjectJob.ForReservation();
+        return _projectJobs.TryAdd(projectId, reservation) ? Defer.Action(() => TryRemoveJob(projectId, reservation)) : null;
     }
 
     public bool IsProjectBeingCreated(Guid projectId) => GetCreationJob(projectId) is not null;
@@ -282,7 +295,7 @@ public class SyncWorker(
         FwDataMiniLcmApi? fwdataApi;
         try
         {
-            fwdataApi = await SetupFwData(fwDataProject, projectCode);
+            fwdataApi = await SetupFwData(fwDataProject, projectCode, onlyHarmony);
         }
         catch (SendReceiveException e)
         {
@@ -404,11 +417,13 @@ public class SyncWorker(
         return new SyncJobResult(result);
     }
 
-    protected virtual async Task<FwDataMiniLcmApi> SetupFwData(FwDataProject fwDataProject, string projectCode)
+    protected virtual async Task<FwDataMiniLcmApi> SetupFwData(FwDataProject fwDataProject, string projectCode, bool onlyHarmony)
     {
         FinishInterruptedSave(fwDataProject);
         var pendingMerge = await pendingMergeService.Get(fwDataProject);
-        if (pendingMerge?.MayBeSaved(fwDataProject) is false)
+        // A Harmony sync leaves it to the next full sync, so that it works even if the merge can't be sent
+        var leavePendingMerge = onlyHarmony && pendingMerge is not null;
+        if (!leavePendingMerge && pendingMerge?.MayBeSaved(fwDataProject) is false)
         {
             // Must happen before a Send/Receive: that could commit something else with the id of this merge
             logger.LogWarning("The merge {MergeId} from {StartedAt} was never saved to FwData, starting over", pendingMerge.Id, pendingMerge.StartedAt);
@@ -418,8 +433,12 @@ public class SyncWorker(
 
         if (File.Exists(fwDataProject.FilePath))
         {
+            if (leavePendingMerge)
+            {
+                logger.LogInformation("No Send/Receive before the Harmony sync, because the merge {MergeId} is pending", pendingMerge!.Id);
+            }
             // A pending merge may not be committed yet, which isn't counted
-            if (pendingMerge is null && await srService.PendingCommitCountBothWays(fwDataProject, projectCode) == 0)
+            else if (pendingMerge is null && await srService.PendingCommitCountBothWays(fwDataProject, projectCode) == 0)
             {
                 logger.LogInformation("No Send/Receive needed before CRDT sync as there are no pending commits");
             }
@@ -484,7 +503,7 @@ public class SyncWorker(
             }
         }
 
-        if (pendingMerge is not null) await FinishOrAbandon(pendingMerge, fwDataProject);
+        if (pendingMerge is not null && !leavePendingMerge) await FinishOrAbandon(pendingMerge, fwDataProject);
 
         var fwdataApi = fwDataFactory.GetFwDataMiniLcmApi(fwDataProject, true);
         return fwdataApi;

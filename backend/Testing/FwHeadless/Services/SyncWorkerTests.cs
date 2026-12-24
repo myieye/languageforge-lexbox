@@ -51,6 +51,20 @@ public class SyncWorkerTests
     }
 
     [Fact]
+    public async Task SyncHarmonyRoute_KeepsSyncsOutUntilItIsDone()
+    {
+        using var h = new SyncWorkerTestHarness();
+        QueueJobResult? whileSyncing = null;
+        h.SyncJobStatusMock.Setup(s => s.StartSyncing(h.ProjectId))
+            .Callback(() => whileSyncing = h.SyncHostedService.QueueJob(h.ProjectId));
+
+        await h.RunHarmonyRouteWithPrePopulatedContextAsync();
+
+        whileSyncing.Should().Be(QueueJobResult.SyncAlreadyRunning);
+        h.SyncHostedService.QueueJob(h.ProjectId).Should().Be(QueueJobResult.Queued);
+    }
+
+    [Fact]
     public async Task ExecuteSync_BridgeStopsWithoutReportingAnError_IsAFailure()
     {
         const string output = "Sync failure: pulled a higher model '7500002.7000099' than LF asked for '7500002.7000072': Sync stopped before local commit.";
