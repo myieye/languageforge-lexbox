@@ -4,12 +4,14 @@ using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Harmony;
+using LcmCrdt.Tests;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 
@@ -238,6 +240,32 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         (await crdtApi.GetSense(_testEntry.Id, targetSense.Id))!.ExampleSentences.Select(e => e.Id).Should().Equal(example.Id);
         (await fwdataApi.GetEntry(targetEntry.Id))!.Senses.Select(s => s.Id).Should().Equal(sourceSense.Id);
         (await fwdataApi.GetSense(targetEntry.Id, sourceSense.Id))!.ExampleSentences.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task MergingEntriesInFieldWorks_KeepsTheExampleSentencesOnAReceivingDevice()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var dataModel = _fixture.Services.GetRequiredService<DataModel>();
+        await using var device = MiniLcmApiFixture.Create(seedWs: false);
+        await device.InitializeAsync();
+        var survivor = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "apple" } } });
+        await _syncService.Import(crdtApi, fwdataApi);
+        await device.DataModel.SyncWith(dataModel);
+
+        var entries = fwdataApi.Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge entries", "Unmerge entries",
+            fwdataApi.Cache.ServiceLocator.ActionHandler,
+            () => entries.GetObject(survivor.Id).MergeObject(entries.GetObject(_testEntry.Id), true));
+        await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        await device.DataModel.SyncWith(dataModel);
+
+        (await device.Api.GetEntry(_testEntry.Id)).Should().BeNull();
+        var received = await device.Api.GetEntry(survivor.Id);
+        received!.Senses.Should().ContainSingle().Which.ExampleSentences.Should().ContainSingle();
+        received.Should().BeEquivalentTo(await crdtApi.GetEntry(survivor.Id));
     }
 
     [Fact]
