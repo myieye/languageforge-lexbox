@@ -14,6 +14,9 @@ public class RandomFwLiteTests(ITestOutputHelper output)
 
     private const int SeedsInNormalRun = 30;
 
+    // Shortening a plan takes minutes, and one bug can make many seeds fail
+    private static bool _hasShortenedOne;
+
     public static TheoryData<int> NormalSeeds => [.. Enumerable.Range(1, SeedsInNormalRun)];
 
     [Theory]
@@ -23,7 +26,10 @@ public class RandomFwLiteTests(ITestOutputHelper output)
         var scenario = $"{nameof(ARandomPlan_LosesNothing)} {seed}";
         var result = await PlanRun.Play(new PlanGenerator(seed).Next);
         if (Verdict.Problems(scenario, result.Findings, SimulatorKnownFailures.All) is not { Count: > 0 } problems) return;
-        var plan = result.Findings.Count > 0 ? Print(await PlanShrinker.Shrink(result, PlanRun.Play)) : "";
+        var plan = result.Findings.Count == 0 ? ""
+            : _hasShortenedOne ? "Run this seed alone to get a short plan for it."
+            : Print(await PlanShrinker.Shrink(result, PlanRun.Play));
+        _hasShortenedOne |= result.Findings.Count > 0;
         Assert.Fail($"{scenario}:\n{string.Join('\n', problems)}\n{plan}");
     }
 
