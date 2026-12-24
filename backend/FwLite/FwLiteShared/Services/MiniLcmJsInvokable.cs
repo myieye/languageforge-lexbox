@@ -14,10 +14,10 @@ public class MiniLcmJsInvokable(
     IMiniLcmApi api,
     IBackgroundSyncService backgroundSyncService,
     IProjectIdentifier project,
+    CurrentAuthorService currentAuthorService,
     ILogger<MiniLcmJsInvokable> logger,
     MiniLcmApiNotifyWrapperFactory notificationWrapperFactory,
-    MiniLcmApiUserFacingWrappers userFacingWrappers,
-    CurrentAuthorService currentAuthorService
+    MiniLcmApiUserFacingWrappers userFacingWrappers
     ) : IDisposable
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);

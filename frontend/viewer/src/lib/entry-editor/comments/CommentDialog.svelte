@@ -3,18 +3,18 @@
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {useProjectContext} from '$project/project-context.svelte';
-  import {useCommentAuthor} from '$project/data';
   import {cn, randomId} from '$lib/utils';
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import type {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
   import {ThreadStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ThreadStatus';
   import type {ClassValue} from 'clsx';
   import {resource, watch} from 'runed';
-  import NameDialog from '$lib/author/NameDialog.svelte';
-  import {provideEnsureName} from './comment-name';
   import CommentPanel from './CommentPanel.svelte';
   import type {ThreadView} from './types';
   import {SvelteSet} from 'svelte/reactivity';
+  import {useCommentAuthor} from '$project/data';
+  import NameDialog from '$lib/author/NameDialog.svelte';
+  import {provideEnsureName} from './comment-name';
 
   let {
     open = $bindable(false),

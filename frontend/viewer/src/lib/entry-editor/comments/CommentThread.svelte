@@ -11,10 +11,10 @@
   import CommentItem from './CommentItem.svelte';
   import CommentReplyInput from './CommentReplyInput.svelte';
   import DevContent from '$lib/layout/DevContent.svelte';
-  import {isOwnComment, useCommentAuthor} from '$project/data';
   import type {ThreadView} from './types';
   import {slide} from 'svelte/transition';
   import {prefersReducedMotion} from 'svelte/motion';
+  import {isOwnComment, useCommentAuthor} from '$project/data';
 
   let {
     threadView,
