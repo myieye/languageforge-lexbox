@@ -2,6 +2,8 @@
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import { Icon } from '$lib/components/ui/icon';
   import {t} from 'svelte-i18n-lingui';
+  import LinkLabel from './LinkLabel.svelte';
+  import {linkLabel, type LinkLabelParts} from './sense-ref';
   import ItemList, { type ItemListProps } from './ItemList.svelte';
 
   import { Link } from 'svelte-routing';
@@ -13,18 +15,22 @@
   const viewService = useViewService();
   const multiWindowService = useMultiWindowService();
 
-  interface Props extends Omit<ItemListProps<T>, 'getDisplayName'> {
+  interface Props extends Omit<ItemListProps<T>, 'getDisplayName' | 'label'> {
     getEntryId: (item: T) => string;
-    getHeadword: (item: T) => string | undefined;
+    getLabel: (item: T) => LinkLabelParts;
   }
 
-  let { items = $bindable(), getEntryId, getHeadword, ...rest }: Props = $props();
+  let { items = $bindable(), getEntryId, getLabel, ...rest }: Props = $props();
 </script>
 
 <ItemList
   bind:items
   {...rest}
-  getDisplayName={getHeadword}>
+  getDisplayName={(item) => linkLabel(getLabel(item))}>
+  {#snippet label(item, full)}
+    {@const parts = getLabel(item)}
+    <LinkLabel parts={linkLabel(parts) ? parts : {headword: '–'}} {full} />
+  {/snippet}
   {#snippet menuItems(entry)}
     {@const entryId = getEntryId(entry)}
     <DropdownMenu.Item class="cursor-pointer">
