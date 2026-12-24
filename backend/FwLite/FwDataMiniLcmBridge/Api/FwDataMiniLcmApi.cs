@@ -330,6 +330,11 @@ public class FwDataMiniLcmApi(
                 lcmPartOfSpeech = Cache.ServiceLocator.GetInstance<IPartOfSpeechFactory>()
                     .Create(partOfSpeech.Id, Cache.LangProject.PartsOfSpeechOA);
                 UpdateLcmMultiString(lcmPartOfSpeech.Name, partOfSpeech.Name);
+                // FieldWorks shows a part of speech by its abbreviation, and *** without one
+                UpdateLcmMultiString(lcmPartOfSpeech.Abbreviation, partOfSpeech.Name);
+                // FieldWorks recognizes its catalog's items by this, and would add this one again with the same guid
+                if (PartOfSpeechCatalog.GetSourceId(partOfSpeech.Id) is { } sourceId)
+                    lcmPartOfSpeech.CatalogSourceId = sourceId;
             });
         return Task.FromResult(FromLcmPartOfSpeech(
             lcmPartOfSpeech ?? throw new InvalidOperationException("Part of speech was not created")));
@@ -1753,24 +1758,11 @@ public class FwDataMiniLcmApi(
 
     private void SetSensePartOfSpeech(ILexSense lexSense, Guid? partOfSpeechId)
     {
-        if (partOfSpeechId.HasValue)
-        {
-            if (!PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out var partOfSpeech))
-                throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
-            if (lexSense.MorphoSyntaxAnalysisRA == null)
-            {
-                lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
-            }
-            else
-            {
-                lexSense.MorphoSyntaxAnalysisRA.SetMsaPartOfSpeech(partOfSpeech);
-            }
-        }
-        else
-        {
-            // if it's null already (?.), do nothing
-            lexSense.MorphoSyntaxAnalysisRA?.SetMsaPartOfSpeech(null);
-        }
+        IPartOfSpeech? partOfSpeech = null;
+        if (partOfSpeechId.HasValue && !PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out partOfSpeech))
+            throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
+
+        lexSense.SetPartOfSpeech(partOfSpeech);
     }
 
     public Task DeleteSense(Guid entryId, Guid senseId)

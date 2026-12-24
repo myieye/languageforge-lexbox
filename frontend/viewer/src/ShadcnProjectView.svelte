@@ -15,6 +15,8 @@
   import type {HTMLAttributes} from 'svelte/elements';
   import {useIdleService} from '$lib/services/idle-service';
   import {useFeatures} from '$lib/services/feature-service';
+  import {useProjectEventBus} from '$lib/services/event-bus';
+  import {usePartsOfSpeech} from '$project/data';
   import {useProjectContext} from '$project/project-context.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
@@ -30,6 +32,11 @@
   initViewService();
   const features = useFeatures();
   const projectContext = useProjectContext();
+  // Entries take the names of their parts of speech from this list, and others may have renamed some
+  const partsOfSpeech = usePartsOfSpeech();
+  const projectEventBus = useProjectEventBus();
+  projectEventBus.onSync(() => void partsOfSpeech.refetch());
+  projectEventBus.onPartsOfSpeechChanged(() => void partsOfSpeech.refetch());
 
   // Load idle service into component context for inputs to use
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

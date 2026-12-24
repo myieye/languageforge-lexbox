@@ -12,6 +12,7 @@
   import {tick} from 'svelte';
   import {computeCommandScore} from 'bits-ui';
   import CommandSeparator from '../ui/command/command-separator.svelte';
+  import type {IconClass} from '$lib/icon-class';
   import ReadonlyField from './readonly-field.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
@@ -43,6 +44,8 @@
     drawerTitle?: string;
     onchange?: (value: Value | undefined) => void;
     class?: string;
+    /** A last row that does something else than choosing a value; it gets what was typed in the filter */
+    action?: {label: string; icon: IconClass; onSelect: (filter: string) => void};
   } = $props();
 
   const {
@@ -58,6 +61,7 @@
     drawerTitle,
     onchange,
     class: className,
+    action,
   } = $derived(constProps);
 
   function getId(value: Value): Primitive {
@@ -245,8 +249,15 @@
         {/if}
       </CommandInput>
     {/if}
-    <CommandList bind:ref={listRef} tabindex={-1} class={cn(useDrawer ? 'h-75' : 'max-h-72', 'outline-none')}>
-      <CommandEmpty>{emptyResultsPlaceholder ?? $t`No items found`}</CommandEmpty>
+    <CommandList
+      bind:ref={listRef}
+      tabindex={-1}
+      class={cn(useDrawer ? 'h-75' : 'max-h-72', 'outline-none', action && 'scroll-pb-15')}
+    >
+      <!-- The action counts as an item, so without results the message needs a push -->
+      <CommandEmpty forceMount={!!action && !!filterValue && !filteredOptions.length}
+        >{emptyResultsPlaceholder ?? $t`No items found`}</CommandEmpty
+      >
       {#if showNoneRow && !filterValue}
         <CommandGroup>
           <CommandItem
@@ -290,6 +301,22 @@
           {/if}
         </CommandGroup>
       {/each}
+      {#if action}
+        <CommandGroup class="sticky bottom-0 border-t bg-popover">
+          <CommandItem
+            value="action"
+            onSelect={() => {
+              const filter = filterValue;
+              open = false;
+              action.onSelect(filter);
+            }}
+            class={OPTION_ROW}
+          >
+            <Icon icon={action.icon} />
+            <span class="min-w-0 flex-1">{action.label}</span>
+          </CommandItem>
+        </CommandGroup>
+      {/if}
     </CommandList>
   </Command>
 {/snippet}
