@@ -53,7 +53,8 @@ export async function openHome(page: Page, options: Partial<FakeHome> = {}): Pro
   };
   await page.addInitScript((state) => {
     const fake = window.fakeHome = state;
-    const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+    // the real services answer with new objects too
+    const copy = <T>(value: T): T => value === undefined ? value : JSON.parse(JSON.stringify(value)) as T;
 
     async function answer<T>(call: string, value: () => T): Promise<T> {
       fake.calls.push(call);

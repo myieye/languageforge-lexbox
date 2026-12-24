@@ -195,7 +195,8 @@
             <ResponsiveMenu.Root contextMenu>
               <ResponsiveMenu.Trigger>
                 {#snippet child({props})}
-                  <HomeRow {...props} {...row} action={openArrow} href={`/project/${project.code}`}/>
+                  <!-- tabindex: the menu's trigger takes itself out of the tab order -->
+                  <HomeRow {...props} tabindex={0} {...row} action={openArrow} href={`/project/${project.code}`}/>
                 {/snippet}
               </ResponsiveMenu.Trigger>
               <ResponsiveMenu.Content>

@@ -29,11 +29,13 @@
 </script>
 
 {#snippet content()}
-  {#if typeof icon === 'string'}
-    <Icon {icon}/>
-  {:else}
-    {@render icon?.()}
-  {/if}
+  <span class="contents" aria-hidden="true">
+    {#if typeof icon === 'string'}
+      <Icon {icon}/>
+    {:else}
+      {@render icon?.()}
+    {/if}
+  </span>
   <span class="flex min-w-0 grow flex-col">
     <span class="wrap-anywhere">
       {title}
