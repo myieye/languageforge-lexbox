@@ -58,9 +58,15 @@ async function openActivity(page: Page) {
   await expect(rows(page).first()).toBeVisible();
 }
 
-const rows = (page: Page) => page.getByRole('row');
-const trigger = (page: Page) => page.getByRole('button', {name: /^Activity type/});
-const queries = (page: Page) => page.evaluate(() => (window as unknown as {activityQueries: {skip: number, types?: string[]}[]}).activityQueries);
+function rows(page: Page) {
+  return page.getByRole('row');
+}
+function trigger(page: Page) {
+  return page.getByRole('button', {name: /^Activity type/});
+}
+function queries(page: Page) {
+  return page.evaluate(() => (window as unknown as {activityQueries: {skip: number, types?: string[]}[]}).activityQueries);
+}
 
 test('changes have plain names, also ones from a newer version', async ({page}) => {
   await openActivity(page);
