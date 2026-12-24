@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FwLiteShared.Sync;
 using Microsoft.Data.Sqlite;
 using FwLiteShared.LocalSync;
@@ -111,6 +112,23 @@ public class OpenFromFolderTests : IAsyncLifetime
 
         results.MissingFromLocal.Should().NotBeEmpty();
         (await UnreadOnOtherDevice()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CommentsThatComeWithACommitThatForcesARebuildAreUnread()
+    {
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await OpenOnOtherDevice();
+
+        await AddComment("new");
+        // like CrdtCommitService.AddSnapshotRebuildCommit: empty, and dated before every other commit
+        await ((ISyncable)_source.DataModel).AddRangeFromSync([JsonSerializer.Deserialize<Commit>("""
+            {"Id":"5b1f0a52-6d3a-4c0e-9d52-0f6f5f3f6a01","ClientId":"5b1f0a52-6d3a-4c0e-9d52-0f6f5f3f6a02","HybridDateTime":{"DateTime":"2000-01-01T00:00:00+00:00","Counter":0},"Metadata":{},"ChangeEntities":[]}
+            """)!]);
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await _otherDevice.GetService<FolderProjectOpener>().SyncWithFolder("sena-3", Path.Combine(_folder.Path, "sena-3"));
+
+        (await UnreadOnOtherDevice()).Should().Equal("new");
     }
 
     private Task AddComment(string text) => _source.Api.CreateCommentThread(

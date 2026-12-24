@@ -3,7 +3,6 @@ using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Data;
-using LcmCrdt.LocalSync;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
 using SIL.Harmony;
@@ -21,7 +20,7 @@ public class SyncResultsProcessor(
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
     LocalCommentReadStatusService commentReadStatusService,
-    ProjectIdentityService projectIdentityService,
+    SyncRepository syncRepository,
     ILogger<SyncResultsProcessor> logger)
 {
     /// <summary>
@@ -111,8 +110,8 @@ public class SyncResultsProcessor(
     /// </summary>
     private async Task<bool> WasDownload(SyncResults syncResults)
     {
-        var rootCommitId = (await projectIdentityService.GetIdentity()).RootCommitId;
-        return syncResults.MissingFromLocal.Any(c => c.Id == rootCommitId);
+        var firstCommitId = await syncRepository.GetFirstCommitWithChanges();
+        return syncResults.MissingFromLocal.Any(c => c.Id == firstCommitId);
     }
 
     public static IEnumerable<(Guid CommentId, Guid CommentThreadId)> GetUnreadCommentsFromSyncResults(SyncResults syncResults, string? currentUserId)
