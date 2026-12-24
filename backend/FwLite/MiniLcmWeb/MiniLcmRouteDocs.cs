@@ -55,7 +55,7 @@ public static class MiniLcmRouteDocs
         "Creates the entry as given, including its senses, example sentences, complex forms, components and variants, and adds it to the main publication. Ids may be supplied by the caller. Returns the created entry with a `Location` header.");
 
     public static readonly MiniLcmRouteDoc UpdateEntry = new("Update an entry",
-        "Applies the difference between `before` (the entry as the caller last read it) and `after` (the entry as it should be now), so concurrent edits to other fields are kept. Both ids must match the route id. Returns the entry as stored.");
+        "Applies the difference between `before` (the entry as the caller last read it) and `after` (the entry as it should be now), so concurrent edits to other fields are kept. A list that is left out of `after`, e.g. `variantOf`, counts as empty. Both ids must match the route id. Returns the entry as stored.");
 
     public static readonly MiniLcmRouteDoc DeleteEntry = new("Delete an entry",
         "Deletes the entry with its senses and example sentences.");

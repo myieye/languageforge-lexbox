@@ -382,15 +382,81 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>FieldWorks wins, and nothing that only one side has is lost</summary>
+    [Theory]
+    [InlineData("new link")]
+    [InlineData("old snapshot")]
+    [InlineData("added offline before the synced one")]
+    public async Task TheSameLinkFromBothSides_KeepsTheTypesAndCommentsOfBoth(string how)
+    {
+        var lite = Link(null, Free, Spelling) with { Comment = new() { { "en", new RichString("Lite", "en") }, { "fr", new RichString("only Lite", "fr") } } };
+        await Import();
+        if (how == "added offline before the synced one")
+        {
+            var dataModel = fixture.Services.GetRequiredService<DataModel>();
+            await using var device = LcmCrdt.Tests.MiniLcmApiFixture.Create(seedWs: false);
+            await device.InitializeAsync();
+            await device.DataModel.SyncWith(dataModel);
+            await device.Api.CreateVariant(lite);
+            await FwData.CreateVariant(LinkWithEverything());
+            await Sync();
+            await device.DataModel.SyncWith(dataModel);
+        }
+        else
+        {
+            await FwData.CreateVariant(LinkWithEverything());
+            await Crdt.CreateVariant(lite);
+            if (how == "old snapshot") await MakeSnapshotOld();
+        }
+
+        await Sync();
+
+        var merged = (await VariantOf(FwData, _variant)).Should().ContainSingle().Subject;
+        merged.Types.Select(t => t.Id).Should().BeEquivalentTo([Free, Dialectal, Spelling]);
+        merged.HideMinorEntry.Should().BeTrue();
+        merged.Comment["en"].GetPlainText().Should().Be("a comment");
+        merged.Comment["fr"].GetPlainText().Should().Be("only Lite");
+        await ShouldBeInSync();
+    }
+
     [Fact]
-    public async Task ASnapshotFromBeforeVariants_WithALiteLink_KeepsBothAndLiteWins()
+    public async Task TheSameTypeFromBothSides_KeepsTheNamesOfBoth()
+    {
+        await Import();
+        var id = Guid.NewGuid();
+        await FwData.CreateVariantType(new() { Id = id, Name = new() { { "en", "FieldWorks" } } });
+        await Crdt.CreateVariantType(new() { Id = id, Name = new() { { "en", "Lite" }, { "fr", "only Lite" } } });
+
+        await Sync();
+
+        (await FwData.GetVariantType(id))!.Name.Values.Values.Should().BeEquivalentTo("FieldWorks", "only Lite");
+        await ShouldBeInSync();
+    }
+
+    [Theory]
+    [InlineData(Side.FwData)]
+    [InlineData(Side.Crdt)]
+    public async Task ALinkWhoseSenseMovesIntoTheVariant_DoesntStopTheSync(Side side)
+    {
+        await FwData.CreateVariant(LinkWithEverything(SenseId));
+        await Import();
+        await Api(side).MoveSense(_variant.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await Sync();
+        await Sync();
+
+        (await VariantOf(Crdt, _variant)).Should().BeEmpty();
+        LexVariant.EntryRefsOS.Should().ContainSingle("FieldWorks keeps what only it can hold");
+        await ShouldBeInSync();
+    }
+
+    [Fact]
+    public async Task ASnapshotFromBeforeVariants_WithLiteLinks_KeepsBoth()
     {
         await FwData.CreateVariant(LinkWithEverything());
         await FwData.CreateVariant(Link(SenseId, Spelling));
         await Import();
         await Crdt.DeleteVariant(Link(SenseId));
-        var link = (await VariantOf(Crdt, _variant)).Single();
-        await Crdt.UpdateVariant(link, link with { HideMinorEntry = false });
         await Crdt.CreateVariant(Link(OtherSenseId));
         var type = await Crdt.CreateVariantType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "made in Lite" } } });
         await MakeSnapshotOld();
@@ -399,7 +465,6 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
 
         var links = await VariantOf(FwData, _variant);
         links.Should().HaveCount(3);
-        links.Single(l => l.MainSenseId is null).HideMinorEntry.Should().BeFalse();
         (await FwData.GetVariantType(type.Id)).Should().NotBeNull();
         await ShouldBeInSync();
     }
@@ -502,12 +567,12 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await Import();
         await SyncShouldChangeNothing();
         var link = (await VariantOf(Crdt, _variant)).Single(v => v.MainSenseId is null);
-        link.Types.Should().ContainSingle(t => t.Id == Dialectal);
+        link.Types.Should().ContainSingle(t => t.Id == Free);
 
-        await Crdt.UpdateVariant(link, link with { Types = [new() { Id = Free }], HideMinorEntry = true });
+        await Crdt.UpdateVariant(link, link with { Types = [new() { Id = Dialectal }], HideMinorEntry = true });
         await Sync();
 
-        LexVariant.EntryRefsOS.Should().HaveCount(4);
+        LexVariant.EntryRefsOS.Should().HaveCount(5, "the link left the shared ref");
         await ShouldBeInSync();
     }
 
@@ -616,5 +681,171 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         foreach (var link in await Crdt.GetAllEntries().SelectMany(e => e.VariantOf).ToArrayAsync()) await Crdt.DeleteVariant(link);
         (await Sync()).FwdataChanges.Should().Be(0);
         await ShouldBeInSync();
+    }
+
+    /// <summary>FieldWorks moved the sense and edited the link, Lite edited the link: nothing of either is lost</summary>
+    [Fact]
+    public async Task ALinkToASenseThatMovedInFieldWorks_KeepsTheEditsOfBothSides()
+    {
+        await FwData.CreateVariant(Link(SenseId, Free));
+        var newOwner = await CreateEntry("new owner");
+        await Import();
+        var link = (await VariantOf(Crdt, _variant)).Single();
+        await Crdt.AddVariantType(link, Spelling);
+        await Crdt.UpdateVariant(link, link with { Comment = new() { { "en", new RichString("from Lite", "en") } } });
+        await FwData.AddVariantType(link, Dialectal);
+        await FwData.MoveSense(newOwner.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var synced = (await VariantOf(api, _variant)).Should().ContainSingle().Subject;
+            synced.Key().Should().Be((_variant.Id, newOwner.Id, SenseId));
+            synced.Types.Select(t => t.Id).Should().BeEquivalentTo([Free, Spelling, Dialectal]);
+            synced.Comment["en"].GetPlainText().Should().Be("from Lite");
+        }
+        await ShouldBeInSync();
+    }
+
+    /// <summary>What "Merge entries" does in FLEx: the senses move to the entry that stays, the other entry goes</summary>
+    [Theory]
+    [InlineData(Side.FwData, false)]
+    [InlineData(Side.FwData, true)]
+    [InlineData(Side.Crdt, false)]
+    public async Task ASenseThatMovesOutOfAnEntryThatIsThenDeleted_KeepsItsLinks(Side side, bool mergeWithLiblcm)
+    {
+        await FwData.CreateVariant(LinkWithEverything(SenseId));
+        var complexForm = await FwData.CreateEntry(new() { LexemeForm = { { "en", "complex form" } } });
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, _main, OtherSenseId));
+        var survivor = await CreateEntry("survivor");
+        await Import();
+        var refId = LexVariant.VariantEntryRefs.Single().Guid;
+
+        if (mergeWithLiblcm)
+        {
+            InFwData(() => FwData.EntriesRepository.GetObject(survivor.Id).MergeObject(FwData.EntriesRepository.GetObject(_main.Id), true));
+        }
+        else
+        {
+            await Api(side).MoveSense(survivor.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+            await Api(side).MoveSense(survivor.Id, OtherSenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+            await Api(side).DeleteEntry(_main.Id);
+        }
+
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            (await api.GetEntry(_main.Id)).Should().BeNull();
+            var link = (await VariantOf(api, _variant)).Should().ContainSingle().Subject;
+            link.Key().Should().Be((_variant.Id, survivor.Id, SenseId));
+            link.Types.Select(t => t.Id).Should().Equal(Free, Dialectal);
+            link.Comment["en"].GetPlainText().Should().Be("a comment");
+            var component = (await api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+            (component.ComponentEntryId, component.ComponentSenseId).Should().Be((survivor.Id, OtherSenseId));
+        }
+        // the ref was never taken away, so what Lite doesn't know of it is still there
+        LexVariant.VariantEntryRefs.Single().Guid.Should().Be(refId);
+        await ShouldBeInSync();
+    }
+
+    /// <summary>Two devices and FieldWorks edit links at random, with syncs in between. Links that nobody deleted must survive everywhere.</summary>
+    [Theory]
+    [InlineData(11)]
+    [InlineData(12)]
+    [InlineData(13)]
+    [InlineData(14)]
+    public async Task RandomHistoriesOnSeveralDevices_Converge(int seed)
+    {
+        var random = new Random(seed);
+        var variants = new List<Entry>();
+        var mains = new List<Entry>();
+        for (var i = 0; i < 3; i++) variants.Add(await FwData.CreateEntry(new() { LexemeForm = { { "en", "v" + i } } }));
+        for (var i = 0; i < 3; i++) mains.Add(await CreateEntry("m" + i));
+        var senses = mains.SelectMany(m => m.Senses.Select(s => s.Id)).ToArray();
+        Guid[] types = [Free, Dialectal, Spelling];
+        await Import();
+        var dataModel = fixture.Services.GetRequiredService<DataModel>();
+        await using var device1 = LcmCrdt.Tests.MiniLcmApiFixture.Create(seedWs: false);
+        await using var device2 = LcmCrdt.Tests.MiniLcmApiFixture.Create(seedWs: false);
+        LcmCrdt.Tests.MiniLcmApiFixture[] devices = [device1, device2];
+        foreach (var device in devices)
+        {
+            await device.InitializeAsync();
+            await device.DataModel.SyncWith(dataModel);
+        }
+        // by variant entry and target (sense or entry): where the sense is doesn't matter
+        var added = new HashSet<(Guid, Guid)>();
+        var deleted = new HashSet<(Guid, Guid)>();
+
+        for (var step = 0; step < 60; step++)
+        {
+            var api = random.Next(3) switch { 0 => (IMiniLcmApi)FwData, 1 => device1.Api, _ => device2.Api };
+            var variant = variants[random.Next(variants.Count)];
+            var current = (await api.GetEntry(variant.Id))!.VariantOf;
+            switch (random.Next(8))
+            {
+                case 0 or 1:
+                    Guid? senseId = random.Next(2) == 0 ? senses[random.Next(senses.Length)] : null;
+                    var main = senseId is null
+                        ? mains[random.Next(mains.Count)]
+                        : await api.GetAllEntries().FirstAsync(e => e.Senses.Any(s => s.Id == senseId));
+                    await api.SubmitCreateVariant(Variant.FromEntries(variant, main, senseId) with
+                    {
+                        Types = [new() { Id = types[random.Next(3)] }]
+                    });
+                    added.Add((variant.Id, senseId ?? main.Id));
+                    break;
+                case 2 when current.Count > 0:
+                    await api.AddVariantType(current[random.Next(current.Count)], types[random.Next(3)]);
+                    break;
+                case 3 when current.Count > 0:
+                    await api.RemoveVariantType(current[random.Next(current.Count)], types[random.Next(3)]);
+                    break;
+                case 4 when current.Count > 0:
+                    var edited = current[random.Next(current.Count)];
+                    await api.UpdateVariant(edited, edited with { Comment = new() { { "en", new RichString("step " + step, "en") } }, HideMinorEntry = !edited.HideMinorEntry });
+                    break;
+                case 5 when current.Count > 0 && random.Next(2) == 0:
+                    var gone = current[random.Next(current.Count)];
+                    await api.DeleteVariant(gone);
+                    deleted.Add((variant.Id, gone.MainSenseId ?? gone.MainEntryId));
+                    break;
+                case 6:
+                    var (newOwner, moved) = (mains[random.Next(mains.Count)].Id, senses[random.Next(senses.Length)]);
+                    if ((await api.GetEntry(newOwner))!.Senses.Any(s => s.Id == moved)) break;
+                    await api.MoveSense(newOwner, moved, new BetweenPosition(null, null), MoveKind.Reparent);
+                    break;
+                case 7:
+                    if (random.Next(2) == 0) await devices[random.Next(2)].DataModel.SyncWith(dataModel);
+                    else await Sync();
+                    break;
+            }
+        }
+
+        foreach (var device in devices) await device.DataModel.SyncWith(dataModel);
+        await Sync();
+        foreach (var device in devices) await device.DataModel.SyncWith(dataModel);
+        await Sync();
+        foreach (var device in devices) await device.DataModel.SyncWith(dataModel);
+
+        var crdtLinks = await Crdt.GetAllEntries().SelectMany(e => e.VariantOf).ToArrayAsync();
+        var fwDataLinks = await FwData.GetAllEntries().SelectMany(e => e.VariantOf).ToArrayAsync();
+        // Known limit: a link that a device added while the sense moved elsewhere keeps the sense's old entry in the CRDT.
+        // So the links are compared by their target only.
+        fwDataLinks.Select(l => (l.VariantEntryId, l.MainSenseId ?? l.MainEntryId)).Should()
+            .BeEquivalentTo(crdtLinks.Select(l => (l.VariantEntryId, l.MainSenseId ?? l.MainEntryId)).Distinct());
+        fwDataLinks.Select(l => (l.VariantEntryId, l.MainSenseId ?? l.MainEntryId)).Should().Contain(added.Except(deleted));
+        foreach (var device in devices)
+        {
+            var deviceLinks = await device.Api.GetAllEntries().SelectMany(e => e.VariantOf).ToArrayAsync();
+            deviceLinks.Should().BeEquivalentTo(crdtLinks, options => options.For(l => l.Types).Exclude(t => t.Order));
+        }
+        await SyncShouldChangeNothing();
+
+        var before = await Crdt.TakeProjectSnapshot();
+        await dataModel.RegenerateSnapshots();
+        SyncTests.AssertSnapshotsAreEquivalent(before, await Crdt.TakeProjectSnapshot());
     }
 }

@@ -37,8 +37,10 @@ public static class EntrySync
     {
         // A variant link is on both entries. When both are here, the variant entry's side is enough
         var entryIds = afterEntries.Select(e => e.Id).ToHashSet();
-        beforeEntries = [.. beforeEntries.Select(WithoutRepeatedVariants)];
-        afterEntries = [.. afterEntries.Select(WithoutRepeatedVariants)];
+        // A link to a sense names the sense's entry. When the sense has moved, it is still the same link
+        var senseOwners = afterEntries.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
+        beforeEntries = [.. beforeEntries.Select(WithoutRepeatedVariants).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
+        afterEntries = [.. afterEntries.Select(WithoutRepeatedVariants).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
 
         // Every removed link goes before any is added: until then a new link can seem to close a loop, and would be dropped for good
         var (changes, remainingEntries) = await RemoveComplexFormsAndComponents(beforeEntries, afterEntries, api);
@@ -49,6 +51,35 @@ public static class EntrySync
         Entry WithoutRepeatedVariants(Entry entry) => entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId))
             ? entry with { Variants = [.. entry.Variants.Where(v => !entryIds.Contains(v.VariantEntryId))] }
             : entry;
+    }
+
+    private static Entry WithLinksOnTheirSensesEntry(Entry entry, Dictionary<Guid, Guid> senseOwners)
+    {
+        if (entry.Components.Concat(entry.ComplexForms).All(c => !Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId))
+            && entry.VariantOf.Concat(entry.Variants).All(v => !Moved(v.MainSenseId, v.MainEntryId, v.VariantEntryId))) return entry;
+        // Two devices can leave a second link to the sense, with its old entry. That one stays as it is, and is synced as another link
+        return entry with
+        {
+            Components = [.. entry.Components.Select(Component).DistinctBy(ComponentKey).Count() == entry.Components.Count ? entry.Components.Select(Component) : entry.Components],
+            ComplexForms = [.. entry.ComplexForms.Select(Component).DistinctBy(ComponentKey).Count() == entry.ComplexForms.Count ? entry.ComplexForms.Select(Component) : entry.ComplexForms],
+            VariantOf = [.. entry.VariantOf.Select(Variant).DistinctBy(v => v.Key()).Count() == entry.VariantOf.Count ? entry.VariantOf.Select(Variant) : entry.VariantOf],
+            Variants = [.. entry.Variants.Select(Variant).DistinctBy(v => v.Key()).Count() == entry.Variants.Count ? entry.Variants.Select(Variant) : entry.Variants],
+        };
+
+        // Not into the entry that has the link: neither side reads a link from an entry to its own sense
+        bool Moved(Guid? senseId, Guid entryId, Guid linkedEntryId) =>
+            senseId is not null && senseOwners.TryGetValue(senseId.Value, out var owner) && owner != entryId && owner != linkedEntryId;
+
+        ComplexFormComponent Component(ComplexFormComponent c)
+        {
+            if (!Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId)) return c;
+            var moved = c.Copy();
+            moved.ComponentEntryId = senseOwners[c.ComponentSenseId!.Value];
+            return moved;
+        }
+
+        Variant Variant(Variant v) =>
+            Moved(v.MainSenseId, v.MainEntryId, v.VariantEntryId) ? v with { MainEntryId = senseOwners[v.MainSenseId!.Value] } : v;
     }
 
     private static async Task<(int Changes, Entry[] Remaining)> RemoveComplexFormsAndComponents(Entry[] beforeEntries, Entry[] afterEntries, IMiniLcmApi api)

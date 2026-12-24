@@ -887,6 +887,7 @@ public class FwDataMiniLcmApi(
     {
         var mainEntry = target as ILexEntry ?? (target as ILexSense)?.Entry;
         if (mainEntry is null || VariantRefFor(variantEntry, target) is not { } variantRef) return null;
+        if (mainEntry == variantEntry || (target == mainEntry && IsReachableThroughEntries(mainEntry, variantEntry))) return null;
         return new Variant
         {
             VariantEntryId = variantEntry.Guid,
@@ -905,13 +906,31 @@ public class FwDataMiniLcmApi(
     }
 
     /// <summary>
-    /// The LexEntryRef that holds the fields of a link. FLEx can have several with the same target:
-    /// always the same one must be used, or an edit is never seen and the sync never settles.
+    /// liblcm refuses such loops, but a merge can make them. The CRDT can't hold them, and a sync would delete what it doesn't hold,
+    /// so links in them aren't read.
+    /// </summary>
+    private static bool IsReachableThroughEntries(ILexEntry from, ILexEntry to)
+    {
+        var seen = new HashSet<ILexEntry> { from };
+        var toVisit = new Stack<ILexEntry>(seen);
+        while (toVisit.TryPop(out var entry))
+        {
+            foreach (var next in entry.EntryRefsOS.SelectMany(r => r.ComponentLexemesRS).OfType<ILexEntry>())
+            {
+                if (next == to) return true;
+                if (seen.Add(next)) toVisit.Push(next);
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The LexEntryRef that holds the fields of a link. FLEx can have several with the same target: always the same one must be
+    /// used, or an edit is never seen and the sync never settles. The first stays the first when another target leaves its ref.
     /// </summary>
     private static ILexEntryRef? VariantRefFor(ILexEntry variantEntry, ICmObject target)
     {
-        var refs = variantEntry.VariantEntryRefs.Where(r => r.ComponentLexemesRS.Contains(target)).ToArray();
-        return refs.FirstOrDefault(r => r.ComponentLexemesRS.Count == 1) ?? refs.FirstOrDefault();
+        return variantEntry.VariantEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Contains(target));
     }
 
     private ComplexFormComponent ToEntryReference(ILexEntry component, ILexEntry complexEntry)

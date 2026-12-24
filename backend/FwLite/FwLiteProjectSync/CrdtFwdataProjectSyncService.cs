@@ -148,7 +148,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         fwdataChanges += await ComplexFormTypeSync.Sync(currentFwDataComplexFormTypes, await crdtApi.GetComplexFormTypes().ToArrayAsync(), fwdataApi);
 
         var currentFwDataVariantTypes = await fwdataApi.GetVariantTypes().ToArrayAsync();
-        crdtChanges += await VariantTypeSync.Sync(projectSnapshot.VariantTypes, currentFwDataVariantTypes, crdtApi);
+        crdtChanges += await VariantTypeSync.Sync(
+            WithTypesAddedOnBothSides(projectSnapshot.VariantTypes, currentFwDataVariantTypes, await crdtApi.GetVariantTypes().ToArrayAsync()),
+            currentFwDataVariantTypes, crdtApi);
         var currentCrdtVariantTypes = await crdtApi.GetVariantTypes().ToArrayAsync();
         fwdataChanges += await VariantTypeSync.Sync(currentFwDataVariantTypes, currentCrdtVariantTypes, fwdataApi);
 
@@ -157,15 +159,53 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync(), fwdataApi);
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
+        var snapshotEntries = await WithVariantsAddedOnBothSides(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
-        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(projectSnapshot.Entries, knownVariantTypes), currentFwDataEntries, crdtApi);
+        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(snapshotEntries, knownVariantTypes), currentFwDataEntries, crdtApi);
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
         fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(currentFwDataEntries, crdtVariantTypes),
             WithoutOtherVariantTypes(await crdtApi.GetAllEntries().ToArrayAsync(), crdtVariantTypes), fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
+    }
+
+    /// <summary>
+    /// When both sides added the same link since the last sync, the CRDT keeps its own, and its values would overwrite FieldWorks's.
+    /// So this takes the CRDT's as the last synced link, but only what FieldWorks has too: the first diff then brings FieldWorks's
+    /// values to the CRDT, and the second one what only the CRDT has to FieldWorks.
+    /// The CRDT also keeps its own when it was added offline before the synced one: then it has another id than in the snapshot.
+    /// </summary>
+    private static async Task<Entry[]> WithVariantsAddedOnBothSides(Entry[] snapshot, Entry[] fwData, IMiniLcmApi crdtApi)
+    {
+        var fwDataEntries = fwData.Where(e => e.VariantOf.Count > 0).ToDictionary(e => e.Id);
+        if (fwDataEntries.Count == 0) return snapshot;
+        var crdtLinks = (await crdtApi.GetEntriesByIds(fwDataEntries.Keys)).SelectMany(e => e.VariantOf).ToDictionary(v => v.Key());
+        return [.. snapshot.Select(entry =>
+        {
+            if (!fwDataEntries.TryGetValue(entry.Id, out var fwDataEntry)) return entry;
+            var links = entry.VariantOf.ToDictionary(v => v.Key());
+            foreach (var fwDataLink in fwDataEntry.VariantOf)
+            {
+                if (!crdtLinks.TryGetValue(fwDataLink.Key(), out var crdtLink)) continue;
+                if (links.TryGetValue(fwDataLink.Key(), out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;
+                links[fwDataLink.Key()] = crdtLink with
+                {
+                    Types = [.. crdtLink.Types.Where(t => fwDataLink.Types.Any(f => f.Id == t.Id))],
+                    Comment = new(crdtLink.Comment.Where(c => fwDataLink.Comment.ContainsKey(c.Key)).ToDictionary()),
+                };
+            }
+            return entry with { VariantOf = [.. links.Values] };
+        })];
+    }
+
+    private static VariantType[] WithTypesAddedOnBothSides(VariantType[] snapshot, VariantType[] fwData, VariantType[] crdt)
+    {
+        var added = from fwDataType in fwData.ExceptBy(snapshot.Select(t => t.Id), t => t.Id)
+                    join crdtType in crdt on fwDataType.Id equals crdtType.Id
+                    select crdtType with { Name = new(crdtType.Name.Values.Where(n => fwDataType.Name.Values.ContainsKey(n.Key)).ToDictionary()) };
+        return [.. snapshot, .. added];
     }
 
     private static Entry[] WithoutOtherVariantTypes(Entry[] entries, HashSet<Guid> types)
