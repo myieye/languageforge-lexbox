@@ -491,11 +491,14 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     if (options && options.order.field !== SortField.Headword) return [];
     const defaultWs = writingSystems.vernacular[0].wsId;
     const sortWs = pickWs(options?.order.writingSystem ?? defaultWs, defaultWs);
+    const initials = this.getFilteredSortedEntries(query, options).map(entry =>
+      (entry.citationForm[sortWs] || entry.lexemeForm[sortWs] || '').match(/^\p{L}/u)?.[0] ?? '');
+    const lastLetter = initials.findLastIndex(initial => initial);
     const letters: IEntryLetter[] = [];
-    this.getFilteredSortedEntries(query, options).forEach((entry, index) => {
-      const letter = (entry.citationForm[sortWs] || entry.lexemeForm[sortWs] || '').match(/^\p{L}/u)?.[0] ?? '';
+    initials.forEach((letter, index) => {
       const current = letters.at(-1);
-      if (current && (!letter || current.letter.localeCompare(letter, sortWs, {sensitivity: 'base'}) === 0)) return;
+      if (current && !letter && index < lastLetter) return;
+      if (current && current.letter.localeCompare(letter, sortWs, {sensitivity: 'base'}) === 0) return;
       letters.push({letter, index});
     });
     return letters;

@@ -716,10 +716,11 @@
 {/if}
 <!-- The keys come from the rows, which are buttons. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<!-- What is inside isn't indented, so that branches changing the list still merge. -->
 <div class="flex-1 h-full min-h-0 flex" bind:this={listElem}>
 {#if showLetterBar}
   <!-- First in the document, since every row after it is a tab stop. -->
-  <LetterBar class="order-last shrink-0 w-7 -me-2 md:w-6 md:me-0 @max-[12rem]/list:hidden"
+  <LetterBar class="order-last shrink-0 w-7 -me-2 md:w-6 md:me-1 @max-[12rem]/list:hidden"
              letters={shownLetters ?? []}
              current={currentLetter}
              writingSystem={shownSortWs}

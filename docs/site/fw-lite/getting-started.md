@@ -112,6 +112,12 @@ the open word, or press <kbd>Alt</kbd>+<kbd>Page Up</kbd> and <kbd>Alt</kbd>+<kb
 With a filter such as **Missing: Pictures**, that takes you through everything that still needs
 one.
 
+To jump to a letter, select it in the bar to the right of the list, or drag along the bar. All the
+words stay in the list. The bar follows your language's own alphabet, so a letter such as *ng* gets
+its own place if your project sorts it as one. **#** stands for words that start with something else,
+such as a digit. The bar shows when the list has 30 words or more and is sorted by headword; a search
+sorts by best match unless you choose another order.
+
 ## Your changes sync on their own
 
 You don't have to save your work to the server by hand. While the app is open and online,
