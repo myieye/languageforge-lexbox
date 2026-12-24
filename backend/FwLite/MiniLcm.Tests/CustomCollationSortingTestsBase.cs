@@ -60,6 +60,42 @@ public abstract class CustomCollationSortingTestsBase : MiniLcmTestBase
         headwords.Should().Equal("ha", "cha");
     }
 
+    private async Task<(string Letter, string? FirstWord)[]> Letters(SortOptions order)
+    {
+        var letters = await Api.GetEntryLetters(null, new IndexQueryOptions(order));
+        var words = await Api.GetEntries(new QueryOptions(order)).Select(e => e.LexemeForm[order.WritingSystem].Normalize()).ToArrayAsync();
+        return [..letters.Select(l => (l.Letter, (string?)words[l.Index]))];
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EntryLetters_FollowIcuCollationRules(bool ascending)
+    {
+        WritingSystemId wsId = "en-x-icu-test";
+        await CreateWritingSystemWithCollation(NewWs(wsId) with { IcuCollationRules = "&n < ng <<< Ng &z < a" });
+        await SortedHeadwords(wsId, "nzo", "nga", "Ngo", "o", "náb", "apple", "zebra");
+
+        var letters = await Letters(new SortOptions(SortField.Headword, wsId, ascending));
+
+        letters.Where(l => l.Letter != "").Should().Equal(ascending
+            ? [("n", "nzo"), ("Ng", "Ngo"), ("o", "o"), ("z", "zebra"), ("a", "apple")]
+            : [("a", "apple"), ("z", "zebra"), ("o", "o"), ("Ng", "nga"), ("n", "náb")]);
+    }
+
+    [Fact]
+    public async Task EntryLetters_FollowSystemCollationLocale()
+    {
+        WritingSystemId wsId = "cs";
+        await CreateWritingSystemWithCollation(NewWs(wsId) with { SystemCollationLocale = "cs" });
+        await SortedHeadwords(wsId, "cha", "ha", "čaj", "cep", "ábel", "abc", "ihned");
+
+        var letters = await Letters(new SortOptions(SortField.Headword, wsId));
+
+        letters.Where(l => l.Letter != "").Should()
+            .Equal(("a", "abc"), ("c", "cep"), ("č", "čaj"), ("h", "ha"), ("ch", "cha"), ("i", "ihned"));
+    }
+
     [Fact]
     public async Task ComplexForms_SortByDefaultVernacularCollation()
     {
