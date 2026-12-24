@@ -750,6 +750,36 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>The snapshot is saved last. When a sync stops before that, the next one starts from the old snapshot again</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASyncThatStoppedHalfWay_CanRunAgain(bool fieldWorksWasSaved)
+    {
+        var newOwner = await CreateEntry("new owner");
+        await FwData.CreateVariant(Link(SenseId, Free));
+        await FwData.CreateVariant(Link(OtherSenseId, Free));
+        await FwData.CreateVariant(Link(newOwner.Senses[0].Id));
+        await Import();
+        var snapshot = await SavedSnapshot();
+        await FwData.MoveSense(newOwner.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await FwData.DeleteVariant(Link(newOwner.Senses[0].Id) with { MainEntryId = newOwner.Id });
+        await FwData.CreateVariant(LinkWithEverything());
+        var liteLink = (await VariantOf(Crdt, _variant)).Single(v => v.MainSenseId == OtherSenseId);
+        await Crdt.RemoveVariantType(liteLink, Free);
+        await Crdt.AddVariantType(liteLink, Spelling);
+        await Crdt.DeleteVariant((await VariantOf(Crdt, _variant)).Single(v => v.MainSenseId == SenseId));
+
+        if (fieldWorksWasSaved) await fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        else await EntrySync.SyncFull(snapshot.Entries, await FwData.GetAllEntries().ToArrayAsync(), Crdt);
+        await Sync();
+
+        var links = await VariantOf(FwData, _variant);
+        links.Select(l => (l.MainSenseId, string.Join(',', l.Types.Select(t => t.Id)))).Should().BeEquivalentTo(
+            new (Guid?, string)[] { (null, $"{Free},{Dialectal}"), (OtherSenseId, $"{Spelling}") });
+        await ShouldBeInSync();
+    }
+
     /// <summary>The device that moved the sense didn't know the links, and the one that added them didn't know the move</summary>
     [Fact]
     public async Task LinksAddedWhileTheSenseMovedElsewhere_FollowItInTheNextSync()
