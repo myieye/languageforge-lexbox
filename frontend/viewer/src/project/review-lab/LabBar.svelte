@@ -18,7 +18,7 @@
 <!-- Not part of the design: lets one person try every side of it -->
 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-dashed bg-muted/50 px-2 py-1 text-xs" data-testid="lab-bar">
   <span class="text-muted-foreground">Experiment. You are</span>
-  <div class="flex gap-1">
+  <div class="flex flex-wrap gap-1">
     {#each roles as {role, label} (role)}
       <Button size="xs" variant={reviewLab.role === role ? 'default' : 'outline'} aria-pressed={reviewLab.role === role}
         onclick={() => become(role)}>{label}</Button>

@@ -10,6 +10,8 @@
   import {t} from 'svelte-i18n-lingui';
   import {useViewService} from '$lib/views/view-service.svelte';
 
+  import {reviewLab} from '$project/review-lab/review-lab.svelte';
+
   interface Props extends WithoutChildrenOrChild<ListItemProps> {
     entry?: IEntry;
     badge?: Snippet;
@@ -86,6 +88,14 @@
           </Badge>
         {/if}
       </div>
+    {/if}
+    {#if reviewLab.on}
+      {@const suggestions = reviewLab.waitingOn(entry.id).filter(i => i.kind === 'suggestion')}
+      {#if suggestions.length}
+        <Badge variant="outline" class="mt-1 border-dashed" data-no-search-highlight>
+          {suggestions.some(i => !i.before) ? 'Suggested word, not in the dictionary yet' : 'Has a suggestion'}
+        </Badge>
+      {/if}
     {/if}
   {/if}
 </ListItem>

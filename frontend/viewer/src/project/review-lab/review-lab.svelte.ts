@@ -55,7 +55,8 @@ function isList(value: unknown): value is WithId[] {
 export function applyChange<T>(before: T | undefined, after: T, now: T | undefined): T {
   if (same(before, after)) return (now ?? after);
   if (isList(after) && isList(before ?? []) && isList(now ?? [])) {
-    const [was, is] = [(before ?? []) as unknown as WithId[], (now ?? []) as unknown as WithId[]];
+    const was: WithId[] = isList(before) ? before : [];
+    const is: WithId[] = isList(now) ? now : [];
     const kept = is
       .filter(item => !was.some(w => w.id === item.id) || after.some(a => a.id === item.id))
       .map(item => {
@@ -68,7 +69,7 @@ export function applyChange<T>(before: T | undefined, after: T, now: T | undefin
   if (after && typeof after === 'object' && !Array.isArray(after)) {
     const [was, is] = [(before ?? {}) as Record<string, unknown>, (now ?? {}) as Record<string, unknown>];
     const result: Record<string, unknown> = {...is};
-    for (const key of new Set([...Object.keys(was), ...Object.keys(after)])) {
+    for (const key of Object.keys({...was, ...after})) {
       const wanted = (after as Record<string, unknown>)[key];
       if (wanted === undefined) delete result[key];
       else result[key] = applyChange(was[key], wanted, is[key]);
@@ -151,12 +152,9 @@ class ReviewLab {
     return this.waiting.filter(i => i.after && !i.before && i.kind === 'suggestion' && this.canSee(i)).map(i => copy(i.after!));
   }
 
-  /** The word as the current person sees it: their own waiting work in place. */
+  /** This design shows everyone the dictionary as it is, the author included. */
   view(entryId: string): IEntry | undefined {
-    const own = this.waiting.find(i => i.entryId === entryId && i.author === this.me && i.kind === 'suggestion');
-    const now = this.live(entryId);
-    if (own?.after) return copy(applyChange(own.before, own.after, now));
-    return now ?? this.suggestedWords().find(e => e.id === entryId);
+    return this.live(entryId) ?? this.suggestedWords().find(e => e.id === entryId);
   }
 
   needsFirst(item: LabItem): LabItem | undefined {
@@ -270,7 +268,7 @@ export function itemLabel(item: LabItem): string {
 function seed(host: LabHost): LabItem[] {
   const day = 24 * 60 * 60 * 1000;
   let age = 12;
-  const plain = host.entries().filter(e => e.senses.length === 1 && e.senses[0].gloss.en && e.senses[0].gloss.en.length > 3 && !e.components.length);
+  const plain = host.entries().filter(e => e.senses.length === 1 && /^[a-z ]{4,20}$/.test(e.senses[0].gloss.en ?? '') && ['Verb', 'Noun'].includes(e.senses[0].partOfSpeech?.name.en ?? ''));
   const pick = (n: number) => copy(plain[n * 7 + 3]);
   const rich = (text: string, ws = 'en') => ({spans: [{text, ws}]});
 

@@ -1,11 +1,12 @@
 <script lang="ts" module>
-  export type View = 'dashboard' | 'browse' | 'tasks' | 'activity' | 'plugins' | 'media-manager';
+  export type View = 'dashboard' | 'browse' | 'tasks' | 'activity' | 'plugins' | 'media-manager' | 'review';
 </script>
 
 <script lang="ts">
   import * as Sidebar from '$lib/components/ui/sidebar';
   import {Icon} from '$lib/components/ui/icon';
   import type {IconClass} from '../lib/icon-class';
+  import {reviewLab} from '$project/review-lab/review-lab.svelte';
   import {useFwLiteConfig} from '../lib/services/service-provider';
   import ProjectDropdown from './ProjectDropdown.svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -99,6 +100,11 @@
         <Sidebar.Menu>
           {@render ViewButton('dashboard', 'i-mdi-view-dashboard', $t`Dashboard`)}
           {@render ViewButton('browse', 'i-mdi-book-alphabet', $t`Browse`, formatNumber(stats.current?.totalEntryCount))}
+          {#if reviewLab.on && reviewLab.isManager}
+            {@render ViewButton('review', 'i-mdi-check-circle-outline', 'Review', formatNumber(reviewLab.waiting.length))}
+          {:else if reviewLab.needsApproval}
+            {@render ViewButton('review', 'i-mdi-check-circle-outline', 'My suggestions', formatNumber(reviewLab.mine.length))}
+          {/if}
           {#if !projectContext.featuresLoaded || features.write}
             {@render ViewButton('tasks', 'i-mdi-checkbox-marked', $t`Tasks`)}
           {/if}
