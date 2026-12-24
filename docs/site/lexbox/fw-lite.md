@@ -80,7 +80,8 @@ that someone sends from FieldWorks after the reset does the same.
 So press **Sync FieldWorks Lite** before the admin downloads the backup, and don't restore an
 older one. If an older backup is all you have, don't sync afterwards. Write to
 [lexbox_support@groups.sil.org](mailto:lexbox_support@groups.sil.org) first: as long as nobody
-has synced, the newer words can still be sent back to FieldWorks.
+has synced, the newer words can still be sent back to FieldWorks. Say so if the team has added
+audio or pictures since the backup, because those need extra care.
 
 ## Questions {/* #if-something-goes-wrong */}
 
