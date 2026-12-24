@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using FluentValidation;
@@ -74,6 +75,7 @@ public class FwDataMiniLcmApi(
     internal IEnumerable<ILexEntryType> ComplexFormTypesFlattened => ComplexFormTypes.PossibilitiesOS.Cast<ILexEntryType>().Flatten();
 
     private ICmPossibilityList VariantTypes => Cache.LangProject.LexDbOA.VariantEntryTypesOA;
+    internal IEnumerable<ILexEntryType> VariantTypesFlattened => VariantTypes.PossibilitiesOS.Cast<ILexEntryType>().Flatten();
     private ICmPossibilityList Publications => Cache.LangProject.LexDbOA.PublicationTypesOA;
 
     public void Dispose()
@@ -696,29 +698,83 @@ public class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<VariantType> GetVariantTypes()
     {
-        return VariantTypes.PossibilitiesOS
-            .Select(t => new VariantType() { Id = t.Guid, Name = FromLcmMultiString(t.Name) })
-            .ToAsyncEnumerable();
+        return VariantTypesFlattened.Select(ToVariantType).ToAsyncEnumerable();
     }
 
     public Task<VariantType?> GetVariantType(Guid id)
     {
-        return GetVariantTypes().FirstOrDefaultAsync(t => t.Id == id).AsTask();
+        return Task.FromResult(FindVariantType(id) is { } type ? ToVariantType(type) : null);
     }
 
-    public Task<VariantType> CreateVariantType(VariantType variantType) => throw new NotImplementedException();
-    public Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update) => throw new NotImplementedException();
-    public Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null) => throw new NotImplementedException();
-    public Task DeleteVariantType(Guid id) => throw new NotImplementedException();
-    public Task<Variant> CreateVariant(Variant variant) => throw new NotImplementedException();
-    public Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null) => throw new NotImplementedException();
-    public Task DeleteVariant(Variant variant) => throw new NotImplementedException();
-    public Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null) => throw new NotImplementedException();
-    public Task RemoveVariantType(Variant variant, Guid variantTypeId) => throw new NotImplementedException();
-    public Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position) => throw new NotImplementedException();
-    public Task SubmitCreateVariant(Variant variant) => throw new NotImplementedException();
-    public Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update) => throw new NotImplementedException();
-    public Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update) => throw new NotImplementedException();
+    private ILexEntryType? FindVariantType(Guid id) => VariantTypesFlattened.FirstOrDefault(t => t.Guid == id);
+
+    private VariantType ToVariantType(ILexEntryType t)
+    {
+        return new VariantType { Id = t.Guid, Name = FromLcmMultiString(t.Name) };
+    }
+
+    public Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        if (variantType.Id == default) variantType.Id = Guid.NewGuid();
+        if (FindVariantType(variantType.Id) is { } existing) return Task.FromResult(ToVariantType(existing));
+        var lexVariantType = null as ILexEntryType;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create variant type",
+            "Remove variant type",
+            Cache.ActionHandlerAccessor,
+            () =>
+            {
+                lexVariantType = Cache.ServiceLocator
+                    .GetInstance<ILexEntryTypeFactory>()
+                    .Create(variantType.Id);
+                VariantTypes.PossibilitiesOS.Add(lexVariantType);
+                UpdateLcmMultiString(lexVariantType.Name, variantType.Name);
+            });
+        return Task.FromResult(ToVariantType(lexVariantType!));
+    }
+
+    public Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        var type = FindVariantType(id) ?? throw NotFoundException.ForType<VariantType>(id);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Variant Type",
+            "Revert Variant Type",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                var updateProxy = new UpdateVariantTypeProxy(type, this);
+                update.Apply(updateProxy);
+            });
+        return Task.FromResult(ToVariantType(type));
+    }
+
+    public async Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        await VariantTypeSync.Sync(before, after, api ?? this);
+        return ToVariantType(FindVariantType(after.Id) ?? throw NotFoundException.ForType<VariantType>(after.Id));
+    }
+
+    public Task DeleteVariantType(Guid id)
+    {
+        var type = FindVariantType(id);
+        if (type is null) return Task.CompletedTask;
+        if (type.IsProtected)
+        {
+            // The next sync brings it back in the CRDT
+            logger.LogWarning("Not deleting variant type {Id}, because FieldWorks protects it", id);
+            return Task.CompletedTask;
+        }
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Variant Type",
+            "Revert delete",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                // Deleting would take the sub-types with it, and take them off every link
+                var siblings = type.Owner is ICmPossibility parent ? parent.SubPossibilitiesOS : VariantTypes.PossibilitiesOS;
+                var index = siblings.IndexOf(type);
+                foreach (var subType in type.SubPossibilitiesOS.ToArray()) siblings.Insert(++index, subType);
+                type.Delete();
+            });
+        return Task.CompletedTask;
+    }
 
     public IAsyncEnumerable<Publication> GetPublications()
     {
@@ -768,6 +824,8 @@ public class FwDataMiniLcmApi(
                     ..entry.ComplexFormEntries.Select(complexEntry => ToEntryReference(entry, complexEntry)),
                     ..entry.AllSenses.SelectMany(sense => sense.ComplexFormEntries.Select(complexEntry => ToSenseReference(sense, complexEntry)))
                 ],
+                VariantOf = ToVariantOf(entry),
+                Variants = ToVariants(entry),
                 // ILexEntry.PublishIn is a virtual property that inverts DoNotPublishInRC against all publications
                 PublishIn = entry.PublishIn.Select(FromLcmPossibility).ToList(),
             };
@@ -797,6 +855,63 @@ public class FwDataMiniLcmApi(
                 ILexSense s => ToSenseReference(s, entry),
                 _ => throw new NotSupportedException($"object type {o.ClassName} not supported")
             }).DistinctBy(c => (c.ComponentEntryId, c.ComplexFormEntryId, c.ComponentSenseId));
+    }
+
+    private List<Variant> ToVariantOf(ILexEntry entry)
+    {
+        return [.. entry.VariantEntryRefs
+            .SelectMany(r => r.ComponentLexemesRS)
+            .Distinct()
+            .Select(target => ToVariant(entry, target))
+            .OfType<Variant>()
+            .Order(Variant.VariantOfOrder)];
+    }
+
+    private List<Variant> ToVariants(ILexEntry entry)
+    {
+        return [.. entry.AllSenses.Prepend<ICmObject>(entry)
+            .SelectMany(target => VariantBackRefs(target).Select(r => r.OwningEntry).Distinct()
+                .Select(variantEntry => ToVariant(variantEntry, target)))
+            .OfType<Variant>()
+            .Order(Variant.VariantsOrder)];
+    }
+
+    private static IEnumerable<ILexEntryRef> VariantBackRefs(ICmObject target) => target switch
+    {
+        ILexEntry entry => entry.VariantFormEntryBackRefs,
+        ILexSense sense => sense.VariantFormEntryBackRefs,
+        _ => []
+    };
+
+    private Variant? ToVariant(ILexEntry variantEntry, ICmObject target)
+    {
+        var mainEntry = target as ILexEntry ?? (target as ILexSense)?.Entry;
+        if (mainEntry is null || VariantRefFor(variantEntry, target) is not { } variantRef) return null;
+        return new Variant
+        {
+            VariantEntryId = variantEntry.Guid,
+            VariantHeadword = variantEntry.LexEntryHeadwordOrUnknown(),
+            MainEntryId = mainEntry.Guid,
+            MainSenseId = (target as ILexSense)?.Guid,
+            MainHeadword = mainEntry.LexEntryHeadwordOrUnknown(),
+            Types = [.. variantRef.VariantEntryTypesRS
+                // A type from another list isn't one of ours, so a sync must not see it and take it off
+                .Where(t => t.OwningList == VariantTypes)
+                .DistinctBy(t => t.Guid)
+                .Select((t, i) => new VariantTypeRef { Id = t.Guid, Order = i + 1 })],
+            HideMinorEntry = variantRef.HideMinorEntry != 0,
+            Comment = FromLcmMultiString(variantRef.Summary),
+        };
+    }
+
+    /// <summary>
+    /// The LexEntryRef that holds the fields of a link. FLEx can have several with the same target:
+    /// always the same one must be used, or an edit is never seen and the sync never settles.
+    /// </summary>
+    private static ILexEntryRef? VariantRefFor(ILexEntry variantEntry, ICmObject target)
+    {
+        var refs = variantEntry.VariantEntryRefs.Where(r => r.ComponentLexemesRS.Contains(target)).ToArray();
+        return refs.FirstOrDefault(r => r.ComponentLexemesRS.Count == 1) ?? refs.FirstOrDefault();
     }
 
     private ComplexFormComponent ToEntryReference(ILexEntry component, ILexEntry complexEntry)
@@ -1209,6 +1324,15 @@ public class FwDataMiniLcmApi(
                             var complexLexEntry = EntriesRepository.GetObject(complexForm.ComplexFormEntryId);
                             AddComplexFormComponent(complexLexEntry, complexForm);
                         }
+
+                        foreach (var variant in entry.VariantOf.Concat(entry.Variants))
+                        {
+                            AddVariant(variant with
+                            {
+                                VariantEntryId = variant.VariantEntryId == default ? entry.Id : variant.VariantEntryId,
+                                MainEntryId = variant.MainEntryId == default ? entry.Id : variant.MainEntryId
+                            });
+                        }
                     }
                     // Remove publications not in entry.PublishIn from lexEntry.PublishIn
                     foreach (var lcmPub in Publications.PossibilitiesOS.Where(p => entry.PublishIn.All(ep => ep.Id != p.Guid)))
@@ -1389,15 +1513,17 @@ public class FwDataMiniLcmApi(
     /// A sync must not fail on a link FieldWorks refuses. Skipping it is enough: the next sync finds it missing here and undoes it in the CRDT.
     /// <see cref="UpdateEntry(Entry, Entry, IMiniLcmApi?)"/> does tell the user.
     /// </summary>
-    private bool SkipRefusedLink(ComplexFormComponent component)
+    private bool SkipRefusedLink(ILexEntry owner, ICmObject target)
     {
-        if (!FieldWorksRefusesLink(EntriesRepository.GetObject(component.ComplexFormEntryId), FindSenseOrEntryComponent(component)))
-            return false;
-        logger.LogWarning("Skipped a component link that would create a loop in FieldWorks: {ComplexFormEntryId} to {ComponentEntryId}, sense {ComponentSenseId}",
-            component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
+        if (!FieldWorksRefusesLink(owner, target)) return false;
+        logger.LogWarning("Skipped a change of a component or variant link that FieldWorks refuses because of a loop: {OwnerEntryId} to {TargetId}",
+            owner.Guid, target.Guid);
         _skippedRefusedLink = true;
         return true;
     }
+
+    private bool SkipRefusedLink(ComplexFormComponent component) =>
+        SkipRefusedLink(EntriesRepository.GetObject(component.ComplexFormEntryId), FindSenseOrEntryComponent(component));
 
     internal void RemoveComplexFormComponent(ILexEntry lexEntry, ComplexFormComponent component)
     {
@@ -1420,6 +1546,173 @@ public class FwDataMiniLcmApi(
             entryRef.ComponentLexemesRS.Remove(lexComponent);
         }
         //not throwing to match CRDT behavior
+    }
+
+    public Task<Variant> CreateVariant(Variant variant)
+    {
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Variant",
+            "Remove Variant",
+            Cache.ServiceLocator.ActionHandler,
+            () => AddVariant(variant));
+        return Task.FromResult(GetVariant(variant));
+    }
+
+    private Variant GetVariant(Variant variant)
+    {
+        return (TryFindVariantEnds(variant, out var variantEntry, out var target) ? ToVariant(variantEntry, target) : null)
+            ?? throw NotFoundException.ForType<Variant>(variant.VariantEntryId);
+    }
+
+    /// <summary>A sense is enough to find the link: it may have moved to another entry since</summary>
+    private bool TryFindVariantEnds(Variant variant, [NotNullWhen(true)] out ILexEntry? variantEntry, [NotNullWhen(true)] out ICmObject? target)
+    {
+        target = null;
+        if (!EntriesRepository.TryGetObject(variant.VariantEntryId, out variantEntry)) return false;
+        if (variant.MainSenseId is { } senseId)
+            target = SenseRepository.TryGetObject(senseId, out var sense) ? sense : null;
+        else
+            target = EntriesRepository.TryGetObject(variant.MainEntryId, out var entry) ? entry : null;
+        return target is not null;
+    }
+
+    /// <summary>
+    /// must be called as part of an lcm action
+    /// </summary>
+    private void AddVariant(Variant variant)
+    {
+        if (!TryFindVariantEnds(variant, out var variantEntry, out var target))
+            throw NotFoundException.ForType<Variant>(variant.VariantEntryId);
+        if (VariantRefFor(variantEntry, target) is not null) return;
+        ThrowIfFieldWorksRefuses(variantEntry, target);
+        // Not MakeVariantOf: it adds the type "Unspecified Variant" when there is none
+        var entryRef = CreateVariantRef(variantEntry, variantEntry.EntryRefsOS.Count);
+        entryRef.HideMinorEntry = variant.HideMinorEntry ? 1 : 0;
+        UpdateLcmMultiString(entryRef.Summary, variant.Comment);
+        foreach (var typeRef in variant.Types)
+        {
+            // The type may have been deleted
+            if (FindVariantType(typeRef.Id) is { } type) entryRef.VariantEntryTypesRS.Add(type);
+        }
+        entryRef.ComponentLexemesRS.Add(target);
+    }
+
+    private ILexEntryRef CreateVariantRef(ILexEntry variantEntry, int index)
+    {
+        var entryRef = Cache.ServiceLocator.GetInstance<ILexEntryRefFactory>().Create();
+        variantEntry.EntryRefsOS.Insert(index, entryRef);
+        entryRef.RefType = LexEntryRefTags.krtVariant;
+        return entryRef;
+    }
+
+    public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        await Cache.DoUsingNewOrCurrentUOW("Update Variant",
+            "Revert Variant",
+            async () =>
+            {
+                _skippedRefusedLink = false;
+                await VariantSync.Sync(before, after, api ?? this);
+                if (_skippedRefusedLink) throw RefusedLinkException();
+            });
+        return GetVariant(after);
+    }
+
+    public Task DeleteVariant(Variant variant)
+    {
+        if (!TryFindVariantEnds(variant, out var variantEntry, out var target)) return Task.CompletedTask;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Variant",
+            "Add Variant",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                foreach (var entryRef in variantEntry.VariantEntryRefs.Where(r => r.ComponentLexemesRS.Contains(target)).ToArray())
+                {
+                    RemoveAll(entryRef.ComponentLexemesRS, target);
+                    DeleteIfEmpty(entryRef);
+                }
+            });
+        return Task.CompletedTask;
+    }
+
+    // FLEx data can hold the same object twice
+    private static void RemoveAll<T>(IList<T> list, T item)
+    {
+        while (list.Remove(item)) { }
+    }
+
+    private static void DeleteIfEmpty(ILexEntryRef entryRef)
+    {
+        if (entryRef.IsValidObject && entryRef.ComponentLexemesRS.Count == 0) entryRef.Delete();
+    }
+
+    /// <summary>
+    /// Edits the ref of one link, if the link still exists. The fields are on the ref, so when it has other targets,
+    /// this one gets a ref of its own first: the other links must not change.
+    /// </summary>
+    private void EditVariantRef(string action, Variant variant, Action<ILexEntryRef> edit, Func<ILexEntryRef, bool>? isNeeded = null)
+    {
+        if (!TryFindVariantEnds(variant, out var variantEntry, out var target)) return;
+        if (VariantRefFor(variantEntry, target) is not { } entryRef || isNeeded?.Invoke(entryRef) is false) return;
+        var isShared = entryRef.ComponentLexemesRS.Any(o => o != target);
+        if (isShared && SkipRefusedLink(variantEntry, target)) return;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW(action,
+            "Revert " + action,
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                if (isShared) entryRef = MoveToOwnRef(variantEntry, entryRef, target);
+                edit(entryRef);
+            });
+    }
+
+    private ILexEntryRef MoveToOwnRef(ILexEntry variantEntry, ILexEntryRef sharedRef, ICmObject target)
+    {
+        var newRef = CreateVariantRef(variantEntry, variantEntry.EntryRefsOS.IndexOf(sharedRef) + 1);
+        newRef.HideMinorEntry = sharedRef.HideMinorEntry;
+        newRef.Summary.CopyAlternatives(sharedRef.Summary);
+        foreach (var type in sharedRef.VariantEntryTypesRS) newRef.VariantEntryTypesRS.Add(type);
+        RemoveAll(sharedRef.ComponentLexemesRS, target);
+        newRef.ComponentLexemesRS.Add(target);
+        return newRef;
+    }
+
+    public Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null)
+    {
+        // The type may have been deleted
+        if (FindVariantType(variantTypeId) is not { } type) return Task.CompletedTask;
+        EditVariantRef("Add Variant Type", variant,
+            entryRef => InsertVariantType(entryRef.VariantEntryTypesRS, type, position),
+            entryRef => !entryRef.VariantEntryTypesRS.Contains(type));
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        if (FindVariantType(variantTypeId) is not { } type) return Task.CompletedTask;
+        EditVariantRef("Remove Variant Type", variant,
+            entryRef => RemoveAll(entryRef.VariantEntryTypesRS, type),
+            entryRef => entryRef.VariantEntryTypesRS.Contains(type));
+        return Task.CompletedTask;
+    }
+
+    public Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
+    {
+        if (FindVariantType(variantTypeId) is not { } type) return Task.CompletedTask;
+        EditVariantRef("Move Variant Type", variant,
+            entryRef =>
+            {
+                RemoveAll(entryRef.VariantEntryTypesRS, type);
+                InsertVariantType(entryRef.VariantEntryTypesRS, type, position);
+            },
+            entryRef => entryRef.VariantEntryTypesRS.Contains(type));
+        return Task.CompletedTask;
+    }
+
+    private static void InsertVariantType(IList<ILexEntryType> types, ILexEntryType type, BetweenPosition? position)
+    {
+        if (types.FirstOrDefault(t => t.Guid == position?.Previous) is { } previous) types.Insert(types.IndexOf(previous) + 1, type);
+        else if (types.FirstOrDefault(t => t.Guid == position?.Next) is { } next) types.Insert(types.IndexOf(next), type);
+        else types.Add(type);
     }
 
     internal void AddComplexFormType(ILexEntry lexEntry, Guid complexFormTypeId)
@@ -1552,11 +1845,16 @@ public class FwDataMiniLcmApi(
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Entry",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
-            () =>
-            {
-                lexEntry.Delete();
-            });
+            () => DeleteWithEmptiedVariantRefs(lexEntry, lexEntry.AllSenses));
         return Task.CompletedTask;
+    }
+
+    /// <summary>liblcm takes a deleted object out of the variant refs that point to it, but leaves a ref without any target</summary>
+    private static void DeleteWithEmptiedVariantRefs(ICmObject lexObject, IEnumerable<ILexSense> senses)
+    {
+        var variantRefs = senses.Prepend(lexObject).SelectMany(VariantBackRefs).ToHashSet();
+        lexObject.Delete();
+        foreach (var variantRef in variantRefs) DeleteIfEmpty(variantRef);
     }
 
     internal void CreateSense(ILexEntry lexEntry, Sense sense, BetweenPosition? between = null)
@@ -1813,7 +2111,7 @@ public class FwDataMiniLcmApi(
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Sense",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
-            () => lexSense.Delete());
+            () => DeleteWithEmptiedVariantRefs(lexSense, lexSense.AllSenses));
         return Task.CompletedTask;
     }
 
@@ -2208,6 +2506,19 @@ public class FwDataMiniLcmApi(
         if (SkipRefusedLink(complexFormComponent)) return;
         await MoveComplexFormComponent(complexFormComponent, between);
     }
+    public async Task SubmitCreateVariant(Variant variant)
+    {
+        // Another side may have deleted an end
+        if (!TryFindVariantEnds(variant, out var variantEntry, out var target)) return;
+        if (VariantRefFor(variantEntry, target) is null && SkipRefusedLink(variantEntry, target)) return;
+        await CreateVariant(variant);
+    }
+    public Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        EditVariantRef("Update Variant", variant, entryRef => update.Apply(new UpdateVariantProxy(entryRef, this)));
+        return Task.CompletedTask;
+    }
+    public async Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update) => await UpdateVariantType(id, update);
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null) => await CreateSense(entryId, sense, position);
     public async Task SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind = MoveKind.Reorder) => await MoveSense(entryId, senseId, position, kind);
     public async Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update) => await UpdateSense(entryId, senseId, update);
