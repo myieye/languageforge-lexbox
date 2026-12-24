@@ -124,8 +124,8 @@ public sealed class FwLiteUser : IAsyncDisposable
     private async Task Sync(IServiceProvider services)
     {
         var project = await services.GetRequiredService<CurrentProjectService>().GetProjectData();
-        var remote = await services.GetRequiredService<CrdtHttpSyncService>().CreateProjectSyncable(project, _client);
         var syncDate = DateTimeOffset.UtcNow;
+        var remote = await services.GetRequiredService<CrdtHttpSyncService>().CreateProjectSyncable(project, _client, syncDate);
         var syncRepository = services.GetRequiredService<SyncRepository>();
         var dataModel = services.GetRequiredService<DataModel>();
         var unsynced = await syncRepository.GetUnsyncedCommits();

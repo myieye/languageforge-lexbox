@@ -137,6 +137,7 @@ public class CurrentProjectServiceTests : IAsyncLifetime
     {
         // contexts used directly, because opening the project twice in one process shares one migration
         var project = new CrdtProject("two-processes", Path.Join(TestProjectPath, "two-processes.sqlite"));
+        await LcmCrdtKernel.CreateDbFile(project.DbPath);
         await using var first = await NewDbContext(project);
         await using var second = await NewDbContext(project);
         await first.GetService<IMigrator>().MigrateAsync("20250115085006_InitialCreate");

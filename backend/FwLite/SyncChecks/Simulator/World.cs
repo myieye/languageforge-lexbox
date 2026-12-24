@@ -473,6 +473,7 @@ public sealed class World : IAsyncDisposable
     {
         var authors = _fwLiteUsers.ToDictionary(user => user.Value.ClientId, user => user.Key);
         authors.Add((await Simulation.Server.ReadFwLite()).ClientId, CommitAuthors.FieldWorks);
+        authors.Add(FwHeadless.Services.SyncWorker.FieldWorksClientId, CommitAuthors.FieldWorks);
         return authors;
     }
 

@@ -109,8 +109,6 @@ public class HeadlessServerTests : IAsyncLifetime
         await _fwLite.Sync();
         await _simulation.Server.Merge();
 
-        List<Finding> findings = [];
-        if (_simulation.ReadHub().Files.Gloss(3, 0) != FromFwLite) findings.Add(new Finding(FindingKind.Stuck, "LexSense.(owner)"));
-        Verdict.AssertOnlyKnownFailures(nameof(BothMoveTheSameSense_AndTheServerMerges), findings, SimulatorKnownFailures.All);
+        _simulation.ReadHub().Files.Gloss(3, 0).Should().Be(FromFwLite);
     }
 }

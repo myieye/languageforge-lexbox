@@ -4466,10 +4466,6 @@ msgstr "Buang audio"
 msgid "Remove from project"
 msgstr ""
 
-#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
-msgid "Remove the components first"
-msgstr ""
-
 #. Relevant view: Lite
 #. Classic view equivalent: "Remove sense"
 #. Tooltip on a trash-can button in the New Word dialog: removes the meaning from the word being created
@@ -4482,6 +4478,10 @@ msgstr ""
 #. Tooltip on a trash-can button in the New Entry dialog: removes the sense from the entry being created
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Remove sense"
+msgstr ""
+
+#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
+msgid "Remove the components first"
 msgstr ""
 
 #. In a plugin's change preview, after a field path like "Sense 2": this item will be deleted

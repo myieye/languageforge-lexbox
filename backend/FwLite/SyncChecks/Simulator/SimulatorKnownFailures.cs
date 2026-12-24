@@ -17,35 +17,10 @@ public static class SimulatorKnownFailures
         {
             Scenarios = new Dictionary<string, int> { [BrokenTool.MergeTool] = 1, [BrokenTool.RepairTool] = 1 },
         },
-        new(FindingKind.Stuck, "LexSense.(owner)", KnownFailure.NoIssueFound,
-            """
-            An FwLite user and a FLEx user move the same sense to different entries, and FwHeadless has to merge that. FLEx Bridge then
-            builds a message with L10NSharp, which throws because FwHeadless never sets up a LocalizationManager. FLEx does, so it can
-            merge this. Every later merge fails the same way, so no edit gets from FwLite to FLEx or back any more.
-            """)
-        {
-            Scenarios = new Dictionary<string, int> { [nameof(HeadlessServerTests.BothMoveTheSameSense_AndTheServerMerges)] = 1 },
-        },
         KilledWhileNoting(FindingKind.ErrorLogged, "FwHeadless.Services.SyncHostedService: JsonException", 3),
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss" + World.RightAfterMerge, 1),
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss", 1),
         KilledWhileNoting(FindingKind.Diverged, "LexSense.Gloss", 1),
-        new(FindingKind.WrongReport, World.PendingCommitsSubject + " (too few)", KnownFailure.NoIssueFound,
-            """
-            Someone edits after their app has sent its commits and before SyncRepository.UpdateSyncDate runs, which marks every commit without a date as synced.
-            The app then says that nothing is waiting, although Lexbox doesn't have that edit. The next sync does send it.
-            """)
-        {
-            Scenarios = new Dictionary<string, int> { [nameof(FwLiteScenarios.AnEditIsMadeDuringASync_WhenEverythingElseIsSent)] = 1 },
-        },
-        new(FindingKind.WrongReport, World.PendingCommitsSubject + " (too many)", KnownFailure.NoIssueFound,
-            """
-            Sending fails after someone else's commits have been received. They get no sync date either, so the app counts them as edits that wait to be sent.
-            The next sync that works corrects it.
-            """)
-        {
-            Scenarios = new Dictionary<string, int> { [nameof(FwLiteScenarios.LexboxStoresAnUpload_AndTheAnswerGetsLost)] = 1 },
-        },
         .. FoundByRandomPlans,
         new(FindingKind.EqualOrder, "LexEntry.(order)", KnownFailure.NoIssueFound,
             """
