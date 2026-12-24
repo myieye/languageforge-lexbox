@@ -891,6 +891,28 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Theory]
+    [InlineData("words ")]
+    [InlineData(" neele")]
+    [InlineData("\t neele \u00A0")]
+    [InlineData("ne ")] //crdt fts only kicks in at 3 chars
+    [InlineData("two words ")]
+    public async Task SpacesAroundTheSearchTextAreIgnored(string searchTerm)
+    {
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "neele two words" } });
+        (await Api.SearchEntries(searchTerm).Select(e => e.Id).ToArrayAsync()).Should().Equal(entry.Id);
+        (await Api.CountEntries(searchTerm)).Should().Be(1);
+        (await Api.GetEntryIndex(entry.Id, searchTerm)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task OnlySpacesIsNoSearch()
+    {
+        var all = await Api.CountEntries();
+        (await Api.CountEntries("  ")).Should().Be(all);
+        (await Api.SearchEntries("  ").CountAsync()).Should().Be(all);
+    }
+
+    [Theory]
     [InlineData("a", "a", true)]
     [InlineData("a", "A", true)]
     [InlineData("a", "Ã", false)]
