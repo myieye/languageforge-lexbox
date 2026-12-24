@@ -780,7 +780,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
 
         result.FwdataChanges.Should().Be(1, "FieldWorks clears the senses itself when the part of speech is deleted");
-        result.CrdtChanges.Should().Be(2, "the cleared part of speech of both senses is also written to CRDT");
+        result.CrdtChanges.Should().Be(0, "CRDT already cleared the senses itself");
         await AssertNextSyncIsQuiet();
     }
 
