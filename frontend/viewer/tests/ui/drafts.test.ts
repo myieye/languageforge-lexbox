@@ -53,6 +53,7 @@ test.describe('Text typed in a task', () => {
       document.body.dataset.saves = '0';
       const updateEntry = api.updateEntry.bind(api);
       api.updateEntry = (before, after) => {
+        document.body.dataset.sensesBefore = (document.body.dataset.sensesBefore ?? '') + before.senses.length;
         document.body.dataset.saves = String(Number(document.body.dataset.saves) + 1);
         return updateEntry(before, after);
       };
@@ -122,6 +123,7 @@ test.describe('Text typed in a task', () => {
     await field.pressSequentially('b');
     await page.keyboard.press('Escape');
     await expect(page.locator('body')).toHaveAttribute('data-saves', '2');
+    await expect(page.locator('body')).toHaveAttribute('data-senses-before', '01');
     const senses = await page.evaluate(async (id) => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses, id);
     expect(senses.map((s) => s.definition.en)).toEqual([saved('ab')]);
   });
