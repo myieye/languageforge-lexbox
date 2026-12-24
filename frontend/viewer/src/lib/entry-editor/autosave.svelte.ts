@@ -2,6 +2,7 @@ import {onDestroy} from 'svelte';
 
 import {ConnectionLostError, isConnectionLost, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
 import {tryStorage} from '$lib/utils/try-storage';
+import {logError} from '$lib/errors/global-errors';
 import {changedTexts, mergeEdits, same, type Edit} from './merge-edit';
 
 /**
@@ -112,7 +113,7 @@ export class Autosave<T extends {id: string}> {
         return;
       }
       this.options.onNotSaved(after, changedTexts(before, after));
-      setTimeout(() => { throw error; }); // for the global error handler
+      logError(error); // not shown, as it would cover the message with the text
     }
     this.#settle(id, (this.#unsaved.get(id) ?? []).filter((e) => e !== edit));
   }

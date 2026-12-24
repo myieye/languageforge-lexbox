@@ -52,6 +52,9 @@ test.describe('Edits that could not be saved', () => {
     await lexeme.fill('refuse me');
     await lexeme.blur();
     await expect(notSavedMessage(page)).toContainText('refuse me');
+    await page.waitForTimeout(300); // by now the error itself would cover the message
+    await expect(notSavedMessage(page)).toHaveAttribute('data-front', 'true');
+    await expect(page.getByText('Simulated refusal')).toHaveCount(0);
     await expect(lexeme).toHaveValue(originalLexeme);
 
     await projectPage.entryView.editGloss('later-gloss', 0, 'Eng');

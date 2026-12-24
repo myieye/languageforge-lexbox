@@ -85,6 +85,13 @@ export function onErrorEvent(event: ErrorEvent | PromiseRejectionEvent | Error) 
   AppNotification.error(simpleMessage, detail);
 }
 
+/** For an error the user already gets a better message about. */
+export function logError(error: unknown): void {
+  const errorEvent = unifyErrorEvent(error instanceof Error ? error : new Error(String(error)));
+  const {message, detail} = processErrorIntoDetails(errorEvent);
+  void tryLogErrorToDotNet(errorEvent, message, detail);
+}
+
 // .NET writes it to the log file and reports it to Mixpanel (scrubbed, unless the user opted out of analytics)
 async function tryLogErrorToDotNet(error: UnifiedErrorEvent, message: string, detail: string | undefined) {
   try {
