@@ -342,7 +342,7 @@ public class VariantTestsSharedRef(ProjectLoaderFixture fixture) : MiniLcmTestBa
     {
         var (main, senseBefore) = await GetLinks();
         var after = main.Copy();
-        if (edit == "add") after.Types.Insert(0, new() { Id = Spelling });
+        if (edit == "add") after.Types.Add(new() { Id = Spelling });
         if (edit == "remove") after.Types.Clear();
         if (edit == "flag") after.HideMinorEntry = false;
         if (edit == "comment") after.Comment["en"] = new RichString("own comment", "en");

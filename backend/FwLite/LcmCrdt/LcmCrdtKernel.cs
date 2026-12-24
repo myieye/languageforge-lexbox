@@ -48,6 +48,7 @@ namespace LcmCrdt;
 public static class LcmCrdtKernel
 {
     public const int ComponentLinksModelVersion = 3;
+    public const int VariantsModelVersion = 4;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -508,7 +509,7 @@ public static class LcmCrdtKernel
             .Add(ComponentLinksModelVersion, "Component links", v => v
                 //a link takes its entry from its sense, and loops through a sense are kept. Only for links added from this version on
                 .Change<AddEntryComponentChange>())
-            .Add(4, "Variants", v => v
+            .Add(VariantsModelVersion, "Variants", v => v
                 .Change<CreateVariantTypeChange>()
                 .Change<JsonPatchChange<VariantType>>()
                 .Change<DeleteChange<VariantType>>()
