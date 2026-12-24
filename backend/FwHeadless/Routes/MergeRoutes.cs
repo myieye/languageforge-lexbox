@@ -143,6 +143,8 @@ public static class MergeRoutes
         PendingMergeService pendingMergeService,
         SyncHostedService syncHostedService,
         SnapshotAtCommitService snapshotAtCommitService,
+        CrdtProjectsService projectsService,
+        CrdtSyncService crdtSyncService,
         IOptions<FwHeadlessConfig> config,
         // required: the snapshot is the merge base, so it must come from a fixed commit, not the live CRDT copy,
         // which harmony syncs and lexicon API writes change at any time
@@ -180,6 +182,13 @@ public static class MergeRoutes
             return TypedResults.Problem(
                 "The last merge isn't finished yet. Sync again to finish it, or set discardPendingMerge to replace its snapshot too",
                 statusCode: StatusCodes.Status409Conflict);
+        }
+        if (await pendingMergeService.Get(fwDataProject) is { Sent: true })
+        {
+            // FW Lite users may already have this merge and may have changed it again. The new snapshot is made from our own database,
+            // so without the merge in there, the next one would write FieldWorks' values over their changes.
+            await using var fork = await projectsService.OpenFork(new CrdtProject("crdt", PendingMergeService.ForkPath(fwDataProject)));
+            await crdtSyncService.SyncWithFork(fork.Services.GetRequiredService<DataModel>());
         }
         if (!await projectSnapshotService.RegenerateProjectSnapshotAtCommit(snapshotAtCommitService, fwDataProject, commitId, preserveAllFieldWorksCommits))
         {

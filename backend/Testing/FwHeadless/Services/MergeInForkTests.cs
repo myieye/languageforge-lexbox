@@ -1,6 +1,7 @@
 using FwHeadless.Services;
 using LcmCrdt.Utils;
 using LexCore.Sync;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Testing.FwHeadless.Services;
 
@@ -77,21 +78,17 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(expected);
     }
 
-    /// <summary>Some changes are counted that change nothing in FwData, and then hg has no commit that could tell that the merge was sent.</summary>
+    /// <summary>Every kind of change is counted by hand, so sooner or later one isn't. FieldWorks has to get it anyway.</summary>
     [Fact]
-    public async Task AMergeWithoutACommit_IsFinishedToo()
+    public async Task AChangeThatIsNotCounted_IsSent()
     {
         await using var simulation = await template.StartSimulation();
-        simulation.EditInFieldWorks("fieldworks");
-        simulation.CountTooManyChanges = true;
-        simulation.NextCrash = CrashPoint.AfterUpload;
-        (await simulation.SyncUnlessKilled()).Should().BeNull();
-        (await simulation.GlossesInLite()).FieldWorksWord.Should().Be("fieldworks");
-        await simulation.EditInLite(simulation.FieldWorksWord, "changed again");
+        await simulation.EditInLite("lite");
+        simulation.CountNoFwDataChanges = true;
 
-        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.Sync()).Should().Be(new SyncJobResult(new SyncResult(0, 0)));
 
-        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "changed again"));
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("lite", Initial));
     }
 
     /// <summary>The merge doesn't send that edit to FieldWorks, so it may not note that both sides have it.</summary>
@@ -126,7 +123,7 @@ public class MergeInForkTests(SyncSimulationTemplate template)
             simulation.NextCrash = crash;
             (await simulation.SyncUnlessKilled()).Should().BeNull();
             Directory.GetFiles(simulation.FwDataProject.ProjectsPath, "*.sqlite", SearchOption.AllDirectories)
-                .Should().HaveCount(2, "the last fork may stay for debugging, but not all of them");
+                .Should().HaveCount(2, "the last fork may stay for debugging, but nothing else");
         }
         simulation.Hub.NextFault = SendReceiveFault.ValidationFails;
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
@@ -231,24 +228,41 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(liteWord, "changed again"));
     }
 
-    /// <summary>FwHeadless is updated while a merge of the version before is pending</summary>
-    [Theory]
-    [InlineData(SendReceiveFault.PullFails)]
-    [InlineData(SendReceiveFault.PushFails)]
-    [InlineData(SendReceiveFault.AnswerLost)]
-    public async Task APendingMergeWithoutAFork_IsFinished(SendReceiveFault fault)
+    /// <summary>FwHeadless is killed when Lexbox has the merge and FwHeadless' own database, which the new snapshot is made from, doesn't.</summary>
+    [Fact]
+    public async Task DiscardingAPublishedMerge_KeepsWhatFwLiteChangedSince()
     {
         await using var simulation = await template.StartSimulation();
-        await simulation.EditInLite("one");
         simulation.EditInFieldWorks("fieldworks");
-        simulation.Hub.NextFault = fault;
-        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
-        await simulation.MakePendingMergeOlder();
-        await simulation.EditInLite("two");
+        simulation.NextCrash = CrashPoint.AfterUpload;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        await simulation.EditInLite(simulation.FieldWorksWord, "changed again");
 
-        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        var result = await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true);
 
-        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "fieldworks"));
+        result.Result.Should().BeOfType<Ok>();
         PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "changed again"));
+    }
+
+    /// <summary>FwHeadless runs for a long time, and several parts of it never forget the path of a database.</summary>
+    [Fact]
+    public async Task EveryFork_HasTheSamePath()
+    {
+        await using var simulation = await template.StartSimulation();
+        var paths = new List<string>();
+        for (var i = 0; i < 2; i++)
+        {
+            simulation.DuringNextMerge = () =>
+            {
+                paths.AddRange(Directory.GetFiles(Path.Join(simulation.FwDataProject.ProjectsPath, "pending_merge"), "*.sqlite"));
+                return Task.CompletedTask;
+            };
+            (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        }
+
+        paths.Should().HaveCount(2);
+        paths[1].Should().Be(paths[0]);
     }
 }

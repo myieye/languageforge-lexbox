@@ -45,11 +45,14 @@ public class SetupCollationInterceptor(
     private CancellationTokenSource WritingSystemsReset(DbConnection connection) =>
         _writingSystemsResets.GetOrAdd(connection.ConnectionString, _ => new CancellationTokenSource());
 
-    private void InvalidateWritingSystems(DbConnection connection)
+    private void InvalidateWritingSystems(DbConnection connection) => InvalidateWritingSystems(connection.ConnectionString);
+
+    /// <summary>Also necessary when a database file is replaced with another one</summary>
+    internal void InvalidateWritingSystems(string connectionString)
     {
         // Cancelling evicts every cache entry and handle linked to this token. Deliberately not disposed:
         // a concurrent reader may still read its Token, and a cancelled source is collected once unreferenced.
-        if (_writingSystemsResets.TryRemove(connection.ConnectionString, out var previous))
+        if (_writingSystemsResets.TryRemove(connectionString, out var previous))
             previous.Cancel();
     }
 

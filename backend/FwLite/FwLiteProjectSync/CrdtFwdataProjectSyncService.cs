@@ -29,7 +29,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
     /// <param name="beforeSave">Called when everything is merged, before FwData is saved. Not called in a dry run.</param>
     public virtual async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
-        Func<SyncResult, Task>? beforeSave = null)
+        Func<Task>? beforeSave = null)
     {
         return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot, beforeSave);
     }
@@ -44,7 +44,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot: null);
     }
 
-    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot, Func<SyncResult, Task>? beforeSave = null)
+    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot, Func<Task>? beforeSave = null)
     {
         using var activity = FwLiteProjectSyncActivitySource.Value.StartActivity();
         if (crdtApi is not CrdtMiniLcmApi crdt) // maybe the argument type should be changed?
@@ -113,7 +113,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         if (!dryRun)
         {
-            if (beforeSave is not null) await beforeSave(syncResult);
+            if (beforeSave is not null) await beforeSave();
             fwdata.Save();
             return syncResult;
         }

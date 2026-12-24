@@ -122,6 +122,7 @@ public class SyncWorkerTests
             GetSnapshot,
             Sync,
             StartPendingMerge,
+            MarkSent,
             HarmonySync,
             HarmonySync,
             FinishPendingMerge);
@@ -145,6 +146,7 @@ public class SyncWorkerTests
             GetSnapshot,
             Sync,
             StartPendingMerge,
+            MarkSent,
             HarmonySync,
             HarmonySync,
             FinishPendingMerge);
@@ -175,7 +177,7 @@ public class SyncWorkerTests
 
         (await act.Should().ThrowAsync<FwDataSaveException>()).WithMessage("*disk full*");
         // a started merge is only recognised as never saved by the next sync
-        SyncStep[] pendingSteps = fwdataChanges > 0 ? [StartPendingMerge] : [];
+        SyncStep[] pendingSteps = snapshotExists ? [StartPendingMerge] : [];
         h.Steps.Should().Equal([
             TestAuth,
             CheckBlocked,
@@ -426,6 +428,7 @@ public class SyncWorkerTests
             GetSnapshot,
             Sync,
             StartPendingMerge,
+            MarkSent,
             HarmonySync,
             HarmonySync,
             FinishPendingMerge);

@@ -46,7 +46,7 @@ flowchart TD
     S --> K[Merge FwData and the fork:<br/>two directional diffs]
     K --> R[Record a pending merge<br/>with a snapshot of the fork]
     R --> P[Save FwData]
-    P --> L{FwData changed?}
+    P --> L{FwData file written?}
     L -- yes --> M[Send/Receive<br/>retry once on HTTP 500]
     L -- no --> O
     M --> O[Harmony sync: fork → Lexbox<br/>→ FwHeadless's own database]
@@ -117,6 +117,9 @@ stops, the next one begins with that merge:
 | hg has the commit with the id | Sends the fork to Lexbox, uses the snapshot of the merge, then goes on with a normal sync |
 | hg doesn't have it, or Chorus undid it because it wasn't valid | Deletes the fork and starts over |
 
+Whether there is something to send depends on whether the FwData file was written, not on the number of changes that the
+merge reports. That number is counted by hand for each kind of change, and a missed one would never be sent.
+
 Starting over costs nobody an edit, because nothing of the merge had left the fork. Once a merge is sent to FieldWorks, it's never
 started over: FW Lite users may already have it, and may have edited it again.
 
@@ -125,7 +128,8 @@ database takes it straight from the fork, and FwHeadless keeps trying to sync th
 then again once a day.
 
 The admin routes `sync-harmony` and `regenerate-snapshot` answer `409` while a sync is queued or running, and no sync can
-start while they work. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
+start while they work. `regenerate-snapshot` also refuses while a merge is pending, unless `discardPendingMerge=true`; what FieldWorks
+already has of that merge is kept. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
 
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and
