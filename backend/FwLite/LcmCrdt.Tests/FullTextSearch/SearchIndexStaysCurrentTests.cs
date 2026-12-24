@@ -2,6 +2,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.FullTextSearch;
+using LcmCrdt.MiniLcmImp;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony.Changes;
@@ -26,6 +27,10 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
         _second = MiniLcmApiFixture.Create(seedWs: false);
         await _second.InitializeAsync();
         await _first.DataModel.SyncWith(_second.DataModel);
+        _first.GetService<CrdtEntryApi>().BulkCreateBatchSize = 3;
+        _second.GetService<CrdtEntryApi>().BulkCreateBatchSize = 3;
+        // so a writing system change is tested both ways: as a rebuild here, and entry by entry on the first device
+        _second.GetService<UpdateEntrySearchTableInterceptor>().RebuildThreshold = 0;
     }
 
     public async Task DisposeAsync()
@@ -82,6 +87,10 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
                     description += " (several commits)";
                     await device.DataModel.AddManyChanges(clients[device], changes, () => new(), changesPerCommitMax: 2);
                     break;
+                case 4:
+                    description = $"step {step}, bulk import";
+                    await device.Api.BulkCreateEntries(edits.WholeEntries().ToAsyncEnumerable());
+                    break;
                 default:
                     await device.DataModel.AddChanges(clients[device], changes);
                     break;
@@ -128,16 +137,59 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
     [Fact]
     public async Task AWritingSystemThatIsAddedLaterMakesItsTextSearchable()
     {
-        var entry = await _first.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word", ["fr"] = "mot" } });
+        // one word per field, so that each field has to be found by itself
+        var lexeme = await _first.Api.CreateEntry(new Entry { LexemeForm = { ["fr"] = "mot" } });
+        var citation = await _first.Api.CreateEntry(new Entry { CitationForm = { ["fr"] = "mot" } });
+        var gloss = await _first.Api.CreateEntry(new Entry { Senses = [new Sense { Gloss = { ["fr"] = "sens" } }] });
+        var definition = await _first.Api.CreateEntry(new Entry { Senses = [new Sense { Definition = Rich("fr", "sens") }] });
 
-        await _first.Api.CreateWritingSystem(new WritingSystem
-        {
-            Id = Guid.NewGuid(), WsId = "fr", Name = "French", Abbreviation = "fr", Font = "Arial", Type = WritingSystemType.Vernacular
-        });
+        // writing system ids ignore case
+        await _first.DataModel.AddChanges(Guid.NewGuid(), [NewWritingSystem("FR", WritingSystemType.Vernacular), NewWritingSystem("FR", WritingSystemType.Analysis)]);
 
-        var record = await _first.DbContext.Set<EntrySearchRecord>().AsNoTracking().SingleAsync(r => r.Id == entry.Id);
-        record.LexemeForm.Should().Be("word mot");
+        (await Record(lexeme.Id)).LexemeForm.Should().Be("mot");
+        (await Record(citation.Id)).CitationForm.Should().Be("mot");
+        (await Record(gloss.Id)).Gloss.Should().Be("sens");
+        (await Record(definition.Id)).Definition.Should().Be("sens");
     }
+
+    [Fact]
+    public async Task TextThatIsRemovedTogetherWithItsWritingSystemIsNoLongerSearchable()
+    {
+        var writingSystem = NewWritingSystem("fr", WritingSystemType.Vernacular);
+        await _first.DataModel.AddChange(Guid.NewGuid(), writingSystem);
+        var entry = await _first.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word", ["fr"] = "mot" } });
+        (await Record(entry.Id)).LexemeForm.Should().Be("word mot");
+
+        await _first.DataModel.AddChanges(Guid.NewGuid(),
+        [
+            Patch<Entry>(entry.Id, p => p.Replace(e => e.LexemeForm, new MultiString { ["en"] = "word" })),
+            new DeleteChange<WritingSystem>(writingSystem.EntityId)
+        ]);
+
+        (await Record(entry.Id)).LexemeForm.Should().Be("word");
+    }
+
+    /// <summary>Rebuilding takes seconds in a large project, and a sync can bring many of these one by one.</summary>
+    [Fact]
+    public async Task SettingsThatChangeNoSearchedTextDontRebuildTheIndex()
+    {
+        var entry = await _first.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" } });
+        await _first.DbContext.Database.ExecuteSqlAsync($"UPDATE EntrySearchRecord SET Gloss = 'not rebuilt' WHERE Id = {entry.Id}");
+
+        await _first.DataModel.AddChange(Guid.NewGuid(), NewWritingSystem("fr", WritingSystemType.Vernacular));
+        await _first.DataModel.AddChange(Guid.NewGuid(), Patch<MorphType>(CanonicalMorphTypes.All[MorphTypeKind.Suffix].Id,
+            p => p.Replace(m => m.Name, new MultiString { ["fr"] = "suffixe" })));
+
+        (await Record(entry.Id)).Gloss.Should().Be("not rebuilt");
+    }
+
+    private static CreateWritingSystemChange NewWritingSystem(WritingSystemId wsId, WritingSystemType type) => new(new WritingSystem
+    {
+        Id = Guid.NewGuid(), WsId = wsId, Name = "ws", Abbreviation = "ws", Font = "Arial", Type = type
+    }, Guid.NewGuid(), 9);
+
+    private Task<EntrySearchRecord> Record(Guid entryId) =>
+        _first.DbContext.Set<EntrySearchRecord>().AsNoTracking().SingleAsync(r => r.Id == entryId);
 
     private static async Task IndexShouldEqualARebuiltOne(MiniLcmApiFixture device, string because)
     {
@@ -210,6 +262,25 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
             .. _examples.Select(CreateExample)
         ];
 
+        /// <summary>Some are new, some restore a deleted entry, and some already exist, which an import leaves alone.</summary>
+        public Entry[] WholeEntries() =>
+        [
+            .. Enumerable.Range(0, random.Next(1, 5)).Select(_ => new Entry
+            {
+                Id = random.Next(2) == 0 ? One(_entries) : Guid.NewGuid(),
+                LexemeForm = Plain(),
+                CitationForm = Plain(),
+                MorphType = Morph(),
+                Senses = [.. Enumerable.Range(0, random.Next(3)).Select(_ => new Sense
+                {
+                    Id = random.Next(2) == 0 ? One(_senses) : Guid.NewGuid(),
+                    Gloss = Plain(),
+                    Definition = Rich(),
+                    ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = Rich(), Translations = [Translation()] }]
+                })]
+            }).DistinctBy(e => e.Id)
+        ];
+
         private IChange CreateEntry(Guid id) =>
             new CreateEntryChange(new Entry { Id = id, LexemeForm = Plain(), CitationForm = Plain(), MorphType = Morph() });
         private IChange CreateSense(Guid id) =>
@@ -243,7 +314,8 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
             24 => CreateWritingSystem(One(_writingSystems)),
             25 => new DeleteChange<WritingSystem>(One(_writingSystems)),
             26 => new LcmCrdt.Changes.SetOrderChange<WritingSystem>(One(_writingSystems), random.Next(5)),
-            _ => Patch<MorphType>(CanonicalMorphTypes.All[Morph()].Id, p => p.Replace(m => m.Prefix, random.Next(2) == 0 ? "-" : "~")),
+            _ when random.Next(2) == 0 => Patch<MorphType>(CanonicalMorphTypes.All[Morph()].Id, p => p.Replace(m => m.Prefix, random.Next(2) == 0 ? "-" : "~")),
+            _ => Patch<MorphType>(CanonicalMorphTypes.All[Morph()].Id, p => p.Replace(m => m.Postfix, random.Next(2) == 0 ? "-" : "~")),
         };
 
         private MorphTypeKind Morph() => random.Next(3) switch { 0 => MorphTypeKind.Suffix, 1 => MorphTypeKind.Prefix, _ => MorphTypeKind.Stem };
@@ -267,7 +339,8 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
         private WritingSystem WritingSystem() => new()
         {
             Id = Guid.NewGuid(),
-            WsId = Ws(),
+            // ids ignore case
+            WsId = Ws() is { Code: "fr" } && random.Next(2) == 0 ? "FR" : Ws(),
             Name = "ws",
             Abbreviation = "ws",
             Font = "Arial",

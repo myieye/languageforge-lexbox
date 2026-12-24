@@ -20,11 +20,9 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
     {
         if (batch.DbContext is not LcmCrdtDbContext dbContext) return;
 
-        // A morph type's prefix/postfix tokens feed into every entry's headword, so any morph-type
-        // change invalidates the whole search table. Morph types are seeded and only ever modified
-        // (never added or deleted) in normal use, so this is rare.
-        // Writing systems matter because only text in one of the project's is indexed.
-        if (batch.Changes.Any(c => c.ClrType == typeof(MorphType) || ChangesIndexedWritingSystems(c)))
+        // A morph type's prefix/postfix tokens feed into every entry's headword, so a change of those
+        // invalidates the whole search table. In normal use that is rare.
+        if (batch.Changes.Any(ChangesMorphTokens))
         {
             await EntrySearchService.RegenerateEntrySearchTable(dbContext);
             return;
@@ -34,12 +32,15 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
         var entryIdsToUpdate = new HashSet<Guid>();
         var exampleSenseIds = new HashSet<Guid>();
         var changes = batch.Changes.Where(c => c.Entity is Entry or Sense or ExampleSentence).ToArray();
-        if (changes.Length == 0) return;
+        // Only text in one of the project's writing systems is indexed
+        var changedWritingSystems = batch.Changes.SelectMany(ChangedWritingSystems).ToHashSet();
+        if (changes.Length == 0 && changedWritingSystems.Count == 0) return;
         var writingSystems = await dbContext.WritingSystemsOrdered.ToArrayAsync();
         var morphTypes = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
         foreach (var change in changes)
         {
-            if (HasSameIndexedText(change, writingSystems, morphTypes)) continue;
+            // Not when a writing system changed too: the text could be the same now, but not in the old writing systems
+            if (changedWritingSystems.Count == 0 && HasSameIndexedText(change, writingSystems, morphTypes)) continue;
             if (change.ClrType == typeof(Entry))
             {
                 if (change.Kind == ProjectedChangeKind.Delete) entryIdsToRemove.Add(change.EntityId);
@@ -68,10 +69,20 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
                 .Select(s => s.EntryId)
                 .ToArrayAsync());
         }
+        foreach (var wsId in changedWritingSystems)
+        {
+            entryIdsToUpdate.UnionWith(await EntriesWithTextIn(wsId, dbContext));
+        }
         // A deleted entry is removed, not re-indexed, even if one of its senses also changed.
         entryIdsToUpdate.ExceptWith(entryIdsToRemove);
 
         if (entryIdsToUpdate.Count == 0 && entryIdsToRemove.Count == 0) return;
+        if (changedWritingSystems.Count > 0 && entryIdsToUpdate.Count > RebuildThreshold)
+        {
+            // A rebuild reads the entries one by one instead of holding them all in memory
+            await EntrySearchService.RegenerateEntrySearchTable(dbContext);
+            return;
+        }
 
         Entry[] toUpdate = entryIdsToUpdate.Count == 0
             ? []
@@ -93,13 +104,38 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
         await EntrySearchService.UpdateEntrySearchTable(toUpdate, entryIdsToRemove, [], dbContext);
     }
 
-    // Not their order: it only orders the text in a record, which no search looks at.
-    private static bool ChangesIndexedWritingSystems(ProjectedEntityChange change)
+    // internal so tests can force a rebuild
+    internal int RebuildThreshold { get; set; } = 5000;
+
+    private static bool ChangesMorphTokens(ProjectedEntityChange change)
     {
-        if (change.Entity is not WritingSystem current) return false;
-        return change.Kind == ProjectedChangeKind.Delete
-            || change.Previous is not WritingSystem previous
-            || (previous.WsId, previous.Type) != (current.WsId, current.Type);
+        return change.Entity is MorphType current
+            && (change.Kind == ProjectedChangeKind.Delete
+                || change.Previous is not MorphType previous
+                || (previous.Kind, previous.Prefix, previous.Postfix) != (current.Kind, current.Prefix, current.Postfix));
+    }
+
+    // Not when only their order changed: it only orders the text in a record, which no search looks at.
+    private static IEnumerable<WritingSystemId> ChangedWritingSystems(ProjectedEntityChange change)
+    {
+        if (change.Entity is not WritingSystem current) return [];
+        if (change.Previous is not WritingSystem previous) return [current.WsId];
+        return change.Kind == ProjectedChangeKind.Delete || (previous.WsId, previous.Type) != (current.WsId, current.Type)
+            ? [previous.WsId, current.WsId]
+            : [];
+    }
+
+    // Usually none: a new writing system is rarely already in use.
+    // Must look at every field that is only indexed in the project's writing systems. Examples are indexed in any.
+    private static async Task<Guid[]> EntriesWithTextIn(WritingSystemId wsId, LcmCrdtDbContext dbContext)
+    {
+        // the texts are stored as JSON with the writing system as key; LIKE ignores case, like the ids do
+        var key = $"%\"{wsId.Code}\"%";
+        return await dbContext.Database.SqlQuery<Guid>($"""
+            SELECT Id AS Value FROM Entry WHERE LexemeForm LIKE {key} OR CitationForm LIKE {key}
+            UNION
+            SELECT EntryId FROM Sense WHERE Gloss LIKE {key} OR Definition LIKE {key}
+            """).ToArrayAsync();
     }
 
     // Replacing a record reads the whole search table (Id isn't indexed), so it's skipped when the text is the same.
