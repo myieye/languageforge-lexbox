@@ -62,6 +62,8 @@ export class AppNotification {
     toast.error(message, {
       duration: INFINITY,
       description: detail,
+      // the icon masks the whole button, so it's only for this one without a label
+      classes: {actionButton: 'group-[.toast]:i-mdi-content-copy group-[.toast]:[&.copied]:i-mdi-check'},
       action: {
         label: '',
         onClick: (event) => {
