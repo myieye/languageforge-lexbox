@@ -27,7 +27,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         try
         {
             var (fwLite, flex) = await project.CopyTo(workspace);
-            await Run(workspace, fwLite, flex);
+            await Run(fwLite, flex);
         }
         catch (EditNotSavedException e)
         {
@@ -42,7 +42,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         return Finding.Sum(_findings);
     }
 
-    private async Task Run(Workspace workspace, FwLiteProject fwLite, FlexProject flex)
+    private async Task Run(FwLiteProject fwLite, FlexProject flex)
     {
         var scenario = createScenario(flex.ReadFiles());
         var chosenIds = scenario.ChosenIds.Select(id => id.ToString()).ToHashSet();
@@ -81,10 +81,9 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         Log("Sync changed FLEx", flexChanges);
         Log("Sync changed FwLite", fwLiteChanges);
         log($"Sync stored: {string.Join(", ", sync.StoredChanges)}");
-        await JudgeFlex(workspace, scenario, chosenIds, flexChanges);
+        await JudgeFlex(scenario, chosenIds, flexChanges);
         JudgeFwLite(scenario, fwLiteChanges, sync.StoredChanges);
-        _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter)
-            .Select(id => new Finding(FindingKind.BrokenOwnership, sync.FlexAfter.Objects.GetValueOrDefault(id)?.Class ?? "(missing object)")));
+        _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter));
         _findings.AddRange(SnapshotComparison.Compare(FindingKind.SidesDiffer, synced, sync.FlexRead));
         _findings.AddRange(EqualOrders(synced));
 
@@ -111,7 +110,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
     // Whether FwLite keeps text composed or decomposed is for the checks after the sync to judge
     private static bool IsSame(ObjectChange x, ObjectChange y) => x with { Value = x.Value.Normalize() } == y with { Value = y.Value.Normalize() };
 
-    private async Task JudgeFlex(Workspace workspace, Scenario scenario, IReadOnlySet<string> chosenIds, IReadOnlyList<ObjectChange> changes)
+    private async Task JudgeFlex(Scenario scenario, IReadOnlySet<string> chosenIds, IReadOnlyList<ObjectChange> changes)
     {
         var problems = scenario is { InFwLite: not null, Expected: null }
             ? [.. changes.Where(IsUnseenDamage).Select(c => (new Finding(FindingKind.Damaged, c.SubjectWithoutWritingSystem), (ObjectChange?)c))]

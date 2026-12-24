@@ -27,6 +27,7 @@ public sealed class Workspace : IAsyncDisposable
         Directory.CreateDirectory(FwLiteFolder);
         _services = new ServiceCollection()
             .AddSyncServices(nameof(Workspace), mockFwProjectLoader: false)
+            .AddSingleton<IProjectLoader, WorkspaceProjectLoader>()
             .AddSingleton<IMediaAdapter, ReferencedMediaAdapter>()
             .AddSingleton<ErrorRecorder>()
             .AddSingleton<ILoggerProvider>(s => s.GetRequiredService<ErrorRecorder>())
@@ -63,12 +64,8 @@ public sealed class Workspace : IAsyncDisposable
     public async Task<FlexProject> AddGeneratedProject(string name, string[] analysisWritingSystems, string[] vernacularWritingSystems, Action<LcmCache> fill)
     {
         var project = new FwDataProject(name, FlexFolder);
-        lock (ProcessHome.WritingSystemsLock)
-        {
-            // Disposing it waits until liblcm has written the file
-            using var cache = _services.GetRequiredService<IProjectLoader>().NewProject(project, analysisWritingSystems, vernacularWritingSystems);
-            fill(cache);
-        }
+        // Disposing it waits until liblcm has written the file
+        using (var cache = _services.GetRequiredService<IProjectLoader>().NewProject(project, analysisWritingSystems, vernacularWritingSystems)) fill(cache);
         return new FlexProject(project, _services.GetRequiredService<FwDataFactory>());
     }
 

@@ -86,6 +86,10 @@ public static class ReplayKnownFailures
             (WrongValue, "LexSense.(owner)", [("46de7b5cf060", 10), ("594857a4001e", 3)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
+            "FLEx moved a sense, and sync finds no neighbour for it in its new entry. InsertSense then calls Add, which leaves the sense's grammatical info in the old entry, where Insert would take it along. The next merge in FLEx Bridge deletes the info as unused, and the sense loses its part of speech.",
+            (BrokenOwnership, "LexSense.MorphoSyntaxAnalysis (of another entry)", [("46de7b5cf060", 5), ("594857a4001e", 2), ("e3a3f92e7352", 1)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
             "FLEx pointed a word analysis at another allomorph and deleted the old one. When sync deletes it, liblcm puts its text into the analysis instead.",
             (Damaged, "WfiMorphBundle.Form", [("46de7b5cf060", 1)])),
 
@@ -97,7 +101,6 @@ public static class ReplayKnownFailures
 
         .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives an object a new modified date though nothing in it changed, after a change to other entries",
-            (Damaged, "LangProject.DateModified (nothing else changed)", [("46de7b5cf060", 1), ("594857a4001e", 1)]),
             (Damaged, "LexEntry.DateModified (nothing else changed)", [("2612c66affb0", 4), ("b6e15dc63109", 1), ("46de7b5cf060", 1), ("a57a55e0f7d1", 2), ("4cebe65071e9", 1), ("594857a4001e", 1)]),
             (Damaged, "ReversalIndex.DateModified (nothing else changed)", [("b6e15dc63109", 2), ("4cebe65071e9", 2), ("6ec6a25d6087", 2)])),
     ];
