@@ -342,35 +342,79 @@ public partial class CrdtProjectsService(
     /// <summary>
     /// Opens a throwaway copy of a project's database in its own scope and a temp dir
     /// </summary>
-    public async Task<TempCrdtProjectCopy> OpenTempProjectCopy(CrdtProject source)
+    public async Task<CrdtProjectCopy> OpenTempProjectCopy(CrdtProject source)
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "FwLiteProjectCopies");
         Directory.CreateDirectory(tempDir);
         var tempPath = Path.Combine(tempDir, $"{source.Name}-{Guid.NewGuid():N}.sqlite");
-
-        // Nothing owns the temp file or scope until TempCrdtProjectCopy is returned, so undo both if we throw first.
-        AsyncServiceScope? scope = null;
         try
         {
-            await using (var sourceConnection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = source.DbPath }.ConnectionString))
-            await using (var copyConnection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = tempPath }.ConnectionString))
-            {
-                await sourceConnection.OpenAsync();
-                await copyConnection.OpenAsync();
-                sourceConnection.BackupDatabase(copyConnection);
-            }
-
-            scope = provider.CreateAsyncScope();
-            // OpenCrdtProject is typed to the interface, but a CRDT project always resolves a CrdtMiniLcmApi.
-            var api = (CrdtMiniLcmApi)await scope.Value.ServiceProvider.OpenCrdtProject(new CrdtProject(source.Name, tempPath));
-            return new TempCrdtProjectCopy(api, scope.Value, () => EnsureDeleteProject(tempPath, suppressException: true));
+            await CopyDb(source, tempPath);
+            return await OpenCopy(new CrdtProject(source.Name, tempPath), () => EnsureDeleteProject(tempPath, suppressException: true));
         }
         catch
         {
-            if (scope is not null) await scope.Value.DisposeAsync();
             await EnsureDeleteProject(tempPath, suppressException: true);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Copies a project's database so that both can be written to and synced from then on.
+    /// </summary>
+    /// <param name="path">Must never have been used before, because connections and migrations are remembered by path</param>
+    /// <param name="clientId">
+    /// Must not be the source's: Harmony takes two databases with the same client id for one, and would leave out commits.
+    /// May be the same for each fork, as long as the source has all commits of the earlier ones that were ever uploaded.
+    /// </param>
+    public async Task<CrdtProjectCopy> CreateFork(CrdtProject source, string path, Guid clientId)
+    {
+        await CopyDb(source, path);
+        var fork = await OpenFork(new CrdtProject(source.Name, path));
+        await fork.Services.GetRequiredService<CurrentProjectService>().ChangeClientId(clientId);
+        return fork;
+    }
+
+    /// <summary>
+    /// Opens a fork in its own scope. The file stays when the fork is closed.
+    /// </summary>
+    public Task<CrdtProjectCopy> OpenFork(CrdtProject fork) => OpenCopy(fork, () =>
+    {
+        ReleaseDb(fork.DbPath);
+        return Task.CompletedTask;
+    });
+
+    // The backup API, because the file alone may lack what is still in the -wal file
+    private static async Task CopyDb(CrdtProject source, string path)
+    {
+        await using var sourceConnection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = source.DbPath }.ConnectionString);
+        await using var copyConnection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path }.ConnectionString);
+        await sourceConnection.OpenAsync();
+        await copyConnection.OpenAsync();
+        sourceConnection.BackupDatabase(copyConnection);
+    }
+
+    private async Task<CrdtProjectCopy> OpenCopy(CrdtProject copy, Func<Task> cleanup)
+    {
+        var scope = provider.CreateAsyncScope();
+        try
+        {
+            // OpenCrdtProject is typed to the interface, but a CRDT project always resolves a CrdtMiniLcmApi.
+            var api = (CrdtMiniLcmApi)await scope.ServiceProvider.OpenCrdtProject(copy);
+            return new CrdtProjectCopy(api, scope, cleanup);
+        }
+        catch
+        {
+            await scope.DisposeAsync();
+            throw;
+        }
+    }
+
+    // Pooled connections keep the file open
+    private static void ReleaseDb(string sqliteFile)
+    {
+        using var connection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(sqliteFile));
+        SqliteConnection.ClearPool(connection);
     }
 
     private Task EnsureDeleteProject(string sqliteFile, bool suppressException = false)
@@ -383,8 +427,7 @@ public partial class CrdtProjectsService(
             var shmFile = sqliteFile + "-shm";
             try
             {
-                using var clearConn = new SqliteConnection(LcmCrdtKernel.DbConnectionString(sqliteFile));
-                SqliteConnection.ClearPool(clearConn);
+                ReleaseDb(sqliteFile);
             }
             catch
             {
