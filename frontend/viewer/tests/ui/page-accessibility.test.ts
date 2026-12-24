@@ -59,7 +59,7 @@ test('grey text in the word list is dark enough in every theme', async ({page}) 
       for (let e: Element | null = element; e; e = e.parentElement) backgrounds.unshift(getComputedStyle(e).backgroundColor);
       const [dark, light] = [luminance(paint(backgrounds)), luminance(paint([...backgrounds, getComputedStyle(element).color]))]
         .sort((a, b) => a - b);
-      return Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100;
+      return (light + 0.05) / (dark + 0.05); // not rounded: 4.496 is too pale
     }
     const texts = {
       row: '[role="row"][aria-selected="false"] .text-muted-foreground',
