@@ -1,0 +1,34 @@
+---
+title: See who changed what
+sidebar_position: 3
+---
+
+FieldWorks Lite keeps every change, with who made it and when. You can look at the whole
+project or at one word.
+
+This works in projects from Lexbox and projects you created in FieldWorks Lite. FieldWorks
+Classic projects that you open on your computer have no such list.
+
+## See all changes in the project
+
+Choose **Activity** in the menu on the left. The newest changes come first. Choose a change to see what it
+was before and after.
+
+- **All authors** shows only the changes of the people you tick. Changes without a name are listed as
+  **Unknown**.
+- **Activity type** shows only some kinds of change. They are in groups, such as **Words**,
+  **Meanings** and **Examples**. Tick a whole group, or open it and tick single kinds, such as
+  **Delete word**. With nothing ticked you see everything.
+- The names follow your view: the FieldWorks Lite view says "word" and "meaning", the FieldWorks Classic view
+  "entry" and "sense".
+
+**Change from a newer version of FieldWorks Lite** means that a teammate used something your
+version doesn't have yet. Update the app to see what it was.
+
+## See the history of one word
+
+Open the word's menu and choose **History**. It lists the changes to the word itself, and each
+time it was linked to a component or a complex form, or such a link was removed. This also works
+when the other word was deleted later.
+
+Each meaning and example has a history of its own, behind its clock button.

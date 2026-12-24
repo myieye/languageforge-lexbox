@@ -27,6 +27,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   make your first edit.
 - [How sync works](/fw-lite/how-sync-works): what happens to your changes, and how they
   reach the rest of your team.
+- [See who changed what](/fw-lite/activity): all changes in the project, or the history of
+  one word.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)
