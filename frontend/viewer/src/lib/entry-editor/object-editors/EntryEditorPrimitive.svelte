@@ -7,6 +7,7 @@
   import {cn} from '$lib/utils';
   import {useComplexFormTypes, usePublications, useWritingSystemService} from '$project/data';
   import {MultiSelect, MultiWsInput, RichMultiWsInput, Select, type WsInputNote} from '$lib/components/field-editors';
+  import TurnOnAudioFieldButton from '$lib/components/audio/TurnOnAudioFieldButton.svelte';
   import ComplexFormComponents from '../field-editors/ComplexFormComponents.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
   import type {EditorSubGridProps} from '$lib/components/editor/editor-sub-grid.svelte';
@@ -27,6 +28,8 @@
     publishInDescription?: Snippet;
     /** Changing the morph type later can leave the lexeme form's markers inconsistent, so only a new entry may set it */
     newEntry?: boolean;
+    /** Offers to turn on audio when the project has none */
+    offerAudio?: boolean;
     lexemeFormNotes?: Partial<Record<string, WsInputNote>>;
   }
 
@@ -38,6 +41,7 @@
     modalMode = false,
     publishInDescription,
     newEntry = false,
+    offerAudio = false,
     lexemeFormNotes,
     ...rest
   }: Props = $props();
@@ -73,6 +77,9 @@
           {autofocus}
           notes={lexemeFormNotes}
           writingSystems={writingSystemService.viewVernacular(viewService.currentView)} />
+      {#if offerAudio && !readonly}
+        <TurnOnAudioFieldButton />
+      {/if}
     </Editor.Field.Body>
   </Editor.Field.Root>
 

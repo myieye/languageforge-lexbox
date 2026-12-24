@@ -60,6 +60,10 @@ export class WritingSystemService {
     return this.#wsResource.loaded || !!this.#wsResource.error;
   }
 
+  async refetch(): Promise<void> {
+    await this.#wsResource.refetch();
+  }
+
   allWritingSystems(selection: Extract<WritingSystemSelection, 'vernacular-analysis' | 'analysis-vernacular'> = 'vernacular-analysis'): IWritingSystem[] {
     return this.pickWritingSystems(selection);
   }

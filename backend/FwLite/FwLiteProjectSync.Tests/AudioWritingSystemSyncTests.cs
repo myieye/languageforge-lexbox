@@ -23,6 +23,13 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
         {
             Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "qaa-x-abc", Name = "Unlisted", Abbreviation = "Unl", Font = "Arial",
         });
+        // FwData ignores the font of a new written one
+        foreach (var ws in (await _fixture.FwDataApi.GetWritingSystems()).Vernacular)
+        {
+            var after = ws.Copy();
+            after.Font = "Andika";
+            await _fixture.FwDataApi.UpdateWritingSystem(ws, after, null);
+        }
         await _fixture.FwDataApi.CreateEntry(new() { Id = _entryId, LexemeForm = { ["en"] = "apple" } });
         await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
         await RegenerateSnapshot();
