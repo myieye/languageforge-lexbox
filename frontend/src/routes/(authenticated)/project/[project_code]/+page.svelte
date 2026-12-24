@@ -706,7 +706,7 @@
               {$t('project_page.reset_project_modal.submit')}
               <CircleArrowIcon />
             </button>
-            <ResetProjectModal bind:this={resetProjectModal} />
+            <ResetProjectModal bind:this={resetProjectModal} usesFwLite={project.hasHarmonyCommits} />
             <Modal bind:this={hgCommandResultModal} closeOnClickOutside={false}>
               <div class="card">
                 <div class="card-body overflow-auto">

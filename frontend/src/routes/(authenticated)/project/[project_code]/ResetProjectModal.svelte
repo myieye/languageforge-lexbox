@@ -23,6 +23,13 @@
   import {scale} from 'svelte/transition';
   import {bounceIn} from 'svelte/easing';
   import {getErrorMessage} from '$lib/error/utils';
+  import ResetWarnings from './ResetWarnings.svelte';
+
+  interface Props {
+    usesFwLite: boolean;
+  }
+
+  const { usesFwLite }: Props = $props();
 
   let currentStep = $state(ResetSteps.Download);
   let changingSteps = $state(false); // only some steps set and use this
@@ -135,6 +142,7 @@
     <div class="divider my-2"></div>
 
     {#if currentStep === ResetSteps.Download}
+      <ResetWarnings {usesFwLite} />
       <p class="mb-2 label">
         {$t('download_instruction')}
       </p>
@@ -159,6 +167,7 @@
         />
       </Form>
     {:else if currentStep === ResetSteps.Upload}
+      <ResetWarnings {usesFwLite} />
       <div class="label">
         {$t('upload_instruction')}
       </div>
