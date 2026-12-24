@@ -9,7 +9,9 @@
   import UpdateDialogContent from './UpdateDialogContent.svelte';
   import {useEventBus} from '$lib/services/event-bus';
   import {FwEventType, type IAppUpdateProgressEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events';
-  import {downloadPageUrl, releaseNotesUrl} from './utils';
+  import {downloadPageUrl, playStoreUrl, releaseNotesUrl} from './utils';
+  import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+  import {Button} from '$lib/components/ui/button';
   import Anchor from '$lib/components/ui/anchor/anchor.svelte';
 
   let {open = $bindable()}: { open: boolean } = $props();
@@ -20,20 +22,23 @@
   let installPromise = $state<Promise<UpdateResult>>();
 
   const eventBus = useEventBus();
-  let installProgress = $state<number>();
+  let downloadProgress = $state<{bytesDownloaded: number; bytesPerSecond: number}>();
   eventBus.onEventType<IAppUpdateProgressEvent>(FwEventType.AppUpdateProgress, event => {
-    installProgress = event.percentage;
+    downloadProgress = {bytesDownloaded: event.bytesDownloaded, bytesPerSecond: event.bytesPerSecond};
   });
 
+  // Play can lag the release feed, so on Android only Play's own prompt says whether an update is out.
+  const updatesViaPlay = config.os === FwLitePlatform.Android;
+
   watch(() => open, () => {
-    if (open) {
+    if (open && !updatesViaPlay) {
       // this is cached on the backend for a short time
       checkPromise = updateService.checkForUpdates();
     }
   });
 
   async function installUpdate(update: IAvailableUpdate) {
-    installProgress = undefined;
+    downloadProgress = undefined;
     installPromise = updateService.applyUpdate(update);
     try {
       const updateResult = await installPromise;
@@ -44,6 +49,11 @@
       console.error('Error installing update:', error);
       throw error;
     }
+  }
+
+  function restartApp() {
+    // On success this terminates the app and relaunches on the new version, so it never resolves.
+    void updateService.restartToApplyUpdate();
   }
 
   const appVersion = config.appVersion;
@@ -64,11 +74,22 @@
       </DevContent>
     </div>
 
+    {#if updatesViaPlay}
+      <div class="flex items-center gap-4 p-4 rounded-lg bg-muted">
+        <Icon icon="i-mdi-information" />
+        <p>{$t`Updates come from Google Play.`}</p>
+      </div>
+      <Button href={playStoreUrl} target="_blank" rel="noopener noreferrer" class="w-full" icon="i-mdi-open-in-new">
+        {$t`Open in Google Play`}
+      </Button>
+    {/if}
+
     <UpdateDialogContent
       {checkPromise}
       {installPromise}
       {installUpdate}
-      {installProgress} />
+      {restartApp}
+      {downloadProgress} />
 
     <div class="flex justify-center gap-3">
       <Anchor

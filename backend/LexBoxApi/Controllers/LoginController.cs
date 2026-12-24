@@ -5,10 +5,12 @@ using LexBoxApi.Models;
 using LexBoxApi.Otel;
 using LexBoxApi.Services;
 using LexCore;
+using LexCore.Analytics;
 using LexCore.Auth;
 using LexData;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System.Security.Claims;
@@ -25,7 +27,8 @@ public class LoginController(
     LoggedInContext loggedInContext,
     IEmailService emailService,
     UserService userService,
-    TurnstileService turnstileService)
+    TurnstileService turnstileService,
+    ILexboxAnalyticsService analytics)
     : ControllerBase
 {
     /// <summary>
@@ -48,24 +51,22 @@ public class LoginController(
 
         await HttpContext.SignInAsync(User,
             new AuthenticationProperties { IsPersistent = true });
-        var destination = ValidateRedirectUrl(returnTo);
-        return Redirect(destination);
+        return Redirect(LocalUrlOrHome(returnTo));
     }
 
-    private string ValidateRedirectUrl(string url)
+    /// <summary>
+    /// Prevents open redirects, e.g. phishing links that go through our login to a lookalike site.
+    /// </summary>
+    public static string LocalUrlOrHome(string? url)
     {
-        // Redirect URLs must be relative, to avoid phishing attacks where user is redirected to
-        // a lookalike site. So we strip off the host if there is one.
-        var uri = new Uri(url, UriKind.RelativeOrAbsolute);
-        return uri.IsAbsoluteUri ? uri.PathAndQuery : uri.ToString();
+        return RedirectHttpResult.IsLocalUrl(url) ? url : "/home";
     }
 
     [HttpGet("google")]
     [AllowAnonymous]
     public IActionResult GoogleLogin(string? redirectTo = null)
     {
-        if (string.IsNullOrEmpty(redirectTo)) redirectTo = "/home";
-        var authProps = new AuthenticationProperties { RedirectUri = redirectTo };
+        var authProps = new AuthenticationProperties { RedirectUri = LocalUrlOrHome(redirectTo) };
         // If we want, we could look for expired-but-otherwise-valid JWT cookies and extract the user's email address, then:
         // authProps.SetParameter("login_hint", email);
         return Challenge(authProps, GoogleDefaults.AuthenticationScheme);
@@ -90,6 +91,9 @@ public class LoginController(
             (authUser, userEntity) = await lexAuthService.GetUser(googleEmail);
         }
 
+        // A login is only "completed" for an existing user; a null authUser here means we're about to
+        // send a new Google user through registration, which is not a login.
+        var isExistingUserLogin = authUser is not null;
         if (authUser is null)
         {
             authUser = new LexAuthUser()
@@ -132,6 +136,8 @@ public class LoginController(
 
         await HttpContext.SignInAsync(authUser.GetPrincipal("google"),
             new AuthenticationProperties { IsPersistent = true });
+        if (isExistingUserLogin)
+            _ = analytics.TrackLoginCompleted(authUser, ILexboxAnalyticsService.GoogleLoginType);
         return returnTo;
     }
 
@@ -172,7 +178,7 @@ public class LoginController(
         user.UpdateUpdatedDate();
         await lexBoxDbContext.SaveChangesAsync();
         await RefreshJwt();
-        return Redirect(returnTo);
+        return Redirect(LocalUrlOrHome(returnTo));
     }
 
 
@@ -200,6 +206,7 @@ public class LoginController(
         await userService.UpdatePasswordStrength(user.Id, loginRequest);
         await HttpContext.SignInAsync(user.GetPrincipal("Password"),
             new AuthenticationProperties { IsPersistent = true });
+        _ = analytics.TrackLoginCompleted(user, ILexboxAnalyticsService.PasswordLoginType);
         return user;
     }
 

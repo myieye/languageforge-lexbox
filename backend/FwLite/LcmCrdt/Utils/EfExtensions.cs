@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace LcmCrdt.Utils;
 
@@ -16,27 +17,64 @@ public static class EfExtensions
         return false;
     }
 
-    //prevents hiding query exceptions due to Dispose throwing after the query threw an exception
-    internal static async IAsyncEnumerable<T> SafeIterate<T>(IAsyncEnumerable<T> asyncEnumerable)
+    public static async Task<T> InReadTransaction<T>(this DatabaseFacade database, Func<Task<T>> read)
     {
-        var asyncEnumerator = asyncEnumerable.GetAsyncEnumerator();
+        await using var transaction = await database.BeginReadTransaction();
+        return await read();
+    }
+
+    /// <summary>
+    /// Queries until disposal all read one snapshot of the database. Deferred, so it doesn't take the write lock:
+    /// in WAL mode writers carry on, in rollback-journal mode a writer waits until it ends.
+    /// Inside an existing transaction the queries just run in that.
+    /// </summary>
+    public static async Task<IAsyncDisposable> BeginReadTransaction(this DatabaseFacade database)
+    {
+        if (database.CurrentTransaction is not null) return NoTransaction.Instance;
+        await database.OpenConnectionAsync();
         try
         {
-            while (await asyncEnumerator.MoveNextAsync())
+            //not database.BeginTransaction: that issues BEGIN IMMEDIATE, which takes the write lock
+            var transaction = ((SqliteConnection)database.GetDbConnection()).BeginTransaction(deferred: true);
+            try
             {
-                yield return asyncEnumerator.Current;
+                await database.UseTransactionAsync(transaction);
             }
+            catch
+            {
+                await transaction.DisposeAsync();
+                throw;
+            }
+            return new ReadTransaction(database, transaction);
         }
-        finally
+        catch
+        {
+            await database.CloseConnectionAsync();
+            throw;
+        }
+    }
+
+    private sealed class ReadTransaction(DatabaseFacade database, SqliteTransaction transaction) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
         {
             try
             {
-                await asyncEnumerator.DisposeAsync();
+                await database.UseTransactionAsync(null);
+                //UseTransaction opened the connection once more
+                await database.CloseConnectionAsync();
             }
-            catch (Exception e)
+            finally
             {
-                Console.WriteLine(e);//basically ignore, there's a known issue where dispose will throw but we want to ignore that since it would otherwise cover up when MoveNextAsync throws
+                await transaction.DisposeAsync();
+                await database.CloseConnectionAsync();
             }
         }
+    }
+
+    private sealed class NoTransaction : IAsyncDisposable
+    {
+        public static readonly NoTransaction Instance = new();
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

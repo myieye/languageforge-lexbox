@@ -82,6 +82,58 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task UpdateEntry_SupportsRemovingValues_WhenWsEndsInDigit()
+    {
+        const string ws = "es-419";
+        foreach (var type in new[] { WritingSystemType.Vernacular, WritingSystemType.Analysis })
+        {
+            await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), Type = type, WsId = ws, Name = ws, Abbreviation = ws, Font = "Arial" });
+        }
+        var before = await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "apple" }, { ws, "manzana" } },
+            Note = Rich(),
+            Senses =
+            [
+                new Sense
+                {
+                    Gloss = { { "en", "apple" }, { ws, "manzana" } },
+                    Definition = Rich(),
+                    ExampleSentences =
+                    [
+                        new ExampleSentence
+                        {
+                            Sentence = Rich(),
+                            Translations = [new Translation { Id = Guid.NewGuid(), Text = Rich() }]
+                        }
+                    ]
+                }
+            ]
+        });
+        before.LexemeForm[ws].Should().Be("manzana");
+
+        var after = before.Copy();
+        var example = after.Senses[0].ExampleSentences[0];
+        after.LexemeForm.Remove(ws);
+        after.Note.Remove(ws);
+        after.Senses[0].Gloss.Remove(ws);
+        after.Senses[0].Definition.Remove(ws);
+        example.Sentence.Remove(ws);
+        example.Translations[0].Text.Remove(ws);
+        var updatedEntry = await Api.UpdateEntry(before, after);
+
+        var updatedExample = updatedEntry.Senses[0].ExampleSentences[0];
+        updatedEntry.LexemeForm.Values.Keys.Should().Equal("en");
+        updatedEntry.Note.Keys.Should().Equal("en");
+        updatedEntry.Senses[0].Gloss.Values.Keys.Should().Equal("en");
+        updatedEntry.Senses[0].Definition.Keys.Should().Equal("en");
+        updatedExample.Sentence.Keys.Should().Equal("en");
+        updatedExample.Translations[0].Text.Keys.Should().Equal("en");
+
+        static RichMultiString Rich() => new() { { "en", new RichString("apple", "en") }, { ws, new RichString("manzana", ws) } };
+    }
+
+    [Fact]
     public async Task UpdateEntry_RoundTripsEmptyStrings()
     {
         // Empty MultiString values are rejected by validation, so this exercises the raw storage layer:
@@ -150,9 +202,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
     [InlineData("a,b,c,d", "b,c,d,a", "2,3,4,5")] // move to front
     [InlineData("a,b,c,d,e", "a,b,e,c,d", "1,2,2.5,3,4")] // move to middle
     [InlineData("a,b,c", "c,b,a", "3,4,5")] // reverse
-    // Swapping the ends moves the first item below the old first: it bisects into 1.5 rather than
-    // taking order 1, which the item being swapped out still holds at that moment.
-    [InlineData("a,b,c,d", "d,b,c,a", "1.5,2,3,4")] // swap
+    [InlineData("a,b,c,d", "d,b,c,a", "1,2,3,4")] // swap
     public async Task UpdateEntry_CanReorderSenses(string before, string after, string expectedOrderValues)
     {
         // arrange
@@ -206,9 +256,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
     [InlineData("a,b,c,d", "b,c,d,a", "2,3,4,5")] // move to front
     [InlineData("a,b,c,d,e", "a,b,e,c,d", "1,2,2.5,3,4")] // move to middle
     [InlineData("a,b,c", "c,b,a", "3,4,5")] // reverse
-    // Swapping the ends moves the first item below the old first: it bisects into 1.5 rather than
-    // taking order 1, which the item being swapped out still holds at that moment.
-    [InlineData("a,b,c,d", "d,b,c,a", "1.5,2,3,4")] // swap
+    [InlineData("a,b,c,d", "d,b,c,a", "1,2,3,4")] // swap
     public async Task UpdateEntry_CanReorderExampleSentence(string before, string after, string expectedOrderValues)
     {
         // arrange
@@ -273,9 +321,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
     [InlineData("a,b,c,d", "b,c,d,a", "2,3,4,5")] // move to front
     [InlineData("a,b,c,d,e", "a,b,e,c,d", "1,2,2.5,3,4")] // move to middle
     [InlineData("a,b,c", "c,b,a", "3,4,5")] // reverse
-    // Swapping the ends moves the first item below the old first: it bisects into 1.5 rather than
-    // taking order 1, which the item being swapped out still holds at that moment.
-    [InlineData("a,b,c,d", "d,b,c,a", "1.5,2,3,4")] // swap
+    [InlineData("a,b,c,d", "d,b,c,a", "1,2,3,4")] // swap
     public async Task UpdateEntry_CanReorderComponents(string before, string after, string expectedOrderValues)
     {
         // arrange

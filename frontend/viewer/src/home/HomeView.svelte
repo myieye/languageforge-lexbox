@@ -1,8 +1,6 @@
 <script lang="ts">
   import AppBar from './AppBar.svelte';
   import flexLogo from '$lib/assets/flex-logo.png';
-  import logoLight from '$lib/assets/logo-light.svg';
-  import logoDark from '$lib/assets/logo-dark.svg';
   import storybookIcon from '../stories/assets/storybook-icon.svg';
   import DevContent, {devModeToggle} from '$lib/layout/DevContent.svelte';
   import {
@@ -16,7 +14,7 @@
   import type {IProjectModel} from '$lib/dotnet-types';
   import ThemePicker from '$lib/components/ThemePicker.svelte';
   import {Button} from '$lib/components/ui/button';
-  import {mode} from 'mode-watcher';
+  import FwLiteLogo from '$lib/components/FwLiteLogo.svelte';
   import * as ResponsiveMenu from '$lib/components/responsive-menu';
   import {Icon} from '$lib/components/ui/icon';
   import ProjectListItem from './ProjectListItem.svelte';
@@ -26,10 +24,16 @@
   import {transitionContext} from './transitions';
   import Anchor from '$lib/components/ui/anchor/anchor.svelte';
   import FeedbackDialog from '$lib/about/FeedbackDialog.svelte';
+  import PrivacyDialog from '$lib/about/PrivacyDialog.svelte';
   import DeleteDialog from '$lib/entry-editor/DeleteDialog.svelte';
   import CreateProjectDialog from './CreateProjectDialog.svelte';
+  import NameDialog from '$lib/author/NameDialog.svelte';
+  import {useLocalAuthorName} from '$lib/author/local-author-name.svelte';
+  import {featureFlags} from '$lib/feature-flags/feature-flags.svelte';
+  import OpenFromFolderItem from './OpenFromFolderItem.svelte';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import {SYNC_DIALOG_QUERY_PARAM} from '../project/SyncDialog.svelte';
+  import {markFirstScreenReady} from '$lib/first-screen';
 
   const projectsService = useProjectsService();
   const importFwdataService = useImportFwdataService();
@@ -52,6 +56,8 @@
   }
 
   let createProjectDialog = $state<CreateProjectDialog>();
+  let nameDialog = $state<NameDialog>();
+  const authorName = useLocalAuthorName();
 
   let deletingProject = $state<string>();
 
@@ -63,7 +69,7 @@
         isDangerous: true,
         details: $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
       })) return;
-      deletingProject = project.id;
+      deletingProject = project.code;
       await projectsService.deleteProject(project.code);
       await refreshProjects();
     } finally {
@@ -73,11 +79,11 @@
 
   let importing = $state('');
 
-  async function importFwDataProject(name: string) {
+  async function importFwDataProject(code: string) {
     if (importing) return;
-    importing = name;
+    importing = code;
     try {
-      await importFwdataService.import(name);
+      await importFwdataService.import(code);
       await refreshProjects();
     } finally {
       importing = '';
@@ -86,7 +92,8 @@
 
   let projectsPromise = $state(projectsService
     .localProjects()
-    .then((projects) => projects.sort((p1, p2) => p1.name.localeCompare(p2.name))));
+    .then((projects) => projects.sort((p1, p2) => p1.name.localeCompare(p2.name)))
+    .finally(markFirstScreenReady));
 
   async function refreshProjects() {
     let promise = projectsService.localProjects().then((p) => p.sort((p1, p2) => p1.name.localeCompare(p2.name)));
@@ -98,6 +105,7 @@
 
   let feedbackOpen = $state(false);
   let updateDialogOpen = $state(false);
+  let privacyOpen = $state(false);
 
   let deleteDialog = $state<DeleteDialog>();
 </script>
@@ -108,7 +116,7 @@
 <AppBar tabTitle={$t`Dictionaries`}>
   {#snippet title()}
     <div class="text-lg flex gap-2 items-center">
-      <Icon {@attach devModeToggle} src={mode.current === 'dark' ? logoLight : logoDark} class="size-8" alt={$t`Lexbox logo`}/>
+      <FwLiteLogo {@attach devModeToggle} size={32}/>
       <h3>{$t`Dictionaries`}</h3>
     </div>
   {/snippet}
@@ -121,18 +129,27 @@
       {/if}
       <DevContent>
         <Button href="/sandbox" variant="ghost" size="icon" icon="i-mdi-test-tube" title="Sandbox"/>
-        <Button href="/swagger" variant="ghost" size="icon" icon="i-mdi-api" target="_blank" title="Swagger"/>
+        <Button href="/scalar" variant="ghost" size="icon" icon="i-mdi-api" target="_blank" title="API docs"/>
       </DevContent>
       <LocalizationPicker/>
       <ThemePicker />
       <ResponsiveMenu.Root>
         <ResponsiveMenu.Trigger/>
         <ResponsiveMenu.Content>
+          <!-- the name is first asked for where it's needed, so there's nothing to change before that -->
+          {#if authorName.current || featureFlags.isDev}
+            <ResponsiveMenu.Item onSelect={() => void nameDialog?.ask({fromMenu: true})} icon="i-mdi-account-edit">
+              {$t`Your name`}
+            </ResponsiveMenu.Item>
+          {/if}
           <ResponsiveMenu.Item onSelect={() => updateDialogOpen = true} icon="i-mdi-update">
             {$t`Updates`}
           </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => feedbackOpen = true} icon="i-mdi-message">
             {$t`Feedback & Support`}
+          </ResponsiveMenu.Item>
+          <ResponsiveMenu.Item onSelect={() => privacyOpen = true} icon="i-mdi-shield-account-outline">
+            {$t`Privacy`}
           </ResponsiveMenu.Item>
           <ResponsiveMenu.Item
             icon="i-mdi-help-circle"
@@ -142,7 +159,9 @@
         </ResponsiveMenu.Content>
       </ResponsiveMenu.Root>
       <UpdateDialog bind:open={updateDialogOpen}/>
+      <NameDialog bind:this={nameDialog}/>
       <FeedbackDialog bind:open={feedbackOpen}/>
+      <PrivacyDialog bind:open={privacyOpen}/>
       <TroubleshootDialog bind:this={troubleshootDialog}/>
     </div>
     {/snippet}
@@ -167,19 +186,21 @@
                     onclick={() => refreshProjects()}/>
           </div>
           <div>
-            {#each projects.filter((p) => p.crdt) as project (project)}
+            {#each projects.filter((p) => p.crdt) as project (project.code)}
               {@const server = project.server}
-              {@const loading = deletingProject === project.id}
+              {@const loading = deletingProject === project.code}
               <div out:send={{key: 'project-' + project.code}} in:receive={{key: 'project-' + project.code}}>
                 <ResponsiveMenu.Root contextMenu>
                   <ResponsiveMenu.Trigger>
                     {#snippet child({props})}
                       <Anchor {...props} href={`/project/${project.code}`}>
-                        <ProjectListItem icon="i-mdi-book-edit-outline"
-                                         {project}
+                        <ProjectListItem {project}
                                          {loading}
                                          subtitle={!server ? $t`Local only` : $t`Synced with ${server.displayName}`}
                         >
+                          {#snippet icon()}
+                            <FwLiteLogo/>
+                          {/snippet}
                           {#snippet actions()}
                             <div class="flex items-center">
                               <Icon icon="i-mdi-chevron-right" class="p-2"/>
@@ -214,6 +235,7 @@
                 <span>{$t`Create Example Project`}</span>
               </ListItem>
             {/if}
+            <OpenFromFolderItem {refreshProjects}/>
             <DevContent>
               <ListItem
                 icon="i-mdi-book-plus-outline"
@@ -230,9 +252,7 @@
           <div>
             <p class="sub-title">{$t`Classic FieldWorks Projects`}</p>
             <div>
-              <!-- project.name (and maybe code as well) can have duplicates
-              if there are 2 fwdata projects whose names are the name and code of a crdt project -->
-              {#each projects.filter((p) => p.fwdata) as project (project)}
+              {#each projects.filter((p) => p.fwdata) as project (project.code)}
                 <Anchor href={`/fwdata/${project.code}`}>
                   <ProjectListItem {project}>
                     {#snippet icon()}
@@ -240,7 +260,7 @@
                     {/snippet}
                     {#snippet actions()}
                       <DevContent invisible>
-                        <Button loading={importing === project.name}
+                        <Button loading={importing === project.code}
                                 icon="i-mdi-book-arrow-left-outline"
                                 size="icon"
                                 variant="ghost"
@@ -248,7 +268,7 @@
                                 disabled={!!importing}
                                 onclick={async (e) => {
                           e.preventDefault();
-                          await importFwDataProject(project.name);
+                          await importFwDataProject(project.code);
                         }} class="hover:bg-primary/20"></Button>
                       </DevContent>
                     {/snippet}
@@ -265,6 +285,13 @@
   </div>
 
   <div class="md:grow-2"></div>
+
+  <p class="text-center text-xs text-muted-foreground px-4 py-6">
+    {$t`FieldWorks Lite collects usage data to help us improve it.`}
+    <button class="text-primary underline underline-offset-4 hover:no-underline" onclick={() => privacyOpen = true}>
+      {$t`Learn more`}
+    </button>
+  </p>
 </div>
 
 <style lang="postcss">

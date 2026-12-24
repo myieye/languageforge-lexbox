@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using FluentAssertions.Execution;
 using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
@@ -13,6 +14,9 @@ using MiniLcm.Models;
 namespace FwLiteProjectSync.Tests;
 
 [Trait("Category", "Integration")]
+// Slow: every test here syncs the sample project (65-123 s each); the PR tier skips Category=Slow
+// and the slow-tests job or develop runs them.
+[Trait("Category", "Slow")]
 [Collection(Sena3Collection.Name)]
 public class Sena3SyncTests : IAsyncLifetime
 {
@@ -136,7 +140,6 @@ public class Sena3SyncTests : IAsyncLifetime
     }
 
     [Fact]
-    [Trait("Category", "Slow")]
     [Trait("Category", "Integration")]
     public async Task DryRunSync_MakesTheSameChangesAsSync()
     {
@@ -173,7 +176,6 @@ public class Sena3SyncTests : IAsyncLifetime
     }
 
     [Fact]
-    [Trait("Category", "Slow")]
     [Trait("Category", "Integration")]
     public async Task SyncWithoutImport_CrdtShouldMatchFwdata()
     {
@@ -245,12 +247,15 @@ public class Sena3SyncTests : IAsyncLifetime
         await _snapshotService.RegenerateProjectSnapshot(liveCrdtApi, _fwDataApi.Project, keepBackup: false);
 
         // assert
-        var fwHeadlessSnapshot = await _snapshotService.GetProjectSnapshot(_project.FwDataProject);
+        // the file as saved, not a loaded snapshot: a field lost on load must not also vanish from the fixture
+        await using var savedSnapshot = File.OpenRead(ProjectSnapshotService.SnapshotPath(_project.FwDataProject));
+        var savedSnapshotJson = await JsonNode.ParseAsync(savedSnapshot)
+            ?? throw new InvalidOperationException("Expected snapshot to exist");
         Exception? verifyException = null;
         var throwAnyVerifyException = () => { if (verifyException is not null) throw verifyException; };
         try
         {
-            await Verify(JsonSerializer.Serialize(fwHeadlessSnapshot, IndentedDefaultJsonOptions))
+            await Verify(savedSnapshotJson.ToJsonString(IndentedDefaultJsonOptions))
             .UseStrictJson()
             .UseFileName("sena-3-live_snapshot");
         }

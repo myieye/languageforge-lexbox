@@ -5,7 +5,9 @@
     <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CrystalQuartz.AspNetCore" />
+    <InternalsVisibleTo Include="Testing" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="DataAnnotatedModelValidations" />
     <PackageReference Include="HotChocolate.Types.Analyzers">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -13,6 +15,7 @@
     </PackageReference>
     <PackageReference Include="HotChocolate.AspNetCore" />
     <PackageReference Include="HotChocolate.AspNetCore.Authorization" />
+    <PackageReference Include="HotChocolate.Data" />
     <PackageReference Include="HotChocolate.Data.EntityFramework" />
     <PackageReference Include="HotChocolate.Diagnostics" />
     <PackageReference Include="HotChocolate.Types.OffsetPagination" />
@@ -38,16 +41,9 @@
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.Process" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.Quartz" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
-    <PackageReference Include="Polly" />
-    <PackageReference Include="Polly.Extensions" />
-    <PackageReference Include="Quartz.AspNetCore" />
-    <PackageReference Include="Quartz.Serialization.SystemTextJson" />
-    <PackageReference Include="Swashbuckle.AspNetCore" />
+    <PackageReference Include="Quartz" />
+    <PackageReference Include="Scalar.AspNetCore" />
     <PackageReference Include="System.Linq.Async" />
     <PackageReference Include="tusdotnet" />
     <PackageReference Include="zxcvbn-core" />
@@ -55,11 +51,8 @@
   <Import Project="$(MSBuildThisFileDirectory)..\Harmony.Core.References.props" />
   <ItemGroup>
     <ProjectReference Include="..\LexCore\LexCore.csproj" />
+    <ProjectReference Include="..\FwLite\MiniLcmWeb\MiniLcmWeb.csproj" />
     <ProjectReference Include="..\LexData\LexData.csproj" />
-    <ProjectReference Include="..\LfClassicData\LfClassicData.csproj" />
     <ProjectReference Include="..\SyncReverseProxy\SyncReverseProxy.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <Content Include="Services\HgEmptyRepo\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

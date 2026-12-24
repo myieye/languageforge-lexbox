@@ -5,11 +5,11 @@ namespace LcmCrdt;
 public static class QueryHelpers
 {
     public static void Finalize(this Entry entry,
-        IComparer<ComplexFormComponent> complexFormComparer)
+        IComparer<string> headwordComparer)
     {
         entry.Senses.ApplySortOrder();
         entry.Components.ApplySortOrder();
-        entry.ComplexForms.Sort(complexFormComparer);
+        entry.SortComplexForms(headwordComparer);
         foreach (var sense in entry.Senses)
         {
             sense.Finalize();
@@ -28,12 +28,10 @@ public static class QueryHelpers
     public static void Finalize(this ExampleSentence exampleSentence)
     {
         var firstTranslation = exampleSentence.Translations.FirstOrDefault();
-#pragma warning disable CS0618 // Type or member is obsolete
-        if (firstTranslation?.Id == Translation.MissingTranslationId)
+        if (Translation.IsMissingTranslationId(firstTranslation?.Id))
         {
             firstTranslation.Id = exampleSentence.DefaultFirstTranslationId;
         }
-#pragma warning restore CS0618 // Type or member is obsolete
     }
 
     private static void ApplySortOrder<T>(this List<T> items) where T : IOrderable
@@ -43,16 +41,6 @@ public static class QueryHelpers
             var result = a.Order.CompareTo(b.Order);
             if (result != 0) return result;
             return a.Id.CompareTo(b.Id);
-        });
-    }
-
-    public static IComparer<ComplexFormComponent> AsComplexFormComparer(this CompareInfo compareInfo)
-    {
-        return Comparer<ComplexFormComponent>.Create((a, b) =>
-        {
-            var result = compareInfo.Compare(a.ComplexFormHeadword, b.ComplexFormHeadword, CompareOptions.IgnoreCase);
-            if (result != 0) return result;
-            return a.ComplexFormEntryId.CompareTo(b.ComplexFormEntryId);
         });
     }
 }

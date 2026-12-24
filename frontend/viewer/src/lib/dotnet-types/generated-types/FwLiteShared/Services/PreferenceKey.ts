@@ -4,6 +4,11 @@
 //     the code is regenerated.
 
 export enum PreferenceKey {
-	AppLastUrl = "AppLastUrl"
+	AppLastUrl = "AppLastUrl",
+	AnalyticsDeviceId = "AnalyticsDeviceId",
+	AnalyticsUserId = "AnalyticsUserId",
+	AnalyticsOptOut = "AnalyticsOptOut",
+	LocalAuthorId = "LocalAuthorId",
+	LocalAuthorName = "LocalAuthorName"
 }
 /* eslint-enable */

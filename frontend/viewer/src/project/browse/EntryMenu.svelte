@@ -15,6 +15,8 @@
   import {useAppLauncherService} from '$lib/services/app-launcher-service';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import OpenInFieldWorksButton from '$lib/components/OpenInFieldWorksButton.svelte';
+  import {navigate, useRouter} from 'svelte-routing';
+  import {usePluginService} from '$project/data/plugin-service.svelte';
 
   const multiWindowService = useMultiWindowService();
   const dialogsService = useDialogsService();
@@ -23,28 +25,43 @@
   const miniLcmApi = useMiniLcmApi();
   const viewService = useViewService();
 
-  let { entry, contextMenu = false, children = undefined } = $props<{
+  let { entry, contextMenu = false, children = undefined }: {
     entry: IEntry;
     contextMenu?: boolean;
     children?: Snippet
-  }>();
+  } = $props();
 
-  const headword = $derived((entry && writingSystemService.headword(entry)) || $t`Untitled`);
+  // Display only (the delete prompt): the subscript tells homographs apart
+  const headword = $derived((entry && writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView)) || $t`Untitled`);
 
   let open = $state(false);
 
   async function onDelete() {
+    // The prompt names this entry, so delete this one even if `entry` changes while it is open.
+    const {id} = entry;
     if (!await dialogsService.promptDelete(pt($t`Entry`, $t`Word`, viewService.currentView), headword)) return;
-    await miniLcmApi.deleteEntry(entry.id);
-    projectEventBus.notifyEntryDeleted(entry.id);
+    await miniLcmApi.deleteEntry(id);
+    projectEventBus.notifyEntryDeleted(id);
   }
 
   const features = useFeatures();
   let showHistoryView = $state(false);
   const appLauncher = useAppLauncherService();
+
+  const {base} = useRouter();
+  const pluginService = usePluginService();
+  // Only plugins that declare `fwlite-plugin-contexts: entry` belong in an entry's menu.
+  const plugins = $derived(features.plugins ? pluginService.pluginsForContext('entry') : []);
+  // Prime the lazy plugin resource so the submenu isn't empty the first time the menu opens.
+  $effect(() => {
+    if (features.plugins) void pluginService.current;
+  });
+  function openInPlugin(pluginId: string) {
+    navigate(`${$base.uri}/plugins/${pluginId}?entryId=${entry.id}`);
+  }
 </script>
 {#if features.history}
-  <HistoryView bind:open={showHistoryView} id={entry.id}/>
+  <HistoryView bind:open={showHistoryView} id={entry.id} hideEntryActions/>
 {/if}
 
 <ResponsiveMenu.Root {contextMenu} bind:open>
@@ -72,5 +89,10 @@
         {/snippet}
       </ResponsiveMenu.Item>
     {/if}
+    {#each plugins as plugin (plugin.id)}
+      <ResponsiveMenu.Item icon="i-mdi-puzzle" onSelect={() => openInPlugin(plugin.id)}>
+        {$t`Open in ${plugin.name}`}
+      </ResponsiveMenu.Item>
+    {/each}
   </ResponsiveMenu.Content>
 </ResponsiveMenu.Root>

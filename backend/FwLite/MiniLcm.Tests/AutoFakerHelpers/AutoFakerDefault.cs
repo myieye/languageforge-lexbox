@@ -33,6 +33,8 @@ public static class AutoFakerDefault
                 new ColorOverride(),
                 //these are too complicated to generate, so we'll just use null for tests
                 new SimpleOverride<RichTextObjectData>(context => context.Instance = null!),
+                //Harmony's Change<T>.ExtensionData keeps properties from other client versions; a new change has none
+                new SimpleOverride<Dictionary<string, JsonElement>>(context => context.Instance = null!),
                 new SimpleOverride<PartOfSpeech>(context =>
                 {
                     if (context.Instance is PartOfSpeech pos)
@@ -45,6 +47,16 @@ public static class AutoFakerDefault
                     if (context.Instance is SemanticDomain domain)
                     {
                         domain.Predefined = false;
+                        // LCM stores hierarchy codes in Abbreviation; keep a single "en" value aligned with Code
+                        // so FwData round-trips match (GetSemanticDomainCode vs multi-WS Abbreviation).
+                        var code = !string.IsNullOrEmpty(domain.Code)
+                            ? domain.Code
+                            : SemanticDomain.CodeFromAbbreviation(domain.Abbreviation);
+                        if (string.IsNullOrEmpty(code))
+                            code = "1";
+                        domain.Abbreviation = new MultiString { { "en", code } };
+                        domain.Code = code;
+                        domain.Description ??= new RichMultiString();
                     }
                 }, true),
                 new SimpleOverride<Publication>(context =>

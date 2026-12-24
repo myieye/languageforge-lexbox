@@ -1,16 +1,26 @@
+using System.Data;
 using FluentValidation;
 using LcmCrdt.Data;
+using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace LcmCrdt.Tests.MiniLcmTests;
 
-public class CommentTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFixture>
+public class CommentTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFixture>, IAsyncLifetime
 {
-    private async Task SetCurrentUser(string userId, string? name = null)
+    // The fixture's project is shared by every test here, and some tests switch to a read-only role
+    public async Task InitializeAsync()
+    {
+        await fixture.GetService<CurrentProjectService>().UpdateUserRole(UserProjectRole.Editor);
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private async Task SetCurrentUser(string userId, string? name = null, UserProjectRole role = UserProjectRole.Editor)
     {
         var projectService = fixture.GetService<CurrentProjectService>();
         await projectService.UpdateLastUser(name ?? userId, userId);
-        await projectService.UpdateUserRole(UserProjectRole.Editor);
+        await projectService.UpdateUserRole(role);
     }
 
     private Task MarkCommentsUnread(params UserComment[] comments)
@@ -32,7 +42,7 @@ public class CommentTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiF
         await fixture.GetService<CurrentProjectService>().RefreshProjectData();
     }
 
-    private static CommentThread NewThread(SubjectType subjectType = SubjectType.Entry, Guid? subjectId = null)
+    internal static CommentThread NewThread(SubjectType subjectType = SubjectType.Entry, Guid? subjectId = null)
     {
         return new CommentThread
         {
@@ -42,7 +52,7 @@ public class CommentTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiF
         };
     }
 
-    private static UserComment NewComment(string text = "Comment", Guid? id = null)
+    internal static UserComment NewComment(string text = "Comment", Guid? id = null)
     {
         return new UserComment
         {
@@ -220,6 +230,41 @@ public class CommentTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiF
             var thread = await CreateThreadWithComment(authorId, subjectType, Guid.NewGuid(), subjectType.ToString());
             thread.Thread.SubjectType.Should().Be(subjectType);
         }
+    }
+
+    [Fact]
+    public async Task Commenter_CanWriteOwnCommentsButNotResolveOrDeleteThreads()
+    {
+        var commenterId = $"commenter-{Guid.NewGuid()}";
+        await SetCurrentUser(commenterId, role: UserProjectRole.Commenter);
+
+        var thread = await fixture.Api.CreateCommentThread(NewThread(), NewComment("first"));
+        var reply = await fixture.Api.AddUserComment(thread.Id, NewComment("reply"));
+        var edited = await fixture.Api.EditUserComment(reply.Id, "edited reply");
+        await fixture.Api.DeleteUserComment(reply.Id);
+
+        edited.Text.Should().Be("edited reply");
+        (await fixture.Api.GetUserComments(thread.Id).ToArrayAsync()).Should().ContainSingle(c => c.Text == "first");
+        await Assert.ThrowsAsync<ReadOnlyException>(() => fixture.Api.SetCommentThreadStatus(thread.Id, ThreadStatus.Closed));
+        await Assert.ThrowsAsync<ReadOnlyException>(() => fixture.Api.DeleteCommentThread(thread.Id));
+    }
+
+    [Fact]
+    public async Task Commenter_CannotEditTheProject()
+    {
+        await SetCurrentUser($"commenter-{Guid.NewGuid()}", role: UserProjectRole.Commenter);
+
+        await Assert.ThrowsAsync<ReadOnlyException>(() => fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "commenter entry" } }));
+    }
+
+    [Fact]
+    public async Task Observer_CannotComment()
+    {
+        var (thread, _) = await CreateThreadWithComment($"author-{Guid.NewGuid()}");
+        await SetCurrentUser($"observer-{Guid.NewGuid()}", role: UserProjectRole.Observer);
+
+        await Assert.ThrowsAsync<ReadOnlyException>(() => fixture.Api.CreateCommentThread(NewThread(), NewComment()));
+        await Assert.ThrowsAsync<ReadOnlyException>(() => fixture.Api.AddUserComment(thread.Id, NewComment()));
     }
 
     [Fact]
@@ -476,5 +521,59 @@ public class CommentTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiF
 
         (await fixture.Api.GetUnreadComments(thread.Id).ToArrayAsync()).Should().BeEmpty();
         (await fixture.Api.CountUnreadComments(thread.Id)).Should().Be(0);
+    }
+
+
+
+    [Fact]
+    public async Task CanQueryThreadUnreadComments()
+    {
+        var (commentThread, firstComment) = await CreateThreadWithComment("test");
+        await fixture.Api.AddUserComment(commentThread.Id, NewComment("Second"));
+
+        await MarkCommentsUnread(firstComment);
+
+        var unreadComments = await fixture.DbContext.CommentThreads
+            .Where(t => t.Id == commentThread.Id)
+            .Select(t => EntryQueryHelpers.QueryThreadsUnreadComments(t))
+            .FirstOrDefaultAsyncLinqToDB();
+        unreadComments.Should().NotBeNull();
+        unreadComments.Should().HaveCount(1);
+        var unreadComment = unreadComments.First();
+        unreadComment.CommentId.Should().Be(firstComment.Id);
+        unreadComment.CommentThreadId.Should().Be(commentThread.Id);
+    }
+
+    [Fact]
+    public async Task CanQueryEntryUnreadComments()
+    {
+        var appleId = Guid.NewGuid();
+        await fixture.Api.CreateEntry(new Entry() { Id = appleId, LexemeForm = { { "en", "apple" } } });
+        var (commentThread, firstComment) = await CreateThreadWithComment("test", subjectId:appleId);
+        await MarkCommentsUnread(firstComment);
+
+        var peachId = Guid.NewGuid();
+        await fixture.Api.CreateEntry(new Entry() { Id = peachId, LexemeForm = { { "en", "peach" } } });
+        await CreateThreadWithComment("test", subjectId:peachId);//these comments are read and should not show up
+
+        var entiresUnreadComments = (await fixture.DbContext.Entries
+            .Where(e => e.Id == appleId || e.Id == peachId)
+            .Select(e => new
+            {
+                e,
+                unread = EntryQueryHelpers.QueryEntryUnreadComments(e)
+            })
+            .ToArrayAsyncLinqToDB());
+        entiresUnreadComments.Should().NotBeNull();
+        entiresUnreadComments.Should().HaveCount(2);
+        var peach = entiresUnreadComments.First(e => e.e.Id == peachId);
+        peach.unread.Should().BeEmpty();
+
+        var apple = entiresUnreadComments.First(e => e.e.Id == appleId);
+        apple.unread.Should().HaveCount(1);
+
+        var unreadComment = apple.unread.First();
+        unreadComment.CommentId.Should().Be(firstComment.Id);
+        unreadComment.CommentThreadId.Should().Be(commentThread.Id);
     }
 }

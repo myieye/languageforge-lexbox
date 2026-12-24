@@ -6,25 +6,30 @@
   import {watch} from 'runed';
   import AudioProvider from './audio-provider.svelte';
   import AudioEditor from './audio-editor.svelte';
-  import {useLexboxApi} from '$lib/services/service-provider';
+  import {useMiniLcmApi} from '$lib/services/service-provider';
   import {UploadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/UploadFileResult';
   import {AppNotification} from '$lib/notifications/notifications';
   import type {Snippet} from 'svelte';
   import {cn} from '$lib/utils';
+  import {generatedMediaFilename} from '$lib/utils/media-filename';
 
   let {
     open = $bindable(false),
     title = undefined,
+    fieldId = undefined,
+    wsId = undefined,
     onSubmit = () => {},
     children = undefined,
   }: {
     open: boolean;
     title?: string;
+    fieldId?: string;
+    wsId?: string;
     onSubmit?: (audioId: string) => void;
     children?: Snippet;
   } = $props();
   useBackHandler({addToStack: () => open, onBack: () => (open = false), key: 'audio-dialog'});
-  const lexboxApi = useLexboxApi();
+  const api = useMiniLcmApi();
 
   let submitting = $state(false);
   let selectedFile = $state<File>();
@@ -74,13 +79,14 @@
 
   async function uploadAudio() {
     if (!finalAudio) throw new Error($t`No file to upload`);
-    const response = await lexboxApi.saveFile(finalAudio, {
+    const response = await api.saveFile(finalAudio, {
       filename: finalAudio.name,
       mimeType: finalAudio.type,
       extraFields: {},
     });
     switch (response.result) {
       case UploadFileResult.SavedLocally:
+      case UploadFileResult.AlreadyExists: // this exact audio is already saved, so reuse it
         AppNotification.display($t`Audio saved locally`, {type: 'success', timeout: 'short'});
         break;
       case UploadFileResult.SavedToLexbox:
@@ -90,8 +96,6 @@
         throw new Error($t`File too big`);
       case UploadFileResult.NotSupported:
         throw new Error($t`File saving not supported`);
-      case UploadFileResult.AlreadyExists:
-        throw new Error($t`File already exists`);
       case UploadFileResult.Error:
         throw new Error(response.errorMessage ?? $t`Unknown error`);
     }
@@ -105,8 +109,11 @@
   }
 
   function onRecordingComplete(blob: Blob) {
-    let fileExt = mimeTypeToFileExtension(blob.type);
-    selectedFile = new File([blob], `recording-${Date.now()}.${fileExt}`, {type: blob.type});
+    const fileExt = mimeTypeToFileExtension(blob.type);
+    // Not every field body sets a fieldId (picture captions don't), and a name starting with a bare
+    // ws code reads like the ws were the field.
+    const name = generatedMediaFilename({field: fieldId ?? 'audio', ws: wsId}, fileExt);
+    selectedFile = new File([blob], name, {type: blob.type});
   }
 
   function mimeTypeToFileExtension(mimeType: string) {

@@ -1,13 +1,14 @@
-using System.Text.Json.Serialization.Metadata;
 using MiniLcm;
 using SIL.Harmony.Config;
 using FwDataMiniLcmBridge;
 using FwLiteProjectSync;
 using SIL.Harmony;
 using FwLiteShared;
+using FwLiteShared.Analytics;
 using FwLiteShared.Auth;
 using FwLiteShared.Services;
 using FwLiteWeb.Routes;
+using MiniLcmWeb;
 using LcmCrdt;
 using FwLiteWeb.Services;
 using Microsoft.AspNetCore.Http.Json;
@@ -26,6 +27,7 @@ public static class FwLiteWebKernel
         services.AddFwLiteProjectSync();
         services.AddMiniLcmRouteServices();
         services.AddFwLiteShared(environment);
+        services.Configure<AnalyticsConfig>(config => config.Host = MixpanelAnalytics.WebHost);
         services.AddSingleton<IPreferencesService, JsonFilePreferencesService>();
 
         services.AddSingleton<ITroubleshootingService, WebTroubleshootingService>();
@@ -34,13 +36,9 @@ public static class FwLiteWebKernel
 
         services.AddOptions<JsonOptions>().PostConfigure<IOptions<HarmonyConfig>>((jsonOptions, harmonyConfig) =>
         {
-            // Layer the external MiniLcm modifiers onto ASP.NET's resolver, then let Harmony add its
-            // IChange/IObject polymorphism (type-info modifier + change converter) so ChangeEntity<IChange>
-            // fields in sync payloads deserialize.
-            var options = jsonOptions.SerializerOptions;
-            options.TypeInfoResolver = (options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
-                .AddExternalMiniLcmModifiers();
-            harmonyConfig.Value.ConfigureExternalJsonOptions(options);
+            // Runs after AddMiniLcmRouteServices' MiniLcm modifiers. Harmony adds its IChange/IObject polymorphism
+            // (type-info modifier + change converter) so ChangeEntity<IChange> fields in sync payloads deserialize.
+            harmonyConfig.Value.ConfigureExternalJsonOptions(jsonOptions.SerializerOptions);
         });
         return services;
     }

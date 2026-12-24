@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
+using FwLiteShared.Analytics;
 using FwLiteShared.Auth;
 using FwLiteShared.Events;
 using FwLiteShared.Projects;
@@ -16,12 +17,11 @@ using MiniLcm.Project;
 namespace FwLiteShared.Services;
 
 public class FwLiteProvider(
-    ILogger<FwLiteProvider> logger,
     IOptions<FwLiteConfig> config,
     IServiceProvider services
 )
 {
-    public const string OverrideServiceFunctionName = "setOverrideService";
+    public const string OverrideServicesFunctionName = "setOverrideServices";
 
     public static readonly DotnetService[] ExportedServices =
     [
@@ -38,6 +38,7 @@ public class FwLiteProvider(
         DotnetService.UpdateService,
         DotnetService.PreferencesService,
         DotnetService.PlatformFeaturesService,
+        DotnetService.AnalyticsService,
     ];
 
     public static Type GetServiceType(DotnetService service) => service switch
@@ -60,6 +61,7 @@ public class FwLiteProvider(
         DotnetService.UpdateService => typeof(UpdateService),
         DotnetService.PreferencesService => typeof(IPreferencesService),
         DotnetService.PlatformFeaturesService => typeof(IPlatformFeaturesService),
+        DotnetService.AnalyticsService => typeof(IAnalyticsService),
         _ => throw new ArgumentOutOfRangeException(nameof(service), service, null)
     };
 
@@ -72,21 +74,14 @@ public class FwLiteProvider(
         return result!;
     }
 
-    public async Task<IDisposable?> SetService(IJSRuntime jsRuntime, DotnetService service, object? serviceInstance)
+    /// <summary>
+    /// One interop call for all services: each call is a round trip, and the viewer can't load until they're set.
+    /// </summary>
+    public async Task SetServices(IJSRuntime jsRuntime, IReadOnlyDictionary<DotnetService, object> services)
     {
-        DotNetObjectReference<object>? reference = null;
-        if (serviceInstance is null)
-        {
-            logger.LogInformation("Clearing Service {Service}", service);
-        }
-        if (ShouldConvertToDotnetObject(service, serviceInstance))
-        {
-            reference = DotNetObjectReference.Create(serviceInstance);
-            serviceInstance = reference;
-        }
-
-        await jsRuntime.DurableInvokeVoidAsync(OverrideServiceFunctionName, service.ToString(), serviceInstance);
-        return reference;
+        var jsServices = services.ToDictionary(s => s.Key.ToString(),
+            s => ShouldConvertToDotnetObject(s.Key, s.Value) ? DotNetObjectReference.Create(s.Value) : s.Value);
+        await jsRuntime.DurableInvokeVoidAsync(OverrideServicesFunctionName, jsServices);
     }
 
 
@@ -122,4 +117,5 @@ public enum DotnetService
     UpdateService,
     PreferencesService,
     PlatformFeaturesService,
+    AnalyticsService,
 }

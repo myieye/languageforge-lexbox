@@ -1,4 +1,4 @@
-import type {EntityFields, EntityType, EntryFieldId, ExampleFieldId, FieldId, SenseFieldId} from './entity-config';
+import type {EntityType, EntryFieldId, ExampleFieldId, FieldId, SenseFieldId, ViewFieldId} from './entity-config';
 
 import {ViewBase, type ICustomView, type IViewField} from '$lib/dotnet-types';
 import type {Merge} from 'type-fest';
@@ -26,7 +26,7 @@ export function isCustomView(view: View): view is CustomView {
   return 'custom' in view;
 }
 
-export type Overrides = Pick<Partial<View>, 'vernacular' | 'analysis'>;
+export type Overrides = Pick<Partial<View>, 'vernacular' | 'analysis' | 'senseFields'>;
 
 /** Convert a field array to a record keyed by fieldId, for template lookups. */
 export function fieldRecord<T extends FieldId>(fields: TypedViewField<T>[]): Partial<Record<T, TypedViewField<T>>> {
@@ -37,7 +37,7 @@ interface BuiltInFieldView {
   show: boolean;
   order: number;
 }
-type BuiltInEntityFields<T extends EntityType> = {[F in EntityFields<T>]: BuiltInFieldView};
+type BuiltInEntityFields<T extends EntityType> = {[F in ViewFieldId<T>]: BuiltInFieldView};
 type BuiltInFieldsView = {[T in EntityType]: BuiltInEntityFields<T>};
 
 export const FW_LITE_VIEW: RootView = {
@@ -48,13 +48,14 @@ export const FW_LITE_VIEW: RootView = {
   ...builtInFieldsToViewFields({
     entry: {
       lexemeForm: {show: true, order: 1},
-      citationForm: {show: true, order: 2},
-      complexForms: {show: true, order: 3},
-      complexFormTypes: {show: false, order: 4},
-      components: {show: true, order: 5},
-      literalMeaning: {show: false, order: 6},
-      note: {show: true, order: 7},
-      publishIn: {show: false, order: 8},
+      morphType: {show: false, order: 2},
+      citationForm: {show: true, order: 3},
+      complexForms: {show: true, order: 4},
+      complexFormTypes: {show: false, order: 5},
+      components: {show: true, order: 6},
+      literalMeaning: {show: false, order: 7},
+      note: {show: true, order: 8},
+      publishIn: {show: false, order: 9},
     },
     sense: {
       gloss: {show: true, order: 1},
@@ -91,8 +92,8 @@ function builtInFieldsToViewFields(fields: BuiltInFieldsView): Pick<View, 'entry
   };
 }
 
-function builtInEntityFieldsToViewFields<T extends EntityType>(entityFields: BuiltInEntityFields<T>): TypedViewField<EntityFields<T> & FieldId>[] {
-  return (Object.entries(entityFields) as [EntityFields<T>, BuiltInFieldView][])
+function builtInEntityFieldsToViewFields<T extends EntityType>(entityFields: BuiltInEntityFields<T>): TypedViewField<ViewFieldId<T> & FieldId>[] {
+  return (Object.entries(entityFields) as [ViewFieldId<T>, BuiltInFieldView][])
     .toSorted(([, a], [, b]) => a.order - b.order)
-    .map(([fieldId, config]) => ({fieldId: fieldId as EntityFields<T> & FieldId, show: config.show}));
+    .map(([fieldId, config]) => ({fieldId: fieldId as ViewFieldId<T> & FieldId, show: config.show}));
 }

@@ -12,7 +12,10 @@ export class EntryViewComponent {
 
   constructor(readonly page: Page) {
     this.container = page.locator('.entry-view, [data-entry-view]');
-    this.lexemeFormField = page.locator('[style*="grid-area: lexemeForm"]');
+    // `.first()`: during entry-to-entry navigation WebKit's out-transition can briefly leave the
+    // previous editor mounted, so two lexemeForm field-roots coexist. The main editor is first in
+    // DOM order (dialogs portal to the end of <body>), so first() is the live entry editor.
+    this.lexemeFormField = page.locator('[data-field-id="lexemeForm"]').first();
     this.addSenseButton = page.getByRole('button', {name: /add (sense|meaning)/i});
     this.menuButton = page.locator('.i-mdi-dots-vertical');
   }
@@ -29,7 +32,7 @@ export class EntryViewComponent {
   }
 
   glossFieldContainer(index = 0): Locator {
-    return this.page.locator('[style*="grid-area: gloss"]').nth(index);
+    return this.page.locator('[data-field-id="gloss"]').nth(index);
   }
 
   async getGlossInput(senseIndex = 0, writingSystem?: string): Promise<Locator> {
@@ -73,12 +76,19 @@ export class EntryViewComponent {
     await this.waitForEntrySaved();
   }
 
-  async addSense(): Promise<void> {
+  /** Opens the add-sense dialog, fills in the gloss and submits it. */
+  async addSense(gloss: string): Promise<void> {
     await expect(this.addSenseButton).toBeVisible({timeout: 5000});
     await this.addSenseButton.click();
+    const dialog = this.page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.locator('[data-field-id="gloss"] input').first().fill(gloss);
+    await dialog.getByRole('button', {name: /add (sense|meaning)/i}).click();
+    await expect(dialog).toBeHidden();
+    await this.waitForEntrySaved();
   }
 
   async getSenseCount(): Promise<number> {
-    return this.page.locator('[style*="grid-area: gloss"]').count();
+    return this.page.locator('[data-field-id="gloss"]').count();
   }
 }

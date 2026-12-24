@@ -6,6 +6,7 @@ using LexBoxApi.GraphQL;
 using LexBoxApi.Hub;
 using LexBoxApi.Models;
 using LexBoxApi.Services;
+using LexCore.Analytics;
 using LexCore.Auth;
 using LexCore.Entities;
 using LexCore.ServiceInterfaces;
@@ -20,7 +21,7 @@ namespace LexBoxApi.Controllers;
 [ApiController]
 [Route("/api/crdt")]
 [RequireScope(LexboxAuthScope.SendAndReceive)]
-[ApiExplorerSettings(GroupName = LexBoxKernel.OpenApiPublicDocumentName)]
+[ApiExplorerSettings(GroupName = LexboxOpenApi.OpenApiPublicDocumentName)]
 public class CrdtController(
     LexBoxDbContext dbContext,
     IHubContext<CrdtProjectChangeHub, IProjectChangeHubClient> hubContext,
@@ -28,7 +29,8 @@ public class CrdtController(
     LoggedInContext loggedInContext,
     ProjectService projectService,
     CrdtCommitService crdtCommitService,
-    LexAuthService lexAuthService
+    LexAuthService lexAuthService,
+    ILexboxAnalyticsService analytics
     ) : ControllerBase
 {
     [HttpGet("{projectId}/get")]
@@ -42,8 +44,10 @@ public class CrdtController(
 
     public async Task<ActionResult> Add(Guid projectId, StreamJsonAsyncEnumerable<ServerCommit> commits, Guid? clientId, CancellationToken token)
     {
-        await permissionService.AssertCanSyncProject(projectId);
-        await crdtCommitService.AddCommits(projectId, commits, token);
+        await permissionService.AssertCanPushCrdtChanges(projectId);
+        var inserted = await crdtCommitService.AddCommits(projectId, commits, token);
+        // listeners sync on this, so clients resending commits we already have would re-trigger each other forever
+        if (inserted == 0) return Ok();
 
         await hubContext.Clients.Group(CrdtProjectChangeHub.ProjectGroup(projectId)).OnProjectUpdated(projectId, clientId);
         return Ok();
@@ -61,6 +65,8 @@ public class CrdtController(
         [FromBody] SyncState clientHeads)
     {
         await permissionService.AssertCanDownloadProject(projectId);
+        // A FW Lite client calls this to fetch changes as part of a sync; track it as one sync event.
+        _ = analytics.TrackFwLiteSync(projectId);
         var localState = await crdtCommitService.GetSyncState(projectId);
         return new ChangesResult(crdtCommitService.GetMissingCommits(projectId, localState, clientHeads), localState);
     }

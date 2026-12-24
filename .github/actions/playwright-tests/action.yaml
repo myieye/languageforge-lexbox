@@ -6,24 +6,20 @@ inputs:
   lexbox-default-password:
     description: 'The default password for the lexbox server'
     required: true
-  viewer-tests:
-    description: 'Whether to run viewer tests'
-    required: false
-    default: 'true'
 
 runs:
   using: composite
   steps:
     # First we need to setup Node...
-    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: 'frontend/package.json'
     # Then we can set up pnpm...
-    - uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3.0.0
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       with:
         package_json_file: 'frontend/package.json'
     # Then we can have Node set up package caching
-    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: 'frontend/package.json'
         cache: 'pnpm'
@@ -35,7 +31,8 @@ runs:
     - name: Set up Playwright dependencies
       shell: bash
       working-directory: frontend
-      run: pnpm exec playwright install --with-deps
+      # only the browsers playwright.config.ts runs: webkit's apt deps regularly stall on the slow azure mirror
+      run: pnpm exec playwright install --with-deps chromium firefox
 
     - name: Integration tests (Playwright)
       id: playwright-tests
@@ -44,11 +41,11 @@ runs:
         TEST_SERVER_HOSTNAME: ${{ inputs.lexbox-hostname }}
         TEST_DEFAULT_PASSWORD: ${{ inputs.lexbox-default-password }}
       working-directory: frontend
-      run: pnpm run test ${{ inputs.viewer-tests != 'true' && '-g "^(?!.*Viewer Page).*"' || '' }}
+      run: pnpm run test
 
     - name: Upload playwright results
       if: ${{ always() && steps.playwright-tests.outcome != 'skipped' }}
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: playwright-traces
         path: |

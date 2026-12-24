@@ -21,19 +21,20 @@ public class MiniLcmJsInvokable(
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
 
-    public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments);
+    public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments, bool? CommentWrite, bool? FieldWorksSync, bool? Plugins);
     private bool SupportsSync => project.DataFormat == ProjectDataFormat.Harmony && api is CrdtMiniLcmApi;
     [JSInvokable]
     public MiniLcmFeatures SupportedFeatures()
     {
         var isCrdtProject = project.DataFormat == ProjectDataFormat.Harmony;
         var isFwDataProject = project.DataFormat == ProjectDataFormat.FwData;
-        return new(History: isCrdtProject, Write: CanWrite, OpenWithFlex: isFwDataProject, Feedback: true, Sync: SupportsSync, Audio: true, CustomViews: isCrdtProject, Comments: isCrdtProject);
+        return new(History: isCrdtProject, Write: CanWrite, OpenWithFlex: isFwDataProject, Feedback: true, Sync: SupportsSync, Audio: true, CustomViews: isCrdtProject, Comments: isCrdtProject, CommentWrite: CanComment, FieldWorksSync: CanSyncFieldWorks, Plugins: isCrdtProject);
     }
 
-    private bool CanWrite =>
-        project is not CrdtProject crdt ||
-        (crdt.Data?.Role ?? UserProjectRole.Editor) is UserProjectRole.Editor or UserProjectRole.Manager;
+    // Not CrdtProject.Data: that's a snapshot from when the project was opened, and a sync can update the role afterwards.
+    private bool CanWrite => api is not CrdtMiniLcmApi crdtApi || !crdtApi.ProjectData.IsReadonly;
+    private bool CanComment => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanComment;
+    private bool CanSyncFieldWorks => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanSyncFieldWorks;
 
     //todo move info notify wrapper factory
     private void OnDataChanged()
@@ -98,9 +99,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public async ValueTask<MorphType[]> GetMorphTypes()
+    public async ValueTask<MorphTypeWithEntryCount[]> GetMorphTypes()
     {
-        return ApplyEmptyMorphTypeFallback(await _wrappedApi.GetMorphTypes().ToArrayAsync());
+        var morphTypes = ApplyEmptyMorphTypeFallback(await _wrappedApi.GetMorphTypes().ToArrayAsync());
+        //FwData counts synchronously over every entry, so keep it off the UI thread like CountEntries
+        var entryCounts = await Task.Run(() => _wrappedApi.CountEntriesByMorphType());
+        return [.. morphTypes.Select(mt => new MorphTypeWithEntryCount(mt, entryCounts.GetValueOrDefault(mt.Kind)))];
     }
 
     /// <summary>
@@ -140,6 +144,12 @@ public class MiniLcmJsInvokable(
     public Task<Entry?> GetEntry(Guid id)
     {
         return Task.Run(async () => await _wrappedApi.GetEntry(id));
+    }
+
+    [JSInvokable]
+    public Task<Entry[]> GetEntriesByIds(Guid[] ids)
+    {
+        return Task.Run(async () => await _wrappedApi.GetEntriesByIds(ids));
     }
 
     [JSInvokable]
@@ -273,6 +283,42 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public ValueTask<Plugin[]> GetPlugins()
+    {
+        return _wrappedApi.GetPlugins().ToArrayAsync();
+    }
+
+    [JSInvokable]
+    [TsFunction(Type = "Promise<IPlugin | null>")]
+    public Task<Plugin?> GetPlugin(Guid id)
+    {
+        return _wrappedApi.GetPlugin(id);
+    }
+
+    [JSInvokable]
+    public async Task<Plugin> CreatePlugin(Plugin plugin)
+    {
+        var createdPlugin = await _wrappedApi.CreatePlugin(plugin);
+        OnDataChanged();
+        return createdPlugin;
+    }
+
+    [JSInvokable]
+    public async Task<Plugin> UpdatePlugin(Plugin plugin)
+    {
+        var updatedPlugin = await _wrappedApi.UpdatePlugin(plugin);
+        OnDataChanged();
+        return updatedPlugin;
+    }
+
+    [JSInvokable]
+    public async Task DeletePlugin(Guid id)
+    {
+        await _wrappedApi.DeletePlugin(id);
+        OnDataChanged();
+    }
+
+    [JSInvokable]
     public ValueTask<CommentThread[]> GetCommentThreads(SubjectType subjectType, Guid subjectId, bool includeComments = false)
     {
         return _wrappedApi.GetCommentThreads(subjectType, subjectId, includeComments).ToArrayAsync();
@@ -367,6 +413,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task MarkCommentThreadUnread(Guid threadId)
+    {
+        return _wrappedApi.MarkCommentThreadUnread(threadId);
+    }
+
+    [JSInvokable]
     public Task MarkCommentThreadRead(Guid threadId)
     {
         return _wrappedApi.MarkCommentThreadRead(threadId);
@@ -381,7 +433,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions options)
     {
-        var createdEntry = await _wrappedApi.CreateEntry(entry, options);
+        var createdEntry = await Task.Run(async () => await _wrappedApi.CreateEntry(entry, options));
         OnDataChanged();
         return createdEntry;
     }
@@ -397,7 +449,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task DeleteEntry(Guid id)
     {
-        await _wrappedApi.DeleteEntry(id);
+        await Task.Run(async () => await _wrappedApi.DeleteEntry(id));
         OnDataChanged();
     }
 
@@ -561,6 +613,7 @@ public class MiniLcmJsInvokable(
     public void Dispose()
     {
         _wrappedApi.Dispose();
-        // Note we do *not* call .Dispose() on the api handed to us in the constructor param, that's the job of the DI container
+        // Note we do *not* call .Dispose() on the api handed to us in the constructor param: that's the job of the DI container,
+        // or for FwData projects of ProjectServicesProvider.OpenFwDataProject
     }
 }

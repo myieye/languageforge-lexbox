@@ -1,5 +1,5 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.Net.Http.Headers;
 using System.Text;
 using LexBoxApi.Auth.Attributes;
 using LexBoxApi.Auth.Requirements;
@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Logging;
 using Microsoft.OpenApi;
@@ -27,7 +28,7 @@ namespace LexBoxApi.Auth;
 public static class AuthKernel
 {
     public const string DefaultScheme = "JwtOrCookie";
-    public const string JwtOverBasicAuthUsername = "bearer";
+    public const string JwtOverBasicAuthUsername = LexAuthConstants.JwtOverBasicAuthUsername;
     public const string AuthCookieName = LexAuthConstants.AuthCookieName;
     public const string OAuthAuthenticationType = "OAuth";
 
@@ -69,7 +70,18 @@ public static class AuthKernel
                         );
                 });
 
+            // lexicon clients get single files (pictures and audio their entries point to) but not the project's file list
             options.AddPolicy(FileUploadProxy.UserCanDownloadMediaFilesPolicy,
+                builder =>
+                {
+                    builder.RequireAuthenticatedUser()
+                        .AddRequirements(
+                            new MediaFilesRequirement(false),
+                            new RequireScopeAttribute(LexboxAuthScope.LexboxApi, LexboxAuthScope.SendAndReceive,
+                                LexboxAuthScope.LexiconRead, LexboxAuthScope.LexiconWrite)
+                        );
+                });
+            options.AddPolicy(FileUploadProxy.UserCanListMediaFilesPolicy,
                 builder =>
                 {
                     builder.RequireAuthenticatedUser()
@@ -87,6 +99,17 @@ public static class AuthKernel
                             new RequireScopeAttribute(LexboxAuthScope.LexboxApi, LexboxAuthScope.SendAndReceive)
                         );
                 });
+
+            options.AddPolicy(LexiconProxy.ListPolicy,
+                builder => builder.RequireAuthenticatedUser()
+                    .AddRequirements(LexiconReadScope()));
+            options.AddPolicy(LexiconProxy.ReadPolicy,
+                builder => builder.RequireAuthenticatedUser()
+                    .AddRequirements(new LexiconProjectRequirement(false), LexiconReadScope()));
+            options.AddPolicy(LexiconProxy.WritePolicy,
+                builder => builder.RequireAuthenticatedUser()
+                    .AddRequirements(new LexiconProjectRequirement(true),
+                        new RequireScopeAttribute(LexboxAuthScope.LexiconWrite, LexboxAuthScope.LexboxApi)));
 
             options.AddPolicy(AdminRequiredAttribute.PolicyName,
                 builder => builder.RequireDefaultLexboxAuth()
@@ -224,31 +247,22 @@ public static class AuthKernel
                     var redirectTo = await loginController.CompleteGoogleLogin(context.Principal, context.ReturnUri);
                     context.HttpContext.Response.Redirect(redirectTo);
                 };
+                // unhandled, a cancelled or stale sign-in (e.g. lost correlation cookie) throws and returns a 500
+                googleOptions.Events.OnRemoteFailure = context =>
+                {
+                    context.HandleResponse();
+                    Activity.Current?.SetTag("app.login_failure", context.Failure?.Message);
+                    var query = new Dictionary<string, string?> { ["message"] = "google_login_failed" };
+                    // keep the pending destination (e.g. an app's OAuth authorize request) for the retry
+                    if (context.Properties?.RedirectUri is { } returnUrl) query["ReturnUrl"] = returnUrl;
+                    context.Response.Redirect(QueryHelpers.AddQueryString("/login", query));
+                    return Task.CompletedTask;
+                };
             });
         services.AddSingleton<JwtTicketDataFormat>();
         //configure cooke auth to use jwt as the ticket format, aka the cookie will be a jwt
         new OptionsBuilder<CookieAuthenticationOptions>(services, CookieAuthenticationDefaults.AuthenticationScheme)
             .Configure<JwtTicketDataFormat>((options, format) => options.TicketDataFormat = format);
-
-        services.ConfigureSwaggerGen(options =>
-        {
-            options.AddSecurityDefinition(JwtBearerDefaults.AuthenticationScheme,
-                new OpenApiSecurityScheme
-                {
-                    Name = "Authorization",
-                    Description = "Enter the token from login, prefixed like this `Bearer {token}`",
-                    In = ParameterLocation.Header,
-                    Type = SecuritySchemeType.ApiKey,
-                    Scheme = "Bearer"
-                });
-            options.AddSecurityRequirement(_ => new OpenApiSecurityRequirement
-            {
-                {
-                    new OpenApiSecuritySchemeReference("Bearer"),
-                    []
-                }
-            });
-        });
 
         var openIdOptions = configuration.GetSection("Authentication:OpenId").Get<OpenIdOptions>();
         if (openIdOptions?.Enable == true) AddOpenId(services, environment);
@@ -339,6 +353,10 @@ public static class AuthKernel
         services.AddOptions<OpenIddictServerAspNetCoreOptions>().ValidateOnStart();
     }
 
+    //the general LexboxApi scope (browser sessions, The Combine) also reads, FW Lite's SendAndReceive does not
+    private static RequireScopeAttribute LexiconReadScope() =>
+        new(LexboxAuthScope.LexiconRead, LexboxAuthScope.LexiconWrite, LexboxAuthScope.LexboxApi);
+
     public static AuthorizationPolicyBuilder RequireDefaultLexboxAuth(this AuthorizationPolicyBuilder builder)
     {
         return builder.RequireAuthenticatedUser()
@@ -356,17 +374,8 @@ public static class AuthKernel
     {
         jwt = null;
         if (!request.Headers.TryGetValue("Authorization", out var authHeader)) return false;
-        if (!AuthenticationHeaderValue.TryParse(authHeader.ToString(), out var header))
+        if (!BasicAuthHeader.TryParse(authHeader.ToString(), Encoding.UTF8, out var username, out var password))
             return false;
-        if (!header.Scheme.Equals("basic", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(header.Parameter)) return false;
-        var basicAuth = Encoding.UTF8.GetString(Convert.FromBase64String(header.Parameter));
-        var (username, password) = basicAuth.Split(':') switch
-        {
-            ["", ""] => (null, null),
-            [var u, var p] => (u, p),
-            _ => (null, null)
-        };
-        if (username is null || password is null) return false;
         if (!username.Equals(JwtOverBasicAuthUsername, StringComparison.OrdinalIgnoreCase)) return false;
         jwt = password;
         return true;

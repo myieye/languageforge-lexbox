@@ -3,7 +3,7 @@
 ## Development
 
 ### Prerequisites
- * [dotnet sdk](https://dotnet.microsoft.com/en-us/download) currently 10.0 is required
+ * [dotnet sdk](https://dotnet.microsoft.com/en-us/download) currently 11.0 is required
  * [node](https://nodejs.org/en/download/)
  * [Taskfile](https://taskfile.dev/installation/)
     * windows: `winget install Task.Task`
@@ -16,7 +16,7 @@ sudo dotnet workload restore
 ```
 * XCode (for MacOS and iOS)
 * Android SDK API 35+ (can be installed via Android Studio)
-  * Java SDK 17 (for Android)
+  * Java SDK 21 (for Android; `JAVA_HOME` must point to it)
 
 ### Running FWLite Web (typical workflow)
 
@@ -32,9 +32,13 @@ For .Net tests, you can run them from the command line, in the repo root:
 dotnet test FwLiteOnly.slnf 
 ```
 
+### Logs and settings (desktop/mobile app)
+See [docs/dev/FWLITE-TROUBLESHOOTING.md](../../docs/dev/FWLITE-TROUBLESHOOTING.md) for where the app log lives, the
+optional `fw-lite-settings.json`, and how to turn on detailed logging.
+
 ### Building for a specific framework
 ```bash
-dotnet build -f net10.0-ios
+dotnet build backend/FwLite/FwLiteMaui/FwLiteMaui.csproj -f net11.0-ios
 ```
 You can choose which framework to build for with the `-f` flag.
 

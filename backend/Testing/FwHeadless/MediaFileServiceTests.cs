@@ -19,6 +19,10 @@ namespace Testing.FwHeadless;
 [Trait("Category", "RequiresDb")]
 public class MediaFileServiceTests : IDisposable
 {
+    // ü as one code point, and as u + combining diaeresis
+    private const string Nfc = "\u00fc";
+    private const string Nfd = "u\u0308";
+
     private readonly MediaFileService _service;
     private readonly LexboxFwDataMediaAdapter _adapter;
     private readonly FwHeadlessConfig _fwHeadlessConfig;
@@ -68,14 +72,21 @@ public class MediaFileServiceTests : IDisposable
         File.WriteAllText(Path.Join(_cache.LangProject.LinkedFilesRootDir, fileName), "test");
     }
 
+    //the Filename stored in the db for a linked file: its path relative to the project folder
+    private string LinkedFileRelativePath(string fileName)
+    {
+        return Path.Join(
+            Path.GetRelativePath(_cache.ProjectId.ProjectFolder, _cache.LangProject.LinkedFilesRootDir),
+            fileName);
+    }
+
     private async Task<MediaFile> AddDbFile(string fileName)
     {
         var mediaFile = new MediaFile()
         {
-            Filename = Path.Join(
-                Path.GetRelativePath(_cache.ProjectId.ProjectFolder, _cache.LangProject.LinkedFilesRootDir),
-                fileName),
-            ProjectId = _projectId
+            Filename = LinkedFileRelativePath(fileName),
+            ProjectId = _projectId,
+            Revision = 1 // a backed file (revision 0 is reserved for a pending reservation with no binary)
         };
         _lexBoxDbContext.Files.Add(mediaFile);
         await _lexBoxDbContext.SaveChangesAsync();
@@ -137,13 +148,65 @@ public class MediaFileServiceTests : IDisposable
     public async Task Sync_PreExistingFilesArePreserved()
     {
         AddFwFile("SomeFile.txt");
-        await AddDbFile("SomeFile.txt");
+        var seeded = await AddDbFile("SomeFile.txt");
+        var seededId = seeded.Id;
 
         var result = await _service.SyncMediaFiles(_cache);
         result.Added.Should().BeEmpty();
         result.Removed.Should().BeEmpty();
 
         await AssertDbFileExists("SomeFile.txt");
+        //the Id must be preserved, not reminted, since it anchors the file in the CRDT/FwData bridge
+        var row = await _lexBoxDbContext.Files.SingleAsync(f => f.ProjectId == _projectId);
+        row.Id.Should().Be(seededId);
+    }
+
+    [Fact]
+    public async Task Sync_AssignsStableId_AcrossReSync()
+    {
+        AddFwFile("StableId.txt");
+
+        var first = await _service.SyncMediaFiles(_cache);
+        first.Added.Should().ContainSingle();
+        var assignedId = first.Added[0].Id;
+
+        //re-read from the db so the second sync doesn't just see the tracked instance
+        _lexBoxDbContext.ChangeTracker.Clear();
+
+        var second = await _service.SyncMediaFiles(_cache);
+        second.Added.Should().BeEmpty();
+        second.Removed.Should().BeEmpty();
+
+        var row = await _lexBoxDbContext.Files.SingleAsync(f => f.ProjectId == _projectId);
+        row.Id.Should().Be(assignedId);
+    }
+
+    [Fact]
+    public async Task Sync_PreservesId_WhenStoredFilenameUsesForeignPathSeparators()
+    {
+        //the file on disk is enumerated with the host separator...
+        AddFwFile("SepTest.txt");
+
+        //...but the db row records the same file using the *other* separator convention, simulating a
+        //row written under a different OS (fw-headless runs on Linux '/', dev/test on Windows '\').
+        var hostRelative = LinkedFileRelativePath("SepTest.txt");
+        var foreignSep = Path.DirectorySeparatorChar == '/' ? '\\' : '/';
+        var foreignRelative = hostRelative.Replace(Path.DirectorySeparatorChar, foreignSep);
+
+        var seeded = new MediaFile { Filename = foreignRelative, ProjectId = _projectId };
+        _lexBoxDbContext.Files.Add(seeded);
+        await _lexBoxDbContext.SaveChangesAsync();
+        var seededId = seeded.Id;
+
+        var result = await _service.SyncMediaFiles(_cache);
+
+        //the file must be recognised as the same one: not removed, not re-added with a fresh guid
+        result.Added.Should().BeEmpty();
+        result.Removed.Should().BeEmpty();
+
+        var rows = await _lexBoxDbContext.Files.Where(f => f.ProjectId == _projectId).ToArrayAsync();
+        rows.Should().ContainSingle();
+        rows[0].Id.Should().Be(seededId);
     }
 
     [Fact]
@@ -212,6 +275,60 @@ public class MediaFileServiceTests : IDisposable
         return int.Parse(_hgRepository.GetHeads().Single().Number.LocalRevisionNumber);
     }
 
+    private string RunHg(string args)
+    {
+        var result = HgRunner.Run($"hg {args}", _cache.ProjectId.ProjectFolder, 5, new NullProgress());
+        result.ExitCode.Should().Be(0, $"hg {args} failed: {result.StandardError}");
+        return result.StandardOutput.Trim();
+    }
+
+    [Fact]
+    public async Task DeleteMediaFile_CommitsTheRemoval()
+    {
+        var mediaFile = new MediaFile { Filename = "test.txt", ProjectId = _projectId };
+        await _service.SaveMediaFile(mediaFile, SimpleStream("test"));
+        var filePath = _service.FilePath(mediaFile);
+        var repoRelativePath = Path.GetRelativePath(_cache.ProjectId.ProjectFolder, filePath).Replace('\\', '/');
+        RunHg("manifest -r tip").Should().Contain(repoRelativePath);
+
+        await _service.DeleteMediaFile(mediaFile);
+
+        File.Exists(filePath).Should().BeFalse();
+        await AssertDbFileDoesNotExist("test.txt");
+        RunHg($"status \"{filePath}\"").Should().BeEmpty("the removal should be committed");
+        RunHg("manifest -r tip").Should().NotContain(repoRelativePath);
+        CurrentRev().Should().Be(1, "rev 0 adds the file, rev 1 removes it");
+    }
+
+    [Fact]
+    public async Task DeleteMediaFile_FileNotTrackedByHg_Succeeds()
+    {
+        await _service.SaveMediaFile(new MediaFile { Filename = "tracked.txt", ProjectId = _projectId }, SimpleStream("test"));
+        //e.g. a file from before media files were committed to hg
+        var untrackedFile = await AddFile("untracked.txt");
+        RunHg($"status \"{FullFilePath(untrackedFile)}\"").Should().StartWith("? ", "the file should not be tracked by hg");
+
+        await _service.DeleteMediaFile(untrackedFile);
+
+        File.Exists(FullFilePath(untrackedFile)).Should().BeFalse();
+        await AssertDbFileDoesNotExist("untracked.txt");
+        RunHg($"status \"{FullFilePath(untrackedFile)}\"").Should().BeEmpty();
+        CurrentRev().Should().Be(0, "there is no removal to commit for a file hg never tracked");
+    }
+
+    [Fact]
+    public async Task SaveMediaFile_DoesNotCommitOtherPendingChanges()
+    {
+        var pendingFile = Path.Join(_cache.LangProject.LinkedFilesRootDir, "pending.txt");
+        await File.WriteAllTextAsync(pendingFile, "pending");
+        RunHg($"add \"{pendingFile}\"");
+
+        await _service.SaveMediaFile(new MediaFile { Filename = "test.txt", ProjectId = _projectId }, SimpleStream("test"));
+
+        RunHg("manifest -r tip").Should().Contain("test.txt").And.NotContain("pending.txt");
+        RunHg($"status \"{pendingFile}\"").Should().StartWith("A ", "the pending change should be left for whoever made it");
+    }
+
 
     [Fact]
     public async Task SaveMediaFile_CanUpdateExistingFile()
@@ -227,6 +344,22 @@ public class MediaFileServiceTests : IDisposable
         await _service.SaveMediaFile(actualFile, SimpleStream("updated"));
 
         (await File.ReadAllTextAsync(_service.FilePath(actualFile))).Should().Be("updated");
+    }
+
+    [Fact]
+    public async Task SaveMediaFile_SameContentTwice_Succeeds()
+    {
+        var mediaFile = new MediaFile { Filename = "test.txt", ProjectId = _projectId };
+        await _service.SaveMediaFile(mediaFile, SimpleStream("test"));
+        _lexBoxDbContext.ChangeTracker.Clear();
+        var actualFile = await _service.FindMediaFileAsync(mediaFile.Id);
+        actualFile.Should().NotBeNull();
+
+        //hg commit exits with 1 when nothing changed, which must not fail the save
+        await _service.SaveMediaFile(actualFile, SimpleStream("test"));
+
+        (await File.ReadAllTextAsync(_service.FilePath(actualFile))).Should().Be("test");
+        CurrentRev().Should().Be(0, "re-saving identical content should not create a new commit");
     }
 
     [Fact]
@@ -266,5 +399,42 @@ public class MediaFileServiceTests : IDisposable
         var path = _adapter.PathFromMediaUri(new MediaUri(mediaFile.Id, "test"), _cache);
         path.Should().Be(FullFilePath(mediaFile));
         Directory.EnumerateFiles(_cache.LangProject.LinkedFilesRootDir).Should().Contain(path);
+    }
+
+    [Fact]
+    public async Task FindMediaFile_MatchesRowWithForeignPathSeparators()
+    {
+        //a db row recorded with backslashes (e.g. written on Windows). Query paths always normalize to
+        //'/', so without normalizing the stored column too this row wouldn't match on a '/'-based host.
+        var backslashRelative = LinkedFileRelativePath("FindSep.txt").Replace('/', '\\');
+        var seeded = new MediaFile { Filename = backslashRelative, ProjectId = _projectId };
+        _lexBoxDbContext.Files.Add(seeded);
+        await _lexBoxDbContext.SaveChangesAsync();
+
+        //...must still be found by its absolute path, which resolves with the host separator
+        var absolutePath = Path.Join(_cache.ProjectId.ProjectFolder, LinkedFileRelativePath("FindSep.txt"));
+        var found = _service.FindMediaFile(_projectId, absolutePath);
+
+        found.Should().NotBeNull();
+        found!.Id.Should().Be(seeded.Id);
+    }
+
+    [Fact]
+    public async Task FindMediaFile_MatchesNfdPathToRowSavedAsNfc()
+    {
+        var nfcRow = await AddDbFile($"{Nfc}.wav");
+        var nfdPath = Path.Join(_cache.ProjectId.ProjectFolder, LinkedFileRelativePath($"{Nfd}.wav"));
+
+        _service.FindMediaFile(_projectId, nfdPath)!.Id.Should().Be(nfcRow.Id);
+    }
+
+    [Fact]
+    public async Task FindMediaFile_PrefersTheExactSpellingOverItsNfcTwin()
+    {
+        await AddDbFile($"{Nfc}.wav");
+        var nfdRow = await AddDbFile($"{Nfd}.wav");
+        var nfdPath = Path.Join(_cache.ProjectId.ProjectFolder, LinkedFileRelativePath($"{Nfd}.wav"));
+
+        _service.FindMediaFile(_projectId, nfdPath)!.Id.Should().Be(nfdRow.Id);
     }
 }

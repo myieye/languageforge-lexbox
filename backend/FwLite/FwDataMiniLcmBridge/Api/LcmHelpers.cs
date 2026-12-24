@@ -41,7 +41,7 @@ internal static class LcmHelpers
         return string.IsNullOrEmpty(headword) ? Entry.UnknownHeadword : headword;
     }
 
-    internal static bool SearchHeadWord(this ILexEntry entry, string value)
+    internal static bool SearchHeadWord(this ILexEntry entry, string value, bool matchDiacritics)
     {
         foreach (var ws in entry.Cache.ServiceLocator.WritingSystems.VernacularWritingSystems)
         {
@@ -51,19 +51,19 @@ internal static class LcmHelpers
             if (headword is null) continue;
             var text = headword.Text;
             if (string.IsNullOrEmpty(text)) continue;
-            if (text.ContainsDiacriticMatch(value)) return true;
+            if (text.ContainsDiacriticMatch(value, matchDiacritics)) return true;
         }
         return false;
     }
 
-    internal static bool SearchValue(this ITsMultiString multiString, LcmCache cache, string value)
+    internal static bool SearchValue(this ITsMultiString multiString, LcmCache cache, string value, bool matchDiacritics)
     {
         for (var i = 0; i < multiString.StringCount; i++)
         {
             var tsString = multiString.GetStringFromIndex(i, out var ws);
             if (cache.GetWritingSystemId(ws).IsAudio) continue;
             if (string.IsNullOrEmpty(tsString.Text)) continue;
-            if (tsString.Text.ContainsDiacriticMatch(value))
+            if (tsString.Text.ContainsDiacriticMatch(value, matchDiacritics))
             {
                 return true;
             }
@@ -282,7 +282,9 @@ internal static class LcmHelpers
     {
         var abbr = semanticDomain.Abbreviation;
         // UiString can be null even though there is an abbreviation available
-        return abbr.UiString ?? abbr.BestVernacularAnalysisAlternative.Text;
+        var code = abbr.UiString ?? abbr.BestVernacularAnalysisAlternative.Text;
+        // LCM uses "***" as the missing-string marker when Abbreviation is empty
+        return code is null or "***" ? string.Empty : code;
     }
 
     internal static void SetString(this ITsMultiString multiString, FwDataMiniLcmApi api, WritingSystemId ws, string value)
@@ -294,9 +296,18 @@ internal static class LcmHelpers
         }
         else
         {
-            var tsString = TsStringUtils.MakeString(api.FromMediaUri(value),
-                writingSystemHandle
-            );
+            // An empty value is a clear, not a media reference (a clear can arrive as an empty string,
+            // not only as a remove) — clear the field rather than trying to resolve it as a MediaUri.
+            if (string.IsNullOrEmpty(value))
+            {
+                multiString.set_String(writingSystemHandle, null);
+                return;
+            }
+            // An unresolvable audio reference resolves to null — skip the field rather than crash
+            // commonly happens when a media file has not yet been uploaded.
+            var mediaPath = api.FromMediaUri(value);
+            if (mediaPath is null) return;
+            var tsString = TsStringUtils.MakeString(mediaPath, writingSystemHandle);
             multiString.set_String(writingSystemHandle, tsString);
         }
     }
@@ -310,7 +321,17 @@ internal static class LcmHelpers
         }
         else
         {
-            var tsString = TsStringUtils.MakeString(api.FromMediaUri(value.GetPlainText()), writingSystemHandle);
+            // An empty value is a clear, not a media reference — clear the field (see the string overload).
+            if (value.IsEmpty || string.IsNullOrEmpty(value.GetPlainText()))
+            {
+                multiString.set_String(writingSystemHandle, null);
+                return;
+            }
+            // An unresolvable audio reference resolves to null — skip the field rather than crash
+            // commonly happens when a media file has not yet been uploaded.
+            var mediaPath = api.FromMediaUri(value.GetPlainText());
+            if (mediaPath is null) return;
+            var tsString = TsStringUtils.MakeString(mediaPath, writingSystemHandle);
             multiString.set_String(writingSystemHandle, tsString);
         }
     }

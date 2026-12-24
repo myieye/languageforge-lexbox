@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 using LexBoxApi.Otel;
 using LexBoxApi.Services.FwLiteReleases;
 using LexCore.Entities;
@@ -10,7 +9,7 @@ namespace LexBoxApi.Controllers;
 
 [ApiController]
 [Route("/api/fwlite-release")]
-[ApiExplorerSettings(GroupName = LexBoxKernel.OpenApiPublicDocumentName)]
+[ApiExplorerSettings(GroupName = LexboxOpenApi.OpenApiPublicDocumentName)]
 public class FwLiteReleaseController(FwLiteReleaseService releaseService) : ControllerBase
 {
     [HttpGet("download-latest")]
@@ -20,11 +19,6 @@ public class FwLiteReleaseController(FwLiteReleaseService releaseService) : Cont
     {
         using var activity = LexBoxActivitySource.Get().StartActivity();
         activity?.AddTag(FwLiteReleaseService.FwLiteEditionTag, edition.ToString());
-        if (edition == FwLiteEdition.WindowsAppInstaller)
-        {
-            var appInstallerContent = await releaseService.GenerateAppInstaller();
-            return File(Encoding.UTF8.GetBytes(appInstallerContent), "application/appinstaller", "FieldWorksLite.appinstaller");
-        }
         var latestRelease = await releaseService.GetLatestRelease(edition);
         if (latestRelease is null)
         {

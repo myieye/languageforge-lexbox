@@ -1,14 +1,13 @@
 using System.Diagnostics;
-using System.Diagnostics.Metrics;
 using System.Security.Claims;
 using LexBoxApi.Services;
 using LexCore.Auth;
 using Npgsql;
 using OpenTelemetry;
-using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
-using Quartz;
+using Quartz.Diagnostics;
+using SIL.Harmony.Core;
 
 namespace LexBoxApi.Otel;
 
@@ -29,7 +28,7 @@ public static class OtelKernel
                 {
                     configuration.Bind("Otel", options);
                 })
-                .AddSource(ServiceName, MailKit.Telemetry.SmtpClient.ActivitySourceName)
+                .AddSource(ServiceName, MailKit.Telemetry.SmtpClient.ActivitySourceName, HarmonyActivitySource.ActivitySourceName)
                 .AddProcessor<UserEnricher>()
                 .SetResourceBuilder(appResourceBuilder)
                 // could potentially add baggage to the trace as done in
@@ -38,7 +37,7 @@ public static class OtelKernel
                 {
                     options.RecordException = true;
                     // don't log health checks
-                    options.Filter = context => context.Request.Path.Value != "/api/healthz";
+                    options.Filter = context => context.Request.Path.Value is not ("/api/healthz" or "/api/alive");
                     options.EnrichWithHttpRequest = (activity, request) =>
                     {
                         var contentLength = request.Headers.ContentLength;
@@ -84,31 +83,10 @@ public static class OtelKernel
                         }
                     };
                 })
-                .AddSource("MongoDB.Driver.Core.Extensions.DiagnosticSources")
-                .AddEntityFrameworkCoreInstrumentation()
                 .AddNpgsql()
-                .AddQuartzInstrumentation(options =>
-                {
-                    options.RecordException = true;
-                })
+                .AddSource(QuartzInstrumentation.ActivitySourceName)
                 .AddHotChocolateInstrumentation()
             );
-
-        var meter = new Meter(ServiceName, AppVersionService.Version);
-        var counter = meter.CreateCounter<long>("api.login-attempts");
-        services.AddOpenTelemetry().WithMetrics(metricProviderBuilder =>
-            metricProviderBuilder
-                .AddOtlpExporter(options =>
-                {
-                    configuration.Bind("Otel", options);
-                })
-                .AddMeter(meter.Name)
-                .SetResourceBuilder(appResourceBuilder)
-                .AddAspNetCoreInstrumentation()
-                .AddRuntimeInstrumentation()
-                .AddProcessInstrumentation()
-                .AddHttpClientInstrumentation()
-        );
     }
 
     private static void EnrichWithUser(this Activity activity, HttpContext httpContext)

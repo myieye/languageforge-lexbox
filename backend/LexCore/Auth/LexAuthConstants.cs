@@ -3,6 +3,7 @@ namespace LexCore.Auth;
 public static class LexAuthConstants
 {
     public const string AuthCookieName = ".LexBoxAuth";
+    public const string JwtOverBasicAuthUsername = "bearer";
     public const string RoleClaimType = "role";
     public const string EmailClaimType = "email";
     public const string UsernameClaimType = "user";
@@ -16,6 +17,7 @@ public static class LexAuthConstants
     public const string EmailUnverifiedClaimType = "unver";
     public const string CanCreateProjectClaimType = "mkproj";
     public const string CreatedByAdminClaimType = "creat";
+    public const string OptedOutOfAnalyticsClaimType = "notracking";
     public const string UpdatedDateClaimType = "date";
     public const string LocaleClaimType = "loc";
     public const string ScopeClaimType = "scope";

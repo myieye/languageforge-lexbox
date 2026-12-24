@@ -46,7 +46,9 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         return await _api.UpdateWritingSystem(id, type, update);
     }
 
-    public async Task<WritingSystem> UpdateWritingSystem(WritingSystem before, WritingSystem after, IMiniLcmApi? api)
+    public async Task<WritingSystem> UpdateWritingSystem(WritingSystem before,
+        WritingSystem after,
+        IMiniLcmApi? api)
     {
         RunRecords.Add(new RunRecord(nameof(UpdateWritingSystem), $"Update {after.Type} writing system {after.WsId}"));
         return await _api.UpdateWritingSystem(before, after, api);
@@ -202,10 +204,16 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         return await _api.UpdateSense(entryId, before, after, api);
     }
 
-    public async Task MoveSense(Guid entryId, Guid senseId, BetweenPosition between)
+    public async Task MoveSense(Guid entryId, Guid senseId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
     {
-        RunRecords.Add(new RunRecord(nameof(MoveSense), $"Move sense {senseId} in entry {entryId} {Position(between)}"));
-        await _api.MoveSense(entryId, senseId, between);
+        RunRecords.Add(new RunRecord(nameof(MoveSense), $"Move sense {senseId} in entry {entryId} {Position(between)} ({kind})"));
+        await _api.MoveSense(entryId, senseId, between, kind);
+    }
+
+    public async Task SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
+    {
+        RunRecords.Add(new RunRecord(nameof(SubmitMoveSense), $"Move sense {senseId} in entry {entryId} {Position(between)} ({kind})"));
+        await _api.SubmitMoveSense(entryId, senseId, between, kind);
     }
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
@@ -263,11 +271,18 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         return await _api.UpdateExampleSentence(entryId, senseId, before, after, api);
     }
 
-    public async Task MoveExampleSentence(Guid entryId, Guid senseId, Guid exampleId, BetweenPosition between)
+    public async Task MoveExampleSentence(Guid entryId, Guid senseId, Guid exampleId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
     {
         RunRecords.Add(new RunRecord(nameof(MoveExampleSentence),
-            $"Move example sentence {exampleId} in sense {senseId} {Position(between)}"));
-        await _api.MoveExampleSentence(entryId, senseId, exampleId, between);
+            $"Move example sentence {exampleId} in sense {senseId} {Position(between)} ({kind})"));
+        await _api.MoveExampleSentence(entryId, senseId, exampleId, between, kind);
+    }
+
+    public async Task SubmitMoveExampleSentence(Guid entryId, Guid senseId, Guid exampleId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
+    {
+        RunRecords.Add(new RunRecord(nameof(SubmitMoveExampleSentence),
+            $"Move example sentence {exampleId} in sense {senseId} {Position(between)} ({kind})"));
+        await _api.SubmitMoveExampleSentence(entryId, senseId, exampleId, between, kind);
     }
 
     public async Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)
@@ -310,6 +325,13 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         return await _api.CreatePicture(entryId, senseId, picture, position);
     }
 
+    public async Task SubmitCreatePicture(Guid entryId, Guid senseId, Picture picture, BetweenPosition? position = null)
+    {
+        RunRecords.Add(new RunRecord(nameof(SubmitCreatePicture),
+            $"Create picture {picture.Caption} ({picture.Id}) in sense {senseId} {Position(position)}"));
+        await _api.SubmitCreatePicture(entryId, senseId, picture, position);
+    }
+
     public async Task<Picture> UpdatePicture(Guid entryId,
         Guid senseId,
         Guid pictureId,
@@ -330,10 +352,16 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         return await _api.UpdatePicture(entryId, senseId, before, after, api);
     }
 
-    public async Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition between)
+    public async Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
     {
-        RunRecords.Add(new RunRecord(nameof(MovePicture), $"Move picture {pictureId} in sense {senseId} {Position(between)}"));
-        await _api.MovePicture(entryId, senseId, pictureId, between);
+        RunRecords.Add(new RunRecord(nameof(MovePicture), $"Move picture {pictureId} in sense {senseId} {Position(between)} ({kind})"));
+        await _api.MovePicture(entryId, senseId, pictureId, between, kind);
+    }
+
+    public async Task SubmitMovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
+    {
+        RunRecords.Add(new RunRecord(nameof(SubmitMovePicture), $"Move picture {pictureId} in sense {senseId} {Position(between)} ({kind})"));
+        await _api.SubmitMovePicture(entryId, senseId, pictureId, between, kind);
     }
 
     public async Task DeletePicture(Guid entryId, Guid senseId, Guid pictureId)

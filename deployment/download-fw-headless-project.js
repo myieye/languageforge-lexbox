@@ -59,7 +59,8 @@ function tarProjectInPod(pod) {
   runKubectl([
     "exec", "--context", context, "-n", namespace, "-c", "fw-headless", pod, "--",
     "sh", "-c",
-    `"cd ${projectFolder} && tar czf ${remoteTar} ."`
+    // .hg/wcache holds a symlink that Windows tar can't extract; hg rebuilds the cache when needed
+    `"cd ${projectFolder} && tar czf ${remoteTar} --exclude=.hg/wcache ."`
   ]);
 }
 
@@ -85,7 +86,9 @@ function extractTarFile() {
   fs.mkdirSync(localExtractDir, { recursive: true });
 
   // Use system tar command (available on Windows 10+ and Linux)
-  execFileSync("tar", ["-xzf", localTar, "-C", localExtractDir], { stdio: "inherit" });
+  // relative posix path, because GNU tar (Git Bash) reads the colon in "D:\..." as host:path
+  const extractDir = path.relative(process.cwd(), localExtractDir).split(path.sep).join("/");
+  execFileSync("tar", ["-xzf", localTar, "-C", extractDir], { stdio: "inherit" });
 
   console.log(`Project extracted to ${localExtractDir}`);
 }

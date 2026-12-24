@@ -11,10 +11,11 @@ import type {
 } from '$lib/dotnet-types';
 import {firstTruthy} from '$lib/utils';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
-import {type ResourceReturn} from 'runed';
+import type {DetachedResourceReturn} from '$project/detached-resource';
 import type {View} from '$lib/views/view-data';
 import type {ReadonlyDeep} from 'type-fest';
 import {type MorphTypesService, useMorphTypesService} from './morph-types.svelte';
+import {homographSubscript} from '$lib/components/dictionary/homograph-subscript';
 
 export type WritingSystemSelection =
   | 'vernacular'
@@ -35,7 +36,7 @@ export function useWritingSystemService(): WritingSystemService {
 export class WritingSystemService {
 
   private wsColors: WritingSystemColors = $derived(calcWritingSystemColors(this.writingSystems));
-  #wsResource: ResourceReturn<IWritingSystems, unknown, true>;
+  #wsResource: DetachedResourceReturn<IWritingSystems>;
   private get writingSystems(): IWritingSystems {
     return this.#wsResource.current;
   }
@@ -51,6 +52,12 @@ export class WritingSystemService {
         analysis: result.analysis
       };
     });
+  }
+
+  /** True once the fetch has finished (or failed), so callers never wait forever. Starts the fetch if needed. */
+  get loaded(): boolean {
+    void this.#wsResource.current;
+    return this.#wsResource.loaded || !!this.#wsResource.error;
   }
 
   allWritingSystems(selection: Extract<WritingSystemSelection, 'vernacular-analysis' | 'analysis-vernacular'> = 'vernacular-analysis'): IWritingSystem[] {
@@ -97,6 +104,16 @@ export class WritingSystemService {
     return this.filterWs(this.vernacular, view?.vernacular);
   }
 
+  /**
+   * The view's non-audio vernacular writing systems, or all of them if the view only shows audio ones.
+   * We currently only have fallback like this for vernacular, because headwords are the primary identifier in a lexicon,
+   * so it can be highly disorienting if none is displayed
+   * */
+  viewVernacularNoAudio(view: View): IWritingSystem[] {
+    const writingSystems = this.viewVernacular(view).filter(ws => !ws.isAudio);
+    return writingSystems.length ? writingSystems : this.vernacularNoAudio;
+  }
+
   filterWs(writingSystems: IWritingSystem[], override?: IViewWritingSystem[]) {
     if (!override) return writingSystems;
     return writingSystems.filter(ws => override.find(_ws => _ws.wsId === ws.wsId));
@@ -132,11 +149,37 @@ export class WritingSystemService {
     return this.defaultVernacular?.exemplars;
   }
 
-  headword(entry: ReadonlyDeep<IEntry>, ws?: string): string {
-    if (ws) {
-      return this.#decorated(entry, ws) || '';
-    }
+  headword(entry: ReadonlyDeep<IEntry>, ws: string): string {
+    return this.#decorated(entry, ws) || '';
+  }
+
+  firstHeadword(entry: ReadonlyDeep<IEntry>): string {
     return firstTruthy(this.vernacularNoAudio, ws => this.#decorated(entry, ws.wsId)) || '';
+  }
+
+  /**
+   * Like {@link firstHeadword}, but prefers the view's vernaculars over the rest, so the simple list
+   * and the dictionary preview agree on which headword an entry shows.
+   */
+  viewBestHeadword(entry: ReadonlyDeep<IEntry>, view: View, ws?: string): string {
+    return this.viewBestHeadwordIn(entry, view, ws)?.value ?? '';
+  }
+
+  /** {@link viewBestHeadword} with the homograph number as a subscript, for display only. Empty without a headword. */
+  viewBestHeadwordWithHomograph(entry: ReadonlyDeep<IEntry>, view: View): string {
+    const headword = this.viewBestHeadword(entry, view);
+    return headword && headword + homographSubscript(entry.homographNumber);
+  }
+
+  /** {@link viewBestHeadword} plus the writing system the headword came from, so a fallback can be labelled. */
+  viewBestHeadwordIn(entry: ReadonlyDeep<IEntry>, view: View, wsId?: string): {ws: IWritingSystem, value: string} | undefined {
+    const viewWs = this.viewVernacularNoAudio(view);
+    const preferred = wsId ? this.getWritingSystem(wsId, 'vernacular') : viewWs[0];
+    const candidates = [...(preferred ? [preferred] : []), ...viewWs, ...this.vernacularNoAudio];
+    return firstTruthy(candidates, ws => {
+      const value = this.headword(entry, ws.wsId);
+      return value ? {ws, value} : undefined;
+    });
   }
 
   #decorated(entry: ReadonlyDeep<IEntry>, ws: string): string | undefined {
@@ -171,11 +214,11 @@ export class WritingSystemService {
     return writingSystems.find(ws => ws.wsId === wsId);
   }
 
-  firstGloss(sense: ISense): string {
+  firstGloss(sense: ReadonlyDeep<ISense>): string {
     return this.first(sense.gloss, this.analysis) || '';
   }
 
-  firstDef(sense: ISense): string {
+  firstDef(sense: ReadonlyDeep<ISense>): string {
     return this.first(sense.definition, this.analysis) || '';
   }
 
@@ -187,6 +230,24 @@ export class WritingSystemService {
   firstDefOrGlossVal(sense: ISense | undefined): string {
     if (!sense) return '';
     return this.first(sense.definition, this.analysis) || this.first(sense.gloss, this.analysis) || '';
+  }
+
+  /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems. */
+  viewFirstDefOrGlossVal(sense: ISense | undefined, view: View): string {
+    if (!sense) return '';
+    const viewAnalysis = this.viewAnalysis(view).filter(ws => !ws.isAudio);
+    return this.first(sense.definition, viewAnalysis)
+      || this.first(sense.gloss, viewAnalysis)
+      || this.firstDefOrGlossVal(sense);
+  }
+
+  /** Gloss before definition, preferring the view's analysis writing systems. */
+  viewFirstGlossOrDef(sense: ReadonlyDeep<ISense>, view: View): string {
+    const viewAnalysis = this.viewAnalysis(view).filter(ws => !ws.isAudio);
+    return this.first(sense.gloss, viewAnalysis)
+      || this.first(sense.definition, viewAnalysis)
+      || this.firstGloss(sense)
+      || this.firstDef(sense);
   }
 
   firstSentenceOrTranslationVal(example: IExampleSentence | undefined): string {
@@ -208,12 +269,12 @@ export class WritingSystemService {
     return colors[ws];
   }
 
-  first(value: IMultiString | IRichMultiString, writingSystems: IWritingSystem[] = this.allWritingSystems()): string | undefined {
+  first(value: ReadonlyDeep<IMultiString | IRichMultiString>, writingSystems: IWritingSystem[] = this.allWritingSystems()): string | undefined {
     return firstTruthy(writingSystems, ws => asString(value[ws.wsId]));
   }
 }
 
-export function asString(value: IRichString | string | undefined): string | undefined {
+export function asString(value: ReadonlyDeep<IRichString> | string | undefined): string | undefined {
   if (!value || typeof value === 'string') return value;
   return value.spans.map(s => s.text).join('');
 }

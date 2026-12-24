@@ -19,10 +19,18 @@ public interface IMiniLcmReadApi
     Task<ComplexFormType?> GetComplexFormType(Guid id);
     Task<MorphType?> GetMorphType(Guid id);
     Task<MorphType?> GetMorphType(MorphTypeKind kind);
+    /// <summary>
+    /// How many entries there are of each morph type, over the whole project. Kinds no entry uses are left out.
+    /// </summary>
+    Task<Dictionary<MorphTypeKind, int>> CountEntriesByMorphType();
     Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null);
     IAsyncEnumerable<Entry> GetEntries(QueryOptions? options = null);
     IAsyncEnumerable<Entry> SearchEntries(string query, QueryOptions? options = null);
     Task<Entry?> GetEntry(Guid id);
+    /// <summary>
+    /// The entries with the given ids, in no particular order. Ids with no entry are skipped.
+    /// </summary>
+    Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids);
     // a sense is an entity in its own right as it can be moved between entries
     Task<Sense?> GetSense(Guid id);
     Task<Sense?> GetSense(Guid entryId, Guid id);
@@ -48,6 +56,14 @@ public interface IMiniLcmReadApi
     Task<CustomView?> GetCustomView(Guid id)
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
+    }
+    IAsyncEnumerable<Plugin> GetPlugins()
+    {
+        throw new NotSupportedException("Plugins are only supported by CRDT projects");
+    }
+    Task<Plugin?> GetPlugin(Guid id)
+    {
+        throw new NotSupportedException("Plugins are only supported by CRDT projects");
     }
     IAsyncEnumerable<CommentThread> GetCommentThreads(SubjectType subjectType, Guid subjectId, bool includeComments = false)
     {
@@ -82,26 +98,31 @@ public interface IMiniLcmReadApi
 public record IndexQueryOptions(
     SortOptions? Order = null,
     ExemplarOptions? Exemplar = null,
-    EntryFilter? Filter = null) : FilterQueryOptions(Exemplar, Filter)
+    EntryFilter? Filter = null,
+    bool MatchDiacritics = false) : FilterQueryOptions(Exemplar, Filter, MatchDiacritics)
 {
     public static new IndexQueryOptions Default { get; } = new();
     public SortOptions Order { get; init; } = Order ?? SortOptions.Default;
 
     public override IndexQueryOptions Normalized(NormalizationForm form)
     {
-        return new(Order, Exemplar?.Normalized(form), Filter?.Normalized(form));
+        return new(Order, Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics);
     }
 }
 
+/// <param name="MatchDiacritics">
+/// When false, diacritics are ignored ("a" finds "á" and "á" finds "a").
+/// </param>
 public record FilterQueryOptions(
     ExemplarOptions? Exemplar = null,
-    EntryFilter? Filter = null)
+    EntryFilter? Filter = null,
+    bool MatchDiacritics = false)
 {
     public static FilterQueryOptions Default { get; } = new();
     public bool HasFilter => Filter is { GridifyFilter.Length: > 0 } || Exemplar is { Value.Length: > 0 };
     public virtual FilterQueryOptions Normalized(NormalizationForm form)
     {
-        return new(Exemplar?.Normalized(form), Filter?.Normalized(form));
+        return new(Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics);
     }
 }
 
@@ -110,7 +131,8 @@ public record QueryOptions(
     ExemplarOptions? Exemplar = null,
     int Count = QueryOptions.DefaultCount,
     int Offset = 0,
-    EntryFilter? Filter = null) : FilterQueryOptions(Exemplar, Filter)
+    EntryFilter? Filter = null,
+    bool MatchDiacritics = false) : FilterQueryOptions(Exemplar, Filter, MatchDiacritics)
 {
     public static new QueryOptions Default { get; } = new();
     public const int QueryAll = -1;
@@ -119,7 +141,7 @@ public record QueryOptions(
 
     public override QueryOptions Normalized(NormalizationForm form)
     {
-        return new(Order, Exemplar?.Normalized(form), Count, Offset, Filter?.Normalized(form));
+        return new(Order, Exemplar?.Normalized(form), Count, Offset, Filter?.Normalized(form), MatchDiacritics);
     }
 
     public IEnumerable<T> ApplyPaging<T>(IEnumerable<T> enumerable)

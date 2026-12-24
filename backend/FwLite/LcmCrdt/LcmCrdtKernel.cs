@@ -1,10 +1,14 @@
+using System.Globalization;
+using LcmCrdt.LocalSync;
 using System.Linq.Expressions;
 using System.Text.Json;
+using MiniLcm.Media;
 using SIL.Harmony;
 using SIL.Harmony.Config;
 using SIL.Harmony.Linq2db;
 using SIL.Harmony.Core;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Db;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.Comments;
@@ -23,6 +27,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MiniLcm.Filtering;
 using MiniLcm.Import;
 using MiniLcm.Project;
 using MiniLcm.Validators;
@@ -34,6 +39,8 @@ using LcmCrdt.MediaServer;
 using LcmCrdt.Project;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Text.Json.Serialization.Metadata;
+using LcmCrdt.Harmony;
+using LcmCrdt.MiniLcmImp;
 using MiniLcm.Media;
 
 namespace LcmCrdt;
@@ -44,6 +51,9 @@ public static class LcmCrdtKernel
     {
         services.AddLcmCrdtClientCore();
         services.AddScoped<UpdateEntrySearchTableInterceptor>();
+        // Also expose it as a Harmony projected-entity interceptor so CRDT projection writes (which use
+        // raw SQL and bypass EF change tracking) keep the FTS search table in sync. Same scoped instance.
+        services.AddScoped<IProjectedEntityInterceptor>(sp => sp.GetRequiredService<UpdateEntrySearchTableInterceptor>());
         services.AddScoped<EntrySearchServiceFactory>();
         return services;
     }
@@ -56,9 +66,13 @@ public static class LcmCrdtKernel
 
         services.AddMemoryCache();
         services.AddSingleton<IMiniLcmCultureProvider, LcmCrdtCultureProvider>();
+        services.AddSingleton<IWritingSystemCollatorProvider, WritingSystemCollatorProvider>();
         services.AddSingleton<ProjectImporter>();
         services.AddScoped<SnapshotAtCommitService>();
         services.AddSingleton<SetupCollationInterceptor>();
+        // Expose it as a Harmony projected-entity interceptor so CRDT writing-system changes (raw-SQL
+        // projection, no EF change tracking) invalidate the cached writing-system lists used for collations.
+        services.AddSingleton<IProjectedEntityInterceptor>(sp => sp.GetRequiredService<SetupCollationInterceptor>());
         services.AddDbContextFactory<LcmCrdtDbContext>(ConfigureDbOptions, ServiceLifetime.Scoped);
         services.RemoveAll<LcmCrdtDbContext>();//we don't want to be able to inject these directly as they will leak.
         services.AddOptions<LcmCrdtConfig>().BindConfiguration("LcmCrdt");
@@ -69,9 +83,30 @@ public static class LcmCrdtKernel
         services.AddCrdtRemoteResources<LcmFileMetadata>();
         services.AddOptions<HarmonyConfig>().PostConfigure((HarmonyConfig harmonyConfig, IOptions<LcmCrdtConfig> lcmConfig) =>
         {
-            harmonyConfig.LocalResourceCachePath = Path.Combine(lcmConfig.Value.ProjectPath, "localResourcesCache");
+            harmonyConfig.LocalResourceCachePath = lcmConfig.Value.LocalResourceCachePath();
+            // iOS reassigns the app container path on every update or reinstall, so an absolute LocalPath goes stale
+            // while the cached file moves with the app (#2693). Harmony resolves relative rows against the cache path.
+            harmonyConfig.StoreLocalResourcePathsRelativeToCache = true;
         });
         services.AddScoped<IMiniLcmApi, CrdtMiniLcmApi>();
+        services.AddScoped<HarmonyChangeWriter>();
+
+        services.AddScoped<CrdtWritingSystemApi>();
+        services.AddScoped<CrdtSemanticDomainsApi>();
+        services.AddScoped<CrdtPublicationApi>();
+        services.AddScoped<CrdtComplexFormComponentApi>();
+        services.AddScoped<CrdtMorphTypeApi>();
+        services.AddScoped<CrdtPartsOfSpeechApi>();
+        services.AddScoped<CrdtComplexFormTypesApi>();
+        services.AddScoped<CrdtEntryApi>();
+        services.AddScoped<CrdtSenseApi>();
+        services.AddScoped<CrdtExampleSentenceApi>();
+        services.AddScoped<CrdtPictureApi>();
+        services.AddScoped<CrdtMediaApi>();
+        services.AddScoped<CrdtCustomViewApi>();
+        services.AddScoped<CrdtCommentApi>();
+        services.AddScoped<CrdtPluginApi>();
+
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
         services.AddMiniLcmValidators();
@@ -81,6 +116,9 @@ public static class LcmCrdtKernel
         services.AddScoped<LocalCommentReadStatusService>();
         services.AddScoped<LcmMediaService>();
         services.AddScoped<SyncRepository>();
+        services.AddScoped<ProjectIdentityService>();
+        services.AddScoped<CurrentAuthorService>();
+        services.TryAddSingleton<ILocalAuthorProvider, NoLocalAuthorProvider>();
         services.AddSingleton<CrdtProjectsService>();
         services.AddSingleton<IProjectProvider>(s => s.GetRequiredService<CrdtProjectsService>());
 
@@ -88,7 +126,7 @@ public static class LcmCrdtKernel
         services.AddSingleton(provider => new RefitSettings
         {
             ContentSerializer = new SystemTextJsonContentSerializer(
-                provider.GetRequiredService<IOptions<HarmonyConfig>>().Value.MakeLcmCrdtExternalJsonOptions())
+                provider.GetRequiredService<IOptions<HarmonyConfig>>().Value.MakeLcmCrdtSyncJsonOptions())
         });
         services.AddSingleton<CrdtHttpSyncService>();
         services.AddSingleton<IRefitHttpServiceFactory, RefitHttpServiceFactory>();
@@ -101,6 +139,13 @@ public static class LcmCrdtKernel
     private static void AvoidTrimming()
     {
     }
+
+    /// <summary>
+    /// Pools are keyed by the exact connection string, so clearing a project's pool must use this string too:
+    /// the builder quotes a path with a space, so a hand-built string would name a different (empty) pool.
+    /// </summary>
+    internal static string DbConnectionString(string dbPath) =>
+        new SqliteConnectionStringBuilder { DataSource = dbPath }.ConnectionString;
 
     public static void ConfigureDbOptions(IServiceProvider provider, DbContextOptionsBuilder builder)
     {
@@ -125,7 +170,7 @@ public static class LcmCrdtKernel
             // builder.ConfigureWarnings(w =>
             //     w.Log(RelationalEventId.PendingModelChangesWarning));
         }
-        builder.UseSqlite($"Data Source={projectContext.Project.DbPath}")
+        builder.UseSqlite(DbConnectionString(projectContext.Project.DbPath))
             .UseLinqToDbCrdt(provider)
             .UseLinqToDB(optionsBuilder =>
             {
@@ -137,12 +182,18 @@ public static class LcmCrdtKernel
                     ?? throw new InvalidOperationException(
                         "linq2db mapping schema was not registered by UseLinqToDbCrdt; Harmony's Commit UTC conversion would be missing (issue #2092).");
                 new FluentMappingBuilder(mappingSchema)
-                    //tells linq2db to rewrite Sense.SemanticDomainRows / Entry.PublishInRows into
-                    //Json.Query(<underlying column>). The rewrite lives on the *Rows shadow accessors
-                    //rather than the real IList<T> columns; see Entry.PublishInRows for why.
-                    .Entity<Sense>().Property(s => s.SemanticDomainRows).IsExpression(SenseSemanticDomainRowsExpression(), isColumn: false)
-                    .Entity<Entry>().Property(e => e.PublishInRows).IsExpression(EntryPublishInRowsExpression(), isColumn: false)
+                    .HasAttribute(
+                        ((Func<string?, string, TextComparison, CompareOptions, bool>)TextFilter.Matches).Method,
+                        new Sql.ExpressionAttribute(CustomSqliteFunctionInterceptor.MatchesTextFunction + "({0}, {1}, {2}, {3})"))
+                    .Entity<Sense>().Property(s => s.SemanticDomains).IsExpression(SenseSemanticDomainsExpression(), isColumn: false)
+                    .Entity<Entry>().Property(e => e.PublishIn).IsExpression(EntryPublishInExpression(), isColumn: false)
                     .Entity<Entry>().Association(e => e.QueryMorphType(), e => e.MorphType, m => m!.Kind)
+                    .Entity<Entry>().Association(e => EntryQueryHelpers.QueryCommentThreads(e), (e, ct) => e.Id == ct.SubjectId && ct.SubjectType == SubjectType.Entry)
+                    .Entity<Entry>().Association(e => EntryQueryHelpers.QueryOpenCommentThreads(e), (e, ct) => e.Id == ct.SubjectId && ct.SubjectType == SubjectType.Entry && ct.Status == ThreadStatus.Open)
+                    //QueryEntryUnreadComments is needed because otherwise we need to chain QueryCommentThreads and QueryThreadsUnreadComments, which doesn't work in Gridify
+                    .Entity<Entry>().Association(e => EntryQueryHelpers.QueryEntryUnreadComments(e), (e, context) => context.GetTable<CommentThread>().Where(ct => ct.SubjectType == SubjectType.Entry && ct.SubjectId == e.Id)
+                        .SelectMany(ct => EntryQueryHelpers.QueryThreadsUnreadComments(ct)))
+                    .Entity<CommentThread>().Association(c => EntryQueryHelpers.QueryThreadsUnreadComments(c), c => c.Id, uc => uc.CommentThreadId)
                     .Entity<ComplexFormComponent>().Association(c => EntryQueryHelpers.QueryComponentEntry(c), c => c.ComponentEntryId, e => e!.Id)
                     .Entity<ComplexFormComponent>().Association(c => EntryQueryHelpers.QueryComponentSense(c), c => c.ComponentSenseId, s => s!.Id)
                     .Entity<ComplexFormComponent>().Association(c => EntryQueryHelpers.QueryComplexFormEntry(c), c => c.ComplexFormEntryId, e => e!.Id)
@@ -175,14 +226,16 @@ public static class LcmCrdtKernel
             builder.AddInterceptors(updateSearchTableInterceptor);
     }
 
-    private static Expression<Func<Sense, IQueryable<SemanticDomain>>> SenseSemanticDomainRowsExpression()
+    private static Expression<Func<Sense, IQueryable<SemanticDomain>>> SenseSemanticDomainsExpression()
     {
-        return s => Json.Query(s.SemanticDomains);
+        //using Sql.Property, otherwise if we used `s.SemanticDomains` again it would be recursively rewritten
+        return s => Json.Query(Sql.Property<IList<SemanticDomain>>(s, nameof(Sense.SemanticDomains)));
     }
 
-    private static Expression<Func<Entry, IQueryable<Publication>>> EntryPublishInRowsExpression()
+    private static Expression<Func<Entry, IQueryable<Publication>>> EntryPublishInExpression()
     {
-        return e => Json.Query(e.PublishIn);
+        //using Sql.Property, otherwise if we used `e.PublishIn` again it would be recursively rewritten
+        return e => Json.Query(Sql.Property<IList<Publication>>(e, nameof(Entry.PublishIn)));
     }
 
     public static void ConfigureCrdt(HarmonyConfig config, bool addRemoteResourceEntity = true)
@@ -290,6 +343,17 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(writingSystemArrayConverter);
             })
+            .Add<Plugin>(builder =>
+            {
+                builder.Property(p => p.MediaUri)
+                    .HasConversion(uri => uri.ToString(), value => new MediaUri(value));
+                var tokenArrayConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<string[], string>(
+                    list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                    json => JsonSerializer.Deserialize<string[]>(json, (JsonSerializerOptions?)null) ?? Array.Empty<string>());
+                builder.Property(p => p.Permissions).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
+                builder.Property(p => p.Contexts).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
+                builder.Property(p => p.Requires).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
+            })
             .Add<CommentThread>(builder =>
             {
                 builder.HasIndex(t => new { t.SubjectType, t.SubjectId });
@@ -325,78 +389,90 @@ public static class LcmCrdtKernel
                 }).IsUnique().HasFilter($"{componentSenseId} IS NULL");
             });
 
-        config.ChangeTypeListBuilder.Add<JsonPatchChange<Entry>>()
-            .Add<JsonPatchChange<Sense>>()
-            .Add<JsonPatchChange<WritingSystem>>()
-            .Add<JsonPatchChange<PartOfSpeech>>()
-            .Add<JsonPatchChange<SemanticDomain>>()
-            .Add<JsonPatchChange<ComplexFormType>>()
-            .Add<JsonPatchChange<MorphType>>()
-            .Add<JsonPatchChange<Publication>>()
-            .Add<DeleteChange<Entry>>()
-            .Add<DeleteChange<Sense>>()
-            .Add<DeleteChange<WritingSystem>>()
-            .Add<DeleteChange<PartOfSpeech>>()
-            .Add<DeleteChange<SemanticDomain>>()
-            .Add<DeleteChange<ComplexFormType>>()
-            .Add<DeleteChange<ComplexFormComponent>>()
-            .Add<DeleteChange<Publication>>()
-            .Add<SetPartOfSpeechChange>()
-            .Add<MoveSenseToEntryChange>()
-            .Add<AddSemanticDomainChange>()
-            .Add<RemoveSemanticDomainChange>()
-            .Add<ReplaceSemanticDomainChange>()
-            .Add<CreateEntryChange>()
-            .Add<CreateSenseChange>()
+        // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
+        // (see model versions below); the default Throw would stop every older client from syncing.
+        config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
 
-            //example sentence changes
-            .Add<CreateExampleSentenceChange>()
-            .Add<JsonPatchExampleSentenceChange>()
-            .Add<Changes.SetOrderChange<ExampleSentence>>()
-            .Add<DeleteChange<ExampleSentence>>()
-            .Add<AddTranslationChange>()
-            .Add<RemoveTranslationChange>()
-            .Add<UpdateTranslationChange>()
-            .Add<SetFirstTranslationIdChange>()
-
-            .Add<CreateSensePictureChange>()
-            .Add<UpdateSensePictureChange>()
-            .Add<ReorderSensePictureChange>()
-            .Add<RemoveSensePictureChange>()
-            .Add<CreatePartOfSpeechChange>()
-            .Add<CreateSemanticDomainChange>()
-            .Add<CreateWritingSystemChange>()
-            .Add<CreatePublicationChange>()
-            .Add<SetMainPublicationChange>()
-            .Add<AddComplexFormTypeChange>()
-            .Add<AddEntryComponentChange>()
-            .Add<RemoveComplexFormTypeChange>()
-            .Add<AddPublicationChange>()
-            .Add<RemovePublicationChange>()
-            .Add<ReplacePublicationChange>()
-            .Add<CreateComplexFormType>()
-            .Add<CreateCustomViewChange>()
-            .Add<EditCustomViewChange>()
-            .Add<DeleteChange<CustomView>>()
-            .Add<CreateCommentThreadChange>()
-            .Add<CreateUserCommentChange>()
-            .Add<EditUserCommentChange>()
-            .Add<SetCommentThreadStatusChange>()
-            .Add<DeleteChange<CommentThread>>()
-            .Add<DeleteChange<UserComment>>()
-            .Add<CreateMorphTypeChange>()
-            .Add<Changes.SetOrderChange<Sense>>()
-            .Add<Changes.SetOrderChange<ComplexFormComponent>>()
-            .Add<Changes.SetOrderChange<WritingSystem>>()
-            // When adding anything other than a Delete or JsonPatch change,
-            // you must add an instance of it to UseChangesTests.GetAllChanges()
-            ;
+        // Released model versions must never change: list a new or modified change type in a new version.
+        // A new change type other than a Delete or JsonPatch change also needs an instance in UseChangesTests.GetAllChanges().
+        config.ModelVersionBuilder
+            .Add(0, "Before model versions", v => v
+                .Change<JsonPatchChange<Entry>>()
+                .Change<JsonPatchChange<Sense>>()
+                .Change<JsonPatchChange<WritingSystem>>()
+                .Change<JsonPatchChange<PartOfSpeech>>()
+                .Change<JsonPatchChange<SemanticDomain>>()
+                .Change<JsonPatchChange<ComplexFormType>>()
+                .Change<JsonPatchChange<MorphType>>()
+                .Change<JsonPatchChange<Publication>>()
+                .Change<DeleteChange<Entry>>()
+                .Change<DeleteChange<Sense>>()
+                .Change<DeleteChange<WritingSystem>>()
+                .Change<DeleteChange<PartOfSpeech>>()
+                .Change<DeleteChange<SemanticDomain>>()
+                .Change<DeleteChange<ComplexFormType>>()
+                .Change<DeleteChange<ComplexFormComponent>>()
+                .Change<DeleteChange<Publication>>()
+                .Change<SetPartOfSpeechChange>()
+                .Change<MoveSenseToEntryChange>()
+                .Change<AddSemanticDomainChange>()
+                .Change<RemoveSemanticDomainChange>()
+                .Change<ReplaceSemanticDomainChange>()
+                .Change<CreateEntryChange>()
+                .Change<CreateSenseChange>()
+                .Change<CreateExampleSentenceChange>()
+                .Change<JsonPatchExampleSentenceChange>()
+                .Change<Changes.SetOrderChange<ExampleSentence>>()
+                .Change<MoveExampleSentenceToSenseChange>()
+                .Change<DeleteChange<ExampleSentence>>()
+                .Change<AddTranslationChange>()
+                .Change<RemoveTranslationChange>()
+                .Change<UpdateTranslationChange>()
+                .Change<SetFirstTranslationIdChange>()
+                .Change<CreateSensePictureChange>()
+                .Change<UpdateSensePictureChange>()
+                .Change<ReorderSensePictureChange>()
+                .Change<RemoveSensePictureChange>()
+                .Change<CreatePartOfSpeechChange>()
+                .Change<CreateSemanticDomainChange>()
+                .Change<CreateWritingSystemChange>()
+                .Change<CreatePublicationChange>()
+                .Change<SetMainPublicationChange>()
+                .Change<AddComplexFormTypeChange>()
+                .Change<AddEntryComponentChange>()
+                .Change<RemoveComplexFormTypeChange>()
+                .Change<AddPublicationChange>()
+                .Change<RemovePublicationChange>()
+                .Change<ReplacePublicationChange>()
+                .Change<CreateComplexFormType>()
+                .Change<CreateCustomViewChange>()
+                .Change<EditCustomViewChange>()
+                .Change<DeleteChange<CustomView>>()
+                .Change<CreateCommentThreadChange>()
+                .Change<CreateUserCommentChange>()
+                .Change<EditUserCommentChange>()
+                .Change<SetCommentThreadStatusChange>()
+                .Change<DeleteChange<CommentThread>>()
+                .Change<DeleteChange<UserComment>>()
+                .Change<CreateMorphTypeChange>()
+                .Change<Changes.SetOrderChange<Sense>>()
+                .Change<Changes.SetOrderChange<ComplexFormComponent>>()
+                .Change<Changes.SetOrderChange<WritingSystem>>()
+                //registered by AddRemoteResourceEntity below, or AddCrdtRemoteResources in DI
+                .RemoteResourceChanges<LcmFileMetadata>())
+            .AddMajor(1, "Regenerate snapshots", v => v
+                //legacy translation patches created the first translation with a random id
+                .Change<JsonPatchExampleSentenceChange>(invalidateFrom: 0))
+            .Add(2, "Plugins", v => v
+                .Change<CreatePluginChange>()
+                .Change<EditPluginChange>()
+                .Change<DeleteChange<Plugin>>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
-        // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony now freezes the
-        // ChangeTypeListBuilder the first time the options are built, which would happen before the
-        // AddRemoteResourceEntity call below (and AddCrdtRemoteResources in DI) and throw
-        // "ChangeTypeListBuilder is frozen". ConfigureJsonOptions defers the tweak until options are built.
+        // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration
+        // the first time the options are built, which would happen before the AddRemoteResourceEntity call
+        // below (and AddCrdtRemoteResources in DI) and throw. ConfigureJsonOptions defers the tweak until
+        // options are built.
         config.ConfigureJsonOptions(options =>
         {
             // Append to Harmony's existing resolver rather than replacing it (see ConfigureJsonOptions docs).

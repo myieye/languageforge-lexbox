@@ -2,11 +2,16 @@ using FluentAssertions.Equivalency;
 using FwDataMiniLcmBridge.Media;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
+using LcmCrdt.Changes;
+using LcmCrdt.Harmony;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -63,9 +68,13 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         {
             await _fixture.FwDataApi.DeleteEntry(entry.Id);
         }
-        foreach (var entry in await _fixture.CrdtApi.GetAllEntries().ToArrayAsync())
+        // GetAllEntries needs a vernacular WS, which the shared CRDT only gets once a test syncs into it
+        if ((await _fixture.CrdtApi.GetWritingSystems()).Vernacular.Length > 0)
         {
-            await _fixture.CrdtApi.DeleteEntry(entry.Id);
+            foreach (var entry in await _fixture.CrdtApi.GetAllEntries().ToArrayAsync())
+            {
+                await _fixture.CrdtApi.DeleteEntry(entry.Id);
+            }
         }
         await foreach (var pos in _fixture.FwDataApi.GetPartsOfSpeech())
         {
@@ -204,6 +213,31 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
 
         AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task MovingASenseAndAnExampleSentenceInEachProjectSyncsAcrossBoth()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var targetSense = await fwdataApi.CreateSense(_testEntry.Id, new Sense { Gloss = { { "en", "Fruit" } } });
+        var targetEntry = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pear" } } });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var sourceSense = (await fwdataApi.GetEntry(_testEntry.Id))!.Senses.Single(s => s.ExampleSentences.Count == 1);
+        var example = sourceSense.ExampleSentences[0];
+
+        // FieldWorks moves the example to the other sense while FieldWorks Lite moves its old sense to the other entry
+        await fwdataApi.MoveExampleSentence(_testEntry.Id, targetSense.Id, example.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await crdtApi.MoveSense(targetEntry.Id, sourceSense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+        (await crdtApi.GetSense(_testEntry.Id, targetSense.Id))!.ExampleSentences.Select(e => e.Id).Should().Equal(example.Id);
+        (await fwdataApi.GetEntry(targetEntry.Id))!.Senses.Select(s => s.Id).Should().Equal(sourceSense.Id);
+        (await fwdataApi.GetSense(targetEntry.Id, sourceSense.Id))!.ExampleSentences.Should().BeEmpty();
     }
 
     [Fact]
@@ -378,6 +412,73 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
     }
 
+    // FwData can nest parts of speech; MiniLcm (and so CRDT) sees them as a flat list.
+    // FwData lists parts of speech by name and sync deletes them in that order, so the parent's name sorts first.
+    private async Task<(Guid parentId, Guid childId, ProjectSnapshot snapshot)> CreateNestedPartsOfSpeechInFwDataAndSync()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var parentId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create nested POS",
+            "Remove nested POS",
+            fwdataApi.Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                var factory = fwdataApi.Cache.ServiceLocator.GetInstance<IPartOfSpeechFactory>();
+                var parent = factory.Create(parentId, fwdataApi.Cache.LangProject.PartsOfSpeechOA);
+                parent.Name.set_String(fwdataApi.Cache.DefaultAnalWs, "a parent");
+                var child = factory.Create(childId, parent);
+                child.Name.set_String(fwdataApi.Cache.DefaultAnalWs, "b child");
+            });
+        await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        (await crdtApi.GetPartOfSpeech(parentId)).Should().NotBeNull();
+        (await crdtApi.GetPartOfSpeech(childId)).Should().NotBeNull();
+        return (parentId, childId, await _fixture.RegenerateAndGetSnapshot());
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task DeletingNestedPartsOfSpeechInCrdt_SyncsToFwData()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var (parentId, childId, snapshot) = await CreateNestedPartsOfSpeechInFwDataAndSync();
+
+        await crdtApi.DeletePartOfSpeech(parentId);
+        await crdtApi.DeletePartOfSpeech(childId);
+        await _syncService.Sync(crdtApi, fwdataApi, snapshot);
+
+        (await fwdataApi.GetPartOfSpeech(parentId)).Should().BeNull();
+        (await fwdataApi.GetPartOfSpeech(childId)).Should().BeNull();
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task DeletingParentPartOfSpeechInCrdt_KeepsSubPartOfSpeechInFwData()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var (parentId, childId, snapshot) = await CreateNestedPartsOfSpeechInFwDataAndSync();
+
+        await crdtApi.DeletePartOfSpeech(parentId);
+        var entry = await crdtApi.CreateEntry(new Entry()
+        {
+            LexemeForm = { { "en", "Pronoun" } },
+            Senses = [new Sense() { Gloss = { { "en", "Pronoun" } }, PartOfSpeechId = childId }]
+        });
+        await _syncService.Sync(crdtApi, fwdataApi, snapshot);
+
+        (await fwdataApi.GetPartOfSpeech(parentId)).Should().BeNull();
+        (await fwdataApi.GetPartOfSpeech(childId)).Should().NotBeNull();
+        var fwdataEntry = await fwdataApi.GetEntry(entry.Id);
+        fwdataEntry.Should().NotBeNull();
+        fwdataEntry!.Senses.Single().PartOfSpeechId.Should().Be(childId);
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task SemanticDomainsSyncBothWays()
@@ -391,6 +492,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         {
             Id = new Guid("f4491f9b-3c5e-42ab-afc0-f22e19d0fff5"),
             Name = new MultiString() { { "en", "Language and thought" } },
+            Abbreviation = new MultiString() { { "en", "3" } },
             Code = "3",
             Predefined = true,
         };
@@ -400,6 +502,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         {
             Id = new Guid("62b4ae33-f3c2-447a-9ef7-7e41805b6a02"),
             Name = new MultiString() { { "en", "Social behavior" } },
+            Abbreviation = new MultiString() { { "en", "4" } },
             Code = "4",
             Predefined = true,
         };
@@ -430,6 +533,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         {
             Id = new Guid("f4491f9b-3c5e-42ab-afc0-f22e19d0fff5"),
             Name = new MultiString() { { "en", "Language and thought" } },
+            Abbreviation = new MultiString() { { "en", "3" } },
             Code = "3",
             Predefined = true,
         };
@@ -455,6 +559,29 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
 
         AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task LegacySnapshotWithoutMorphTypesAddsThemToEmptyCrdt()
+    {
+        var fixture = SyncFixture.Create("legacy-snapshot", "LegacySnapshotSync");
+        await fixture.InitializeAsync();
+        var crdtApi = fixture.CrdtApi;
+        var fwdataApi = fixture.FwDataApi;
+        (await crdtApi.GetMorphTypes().ToArrayAsync()).Should().BeEmpty();
+        // A snapshot JSON written before morph-type support deserializes MorphTypes as null
+        var legacySnapshot = ProjectSnapshot.Empty with { MorphTypes = null! };
+        await ProjectSnapshotService.SaveProjectSnapshot(fwdataApi.Project, legacySnapshot);
+
+        var syncResult = await fixture.SyncService.Sync(crdtApi, fwdataApi, legacySnapshot);
+
+        var fwdataMorphTypes = await fwdataApi.GetMorphTypes().ToArrayAsync();
+        fwdataMorphTypes.Should().NotBeEmpty();
+        (await crdtApi.GetMorphTypes().ToArrayAsync()).Should().BeEquivalentTo(fwdataMorphTypes);
+        syncResult.FwdataChanges.Should().Be(0);
+        fixture.DeleteSyncSnapshot();
+        await fixture.DisposeAsync();
     }
 
     [Fact]
@@ -533,6 +660,55 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
                 //todo the headwords should be changed
                 .For(e => e.Components).Exclude(c => c.ComponentHeadword)
                 .For(e => e.ComplexForms).Exclude(c => c.ComponentHeadword));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ClearingValuesInFwDataSyncs_WhenWritingSystemEndsInDigit()
+    {
+        const string ws = "qaa-x-minority2";
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        foreach (var type in new[] { WritingSystemType.Vernacular, WritingSystemType.Analysis })
+        {
+            await fwdataApi.CreateWritingSystem(new WritingSystem() { Id = Guid.NewGuid(), Type = type, WsId = ws, Name = ws, Abbreviation = ws, Font = "Arial" });
+        }
+        var before = await fwdataApi.CreateEntry(new Entry()
+        {
+            LexemeForm = { { "en", "Pear" }, { ws, "Pera" } },
+            Senses =
+            [
+                new Sense()
+                {
+                    Gloss = { { "en", "Pear" }, { ws, "Pera" } },
+                    Definition = { { "en", new RichString("a fruit", "en") }, { ws, new RichString("una fruta", ws) } },
+                    ExampleSentences =
+                    [
+                        new ExampleSentence() { Sentence = { { "en", new RichString("I ate a pear", "en") }, { ws, new RichString("Comí una pera", ws) } } }
+                    ]
+                }
+            ]
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        (await crdtApi.GetEntry(before.Id))!.LexemeForm[ws].Should().Be("Pera");
+
+        var after = before.Copy();
+        after.LexemeForm.Remove(ws);
+        after.Senses[0].Gloss.Remove(ws);
+        after.Senses[0].Definition.Remove(ws);
+        after.Senses[0].ExampleSentences[0].Sentence.Remove(ws);
+        await fwdataApi.UpdateEntry(before, after);
+
+        var results = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        results.CrdtChanges.Should().Be(3, "the entry, sense and example sentence each changed");
+        results.FwdataChanges.Should().Be(0);
+        var crdtEntry = (await crdtApi.GetEntry(before.Id))!;
+        crdtEntry.LexemeForm.Values.Keys.Should().Equal("en");
+        crdtEntry.Senses[0].Gloss.Values.Keys.Should().Equal("en");
+        crdtEntry.Senses[0].Definition.Keys.Should().Equal("en");
+        crdtEntry.Senses[0].ExampleSentences[0].Sentence.Keys.Should().Equal("en");
     }
 
     [Fact]
@@ -749,6 +925,38 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         otherApiSense.Pictures.Should().HaveCount(1);
         otherApiSense.Pictures[0].Id.Should().Be(picture.Id);
         otherApiSense.Pictures[0].Caption["en"].Should().BeEquivalentTo(picture.Caption["en"]);
+    }
+
+    [Fact(Skip = "Two concurrent picture moves leave the picture in both CRDT senses, and FwData then flips between them every sync. Needs harmony#48; FW Lite can't reparent a picture yet.")]
+    [Trait("Category", "Integration")]
+    public async Task PictureMovedConcurrentlyToTwoSenses_SyncSettles()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var senseA = _testEntry.Senses[0];
+        var senseB = await fwdataApi.CreateSense(_testEntry.Id, new Sense { Gloss = { { "en", "b" } } });
+        var senseC = await fwdataApi.CreateSense(_testEntry.Id, new Sense { Gloss = { { "en", "c" } } });
+        var picture = await fwdataApi.CreatePicture(_testEntry.Id, senseA.Id,
+            new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "localhost") });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        // two clients moved the picture out of sense A, neither having seen the other's move
+        var changeWriter = _fixture.Services.GetRequiredService<HarmonyChangeWriter>();
+        foreach (var target in new[] { senseB.Id, senseC.Id })
+        {
+            await changeWriter.AddChanges([
+                new RemoveSensePictureChange(picture.Id, senseA.Id),
+                new CreateSensePictureChange(picture, target),
+            ]);
+        }
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        secondSync.FwdataChanges.Should().Be(0);
+        secondSync.CrdtChanges.Should().Be(0);
     }
 
     [Theory]

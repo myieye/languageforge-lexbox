@@ -26,7 +26,12 @@ public static class DataKernel
         services.AddPooledDbContextFactory<LexBoxDbContext>((serviceProvider, options) =>
         {
             options.EnableDetailedErrors();
-            options.UseNpgsql(serviceProvider.GetRequiredService<IOptions<DbConfig>>().Value.LexBoxConnectionString);
+            options.UseNpgsql(serviceProvider.GetRequiredService<IOptions<DbConfig>>().Value.LexBoxConnectionString,
+                npgsql => npgsql
+                    // Matches the server version in deployment/base/db-deployment.yaml
+                    .SetPostgresVersion(15, 0)
+                    //the "received-first-response" span event would double the telemetry events per query
+                    .ConfigureDataSource(dataSource => dataSource.ConfigureTracing(tracing => tracing.EnableFirstResponseEvent(false))));
             options.UseLinqToDB(builder =>
             {
                 var mappingSchema = new MappingSchema();

@@ -1,4 +1,7 @@
+using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using SIL.Harmony.Core;
 using LexCore.Sync;
 using Testing.Fixtures;
 using Testing.Services;
@@ -17,9 +20,59 @@ public static class FwHeadlessTestHelpers
         return await result.Content.ReadFromJsonAsync<Guid>();
     }
 
+    public static async Task AddCreateEntryCommit(HttpClient httpClient, Guid projectId)
+    {
+        var entryId = Guid.NewGuid();
+        ServerCommit[] serverCommits =
+        [
+            new ServerCommit(Guid.NewGuid())
+            {
+                ChangeEntities =
+                [
+                    new ChangeEntity<ServerJsonChange>()
+                    {
+                        Change = JsonSerializer.Deserialize<ServerJsonChange>(
+                            $$"""
+                              {
+                                "$type": "CreateEntryChange",
+                                "LexemeForm": {
+                                  "en": "Apple"
+                                },
+                                "CitationForm": {
+                                  "en": "Apple"
+                                },
+                                "Note": {},
+                                "EntityId": "{{entryId}}"
+                              }
+                              """
+                        ) ?? throw new JsonException("unable to deserialize"),
+                        Index = 0,
+                        CommitId = Guid.NewGuid(),
+                        EntityId = entryId
+                    }
+                ],
+                ClientId = Guid.NewGuid(),
+                ProjectId = projectId,
+                HybridDateTime = new HybridDateTime(DateTime.UtcNow, 0)
+            }
+        ];
+        var result = await httpClient.PostAsJsonAsync($"api/crdt/{projectId}/add", serverCommits);
+        result.EnsureSuccessStatusCode();
+    }
+
     public static async Task TriggerSync(HttpClient httpClient, Guid projectId)
     {
         var result = await httpClient.PostAsync($"api/fw-lite/sync/trigger/{projectId}", null);
+        result.ShouldBeSuccessful();
+    }
+
+    /// <summary>
+    /// Like <see cref="TriggerSync"/>, but also accepts the 429 FwHeadless returns when a sync is already running.
+    /// </summary>
+    public static async Task EnsureSyncRunningOrQueued(HttpClient httpClient, Guid projectId)
+    {
+        var result = await httpClient.PostAsync($"api/fw-lite/sync/trigger/{projectId}", null);
+        if (result.StatusCode == HttpStatusCode.TooManyRequests) return;
         result.ShouldBeSuccessful();
     }
 
@@ -29,7 +82,21 @@ public static class FwHeadlessTestHelpers
         result.ShouldBeSuccessful();
     }
 
-    public static async Task<SyncJobResult?> AwaitSyncFinished(HttpClient httpClient, Guid projectId)
+    public static async Task<SyncJobResult?> AwaitSyncSuccess(HttpClient httpClient, Guid projectId)
+    {
+        var syncResult = await AwaitSyncResult(httpClient, projectId);
+        if (syncResult?.Status != SyncJobStatusEnum.Success)
+            Assert.Fail($"Sync failed with status: {syncResult?.Status}, Error: {syncResult?.Error}");
+        return syncResult;
+    }
+
+    /// <summary>
+    /// Awaits sync completion and returns the <see cref="SyncJobResult"/> regardless of status, unlike
+    /// <see cref="AwaitSyncSuccess"/> which <c>Assert.Fail</c>s on any non-success status. A repro that
+    /// asserts the desired post-fix status itself (so the FluentAssertions failure can surface the actual
+    /// error while the fix is still pending) must use this instead of the asserting helper.
+    /// </summary>
+    public static async Task<SyncJobResult?> AwaitSyncResult(HttpClient httpClient, Guid projectId)
     {
         var giveUpAt = DateTime.UtcNow + TimeSpan.FromMinutes(4);
         while (giveUpAt > DateTime.UtcNow)
@@ -38,12 +105,7 @@ public static class FwHeadlessTestHelpers
             {
                 var result = await httpClient.GetAsync($"api/fw-lite/sync/await-sync-finished/{projectId}", new CancellationTokenSource(TimeSpan.FromSeconds(25)).Token);
                 result.EnsureSuccessStatusCode();
-                var syncResult = await result.Content.ReadFromJsonAsync<SyncJobResult>();
-
-                if (syncResult?.Status != SyncJobStatusEnum.Success)
-                    Assert.Fail($"Sync failed with status: {syncResult?.Status}, Error: {syncResult?.Error}");
-
-                return syncResult;
+                return await result.Content.ReadFromJsonAsync<SyncJobResult>();
             }
             catch (OperationCanceledException)
             {

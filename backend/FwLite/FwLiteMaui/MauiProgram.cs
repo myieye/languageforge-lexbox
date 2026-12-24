@@ -1,6 +1,11 @@
+using System.Runtime.InteropServices;
+using FwLiteShared.Analytics;
+using FwLiteShared.Auth;
 using FwLiteShared.Services;
+using LcmCrdt.Culture;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.Maui.LifecycleEvents;
 
 namespace FwLiteMaui;
@@ -42,11 +47,11 @@ public static class MauiProgram
 
     public static MauiApp CreateMauiApp()
     {
+        StartupTiming.Mark("CreateMauiApp");
         AppHolder holder = new AppHolder(null);
         var builder = MauiApp.CreateBuilder();
-        // MAUI doesn't load environment variables into configuration by default (unlike ASP.NET Core),
-        // so add them here. This lets config sections like "FwLiteMaui" be set via e.g. FwLiteMaui__BaseDataDir.
-        builder.Configuration.AddEnvironmentVariables();
+        // defaults < fw-lite-settings.json in the data dir < environment variables (e.g. FwLiteMaui__BaseDataDir)
+        builder.Configuration.AddFwLiteMauiConfiguration();
         builder
             .UseMauiApp<App>()
             .ConfigureFonts(fonts =>
@@ -77,19 +82,7 @@ public static class MauiProgram
                 }
                 else if (action.Id == Shortcuts.ShareLogOut)
                 {
-                    _ = app.Dispatcher.DispatchAsync(async () =>
-                    {
-                        try
-                        {
-                            await app.ServiceProvider.GetRequiredService<ITroubleshootingService>()
-                                .ShareLogFile();
-                        }
-                        catch (Exception e)
-                        {
-                            app.ServiceProvider.GetService<ILogger<App>>()?
-                                .LogError(e, "Failed to share log file from app action");
-                        }
-                    });
+                    _ = app.Dispatcher.DispatchAsync(app.ShareLogFile);
                 }
             });
         });
@@ -112,11 +105,18 @@ public static class MauiProgram
 #endif
 #if WINDOWS
             events.AddWindows(windows => windows
+                .OnWindowCreated(window =>
+                {
+                    var viewerLoadState = holder.App?.Services.GetService<ViewerLoadState>();
+                    WinUI.SplashHandOff.HoldUntilViewerLoaded(window, viewerLoadState);
+                    _ = WinUI.SingleInstance.PassOnLaunchesOnceLoaded(viewerLoadState);
+                })
                 .OnClosed((window, args) =>
                 {
                     //only shutdown if there are no windows open
                     if (Application.Current?.Windows is [])
                     {
+                        WinUI.SingleInstance.MarkClosing();
                         holder.Shutdown();
                     }
                 }));
@@ -124,24 +124,16 @@ public static class MauiProgram
         });
 
         var app = builder.Build();
+        StartupTiming.Mark("Built");
         holder.App = app;
         var logger = app.Services.GetRequiredService<ILogger<MauiApp>>();
-        logger.LogInformation("App started, {Version}", AppVersion.Version);
-        AppDomain.CurrentDomain.UnhandledException += (sender, e) =>
-        {
-            if (e.ExceptionObject is Exception exception)
-            {
-                logger.LogError(exception, "Unhandled exception");
-            }
-            else
-            {
-                logger.LogError("Unhandled exception");
-            }
-        };
-        TaskScheduler.UnobservedTaskException += (sender, e) =>
-        {
-            logger.LogError(e.Exception, "Unobserved task exception");
-        };
+        logger.LogInformation("App started, {Version}, {Runtime}, {OS}, MSAL {MsalVersion}",
+            AppVersion.Version, RuntimeInformation.FrameworkDescription, RuntimeInformation.OSDescription, OAuthClient.MsalVersion);
+        FwLiteMauiConfiguration.LogSettingsFile(
+            app.Services.GetRequiredService<IOptions<FwLiteMauiConfig>>().Value.SettingsFilePath, logger);
+        //off the UI thread so the window shows sooner; ICU users wait for it in IcuInit.EnsureInitialized
+        _ = Task.Run(() => IcuInit.TryInitialize(logger));
+        UnhandledExceptionLogging.Register(app.Services, logger);
         return app;
     }
 }

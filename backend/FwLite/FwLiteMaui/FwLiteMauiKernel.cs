@@ -1,10 +1,15 @@
 using SIL.Harmony.Config;
 using FwLiteMaui.Services;
 using FwLiteShared;
+using FwLiteShared.Analytics;
+using FwLiteShared.AppUpdate;
 using FwLiteShared.Auth;
+using FwLiteShared.KeepAwake;
 using FwLiteShared.Services;
 using LcmCrdt;
+using LcmCrdt.Project;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging;
@@ -15,16 +20,25 @@ namespace FwLiteMaui;
 
 public static class FwLiteMauiKernel
 {
+    /// <summary>
+    /// Lowest-precedence configuration, registered first in FwLiteMauiConfiguration so each entry can be
+    /// overridden by the settings file or at runtime (e.g. Logging__LogLevel__FwLiteShared.Auth.LoggerAdapter=Information).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string?> DefaultConfiguration = new Dictionary<string, string?>
+    {
+        //MSAL is chatty at Information; Warning still surfaces listener and token failures
+        ["Logging:LogLevel:FwLiteShared.Auth.LoggerAdapter"] = "Warning",
+        ["Logging:LogLevel:Microsoft.EntityFrameworkCore.Database"] = "Warning",
+    };
+
     public static void AddFwLiteMauiServices(this IServiceCollection services,
         ConfigurationManager configuration,
         ILoggingBuilder logging)
     {
         services.AddTransient<MainPage>();
-        // MAUI has no built-in appsettings.json loading like ASP.NET Core, so this is a no-op today.
-        // See https://github.com/dotnet/maui/issues/4408
-        //configuration.AddJsonFile("appsettings.json", optional: true);
-        // Environment variables are wired up in MauiProgram (e.g. FwLiteMaui__BaseDataDir), so the
-        // "FwLiteMaui" section bound below can be overridden at runtime without appsettings.json.
+        // Configuration sources are composed in FwLiteMauiConfiguration (called from MauiProgram).
+        // Registered so the troubleshoot dialog can Reload() after writing the settings file.
+        services.AddSingleton<IConfigurationRoot>(configuration);
 
         string environment = "Production";
 #if DEBUG
@@ -36,6 +50,17 @@ public static class FwLiteMauiKernel
         services.AddBlazorWebViewDeveloperTools();
         //must be added after blazor as it modifies IJSRuntime in order to intercept it's constructor
         services.AddFwLiteShared(env);
+        services.Configure<AnalyticsConfig>(config => config.Host = MixpanelAnalytics.MauiHost);
+        services.AddSingleton<IAnalyticsEventEnricher, MauiAnalyticsEventEnricher>();
+#if ANDROID
+        // Firebase Test Lab / Play pre-launch is a static, start-of-process signal, so fold it into
+        // the config switch at startup rather than re-checking it on every event.
+        services.PostConfigure<AnalyticsConfig>(config =>
+        {
+            if (MixpanelAnalytics.IsTruthyEnv(ReadFirebaseTestLab()))
+                config.Enabled = false;
+        });
+#endif
         services.AddSingleton<HostedServiceAdapter>();
         services.AddSingleton<IMauiInitializeService>(sp => sp.GetRequiredService<HostedServiceAdapter>());
         services.Configure<AuthConfig>(config =>
@@ -67,10 +92,26 @@ public static class FwLiteMauiKernel
 #if WINDOWS
         services.AddFwLiteWindows(env);
 #endif
+#if MACCATALYST
+        services.Configure<AuthConfig>(config => config.CustomWebUiFactory = () => new AuthenticationSessionWebUi());
+        services.Replace(ServiceDescriptor.Singleton<IPlatformUpdateService, MacUpdateService>());
+#endif
 #if ANDROID
-        services.Configure<AuthConfig>(config => config.ParentActivityOrWindow = Platform.CurrentActivity);
+        services.Configure<AuthConfig>(config => config.GetParentActivityOrWindow = () => Platform.CurrentActivity);
+        services.Replace(ServiceDescriptor.Singleton<IKeepAwakePlatform, AndroidKeepAwakePlatform>());
+        services.Replace(ServiceDescriptor.Singleton<FwLiteShared.LocalSync.Hosting.ILocalNetworkAccess, AndroidLocalNetworkAccess>());
+        //Google Play in-app updates. One singleton (one AppUpdateManager) resolved both as the concrete
+        //type (by MainActivity, to drive the launch/resume checks) and as IPlatformUpdateService (for the
+        //shared RestartToApplyUpdate hook). Disposed by the container at shutdown.
+        services.AddSingleton<AndroidInAppUpdateService>();
+        services.RemoveAll<IPlatformUpdateService>();
+        services.AddSingleton<IPlatformUpdateService>(sp => sp.GetRequiredService<AndroidInAppUpdateService>());
+#endif
+#if IOS
+        services.Replace(ServiceDescriptor.Singleton<IKeepAwakePlatform, IosKeepAwakePlatform>());
 #endif
         services.AddSingleton<IAppLauncher, AppLauncher>();
+        services.Replace(ServiceDescriptor.Singleton<FwLiteShared.LocalSync.Hosting.IDeviceName, MauiDeviceName>());
 
         services.Configure<FwLiteConfig>(config =>
         {
@@ -83,7 +124,7 @@ public static class FwLiteMauiKernel
             {
                 config.Os = FwLitePlatform.iOS;
             }
-            else if (DeviceInfo.Current.Platform == DevicePlatform.macOS)
+            else if (DeviceInfo.Current.Platform == DevicePlatform.macOS || DeviceInfo.Current.Platform == DevicePlatform.MacCatalyst)
             {
                 config.Os = FwLitePlatform.Mac;
             }
@@ -106,23 +147,34 @@ public static class FwLiteMauiKernel
 
         services.AddOptions<FwLiteMauiConfig>().BindConfiguration("FwLiteMaui");
         var fwLiteMauiConfig = configuration.GetSection("FwLiteMaui").Get<FwLiteMauiConfig>() ?? new();
-        var baseDataPath = fwLiteMauiConfig.BaseDataDir;
-        logging.AddFilter("FwLiteShared.Auth.LoggerAdapter", LogLevel.Warning);
-        logging.AddFilter("Microsoft.EntityFrameworkCore.Database", LogLevel.Warning);
-        Directory.CreateDirectory(baseDataPath);
-        services.Configure<LcmCrdtConfig>(config =>
+        //filters come from configuration (defaults in DefaultConfiguration) so a user can raise a category at
+        //runtime, e.g. Logging__LogLevel__FwLiteShared.Auth.LoggerAdapter=Information for MSAL sign in details
+        logging.AddConfiguration(configuration.GetSection("Logging"));
+        Directory.CreateDirectory(fwLiteMauiConfig.BaseDataDir);
+        // runs the one-time data migration when IOptions<LcmCrdtConfig> is first constructed, during MauiApp.Build()
+        services.AddSingleton(sp => ProjectDataLocation.Resolve(fwLiteMauiConfig,
+            sp.GetRequiredService<IAnalyticsService>(), sp.GetRequiredService<ILogger<ProjectDataLocation>>()));
+        services.AddOptions<LcmCrdtConfig>().Configure((LcmCrdtConfig config, ProjectDataLocation location) =>
         {
-            config.ProjectPath = baseDataPath;
+            config.ProjectPath = location.Root;
+            config.UseProjectFolders = location.UseProjectFolders;
         });
         services.Configure<AuthConfig>(config =>
         {
             config.CacheFileName = fwLiteMauiConfig.AuthCacheFilePath;
+#if MACCATALYST
+            config.TokenCacheStore = new FileTokenCacheStore(fwLiteMauiConfig.AuthCacheFilePath);
+#endif
             config.SystemWebViewLogin = true;
+            config.OpenSystemBrowser = async uri =>
+            {
+                //OpenAsync returns false instead of throwing, which would leave sign-in waiting for a redirect forever
+                if (!await Launcher.Default.OpenAsync(uri)) throw new InvalidOperationException("Could not open the system browser");
+            };
         });
-        services.Configure<HarmonyConfig>(config =>
+        services.AddOptions<HarmonyConfig>().Configure((HarmonyConfig config, ProjectDataLocation location) =>
         {
-            config.FailedSyncOutputPath = Path.Combine(baseDataPath, "failedSyncs");
-            config.LocalResourceCachePath = Path.Combine(baseDataPath, "localResourcesCache");
+            config.FailedSyncOutputPath = Path.Combine(location.Root, ProjectDataFolderMigration.FailedSyncsDirName);
         });
 
         logging.AddFile(fwLiteMauiConfig.AppLogFilePath, options =>
@@ -149,6 +201,26 @@ public static class FwLiteMauiKernel
         logging.AddDebug();
 #endif
     }
+
+#if ANDROID
+    // Firebase Test Lab / Play pre-launch devices set the Android setting firebase.test.lab.
+    // Fresh Play installs by real users do not.
+    private static string? ReadFirebaseTestLab()
+    {
+        try
+        {
+            var resolver = Android.App.Application.Context.ContentResolver;
+            var system = Android.Provider.Settings.System.GetString(resolver, "firebase.test.lab");
+            if (!string.IsNullOrEmpty(system))
+                return system;
+            return Android.Provider.Settings.Global.GetString(resolver, "firebase.test.lab");
+        }
+        catch
+        {
+            return null;
+        }
+    }
+#endif
 
 #if WINDOWS
     private static readonly Lazy<bool> IsPackagedAppLazy = new(static () =>

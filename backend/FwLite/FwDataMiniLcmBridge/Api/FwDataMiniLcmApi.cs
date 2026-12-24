@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
 using FwDataMiniLcmBridge.Api.UpdateProxy;
+using FwDataMiniLcmBridge.Collation;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Media;
 using Gridify;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Exceptions;
+using MiniLcm.Filtering;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
@@ -19,6 +21,7 @@ using SIL.LCModel.Core.Text;
 using SIL.LCModel.Core.WritingSystems;
 using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
+using SIL.WritingSystems;
 using CollectionExtensions = SIL.Extensions.CollectionExtensions;
 
 namespace FwDataMiniLcmBridge.Api;
@@ -29,8 +32,10 @@ public class FwDataMiniLcmApi(
     ILogger<FwDataMiniLcmApi> logger,
     FwDataProject project,
     IMediaAdapter mediaAdapter,
-    IOptions<FwDataBridgeConfig> config) : IMiniLcmApi, IMiniLcmSaveApi
+    IOptions<FwDataBridgeConfig> config,
+    Action? onDispose = null) : IMiniLcmApi, IMiniLcmSaveApi
 {
+    private Action? _onDispose = onDispose;
     private FwDataBridgeConfig Config => config.Value;
     public const string AudioVisualFolder = "AudioVisual";
     public const string PicturesFolder = "Pictures";
@@ -51,9 +56,9 @@ public class FwDataMiniLcmApi(
 
     private IWritingSystemContainer WritingSystemContainer => Cache.ServiceLocator.WritingSystems;
     internal ILexEntryRepository EntriesRepository => Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
-    internal IRepository<ILexSense> SenseRepository => Cache.ServiceLocator.GetInstance<IRepository<ILexSense>>();
-    private IRepository<ILexExampleSentence> ExampleSentenceRepository => Cache.ServiceLocator.GetInstance<IRepository<ILexExampleSentence>>();
-    private IRepository<ICmPicture> PictureRepository => Cache.ServiceLocator.GetInstance<IRepository<ICmPicture>>();
+    internal ILexSenseRepository SenseRepository => Cache.ServiceLocator.GetInstance<ILexSenseRepository>();
+    private ILexExampleSentenceRepository ExampleSentenceRepository => Cache.ServiceLocator.GetInstance<ILexExampleSentenceRepository>();
+    private ICmPictureRepository PictureRepository => Cache.ServiceLocator.GetInstance<ICmPictureRepository>();
     private ILexEntryFactory LexEntryFactory => Cache.ServiceLocator.GetInstance<ILexEntryFactory>();
     private ILexSenseFactory LexSenseFactory => Cache.ServiceLocator.GetInstance<ILexSenseFactory>();
     private ILexExampleSentenceFactory LexExampleSentenceFactory => Cache.ServiceLocator.GetInstance<ILexExampleSentenceFactory>();
@@ -72,9 +77,16 @@ public class FwDataMiniLcmApi(
 
     public void Dispose()
     {
-        if (onCloseSave && cacheLazy.IsValueCreated)
+        try
         {
-            Save();
+            if (onCloseSave && cacheLazy.IsValueCreated)
+            {
+                Save();
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _onDispose, null)?.Invoke();
         }
     }
 
@@ -113,6 +125,7 @@ public class FwDataMiniLcmApi(
 
     private WritingSystem FromLcmWritingSystem(CoreWritingSystemDefinition ws, WritingSystemType type, int index = default)
     {
+        var (icuCollationRules, systemCollationLocale) = WritingSystemCollationExtractor.Extract(ws);
         return new WritingSystem
         {
             Id = Guid.Empty,
@@ -125,7 +138,9 @@ public class FwDataMiniLcmApi(
             Name = ws.LanguageName,
             Abbreviation = ws.Abbreviation,
             Font = ws.DefaultFontName,
-            Exemplars = ws.CharacterSets.FirstOrDefault(s => s.Type == "index")?.Characters.ToArray() ?? []
+            Exemplars = ws.CharacterSets.FirstOrDefault(s => s.Type == "index")?.Characters.ToArray() ?? [],
+            IcuCollationRules = icuCollationRules,
+            SystemCollationLocale = systemCollationLocale,
         };
     }
 
@@ -164,7 +179,7 @@ public class FwDataMiniLcmApi(
         var exitingWs = type == WritingSystemType.Analysis ? Cache.ServiceLocator.WritingSystems.AnalysisWritingSystems : Cache.ServiceLocator.WritingSystems.VernacularWritingSystems;
         if (exitingWs.Any(ws => ws.Id == writingSystem.WsId))
         {
-            throw new DuplicateObjectException($"Writing system {writingSystem.WsId.Code} already exists");
+            throw new DuplicateObjectException($"Writing system '{writingSystem.WsId.Code}' already exists");
         }
         CoreWritingSystemDefinition? ws = null;
         await Cache.DoUsingNewOrCurrentUOW("Create Writing System",
@@ -204,7 +219,7 @@ public class FwDataMiniLcmApi(
     {
         if (!Cache.ServiceLocator.WritingSystemManager.TryGet(id.Code, out var lcmWritingSystem))
         {
-            throw new InvalidOperationException($"Writing system {id.Code} not found");
+            throw new InvalidOperationException($"Writing system '{id.Code}' not found");
         }
         await Cache.DoUsingNewOrCurrentUOW("Update WritingSystem",
             "Revert WritingSystem",
@@ -221,7 +236,9 @@ public class FwDataMiniLcmApi(
         return await GetWritingSystem(id, type) ?? throw new NullReferenceException($"unable to find writing system with id {id}");
     }
 
-    public async Task<WritingSystem> UpdateWritingSystem(WritingSystem before, WritingSystem after, IMiniLcmApi? api = null)
+    public async Task<WritingSystem> UpdateWritingSystem(WritingSystem before,
+        WritingSystem after,
+        IMiniLcmApi? api)
     {
         await Cache.DoUsingNewOrCurrentUOW("Update WritingSystem",
             "Revert WritingSystem",
@@ -340,14 +357,37 @@ public class FwDataMiniLcmApi(
 
     public Task DeletePartOfSpeech(Guid id)
     {
+        if (!PartOfSpeechRepository.TryGetObject(id, out var lcmPartOfSpeech)) return Task.CompletedTask;
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Part of Speech",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                PartOfSpeechRepository.GetObject(id).Delete();
+                PromoteSubPossibilities(lcmPartOfSpeech);
+                lcmPartOfSpeech.Delete();
             });
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// LCM's Delete() also deletes a possibility's sub-possibilities, but MiniLcm models possibilities as a flat list,
+    /// so deleting one must not delete the others. Move them up into the possibility's place, in order.
+    /// </summary>
+    private static void PromoteSubPossibilities(ICmPossibility possibility)
+    {
+        var subPossibilities = possibility.SubPossibilitiesOS.ToArray();
+        if (subPossibilities.Length == 0) return;
+        var siblings = possibility.Owner switch
+        {
+            ICmPossibility parent => parent.SubPossibilitiesOS,
+            ICmPossibilityList list => list.PossibilitiesOS,
+            _ => throw new InvalidOperationException($"Unexpected owner of possibility {possibility.Guid}: {possibility.Owner?.ClassName}")
+        };
+        var index = possibility.IndexInOwner;
+        for (var i = 0; i < subPossibilities.Length; i++)
+        {
+            siblings.Insert(index + 1 + i, subPossibilities[i]);
+        }
     }
 
     public async Task<Publication> CreatePublication(Publication pub)
@@ -411,9 +451,11 @@ public class FwDataMiniLcmApi(
 
     public Task DeletePublication(Guid id)
     {
+        var lcmPublication = GetLcmPublication(id);
+        if (lcmPublication is null) return Task.CompletedTask;
         NonUndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW(Cache.ServiceLocator.ActionHandler, () =>
             {
-                Cache.ServiceLocator.GetObject(id).Delete();
+                lcmPublication.Delete();
             }
         );
         return Task.CompletedTask;
@@ -425,7 +467,11 @@ public class FwDataMiniLcmApi(
         {
             Id = semanticDomain.Guid,
             Name = FromLcmMultiString(semanticDomain.Name),
+            Abbreviation = FromLcmMultiString(semanticDomain.Abbreviation),
             Code = LcmHelpers.GetSemanticDomainCode(semanticDomain),
+            Description = FromLcmMultiString(semanticDomain.Description),
+            OcmCodes = semanticDomain.OcmCodes,
+            LouwNidaCodes = semanticDomain.LouwNidaCodes,
             Predefined = CanonicalGuidsSemanticDomain.CanonicalSemDomGuids.Contains(semanticDomain.Guid),
         };
     }
@@ -456,10 +502,11 @@ public class FwDataMiniLcmApi(
             {
                 var lcmSemanticDomain = Cache.ServiceLocator.GetInstance<ICmSemanticDomainFactory>()
                     .Create(semanticDomain.Id, Cache.LangProject.SemanticDomainListOA);
-                lcmSemanticDomain.OcmCodes = semanticDomain.Code;
                 UpdateLcmMultiString(lcmSemanticDomain.Name, semanticDomain.Name);
-                // TODO: Find out if semantic domains are guaranteed to have an "en" writing system, or if we should use lcmCache.DefautlAnalWs instead
-                UpdateLcmMultiString(lcmSemanticDomain.Abbreviation, new MultiString(){{"en", semanticDomain.Code}});
+                UpdateLcmMultiString(lcmSemanticDomain.Abbreviation, semanticDomain.Abbreviation);
+                UpdateLcmMultiString(lcmSemanticDomain.Description, semanticDomain.Description);
+                lcmSemanticDomain.OcmCodes = semanticDomain.OcmCodes;
+                lcmSemanticDomain.LouwNidaCodes = semanticDomain.LouwNidaCodes;
             });
         return await GetSemanticDomain(semanticDomain.Id) ?? throw new InvalidOperationException("Semantic domain was not created");
     }
@@ -486,12 +533,13 @@ public class FwDataMiniLcmApi(
 
     public Task DeleteSemanticDomain(Guid id)
     {
+        if (!SemanticDomainRepository.TryGetObject(id, out var semanticDomain)) return Task.CompletedTask;
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Semantic Domain",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                SemanticDomainRepository.GetObject(id).Delete();
+                semanticDomain.Delete();
             });
         return Task.CompletedTask;
     }
@@ -595,6 +643,15 @@ public class FwDataMiniLcmApi(
         return Task.FromResult<MorphType?>(FromLcmMorphType(lcmMorphType));
     }
 
+    public Task<Dictionary<MorphTypeKind, int>> CountEntriesByMorphType()
+    {
+        //the morph type FromLexEntry reads an entry with
+        var counts = EntriesRepository.AllInstances()
+            .GroupBy(e => LcmHelpers.FromLcmMorphType(e.PrimaryMorphType))
+            .ToDictionary(g => g.Key, g => g.Count());
+        return Task.FromResult(counts);
+    }
+
     internal MorphType FromLcmMorphType(IMoMorphType morphType)
     {
         return new MorphType
@@ -693,6 +750,7 @@ public class FwDataMiniLcmApi(
                 // ILexEntry.PublishIn is a virtual property that inverts DoNotPublishInRC against all publications
                 PublishIn = entry.PublishIn.Select(FromLcmPossibility).ToList(),
             };
+            result.SortComplexForms(ComplexFormHeadwordComparer());
             return result;
         }
         catch (Exception e)
@@ -851,13 +909,14 @@ public class FwDataMiniLcmApi(
         for (var i = 0; i < multiString.StringCount; i++)
         {
             var tsString = multiString.GetStringFromIndex(i, out var ws);
+            // Text is null if TsStringUtils.MakeString was called with an empty string. Empty means absent
+            // everywhere else in MiniLcm (the json converter drops empties, the validators reject them), so
+            // don't surface one here.
+            if (string.IsNullOrEmpty(tsString.Text)) continue;
             var wsId = GetWritingSystemId(ws);
             if (!wsId.IsAudio)
             {
-                // Text is null if TsStringUtils.MakeString was called with an empty string.
-                // So, we map it back for consistent round-tripping and
-                // so we can continue to assume that MultiStrings never have null values.
-                result.Values.Add(wsId, tsString.Text ?? string.Empty);
+                result.Values.Add(wsId, tsString.Text);
             }
             else
             {
@@ -891,19 +950,43 @@ public class FwDataMiniLcmApi(
 
     private string ToMediaUri(string tsString)
     {
-        //rooted media paths aren't supported
+        var audioVisualRoot = Path.Join(Cache.LangProject.LinkedFilesRootDir, AudioVisualFolder);
+        string fullFilePath;
         if (Path.IsPathRooted(tsString))
-            throw new ArgumentException("Media path must be relative", nameof(tsString));
-        var fullFilePath = Path.Join(Cache.LangProject.LinkedFilesRootDir, AudioVisualFolder, tsString);
+        {
+            // Normalize-then-classify (ticket 13): a rooted path under AudioVisual is a managed file
+            // expressed absolutely — resolve it normally. A genuinely out-of-tree path can't be resolved
+            // to a managed media file, so it becomes the not-found sentinel (never crash on read).
+            // GetRelativePath is case-insensitive on Windows and separator-aware, so it won't misclassify a
+            // managed file (which would turn a real reference into the sentinel = data loss). The path escapes
+            // AudioVisual only when the relative result begins with a parent-directory (..) SEGMENT or is rooted
+            // (a different drive). Match the segment, not a raw ".." prefix, so a filename that merely starts
+            // with ".." (e.g. "..foo.wav") stays resolvable.
+            var relative = Path.GetRelativePath(audioVisualRoot, tsString);
+            if (relative == ".."
+                || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                || relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal)
+                || Path.IsPathRooted(relative))
+                return MediaUri.NotFound.ToString();
+            fullFilePath = tsString;
+        }
+        else
+        {
+            fullFilePath = Path.Join(audioVisualRoot, tsString);
+        }
         return mediaAdapter.MediaUriFromPath(fullFilePath, Cache).ToString();
     }
 
-    internal string FromMediaUri(string mediaUriString)
+    internal string? FromMediaUri(string mediaUriString)
     {
         //path includes `AudioVisual` currently
         var mediaUri = new MediaUri(mediaUriString);
+        // not found, return null
+        if (mediaUri == MediaUri.NotFound) return null;
         var path = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
-        if (path is null) throw new NotFoundException($"File ID: {mediaUri.FileId}.", nameof(MediaFile));
+        // An unresolvable reference (no Files row / not on disk) is skipped on write, not a crash
+        // the entry otherwise syncs and the field heals on a later sync once the binary is resolvable.
+        if (path is null) return null;
         return Path.GetRelativePath(Path.Join(Cache.LangProject.LinkedFilesRootDir, AudioVisualFolder), path);
     }
 
@@ -922,7 +1005,7 @@ public class FwDataMiniLcmApi(
     public Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
     {
         if (options?.HasFilter == true || query?.Length is > 0)
-            return Task.FromResult(GetLexEntries(EntrySearchPredicate(query), options).Count());
+            return Task.FromResult(GetLexEntries(EntrySearchPredicate(query, options), options).Count());
         return Task.FromResult(EntriesRepository.Count);
     }
 
@@ -940,6 +1023,7 @@ public class FwDataMiniLcmApi(
         if (predicate is not null) entries = entries.Where(predicate);
         if (!string.IsNullOrEmpty(options.Filter?.GridifyFilter))
         {
+            EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, config.Value.Mapper);
             var query = new GridifyQuery() { Filter = options.Filter.GridifyFilter };
             var filter = query.GetFilteringExpression(config.Value.Mapper).Compile();
             entries = entries.Where(filter);
@@ -977,33 +1061,73 @@ public class FwDataMiniLcmApi(
     private IEnumerable<ILexEntry> GetFilteredAndSortedEntries(Func<ILexEntry, bool>? predicate, FilterQueryOptions? filterOptions, SortOptions order, string? query)
     {
         var entries = GetLexEntries(predicate, filterOptions);
-        return ApplySorting(order, entries, query);
+        return ApplySorting(order, entries, query, filterOptions?.MatchDiacritics ?? false);
     }
 
-    private IEnumerable<ILexEntry> ApplySorting(SortOptions order, IEnumerable<ILexEntry> entries, string? query)
+    private IEnumerable<ILexEntry> ApplySorting(SortOptions order, IEnumerable<ILexEntry> entries, string? query, bool matchDiacritics)
     {
         var sortWs = GetWritingSystemHandle(order.WritingSystem, WritingSystemType.Vernacular);
+        var headwordComparer = GetHeadwordComparer(sortWs);
         var stemSecondaryOrder = MorphTypeRepository.GetObject(MoMorphTypeTags.kguidMorphStem).SecondaryOrder;
         if (order.Field == SortField.SearchRelevance)
         {
-            return entries.ApplyRoughBestMatchOrder(order, sortWs, stemSecondaryOrder, query);
+            return entries.ApplyRoughBestMatchOrder(order, sortWs, headwordComparer, stemSecondaryOrder, query, matchDiacritics);
         }
 
-        return entries.ApplyHeadwordOrder(order, sortWs, stemSecondaryOrder);
+        return entries.ApplyHeadwordOrder(order, sortWs, headwordComparer, stemSecondaryOrder);
+    }
+
+    /// <summary>
+    /// Sorts with the writing system's own collation, like FLEx's RecordSorter, so fwdata and CRDT order match.
+    /// FLEx swaps in a system collation when the rules are empty or invalid; we do the same without modifying the project.
+    /// https://github.com/sillsdev/FieldWorks/blob/32068b620/Src/Common/Filters/RecordSorter.cs#L2213-L2217
+    /// </summary>
+    private IComparer<string?> GetHeadwordComparer(int wsHandle)
+    {
+        var ws = Cache.ServiceLocator.WritingSystemManager.Get(wsHandle);
+        IComparer<string> collator;
+        try
+        {
+            var collation = ws.DefaultCollation;
+            collator = collation is RulesCollationDefinition rules && (!rules.Validate(out _) || string.IsNullOrEmpty(rules.CollationRules))
+                ? new SystemCollationDefinition { LanguageTag = ws.LanguageTag }.Collator
+                : collation.Collator;
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Failed to create collator for writing system {WsId}; using culture sort", ws.Id);
+            collator = StringComparer.CurrentCulture;
+        }
+
+        return Comparer<string?>.Create((x, y) => collator.Compare(x ?? string.Empty, y ?? string.Empty));
+    }
+
+    private sealed record CachedHeadwordComparer(CoreWritingSystemDefinition Ws, CollationDefinition? Collation, IComparer<string?> Comparer);
+    private CachedHeadwordComparer? _complexFormHeadwordComparer;
+
+    // Cached because every entry read needs it and building a collator is slow
+    private IComparer<string?> ComplexFormHeadwordComparer()
+    {
+        var ws = Cache.LangProject.DefaultVernacularWritingSystem;
+        var cached = _complexFormHeadwordComparer;
+        if (cached is null || cached.Ws != ws || cached.Collation != ws.DefaultCollation)
+            _complexFormHeadwordComparer = cached = new(ws, ws.DefaultCollation, GetHeadwordComparer(ws.Handle));
+        return cached.Comparer;
     }
 
     public IAsyncEnumerable<Entry> SearchEntries(string query, QueryOptions? options = null)
     {
-        var entries = GetEntries(EntrySearchPredicate(query), options, query);
+        var entries = GetEntries(EntrySearchPredicate(query, options), options, query);
         return entries;
     }
 
-    private Func<ILexEntry, bool>? EntrySearchPredicate(string? query = null)
+    private Func<ILexEntry, bool>? EntrySearchPredicate(string? query, FilterQueryOptions? options)
     {
         if (string.IsNullOrEmpty(query)) return null;
-        return entry => entry.SearchHeadWord(query) || // CitationForm.SearchValue would be redundant
-                        entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query) is true ||
-                        entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query));
+        var matchDiacritics = options?.MatchDiacritics ?? false;
+        return entry => entry.SearchHeadWord(query, matchDiacritics) || // CitationForm.SearchValue would be redundant
+                        entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true ||
+                        entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
     }
 
     public Task<Entry?> GetEntry(Guid id)
@@ -1012,9 +1136,17 @@ public class FwDataMiniLcmApi(
         return Task.FromResult(lexEntry is null ? null : FromLexEntry(lexEntry));
     }
 
+    public Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)
+    {
+        return Task.FromResult(ids.Distinct()
+            .Select(id => EntriesRepository.TryGetObject(id, out var lexEntry) ? FromLexEntry(lexEntry) : null)
+            .OfType<Entry>()
+            .ToArray());
+    }
+
     public Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
-        var predicate = EntrySearchPredicate(query);
+        var predicate = EntrySearchPredicate(query, options);
         var entries = GetFilteredAndSortedEntries(predicate, options, options?.Order ?? SortOptions.Default, query);
 
         var rowIndex = 0;
@@ -1164,12 +1296,13 @@ public class FwDataMiniLcmApi(
 
     public Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
+        if (!EntriesRepository.TryGetObject(entryId, out var lexEntry)) return Task.CompletedTask;
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Remove Complex Form Type",
             "Add Complex Form Type",
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                RemoveComplexFormType(EntriesRepository.GetObject(entryId), complexFormTypeId);
+                RemoveComplexFormType(lexEntry, complexFormTypeId);
             });
         return Task.CompletedTask;
     }
@@ -1320,12 +1453,13 @@ public class FwDataMiniLcmApi(
 
     public Task RemovePublication(Guid entryId, Guid publicationId)
     {
+        if (!EntriesRepository.TryGetObject(entryId, out var lexEntry)) return Task.CompletedTask;
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Remove Publication",
             "Add Publication",
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                RemovePublication(EntriesRepository.GetObject(entryId), publicationId);
+                RemovePublication(lexEntry, publicationId);
             });
         return Task.CompletedTask;
     }
@@ -1333,7 +1467,8 @@ public class FwDataMiniLcmApi(
     internal void RemovePublication(ILexEntry entry, Guid publicationId)
     {
         var lcmPublication = GetLcmPublication(publicationId);
-        NotFoundException.ThrowIfNull<Publication>(lcmPublication, publicationId);
+        // a deleted publication no longer has the entry in it
+        if (lcmPublication is null) return;
         entry.PublishIn.Remove(lcmPublication);
     }
 
@@ -1380,12 +1515,13 @@ public class FwDataMiniLcmApi(
 
     public Task DeleteEntry(Guid id)
     {
+        if (!EntriesRepository.TryGetObject(id, out var lexEntry)) return Task.CompletedTask;
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Entry",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                EntriesRepository.GetObject(id).Delete();
+                lexEntry.Delete();
             });
         return Task.CompletedTask;
     }
@@ -1447,6 +1583,7 @@ public class FwDataMiniLcmApi(
         lexEntry.SensesOS.Add(lexSense);
     }
 
+    // inserting/adding also re-parents an example currently owned by a different sense (LCM owning sequences move on insert)
     internal void InsertExampleSentence(ILexSense lexSense, ILexExampleSentence lexExample, BetweenPosition? between = null)
     {
         var previousExampleId = between?.Previous;
@@ -1489,14 +1626,9 @@ public class FwDataMiniLcmApi(
             CreateExampleSentence(lexSense, exampleSentence);
         }
 
-        if (sense.Pictures.Any())
+        foreach (var picture in sense.Pictures)
         {
-            List<Picture> pictures = [.. sense.Pictures];
-            pictures.Sort(Picture.ComparePictures);
-            foreach (var picture in pictures)
-            {
-                CreatePicture(lexSense, picture);
-            }
+            CreatePicture(lexSense, picture);
         }
     }
 
@@ -1509,13 +1641,13 @@ public class FwDataMiniLcmApi(
     public Task<Sense?> GetSense(Guid entryId, Guid id)
     {
         SenseRepository.TryGetObject(id, out var lcmSense);
-        if (lcmSense is not null) VerifySenseBelongsToEntry(entryId, lcmSense);
+        if (lcmSense is not null) ValidateOwnership(entryId, lcmSense);
         return Task.FromResult(lcmSense is null ? null : FromLexSense(lcmSense));
     }
 
-    private void VerifySenseBelongsToEntry(Guid entryId, ILexSense sense)
+    private void ValidateOwnership(Guid entryId, ILexSense sense)
     {
-        if (sense.Entry.Guid != entryId) throw new NotFoundException($"Sense {sense.Guid} does not belong to the expected entry, expected Id {entryId}, actual Id {sense.Entry.Guid}", nameof(Sense));
+        if (sense.Entry.Guid != entryId) throw ParentMismatchException.ForType<Sense>(sense.Guid, entryId, sense.Entry.Guid);
     }
 
     public Task<Sense> CreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
@@ -1533,7 +1665,7 @@ public class FwDataMiniLcmApi(
     public Task<Sense> UpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
     {
         var lexSense = SenseRepository.GetObject(senseId);
-        VerifySenseBelongsToEntry(entryId, lexSense);
+        ValidateOwnership(entryId, lexSense);
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Sense",
             "Revert sense",
             Cache.ServiceLocator.ActionHandler,
@@ -1548,22 +1680,26 @@ public class FwDataMiniLcmApi(
     public async Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after, IMiniLcmApi? api = null)
     {
         var lexSense = SenseRepository.GetObject(after.Id);
-        VerifySenseBelongsToEntry(entryId, lexSense);
+        ValidateOwnership(entryId, lexSense);
         await Cache.DoUsingNewOrCurrentUOW("Update Sense",
             "Revert Sense",
             async () =>
             {
-                await SenseSync.Sync(entryId, before, after, api ?? this);
+                await SenseSync.Sync(entryId, before, after, api ?? this,
+                    SyncContext.For(before, after, deferDeletes: false));
             });
         return await GetSense(entryId, after.Id) ?? throw NotFoundException.ForType<Sense>(after.Id);
     }
 
-    public Task MoveSense(Guid entryId, Guid senseId, BetweenPosition between)
+    // repositioning and re-parenting are the same operation here: inserting into an LCM owning
+    // sequence moves the sense out of whatever entry currently owns it, so a plain reorder needs the ownership guard
+    public Task MoveSense(Guid entryId, Guid senseId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
     {
         if (!EntriesRepository.TryGetObject(entryId, out var lexEntry))
             throw new InvalidOperationException("Entry not found");
         if (!SenseRepository.TryGetObject(senseId, out var lexSense))
             throw new InvalidOperationException("Sense not found");
+        if (kind == MoveKind.Reorder) ValidateOwnership(entryId, lexSense);
 
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Move Sense",
             "Move Sense back",
@@ -1595,8 +1731,9 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                var lexSense = SenseRepository.GetObject(senseId);
-                lexSense.SemanticDomainsRC.Remove(lexSense.SemanticDomainsRC.First(sd => sd.Guid == semanticDomainId));
+                if (!SenseRepository.TryGetObject(senseId, out var lexSense)) return;
+                var semanticDomain = lexSense.SemanticDomainsRC.FirstOrDefault(sd => sd.Guid == semanticDomainId);
+                if (semanticDomain is not null) lexSense.SemanticDomainsRC.Remove(semanticDomain);
             });
         return Task.CompletedTask;
     }
@@ -1638,8 +1775,8 @@ public class FwDataMiniLcmApi(
 
     public Task DeleteSense(Guid entryId, Guid senseId)
     {
-        var lexSense = SenseRepository.GetObject(senseId);
-        VerifySenseBelongsToEntry(entryId, lexSense);
+        if (!SenseRepository.TryGetObject(senseId, out var lexSense)) return Task.CompletedTask;
+        ValidateOwnership(entryId, lexSense);
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Sense",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
@@ -1649,8 +1786,17 @@ public class FwDataMiniLcmApi(
 
     public Task<ExampleSentence?> GetExampleSentence(Guid entryId, Guid senseId, Guid id)
     {
-        ExampleSentenceRepository.TryGetObject(id, out var lcmExampleSentence);
-        return Task.FromResult(lcmExampleSentence is null ? null : FromLexExampleSentence(senseId, lcmExampleSentence));
+        if (!ExampleSentenceRepository.TryGetObject(id, out var lcmExampleSentence))
+            return Task.FromResult<ExampleSentence?>(null);
+        ValidateOwnership(entryId, senseId, lcmExampleSentence);
+        return Task.FromResult<ExampleSentence?>(FromLexExampleSentence(senseId, lcmExampleSentence));
+    }
+
+    private void ValidateOwnership(Guid entryId, Guid senseId, ILexExampleSentence exampleSentence)
+    {
+        if (exampleSentence.Owner is not ILexSense sense || sense.Guid != senseId)
+            throw ParentMismatchException.ForType<ExampleSentence>(exampleSentence.Guid, senseId, exampleSentence.Owner.Guid);
+        ValidateOwnership(entryId, sense);
     }
 
     internal void CreateExampleSentence(ILexSense lexSense, ExampleSentence exampleSentence, BetweenPosition? between = null)
@@ -1723,16 +1869,15 @@ public class FwDataMiniLcmApi(
         return await GetExampleSentence(entryId, senseId, after.Id) ?? throw new NullReferenceException("unable to find example sentence with id " + after.Id);
     }
 
-    public Task MoveExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, BetweenPosition between)
+    // see MoveSense: the insert re-parents
+    public Task MoveExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
     {
-        if (!EntriesRepository.TryGetObject(entryId, out var lexEntry))
-            throw new InvalidOperationException("Entry not found");
         if (!SenseRepository.TryGetObject(senseId, out var lexSense))
             throw new InvalidOperationException("Sense not found");
         if (!ExampleSentenceRepository.TryGetObject(exampleSentenceId, out var lexExample))
             throw new InvalidOperationException("Example sentence not found");
-
-        ValidateOwnership(lexExample, entryId, senseId);
+        ValidateOwnership(entryId, lexSense);
+        if (kind == MoveKind.Reorder) ValidateOwnership(entryId, senseId, lexExample);
 
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Move Example sentence",
             "Move Example sentence back",
@@ -1746,7 +1891,7 @@ public class FwDataMiniLcmApi(
 
     public Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)
     {
-        var lexExampleSentence = ExampleSentenceRepository.GetObject(exampleSentenceId);
+        if (!ExampleSentenceRepository.TryGetObject(exampleSentenceId, out var lexExampleSentence)) return Task.CompletedTask;
         ValidateOwnership(lexExampleSentence, entryId, senseId);
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Example Sentence",
             "Revert delete",
@@ -1768,14 +1913,15 @@ public class FwDataMiniLcmApi(
 
     public Task RemoveTranslation(Guid entryId, Guid senseId, Guid exampleSentenceId, Guid translationId)
     {
-        var lexExampleSentence = ExampleSentenceRepository.GetObject(exampleSentenceId);
+        if (!ExampleSentenceRepository.TryGetObject(exampleSentenceId, out var lexExampleSentence)) return Task.CompletedTask;
         ValidateOwnership(lexExampleSentence, entryId, senseId);
+        var translation = lexExampleSentence.TranslationsOC.FirstOrDefault(t => t.Guid == translationId);
+        if (translation is null) return Task.CompletedTask;
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Remove Translation",
             "Revert remove",
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                var translation = lexExampleSentence.TranslationsOC.First(t => t.Guid == translationId);
                 translation.Delete();
             });
         return Task.CompletedTask;
@@ -1806,9 +1952,8 @@ public class FwDataMiniLcmApi(
         //todo the owner many not be a sense, but could be something owned by the sense.
         if (lexExampleSentence.Owner is ILexSense sense)
         {
-            if (sense.Guid != senseId) throw new InvalidOperationException("Example sentence does not belong to sense");
-            if (sense.Entry.Guid != entryId)
-                throw new InvalidOperationException("Example sentence does not belong to entry");
+            if (sense.Guid != senseId) throw ParentMismatchException.ForType<ExampleSentence>(lexExampleSentence.Guid, senseId, sense.Guid);
+            if (sense.Entry.Guid != entryId) throw ParentMismatchException.ForType<Sense>(sense.Guid, entryId, sense.Entry.Guid);
         }
         else
         {
@@ -1821,7 +1966,8 @@ public class FwDataMiniLcmApi(
     {
         if (lcmPicture.Owner is ILexSense sense)
         {
-            if (sense.Guid != senseId) throw new InvalidOperationException("Picture does not belong to sense");
+            if (sense.Guid != senseId) throw ParentMismatchException.ForType<Picture>(lcmPicture.Guid, senseId, sense.Guid);
+            if (sense.Entry.Guid != entryId) throw ParentMismatchException.ForType<Sense>(sense.Guid, entryId, sense.Entry.Guid);
         }
         else
         {
@@ -1886,6 +2032,7 @@ public class FwDataMiniLcmApi(
         if (picture.Id == default) picture.Id = Guid.NewGuid();
         if (!SenseRepository.TryGetObject(senseId, out var lexSense))
             throw new InvalidOperationException("Sense not found");
+        ValidateOwnership(entryId, lexSense);
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create picture",
             "Remove picture",
             Cache.ServiceLocator.ActionHandler,
@@ -1927,7 +2074,8 @@ public class FwDataMiniLcmApi(
         return await GetPicture(entryId, senseId, after.Id) ?? throw new NullReferenceException("unable to find picture with id " + after.Id);
     }
 
-    public Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition between)
+    // see MoveSense: the insert re-parents
+    public Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
     {
         if (!EntriesRepository.TryGetObject(entryId, out var lexEntry))
             throw new InvalidOperationException("Entry not found");
@@ -1936,7 +2084,8 @@ public class FwDataMiniLcmApi(
         if (!PictureRepository.TryGetObject(pictureId, out var lcmPicture))
             throw new InvalidOperationException("Picture not found");
 
-        ValidateOwnership(lcmPicture, entryId, senseId);
+        ValidateOwnership(entryId, lexSense);
+        if (kind == MoveKind.Reorder) ValidateOwnership(lcmPicture, entryId, senseId);
 
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Move picture",
             "Move picture back",
@@ -1950,7 +2099,7 @@ public class FwDataMiniLcmApi(
 
     public Task DeletePicture(Guid entryId, Guid senseId, Guid pictureId)
     {
-        var lcmPicture = PictureRepository.GetObject(pictureId);
+        if (!PictureRepository.TryGetObject(pictureId, out var lcmPicture)) return Task.CompletedTask;
         ValidateOwnership(lcmPicture, entryId, senseId);
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete picture",
             "Revert delete",
@@ -1972,10 +2121,10 @@ public class FwDataMiniLcmApi(
     public async Task<UploadFileResponse> SaveFile(Stream stream, LcmFileMetadata metadata)
     {
         if (stream.SafeLength() > MediaFile.MaxFileSize) return new UploadFileResponse(UploadFileResult.TooBig);
-        var fullPath = Path.Combine(Cache.LangProject.LinkedFilesRootDir, TypeToLinkedFolder(metadata.MimeType), Path.GetFileName(metadata.Filename));
-
-        if (File.Exists(fullPath))
-            return new UploadFileResponse(mediaAdapter.MediaUriFromPath(fullPath, Cache), savedToLexbox: false, newResource: false);
+        // NFC like FLEx names recordings; LCM still stores the reference as NFD, which LocalMediaAdapter resolves like FLEx.
+        // https://github.com/sillsdev/FieldWorks/blob/aa84a72144ba/Src/Common/Controls/Widgets/LabeledMultiStringView.cs#L431-L432
+        var fileName = Path.GetFileName(metadata.Filename).Normalize(NormalizationForm.FormC);
+        var fullPath = Path.Combine(Cache.LangProject.LinkedFilesRootDir, TypeToLinkedFolder(metadata.MimeType), fileName);
         var directory = Path.GetDirectoryName(fullPath);
         if (directory is not null)
         {
@@ -1990,16 +2139,26 @@ public class FwDataMiniLcmApi(
             }
         }
 
+        string? tempPath = null;
         try
         {
-            await using var fileStream = File.Create(fullPath);
-            await stream.CopyToAsync(fileStream);
-            return new UploadFileResponse(mediaAdapter.MediaUriFromPath(fullPath, Cache), savedToLexbox: false, newResource: true);
+            // A file with the same name is only the same file if the bytes match; otherwise (two phones'
+            // IMG_0001.jpg) save this one under a free name.
+            tempPath = await LocalMediaFiles.CopyToTempFile(stream);
+            var copy = LocalMediaFiles.ExistingCopies(tempPath, fullPath).FirstOrDefault();
+            if (copy is not null)
+                return new UploadFileResponse(mediaAdapter.MediaUriFromPath(copy, Cache), savedToLexbox: false, newResource: false);
+            var savedPath = LocalMediaFiles.MoveToFreePath(tempPath, fullPath);
+            return new UploadFileResponse(mediaAdapter.MediaUriFromPath(savedPath, Cache), savedToLexbox: false, newResource: true);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to save file {Filename} to {Path}", metadata.Filename, fullPath);
             return new UploadFileResponse($"Failed to save file: {ex.Message}");
+        }
+        finally
+        {
+            if (tempPath is not null) LocalMediaFiles.DeleteIfExists(tempPath);
         }
     }
 
@@ -2009,11 +2168,15 @@ public class FwDataMiniLcmApi(
     public async Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null) => await CreateComplexFormComponent(complexFormComponent, position);
     public async Task SubmitMoveComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent> between) => await MoveComplexFormComponent(complexFormComponent, between);
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null) => await CreateSense(entryId, sense, position);
+    public async Task SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind = MoveKind.Reorder) => await MoveSense(entryId, senseId, position, kind);
     public async Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update) => await UpdateSense(entryId, senseId, update);
     public async Task SubmitCreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence, BetweenPosition? position = null) => await CreateExampleSentence(entryId, senseId, exampleSentence, position);
+    public async Task SubmitMoveExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, BetweenPosition position, MoveKind kind = MoveKind.Reorder) => await MoveExampleSentence(entryId, senseId, exampleSentenceId, position, kind);
     public async Task SubmitUpdateExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, UpdateObjectInput<ExampleSentence> update) => await UpdateExampleSentence(entryId, senseId, exampleSentenceId, update);
     public async Task SubmitUpdatePartOfSpeech(Guid id, UpdateObjectInput<PartOfSpeech> update) => await UpdatePartOfSpeech(id, update);
     public async Task SubmitUpdatePicture(Guid entryId, Guid senseId, Guid pictureId, UpdateObjectInput<Picture> update) => await UpdatePicture(entryId, senseId, pictureId, update);
+    public async Task SubmitCreatePicture(Guid entryId, Guid senseId, Picture picture, BetweenPosition? position = null) => await CreatePicture(entryId, senseId, picture, position);
+    public async Task SubmitMovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition position, MoveKind kind = MoveKind.Reorder) => await MovePicture(entryId, senseId, pictureId, position, kind);
     public async Task SubmitUpdatePublication(Guid id, UpdateObjectInput<Publication> update) => await UpdatePublication(id, update);
     public async Task SubmitUpdateSemanticDomain(Guid id, UpdateObjectInput<SemanticDomain> update) => await UpdateSemanticDomain(id, update);
     public async Task SubmitUpdateComplexFormType(Guid id, UpdateObjectInput<ComplexFormType> update) => await UpdateComplexFormType(id, update);

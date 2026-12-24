@@ -98,6 +98,44 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task ComplexForms_SortAlphabeticallyAcrossEntryAndSenseComponents()
+    {
+        var apple = await Api.CreateEntry(new() { LexemeForm = { { "en", "apple" } } });
+        var zebra = await Api.CreateEntry(new() { LexemeForm = { { "en", "zebra" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(zebra, _componentEntry));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(apple, _componentEntry, _componentSenseId1));
+
+        var entry = await Api.GetEntry(_componentEntryId);
+
+        entry!.ComplexForms.Select(c => c.ComplexFormHeadword).Should().Equal("apple", "zebra");
+    }
+
+    [Fact]
+    public async Task ComplexForms_OneComplexFormUsingSeveralParts_SortsEntryFirstThenSenseOrder()
+    {
+        // sense ids in the opposite order to the senses, so sorting by id would fail
+        Guid[] senseIds = [Guid.NewGuid(), Guid.NewGuid()];
+        Array.Sort(senseIds);
+        var component = await Api.CreateEntry(new()
+        {
+            Id = Guid.NewGuid(),
+            LexemeForm = { { "en", "multi-part component" } },
+            Senses =
+            [
+                new Sense { Id = senseIds[1], Gloss = { { "en", "first" } } },
+                new Sense { Id = senseIds[0], Gloss = { { "en", "second" } } },
+            ]
+        });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, component, senseIds[0]));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, component, senseIds[1]));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, component));
+
+        var entry = await Api.GetEntry(component.Id);
+
+        entry!.ComplexForms.Select(c => c.ComponentSenseId).Should().Equal(null, senseIds[1], senseIds[0]);
+    }
+
+    [Fact]
     public async Task GetEntries_Works()
     {
         await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
@@ -159,6 +197,40 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         component.ComponentSenseId.Should().Be(_componentSenseId1);
         component.ComplexFormHeadword.Should().Be("complex form");
         component.ComponentHeadword.Should().Be("component");
+    }
+
+    [Fact]
+    public async Task DeleteSense_RemovesOnlyTheComplexFormLinksToThatSense()
+    {
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId1));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId2));
+
+        await Api.DeleteSense(_componentEntryId, _componentSenseId1);
+
+        var component = await Api.GetEntry(_componentEntryId);
+        component.Should().NotBeNull();
+        component.ComplexForms.Select(c => c.ComponentSenseId).Should().BeEquivalentTo(new Guid?[] {null, _componentSenseId2});
+        var complexForm = await Api.GetEntry(_complexFormEntryId);
+        complexForm.Should().NotBeNull();
+        complexForm.Components.Select(c => c.ComponentSenseId).Should().BeEquivalentTo(new Guid?[] {null, _componentSenseId2});
+    }
+
+    [Fact]
+    public async Task UpdateEntry_ReorderedComplexFormsChangeNothing()
+    {
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId1));
+        var before = await Api.GetEntry(_componentEntryId);
+        before.Should().NotBeNull();
+        var after = before.Copy();
+        after.ComplexForms = [.. after.ComplexForms.AsEnumerable().Reverse()];
+
+        await Api.UpdateEntry(before, after);
+
+        var updated = await Api.GetEntry(_componentEntryId);
+        updated.Should().NotBeNull();
+        updated.ComplexForms.Should().BeEquivalentTo(before.ComplexForms);
     }
 
     [Fact]
@@ -253,6 +325,23 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
     {
         var act = async () => await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_componentEntry, _componentEntry));
         await act.Should().ThrowAsync<Exception>();
+    }
+
+    [Fact]
+    public async Task CreateComplexFormComponent_ThrowsWhenUsingASenseOfItself()
+    {
+        var act = async () => await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_componentEntry, _componentEntry, _componentSenseId1));
+        await act.Should().ThrowAsync<Exception>();
+    }
+
+    [Fact]
+    public async Task CreateComplexFormComponent_CanUseAnEntryAndOneOfItsSenses()
+    {
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId1));
+
+        var complexForm = await Api.GetEntry(_complexFormEntryId);
+        complexForm!.Components.Select(c => c.ComponentSenseId).Should().BeEquivalentTo([null, (Guid?)_componentSenseId1]);
     }
 
     [Fact]

@@ -1,14 +1,14 @@
 using DataAnnotatedModelValidations;
+using HotChocolate.Data;
+using HotChocolate.Data.Projections.Expressions;
 using HotChocolate.Diagnostics;
 using LexBoxApi.GraphQL.CustomFilters;
 using LexBoxApi.GraphQL.CustomTypes;
+using LexBoxApi.GraphQL.Projections;
 using LexBoxApi.Services;
 using LexCore.Entities;
 using LexCore.ServiceInterfaces;
 using LexData;
-using LfClassicData;
-using Microsoft.Extensions.Options;
-using Polly;
 
 namespace LexBoxApi.GraphQL;
 
@@ -22,16 +22,6 @@ public static class GraphQlSetupKernel
             services.AddHostedService<DevGqlSchemaWriterService>();
 
         services.AddScoped<IIsHarmonyProjectDataLoader>(provider => provider.GetRequiredService<IsHarmonyProjectDataLoader>());
-        services.AddScoped<IIsLanguageForgeProjectDataLoader>(provider => provider.GetRequiredService<IsLanguageForgeProjectDataLoader>());
-        services.AddResiliencePipeline<string, IReadOnlyDictionary<string, bool>>(
-            IsLanguageForgeProjectDataLoader.ResiliencePolicyName,
-            (builder, context) =>
-            {
-                builder.ConfigureTelemetry(context.ServiceProvider.GetRequiredService<ILoggerFactory>());
-                IsLanguageForgeProjectDataLoader.ConfigureResiliencePipeline(builder,
-                    context.ServiceProvider.GetRequiredService<IOptions<LfClassicConfig>>().Value
-                        .IsLfProjectConnectionRetryTimeout);
-            });
 
         services
             .AddGraphQLServer()
@@ -52,7 +42,11 @@ public static class GraphQlSetupKernel
                 descriptor.AddDefaults();
                 descriptor.AddDeterministicInvariantContainsFilter();
             })
-            .AddProjections()
+            .AddProjections(d => d.Provider(new QueryableProjectionProvider(p =>
+            {
+                p.AddDefaults();
+                p.RegisterFieldInterceptor(new QueryableSkipTakeInterceptor());
+            })))
             .RegisterDbContextFactory<LexBoxDbContext>()
             .ModifyPagingOptions(options =>
             {

@@ -20,6 +20,13 @@ public class LexEntryFilterMapProvider : EntryFilterMapProvider<ILexEntry>
     public override Expression<Func<ILexEntry, object?>> EntrySensesExampleSentences => e => e.AllSenses.Select(s => EmptyToNull(s.ExamplesOS));
     public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesSentence => (entry, ws) =>
         entry.AllSenses.SelectMany(s => s.ExamplesOS).Select(example => example.PickText(example.Example, ws));
+    public override Expression<Func<ILexEntry, object?>> EntrySensesExampleSentencesTranslations =>
+        e => e.AllSenses.SelectMany(s => s.ExamplesOS).Select(example => EmptyToNull(example.TranslationsOC));
+    public override Func<string, object>? EntrySensesExampleSentencesTranslationsConverter => EntryFilter.NormalizeEmptyToNull<ICmTranslation>;
+    public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesTranslationsText => (entry, ws) =>
+        entry.AllSenses.SelectMany(s => s.ExamplesOS)
+            .Select(example => string.Join(TranslationSeparator,
+                example.TranslationsOC.Select(t => example.PickText(t.Translation, ws)).Where(text => !string.IsNullOrEmpty(text))));
 
     public override Expression<Func<ILexEntry, object?>> EntrySensesPartOfSpeechId =>
         e => e.AllSenses.Select(s =>
@@ -40,4 +47,7 @@ public class LexEntryFilterMapProvider : EntryFilterMapProvider<ILexEntry>
     public override Expression<Func<ILexEntry, object?>> EntryPublishIn => e => EmptyToNull(e.PublishIn);
     public override Expression<Func<ILexEntry, object?>> EntryPublishInId => e => e.PublishIn.Select(p => p.Guid);
     public override Func<string, object>? EntryPublishInConverter => EntryFilter.NormalizeEmptyToNull<ICmPossibility>;
+    public override Expression<Func<ILexEntry, object?>> EntryCommentThreads => e => null;
+    public override Expression<Func<ILexEntry, object?>> EntryOpenCommentThreads => e => null;
+    public override Expression<Func<ILexEntry, object?>> EntryUnreadComments => e => null;
 }

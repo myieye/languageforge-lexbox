@@ -13,11 +13,18 @@ public partial class MainPage : ContentPage
     {
         _logger = logger;
         InitializeComponent();
+#if ANDROID
+        // Before Android 11 the WebView ignores the keyboard inset of our edge-to-edge window, so the keyboard
+        // covers the page. Newer versions pan the page instead, which we prefer (see PR #2714).
+        if (!OperatingSystem.IsAndroidVersionAtLeast(30))
+            SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container | SafeAreaRegions.SoftInput);
+#endif
         var lastUrlFromPrefs = preferences.Get(nameof(PreferenceKey.AppLastUrl));
         blazorWebView.BlazorWebViewInitializing += BlazorWebViewInitializing;
         blazorWebView.BlazorWebViewInitialized += BlazorWebViewInitialized;
         blazorWebView.BlazorWebViewInitialized += (s, e) =>
         {
+            StartupTiming.Mark("WebView ready");
             // Decide initial StartPath here (after Android intent is processed) to avoid cold-start race
             var initial = App.OverrideStartupUrl ?? lastUrlFromPrefs ?? "/";
             //only change it if it's still the default, might have been changed already, for example when opening a new window
@@ -57,7 +64,7 @@ public partial class MainPage : ContentPage
         }
     }
 
-#if ANDROID || WINDOWS
+#if ANDROID || WINDOWS || IOS || MACCATALYST
     private partial void BlazorWebViewInitializing(object? sender, BlazorWebViewInitializingEventArgs e);
     private partial void BlazorWebViewInitialized(object? sender, BlazorWebViewInitializedEventArgs e);
 #else
@@ -70,7 +77,7 @@ public partial class MainPage : ContentPage
     }
 #endif
 
-#if ANDROID
+#if ANDROID || IOS || MACCATALYST
     private partial void BlazorWebViewOnUrlLoading(object? sender, UrlLoadingEventArgs e);
 #else
 

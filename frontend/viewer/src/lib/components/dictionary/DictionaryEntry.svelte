@@ -6,6 +6,7 @@
   import {cn} from '$lib/utils';
   import type {Snippet} from 'svelte';
   import Headwords from './Headwords.svelte';
+  import {useViewService} from '$lib/views/view-service.svelte';
   let {
     entry,
     showLinks = false,
@@ -14,8 +15,10 @@
     class: className,
     headwordClass = '',
     highlightSenseId = undefined,
+    highlightExampleId = undefined,
     hideExamples = false,
     inline = false,
+    respectView = true,
     ...restProps
   }: HTMLAttributes<HTMLDivElement> & {
     entry: IEntry;
@@ -24,9 +27,12 @@
     actions?: Snippet;
     headwordClass?: string;
     highlightSenseId?: string;
+    highlightExampleId?: string;
     hideExamples?: boolean;
     /** Render senses as one flowing line (no line break per sense) — for compact previews */
     inline?: boolean;
+    /** false shows every writing system, not just the current view's */
+    respectView?: boolean;
   } = $props();
 
   $effect(() => {
@@ -34,6 +40,13 @@
   });
 
   const wsService = useWritingSystemService();
+  const viewService = useViewService();
+  const vernacularWs = $derived(
+    respectView ? wsService.viewVernacularNoAudio(viewService.currentView) : wsService.vernacularNoAudio,
+  );
+  const analysisWs = $derived(
+    (respectView ? wsService.viewAnalysis(viewService.currentView) : wsService.analysis).filter((ws) => !ws.isAudio),
+  );
 
   let senses = $derived(entry.senses.map(getRenderedContent));
 
@@ -47,8 +60,7 @@
     return {
       id: sense.id,
       partOfSpeech: partsOfSpeech.current.find((pos) => pos.id === sense.partOfSpeechId)?.label,
-      glossesAndDefs: wsService.analysis
-        .filter((ws) => !ws.isAudio)
+      glossesAndDefs: analysisWs
         .map((ws) => ({
           wsId: ws.wsId,
           wsAbbr: ws.abbreviation,
@@ -60,18 +72,14 @@
       exampleSentences: sense.exampleSentences.map((example) => ({
         id: example.id,
         sentences: [
-          ...wsService.vernacular
-            .filter((ws) => !ws.isAudio)
-            .map((ws) => ({
-              text: asString(example.sentence[ws.wsId]),
-              color: wsService.wsColor(ws.wsId, 'vernacular'),
-            })),
-          ...wsService.analysis
-            .filter((ws) => !ws.isAudio)
-            .map((ws) => ({
-              text: asString(example.translations[0]?.text?.[ws.wsId]),
-              color: wsService.wsColor(ws.wsId, 'analysis'),
-            })),
+          ...vernacularWs.map((ws) => ({
+            text: asString(example.sentence[ws.wsId]),
+            color: wsService.wsColor(ws.wsId, 'vernacular'),
+          })),
+          ...analysisWs.map((ws) => ({
+            text: asString(example.translations[0]?.text?.[ws.wsId]),
+            color: wsService.wsColor(ws.wsId, 'analysis'),
+          })),
         ].filter(({text}) => !!text),
       })),
     };
@@ -91,10 +99,10 @@
           'group-hover/sense:opacity-100 group-hover/sense:visible transition-all',
           'size-4 align-sub',
         )}
-      /><span class="ml-[2px]">{index + 1}</span>
+      /><span class="ml-[2px]" data-no-search-highlight>{index + 1}</span>
     </a>
   {:else}
-    <span class="font-bold">{index + 1}</span>
+    <span class="font-bold" data-no-search-highlight>{index + 1}</span>
   {/if}
   <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it preserves whitespace -->
   {' · '}
@@ -104,7 +112,7 @@
   <div class="float-right group-not-[&:hover]/container:invisible relative -top-1">
     {@render actions?.()}
   </div>
-  <Headwords {entry} class={cn('mr-1', headwordClass)} />
+  <Headwords {entry} {respectView} class={cn('mr-1', headwordClass)} />
   {#each senses as sense, i (sense.id)}
     {#if senses.length > 1}
       {#if inline}
@@ -119,11 +127,11 @@
         {@render senseNumber(i)}
       {/if}
       {#if sense.partOfSpeech}
-        <i>{sense.partOfSpeech}</i>
+        <i data-no-search-highlight>{sense.partOfSpeech}</i>
       {/if}
       <span>
         {#each sense.glossesAndDefs as glossAndDef (glossAndDef.wsId)}
-          <sub class="-mr-0.5">{glossAndDef.wsAbbr}</sub>
+          <sub class="-mr-0.5" data-no-search-highlight>{glossAndDef.wsAbbr}</sub>
           {#if glossAndDef.gloss}
             <span class={glossAndDef.color}>{glossAndDef.gloss}</span>{#if glossAndDef.definition};{/if}
           {/if}
@@ -136,12 +144,14 @@
       </span>
       {#if !hideExamples}
         {#each sense.exampleSentences as example (example.id)}
-          {#each example.sentences as sentence, j (sentence)}
-            {@const first = j === 0}
-            {@const last = j === example.sentences.length - 1}
-            {#if j > 0};{/if}
-            {#if first}[{/if}<span class={sentence.color}>{sentence.text}</span>{#if last}]{/if}
-          {/each}
+          <span class={cn(highlightExampleId === example.id && 'rounded bg-primary/20')}>
+            {#each example.sentences as sentence, j (sentence)}
+              {@const first = j === 0}
+              {@const last = j === example.sentences.length - 1}
+              {#if j > 0};{/if}
+              {#if first}[{/if}<span class={sentence.color}>{sentence.text}</span>{#if last}]{/if}
+            {/each}
+          </span>
         {/each}
       {/if}
     </span>

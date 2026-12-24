@@ -11,9 +11,10 @@ namespace LexCore.Auth;
 
 public record LexAuthUser
 {
-    // from testing done in November 2023, we started getting errors at 10,200 chars. See HeaderTests.CheckCloudflareHeaderSizeLimit.
-    public const int MaxJwtLength = 9000;
-    public const int MaxProjectCount = 170;
+    // The auth cookie must fit in one 8 KB header line at our ingress. See HeaderTests.CheckHeaderSizeLimit.
+    public const int MaxJwtLength = 7000;
+    // Not enforced: a non-admin with more projects gets a JWT the ingress may reject (~44 chars per project).
+    public const int MaxProjectCount = 140;
     public const long NewUserUpdatedTimestamp = -1;
     public static readonly JsonTypeInfo LexAuthUserTypeInfo =
         JsonSerializerOptions.Default.GetTypeInfo(typeof(LexAuthUser));
@@ -115,6 +116,7 @@ public record LexAuthUser
         CreatedByAdmin = user.CreatedById == null ? null : true;
         Locale = user.LocalizationCode;
         Locked = user.Locked ? true : null;
+        OptedOutOfAnalytics = user.OptedOutOfAnalytics ? true : null;
     }
 
     [JsonPropertyName(LexAuthConstants.IdClaimType)]
@@ -209,6 +211,8 @@ public record LexAuthUser
                         ProjectRole.Manager => "m",
                         ProjectRole.Editor => "e",
                         ProjectRole.Observer => "o",
+                        ProjectRole.Commenter => "c",
+                        ProjectRole.EditorLite => "l",
                         _ => "u"
                     };
 
@@ -231,6 +235,8 @@ public record LexAuthUser
                     'm' => ProjectRole.Manager,
                     'e' => ProjectRole.Editor,
                     'o' => ProjectRole.Observer,
+                    'c' => ProjectRole.Commenter,
+                    'l' => ProjectRole.EditorLite,
                     _ => ProjectRole.Unknown
                 };
                 return p[2..].Split("|").Select(Guid.Parse).Select(pId => new AuthUserProject(role, pId));
@@ -248,6 +254,9 @@ public record LexAuthUser
 
     [JsonPropertyName(LexAuthConstants.CreatedByAdminClaimType)]
     public bool? CreatedByAdmin { get; init; }
+
+    [JsonPropertyName(LexAuthConstants.OptedOutOfAnalyticsClaimType)]
+    public bool? OptedOutOfAnalytics { get; init; }
 
     [JsonPropertyName(LexAuthConstants.LocaleClaimType)]
     public required string Locale { get; init; }
@@ -335,9 +344,19 @@ public record LexAuthUser
         return HasScope(ScopeString, scope);
     }
 
+    /// <summary>
+    /// Whether the space-delimited <paramref name="scopeString"/> holds <paramref name="scope"/> as a whole token,
+    /// so e.g. sendandreceiverefresh doesn't grant sendandreceive.
+    /// </summary>
     public static bool HasScope(string scopeString, LexboxAuthScope scope)
     {
-        return scopeString.Contains(scope.ToString(), StringComparison.InvariantCultureIgnoreCase);
+        var scopeName = scope.ToString();
+        var scopes = scopeString.AsSpan();
+        foreach (var range in scopes.Split(' '))
+        {
+            if (scopes[range].Equals(scopeName, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
     }
 
     private LexboxAuthScope? ToScope(LexboxAudience audience)

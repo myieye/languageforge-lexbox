@@ -2,6 +2,12 @@
 export enum BrowseParam {
   EntryId = 'entryId',
   EntryOpen = 'entryOpen',
+  CommentsOpen = 'commentsOpen',
+}
+
+export enum ActivityParam {
+  CommitId = 'commitId',
+  CommitOpen = 'commitOpen',
 }
 
 /**

@@ -79,6 +79,7 @@ public abstract class EntryIndexTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    [Trait("Category", "Slow")] // ~90 s on the CRDT side; PR tier skips Category=Slow
     public async Task GetEntryIndex_LargeList_ReturnsCorrectIndex()
     {
         var entryIds = new List<Guid>();
@@ -95,6 +96,26 @@ public abstract class EntryIndexTestsBase : MiniLcmTestBase
         (await Api.GetEntryIndex(entryIds[500])).Should().Be(500);
         (await Api.GetEntryIndex(entryIds[1000])).Should().Be(1000);
         (await Api.GetEntryIndex(entryIds[1004])).Should().Be(1004);
+    }
+
+    [Theory]
+    [InlineData("Ki")]
+    [InlineData("Kiwi")]
+    public async Task GetEntryIndex_EntryExcludedByQuery_ReturnsNegativeOne(string query)
+    {
+        var result = await Api.GetEntryIndex(appleId, query);
+
+        result.Should().Be(-1);
+    }
+
+    [Fact]
+    public async Task GetEntryIndex_EntryExcludedByFilter_ReturnsNegativeOne()
+    {
+        var options = new IndexQueryOptions(Filter: new EntryFilter { GridifyFilter = "LexemeForm[en]=Banana" });
+
+        var result = await Api.GetEntryIndex(appleId, null, options);
+
+        result.Should().Be(-1);
     }
 
     [Fact]

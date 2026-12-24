@@ -1,9 +1,11 @@
+using System.Runtime.InteropServices;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwLiteShared;
 using FwLiteShared.Auth;
 using FwLiteShared.Services;
 using LcmCrdt;
+using LcmCrdt.Culture;
 using FwLiteWeb;
 using FwLiteWeb.Components;
 using FwLiteWeb.Routes;
@@ -11,6 +13,7 @@ using FwLiteWeb.Utils;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using NReco.Logging.File;
+using Scalar.AspNetCore;
 
 namespace FwLiteWeb;
 
@@ -60,21 +63,16 @@ public static class FwLiteWebServer
         }
         builder.Services.AddCors();
         builder.Services.AddFwLiteWebServices(builder.Environment);
-        builder.Services.AddEndpointsApiExplorer();
-        builder.Services.AddSwaggerGen();
+        builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks();
 
         configure?.Invoke(builder);
         var app = builder.Build();
-        app.Logger.LogInformation("FwLite FwLiteWeb startup");
+        app.Logger.LogInformation("FwLite FwLiteWeb startup, {Version}, {Runtime}, {OS}, MSAL {MsalVersion}",
+            VersionHelper.DisplayVersion(typeof(FwLiteWebServer).Assembly), RuntimeInformation.FrameworkDescription, RuntimeInformation.OSDescription, OAuthClient.MsalVersion);
+        IcuInit.TryInitialize(app.Logger);
         EnsureDataDirectoriesExist(app);
 // Configure the HTTP request pipeline.
-        app.UseSwagger();
-        app.UseSwaggerUI(o =>
-        {
-            o.ConfigObject.DisplayRequestDuration = true;
-            o.EnableTryItOutByDefault();
-        });
         if (app.Environment.IsDevelopment())
         {
             app.UseDirectoryBrowser();
@@ -102,7 +100,7 @@ public static class FwLiteWebServer
             {
                 var fwDataProjectContext = context.RequestServices.GetRequiredService<FwDataProjectContext>();
                 var fwProjectList = context.RequestServices.GetRequiredService<FieldWorksProjectList>();
-                fwDataProjectContext.Project = fwProjectList.GetProject(fwData) ?? throw new InvalidOperationException($"FwData {fwData} not found");
+                fwDataProjectContext.Project = fwProjectList.GetProject(fwData) ?? throw new InvalidOperationException($"FwData '{fwData}' not found");
             }
 
             await next(context);
@@ -115,14 +113,19 @@ public static class FwLiteWebServer
         app.MapTest();
         app.MapImport();
         app.MapAuthRoutes();
-        app.MapMiniLcmRoutes("/api/mini-lcm");
+        app.MapLocalMiniLcmRoutes("/api/mini-lcm");
+        app.MapEventRoutes();
         app.MapHealthChecks("/health");
+
+        app.MapOpenApi();
+        app.MapScalarApiReference();
 
         app.MapStaticAssets();
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode(endpointOptions =>
             {
-                endpointOptions.ContentSecurityFrameAncestorsPolicy = "self http://localhost:*";
+                // file: lets packaged Platform.Bible (loaded from file://) frame this UI
+                endpointOptions.ContentSecurityFrameAncestorsPolicy = "'self' http://localhost:* file:";
             })
             .AddAdditionalAssemblies(typeof(FwLiteShared._Imports).Assembly);
         return app;

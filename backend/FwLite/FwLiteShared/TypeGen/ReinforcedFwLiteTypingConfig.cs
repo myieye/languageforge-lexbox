@@ -4,6 +4,8 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using FwLiteShared.Auth;
 using FwLiteShared.Events;
+using FwLiteShared.LocalSync;
+using FwLiteShared.LocalSync.Hosting;
 using FwLiteShared.Projects;
 using FwLiteShared.Services;
 using LcmCrdt;
@@ -87,6 +89,7 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsInterfaces([
                 ..config.ObjectTypes,
                 typeof(WritingSystems),
+                typeof(MorphTypeWithEntryCount),
                 typeof(MiniLcmJsInvokable.MiniLcmFeatures),
                 typeof(IObjectWithId),
                 typeof(RichString),
@@ -142,6 +145,8 @@ public static class ReinforcedFwLiteTypingConfig
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(propExportBuilder =>
         {
             propExportBuilder.IgnoreComputedGetters();
+            if (propExportBuilder.Member.Name == nameof(FilterQueryOptions.MatchDiacritics))
+                propExportBuilder.ForceNullable();
         }));
     }
 
@@ -162,6 +167,13 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<LoginResult>().UseString();
         builder.ExportAsEnum<DownloadProjectByCodeResult>().UseString();
         builder.ExportAsEnum<SyncJobStatusEnum>().UseString();
+        builder.ExportAsEnum<FolderSyncStatus>().UseString();
+        builder.ExportAsEnum<OpenFromFolderOutcome>().UseString();
+        builder.ExportAsEnum<JoinState>().UseString();
+        builder.ExportAsEnum<JoinRejection>().UseString();
+        builder.ExportAsEnum<JoinSessionState>().UseString();
+        builder.ExportAsEnum<LocalSyncProblem>().UseString();
+        builder.ExportAsEnum<HostingProblem>().UseString();
         builder.ExportAsEnum<ViewBase>().UseString();
         var serviceTypes = Enum.GetValues<DotnetService>()
             //lcm has it's own dedicated export, config is not a service just a object, and testing needs a custom export below
@@ -181,13 +193,15 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(PendingCommits),
             typeof(LexboxServer),
             typeof(CrdtProject),
-            typeof(ProjectData),
             typeof(IProjectIdentifier),
             typeof(FwLiteConfig),
             typeof(HistoryLineItem),
             typeof(ProjectActivity),
             typeof(ActivityChange),
             typeof(ActivityChangeInfo),
+            typeof(ActivityEntryName),
+            typeof(ActivitySenseName),
+            typeof(ActivityTarget),
             typeof(ActivityAuthor),
             typeof(ActivityChangeType),
             typeof(ActivityQuery),
@@ -201,7 +215,22 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(AvailableUpdate),
             typeof(HarmonyResource<LcmFileMetadata>),
             typeof(CameraResult),
+            typeof(FolderSyncSummary),
+            typeof(OpenFromFolderResult),
+            typeof(HostingView),
+            typeof(PeerView),
+            typeof(NearbyDeviceView),
+            typeof(HostingOptions),
+            typeof(AvailableNetworkView),
+            typeof(StartHostingResult),
+            typeof(NearbyHostView),
+            typeof(JoinSessionView),
         ], exportBuilder => exportBuilder.WithPublicProperties());
+        builder.ExportAsInterface<ProjectData>().WithPublicProperties(propertyBuilder =>
+        {
+            if (propertyBuilder.Member.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.Always })
+                propertyBuilder.Ignore();
+        });
 
         builder.ExportAsClass<ChangeType>().WithCodeGenerator<ChangeTypesCodeGenerator>();
         builder.ExportAsInterface<ActivityChangeType>()
@@ -211,6 +240,9 @@ public static class ReinforcedFwLiteTypingConfig
 
         builder.ExportAsEnum<ActivitySort>().UseString();
         builder.ExportAsEnum<FwEventType>().UseString();
+        builder.ExportAsEnum<UserNotificationType>().UseString();
+        builder.ExportAsEnum<UserNotificationDuration>().UseString();
+        builder.ExportAsEnum<AuthenticationChangeCause>().UseString();
         builder.ExportAsEnum<LogLevel>().UseString(false);
         var eventJsAttrs = typeof(IFwEvent).GetCustomAttributes<JsonDerivedTypeAttribute>();
         builder.ExportAsInterfaces(

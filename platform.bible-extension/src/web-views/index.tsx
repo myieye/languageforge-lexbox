@@ -1,5 +1,7 @@
+import papi from '@papi/backend';
 import type { IWebViewProvider, SavedWebViewDefinition, WebViewDefinition } from '@papi/core';
 import type { BrowseWebViewOptions, LexiconWebViewOptions } from 'lexicon';
+import { formatReplacementString } from 'platform-bible-utils';
 import mainCssStyles from '../styles.css?inline';
 import tailwindCssStyles from '../tailwind.css?inline';
 import { WebViewType } from '../types/enums';
@@ -9,7 +11,8 @@ import findRelatedWordsWindow from './find-related-words.web-view?inline';
 import findWordWindow from './find-word.web-view?inline';
 import mainWindow from './main.web-view?inline';
 
-const iconUrl = 'papi-extension://lexicon/assets/logo-dark.png';
+// The reversed logo's light outline keeps it visible on both light and dark tab bars.
+const iconUrl = 'papi-extension://lexicon/assets/fieldworks-lite.png';
 
 /* eslint-disable @typescript-eslint/require-await */
 
@@ -63,13 +66,24 @@ export const selectLexiconWebViewProvider: IWebViewProvider = {
       throw new Error(
         `${WebViewType.SelectLexicon} provider received request to provide a ${savedWebView.webViewType} WebView`,
       );
+    // Name the project in the tab when known: a fresh open has it in options, a restore falls back
+    // to the persisted title. Only a tab never opened with a project uses the generic label; the
+    // panel retitles it once a write prompts for and binds a project.
+    const title = options.projectName
+      ? formatReplacementString(
+          await papi.localization.getLocalizedString({
+            localizeKey: '%lexicon_webViewTitle_selectLexiconForProject%',
+          }),
+          { project: options.projectName },
+        )
+      : (savedWebView.title ?? '%lexicon_webViewTitle_selectLexicon%');
     return {
       ...savedWebView,
       ...options,
       content: selectLexiconWindow,
       iconUrl,
       styles: tailwindCssStyles,
-      title: '%lexicon_webViewTitle_selectLexicon%',
+      title,
     };
   },
 };

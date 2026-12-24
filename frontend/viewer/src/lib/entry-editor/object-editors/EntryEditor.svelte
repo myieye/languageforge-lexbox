@@ -16,9 +16,9 @@
 <script lang="ts">
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {initImageService} from '../field-editors/image-service.svelte';
-  import {useViewService, hasVisibleFields} from '$lib/views/view-service.svelte';
+  import {useViewService, hasVisibleFields, showsSenseComplexForms} from '$lib/views/view-service.svelte';
   import {cn, defaultExampleSentence, defaultSense} from '$lib/utils';
-  import {useWritingSystemService} from '$project/data';
+  import {asString, useWritingSystemService} from '$project/data';
   import EntityListItemActions from '../EntityListItemActions.svelte';
   import AddSenseFab from './AddSenseFab.svelte';
   import ExampleEditorPrimitive from './ExampleEditorPrimitive.svelte';
@@ -31,10 +31,12 @@
   import {watch} from 'runed';
   import FabContainer from '$lib/components/fab/fab-container.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
-  import {findFirstTabbable} from '$lib/utils/tabbable';
   import DevContent from '$lib/layout/DevContent.svelte';
   import ObjectHeader from './ObjectHeader.svelte';
   import AddSenseButton from './AddSenseButton.svelte';
+  import AddObjectDialog from './AddObjectDialog.svelte';
+  import OverrideFields from '$lib/views/OverrideFields.svelte';
+  import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
     entry = $bindable(),
@@ -50,6 +52,7 @@
 
   const dialogService = useDialogsService();
   const writingSystemService = useWritingSystemService();
+  const viewService = useViewService();
 
   // Entry-scoped image cache: pictures (and the edit/viewer dialogs) share one load per mediaUri.
   initImageService();
@@ -60,32 +63,81 @@
     return editor?.commit();
   }
 
-  //used to not try to delete an object which has not been created yet
-  let newSenses: ISense[] = [];
-  let newExamples: IExampleSentence[] = [];
+  // New senses and examples are drafted in a dialog and only join the entry when the user confirms.
+  // A draft outlives its dialog's close (the next open replaces it): the fields stay mounted through the
+  // fade-out, and a focused field's commit-on-removal still has an object to write to.
+  let draftSense = $state<ISense>();
+  let draftExample = $state<IExampleSentence>();
+  let senseDialogOpen = $state(false);
+  let exampleDialogOpen = $state(false);
 
   function addSense() {
-    const sense = defaultSense(entry.id);
-    highlighted = { entity: sense, autofocus: true };
+    draftSense = defaultSense(entry.id);
+    senseDialogOpen = true;
+  }
+
+  function createSense() {
+    if (!draftSense) return;
+    const sense = $state.snapshot(draftSense);
     entry.senses = [...entry.senses, sense];
-    newSenses = [...newSenses, sense];
+    highlighted = { entity: sense };
+    onchange?.({entry, sense});
   }
 
   function addExample(sense: ISense) {
-    const sentence = defaultExampleSentence(sense.id);
-    highlighted = { entity: sentence, autofocus: true };
-    sense.exampleSentences = [...sense.exampleSentences, sentence];
+    draftExample = defaultExampleSentence(sense.id);
+    exampleDialogOpen = true;
+  }
+
+  function createExample() {
+    if (!draftExample) return;
+    const example = $state.snapshot(draftExample);
+    const sense = entry.senses.find(s => s.id === example.senseId);
+    if (!sense) throw new Error(`Sense ${example.senseId} not found`);
+    sense.exampleSentences = [...sense.exampleSentences, example];
     entry = entry; // examples counts are not updated without this
-    newExamples = [...newExamples, sentence];
+    highlighted = { entity: example };
+    onchange?.({entry, sense, example});
+  }
+
+  const draftExampleDescription = $derived(
+    senseDialogDescription(writingSystemService, viewService.currentView, entry, draftExample?.senseId));
+
+  // Require only what the dialog shows, so the user can always fix what we flag: the key field if shown,
+  // else any shown field. With nothing to fill (e.g. a pictures-only view: pictures need a saved sense)
+  // a blank one is added.
+  function shown(fields: {fieldId: string, show: boolean}[], ...fieldIds: string[]): boolean {
+    return fields.some(f => f.show && fieldIds.includes(f.fieldId));
+  }
+
+  function validateSense(): string[] {
+    if (!draftSense) return [];
+    const fields = viewService.currentView.senseFields;
+    if (shown(fields, 'gloss', 'definition')) {
+      return writingSystemService.firstGloss(draftSense) || writingSystemService.firstDef(draftSense) ? [] : [$t`Gloss or Definition is required`];
+    }
+    if (shown(fields, 'partOfSpeechId', 'semanticDomains')) {
+      return draftSense.partOfSpeechId || draftSense.semanticDomains.length ? [] : [$t`Fill in at least one field`];
+    }
+    return [];
+  }
+
+  function validateExample(): string[] {
+    if (!draftExample) return [];
+    const fields = viewService.currentView.exampleFields;
+    if (shown(fields, 'sentence')) {
+      return writingSystemService.first(draftExample.sentence, writingSystemService.vernacular) ? [] : [$t`Sentence is required`];
+    }
+    if (shown(fields, 'translations', 'reference')) {
+      const filled = draftExample.translations.some(t => writingSystemService.first(t.text)) || asString(draftExample.reference);
+      return filled ? [] : [$t`Fill in at least one field`];
+    }
+    return [];
   }
 
   async function deleteSense(sense: ISense) {
-    if (newSenses.some(s => s.id === sense.id)) {
-      newSenses = newSenses.filter(s => s.id !== sense.id);
-      entry.senses = entry.senses.filter(s => s.id !== sense.id);
-      return;
-    }
-    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), writingSystemService.firstGloss(sense))) return;
+    const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
+    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label)) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
@@ -97,12 +149,6 @@
   }
 
   async function deleteExample(sense: ISense, example: IExampleSentence) {
-    if (newExamples.some(e => e.id === example.id)) {
-      newExamples = newExamples.filter(e => e.id !== example.id);
-      sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
-      entry = entry; // examples are not updated without this
-      return;
-    }
     if (!await dialogService.promptDelete($t`Example sentence`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
     sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
     ondelete?.({entry, sense, example});
@@ -117,18 +163,24 @@
   }
 
   function onSenseChange(sense: ISense) {
-    newSenses = newSenses.filter(s => s.id !== sense.id);
     onchange?.({entry, sense});
   }
   function onExampleChange(sense: ISense, example: IExampleSentence) {
-    newExamples = newExamples.filter(e => e.id !== example.id);
     onchange?.({entry, sense, example});
   }
 
+  // Bound by object, not index: a sense or example removed by a sync still commits its pending edit on teardown,
+  // when its index is empty or another object's.
+  function replaceSense(sense: ISense) {
+    entry.senses = entry.senses.map(s => s.id === sense.id ? sense : s);
+  }
+  function replaceExample(sense: ISense, example: IExampleSentence) {
+    sense.exampleSentences = sense.exampleSentences.map(e => e.id === example.id ? example : e);
+  }
+
   let editorElem: HTMLDivElement | null = $state(null);
-  let highlighted = $state<{ entity: IExampleSentence | ISense; autofocus?: boolean}>();
+  let highlighted = $state<{ entity: IExampleSentence | ISense }>();
   let highlightTimeout: ReturnType<typeof setTimeout>;
-  const ENTITY_FIELD_CONTAINER_CLASS = 'entity-field-container';
 
   watch(() => highlighted, () => {
     if (highlighted) {
@@ -138,9 +190,6 @@
       setTimeout(() => {
         const newEntityElem = editorElem?.querySelector('.highlight');
         if (newEntityElem) {
-          if (highlighted?.autofocus && !IsMobile.value)
-            findFirstTabbable(newEntityElem?.querySelector(`.${ENTITY_FIELD_CONTAINER_CLASS}`))?.focus();
-
           const _isBottomInViewport = isBottomInView(newEntityElem);
           const _isTopInViewport = isTopInView(newEntityElem);
           if (!_isBottomInViewport && !_isTopInViewport)
@@ -167,15 +216,15 @@
     return elementRect.top <= viewportHeight;
   }
 
-  const viewService = useViewService();
   const showExamples = $derived(hasVisibleFields(viewService.currentView.exampleFields));
-  const showSenses = $derived(showExamples || hasVisibleFields(viewService.currentView.senseFields));
+  const showSenses = $derived(showExamples || hasVisibleFields(viewService.currentView.senseFields)
+    || (!modalMode && showsSenseComplexForms(viewService.currentView)));
 </script>
 
 <div class="flex min-h-0 gap-4">
   <Editor.Root bind:ref bind:this={editor} class="min-w-0 flex-1">
     <Editor.Grid bind:ref={editorElem}>
-      <EntryEditorPrimitive class={ENTITY_FIELD_CONTAINER_CLASS} bind:entry {readonly} {autofocus} {modalMode} onchange={(entry) => onchange?.({entry})} />
+      <EntryEditorPrimitive bind:entry {readonly} {autofocus} {modalMode} onchange={(entry) => onchange?.({entry})} />
 
     {#if showSenses}
       {#each entry.senses as sense, i (sense.id)}
@@ -192,7 +241,7 @@
                 ondelete={() => deleteSense(sense)} id={sense.id} />
           </ObjectHeader>
 
-          <SenseEditorPrimitive class={ENTITY_FIELD_CONTAINER_CLASS} bind:sense={entry.senses[i]} {readonly} onchange={() => onSenseChange(sense)}/>
+          <SenseEditorPrimitive bind:sense={() => sense, replaceSense} bind:entry {readonly} {modalMode} onchange={() => onSenseChange(sense)}/>
 
           {#if showExamples && sense.exampleSentences.length}
             <Editor.SubGrid class="border-l border-dashed pl-4 mt-4 space-y-4 rounded-lg">
@@ -209,8 +258,7 @@
                   </ObjectHeader>
 
                   <ExampleEditorPrimitive
-                    class={ENTITY_FIELD_CONTAINER_CLASS}
-                    bind:example={sense.exampleSentences[j]}
+                    bind:example={() => example, (updated) => replaceExample(sense, updated)}
                     {readonly}
                     onchange={() => onExampleChange(sense, example)}
                     />
@@ -252,6 +300,36 @@
     </Editor.Grid>
   </Editor.Root>
 </div>
+
+{#if !readonly && canAddSense}
+  <AddObjectDialog
+    bind:open={senseDialogOpen}
+    title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
+    submitLabel={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
+    validate={validateSense}
+    onsubmit={createSense}>
+    {#if draftSense}
+      <!-- Pictures are saved straight to the API against an existing sense, so they can only be added once it exists -->
+      <OverrideFields overrides={{senseFields: viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures')}}>
+        <SenseEditorPrimitive bind:sense={draftSense} />
+      </OverrideFields>
+    {/if}
+  </AddObjectDialog>
+{/if}
+
+{#if !readonly && canAddExample}
+  <AddObjectDialog
+    bind:open={exampleDialogOpen}
+    title={$t`Add Example`}
+    description={draftExampleDescription}
+    submitLabel={$t`Add Example`}
+    validate={validateExample}
+    onsubmit={createExample}>
+    {#if draftExample}
+      <ExampleEditorPrimitive bind:example={draftExample} />
+    {/if}
+  </AddObjectDialog>
+{/if}
 
 <style lang="postcss">
   @reference "#app.css";

@@ -1,6 +1,7 @@
 using FwLiteShared.Projects;
 using FwLiteShared.Services;
 using Microsoft.Extensions.Logging;
+using Microsoft.Maui.Platform;
 
 namespace FwLiteMaui;
 
@@ -19,10 +20,16 @@ public partial class App : Application
         _lexboxProjectChangeListener = lexboxProjectChangeListener;
         _logger = logger;
         var lastUrl = preferences.Get(nameof(PreferenceKey.AppLastUrl));
-        if (lastUrl?.StartsWith('/') == true)
+        if (OverrideStartupUrl is not null)
+        {
+            mainPage.StartPath = OverrideStartupUrl;
+        }
+        else if (lastUrl?.StartsWith('/') == true)
         {
             mainPage.StartPath = lastUrl;
         }
+        //an Android home screen shortcut sets its start page after this runs, so that launch warms up the last project instead
+        serviceProvider.GetRequiredService<StartupProjectWarmup>().Start(mainPage.StartPath);
         InitializeComponent();
     }
 
@@ -31,8 +38,41 @@ public partial class App : Application
         _mainPage.LoadAppUrl(url);
     }
 
+    internal async Task ShareLogFile()
+    {
+        try
+        {
+            await ServiceProvider.GetRequiredService<ITroubleshootingService>().ShareLogFile();
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(e, "Failed to share log file from app action");
+        }
+    }
+
+#if WINDOWS
+    /// <summary>Does what another launch of the app asked for. MAUI only handles the arguments of this process.</summary>
+    internal async Task OnLaunchedAgain(nint frontWindow, string[] args)
+    {
+        _logger.LogInformation("Another launch was handed over to this app");
+        if (Shortcuts.GetIdFromJumpListArgs(args) == Shortcuts.ShareLogOut)
+        {
+            await ShareLogFile();
+            return;
+        }
+        var url = StartupArgs.GetStartUrl(args);
+        if (url is null) return;
+        //not _mainPage: its window may be behind another one, or closed
+        var window = Windows.FirstOrDefault(w =>
+            w.Handler?.PlatformView is Microsoft.UI.Xaml.Window platformWindow && platformWindow.GetWindowHandle() == frontWindow)
+            ?? Windows.FirstOrDefault();
+        (window?.Page as MainPage)?.LoadAppUrl(url);
+    }
+#endif
+
     protected override Window CreateWindow(IActivationState? activationState)
     {
+        StartupTiming.Mark("Window created");
         var window = CreateWindow(_mainPage);
         // An OS-frozen app (e.g. Android Doze/Standby) can come back with its push listener down and no connectivity
         // transition to recover on; resume is when the user is watching, so recover immediately instead of

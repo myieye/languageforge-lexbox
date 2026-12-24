@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq.Expressions;
 using System.Text.Json.Serialization;
 using LexCore.ServiceInterfaces;
+using SIL.Harmony.Core;
 using NeinLinq;
 
 namespace LexCore.Entities;
@@ -24,10 +25,13 @@ public class Project : EntityBase
     public int? RepoSizeInKb { get; set; }
     public DateTimeOffset? DeletedDate { get; set; }
     public ResetStatus ResetStatus { get; set; } = ResetStatus.None;
+    public FwDataInitStatus FwDataInitStatus { get; set; } = FwDataInitStatus.None;
 
     //historical reference for if this project originated here (migrated), or came from redmine, public or private
     public ProjectMigrationStatus ProjectOrigin { get; set; } = ProjectMigrationStatus.Migrated;
     public DateTimeOffset? MigratedDate { get; set; } = null;
+
+    public List<ServerCommit>? HarmonyCommits { get; set; }
 
     [NotMapped]
     [InjectLambda(nameof(SqlUserCount))]
@@ -50,18 +54,9 @@ public class Project : EntityBase
         }
     }
 
-    public bool GetHasAbandonedTransactions(IHgService hgService)
+    public async Task<bool> GetHasAbandonedTransactions(IHgService hgService)
     {
-        return hgService.HasAbandonedTransactions(Code);
-    }
-
-    public Task<bool> GetIsLanguageForgeProject(IIsLanguageForgeProjectDataLoader loader)
-    {
-        if (Type is ProjectType.Unknown or ProjectType.FLEx)
-        {
-            return loader.LoadAsync(Code);
-        }
-        return Task.FromResult(false);
+        return await hgService.HasAbandonedTransactions(Code);
     }
 
     public Task<bool> GetHasHarmonyCommits(IIsHarmonyProjectDataLoader loader)
@@ -94,11 +89,19 @@ public enum ProjectMigrationStatus
     Migrating,
     PrivateRedmine,
     PublicRedmine,
+    LanguageForgeNonSR,
 }
 
 public enum ResetStatus
 {
     None = 0,
+    InProgress = 1
+}
+
+public enum FwDataInitStatus
+{
+    None = 0,
+    // Created by InitFwDataProject, and FwHeadless hasn't yet finished populating its repo from the template
     InProgress = 1
 }
 

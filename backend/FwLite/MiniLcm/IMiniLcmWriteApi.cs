@@ -8,14 +8,26 @@ namespace MiniLcm;
 
 public interface IMiniLcmWriteApi
 {
+    #region WritingSystem
+
+    // Note there's no Task DeleteWritingSystem(Guid id) because deleting writing systems needs careful consideration, as it can cause a massive cascade of data deletion
+
     Task<WritingSystem> CreateWritingSystem(WritingSystem writingSystem, BetweenPosition<WritingSystemId?>? between = null);
 
-    Task<WritingSystem> UpdateWritingSystem(WritingSystemId id,
+    Task<WritingSystem> UpdateWritingSystem(
+        WritingSystemId id,
         WritingSystemType type,
-        UpdateObjectInput<WritingSystem> update);
-    Task<WritingSystem> UpdateWritingSystem(WritingSystem before, WritingSystem after, IMiniLcmApi? api = null);
-    // Note there's no Task DeleteWritingSystem(Guid id) because deleting writing systems needs careful consideration, as it can cause a massive cascade of data deletion
+        UpdateObjectInput<WritingSystem> update
+    );
+
+    Task<WritingSystem> UpdateWritingSystem(
+        WritingSystem before,
+        WritingSystem after,
+        IMiniLcmApi? api = null
+    );
+
     Task MoveWritingSystem(WritingSystemId id, WritingSystemType type, BetweenPosition<WritingSystemId?> between);
+    #endregion
 
     #region PartOfSpeech
     Task<PartOfSpeech> CreatePartOfSpeech(PartOfSpeech partOfSpeech);
@@ -80,7 +92,8 @@ public interface IMiniLcmWriteApi
     Task<Sense> CreateSense(Guid entryId, Sense sense, BetweenPosition? position = null);
     Task<Sense> UpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update);
     Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after, IMiniLcmApi? api = null);
-    Task MoveSense(Guid entryId, Guid senseId, BetweenPosition position);
+    Task MoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind = MoveKind.Reorder);
+    Task SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind = MoveKind.Reorder);
     Task DeleteSense(Guid entryId, Guid senseId);
     Task AddSemanticDomainToSense(Guid senseId, SemanticDomain semanticDomain);
     Task RemoveSemanticDomainFromSense(Guid senseId, Guid semanticDomainId);
@@ -106,7 +119,8 @@ public interface IMiniLcmWriteApi
         ExampleSentence before,
         ExampleSentence after,
         IMiniLcmApi? api = null);
-    Task MoveExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, BetweenPosition position);
+    Task MoveExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, BetweenPosition position, MoveKind kind = MoveKind.Reorder);
+    Task SubmitMoveExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, BetweenPosition position, MoveKind kind = MoveKind.Reorder);
 
     Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId);
 
@@ -134,7 +148,8 @@ public interface IMiniLcmWriteApi
         Picture before,
         Picture after,
         IMiniLcmApi? api = null);
-    Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition position);
+    Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition position, MoveKind kind = MoveKind.Reorder);
+    Task SubmitMovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition position, MoveKind kind = MoveKind.Reorder);
     Task DeletePicture(Guid entryId, Guid senseId, Guid pictureId);
     #endregion
 
@@ -150,6 +165,7 @@ public interface IMiniLcmWriteApi
     Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update);
     Task SubmitCreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence, BetweenPosition? position = null);
     Task SubmitUpdateExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, UpdateObjectInput<ExampleSentence> update);
+    Task SubmitCreatePicture(Guid entryId, Guid senseId, Picture picture, BetweenPosition? position = null);
     // Dependency types too (they sync before entries, outside EntrySync's try/catch). WritingSystem is omitted
     // (its update resolves the entity id, so it can't be a blind submit); MorphType is omitted (not deletable).
     Task SubmitUpdatePartOfSpeech(Guid id, UpdateObjectInput<PartOfSpeech> update);
@@ -171,6 +187,21 @@ public interface IMiniLcmWriteApi
     Task DeleteCustomView(Guid id)
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
+    }
+    #endregion
+
+    #region Plugin
+    Task<Plugin> CreatePlugin(Plugin plugin)
+    {
+        throw new NotSupportedException("Plugins are only supported by CRDT projects");
+    }
+    Task<Plugin> UpdatePlugin(Plugin plugin)
+    {
+        throw new NotSupportedException("Plugins are only supported by CRDT projects");
+    }
+    Task DeletePlugin(Guid id)
+    {
+        throw new NotSupportedException("Plugins are only supported by CRDT projects");
     }
     #endregion
 
@@ -200,6 +231,13 @@ public interface IMiniLcmWriteApi
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
     Task MarkCommentRead(Guid commentId)
+    {
+        throw new NotSupportedException("Comments are only supported by CRDT projects");
+    }
+    /// <summary>
+    /// Debug helper: marks every comment in the thread unread again.
+    /// </summary>
+    Task MarkCommentThreadUnread(Guid threadId)
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
@@ -241,6 +279,9 @@ public interface IMiniLcmWriteApi
 
     /// <summary>
     /// Saves a media file using the provided data stream and metadata.
+    /// If a file with the same name and the same content is already saved, returns
+    /// <see cref="UploadFileResult.AlreadyExists"/> with that file's MediaUri. A different file with
+    /// the same name is saved as a separate file.
     /// </summary>
     /// <param name="stream">The stream containing the media file data to be saved.</param>
     /// <param name="metadata">Metadata associated with the media file, including details like filename and upload information.</param>
@@ -248,6 +289,15 @@ public interface IMiniLcmWriteApi
     Task<UploadFileResponse> SaveFile(Stream stream, LcmFileMetadata metadata)
     {
         return Task.FromResult(new UploadFileResponse(UploadFileResult.NotSupported));
+    }
+
+    /// <summary>
+    /// Forgets a media file: the resource is deleted from the project and the local copy removed.
+    /// The server copy stays until Harmony can delete remote resources (sillsdev/harmony#168).
+    /// </summary>
+    Task DeleteFile(MediaUri mediaUri)
+    {
+        throw new NotSupportedException("Deleting files is only supported by CRDT projects");
     }
 }
 

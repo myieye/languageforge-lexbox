@@ -1,9 +1,8 @@
 <script lang="ts">
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
-  import {resource, Debounced, watch} from 'runed';
+  import {resource, watch} from 'runed';
   import {useMiniLcmApi} from '$lib/services/service-provider';
-  import {fade} from 'svelte/transition';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
   import {ScrollArea} from '$lib/components/ui/scroll-area';
@@ -16,18 +15,22 @@
   import {copy, EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {useProjectEventBus} from '$lib/services/event-bus';
-  import {IsMobile} from '$lib/hooks/is-mobile.svelte';
+  import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {findFirstTabbable} from '$lib/utils/tabbable';
   import {useFeatures} from '$lib/services/feature-service';
   import type {ReadonlyDeep} from 'type-fest';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
+  import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import * as Alert from '$lib/components/ui/alert';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
-  import CommentDialog from '$lib/entry-editor/CommentDialog.svelte';
+  import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
   import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
-  import DevContent from '$lib/layout/DevContent.svelte';
+  import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
+  import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
+  import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
+  import ReadonlyChip from './ReadonlyChip.svelte';
 
   type DictionaryPreviewMode = 'show' | 'hide' | 'sticky';
 
@@ -35,16 +38,19 @@
   const eventBus = useProjectEventBus();
   const miniLcmApi = useMiniLcmApi();
   const features = useFeatures();
+  const platform = usePlatformFeaturesService();
   const viewService = useViewService();
   const dictionaryPreviewStorage = useProjectStorage().dictionaryPreview;
-  const {
+  let {
     entryId,
     onClose,
     showClose = false,
+    showComments = $bindable(false),
   }: {
     entryId: string;
     onClose?: () => void;
     showClose?: boolean;
+    showComments?: boolean;
   } = $props();
 
   // Reactive firewall:
@@ -104,8 +110,11 @@
   let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
   const entryPersistence = new EntryPersistence(() => latestPersistedSnapshot);
   let entry = $derived(entryResource.current ?? undefined);
-  const headword = $derived((entry && writingSystemService.headword(entry)) || $t`Untitled`);
-  const loadingDebounced = new Debounced(() => entryResource.loading, 50);
+  const bestHeadword = $derived(entry ? writingSystemService.viewBestHeadword(entry, viewService.currentView) : '');
+  // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
+  const headwordTitle = $derived((entry && writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView)) || $t`Untitled`);
+  // An edit typed into the outgoing entry after its commit can't be saved once the next entry arrives
+  const switchingEntry = $derived(entryResource.loading && entry?.id !== entryId);
   const dictionaryPreview: DictionaryPreviewMode = $derived(
     isDictionaryPreviewMode(dictionaryPreviewStorage.current) ? dictionaryPreviewStorage.current : 'show'
   );
@@ -115,14 +124,43 @@
   const sticky = $derived(dictionaryPreview === 'sticky');
 
   let deleted = $state(false);
-  let showCommentDialog = $state(false);
+  const showCommentDialog = $derived(showComments && features.comments);
+
+  const entryUnreadResource = resource(
+    () => (features.comments ? dedupedEntryId : undefined),
+    async (id): Promise<IUserComment[]> => {
+      if (!id) return [];
+      return miniLcmApi.getUnreadCommentsForSubject(SubjectType.Entry, id);
+    },
+    {initialValue: [] satisfies IUserComment[]},
+  );
+  const entryUnreadCount = $derived(entryUnreadResource.current.length);
+
+  watch(
+    () => showCommentDialog,
+    (isOpen) => {
+      if (isOpen && features.comments) void entryUnreadResource.refetch();
+    },
+  );
+
+  // Keep this entry's unread indicator live when comments arrive via sync
+  eventBus.onCommentsChanged(() => {
+    if (features.comments) void entryUnreadResource.refetch();
+  });
+
+  // Entry and comments share the space instead of the comments floating over the entry:
+  // side by side once there's room, stacked below xl.
+  const commentsDirection = $derived(IsExtraLarge.value ? 'horizontal' : 'vertical');
+  const commentsLayout = $derived(IsExtraLarge.value ? [65, 35] as const : [55, 45] as const);
+  let entryPane = $state<ResizablePane>();
+  let commentsPane = $state<ResizablePane>();
 
   const loadedEntryId = $derived(entry?.id);
   let entryScrollViewportRef: HTMLElement | null = $state(null);
   let editorRef: HTMLElement | null = $state(null);
-  watch([() => [loadedEntryId, entryScrollViewportRef, editorRef]], () => {
+  watch([() => [loadedEntryId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
     entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
-    if (!IsMobile.value) findFirstTabbable(editorRef)?.focus();
+    if (platform.features.hasHardwareKeyboard) findFirstTabbable(editorRef)?.focus();
   });
 </script>
 
@@ -146,19 +184,34 @@
         {#if showClose && onClose}
           <XButton onclick={onClose} size="icon" />
         {/if}
-        <h2 class="ml-4 text-2xl font-semibold mb-2 inline">{headword}</h2>
-        <div class="flex">
-          <DevContent>
-            {#if features.comments}
+        <!-- flex-1 truncates a long unbreakable headword so it can't push the actions off screen. -->
+        <h2
+          class="ml-4 text-2xl font-semibold mb-2 min-w-0 flex-1 truncate max-md:text-center"
+          title={headwordTitle}>
+          {#if bestHeadword}{bestHeadword}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
+        </h2>
+        <div class="flex shrink-0">
+          <ReadonlyChip />
+          {#if features.comments}
+            <div class="relative">
               <Button
                 variant="ghost"
                 size="icon"
-                icon="i-mdi-comment-text-outline"
-                aria-label={$t`Comments`}
-                onclick={() => showCommentDialog = !showCommentDialog}
+                icon={showCommentDialog ? 'i-mdi-comment-text' : 'i-mdi-comment-text-outline'}
+                aria-pressed={showCommentDialog}
+                aria-label={entryUnreadCount > 0
+                  ? $t`Comments, ${entryUnreadCount} unread`
+                  : $t`Comments`}
+                onclick={() => showComments = !showComments}
               />
-            {/if}
-          </DevContent>
+              {#if entryUnreadCount > 0}
+                <span
+                  class="pointer-events-none absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background"
+                  aria-hidden="true"
+                ></span>
+              {/if}
+            </div>
+          {/if}
           <ViewPicker bind:dictionaryPreview={() => dictionaryPreview, (v) => void dictionaryPreviewStorage.set(v)} />
           <EntryMenu {entry} />
         </div>
@@ -182,8 +235,16 @@
         </div>
       {/if}
     </header>
-    <div class="flex min-h-0 grow gap-4">
-      <div class="flex min-h-0 min-w-0 grow flex-col">
+    <!-- The entry pane always renders; only the comments pane comes and goes, so opening or
+         closing comments never re-creates the editor (same reason MasterDetailView keeps its
+         master pane mounted while the detail toggles). -->
+    <ResizablePaneGroup direction={commentsDirection} class="flex min-h-0 grow">
+      <ResizablePane
+        bind:this={entryPane}
+        defaultSize={commentsLayout[0]}
+        minSize={25}
+        class="flex min-h-0 min-w-0 flex-col"
+      >
         {#if dictionaryPreview === 'sticky'}
           <div class="shrink-0 md:px-2">
             {@render preview(entry)}
@@ -195,7 +256,7 @@
               {@render preview(entry)}
             </div>
           {/if}
-          <div class="max-md:p-2 md:pt-1 md:pb-2 md:px-2">
+          <div class="max-md:p-2 md:pt-1 md:pb-2 md:px-2" inert={switchingEntry}>
             {#key entry.id}
               <EntryEditor
                 bind:this={editor}
@@ -206,22 +267,37 @@
             {/key}
           </div>
         </ScrollArea>
-      </div>
+      </ResizablePane>
       {#if showCommentDialog}
-        <CommentDialog
-          bind:open={showCommentDialog}
-          inlineSidebar
-          subjectType={SubjectType.Entry}
-          subjectId={entry.id}
-          subjectName={headword}
+        <ResizableHandle
+          withHandle
+          variant={commentsDirection === 'vertical' ? 'grab-bar' : 'divider'}
+          leftPane={entryPane}
+          rightPane={commentsPane}
+          resetTo={commentsLayout}
+          class="my-2 data-[direction=vertical]:my-0"
         />
+        <ResizablePane
+          bind:this={commentsPane}
+          defaultSize={commentsLayout[1]}
+          minSize={20}
+          class="flex min-h-0 min-w-0 flex-col"
+        >
+          <CommentDialog
+            bind:open={() => showCommentDialog, (v) => showComments = v}
+            subjectType={SubjectType.Entry}
+            subjectId={entry.id}
+            unreadComments={entryUnreadResource.current}
+            onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
+            class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
+          />
+        </ResizablePane>
       {/if}
-    </div>
+    </ResizablePaneGroup>
   {/if}
-  {#if loadingDebounced.current && entryResource.current?.id !== entryId}
-    <div
-      class="absolute inset-0 opacity-50 bg-background z-10"
-      transition:fade={{ duration: 150 }}>
+  {#if entryResource.loading && entryResource.current?.id !== entryId}
+    <!-- Hidden for its first 300ms, so a fast load never flashes it; gone the moment the entry arrives -->
+    <div class="absolute inset-0 opacity-50 bg-background z-10 animate-in fade-in delay-300 fill-mode-both">
       <Icon icon="i-mdi-loading" class="absolute inset-0 animate-spin m-auto size-12"></Icon>
     </div>
   {/if}
