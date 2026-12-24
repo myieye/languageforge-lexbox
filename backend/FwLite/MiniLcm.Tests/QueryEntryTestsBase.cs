@@ -314,6 +314,29 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CanFilterToSentencesWithoutTranslation()
+    {
+        await BaseApi.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "es", Name = "Spanish", Abbreviation = "Es", Font = "Arial", Type = WritingSystemType.Vernacular });
+        ExampleSentence NoSentence() => new();
+        var blankSentence = new ExampleSentence { Sentence = { { "en", new RichString("") } } };
+        var onlyTranslation = new ExampleSentence { Translations = [new Translation { Text = { { "en", new RichString("no sentence yet") } } }] };
+        var sentenceInAnotherWritingSystem = new ExampleSentence { Sentence = { { "es", new RichString("una frase") } } };
+        // nothing to translate, though each has an example without a translation
+        await CreateEntryWithExamples("DoneButOneHasNoSentence", ExampleWith("translated"), NoSentence(), blankSentence);
+        await CreateEntryWithExamples("NoSentence", NoSentence());
+        await CreateEntryWithExamples("OnlyTranslation", onlyTranslation);
+        // something to translate
+        await CreateEntryWithExamples("OneLeft", ExampleWith("translated"), NoSentence(), ExampleWith());
+        await CreateEntryWithExamples("BlankTranslation", ExampleWith(""));
+        await CreateEntryWithExamples("AnotherWritingSystem", sentenceInAnotherWritingSystem);
+
+        QueryOptions options = new(Filter: new() { GridifyFilter = "Senses.ExampleSentences.SentenceTranslation[en]=" });
+        var results = await Api.GetEntries(options).ToArrayAsync();
+        results.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(Banana, "OneLeft", "BlankTranslation", "AnotherWritingSystem");
+        (await Api.CountEntries(null, options)).Should().Be(4);
+    }
+
+    [Fact]
     public async Task CanFilterTranslationText_ContainsDoesNotMatchAcrossTranslations()
     {
         await CreateEntryWithExamples("TwoTranslations", ExampleWith("first", "second"));

@@ -3,11 +3,12 @@ import {useProjectContext} from '$project/project-context.svelte';
 import {getEntityConfig, type FieldId} from '$lib/views/entity-config';
 import {vt, type ViewText} from '$lib/views/view-text';
 import {gt, msg} from 'svelte-i18n-lingui';
-import type {IEntry, IExampleSentence, IMultiString, IRichMultiString, IRichString, ISense, IWritingSystem, WritingSystemType} from '$lib/dotnet-types';
+import {type IEntry, type IExampleSentence, type IMultiString, type IRichMultiString, type IRichString, type ISense, type IWritingSystem, SortField, WritingSystemType} from '$lib/dotnet-types';
 import {defaultExampleSentence, defaultSense, defaultTranslation, firstTruthy, isEntry, isSense} from '$lib/utils';
 import {TaskSubject} from './subject.svelte';
 import {subscribeLanguageChange} from '$lib/i18n';
 import type {Overrides} from '$lib/views/view-data';
+import type {SortConfig} from '$project/browse/sort/options';
 
 const symbol = Symbol.for('fw-lite-tasks');
 
@@ -40,7 +41,7 @@ export interface Task {
   contextFields: FieldId[];
   /** Already translated, unlike fieldLabel and description: tasks are rebuilt on language change. */
   subject: ViewText;
-  /** Overrides the field's own label when the task isn't quite the field, e.g. Headword. */
+  /** Overrides the field's own label when the task isn't quite the field, e.g. Word or Display as. */
   fieldLabel?: ViewText;
   description?: ViewText;
   subjectType: 'entry' | 'sense' | 'example-sentence';
@@ -58,6 +59,9 @@ export interface Task {
   getSubjectValue: (subject: IEntry | ISense | IExampleSentence) => string | undefined;
   isComplete: (subject: IEntry | ISense | IExampleSentence) => boolean;
 }
+
+/** The order a task's entries are listed and worked through in. */
+export const TASK_SORT: SortConfig = {field: SortField.Headword, dir: 'asc'};
 
 export function taskLabel(task: Task): ViewText {
   if (task.fieldLabel) return task.fieldLabel;
@@ -80,7 +84,7 @@ export class TasksService {
 
   /**
    * The task for one field in one writing system, e.g. Lexeme form in French, or without a writing system, e.g. Part of speech.
-   * Ignores combined tasks like Headword.
+   * Ignores combined tasks like Word or Display as.
    */
   public findTask(field: FieldId, wsId?: string): Task | undefined {
     return TasksService.findIn(this.listTasks(), field, wsId);
@@ -89,6 +93,14 @@ export class TasksService {
   public static findIn(tasks: Task[], field: FieldId, wsId?: string): Task | undefined {
     return tasks.find(task =>
       task.subjectWritingSystemId === wsId && task.subjectFields.length === 1 && task.subjectFields[0] === field);
+  }
+
+  /** The writing system the task fills in. Undefined for tasks without one, e.g. Part of speech. */
+  public writingSystemOf(task: Task): IWritingSystem | undefined {
+    if (!task.subjectWritingSystemId) return undefined;
+    const writingSystems = task.subjectWritingSystemType === WritingSystemType.Vernacular
+      ? this.writingSystemService.vernacular : this.writingSystemService.analysis;
+    return writingSystems.find(ws => ws.wsId === task.subjectWritingSystemId);
   }
 
   public senseTasks() {
@@ -170,8 +182,9 @@ export class TasksService {
     for (const writingSystem of vernacular) {
       const taskHeadword: Task = {
         id: `entry-no-headword-${writingSystem.wsId}`,
-        fieldLabel: msg`Headword`,
-        description: vt(msg`The entry's main form, for entries that have none yet`, msg`The word's main form, for words that have none yet`),
+        // Either field will do. Not "Headword": that is worked out from these two, so nobody can fill it in.
+        fieldLabel: vt(msg`Lexeme form or Citation form`, msg`Word or Display as`),
+        description: vt(msg`For entries that have neither yet`, msg`For words that have neither yet`),
         contextFields: ['lexemeForm', 'citationForm', 'gloss', 'definition'],
         subject: gt`Missing Headword ${writingSystem.abbreviation}`,
         subjectType: 'entry',
@@ -280,10 +293,9 @@ export class TasksService {
         subjectWritingSystemType: writingSystem.type,
         prompt: writingSystem.isAudio ? gt`Record a Translation of the Example sentence` : gt`Translate the Example sentence`,
         taskKind: 'provide-missing',
-        // Each condition is its own "any example" check, so an entry with one translated example and another
-        // that has no sentence matches with nothing to translate, and "to go" never reaches 0. Known and
-        // accepted; the fix is a filter key that checks one example (#3081).
-        gridifyFilter: [hasSentence, `Senses.ExampleSentences.Translations.Text[${writingSystem.wsId}]=`].filter(Boolean).join(', '),
+        // The second part looks only at examples with a sentence, or "to go" could never reach 0.
+        // It counts a sentence in any writing system, so the first keeps out those only in ones that aren't shown.
+        gridifyFilter: [hasSentence, `Senses.ExampleSentences.SentenceTranslation[${writingSystem.wsId}]=`].filter(Boolean).join(', '),
         getSubjectValue: s => TasksService.getTranslationValue(s as IExampleSentence, writingSystem.wsId),
         isComplete: s => !!TasksService.getTranslationValue(s as IExampleSentence, writingSystem.wsId)
       };
