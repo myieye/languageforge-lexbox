@@ -193,8 +193,9 @@ public class FwDataMiniLcmApi(
                 Cache.ServiceLocator.WritingSystemManager.GetOrSet(writingSystem.WsId.Code, out ws);
                 // One FieldWorks already has (in the other list, or hidden) keeps its details
                 if (isNew) ws.Abbreviation = writingSystem.Abbreviation;
-                // FieldWorks only knows the names of registered languages, not of private-use ones
-                if (isNew && !string.IsNullOrEmpty(writingSystem.Name)) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
+                // FieldWorks only knows the names of registered languages, not of private-use ones.
+                // The code stands in for a missing name, so it isn't one.
+                if (isNew && !string.IsNullOrEmpty(writingSystem.Name) && writingSystem.Name != writingSystem.WsId.Code) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
                 // An audio one takes the font of its written language, as a copy made in FieldWorks does
                 if (isNew && writingSystem.IsAudio && !string.IsNullOrEmpty(writingSystem.Font)) ws.DefaultFont = new FontDefinition(writingSystem.Font);
                 // writingSystem.Font is intentionally not applied: we want to default to liblcm's per-language default.

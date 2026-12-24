@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwLiteProjectSync.Tests.Fixtures;
@@ -178,5 +179,53 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
         audio.Should().BeEquivalentTo(created, options => options.Excluding(ws => ws.Order));
         reopened.Cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems.Single(ws => ws.IsVoice)
             .DisplayLabel.Should().Contain("Unlisted");
+    }
+
+    [Fact]
+    public async Task ASavedProject_OnlyGainsTheAudioWritingSystem()
+    {
+        var folder = "audio-ws-files-" + Guid.NewGuid().ToString("N")[..8];
+        await using var services = new ServiceCollection().AddSyncServices(folder, mockFwProjectLoader: false).BuildServiceProvider();
+        var project = new FwDataProject("files", services.GetRequiredService<IOptions<FwDataBridgeConfig>>().Value.ProjectsFolder);
+        Directory.CreateDirectory(project.ProjectsPath);
+        services.GetRequiredService<IProjectLoader>().NewProject(project, "en", "en").Dispose();
+        var factory = services.GetRequiredService<FwDataFactory>();
+        async Task Edit(Func<IMiniLcmApi, Task> edit)
+        {
+            using (var api = factory.GetFwDataMiniLcmApi(project, false))
+            {
+                await edit(api);
+                api.Save();
+            }
+            await factory.CloseProjectAsync(project);
+        }
+        await Edit(api => api.CreateWritingSystem(new()
+        {
+            Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "fr", Name = "French", Abbreviation = "Fr", Font = "",
+        }));
+        var before = ReadProject();
+
+        await Edit(api => api.TurnOnAudio("en-Zxxx-x-audio"));
+
+        var after = ReadProject();
+        after.WritingSystemFiles.Keys.Should().BeEquivalentTo([.. before.WritingSystemFiles.Keys, "en-Zxxx-x-audio.ldml"]);
+        after.WritingSystemFiles.Remove("en-Zxxx-x-audio.ldml");
+        after.WritingSystemFiles.Should().BeEquivalentTo(before.WritingSystemFiles);
+        after.Lists.Should().Equal(before.Lists.Select(list => list.EndsWith("VernWss: en fr") ? list + " en-Zxxx-x-audio" : list));
+        before.Lists.Should().Contain("CurVernWss: en fr").And.HaveCount(4);
+        after.Others.Should().Be(before.Others);
+
+        (string[] Lists, string Others, Dictionary<string, string> WritingSystemFiles) ReadProject()
+        {
+            var xml = XDocument.Load(project.FilePath);
+            var lists = xml.Descendants()
+                .Where(e => e.Name.LocalName is "VernWss" or "CurVernWss" or "AnalysisWss" or "CurAnalysisWss").ToArray();
+            string[] values = [.. lists.Select(e => $"{e.Name.LocalName}: {e.Value.Trim()}")];
+            foreach (var list in lists) list.Remove();
+            foreach (var modified in xml.Descendants("DateModified").ToArray()) modified.Remove();
+            return (values, string.Join('\n', xml.Root!.Elements().Select(e => e.ToString()).Order()),
+                Directory.GetFiles(Path.Combine(Path.GetDirectoryName(project.FilePath)!, "WritingSystemStore"), "*.ldml")
+                    .ToDictionary(file => Path.GetFileName(file), File.ReadAllText));
+        }
     }
 }
