@@ -124,7 +124,7 @@ the entries, and then saves a snapshot of it. The merge after that deletes the n
 
 What does work is a snapshot from the time of the backup: regenerate it at the last Harmony commit from before the backup
 (`POST /api/fw-lite/sync/regenerate-snapshot/{projectId}?commitId=...`, admins only) before anyone syncs. The merge then sees the newer
-entries as FieldWorks Lite's, and adds them to FwData.
+entries as FieldWorks Lite's, and adds them to FwData. If a merge is pending, the route refuses at first: see "A pending merge" below.
 
 That doesn't cover audio and pictures. Every job, also one that syncs Harmony only (`sync-harmony`), deletes files in FieldWorks Lite that the repo
 doesn't have. So add newer files to the backup before restoring it, and don't run `sync-harmony` on an older one.
