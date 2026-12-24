@@ -30,7 +30,7 @@
   const writingSystemService = useWritingSystemService();
   const partOfSpeechService = usePartsOfSpeech();
   const viewService = useViewService();
-  const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossVal(entry?.senses?.[0], viewService.currentView));
+  const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossIn(entry?.senses?.[0], viewService.currentView));
   const partOfSpeech = $derived(entry?.senses?.[0]?.partOfSpeech);
 
   // Generate random widths for skeleton UI elements
@@ -71,14 +71,14 @@
         {#if fallbackWs}
           <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
         {/if}
-        {#if best?.value}{best.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+        {#if best?.value}<span lang={best.ws.wsId}>{best.value}</span><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
       </span>
       {@render badge?.()}
     </h2>
     {#if entry.senses.length}
       <div class="flex justify-between items-end">
-        <div class="text-sm text-muted-foreground">
-          {sensePreview}
+        <div class="text-sm text-muted-foreground" lang={sensePreview?.ws.wsId}>
+          {sensePreview?.value}
         </div>
         {#if partOfSpeech}
           <Badge data-no-search-highlight>
