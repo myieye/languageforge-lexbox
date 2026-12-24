@@ -56,7 +56,7 @@ public class ProjectLoader(IOptions<FwDataBridgeConfig> config) : IProjectLoader
             }
 
             Sldr.Initialize();
-            LcmClassNames.AddAll();
+            LcmStaticCaches.Fill();
             _init = true;
         }
     }
