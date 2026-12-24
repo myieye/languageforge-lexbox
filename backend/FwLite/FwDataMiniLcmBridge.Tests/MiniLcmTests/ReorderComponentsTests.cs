@@ -83,6 +83,72 @@ public class ReorderComponentsTests(ProjectLoaderFixture fixture) : IAsyncLifeti
         lexEntry.ComplexFormEntryRefs.Select(r => Forms(r.ComponentLexemesRS)).Should().Equal("a", "cb");
     }
 
+    /// <summary>
+    /// FW Lite shows the components of all references as one list. Each part of a case is a reference, as
+    /// components/PrimaryLexemes/ShowComplexFormsIn.
+    /// </summary>
+    [Theory]
+    [InlineData("ab/a/a c/c/c", "cab", "cab/ac/ac //")]
+    [InlineData("ab/a/ab c//c", "acb", "a/a/a cb//cb")]
+    [InlineData("ab/a/b c/c/c", "bca", "b//b ca/ca/c")]
+    [InlineData("ab/a/a c/c/", "cab", "cab/ac/a //")]
+    // in both references: FW Lite only knows the first place
+    [InlineData("ab/a/a ac/a/a", "bca", "b// ca/a/a")]
+    public async Task ReorderingComponents_OfTwoReferences_KeepsEachComponentInOne(string start, string newOrder, string expected)
+    {
+        await SetReferences(start);
+        var before = (await _api.GetEntry(_complexForm.Id))!;
+        var after = before.Copy();
+        after.Components = [.. newOrder.Select(form => before.Components.Single(c => c.ComponentHeadword == form.ToString()))];
+
+        await EntrySync.SyncComplexFormsAndComponents(before, after, _api);
+
+        (await _api.GetEntry(_complexForm.Id))!.Components.Select(c => c.ComponentHeadword).Should().Equal(newOrder.Select(form => form.ToString()));
+        References().Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task MovingAComponentBetweenTwoReferences_KeepsItInItsOwn()
+    {
+        await SetReferences("a/a/a bc/c/bc");
+        var components = (await _api.GetEntry(_complexForm.Id))!.Components;
+
+        await _api.MoveComplexFormComponent(components[2], new(components[0], components[1]));
+
+        References().Should().Be("a/a/a cb/c/bc");
+    }
+
+    [Fact]
+    public async Task AddingAComponentOfTheSecondReferenceAgain_DoesNothing()
+    {
+        await SetReferences("a/a/a bc//");
+
+        // a sync adds a relation from both of its entries, the second time without a position
+        await _api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexForm, _components[1]));
+
+        References().Should().Be("a/a/a bc//");
+    }
+
+    private string References() => string.Join(' ', _api.EntriesRepository.GetObject(_complexForm.Id).ComplexFormEntryRefs
+        .Select(r => $"{Forms(r.ComponentLexemesRS)}/{Forms(r.PrimaryLexemesRS)}/{Forms(r.ShowComplexFormsInRS)}"));
+
+    private async Task SetReferences(string references)
+    {
+        await _api.Cache.DoUsingNewOrCurrentUOW("Set up", "Undo set up", () =>
+        {
+            var lexEntry = _api.EntriesRepository.GetObject(_complexForm.Id);
+            _api.AddComplexFormLexEntryRef(lexEntry);
+            foreach (var (entryRef, lists) in lexEntry.ComplexFormEntryRefs.Zip(references.Split(' '), (entryRef, r) => (entryRef, r.Split('/'))))
+            {
+                Set(entryRef.ComponentLexemesRS, lists[0]);
+                Set(entryRef.PrimaryLexemesRS, lists[1]);
+                Set(entryRef.ShowComplexFormsInRS, lists[2]);
+            }
+            return ValueTask.CompletedTask;
+        });
+        References().Should().Be(references);
+    }
+
     private async Task SetLists(string primary, string shownIn)
     {
         await _api.Cache.DoUsingNewOrCurrentUOW("Set up", "Undo set up", () =>
@@ -92,13 +158,13 @@ public class ReorderComponentsTests(ProjectLoaderFixture fixture) : IAsyncLifeti
             Set(Reference.ShowComplexFormsInRS, shownIn);
             return ValueTask.CompletedTask;
         });
+    }
 
-        void Set(ILcmReferenceSequence<ICmObject> list, string forms)
-        {
-            list.Clear();
-            foreach (var form in forms)
-                list.Add(_api.EntriesRepository.GetObject(_components.Single(c => c.LexemeForm["en"] == form.ToString()).Id));
-        }
+    private void Set(ILcmReferenceSequence<ICmObject> list, string forms)
+    {
+        list.Clear();
+        foreach (var form in forms)
+            list.Add(_api.EntriesRepository.GetObject(_components.Single(c => c.LexemeForm["en"] == form.ToString()).Id));
     }
 
     private static string Forms(IEnumerable<ICmObject> entries) => string.Concat(entries.Cast<ILexEntry>().Select(e => e.HeadWord.Text));

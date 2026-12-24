@@ -1322,6 +1322,15 @@ public class FwDataMiniLcmApi(
     {
         var previousComponentId = between?.Previous?.ComponentSenseId ?? between?.Previous?.ComponentEntryId;
         var nextComponentId = between?.Next?.ComponentSenseId ?? between?.Next?.ComponentEntryId;
+
+        // Prevents adding duplicates (which ComponentLexemesRS.Insert is susceptible to)
+        if (lexComplexForm.ComplexFormEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Contains(lexComponent)) is { } currentRef)
+        {
+            if (previousComponentId is null && nextComponentId is null) return;
+            MoveComponent(lexComplexForm, currentRef, lexComponent, previousComponentId, nextComponentId);
+            return;
+        }
+
         //there could be multiple valid refs, but we have no way of selecting which one to use so just use the first as that's what LCM does
         //we want to prefer the component which has the same guid as the previous or next component, if it exists
         var entryRef = lexComplexForm.ComplexFormEntryRefs
@@ -1333,14 +1342,6 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-
-        // Prevents adding duplicates (which ComponentLexemesRS.Insert is susceptible to)
-        if (entryRef.ComponentLexemesRS.Contains(lexComponent))
-        {
-            if (previousComponentId is null && nextComponentId is null) return;
-            ReorderComponent(entryRef.ComponentLexemesRS, lexComponent, previousComponentId, nextComponentId);
-            return;
-        }
 
         var previousComponent = entryRef.ComponentLexemesRS.FirstOrDefault(s => s.Guid == previousComponentId);
         if (previousComponent is not null)
@@ -1370,19 +1371,37 @@ public class FwDataMiniLcmApi(
     }
 
     /// <summary>
-    /// Inserts the component at its new place before removing it from the old one. If it were gone in between, LCM would also
-    /// take it out of PrimaryLexemes and ShowComplexFormsIn, which decide where FieldWorks shows the complex form.
+    /// Keeps the component in PrimaryLexemes and ShowComplexFormsIn, which decide where FieldWorks shows the complex form.
+    /// LCM takes it out of both when it leaves ComponentLexemes.
     /// </summary>
-    private static void ReorderComponent(ILcmReferenceSequence<ICmObject> components, ICmObject component, Guid? previousId, Guid? nextId)
+    private static void MoveComponent(ILexEntry lexComplexForm, ILexEntryRef currentRef, ICmObject component, Guid? previousId, Guid? nextId)
     {
+        // We show the components of all references as one list, so the new neighbours can be in another reference
+        var newRef = HasNeighbour(currentRef) ? currentRef : lexComplexForm.ComplexFormEntryRefs.FirstOrDefault(HasNeighbour) ?? currentRef;
+        var components = newRef.ComponentLexemesRS;
         var previous = components.FirstOrDefault(c => c.Guid == previousId);
         var next = components.FirstOrDefault(c => c.Guid == nextId);
         var newIndex = previous is not null ? components.IndexOf(previous) + 1
             : next is not null ? components.IndexOf(next)
             : components.Count;
         var oldIndex = components.IndexOf(component);
+        // Inserted before it's removed: LCM leaves the two lists alone while the component is still there
         components.Insert(newIndex, component);
-        components.RemoveAt(oldIndex < newIndex ? oldIndex : oldIndex + 1);
+        if (oldIndex >= 0) components.RemoveAt(oldIndex < newIndex ? oldIndex : oldIndex + 1);
+        if (newRef == currentRef) return;
+
+        if (oldIndex < 0)
+        {
+            if (currentRef.PrimaryLexemesRS.Contains(component)) newRef.PrimaryLexemesRS.Add(component);
+            // LCM also shows the complex form under a component that becomes primary
+            var isShown = newRef.ShowComplexFormsInRS.Contains(component);
+            var shouldBeShown = currentRef.ShowComplexFormsInRS.Contains(component);
+            if (shouldBeShown && !isShown) newRef.ShowComplexFormsInRS.Add(component);
+            if (!shouldBeShown && isShown) newRef.ShowComplexFormsInRS.Remove(component);
+        }
+        currentRef.ComponentLexemesRS.Remove(component);
+
+        bool HasNeighbour(ILexEntryRef entryRef) => entryRef.ComponentLexemesRS.Any(c => c.Guid == previousId || c.Guid == nextId);
     }
 
     internal void RemoveComplexFormComponent(ILexEntry lexEntry, ComplexFormComponent component)
