@@ -109,13 +109,13 @@ describe('mergeEdit', () => {
     expect(removed).toEqual({merged: entryWith(otherStored), conflicts: []});
   });
 
-  it('unticks a type and removes a link though the backend numbered the types anew', () => {
+  it('unticks a type and removes a link though the backend lists the types in another order', () => {
     function entryWith(...types: object[]) {
       return {id: 'e', variants: [{id: 'l', variantEntryId: 'v', mainEntryId: 'e', hideMinorEntry: false, comment: {}, types}]};
     }
-    const before = entryWith({id: 'plural', order: 2}, {id: 'free', order: 3});
-    const stored = entryWith({id: 'plural'}, {id: 'free', order: 2});
-    for (const after of [entryWith({id: 'plural', order: 2}), {id: 'e', variants: []}])
+    const before = entryWith({id: 'plural'}, {id: 'free'});
+    const stored = entryWith({id: 'free'}, {id: 'plural'});
+    for (const after of [entryWith({id: 'plural'}), {id: 'e', variants: []}])
       expect(mergeEdit<object>(before, after, stored)).toEqual({merged: after, conflicts: []});
   });
 
@@ -141,7 +141,7 @@ describe('mergeEdit', () => {
 it('changedTexts finds typed texts, without ids, linked items or cleared fields', () => {
   const before = {...entry('a', 'b'), publishIn: []};
   const after = {
-    ...entry('a', ''), note: {en: rich('note')}, publishIn: [{id: 'p', name: {en: 'Main'}}], variants: [{id: 'l', variantEntryId: 'v', mainEntryId: 'a', variantHeadword: 'linked'}],
+    ...entry('a', ''), note: {en: rich('note')}, publishIn: [{id: 'p', name: {en: 'Main'}}], variants: [{id: 'l', variantEntryId: 'v', mainEntryId: 'a', types: [], variantHeadword: 'linked'}],
     senses: [{id: 'a', gloss: {en: ''}}, {id: 'c', gloss: {en: 'c'}, exampleSentences: [{id: 'x', sentence: {en: rich('example')}}]}],
   };
   expect(changedTexts(before, after).sort()).toEqual(['c', 'example', 'note']);

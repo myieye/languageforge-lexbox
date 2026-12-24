@@ -101,15 +101,15 @@ export function same(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Ignores what the backend changes when it stores an entry: it decomposes a text, omits an empty one and gives a
- * link's types other order numbers.
+ * Ignores what the backend changes when it stores an entry: it decomposes a text, omits an empty one and may
+ * list a link's types in another order.
  */
 function comparable(value: unknown): string | undefined {
-  return JSON.stringify(value, (key, part: unknown) => {
-    if (key === 'order' || part === '' || part === null || (isRichString(part) && !asString(part))) return undefined;
+  return JSON.stringify(value, (_key, part: unknown) => {
+    if (part === '' || part === null || (isRichString(part) && !asString(part))) return undefined;
     if (!part || typeof part !== 'object' || Array.isArray(part)) return part;
     if (isComponent(part)) return [idOf(part), part.componentEntryId];
-    if (isVariantLink(part)) return [variantKey(part), part.types, part.hideMinorEntry, part.comment];
+    if (isVariantLink(part)) return [variantKey(part), part.types.map((type) => type.id).sort(), part.hideMinorEntry, part.comment];
     return Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)));
   })?.normalize();
 }
