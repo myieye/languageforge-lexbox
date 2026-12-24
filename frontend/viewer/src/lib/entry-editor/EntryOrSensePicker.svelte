@@ -11,6 +11,7 @@
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {SortField} from '$lib/dotnet-types';
+  import {onEditorCommit} from '$lib/components/editor/editor-root.svelte';
   import NewEntryButton from './NewEntryButton.svelte';
   import {resource, watch} from 'runed';
   import {Button, buttonVariants} from '$lib/components/ui/button';
@@ -44,6 +45,8 @@
     disableEntry?: ((entry: IEntry) => false | { reason: string, disableSenses?: true }) | undefined;
     disableSense?: ((sense: ISense, entry: IEntry) => false | string) | undefined;
     mode?: 'entries-and-senses' | 'only-entries';
+    /** Resolves to the reason why the selection can't be picked: the dialog shows it and stays open */
+    refuse?: (selection: EntrySenseSelection) => Promise<string | undefined>;
     pick?: (selection: EntrySenseSelection) => void;
     trigger?: DialogTriggerProps['child'];
   }
@@ -55,6 +58,7 @@
     disableEntry,
     disableSense,
     mode = 'entries-and-senses',
+    refuse,
     pick,
     trigger,
   }: Props = $props();
@@ -102,10 +106,34 @@
     fetchCount += PAGE_SIZE;
   }
 
-  function onPick() {
-    pick?.({entry: selectedEntry!, sense: selectedSense});
+  let checking = $state(false);
+  let refusal = $state<string>();
+  watch([() => selectedEntry, () => selectedSense], () => {
+    refusal = undefined;
+    checking = false;
+  });
+
+  async function onPick() {
+    const selection = {entry: selectedEntry!, sense: selectedSense};
+    // The user can close the dialog or select something else meanwhile
+    const isCurrent = () => open && selectedEntry === selection.entry && selectedSense === selection.sense;
+    if (refuse) {
+      checking = true;
+      try {
+        const reason = await refuse(selection);
+        if (!isCurrent()) return;
+        refusal = reason;
+      } finally {
+        if (isCurrent()) checking = false;
+      }
+      if (refusal) return;
+    }
+    pick?.(selection);
     open = false;
   }
+
+  // Another entry is about to be shown, e.g. after going back: what is picked would be linked to that one
+  onEditorCommit(() => (open = false));
 
   $effect(() => {
     if (!open) {
@@ -118,6 +146,7 @@
     selectedEntry = undefined;
     selectedSense = undefined;
     addedEntries = [];
+    refusal = undefined;
   }
 
   // async function onClickAddSense(entry: IEntry): Promise<void> {
@@ -273,8 +302,11 @@
           </button>-->
         </div>
       {/if}
+      {#if refusal}
+        <p role="alert" class="px-4 pt-4 text-sm text-destructive wrap-break-word">{refusal}</p>
+      {/if}
       <SubmitOrCancel
-        canSubmit={!!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
+        canSubmit={!checking && !refusal && !!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
         onCancel={() => open = false}
         onSubmit={onPick}
         submitLabel={$t`Select ${selectedSense ? pt($t`Sense`, $t`Meaning`, viewService.currentView) : pt($t`Entry`, $t`Word`, viewService.currentView)}`}

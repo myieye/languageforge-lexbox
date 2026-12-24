@@ -7,6 +7,7 @@
     IChangeContext,
     IChangeEntity,
     IComplexFormComponent,
+    IVariant,
     ICustomView,
     IEntry,
     IExampleSentence,
@@ -63,6 +64,10 @@
 
   const secondSense: ISense = {...sense, id: 'second-sense', gloss: {en: 'dance'}, partOfSpeechId: partsOfSpeech[0].id};
   const twoSenses: IEntry = {...other, senses: [other.senses[0], secondSense]};
+  const variantLink: IVariant = {
+    id: 'variant-link', variantEntryId: longHeadword.id, variantHeadword: 'variant', mainEntryId: twoSenses.id, mainSenseId: secondSense.id,
+    mainHeadword: 'dance', types: [{id: 'a32f1d1c-4832-46a2-9732-c2276d6547e8', order: 1}], hideMinorEntry: false, comment: {},
+  };
   const senseLink: IComplexFormComponent = {...link, componentSenseId: secondSense.id};
   const staleSenseLink: IComplexFormComponent = {...link, componentSenseId: 'removed-sense'};
 
@@ -104,6 +109,10 @@
       affected: [{...longHeadword, deletedAt: '2026-10-02T10:00:00Z'}, twoSenses]},
     {title: 'Component removed', changeName: 'Delete component', entityType: 'ComplexFormComponent', before: link, after: {...link, deletedAt: '2026-10-02T10:00:00Z'},
       affected: [longHeadword, other]},
+    {title: 'Variant added', changeName: 'Add variant', entityType: 'Variant', after: variantLink, affected: [longHeadword, twoSenses]},
+    {title: 'Variant type changed', changeName: 'Add variant type', entityType: 'Variant', before: {...variantLink, types: []} as IVariant, after: variantLink, affected: [longHeadword, twoSenses]},
+    {title: 'Variant comment changed', changeName: 'Edit variant', entityType: 'Variant', before: variantLink, after: {...variantLink, hideMinorEntry: true} as IVariant, affected: [longHeadword, twoSenses]},
+    {title: 'Variant removed', changeName: 'Delete variant', entityType: 'Variant', before: variantLink, after: {...variantLink, deletedAt: '2026-10-02T10:00:00Z'}, affected: [longHeadword, twoSenses]},
     {title: 'Component reorder', changeName: 'Reorder component', entityType: 'ComplexFormComponent', before: link, after: {...link, order: 2} as IComplexFormComponent,
       affected: [longHeadword, other], $type: 'SetOrderChange:ComplexFormComponent'},
     {title: 'Part of speech edit', changeName: 'Edit part of speech', entityType: 'PartOfSpeech', before: posBefore, after: posAfter},

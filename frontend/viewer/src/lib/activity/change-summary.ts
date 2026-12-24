@@ -52,6 +52,10 @@ export type ChangeFact =
   | {kind: 'moveSense'}
   | {kind: 'moveExample'}
   | {kind: 'componentLink'; action: 'add' | 'remove'}
+  // Subject is the variant, target its main entry
+  | {kind: 'variantLink'; action: 'add' | 'remove' | 'change'}
+  // A type of a variant link, named by the target
+  | {kind: 'variantType'; action: 'add' | 'remove' | 'reorder'}
   | {kind: 'setDefaultTranslation'}
   // A sense picture (a develop feature): added/removed/updated one, or reordered the list. Subject is the sense.
   | {kind: 'sensePicture'; action: 'add' | 'remove' | 'update' | 'reorder'}
@@ -278,6 +282,11 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
 
   AddEntryComponentChange: () => [{kind: 'componentLink', action: 'add'}],
 
+  AddVariantChange: () => [{kind: 'variantLink', action: 'add'}],
+  AddVariantTypeChange: () => [{kind: 'variantType', action: 'add'}],
+  RemoveVariantTypeChange: () => [{kind: 'variantType', action: 'remove'}],
+  ReorderVariantTypeChange: () => [{kind: 'variantType', action: 'reorder'}],
+
   AddTranslationChange: () => [{kind: 'addItem', entity: 'example', fieldId: 'translations'}],
   RemoveTranslationChange: () => [{kind: 'removeItem', entity: 'example', fieldId: 'translations'}],
   UpdateTranslationChange: () => [{kind: 'changeField', entity: 'example', fieldId: 'translations'}],
@@ -325,6 +334,7 @@ function jsonPatchFacts(suffix: string, change: unknown): ChangeFact[] {
       : [];
     return facts.length ? facts : [{kind: 'generic', text: humanizeType(`jsonPatch:${suffix}`)}];
   }
+  if (suffix === 'Variant') return [{kind: 'variantLink', action: 'change'}];
   const object = objectKind(suffix);
   if (object) {
     const operations = prop(change, 'patchDocument');
@@ -340,6 +350,7 @@ function deleteFacts(suffix: string): ChangeFact[] {
   const entity = mainEntity(suffix);
   if (entity) return [{kind: 'delete', entity}];
   if (suffix === 'ComplexFormComponent') return [{kind: 'componentLink', action: 'remove'}];
+  if (suffix === 'Variant') return [{kind: 'variantLink', action: 'remove'}];
   if (suffix === 'UserComment') return [{kind: 'comment', action: 'delete'}];
   if (suffix === 'CommentThread') return [{kind: 'commentThread', action: 'delete'}];
   const object = objectKind(suffix);
@@ -487,11 +498,13 @@ export function factCategory(fact: ChangeFact): FactCategory {
     case 'reorder':
       return 'reordered';
     case 'componentLink':
+    case 'variantLink':
       return fact.action === 'add' ? 'added' : fact.action === 'remove' ? 'removed' : 'changed';
     case 'comment':
       return fact.action === 'add' ? 'added' : fact.action === 'delete' ? 'removed' : 'changed';
     case 'commentThread':
       return fact.action === 'delete' ? 'removed' : 'changed';
+    case 'variantType':
     case 'sensePicture':
       return fact.action === 'add' ? 'added' : fact.action === 'remove' ? 'removed' : fact.action === 'reorder' ? 'reordered' : 'changed';
     case 'mediaResource':

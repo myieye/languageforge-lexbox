@@ -1,6 +1,12 @@
 <script lang="ts">
   import type {IEntry, ISense} from '$lib/dotnet-types';
-  import {usePartsOfSpeech, asString, useWritingSystemService} from '$project/data';
+  import {
+    usePartsOfSpeech,
+    asString,
+    unspecifiedVariantTypeId,
+    useVariantTypeNames,
+    useWritingSystemService,
+  } from '$project/data';
   import type {HTMLAttributes} from 'svelte/elements';
   import {Icon} from '$lib/components/ui/icon';
   import {cn} from '$lib/utils';
@@ -9,6 +15,7 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import {showsField} from '$lib/views/view-data';
   import type {FieldId} from '$lib/views/entity-config';
+  import {t} from 'svelte-i18n-lingui';
   let {
     entry,
     showLinks = false,
@@ -43,6 +50,20 @@
 
   const wsService = useWritingSystemService();
   const viewService = useViewService();
+  const variantTypeNames = useVariantTypeNames();
+
+  const variantOf = $derived(
+    // Once per main entry: the links to its senses would look like repetitions
+    [...new Set(entry.variantOf.map(({mainEntryId}) => mainEntryId))]
+      .map((mainEntryId) => {
+        const links = entry.variantOf.filter((variant) => variant.mainEntryId === mainEntryId);
+        const typeRefs = links.flatMap((variant) => variant.types).filter(({id}) => id !== unspecifiedVariantTypeId);
+        const types = [...new Set(variantTypeNames(typeRefs))].join(', ');
+        const headword = links[0].mainHeadword || '–';
+        return types ? `${headword} (${types})` : headword;
+      })
+      .join('; '),
+  );
 
   function shows(fieldId: FieldId, inView = respectView): boolean {
     return !inView || showsField(viewService.currentView, fieldId);
@@ -134,6 +155,12 @@
     {@render actions?.()}
   </div>
   <Headwords {entry} {respectView} class={cn('mr-1', headwordClass)} />
+  {#if variantOf}
+    <!-- Shown whatever the view hides: without it a variant looks like a duplicate -->
+    <span class="text-muted-foreground" data-no-search-highlight data-testid="preview-variant-of"
+      >{$t`variant of ${variantOf}`}</span
+    >
+  {/if}
   {#each senses as sense (sense.id)}
     {#if numbered}
       {#if inline}

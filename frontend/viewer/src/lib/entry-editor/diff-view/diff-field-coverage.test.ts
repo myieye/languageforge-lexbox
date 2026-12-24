@@ -17,9 +17,9 @@ function renderedFieldIds(file: string): string[] {
   return [...source.matchAll(/fieldId="(\w+)"/g)].map((m) => m[1]);
 }
 
-// Links between entries. Each link is its own ComplexFormComponent change with its own preview, so the primitives leave them out.
+// Links between entries. Each link is its own ComplexFormComponent or Variant change with its own preview, so the primitives leave them out.
 const NOT_DIFFED: Partial<Record<EntityType, string[]>> = {
-  entry: ['complexForms', 'components'],
+  entry: ['complexForms', 'components', 'variantOf', 'variants'],
   sense: ['complexForms'],
 };
 
@@ -36,8 +36,7 @@ const SHOWN_OUTSIDE_VIEW: Partial<Record<EntityType, string[]>> = {
 
 // Model keys whose changes a primitive doesn't show: a change to only these reads "No visible changes".
 const NOT_VISIBLE: Record<'entry' | 'sense' | 'example', string[]> = {
-  // Variants aren't shown in the app yet
-  entry: ['id', 'deletedAt', 'senses', 'variantOf', 'variants', ...NOT_DIFFED.entry ?? []],
+  entry: ['id', 'deletedAt', 'senses', ...NOT_DIFFED.entry ?? []],
   // partOfSpeechId is the source of truth
   sense: ['id', 'deletedAt', 'entryId', 'partOfSpeech', 'exampleSentences'],
   example: ['id', 'deletedAt', 'senseId'],

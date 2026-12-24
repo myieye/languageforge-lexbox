@@ -38,6 +38,7 @@
   import OverrideFields from '$lib/views/OverrideFields.svelte';
   import {useDrafts} from '../drafts.svelte';
   import {changedTexts} from '../merge-edit';
+  import {deleteWarning} from '../variant-links';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
@@ -158,7 +159,7 @@
 
   async function deleteSense(sense: ISense) {
     const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
-    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label)) return;
+    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label, {warning: deleteWarning(entry, sense.id)})) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }

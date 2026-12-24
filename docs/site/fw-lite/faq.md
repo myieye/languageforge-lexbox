@@ -29,9 +29,9 @@ it has its own [help and documentation](https://software.sil.org/fieldworks/help
 
 ## What can I work on in FieldWorks Lite?
 
-The dictionary: words, meanings, definitions, example sentences, and the pictures and sound
-files that go with them. Other parts of a FieldWorks Classic project are not shown, and
-some dictionary fields, such as custom fields and variants, aren't shown yet.
+The dictionary: words, meanings, definitions, example sentences, [variants](/fw-lite/variants),
+and the pictures and sound files that go with them. Other parts of a FieldWorks Classic project
+are not shown, and some dictionary fields, such as custom fields, aren't shown yet.
 
 ## Which devices can I use it on?
 

@@ -34,6 +34,7 @@
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
+  import VariantBadge from '$lib/entry-editor/VariantBadge.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
   import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
   import {useRestoreEntry} from '$lib/restore/use-restore-entry';
@@ -274,6 +275,7 @@
           {#if bestHeadword}{bestHeadword}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
         </h2>
         <div class="flex shrink-0">
+          <div class="flex h-9 items-center px-1"><VariantBadge {entry} /></div>
           <ReadonlyChip />
           {#if step}
             {@const previous = pt($t`Previous entry`, $t`Previous word`, viewService.currentView)}

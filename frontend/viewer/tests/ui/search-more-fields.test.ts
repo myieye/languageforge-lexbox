@@ -19,6 +19,8 @@ async function createEntry(page: Page, headword: string, definition: string, tra
       morphType: 'Stem' as never,
       components: [],
       complexForms: [],
+      variantOf: [],
+      variants: [],
       complexFormTypes: [],
       publishIn: [],
       homographNumber: 0,

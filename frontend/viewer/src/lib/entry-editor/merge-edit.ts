@@ -1,6 +1,7 @@
-import type {IComplexFormComponent} from '$lib/dotnet-types';
+import type {IComplexFormComponent, IVariant} from '$lib/dotnet-types';
 import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
 import {asString} from '$project/data';
+import {variantKey} from './variant-links';
 
 type Item = {id: string};
 export type Edit<T> = {before: T; after: T};
@@ -75,7 +76,7 @@ function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: C
 }
 
 const NOT_TYPED_TEXT =
-  /^(id|partOfSpeech|semanticDomains|publishIn|complexFormTypes|components|complexForms|pictures)$|Id$|At$/;
+  /^(id|partOfSpeech|semanticDomains|publishIn|complexFormTypes|components|complexForms|variantOf|variants|pictures)$|Id$|At$/;
 
 /**
  * The texts in `after` that `before` doesn't have in the same place.
@@ -96,12 +97,16 @@ export function same(a: unknown, b: unknown): boolean {
   return comparable(a) === comparable(b);
 }
 
-/** Ignores what the backend changes when it stores a text: it decomposes it, and omits an empty one. */
+/**
+ * Ignores what the backend changes when it stores an entry: it decomposes a text, omits an empty one and gives a
+ * link's types other order numbers.
+ */
 function comparable(value: unknown): string | undefined {
-  return JSON.stringify(value, (_key, part: unknown) => {
-    if (part === '' || part === null || (isRichString(part) && !asString(part))) return undefined;
+  return JSON.stringify(value, (key, part: unknown) => {
+    if (key === 'order' || part === '' || part === null || (isRichString(part) && !asString(part))) return undefined;
     if (!part || typeof part !== 'object' || Array.isArray(part)) return part;
     if (isComponent(part)) return [idOf(part), part.componentEntryId];
+    if (isVariantLink(part)) return [variantKey(part), part.types, part.hideMinorEntry, part.comment];
     return Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)));
   })?.normalize();
 }
@@ -111,10 +116,11 @@ function find(list: Item[], wanted: Item): Item | undefined {
 }
 
 /**
- * The backend doesn't return the id of a component, so it is recognised by what it links. Not by the entry of a linked
- * sense: the sense can move to another entry, and the link with it.
+ * A component or variant gets another id from the backend, or none, so it is recognised by what it links. Not by the
+ * entry of a linked sense: the sense can move to another entry, and the link with it.
  */
-function idOf(item: Item | IComplexFormComponent): string {
+function idOf(item: Item | IComplexFormComponent | IVariant): string {
+  if (isVariantLink(item)) return [item.variantEntryId, item.mainSenseId ?? item.mainEntryId].join();
   if (!isComponent(item)) return item.id;
   return [item.complexFormEntryId, item.componentSenseId ?? item.componentEntryId].join();
 }
@@ -123,13 +129,17 @@ function isComponent(value: object): value is IComplexFormComponent {
   return 'complexFormEntryId' in value;
 }
 
+function isVariantLink(value: object): value is IVariant {
+  return 'variantEntryId' in value;
+}
+
 /** The order of the items that are also in `other`. */
 function order(list: Item[], other: Item[]): string {
   return list.filter((item) => find(other, item)).map(idOf).join();
 }
 
 function isList(value: unknown): value is Item[] {
-  return Array.isArray(value) && value.every((item) => isObject(item) && ('id' in item || isComponent(item)));
+  return Array.isArray(value) && value.every((item) => isObject(item) && ('id' in item || isComponent(item) || isVariantLink(item)));
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

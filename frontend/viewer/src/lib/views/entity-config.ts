@@ -26,8 +26,8 @@ type EntityModels = {entry: IEntry; sense: ISense; example: IExampleSentence};
 
 // Model fields with no editor field. A new model field has to be added here or to entityConfig, so it can't be forgotten.
 type NotEditorFields = {
-  // homographNumber and variants aren't shown anywhere yet
-  entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber' | 'variantOf' | 'variants';
+  // homographNumber is shown with the headword
+  entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber';
   sense: 'id' | 'deletedAt' | 'entryId' | 'partOfSpeech' | 'exampleSentences';
   example: 'id' | 'deletedAt' | 'senseId';
 };
@@ -79,6 +79,14 @@ export const entityConfig = {
     components: {
       label: msg`Components`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Components_field.htm',
+    },
+    variantOf: {
+      label: msg`Variant of`,
+      helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Variant_of_field.htm',
+    },
+    variants: {
+      label: msg`Variants`,
+      helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Variants_level_fields/Variants_field.htm',
     },
     literalMeaning: {
       label: msg`Literal meaning`,
