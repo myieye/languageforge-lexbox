@@ -177,15 +177,15 @@ public class CrdtEntryApi(
             ..await ToPublications(entry.PublishIn).ToArrayAsync(),
             ..options.IncludeComplexFormsAndComponents ?
                 await ToComplexFormComponents(entry.Components).ToArrayAsync() :
-                Enumerable.Empty<AddEntryComponentChange>(),
+                Enumerable.Empty<IChange>(),
             ..options.IncludeComplexFormsAndComponents ?
                 await ToComplexFormComponents(entry.ComplexForms).ToArrayAsync() :
-                Enumerable.Empty<AddEntryComponentChange>(),
+                Enumerable.Empty<IChange>(),
             ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync()
         ]);
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
 
-        async IAsyncEnumerable<AddEntryComponentChange> ToComplexFormComponents(IList<ComplexFormComponent> complexFormComponents)
+        async IAsyncEnumerable<IChange> ToComplexFormComponents(IList<ComplexFormComponent> complexFormComponents)
         {
             var currOrder = 1;
             foreach (var complexFormComponent in complexFormComponents)
@@ -223,7 +223,10 @@ public class CrdtEntryApi(
                 else
                 {
                     // the entry is a component, so we let its complex-form pick the order
-                    yield return await repo.CreateComplexFormComponentChange(complexFormComponent);
+                    foreach (var change in await repo.CreateComplexFormComponentChanges(complexFormComponent))
+                    {
+                        yield return change;
+                    }
                 }
             }
         }

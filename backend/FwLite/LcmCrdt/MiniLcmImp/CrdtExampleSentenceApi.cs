@@ -18,8 +18,9 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         BetweenPosition? between = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        exampleSentence.Order = await OrderPicker.PickOrder(repo.ExampleSentences.Where(s => s.SenseId == senseId), between);
-        await harmonyChangeWriter.AddChange(new CreateExampleSentenceChange(exampleSentence, senseId));
+        var placement = await PlaceExample(repo, senseId, exampleSentence.Id, between);
+        exampleSentence.Order = placement.Order;
+        await harmonyChangeWriter.AddChanges([new CreateExampleSentenceChange(exampleSentence, senseId), .. placement.MovedChanges<ExampleSentence>()]);
     }
 
     public async Task<ExampleSentence> CreateExampleSentence(Guid entryId,
@@ -87,13 +88,13 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         {
             // see MoveSense
             _ = await GetExampleSentence(repo, entryId, senseId, exampleId) ?? throw NotFoundException.ForType<ExampleSentence>(exampleId);
-            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ExampleSentence>(exampleId, await PickExampleOrder(repo, senseId, between)));
+            await Reorder(repo, senseId, exampleId, between);
             return;
         }
         if (!await repo.ExampleSentences.AnyAsyncEF(e => e.Id == exampleId)) throw NotFoundException.ForType<ExampleSentence>(exampleId);
         var targetSense = await repo.GetSense(senseId) ?? throw NotFoundException.ForType<Sense>(senseId);
         CrdtSenseApi.VerifySenseBelongsToEntry(entryId, targetSense);
-        await harmonyChangeWriter.AddChange(new MoveExampleSentenceToSenseChange(exampleId, senseId, await PickExampleOrder(repo, senseId, between)));
+        await Reparent(repo, senseId, exampleId, between);
     }
 
     public async Task SubmitMoveExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, BetweenPosition position, MoveKind kind = MoveKind.Reorder)
@@ -104,17 +105,29 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
             // the example is gone or was reparented on this side: the reorder is moot, skip it
             var example = await repo.GetExampleSentence(exampleSentenceId);
             if (example is null || example.SenseId != senseId) return;
-            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ExampleSentence>(exampleSentenceId, await PickExampleOrder(repo, senseId, position)));
+            await Reorder(repo, senseId, exampleSentenceId, position);
             return;
         }
         // no target checks: a reparented target sense is fine (the example follows it), and so is a deleted one
         // (the move change then deletes the example, delete wins)
-        await harmonyChangeWriter.AddChange(new MoveExampleSentenceToSenseChange(exampleSentenceId, senseId, await PickExampleOrder(repo, senseId, position)));
+        await Reparent(repo, senseId, exampleSentenceId, position);
     }
 
-    private static async Task<double> PickExampleOrder(MiniLcmRepository repo, Guid senseId, BetweenPosition between)
+    private async Task Reorder(MiniLcmRepository repo, Guid senseId, Guid exampleId, BetweenPosition between)
     {
-        return await OrderPicker.PickOrder(repo.ExampleSentences.Where(s => s.SenseId == senseId), between);
+        var placement = await PlaceExample(repo, senseId, exampleId, between);
+        await harmonyChangeWriter.AddChanges([new Changes.SetOrderChange<ExampleSentence>(exampleId, placement.Order), .. placement.MovedChanges<ExampleSentence>()]);
+    }
+
+    private async Task Reparent(MiniLcmRepository repo, Guid senseId, Guid exampleId, BetweenPosition between)
+    {
+        var placement = await PlaceExample(repo, senseId, exampleId, between);
+        await harmonyChangeWriter.AddChanges([new MoveExampleSentenceToSenseChange(exampleId, senseId, placement.Order), .. placement.MovedChanges<ExampleSentence>()]);
+    }
+
+    private static async Task<OrderPicker.Placement> PlaceExample(MiniLcmRepository repo, Guid senseId, Guid exampleId, BetweenPosition? between)
+    {
+        return await OrderPicker.Place(repo.ExampleSentences.Where(s => s.SenseId == senseId), exampleId, between);
     }
 
     public async Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)
