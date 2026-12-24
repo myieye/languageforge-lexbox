@@ -244,7 +244,7 @@ test.describe('Text typed in a task', () => {
       const [sense] = entry.senses;
       const translations = [{id: '22222222-2222-4222-8222-222222222222', text: {en: {spans: [{text, ws: 'en'}]}}}];
       const example = {id: '33333333-3333-4333-8333-333333333333', senseId: sense.id, sentence: {}, translations};
-      await api.updateEntry(entry, {...entry, senses: [{...sense, exampleSentences: [example]}]} as IEntry);
+      await api.updateEntry(entry, {...entry, senses: [{...sense, exampleSentences: [example]}]});
     }, [ids[0], text]);
     await setTranslation('before');
     await page.evaluate(() => {
