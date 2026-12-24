@@ -267,6 +267,20 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         (await simulation.GlossesInSnapshot()).LiteWord.Should().Be("one");
     }
 
+    /// <summary>A sync that stopped after the merge's snapshot became the project's leaves only the record, which means nothing any more</summary>
+    [Fact]
+    public async Task RegeneratingTheSnapshot_WorksAfterAStopAtTheEndOfAMerge()
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, fault: null, CrashPoint.AfterReplacingTheSnapshot);
+
+        var result = await simulation.RegenerateSnapshot(discardPendingMerge: true);
+
+        result.Result.Should().BeOfType<Ok>();
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+    }
+
     [Fact]
     public async Task RegeneratingTheSnapshot_KeepsSyncsOutUntilItIsDone()
     {

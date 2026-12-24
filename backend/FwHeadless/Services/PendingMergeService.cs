@@ -105,6 +105,8 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
 
     protected virtual void Remove(FwDataProject project)
     {
+        // Already removed, for example by Get after a sync that stopped at its very end
+        if (!Directory.Exists(Folder(project))) return;
         // The state goes first, because without it the rest means nothing
         File.Delete(StatePath(project));
         Directory.Delete(Folder(project), recursive: true);
