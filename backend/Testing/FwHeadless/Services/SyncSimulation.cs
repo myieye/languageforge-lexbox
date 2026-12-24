@@ -147,6 +147,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     /// <summary>Runs once, when a merge has compared everything and has written nothing down yet</summary>
     public Func<Task>? DuringNextMerge { get; set; }
 
+    /// <summary>The next merge says that it changes FwData, even if it doesn't. Then there is nothing to commit.</summary>
+    public bool CountTooManyChanges { get; set; }
+
     /// <summary>The next merge isn't sent to Lexbox, and nobody notices</summary>
     public bool LoseNextUpload { get; set; }
 
@@ -408,6 +411,8 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
                     await action();
                 }
                 simulation.CrashAt(CrashPoint.BeforeRecordingTheMerge);
+                if (simulation.CountTooManyChanges) result = result with { FwdataChanges = result.FwdataChanges + 1 };
+                simulation.CountTooManyChanges = false;
                 if (beforeSave is not null) await beforeSave(result);
             });
         }

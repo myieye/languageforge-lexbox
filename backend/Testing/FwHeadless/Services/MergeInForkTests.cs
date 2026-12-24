@@ -77,6 +77,23 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(expected);
     }
 
+    /// <summary>Some changes are counted that change nothing in FwData, and then hg has no commit that could tell that the merge was sent.</summary>
+    [Fact]
+    public async Task AMergeWithoutACommit_IsFinishedToo()
+    {
+        await using var simulation = await template.StartSimulation();
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.CountTooManyChanges = true;
+        simulation.NextCrash = CrashPoint.AfterUpload;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        (await simulation.GlossesInLite()).FieldWorksWord.Should().Be("fieldworks");
+        await simulation.EditInLite(simulation.FieldWorksWord, "changed again");
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "changed again"));
+    }
+
     /// <summary>The merge doesn't send that edit to FieldWorks, so it may not note that both sides have it.</summary>
     [Theory]
     [InlineData(false, false)]
@@ -108,6 +125,8 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         {
             simulation.NextCrash = crash;
             (await simulation.SyncUnlessKilled()).Should().BeNull();
+            Directory.GetFiles(simulation.FwDataProject.ProjectsPath, "*.sqlite", SearchOption.AllDirectories)
+                .Should().HaveCount(2, "the last fork may stay for debugging, but not all of them");
         }
         simulation.Hub.NextFault = SendReceiveFault.ValidationFails;
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
