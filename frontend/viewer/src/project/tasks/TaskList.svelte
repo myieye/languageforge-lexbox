@@ -18,6 +18,7 @@
   import {useProjectStorage} from '$lib/storage';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {useTasksStats} from './tasks-stats.svelte';
+  import {COLLECT_WORDS_ID} from './collect/collect-task';
   import {tick} from 'svelte';
   import {watch} from 'runed';
 
@@ -287,6 +288,18 @@
           </ul>
         </section>
       {/if}
+    {/if}
+
+    {#if !drilledIn}
+      <section class="flex max-w-md flex-col gap-3">
+        <h2 class="text-base font-semibold">{pt($t`New entries`, $t`New words`, viewService.currentView)}</h2>
+        <div class="overflow-hidden rounded-lg border">
+          <ChoiceRow starts data-task-id={COLLECT_WORDS_ID} onclick={() => onSelect(COLLECT_WORDS_ID, 'list')}>
+            <span class="font-medium">{$t`Collect words`}</span>
+            <span class="text-muted-foreground text-sm">{$t`Think of words for one topic at a time`}</span>
+          </ChoiceRow>
+        </div>
+      </section>
     {/if}
 
     <section class="flex flex-col gap-3">

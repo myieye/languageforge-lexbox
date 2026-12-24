@@ -41,6 +41,14 @@ msgstr ""
 msgid "“{0}” changed an entry"
 msgstr ""
 
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "\"{0}\" is already in the dictionary. Is it one of these?"
+msgstr ""
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "\"{0}\" is already in this topic."
+msgstr ""
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
 msgstr ""
@@ -55,6 +63,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "\"{0}\" was added for everyone on this project."
+msgstr ""
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "\"{0}\" was already in the dictionary. Added to this topic."
 msgstr ""
 
 #: src/lib/plugins/PluginRunView.svelte
@@ -83,6 +95,10 @@ msgstr "(disunting)"
 
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "(empty)"
+msgstr ""
+
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "(no gloss)"
 msgstr ""
 
 #. Activity-log line: placeholder shown in place of a newly created entry's name when it has no headword text yet.
@@ -168,6 +184,11 @@ msgstr "{0} MB"
 msgid "{0} of {1} done"
 msgstr ""
 
+#: src/project/tasks/collect/DomainOverview.svelte
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "{0} of {1} topics have words"
+msgstr ""
+
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "{0} replies"
 msgstr "{0} balasan"
@@ -227,10 +248,18 @@ msgstr "{num, plural, one {# komen belum dibaca} other {# komen belum dibaca}}"
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# perkataan lagi} other {# perkataan lagi}}"
 
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "{num, plural, one {# word} other {# words}}"
+msgstr ""
+
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "{num, plural, one {Show # more...} other {Show # more...}}"
 msgstr "{num, plural, one {Tunjukkan # lebih banyak...} other {Tunjukkan # lebih banyak...}}"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "{num, plural, one {You added # word} other {You added # words}}"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "You filled in # word"
@@ -412,6 +441,10 @@ msgstr "Aktiviti"
 msgid "Activity view failed"
 msgstr ""
 
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Add"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
@@ -469,6 +502,10 @@ msgstr "Tambah Contoh"
 msgid "Add Meaning"
 msgstr "Tambah Makna"
 
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Add more to {0}"
+msgstr ""
+
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Add my version"
 msgstr ""
@@ -507,6 +544,10 @@ msgstr "Tambah beberapa entri terlebih dahulu."
 msgid "Add some words first."
 msgstr "Tambah beberapa patah perkataan dahulu."
 
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "add to {0}"
+msgstr ""
+
 #. Subtitle of a placeholder row shown at the end of the entry list while searching (also in the no-results state)
 #. The search text is displayed above it as a headword; clicking opens the new-entry dialog pre-filled with that text
 #: src/project/browse/EntriesList.svelte
@@ -537,6 +578,10 @@ msgstr ""
 #: src/lib/activity/ActivityView.svelte
 #: src/lib/entry-editor/diff-view/DiffMarker.svelte
 msgid "Added"
+msgstr ""
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Added \"{0}\"."
 msgstr ""
 
 #. Activity-log line in the dictionary edit history. {0} = singular noun for a list-item type (e.g. "semantic domain", "complex form type", "publication", "translation"). A second chip with the new item's name follows this text.
@@ -806,6 +851,8 @@ msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
+#: src/project/tasks/collect/DomainCards.svelte
+#: src/project/tasks/collect/ExistingWords.svelte
 msgid "Back"
 msgstr "Balik"
 
@@ -1006,6 +1053,10 @@ msgstr "Menyemak kemas kini..."
 msgid "Choose a folder"
 msgstr ""
 
+#: src/project/tasks/collect/CollectView.svelte
+msgid "Choose a topic"
+msgstr ""
+
 #. Button label
 #: src/lib/components/ThemePicker.svelte
 msgid "Choose theme"
@@ -1073,6 +1124,8 @@ msgid "Code"
 msgstr "Kod"
 
 #: src/lib/plugins/PluginsView.svelte
+#: src/project/tasks/TaskList.svelte
+#: src/project/tasks/TasksView.svelte
 msgid "Collect words"
 msgstr ""
 
@@ -1197,6 +1250,10 @@ msgstr ""
 
 #: src/lib/author/NameDialog.svelte
 msgid "Continue"
+msgstr ""
+
+#: src/project/tasks/collect/CollectView.svelte
+msgid "Continue with {0}"
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -2224,6 +2281,14 @@ msgstr "Tapis..."
 msgid "Filters"
 msgstr "Penapis"
 
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "Find a topic"
+msgstr ""
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "Find a topic, like \"choir\""
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
 #. Search field placeholder in picker
@@ -2246,6 +2311,10 @@ msgstr "Cari perkataan..."
 #: src/project/tasks/ReviewList.svelte
 msgid "Finish"
 msgstr "Tamatkan"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Finish this topic"
+msgstr ""
 
 #: src/project/sync/FolderPicker.svelte
 msgid "Folder path"
@@ -2307,8 +2376,13 @@ msgstr "Dapatkan sokongan"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/dashboard/DashboardView.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Gloss"
 msgstr "Glos"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Gloss {0} of {1}"
+msgstr ""
 
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Gloss or Definition is required"
@@ -2466,6 +2540,10 @@ msgstr ""
 #: src/home/Server.svelte
 msgid "I don't see my project"
 msgstr "Saya tidak nampak projek saya"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "I know no more words"
+msgstr ""
 
 #. Toggle switch label in the delete confirmation dialog when the action is flagged as dangerous (e.g. deleting a project).
 #. User must enable this switch before the Delete button is enabled.
@@ -3028,6 +3106,10 @@ msgstr "Tampilan Tersuai Baru"
 msgid "New data"
 msgstr "Data baru"
 
+#: src/project/tasks/TaskList.svelte
+msgid "New entries"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "New Word"
 #. Dialog title for creating new entry
@@ -3063,6 +3145,10 @@ msgstr ""
 msgid "New Word"
 msgstr "Perkataan Baru"
 
+#: src/project/tasks/TaskList.svelte
+msgid "New words"
+msgstr ""
+
 #. Sort option in activity view — most recent commit first.
 #: src/lib/activity/ActivityFilter.svelte
 msgid "Newest first"
@@ -3080,6 +3166,14 @@ msgstr "Sasaran seterusnya: {0}. {1} tinggal."
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Next picture"
 msgstr "Gambar seterusnya"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Next question"
+msgstr ""
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Next topic: {0}"
+msgstr ""
 
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "No"
@@ -3219,6 +3313,10 @@ msgstr "Tiada entri serupa ditemui"
 msgid "No similar words found"
 msgstr "Tiada perkataan serupa ditemui"
 
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "No topics found. Try a more general word."
+msgstr ""
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."
 msgstr "Tiada sistem tulisan tempatan yang dikonfigurasikan."
@@ -3235,6 +3333,18 @@ msgstr ""
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "No words found"
 msgstr "Tiada perkataan ditemui"
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "No words yet"
+msgstr ""
+
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "No, it means \"{0}\""
+msgstr ""
+
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "No, it's another word"
+msgstr ""
 
 #. Selection option for optional fields
 #. Dropdown option: No value is selected (e.g. no part of speech or semantic domains)
@@ -3272,6 +3382,10 @@ msgstr ""
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Not logged in, unable to open file"
+msgstr ""
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Not saved. Try again"
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
@@ -3367,6 +3481,10 @@ msgstr ""
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "Satu komit FieldWorks Classic mungkin terdiri daripada perubahan pada berbilang entri atau medan. Sebaliknya, satu komit mungkin hanya menjejaskan data yang tidak diselaraskan ke FieldWorks Lite."
 
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "One level up"
+msgstr ""
+
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
 msgstr ""
@@ -3386,6 +3504,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
+msgstr ""
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "Only where words are missing"
 msgstr ""
 
 #. Button to open downloaded project
@@ -3806,6 +3928,10 @@ msgstr ""
 msgid "Publish Word in"
 msgstr "Terbitkan Perkataan dalam"
 
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Question {0} of {1}"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Read this project's dictionary"
@@ -3969,6 +4095,10 @@ msgstr "Jauh sahaja"
 #: src/lib/entry-editor/ItemListItem.svelte
 msgid "Remove"
 msgstr "Tanggalkan"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Remove {0}"
+msgstr ""
 
 #. Button to delete audio from entry
 #: src/lib/components/field-editors/audio-input.svelte
@@ -4167,6 +4297,7 @@ msgstr "Perkataan yang sama"
 
 #: src/lib/author/NameDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Save"
 msgstr "Simpan"
 
@@ -4517,6 +4648,7 @@ msgstr "Saiz:"
 
 #. Button to skip question
 #: src/project/tasks/SubjectPopup.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Skip"
 msgstr "Langkau"
 
@@ -4570,6 +4702,10 @@ msgstr "Mulakan perbualan"
 msgid "Start a conversation…"
 msgstr "Mulakan perbualan…"
 
+#: src/project/tasks/collect/CollectView.svelte
+msgid "Start with {0}, which has no words yet"
+msgstr ""
+
 #. Screen-reader-only hint on Tasks list rows that open a task straight away (instead of showing a language list).
 #: src/project/tasks/TaskList.svelte
 msgid "Starts the task"
@@ -4591,6 +4727,10 @@ msgstr ""
 #: src/lib/components/ThemePicker.svelte
 msgid "stone"
 msgstr "batu"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Stop here"
+msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Stop sharing"
@@ -4875,6 +5015,10 @@ msgstr "Perubahan ini belum dimuat naik. Pastikan anda dalam talian dan log masu
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr ""
 
+#: src/project/tasks/TaskList.svelte
+msgid "Think of words for one topic at a time"
+msgstr ""
+
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
 #: src/project/browse/EntryView.svelte
 msgid "This {0} was deleted"
@@ -4978,6 +5122,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "This plugin runs from an entry's menu. Pick an entry to preview it with."
+msgstr ""
+
+#: src/project/tasks/collect/CollectView.svelte
+msgid "This project has no semantic domains."
 msgstr ""
 
 #. Help message
@@ -5457,6 +5605,10 @@ msgstr "Kami mengumpul data penggunaan untuk memahami bagaimana FieldWorks Lite 
 msgid "What can a plugin do?"
 msgstr ""
 
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "What does this word mean?"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "What it asks for"
 msgstr ""
@@ -5464,6 +5616,10 @@ msgstr ""
 #. Short description under the Translation field name in the Tasks list.
 #: src/project/tasks/tasks-service.ts
 msgid "What the example sentence means"
+msgstr ""
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "What words do you know for “{0}”?"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
@@ -5533,6 +5689,7 @@ msgstr "Perkataan"
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryMenu.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Word"
 msgstr "Perkataan"
 
@@ -5568,6 +5725,14 @@ msgstr ""
 #. Group header in morph type lists: whole words and multi-word phrases (stems, phrases, etc.), as opposed to affixes and clitics.
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
+msgstr ""
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "Words for {0} itself"
+msgstr ""
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Words in this topic"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
@@ -5643,6 +5808,10 @@ msgstr ""
 #: src/home/Server.svelte
 msgid "You don't have permission to download project {0} from {1}"
 msgstr "Anda tidak mempunyai kebenaran untuk memuat turun projek {0} daripada {1}"
+
+#: src/project/tasks/collect/CollectView.svelte
+msgid "You get questions about one topic at a time. Type every word that comes to mind."
+msgstr ""
 
 #. Error message when user attempts to download a project that has already been downloaded locally
 #: src/home/Server.svelte
