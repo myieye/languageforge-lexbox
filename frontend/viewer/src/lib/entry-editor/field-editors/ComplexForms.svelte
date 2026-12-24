@@ -11,6 +11,7 @@
   import type {ReadonlyDeep} from 'type-fest';
   import {senseDialogDescription} from '../sense-ref';
   import {useLinkedEntries} from '../linked-entries.svelte';
+  import {useRefuseLoop} from '../link-loops';
 
   type Props = {
     /** All of the entry's complex forms; only the ones linked to `sense` (or, without it, to the whole entry) are shown */
@@ -31,6 +32,7 @@
 
   let writingSystemService = useWritingSystemService();
   const viewService = useViewService();
+  const refuseLoop = useRefuseLoop();
   const linkedEntries = useLinkedEntries(() => value.map(cf => cf.complexFormEntryId));
 
   function isShownHere(cf: IComplexFormComponent): boolean {
@@ -43,7 +45,9 @@
     value = [...value.filter(cf => !isShownHere(cf)), ...newShown];
   }
 
-  function addComplexForm(selection: EntrySenseSelection) {
+  async function addComplexForm(selection: EntrySenseSelection): Promise<string | undefined> {
+    const refusal = await refuseLoop({fromId: selection.entry.id, toId: entry.id, picked: selection.entry});
+    if (refusal) return refusal;
     const complexForm: IComplexFormComponent = {
       id: randomId(),
       complexFormEntryId: selection.entry.id,

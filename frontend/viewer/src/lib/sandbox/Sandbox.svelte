@@ -213,7 +213,7 @@
                         bind:open={openPicker}
                         disableEntry={disableEntry}
                         mode={pickerMode}
-                        pick={(e) => selectedEntryHistory.push(e)}/>
+                        pick={(e) => void selectedEntryHistory.push(e)}/>
     <div>
       {#each selectedEntryHistory as selected (selected.entry.id)}
         <p>

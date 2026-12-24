@@ -44,7 +44,8 @@
     disableEntry?: ((entry: IEntry) => false | { reason: string, disableSenses?: true }) | undefined;
     disableSense?: ((sense: ISense, entry: IEntry) => false | string) | undefined;
     mode?: 'entries-and-senses' | 'only-entries';
-    pick?: (selection: EntrySenseSelection) => void;
+    /** Resolve to a message to refuse the selection: the dialog shows it and stays open */
+    pick?: (selection: EntrySenseSelection) => void | Promise<string | void>;
     trigger?: DialogTriggerProps['child'];
   }
 
@@ -102,9 +103,20 @@
     fetchCount += PAGE_SIZE;
   }
 
-  function onPick() {
-    pick?.({entry: selectedEntry!, sense: selectedSense});
-    open = false;
+  let picking = $state(false);
+  let refusal = $state<string>();
+  watch([() => selectedEntry, () => selectedSense], () => {
+    refusal = undefined;
+  });
+
+  async function onPick() {
+    picking = true;
+    try {
+      refusal = await pick?.({entry: selectedEntry!, sense: selectedSense}) || undefined;
+    } finally {
+      picking = false;
+    }
+    if (!refusal) open = false;
   }
 
   $effect(() => {
@@ -118,6 +130,7 @@
     selectedEntry = undefined;
     selectedSense = undefined;
     addedEntries = [];
+    refusal = undefined;
   }
 
   // async function onClickAddSense(entry: IEntry): Promise<void> {
@@ -273,8 +286,11 @@
           </button>-->
         </div>
       {/if}
+      {#if refusal}
+        <p role="alert" class="px-4 pt-4 text-sm text-destructive wrap-break-word">{refusal}</p>
+      {/if}
       <SubmitOrCancel
-        canSubmit={!!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
+        canSubmit={!picking && !refusal && !!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
         onCancel={() => open = false}
         onSubmit={onPick}
         submitLabel={$t`Select ${selectedSense ? pt($t`Sense`, $t`Meaning`, viewService.currentView) : pt($t`Entry`, $t`Word`, viewService.currentView)}`}

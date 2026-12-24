@@ -10,6 +10,7 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import type {ReadonlyDeep} from 'type-fest';
   import {useLinkedEntries} from '../linked-entries.svelte';
+  import {useRefuseLoop} from '../link-loops';
   import {linkLabel, senseLabelInEntry} from '../sense-ref';
 
   type Props = {
@@ -28,6 +29,7 @@
 
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
+  const refuseLoop = useRefuseLoop();
   const linkedEntries = useLinkedEntries(() => value.map(c => c.componentEntryId));
 
   function componentLabel(component: IComplexFormComponent): string | undefined {
@@ -39,7 +41,9 @@
     );
   }
 
-  function addComponent(selection: EntrySenseSelection) {
+  async function addComponent(selection: EntrySenseSelection): Promise<string | undefined> {
+    const refusal = await refuseLoop({fromId: entry.id, toId: selection.entry.id, picked: selection.entry});
+    if (refusal) return refusal;
     const component: IComplexFormComponent = {
       id: randomId(),
       complexFormEntryId: entry.id,
