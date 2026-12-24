@@ -4,12 +4,12 @@
   /** full: wraps instead of cutting parts off */
   const {parts, full = false}: {parts: LinkLabelParts; full?: boolean} = $props();
 
-  const headword = $derived({text: parts.headword, class: 'truncate'});
+  const headword = $derived({text: parts.headword, class: 'truncate shrink-[9999]'});
   // Far apart, so that each gives way completely before the next one loses a pixel
   const senseParts = $derived([
     {text: parts.number?.toString(), class: 'shrink-0'},
-    {text: parts.partOfSpeech, class: `italic font-normal ${isShort(parts.partOfSpeech) ? 'shrink-0' : 'truncate min-w-12 shrink-[99999999]'}`},
-    {text: parts.text, class: isShort(parts.text) ? 'shrink-0' : 'truncate min-w-12 shrink-[9999]'},
+    {text: parts.partOfSpeech, class: `truncate italic font-normal ${isShort(parts.partOfSpeech) ? '' : 'min-w-12 shrink-[999999999999]'}`},
+    {text: parts.text, class: `truncate ${isShort(parts.text) ? '' : 'min-w-12 shrink-[99999999]'}`},
   ].filter(part => part.text));
 
   const segments = $derived([
@@ -22,7 +22,7 @@
     return {text, class: 'shrink-0 whitespace-pre'};
   }
 
-  // Cutting it would leave nothing to recognise
+  // Cut last, as little of it would be left to recognise
   function isShort(text = ''): boolean {
     return text.length <= 6;
   }

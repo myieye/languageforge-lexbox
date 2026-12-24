@@ -151,6 +151,17 @@ test.describe('Link labels', () => {
     expect(cut).toEqual(['the raised ground along the edge of a river or a stream']);
   });
 
+  test('wide short parts are cut too when nothing else is left to cut', async ({page}) => {
+    await seed(page, {headword: '词词词词词词词词词词', gloss: '词词词词词词', partOfSpeech: '词词词词词词'});
+    await page.setViewportSize({width: 360, height: 740});
+    await projectPage.selectEntryByFilter('qriverbank');
+    const label = badges(page).first().locator('span', {has: page.locator('bdi')});
+    await expect(label.locator('bdi')).toHaveCount(8);
+    await label.evaluate(element => element.style.width = '150px');
+    const [end, labelEnd] = await label.evaluate(element => [element.lastElementChild!.getBoundingClientRect().right, element.getBoundingClientRect().right]);
+    expect(end).toBeLessThanOrEqual(labelEnd + 1);
+  });
+
   test('the menu of a link shows the text that is cut off, and only then', async ({page}) => {
     await seed(page, {partOfSpeech: 'Verbo transitivo com objeto indireto preposicionado', gloss: 'edge of a river'});
     await projectPage.selectEntryByFilter('qriverbank');
