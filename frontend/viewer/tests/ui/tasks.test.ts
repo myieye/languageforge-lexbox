@@ -348,6 +348,34 @@ test('task drawer: Skip leaves the total as it was', async ({page}) => {
   await expect(progress).toHaveAttribute('aria-valuetext', '0 of 3 done');
 });
 
+test('task drawer: a slow count for a closed word does not replace the total of the open one', async ({page}) => {
+  await page.goto(`${tasksUrl}?taskId=missing-part-of-speech`);
+  await leaveWithoutPartOfSpeech(page, {'!!one': 1, '!!two': 2});
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const getEntryIndex = api.getEntryIndex.bind(api);
+    let first = true;
+    api.getEntryIndex = async (...args) => {
+      if (first) {
+        first = false;
+        await new Promise((resolve) => window.addEventListener('first-count', resolve, {once: true}));
+      }
+      return getEntryIndex(...args);
+    };
+  });
+  const dialog = page.getByRole('dialog');
+  const progress = dialog.getByRole('progressbar', {name: 'Progress'});
+  await page.getByRole('row', {name: /!!one/}).click();
+  await dialog.getByRole('button', {name: 'Close'}).last().click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('row', {name: /!!two/}).click();
+  await expect(progress).toHaveAttribute('aria-valuetext', '0 of 2 done');
+  await page.evaluate(() => window.dispatchEvent(new Event('first-count')));
+  // the first count, 3, needs a moment to arrive
+  await page.waitForTimeout(1000);
+  await expect(progress).toHaveAttribute('aria-valuetext', '0 of 2 done');
+});
+
 test('task drawer: says which language to fill in, by name', async ({page}) => {
   await page.goto(`${tasksUrl}?taskId=entry-no-headword-seh-fonipa-x-etic`);
   await expect(page.getByRole('heading', {level: 1, name: 'Word or Display as'})).toBeVisible();
