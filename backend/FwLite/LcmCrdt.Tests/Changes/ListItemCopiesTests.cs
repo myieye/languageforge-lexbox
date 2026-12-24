@@ -25,6 +25,7 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
     ];
 
     private readonly Entry _entry = new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "entry" } };
+    private readonly Entry _variantEntry = new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "variant" } };
     private readonly Sense _sense = new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "sense" } };
 
     private static readonly Type[] ListItems =
@@ -54,10 +55,26 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
                 new ReplacePublicationChange(_entry.Id, publication, publication.Id),
             ],
             ComplexFormType complexFormType => [new AddComplexFormTypeChange(_entry.Id, complexFormType)],
+            // the entries hold neither, they get their variants when they are read. The link has the ids of its types
+            VariantType variantType => ChangesThatRefer(variantType),
             // an entry holds only the kind, which is an enum
             MorphType morphType => [new CreateEntryChange(new Entry { Id = Guid.NewGuid(), MorphType = morphType.Kind })],
             _ => throw new NotImplementedException($"List here how entries and senses refer to a {item.GetType().Name}"),
         };
+    }
+
+    private IChange[] ChangesThatRefer(VariantType variantType)
+    {
+        var link = new Variant { Id = Guid.NewGuid(), VariantEntryId = _variantEntry.Id, MainEntryId = _entry.Id };
+        return
+        [
+            new AddVariantChange(link),
+            new AddVariantTypeChange(link.Id, variantType.Id),
+            new AddVariantChange(new Variant
+            {
+                Id = Guid.NewGuid(), VariantEntryId = _variantEntry.Id, MainEntryId = _entry.Id, MainSenseId = _sense.Id, Types = [variantType.ToRef()],
+            }),
+        ];
     }
 
     private static IChange CreateChange(IPossibility item)
@@ -68,6 +85,7 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
             PartOfSpeech partOfSpeech => new CreatePartOfSpeechChange(partOfSpeech.Id, partOfSpeech.Name),
             Publication publication => new CreatePublicationChange(publication.Id, publication.Name),
             ComplexFormType complexFormType => new CreateComplexFormType(complexFormType.Id, complexFormType.Name),
+            VariantType variantType => new CreateVariantTypeChange(variantType.Id, variantType.Name),
             MorphType morphType => new CreateMorphTypeChange(morphType),
             _ => throw new NotImplementedException($"List here how a {item.GetType().Name} is created"),
         };
@@ -78,7 +96,7 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
     public async Task LongTextsStayOffReferrers(Type type)
     {
         var item = CreateItemWithTexts(type);
-        await AddChanges([new CreateEntryChange(_entry), new CreateSenseChange(_sense, _entry.Id)]);
+        await AddChanges([new CreateEntryChange(_entry), new CreateSenseChange(_sense, _entry.Id), new CreateEntryChange(_variantEntry)]);
         // the project already has every morph type
         if (item is not MorphType)
         {
