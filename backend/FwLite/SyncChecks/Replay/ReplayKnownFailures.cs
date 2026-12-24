@@ -89,11 +89,8 @@ public static class ReplayKnownFailures
             (WrongValue, "LexSense.(owner)", [("46de7b5cf060", 10), ("594857a4001e", 3)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx moved senses that are used in texts to another entry. When sync moves such a sense, liblcm points the word analysis at an allomorph of the new entry and copies its text. If none has the same forms and recordings, it adds an allomorph with those of the old entry, which FLEx's own result doesn't have.",
-            (Damaged, "MoForm(not the lexeme form).(created)", [("46de7b5cf060", 3)]),
-            (Damaged, "WfiMorphBundle.Form", [("46de7b5cf060", 4)]),
-            (WrongValue, "LexEntry.AlternateForms", [("46de7b5cf060", 3)]),
-            (WrongValue, "WfiMorphBundle.Morph", [("46de7b5cf060", 3)])),
+            "FLEx moved a sense that is used in texts to another entry. When sync moves such a sense, liblcm points the word analysis at an allomorph of the new entry and copies its text.",
+            (Damaged, "WfiMorphBundle.Form", [("46de7b5cf060", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "A sense got a part of speech, and FLEx used its old, empty grammatical info object for a new sense. Sync puts the part of speech in that object, or deletes it if another one already has the same. The new sense gets no grammatical info. Every sense has the right part of speech.",
@@ -108,21 +105,25 @@ public static class ReplayKnownFailures
         .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives an object a new modified date though nothing in it changed, after a change to other entries",
             (Damaged, "LangProject.DateModified (nothing else changed)", [("46de7b5cf060", 1), ("594857a4001e", 1)]),
-            (Damaged, "LexEntry.DateModified (nothing else changed)", [("2612c66affb0", 4), ("b6e15dc63109", 1), ("46de7b5cf060", 1), ("594857a4001e", 1)]),
+            (Damaged, "LexEntry.DateModified (nothing else changed)", [("b6e15dc63109", 1), ("46de7b5cf060", 1), ("594857a4001e", 1)]),
             (Damaged, "ReversalIndex.DateModified (nothing else changed)", [("b6e15dc63109", 2), ("4cebe65071e9", 2), ("6ec6a25d6087", 2)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx deleted the main entry of a variant, and keeps the reference without a target. Sync deletes the reference with its last target.",
-            (Damaged, "LexEntryRef(variant).(deleted)", [("a57a55e0f7d1", 2), ("4cebe65071e9", 1)]),
-            (Damaged, "LexEntry.EntryRefs", [("a57a55e0f7d1", 2), ("4cebe65071e9", 1)])),
+            (Damaged, "LexEntryRef(variant).(deleted)", [("2612c66affb0", 4), ("a57a55e0f7d1", 2), ("4cebe65071e9", 1)]),
+            (Damaged, "LexEntry.EntryRefs", [("2612c66affb0", 4), ("a57a55e0f7d1", 2), ("4cebe65071e9", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a second reference from a variant to a main entry it already had one to. FwLite shows both as one link.",
             (NotApplied, "LexEntryRef(variant).(created)", [("fad224e434ea", 1), ("9fa123437514", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
+            "FLEx added a variant reference without a main entry. FwLite doesn't show it, so sync can't create it.",
+            (NotApplied, "LexEntryRef(variant).(created)", [("2612c66affb0", 1)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
             "The first variant link that is read has no headword in the default writing system. SQLite has no type for the empty value, so linq2db logs an error at the first link that has one, and reads that query more slowly. The values are right.",
-            (ErrorLogged, "LinqToDB.Data.DataConnection", [("fad224e434ea", 4), ("9fa123437514", 4), ("4cebe65071e9", 4), ("e1173e162cf7", 4)])),
+            (ErrorLogged, "LinqToDB.Data.DataConnection", [("fad224e434ea", 4), ("9fa123437514", 4), ("4cebe65071e9", 4), ("e1173e162cf7", 4), ("2612c66affb0", 4)])),
     ];
 
     private static IEnumerable<KnownFailure> SameBug(string issue, string situation,
