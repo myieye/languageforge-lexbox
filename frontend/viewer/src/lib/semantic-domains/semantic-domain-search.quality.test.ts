@@ -119,6 +119,57 @@ const EXPECTED: Record<string, string[]> = {
   gossip: ['3.5.1.8.4'],
   pillow: ['5.1.1.3'],
   hammer: ['6.7.2', '6.7.5'],
+  // A second person's words, also written down before running the search on them
+  eggs: ['1.6.3.1', '5.2.3.2.3'],
+  firewood: ['5.5.6'],
+  bucket: ['6.7.7'],
+  broom: ['5.6.5'],
+  rooster: ['6.3.6.1'],
+  python: ['1.6.1.3.1'],
+  monkey: ['1.6.1.1.1'],
+  elephant: ['1.6.1.1.3', '1.6.1.1'],
+  frog: ['1.6.1.4'],
+  ants: ['1.6.1.7'],
+  banana: ['6.2.1.4.2', '5.2.3.1.2'],
+  cassava: ['6.2.1.2.2', '5.2.3.1.5'],
+  beans: ['5.2.3.1.1', '5.2.3.1.3', '6.2.1.3'],
+  porridge: ['5.2.3.4', '5.2.3.1.1'],
+  spoon: ['5.2.2.8', '5.2.1.3'],
+  plate: ['5.2.2.8'],
+  mat: ['5.1.1.3', '6.6.4.2', '5.1.1', '5.1.2'],
+  blanket: ['5.1.1.3', '5.7'],
+  elbow: ['2.1.3.1', '2.1.6'],
+  knee: ['2.1.3.2', '2.1.6'],
+  tongue: ['2.1.1.4'],
+  belly: ['2.1.2', '2.1.8.2'],
+  liver: ['2.1.8'],
+  diarrhea: ['2.5.2.3', '2.2.8'],
+  malaria: ['2.5.2', '2.5.6.2'],
+  wound: ['2.5.3'],
+  twins: ['2.6.3.7'],
+  'bride price': ['2.6.1.1', '2.6.1.2'],
+  widow: ['4.1.9.3'],
+  stepmother: ['4.1.9.2', '4.1.9.1.2', '4.1.9'],
+  chief: ['4.6.1', '4.5.1'],
+  enemies: ['4.8.2.9'],
+  spear: ['4.8.3.7', '6.4.1'],
+  dancing: ['4.2.4'],
+  singing: ['4.2.3.3'],
+  whistle: ['4.2.3.5', '4.2.3.3', '3.5.6.1', '2.3.2.3', '4.2.3.2'],
+  debt: ['6.8.5.3', '6.8.5'],
+  coins: ['6.8.6', '6.8.6.1'],
+  hut: ['6.5.1.1', '6.5.1.2'],
+  'fishing net': ['6.4.5.1', '6.4.5.3'],
+  rope: ['7.5.4.1', '6.6.4.1'],
+  planting: ['6.2.3'],
+  weeds: ['6.2.4.2', '6.2.4', '1.5.3', '1.5'],
+  harvesting: ['6.2.5'],
+  dust: ['1.2.2.1', '5.6.1'],
+  mud: ['1.2.2.1'],
+  rainbow: ['1.1.3.3', '1.1', '8.3.3.3.4', '1.1.3'],
+  'full moon': ['1.1.1.1'],
+  hungry: ['5.2.2.5'],
+  swimming: ['7.2.4.2.2'],
 };
 
 const template = JSON.parse(
@@ -126,7 +177,8 @@ const template = JSON.parse(
 ) as {SemanticDomains: {Id: string; Code: string; Name: {en: string}}[]};
 const words: Record<string, string> = exampleWords;
 const search = new SemanticDomainSearch(
-  template.SemanticDomains.map(({Id, Code, Name}) => ({
+  // In the order the app has them, which decides between equal matches
+  template.SemanticDomains.sort((a, b) => a.Code.localeCompare(b.Code)).map(({Id, Code, Name}) => ({
     domain: Code,
     code: Code,
     name: Name.en,
@@ -148,6 +200,7 @@ test('ordinary words find the domain a person expects', () => {
     return ranks.filter(({rank}) => !rank || rank > limit).map(({word}) => word);
   }
   // "shoe" and "ladder" find other sensible domains; the standard list doesn't have them where expected.
-  expect(missing(3)).toEqual(['shoe', 'ladder']);
+  // "planting" finds "Plant a field" after "Plant" and its parts.
+  expect(missing(3)).toEqual(['shoe', 'ladder', 'planting']);
   expect(missing(10)).toEqual(['shoe', 'ladder']);
 });

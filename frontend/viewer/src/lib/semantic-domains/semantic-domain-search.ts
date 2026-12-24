@@ -10,36 +10,114 @@ export interface SearchableDomain<T> {
 }
 
 interface IndexedDomain<T> extends SearchableDomain<T> {
-  label: string;
+  foldedLabel: string;
   foldedName: string;
   /** Newline-separated, so one indexOf finds out whether any word can match */
   foldedWords: string;
 }
 
-/** Best first. Whole words come before beginnings of words, so "sin" finds "sin" before "Sing". */
+/**
+ * Best first. Whole words come before beginnings of words, so "sin" finds "sin" before "Sing".
+ * "Base form" is what the typed word may come from, like "ant" for "ants".
+ */
 enum Tier {
   Code,
   FullName,
   WordInName,
   FullExample,
+  BaseFormInName,
+  BaseFormFullExample,
   WordInExample,
+  BaseFormInExample,
   NamePrefix,
   ExamplePrefix,
+  EachWord,
   Loose,
+}
+
+const BASE_FORM_TIER: Partial<Record<Tier, Tier>> = {
+  [Tier.FullName]: Tier.BaseFormInName,
+  [Tier.WordInName]: Tier.BaseFormInName,
+  [Tier.FullExample]: Tier.BaseFormFullExample,
+  [Tier.WordInExample]: Tier.BaseFormInExample,
+};
+
+interface Match {
+  tier: Tier;
+  /** Lowest first, within a tier */
+  order: number;
+  /** The example words that matched, best first */
+  examples: string[];
+}
+
+interface Term {
+  text: string;
+  baseForms: string[];
+}
+
+interface Query {
+  /** With its punctuation, for the loose match */
+  typed: string;
+  phrase: Term;
+  /** Empty unless there are several */
+  words: Term[];
 }
 
 const MAX_REASON_WORDS = 3;
 // As in "sin (v)"
 const TRAILING_NOTE = / \([^)]*\)$/;
-const WORD_CHARACTER = /[\p{L}\p{N}\p{M}]/u;
+const STARTS_WITH_WORD_CHARACTER = /^[\p{L}\p{N}\p{M}]/u;
+const ENDS_WITH_WORD_CHARACTER = /[\p{L}\p{N}\p{M}]$/u;
+const OUTER_PUNCTUATION = /^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu;
 // These scripts don't put spaces between words, so a word can start anywhere
-const UNSPACED_SCRIPT = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
+const STARTS_WITH_UNSPACED_SCRIPT =
+  /^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
+
+/** Phones type a curly apostrophe */
+function fold(text: string): string {
+  return foldText(text).replaceAll('’', "'");
+}
+
+/**
+ * What an English plural, possessive, -ing or -ed form may come from. Some guesses aren't words ("washe" for "washes"),
+ * which is fine because they only count when they match a whole word.
+ */
+function guessBaseForms(word: string): string[] {
+  const [, stem, ending] = /^([a-z]+?)('s|ies|ied|es|s|ing|ed)$/.exec(word) ?? [];
+  // Not "dress", "bus" or "seed"
+  if (!stem || /(ss|us|eed)$/.test(word)) return [];
+  let forms: string[];
+  if (ending === "'s" || ending === 's') forms = [stem];
+  else if (ending === 'ies' || ending === 'ied') forms = [`${stem}y`, `${stem}ie`];
+  // Not "thing" or "string"
+  else if (ending === 'ing' && !/[aeiouy]/.test(stem)) return [];
+  // "washes", "horses", "swimming"
+  else forms = [stem, `${stem}e`, stem.replace(/([^aeiou])\1$/, '$1')];
+  return [...new Set(forms)].filter((form) => form.length > 2);
+}
+
+function toTerm(text: string): Term {
+  return {text, baseForms: guessBaseForms(text)};
+}
+
+function parseQuery(filter: string): Query | undefined {
+  const typed = fold(filter.trim().replace(/\s+/g, ' '));
+  if (!typed) return undefined;
+  const words = typed.split(' ').map((word) => word.replace(OUTER_PUNCTUATION, '')).filter(Boolean);
+  return {
+    typed,
+    phrase: toTerm(typed.replace(OUTER_PUNCTUATION, '') || typed),
+    words: words.length > 1 ? [...new Set(words)].map(toTerm) : [],
+  };
+}
 
 type WordMatch = 'whole' | 'prefix' | undefined;
 
 function matchAt(text: string, start: number, end: number): WordMatch {
-  if (start > 0 && WORD_CHARACTER.test(text[start - 1]) && !UNSPACED_SCRIPT.test(text[start])) return undefined;
-  return end < text.length && WORD_CHARACTER.test(text[end]) ? 'prefix' : 'whole';
+  // Two code units, because letters like those of Adlam take two
+  const before = text.slice(Math.max(0, start - 2), start);
+  if (ENDS_WITH_WORD_CHARACTER.test(before) && !STARTS_WITH_UNSPACED_SCRIPT.test(text.slice(start, start + 2))) return undefined;
+  return STARTS_WITH_WORD_CHARACTER.test(text.slice(end, end + 2)) ? 'prefix' : 'whole';
 }
 
 function matchWord(text: string, query: string): WordMatch {
@@ -52,63 +130,91 @@ function matchWord(text: string, query: string): WordMatch {
   return best;
 }
 
+function matchName(d: IndexedDomain<unknown>, text: string): Match | undefined {
+  const match = matchWord(d.foldedName, text);
+  if (!match) return undefined;
+  if (match === 'prefix') return {tier: Tier.NamePrefix, order: 0, examples: []};
+  return d.foldedName.split(/, ?/).includes(text)
+    ? {tier: Tier.FullName, order: 0, examples: []}
+    : {tier: Tier.WordInName, order: 1, examples: []};
+}
+
+function matchExampleWords(d: IndexedDomain<unknown>, text: string): Match | undefined {
+  if (!d.foldedWords.includes(text)) return undefined;
+  const matches: {word: string; tier: Tier; index: number}[] = [];
+  d.foldedWords.split('\n').forEach((word, index) => {
+    const match = matchWord(word, text);
+    if (!match) return;
+    const isFullExample = word.replace(TRAILING_NOTE, '') === text;
+    const tier = isFullExample ? Tier.FullExample : match === 'whole' ? Tier.WordInExample : Tier.ExamplePrefix;
+    matches.push({word: d.exampleWords[index], tier, index});
+  });
+  if (!matches.length) return undefined;
+  matches.sort((a, b) => a.tier - b.tier || a.index - b.index);
+  return {tier: matches[0].tier, order: matches[0].index, examples: matches.map(({word}) => word)};
+}
+
+function byRank(a: Match, b: Match): number {
+  return a.tier - b.tier || a.order - b.order;
+}
+
+function matchTerm(d: IndexedDomain<unknown>, {text, baseForms}: Term): Match | undefined {
+  const matches = [matchName(d, text), matchExampleWords(d, text)].filter((match) => match !== undefined);
+  for (const form of baseForms) {
+    for (const match of [matchName(d, form), matchExampleWords(d, form)]) {
+      const tier = match && BASE_FORM_TIER[match.tier];
+      if (tier) matches.push({...match, tier});
+    }
+  }
+  return matches.sort(byRank)[0];
+}
+
+function matchEachWord(d: IndexedDomain<unknown>, words: Term[]): Match | undefined {
+  if (!words.length) return undefined;
+  const matches: Match[] = [];
+  for (const word of words) {
+    const match = matchTerm(d, word);
+    if (!match) return undefined;
+    matches.push(match);
+  }
+  return {
+    tier: Tier.EachWord,
+    order: matches.reduce((sum, {tier}) => sum + tier, 0),
+    examples: [...new Set(matches.flatMap(({examples}) => examples.slice(0, 1)))],
+  };
+}
+
+function matchLoosely(d: IndexedDomain<unknown>, typed: string): Match | undefined {
+  const score = computeCommandScore(d.foldedLabel, typed);
+  return score > 0 ? {tier: Tier.Loose, order: -score, examples: []} : undefined;
+}
+
+function matchDomain(d: IndexedDomain<unknown>, {typed, phrase, words}: Query): Match | undefined {
+  if (/\d/.test(phrase.text) && d.foldedLabel.startsWith(phrase.text)) return {tier: Tier.Code, order: 0, examples: []};
+  return matchTerm(d, phrase) ?? matchEachWord(d, words) ?? matchLoosely(d, typed);
+}
+
 export class SemanticDomainSearch<T> {
   readonly #domains: IndexedDomain<T>[];
 
   constructor(domains: SearchableDomain<T>[]) {
     this.#domains = domains.map((domain) => ({
       ...domain,
-      label: `${domain.code} ${domain.name}`.toLocaleLowerCase(),
-      foldedName: foldText(domain.name),
-      foldedWords: foldText(domain.exampleWords.join('\n')),
+      foldedLabel: fold(`${domain.code} ${domain.name}`),
+      foldedName: fold(domain.name),
+      foldedWords: fold(domain.exampleWords.join('\n')),
     }));
   }
 
   search(filter: string): OptionMatch<T>[] {
-    const query = foldText(filter.trim().replace(/\s+/g, ' '));
+    const query = parseQuery(filter);
     if (!query) return this.#domains.map(({domain}) => ({option: domain}));
     return this.#domains
-      .map((domain) => this.#match(domain, query, filter))
-      .filter((result) => result !== undefined)
-      .sort((a, b) => a.tier - b.tier || a.order - b.order)
-      .map(({option, reason}) => ({option, reason}));
-  }
-
-  #match(d: IndexedDomain<T>, query: string, filter: string): (OptionMatch<T> & {tier: Tier; order: number}) | undefined {
-    const option = d.domain;
-    if (/^\d/.test(query) && d.label.startsWith(query)) return {option, tier: Tier.Code, order: 0};
-
-    const nameMatch = matchWord(d.foldedName, query);
-    if (nameMatch === 'whole') {
-      const isFullName = d.foldedName.split(/, ?/).includes(query);
-      return {option, tier: isFullName ? Tier.FullName : Tier.WordInName, order: 0};
-    }
-
-    const words = this.#matchExampleWords(d, query);
-    if (words && words.tier < Tier.NamePrefix) return {option, ...words};
-    if (nameMatch === 'prefix') return {option, tier: Tier.NamePrefix, order: 0};
-    if (words) return {option, ...words};
-
-    const score = computeCommandScore(d.label, filter.toLocaleLowerCase());
-    return score > 0 ? {option, tier: Tier.Loose, order: -score} : undefined;
-  }
-
-  #matchExampleWords(d: IndexedDomain<T>, query: string): {tier: Tier; order: number; reason: string} | undefined {
-    if (!d.foldedWords.includes(query)) return undefined;
-    const matches: {word: string; tier: Tier; index: number}[] = [];
-    d.foldedWords.split('\n').forEach((word, index) => {
-      const match = matchWord(word, query);
-      if (!match) return;
-      const isFullExample = word.replace(TRAILING_NOTE, '') === query;
-      const tier = isFullExample ? Tier.FullExample : match === 'whole' ? Tier.WordInExample : Tier.ExamplePrefix;
-      matches.push({word: d.exampleWords[index], tier, index});
-    });
-    if (!matches.length) return undefined;
-    matches.sort((a, b) => a.tier - b.tier || a.index - b.index);
-    return {
-      tier: matches[0].tier,
-      order: matches[0].index,
-      reason: matches.slice(0, MAX_REASON_WORDS).map(({word}) => word).join(', '),
-    };
+      .flatMap((d) => {
+        const match = matchDomain(d, query);
+        return match ? [{...match, option: d.domain}] : [];
+      })
+      .sort(byRank)
+      .map(({option, examples}) => ({option, reason: examples.slice(0, MAX_REASON_WORDS).join(', ') || undefined}));
   }
 }

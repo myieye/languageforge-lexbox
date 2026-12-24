@@ -67,6 +67,10 @@ describe('SemanticDomainSearch', () => {
     expect(labels('bnanas')).toEqual(['6.2 Growing bananas']);
   });
 
+  test.each(['ret', 'r\u00eat', 're\u0302t'])('finds "%s" inside an accented name', (filter) => {
+    expect(searchIn({'1 For\u00eat': [], '2 Fore\u0302t': []}).labels(filter)).toEqual(['1 For\u00eat', '2 Fore\u0302t']);
+  });
+
   test('ignores case, accents and extra spaces, and reasons keep the original spelling', () => {
     const {labels, reasons} = searchIn({'1 École': [], '2 Drink': ['Café au lait']});
     expect(labels('ecole')).toEqual(['1 École']);
@@ -76,6 +80,74 @@ describe('SemanticDomainSearch', () => {
 
   test('finds a word anywhere in a script without spaces', () => {
     expect(searchIn({'1 说话唱歌': [], '2 水': []}).labels('唱歌')).toEqual(['1 说话唱歌']);
+  });
+
+  test('a script outside the basic plane still has whole words and beginnings of words', () => {
+    // Adlam, where every letter takes two code units
+    const {labels} = searchIn({'1 𞤢𞤣𞤤': [], '2 𞤢𞤣': [], '3 𞤥𞤢𞤣': []});
+    expect(labels('𞤢𞤣').slice(0, 2)).toEqual(['2 𞤢𞤣', '1 𞤢𞤣𞤤']);
+    expect(labels('𞤢𞤣')[2]).toBe('3 𞤥𞤢𞤣'); // only loosely, inside the word
+  });
+
+  test.each([
+    ['ants', 'ant'],
+    ['babies', 'baby'],
+    ['horses', 'horse'],
+    ['dishes', 'dish'],
+    ["chief's", 'chief'],
+    ['planting', 'plant'],
+    ['dancing', 'dance'],
+    ['swimming', 'swim'],
+    ['carried', 'carry'],
+    ['stopped', 'stop'],
+  ])('"%s" also finds "%s", in names and example words', (typed, base) => {
+    const {labels} = searchIn({[`1 ${base}`]: [], '2 Zzz': [base], '3 Zzz': [`${base}xyz`]});
+    expect(labels(typed)).toEqual([`1 ${base}`, '2 Zzz']);
+  });
+
+  test.each([
+    ['thing', 'the'],
+    ['seed', 'see'],
+    ['dress', 'dres'],
+    ['toes', 'to'],
+  ])('"%s" does not find "%s"', (typed, other) => {
+    expect(searchIn({'1 Zzz': [other]}).labels(typed)).toEqual([]);
+  });
+
+  test('the word as typed comes before its base form, and the base form before parts of phrases', () => {
+    const {labels} = searchIn({
+      '1 Home': ['ants nest'],
+      '2 Phrase': ['army ant'],
+      '3 Small ant': [],
+      '4 Ant': [],
+      '5 Insect': ['fly', 'ant'],
+      '6 Bug': ['ants'],
+    });
+    expect(labels('ants')).toEqual(['6 Bug', '4 Ant', '3 Small ant', '5 Insect', '1 Home', '2 Phrase']);
+  });
+
+  test('several words find a domain that has each of them, after domains with the phrase', () => {
+    const {labels, reasons} = searchIn({
+      '1 Cooking utensil': ['pan', 'pot'],
+      '2 Pot': [],
+      '3 Plant': ['cooking banana', 'potato'],
+      '4 Kitchen': ['cooking pot'],
+    });
+    expect(labels('cooking pot')).toEqual(['4 Kitchen', '1 Cooking utensil', '3 Plant']);
+    expect(reasons('cooking pot')).toEqual(['cooking pot', 'pot', 'cooking banana, potato']);
+    expect(labels('pots, COOKING')).toEqual(['1 Cooking utensil', '4 Kitchen']);
+  });
+
+  test('ignores punctuation around words and the kind of apostrophe', () => {
+    const {labels} = searchIn({'4.2 Sing': [], '4.3 Uncle': ["mother's brother"]});
+    expect(labels('"sing!"')).toEqual(['4.2 Sing']);
+    expect(labels('4.2.')).toEqual(['4.2 Sing']);
+    expect(labels('mother’s brother')).toEqual(['4.3 Uncle']);
+    expect(labels('?')).toEqual([]);
+  });
+
+  test("finds a team's own code that starts with a letter", () => {
+    expect(searchIn({'1 Vitamin a1': [], 'A1 Bark cloth': []}).labels('a1')).toEqual(['A1 Bark cloth', '1 Vitamin a1']);
   });
 
   test('gives at most three words as the reason, best match first', () => {
