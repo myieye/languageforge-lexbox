@@ -46,6 +46,7 @@ export * from './generated-types/MiniLcm/ICreateEntryOptions';
 export * from './generated-types/MiniLcm/IExemplarOptions';
 export * from './generated-types/MiniLcm/IFilterQueryOptions';
 export * from './generated-types/MiniLcm/IQueryOptions';
+export * from './generated-types/MiniLcm/IEntryLetter';
 export * from './generated-types/MiniLcm/IIndexQueryOptions';
 export * from './generated-types/MiniLcm/ISortOptions';
 export * from './generated-types/MiniLcm/SortField';

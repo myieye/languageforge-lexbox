@@ -138,6 +138,7 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(QueryOptions),
                 typeof(FilterQueryOptions),
                 typeof(IndexQueryOptions),
+                typeof(EntryLetter),
                 typeof(SortOptions),
                 typeof(ExemplarOptions),
                 typeof(CreateEntryOptions),

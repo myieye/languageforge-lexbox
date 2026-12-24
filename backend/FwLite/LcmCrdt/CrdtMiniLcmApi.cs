@@ -424,6 +424,11 @@ public class CrdtMiniLcmApi(
         return await entryApi.GetEntryIndex(entryId, query, options);
     }
 
+    public async Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        return await entryApi.GetEntryLetters(query, options);
+    }
+
     public async Task BulkCreateEntries(IAsyncEnumerable<Entry> entries)
     {
         await entryApi.BulkCreateEntries(entries);

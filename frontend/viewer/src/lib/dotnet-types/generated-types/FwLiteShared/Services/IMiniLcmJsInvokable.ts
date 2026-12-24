@@ -14,6 +14,7 @@ import type {ICustomView} from '../../MiniLcm/Models/ICustomView';
 import type {IMorphTypeWithEntryCount} from '../../MiniLcm/Models/IMorphTypeWithEntryCount';
 import type {IFilterQueryOptions} from '../../MiniLcm/IFilterQueryOptions';
 import type {IIndexQueryOptions} from '../../MiniLcm/IIndexQueryOptions';
+import type {IEntryLetter} from '../../MiniLcm/IEntryLetter';
 import type {IEntry} from '../../MiniLcm/Models/IEntry';
 import type {IQueryOptions} from '../../MiniLcm/IQueryOptions';
 import type {ISense} from '../../MiniLcm/Models/ISense';
@@ -47,6 +48,7 @@ export interface IMiniLcmJsInvokable
 	getMorphTypes() : Promise<IMorphTypeWithEntryCount[]>;
 	countEntries(query?: string, options?: IFilterQueryOptions) : Promise<number>;
 	getEntryIndex(id: string, query?: string, options?: IIndexQueryOptions) : Promise<number>;
+	getEntryLetters(query?: string, options?: IIndexQueryOptions) : Promise<IEntryLetter[]>;
 	getEntries(options?: IQueryOptions) : Promise<IEntry[]>;
 	searchEntries(query: string, options?: IQueryOptions) : Promise<IEntry[]>;
 	getEntry(id: string) : Promise<IEntry | undefined>;

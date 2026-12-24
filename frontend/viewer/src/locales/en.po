@@ -2792,6 +2792,10 @@ msgstr "Join"
 msgid "Joined"
 msgstr "Joined"
 
+#: src/project/browse/LetterBar.svelte
+msgid "Jump to letter"
+msgstr "Jump to letter"
+
 #. Relative timestamp used instead of a duration when the event is less than one unit old, e.g. "Last sync: just now". Lowercase because it is usually substituted into a longer phrase.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "just now"
@@ -3769,6 +3773,10 @@ msgstr "orange"
 #: src/project/data/morph-type-groups.ts
 msgid "Other"
 msgstr "Other"
+
+#: src/project/browse/LetterBar.svelte
+msgid "Other characters"
+msgstr "Other characters"
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Other devices on this network can join at"

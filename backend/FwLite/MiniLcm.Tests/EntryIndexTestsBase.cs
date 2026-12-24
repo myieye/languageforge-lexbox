@@ -187,4 +187,61 @@ public abstract class EntryIndexTestsBase : MiniLcmTestBase
         // "Banana" shouldn't be in the results
         (await Api.GetEntryIndex(bananaId, "Apple", options)).Should().Be(-1);
     }
+
+    private async Task ShouldHaveLetters(string? query, IndexQueryOptions? options, params (string Letter, string FirstWord)[] expected)
+    {
+        var letters = await Api.GetEntryLetters(query, options);
+        var queryOptions = new QueryOptions(options?.Order, Filter: options?.Filter);
+        var words = await (query is null ? Api.GetEntries(queryOptions) : Api.SearchEntries(query, queryOptions))
+            .Select(e => e.LexemeForm["en"].Normalize()).ToArrayAsync();
+        letters.Select(l => (l.Letter, words[l.Index])).Should().Equal(expected);
+        letters.Select(l => l.Index).Should().BeInAscendingOrder().And.OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task GetEntryLetters_PointToTheFirstWordOfEachLetter()
+    {
+        foreach (var word in (string[])["éclair", "aardvark", "Eagle", "3 kings", "(sic)"])
+            await Api.CreateEntry(new Entry { LexemeForm = { { "en", word } } });
+
+        await ShouldHaveLetters(null, null,
+            ("", "(sic)"), ("a", "aardvark"), ("B", Banana), ("E", "Eagle"), ("K", Kiwi), ("O", Orange), ("P", Peach));
+        await ShouldHaveLetters(null, new IndexQueryOptions(new SortOptions(SortField.Headword, "en", false)),
+            ("P", Peach), ("O", Orange), ("K", Kiwi), ("E", "éclair"), ("B", Banana), ("a", Apple), ("", "3 kings"));
+    }
+
+    [Fact]
+    public async Task GetEntryLetters_IgnoreMorphTokens()
+    {
+        await Api.CreateEntry(new Entry { LexemeForm = { { "en", "ness" } }, MorphType = MorphTypeKind.Suffix });
+
+        await ShouldHaveLetters(null, null,
+            ("A", Apple), ("B", Banana), ("K", Kiwi), ("n", "ness"), ("O", Orange), ("P", Peach));
+    }
+
+    [Fact]
+    public async Task GetEntryLetters_OnlyCoverTheFilteredList()
+    {
+        await ShouldHaveLetters("an", null, ("B", Banana), ("O", Orange));
+        await ShouldHaveLetters(null, new IndexQueryOptions(Filter: new EntryFilter { GridifyFilter = "LexemeForm[en]=Kiwi" }), ("K", Kiwi));
+        await ShouldHaveLetters("nothing like it", null);
+    }
+
+    [Fact]
+    public async Task GetEntryLetters_AreEmptyForSearchRelevance()
+    {
+        (await Api.GetEntryLetters("an", new IndexQueryOptions(new SortOptions(SortField.SearchRelevance, "en")))).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetEntryLetters_PutWordsWithoutAHeadwordFirst()
+    {
+        var entry = await Api.CreateEntry(new Entry { Senses = [new Sense { Gloss = { { "en", "no form" } } }] });
+
+        var letters = await Api.GetEntryLetters();
+
+        letters[0].Should().Be(new EntryLetter("", 0));
+        letters[1].Should().Be(new EntryLetter("A", 1));
+        (await Api.GetEntryIndex(entry.Id)).Should().Be(0);
+    }
 }

@@ -46,6 +46,11 @@ public interface IMiniLcmReadApi
     /// Returns -1 if the entry is not found.
     /// </summary>
     Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null);
+    /// <summary>
+    /// The letters the headwords in the sorted/filtered entry list start with, in list order.
+    /// Empty unless the list is sorted by <see cref="SortField.Headword"/>, as no other order groups words by letter.
+    /// </summary>
+    Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null);
 
     Task<ReadFileResponse> GetFileStream(MediaUri mediaUri, bool downloadIfMissing = true)
     {
@@ -96,6 +101,13 @@ public interface IMiniLcmReadApi
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
 }
+
+/// <param name="Letter">
+/// As one of its words has it, so in either case. Can be several characters ("ng").
+/// Empty for the words that come before the first letter: no headword, digits, punctuation.
+/// </param>
+/// <param name="Index">Where its first word is in the list.</param>
+public record EntryLetter(string Letter, int Index);
 
 public record IndexQueryOptions(
     SortOptions? Order = null,
