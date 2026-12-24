@@ -186,6 +186,9 @@ public class SyncServiceTests : IAsyncLifetime
     [Fact]
     public async Task AFailureAfterTheWorkWasSent_IsntReportedAsAFailedSync()
     {
+        // Comments that come with a project's first commit don't become unread
+        await _device.Edit();
+        await _device.Sync.ExecuteSync();
         await _otherDevice.Data.AddChange(Guid.NewGuid(), new CreateUserCommentChange(new UserComment { Id = Guid.NewGuid(), CommentThreadId = Guid.NewGuid(), Text = "test" }));
         await _otherDevice.Sync.ExecuteSync();
         await _device.Edit();
