@@ -1,3 +1,4 @@
+using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -12,7 +13,8 @@ public class AddSemanticDomainChange(SemanticDomain semanticDomain, Guid entityI
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
         if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id)) return;
-        if (await context.IsObjectDeleted(SemanticDomain.Id)) return;
-        entity.SemanticDomains.Add(SemanticDomain);
+        // the domain as it is now, not the author's copy, which a rename may have made stale
+        if (await context.GetLiveCopy<SemanticDomain>(SemanticDomain.Id) is not { } semanticDomain) return;
+        entity.SemanticDomains.Add(semanticDomain);
     }
 }

@@ -37,8 +37,7 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
 
     public override async ValueTask<Sense> NewEntity(Commit commit, IChangeContext context)
     {
-        var partOfSpeech = PartOfSpeechId is null ? null : await context.GetCurrent<PartOfSpeech>(PartOfSpeechId.Value);
-        partOfSpeech = partOfSpeech is { DeletedAt: null } ? partOfSpeech : null;
+        var partOfSpeech = PartOfSpeechId is null ? null : await context.GetLiveCopy<PartOfSpeech>(PartOfSpeechId.Value);
         return new Sense
         {
             Id = EntityId,
@@ -49,7 +48,8 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
             PartOfSpeech = partOfSpeech,
             PartOfSpeechId = partOfSpeech?.Id,
             Pictures = Pictures ?? [],
-            SemanticDomains = await context.FilterDeleted(SemanticDomains ?? []).ToArrayAsync(),
+            // the domains as they are now, not the author's copies
+            SemanticDomains = await context.GetLiveCopies(SemanticDomains ?? []),
             DeletedAt = await context.IsObjectDeleted(EntryId) ? commit.DateTime : (DateTime?)null
         };
     }

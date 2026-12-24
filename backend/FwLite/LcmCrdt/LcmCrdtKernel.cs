@@ -13,6 +13,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Data;
 using LcmCrdt.Objects;
@@ -466,7 +467,26 @@ public static class LcmCrdtKernel
             .Add(2, "Plugins", v => v
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
-                .Change<DeleteChange<Plugin>>());
+                .Change<DeleteChange<Plugin>>())
+            // Copies of other entities follow their source: the listed changes copy from current state instead of
+            // their payload, entries reference what they copy, and CopiedDataReactions refresh stale copies.
+            // The reactions and references affect the replay of every change type, so all snapshots are regenerated.
+            .AddMajor(3, "Keep copied data in sync", v => v
+                .Change<AddSemanticDomainChange>(invalidateFrom: 0)
+                .Change<ReplaceSemanticDomainChange>(invalidateFrom: 0)
+                .Change<SetPartOfSpeechChange>(invalidateFrom: 0)
+                .Change<CreateSenseChange>(invalidateFrom: 0)
+                .Change<AddPublicationChange>(invalidateFrom: 0)
+                .Change<ReplacePublicationChange>(invalidateFrom: 0)
+                .Change<AddComplexFormTypeChange>(invalidateFrom: 0));
+
+        // Dynamic changes create entities when history replays (a link that follows a moved sense), and a commit that
+        // arrives late can stop a replay from creating one. A user's later edit of that entity must then be skipped,
+        // not fail the sync.
+        config.MissingEntityHandling = MissingEntityHandling.Skip;
+
+        // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
+        CopiedDataReactions.Register(config.Reactions);
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

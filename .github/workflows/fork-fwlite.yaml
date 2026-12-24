@@ -19,6 +19,7 @@ on:
     branches:
       - develop
       - main
+      - dynamic-changes-copied-data # base of the stacked dynamic-changes staging PR
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,9 +33,14 @@ jobs:
     name: Build FW Lite and run tests
     timeout-minutes: 45
     runs-on: ubuntu-24.04 # hg 6.5.1 in SIL.Chorus.Mercurial crashes on 26.04's Python 3.14
+    env:
+      # The dynamic-changes branches need Harmony APIs no package has yet (backend/Harmony.props)
+      UseHarmonySource: true
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - name: Checkout Harmony next to the repo
+        run: git clone --depth 1 --branch dynamic-changes-on-main https://github.com/myieye/harmony.git ../harmony
       - uses: actions/setup-dotnet@9a946fdbd5fb07b82b2f5a4466058b876ab72bb2 # v5.3.0
         with:
           global-json-file: global.json

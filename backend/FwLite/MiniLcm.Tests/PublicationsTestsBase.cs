@@ -39,6 +39,32 @@ public abstract class PublicationsTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task UpdatePublication_RenamesItOnEntries()
+    {
+        var publication = await Api.GetPublication(_publicationId2);
+        ArgumentNullException.ThrowIfNull(publication);
+        var entry = await Api.CreateEntry(new Entry() { Id = Guid.NewGuid(), LexemeForm = { { "en", "entry" } }, PublishIn = [publication] });
+
+        await Api.UpdatePublication(_publicationId2, new UpdateObjectInput<Publication>().Set(p => p.Name["en"], "Renamed"));
+
+        entry = await Api.GetEntry(entry.Id);
+        entry!.PublishIn.Should().ContainSingle(p => p.Id == _publicationId2).Which.Name["en"].Should().Be("Renamed");
+    }
+
+    [Fact]
+    public async Task DeletePublication_RemovesItFromEntries()
+    {
+        var publication = await Api.GetPublication(_publicationId2);
+        ArgumentNullException.ThrowIfNull(publication);
+        var entry = await Api.CreateEntry(new Entry() { Id = Guid.NewGuid(), LexemeForm = { { "en", "entry" } }, PublishIn = [publication] });
+
+        await Api.DeletePublication(_publicationId2);
+
+        entry = await Api.GetEntry(entry.Id);
+        entry!.PublishIn.Should().NotContain(p => p.Id == _publicationId2);
+    }
+
+    [Fact]
     public async Task CreateEntry_WithPublication_ReturnsEntryWithPublication()
     {
         var publication = await Api.GetPublication(_publicationId);

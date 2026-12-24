@@ -65,7 +65,7 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
         return component;
     }
 
-    private static async ValueTask<bool> CreatesReferenceCycleOrDuplicate(ComplexFormComponent parent, IChangeContext context)
+    internal static async ValueTask<bool> CreatesReferenceCycleOrDuplicate(ComplexFormComponent parent, IChangeContext context)
     {
         if (parent.ComplexFormEntryId == parent.ComponentEntryId) return true;
         //used to avoid checking the same ComplexFormComponent multiple times
