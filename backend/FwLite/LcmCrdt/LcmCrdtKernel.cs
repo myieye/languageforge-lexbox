@@ -425,6 +425,15 @@ public static class LcmCrdtKernel
                     .IsUnique().HasFilter($"{nameof(Variant.MainSenseId)} IS NOT NULL");
                 builder.HasIndex(v => new { v.VariantEntryId, v.MainEntryId })
                     .IsUnique().HasFilter($"{nameof(Variant.MainSenseId)} IS NULL");
+            })
+            .Add<ReversalEntry>(builder =>
+            {
+                builder.ToTable("ReversalEntries");
+                builder.HasOne<ReversalEntry>().WithMany().HasForeignKey(r => r.ParentId).OnDelete(DeleteBehavior.NoAction);
+                builder.Property(r => r.SenseIds)
+                    .HasColumnType("jsonb")
+                    .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => JsonSerializer.Deserialize<List<Guid>>(json, (JsonSerializerOptions?)null) ?? new());
             });
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
@@ -520,7 +529,13 @@ public static class LcmCrdtKernel
                 .Change<MoveVariantWithSenseChange>()
                 .Change<MoveComponentWithSenseChange>()
                 //its loop check now also follows variants
-                .Change<AddEntryComponentChange>());
+                .Change<AddEntryComponentChange>())
+            .Add(5, "Lab: reversal entries, never ships", v => v
+                .Change<Changes.Reversals.CreateReversalEntryChange>()
+                .Change<Changes.Reversals.AddReversalSenseChange>()
+                .Change<Changes.Reversals.RemoveReversalSenseChange>()
+                .Change<Changes.Reversals.MoveReversalEntryChange>()
+                .Change<DeleteChange<ReversalEntry>>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

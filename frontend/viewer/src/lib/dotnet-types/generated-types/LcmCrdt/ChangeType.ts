@@ -7,6 +7,7 @@ export type ChangeType =
   | 'AddComplexFormTypeChange'
   | 'AddEntryComponentChange'
   | 'AddPublicationChange'
+  | 'AddReversalSenseChange'
   | 'AddSemanticDomainChange'
   | 'AddTranslationChange'
   | 'AddVariantChange'
@@ -20,6 +21,7 @@ export type ChangeType =
   | 'CreatePartOfSpeechChange'
   | 'CreatePluginChange'
   | 'CreatePublicationChange'
+  | 'CreateReversalEntryChange'
   | 'CreateSemanticDomainChange'
   | 'CreateSenseChange'
   | 'CreateSensePictureChange'
@@ -31,10 +33,12 @@ export type ChangeType =
   | 'EditUserCommentChange'
   | 'MoveComponentWithSenseChange'
   | 'MoveExampleSentenceToSenseChange'
+  | 'MoveReversalEntryChange'
   | 'MoveSenseToEntryChange'
   | 'MoveVariantWithSenseChange'
   | 'RemoveComplexFormTypeChange'
   | 'RemovePublicationChange'
+  | 'RemoveReversalSenseChange'
   | 'RemoveSemanticDomainChange'
   | 'RemoveSensePictureChange'
   | 'RemoveTranslationChange'
@@ -64,6 +68,7 @@ export type ChangeType =
   | 'delete:Plugin'
   | 'delete:Publication'
   | 'delete:RemoteResource'
+  | 'delete:ReversalEntry'
   | 'delete:SemanticDomain'
   | 'delete:Sense'
   | 'delete:UserComment'
@@ -88,6 +93,7 @@ export const knownChangeTypes = [
   'AddComplexFormTypeChange',
   'AddEntryComponentChange',
   'AddPublicationChange',
+  'AddReversalSenseChange',
   'AddSemanticDomainChange',
   'AddTranslationChange',
   'AddVariantChange',
@@ -101,6 +107,7 @@ export const knownChangeTypes = [
   'CreatePartOfSpeechChange',
   'CreatePluginChange',
   'CreatePublicationChange',
+  'CreateReversalEntryChange',
   'CreateSemanticDomainChange',
   'CreateSenseChange',
   'CreateSensePictureChange',
@@ -112,10 +119,12 @@ export const knownChangeTypes = [
   'EditUserCommentChange',
   'MoveComponentWithSenseChange',
   'MoveExampleSentenceToSenseChange',
+  'MoveReversalEntryChange',
   'MoveSenseToEntryChange',
   'MoveVariantWithSenseChange',
   'RemoveComplexFormTypeChange',
   'RemovePublicationChange',
+  'RemoveReversalSenseChange',
   'RemoveSemanticDomainChange',
   'RemoveSensePictureChange',
   'RemoveTranslationChange',
@@ -145,6 +154,7 @@ export const knownChangeTypes = [
   'delete:Plugin',
   'delete:Publication',
   'delete:RemoteResource',
+  'delete:ReversalEntry',
   'delete:SemanticDomain',
   'delete:Sense',
   'delete:UserComment',

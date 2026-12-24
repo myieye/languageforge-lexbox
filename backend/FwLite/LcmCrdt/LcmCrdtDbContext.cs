@@ -24,6 +24,7 @@ public class LcmCrdtDbContext(
     public IQueryable<Entry> Entries => Set<Entry>().AsNoTracking();
     public IQueryable<ComplexFormComponent> ComplexFormComponents => Set<ComplexFormComponent>().AsNoTracking();
     public IQueryable<Variant> Variants => Set<Variant>().AsNoTracking();
+    public IQueryable<ReversalEntry> ReversalEntries => Set<ReversalEntry>().AsNoTracking();
     public IQueryable<VariantType> VariantTypes => Set<VariantType>().AsNoTracking();
     public IQueryable<ComplexFormType> ComplexFormTypes => Set<ComplexFormType>().AsNoTracking();
     public IQueryable<MorphType> MorphTypes => Set<MorphType>().AsNoTracking();
