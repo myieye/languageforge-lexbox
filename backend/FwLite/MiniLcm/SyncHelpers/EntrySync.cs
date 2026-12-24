@@ -63,14 +63,23 @@ public static class EntrySync
     {
         if (entry.Components.Concat(entry.ComplexForms).All(c => !Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId))
             && entry.VariantOf.Concat(entry.Variants).All(v => !Moved(v.MainSenseId, v.MainEntryId, v.VariantEntryId))) return entry;
-        // An older sync can have saved a second link to the sense, with its old entry
         return entry with
         {
-            Components = [.. entry.Components.Select(Component).DistinctBy(ComponentKey)],
-            ComplexForms = [.. entry.ComplexForms.Select(Component).DistinctBy(ComponentKey)],
-            VariantOf = [.. entry.VariantOf.Select(Variant).DistinctBy(v => v.Key())],
-            Variants = [.. entry.Variants.Select(Variant).DistinctBy(v => v.Key())],
+            Components = OnTheirSensesEntry(entry.Components, Component, ComponentKey),
+            ComplexForms = OnTheirSensesEntry(entry.ComplexForms, Component, ComponentKey),
+            VariantOf = OnTheirSensesEntry(entry.VariantOf, Variant, v => v.Key()),
+            Variants = OnTheirSensesEntry(entry.Variants, Variant, v => v.Key()),
         };
+
+        // An older sync can have saved a second link to the sense, with its old entry. Its place and types are out of date
+        static List<T> OnTheirSensesEntry<T, TKey>(List<T> links, Func<T, T> moveToSense, Func<T, TKey> key)
+        {
+            var alreadyThere = links.Select(key).ToHashSet();
+            return [.. links.Select(l => (Link: l, Moved: moveToSense(l)))
+                .Where(l => ReferenceEquals(l.Link, l.Moved) || !alreadyThere.Contains(key(l.Moved)))
+                .Select(l => l.Moved)
+                .DistinctBy(key)];
+        }
 
         // Not into the entry that has the link: neither side reads a link from an entry to its own sense
         bool Moved(Guid? senseId, Guid entryId, Guid linkedEntryId) =>
