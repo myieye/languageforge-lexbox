@@ -121,6 +121,9 @@ test.describe('Without a Lexbox account', () => {
     await expect(page.getByText('Ann Example').first()).toBeVisible();
     await expect(page.getByRole('button', {name: 'Edit'})).toBeVisible();
 
+    // the initials on the conversation, its comment and the box for a reply
+    await expect(page.getByText('AE', {exact: true})).toHaveCount(3);
+
     await page.getByPlaceholder('Reply…').fill('It is.');
     await page.getByPlaceholder('Reply…').press('Control+Enter');
     await expect(page.getByPlaceholder('Reply…')).toHaveValue('');
