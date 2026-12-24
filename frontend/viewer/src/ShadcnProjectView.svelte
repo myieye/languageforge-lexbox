@@ -18,6 +18,7 @@
   import {useProjectContext} from '$project/project-context.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
+  import WritingSystemFonts from '$lib/writing-system/WritingSystemFonts.svelte';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
 
   const {
@@ -57,6 +58,7 @@
   }
 </script>
 <svelte:window onmessage={onMessage}/>
+<WritingSystemFonts/>
 <DialogsProvider/>
 <div class="h-screen flex PortalTarget overflow-hidden shadcn-root" {...rest}>
   <Sidebar.Provider bind:open>

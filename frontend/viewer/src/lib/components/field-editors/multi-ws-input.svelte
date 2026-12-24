@@ -50,6 +50,7 @@
         <StompSafeInput
           bind:value={value[ws.wsId]}
           id={inputId}
+          data-ws={ws.wsId}
           aria-labelledby="{labeledBy ?? ''} {labelId}"
           aria-describedby={note ? noteId : undefined}
           aria-invalid={note?.severity === 'error' || undefined}

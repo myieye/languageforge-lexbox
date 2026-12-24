@@ -3,10 +3,10 @@
   import {cn} from '$lib/utils';
   import type {Snippet} from 'svelte';
 
-  let {class: className, children}: {class?: string; children?: Snippet} = $props();
+  let {class: className, children, wsId}: {class?: string; children?: Snippet; wsId?: string} = $props();
 </script>
 
 <!-- Looks like the editor's inputs so values read as fields, but grows to fit instead of clipping. -->
-<InputShell class={cn('h-auto min-h-9 items-start justify-start px-3 py-1.5', className)}>
+<InputShell class={cn('h-auto min-h-9 items-start justify-start px-3 py-1.5', className)} data-ws={wsId}>
   {@render children?.()}
 </InputShell>
