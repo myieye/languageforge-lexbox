@@ -242,6 +242,38 @@ public class CustomFieldChangeTests
         await BothHave(devices, entry, onEntry: "en=entry", onSense: "en=sense|fr=offline", onExample: "en=example");
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task CreatingADeletedObjectAgain_WithTextsOfItsOwn_LeavesNoOldOnes(bool oneByOne)
+    {
+        await using var devices = await TwoDevices.Create();
+        CustomFieldDefinition[] fields = [Field(@class: CustomFieldClass.Entry), Field(), Field(@class: CustomFieldClass.ExampleSentence)];
+        var seeded = await Seed(devices.First, fields);
+        foreach (var field in fields)
+        {
+            await Set(devices.First, seeded, field, "en", "old");
+            await Set(devices.First, seeded, field, "fr", "old");
+        }
+        var again = (await devices.First.Api.GetEntry(seeded.Id))!;
+        IHasCustomFields[] objects = [again, again.Senses[0], again.Senses[0].ExampleSentences[0]];
+        foreach (var (obj, field) in objects.Zip(fields)) obj.CustomFields = new() { Texts = { [field.Id] = new() { ["en"] = new RichString("new", "en") } } };
+        await devices.First.Api.DeleteEntry(seeded.Id);
+
+        var (sense, example) = (again.Senses[0], again.Senses[0].ExampleSentences[0]);
+        if (oneByOne)
+        {
+            (again.Senses, sense.ExampleSentences) = ([], []);
+            await devices.First.Api.CreateEntry(again);
+            await devices.First.Api.CreateSense(again.Id, sense);
+            await devices.First.Api.CreateExampleSentence(again.Id, sense.Id, example);
+        }
+        else
+        {
+            await devices.First.Api.CreateEntry(again);
+        }
+        await devices.Sync();
+        await BothHave(devices, seeded, "en=new", "en=new", "en=new");
+    }
+
     [Fact]
     public async Task ValuesOfUnknownFields_AreIgnored()
     {

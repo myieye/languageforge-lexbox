@@ -65,13 +65,14 @@ public class CrdtEntryApi(
         //we're using this change list to ensure that we partially commit in case of an error
         //this lets us attempt an import again skipping the entries that were already imported
         var changeList = new List<IChange>(1300);
-        var customFieldIds = await repo.GetCustomFieldIds();
+        // Only an import calls this, so no entry was deleted before
+        var customFields = await repo.GetKnownCustomFields();
         var createdEntryIds = await repo.Entries.Select(e => e.Id).ToAsyncEnumerable().ToHashSetAsync();
         int entryCount = 0;
         await foreach (var entry in entries)
         {
             entryCount++;
-            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds, customFieldIds));
+            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds, customFields));
             createdEntryIds.Add(entry.Id);
             if (changeList.Count > BulkCreateBatchSize)
             {
@@ -92,10 +93,10 @@ public class CrdtEntryApi(
     private IEnumerable<IChange> CreateEntryChanges(Entry entry,
         Dictionary<Guid, SemanticDomain> semanticDomains,
         HashSet<Guid> createdEntryIds,
-        HashSet<Guid> customFieldIds)
+        KnownCustomFields customFields)
     {
         yield return new CreateEntryChange(entry);
-        foreach (var change in CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFieldIds)) yield return change;
+        foreach (var change in CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields)) yield return change;
 
         var componentOrder = 1;
         foreach (var component in entry.Components)
@@ -127,7 +128,7 @@ public class CrdtEntryApi(
                 .OfType<SemanticDomain>()
                 .ToList();
             sense.Order = senseOrder++;
-            foreach (var change in CrdtSenseApi.NewSenseChanges(entry.Id, sense, customFieldIds))
+            foreach (var change in CrdtSenseApi.NewSenseChanges(entry.Id, sense, customFields))
             {
                 yield return change;
             }
@@ -167,17 +168,17 @@ public class CrdtEntryApi(
                 entry.PublishIn.Add(mainPublication);
             }
         }
-        var customFieldIds = await repo.GetCustomFieldIds();
+        var customFields = await repo.GetKnownCustomFields([entry, .. entry.Senses, .. entry.Senses.SelectMany(s => s.ExampleSentences)]);
         var createEntryChange = new CreateEntryChange(entry);
         await harmonyChangeWriter.AddChanges((IEnumerable<IChange>)[
             createEntryChange,
-            ..CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFieldIds),
+            ..CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields),
             ..homographPromotionChange is null ? [] : new[] { homographPromotionChange },
             ..await entry.Senses.ToAsyncEnumerable()
                 .SelectMany((s, i) =>
                 {
                     s.Order = i + 1;
-                    return CrdtSenseApi.CreateSenseChanges(entry.Id, s, repo.SemanticDomains, customFieldIds);
+                    return CrdtSenseApi.CreateSenseChanges(entry.Id, s, repo.SemanticDomains, customFields);
                 })
                 .ToArrayAsync(),
             ..await ToPublications(entry.PublishIn).ToArrayAsync(),
