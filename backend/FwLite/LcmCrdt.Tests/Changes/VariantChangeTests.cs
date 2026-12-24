@@ -503,4 +503,36 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         await devices.Sync();
         return (link.EntityId, types);
     }
+
+    /// <summary>
+    /// A link keeps the entry its sense had when it was added, so after a move someone may replace it by hand. If an older move
+    /// of the sense arrives later, the replaced link names the right entry from the start.
+    /// Known limit: a new link that was added before the old one was deleted is then a duplicate, so both are gone.
+    /// A sync and an entry update always delete first.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReplacingALinkWithTheWrongEntry_IsOnlySafeWhenTheOldOneIsDeletedFirst(bool deleteFirst)
+    {
+        await using var devices = await TwoDevices.Create();
+        var variant = await CreateEntry(devices.First, "variant");
+        var oldOwner = await CreateEntry(devices.First, "old owner");
+        var newOwner = await CreateEntry(devices.First, "new owner");
+        await devices.Sync();
+        await devices.Second.Api.MoveSense(newOwner.EntryId, oldOwner.SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        var wrong = Link(variant.EntryId, oldOwner.EntryId, oldOwner.SenseId);
+        var right = Link(variant.EntryId, newOwner.EntryId, oldOwner.SenseId);
+        await Apply(devices.First, wrong);
+        await devices.First.Api.MoveSense(newOwner.EntryId, oldOwner.SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        IChange[] repair = [right, new DeleteChange<Variant>(wrong.EntityId)];
+        await Apply(devices.First, deleteFirst ? [..repair.Reverse()] : repair);
+        (Guid, Guid, Guid?) link = (variant.EntryId, newOwner.EntryId, oldOwner.SenseId);
+        (await Links(devices.First)).Should().Equal(link);
+
+        await devices.Sync();
+
+        await devices.ShouldBothHave(Links, deleteFirst ? [link] : []);
+    }
 }
