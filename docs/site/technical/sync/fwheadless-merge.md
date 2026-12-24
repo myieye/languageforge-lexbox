@@ -80,10 +80,26 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 | In FieldWorks Lite only | Lite value wins (arrives in FwData via step 2) |
 | On both sides | **FieldWorks Classic value wins** |
 
-Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types and
-morph types are synced before entries, because entries reference them. Complex forms are two-phase for the same
-reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
+Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
+variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
+are two-phase for the same reason: links between entries come last, and removed links go before new ones. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
+
+### Variants
+
+FieldWorks keeps "variant of" on the variant entry, in a reference that can name several main entries or senses at
+once. FieldWorks Lite has one link per main entry or sense, each with its own variant types, "hide minor entry"
+choice and comment. So:
+
+- Editing one link of a shared reference first gives it a reference of its own. The other links don't change.
+- When several references name the same main entry, only one of them is read and edited. All of them go when the link is
+  deleted.
+- When FieldWorks refuses a link because it would make a loop, the merge leaves it out and the next merge removes it from
+  FieldWorks Lite too.
+- When a type is deleted in FieldWorks Lite, its sub-types stay. A type FieldWorks protects comes back with the next merge.
+
+FieldWorks Lite doesn't read the glosses, features and slots of irregularly inflected forms, how types are nested,
+references without a main entry, or the order of references. The merge leaves them as they are.
 
 ## Failure modes
 

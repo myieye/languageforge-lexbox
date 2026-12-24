@@ -157,7 +157,12 @@ When adding a new field/property to the model (Entry, Sense, etc.):
    - `LcmCrdt.Tests/` - CRDT-specific tests
    - `FwLiteProjectSync.Tests/` - Sync round-trip tests
 
-A whole new entity type (like `Sense` or `ExampleSentence`) is major work: follow the pattern of `Sense` through every step above, plus Create/Update changes in `LcmCrdt/Changes/`, API methods on both `IMiniLcmApi` implementations, and a sync helper in `MiniLcm/SyncHelpers/`.
+A whole new entity type (like `Sense` or `ExampleSentence`) is major work: follow the pattern of `Sense` through every step above, plus Create/Update changes in `LcmCrdt/Changes/`, API methods on both `IMiniLcmApi` implementations, and a sync helper in `MiniLcm/SyncHelpers/`. Easy to miss, because it compiles without them:
+
+- `ProjectSnapshot`, `TakeProjectSnapshot`, `ProjectImporter`, `ResumableImportApi`, `CrdtFwdataProjectSyncService.SyncInternal`. Snapshots from before the type have none: that must read as empty, not as deleted.
+- The wrappers: validation, write normalization, notify, `RecordingMiniLcmApi`, `WriteIgnoringMiniLcmApi`.
+- `EntryFakerHelper`, `UseChangesTests.GetAllChanges`, the blank project template and the sena-3 files.
+- `HistoryService`, `ActivityChangeInfoResolver`, and in the viewer the activity summary, diff rows and `plugin-api-adapter.ts` (an older plugin leaves the new field out: that means unchanged).
 
 ### ⚠️ Performance Warning
 
@@ -224,13 +229,15 @@ This orchestrates the bidirectional sync:
    - If snapshot is generated from wrong source, future syncs will be wrong
 
 2. **Order of sync operations matters**
-   - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries
+   - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → VariantTypes → MorphTypes → Entries
    - Entries depend on the others; sync them last
 
-3. **Complex forms sync is two-phase**
+3. **Complex forms and variants sync is two-phase**
    - `SyncWithoutComplexFormsAndComponents` first
    - `SyncComplexFormsAndComponents` second
-   - Because complex forms reference entries that may not exist yet
+   - Because the links reference entries that may not exist yet
+   - Removed links always go before new ones: a new link can close a loop, or repeat an old one, until that is gone, and the CRDT then drops it for good
+   - FieldWorks refuses some loops through a sense that the CRDT accepts: ask `FieldWorksRefusesLink` before adding a link in FwData
 
 4. **FwData save is explicit**
    - `fwdataApi.Save()` must be called after changes
