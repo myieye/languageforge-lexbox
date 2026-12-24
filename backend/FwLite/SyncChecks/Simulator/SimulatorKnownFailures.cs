@@ -147,15 +147,15 @@ public static class SimulatorKnownFailures
                 [nameof(PlanScenarios.ASenseMovesOut_AndSomeoneHasAlreadyDeletedItsOldEntry)] = 2,
             },
         },
-        .. new[] { (Class: "LexEntry", Count: 1), (Class: "LexSense", Count: 2), (Class: "LexExampleSentence", Count: 2) }.Select(lost => new KnownFailure(FindingKind.CameBack, lost.Class, "Harmony fork PR 2",
-            """
-            Someone makes an edit in the same millisecond as the last one that Lexbox has from them, and then another a little later. Harmony only sends what is
-            later than Lexbox's last one, in whole milliseconds, so Lexbox never gets the first. It can also happen without haste: a device whose clock is behind gives
-            all its commits the time of the newest one it has received.
-            """)
+        .. new[] { (Class: "LexEntry", Count: 1), (Class: "LexSense", Count: 2), (Class: "LexExampleSentence", Count: 2) }.Select(lost =>
+            new KnownFailure(FindingKind.CameBack, lost.Class, "Harmony fork PR 2", NeverSentToLexbox)
+            {
+                Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.ADeleteInTheSameMillisecondAsASentEdit)] = lost.Count },
+            }),
+        new(FindingKind.LostEdit, "LexEntry", "Harmony fork PR 2", NeverSentToLexbox)
         {
-            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.ADeleteInTheSameMillisecondAsASentEdit)] = lost.Count },
-        }),
+            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.SomeoneWhoseClockIsSlightlyBehind_AddsAnEntry)] = 1 },
+        },
         new(FindingKind.SortedTooEarly, "(commit)", "Harmony fork PR 3", AfterBackgroundSync + "The edit then loses to the value that it replaced.")
         {
             Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.AnEditAfterABackgroundSync_WithASlowClock)] = 1 },
@@ -175,13 +175,20 @@ public static class SimulatorKnownFailures
         },
         new(FindingKind.ErrorLogged, "LinqToDB.Data.DataConnection", KnownFailure.NoIssueFound,
             """
-            An entry is a component of another, and one of the links has no headword, because its entry has no lexeme form. LinqToDB chooses how to read a column by the first row,
-            where it is null, logs an error at the next row, and reads the rest in a slower way. What it reads is right.
+            An entry is a component of another, and one of the links has no headword, because its entry has no lexeme form. LinqToDB logs "Mapper has switched to slow mode",
+            because it can't read a text as bytes. Probably it chose how to read the column by a row where it was null. What it then reads is right.
             """)
         {
             Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.AnEntryWithoutALexemeForm_IsPartOfAnother)] = 2 },
         },
     ];
+
+    private const string NeverSentToLexbox =
+        """
+        An edit has the same time, in milliseconds, as the last one that Lexbox has from that device, and the next edit has a later one. Harmony then only sends what is later
+        than Lexbox's last one, so Lexbox never gets the first, and the device says that everything is synced. This needs no haste: a device whose clock is
+        behind that of others gives all its edits the time of the newest one it has received, until its clock catches up.
+        """;
 
     private const string AfterBackgroundSync =
         """

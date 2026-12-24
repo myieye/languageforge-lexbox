@@ -18,11 +18,13 @@ public class PlanGenerator(int seed, bool withOpenBugs = false)
     private int _devices;
     private int _length;
     private int _step;
+    /// <summary>Otherwise nearly all steps create, move, delete, restore or link something.</summary>
+    private bool _withTexts;
     private bool _timeStandsStill;
 
     public string? Next(PlanRun run)
     {
-        if (_devices == 0) (_devices, _length) = (_random.Next(2, 5), _random.Next(12, 45));
+        if (_devices == 0) (_devices, _length, _withTexts) = (_random.Next(2, 5), _random.Next(12, 45), Chance(0.5));
         if (run.Devices.Count < Math.Min(_devices, 2) || (run.Devices.Count < _devices && Chance(0.3))) return Join(Names[run.Devices.Count]);
         if (++_step > _length) return null;
         if (Chance(_timeStandsStill ? 0.4 : 0.03)) return (_timeStandsStill = !_timeStandsStill) ? "time stands still" : "time goes on";
@@ -55,22 +57,21 @@ public class PlanGenerator(int seed, bool withOpenBugs = false)
     private string? Edit(PlanDevice device)
     {
         var state = device.State;
-        var chance = _random.NextDouble();
-        return chance switch
+        return (_random.NextDouble() * (_withTexts ? 1 : 0.65)) switch
         {
-            < 0.24 => PickOf('e', 's', 's', 's', 'x') is { } target ? $"edits {TextOf(target)} of {target}" : null,
-            < 0.28 => PickFilledText(),
-            < 0.35 => PickOf('s') is { } sense ? $"sets {FinalState.PartOfSpeech} of {sense} to {(Chance(0.15) ? "none" : PickOf('p') ?? "none")}" : null,
-            < 0.41 => PickOf('s') is { } sense ? ToggleDomain(sense, Pick("d1", "d2")) : null,
-            < 0.44 => $"adds {New('e')}",
-            < 0.50 => PickOf('e') is { } entry ? $"adds {New('s')} to {entry}{Place(entry, 's')}" : null,
-            < 0.55 => PickOf('s') is { } sense ? $"adds {New('x')} to {sense}{Place(sense, 'x')}" : null,
-            < 0.57 => $"adds {New('p')}",
-            < 0.70 => PickOf('s') is { } sense && PickOf('e') is { } entry ? $"moves {sense} to {entry}{Place(entry, 's', sense)}" : null,
-            < 0.77 => PickOf('x') is { } example && PickOf('s') is { } sense ? $"moves {example} to {sense}{Place(sense, 'x', example)}" : null,
-            < 0.87 => PickOf('e', 'e', 's', 's', 'x', 'p') is { } target ? Delete(target) : null,
-            < 0.93 => PickDeleted() is { } target ? $"restores {target}" : null,
-            _ => PickOf('e') is { } part && PickOf('e') is { } whole && part != whole ? ToggleLink(part, whole) : null,
+            < 0.03 => $"adds {New('e')}",
+            < 0.09 => PickOf('e') is { } entry ? $"adds {New('s')} to {entry}{Place(entry, 's')}" : null,
+            < 0.14 => PickOf('s') is { } sense ? $"adds {New('x')} to {sense}{Place(sense, 'x')}" : null,
+            < 0.16 => $"adds {New('p')}",
+            < 0.28 => PickOf('s') is { } sense && PickOf('e') is { } entry ? $"moves {sense} to {entry}{Place(entry, 's', sense)}" : null,
+            < 0.35 => PickOf('x') is { } example && PickOf('s') is { } sense ? $"moves {example} to {sense}{Place(sense, 'x', example)}" : null,
+            < 0.44 => PickOf('e', 'e', 's', 's', 'x', 'p') is { } target ? Delete(target) : null,
+            < 0.50 => PickDeleted() is { } target ? $"restores {target}" : null,
+            < 0.58 => PickOf('e') is { } part && PickOf('e') is { } whole && part != whole ? ToggleLink(part, whole) : null,
+            < 0.65 => PickOf('s') is { } sense ? $"sets {FinalState.PartOfSpeech} of {sense} to {(Chance(0.15) ? "none" : PickOf('p') ?? "none")}" : null,
+            < 0.71 => PickOf('s') is { } sense ? ToggleDomain(sense, Pick("d1", "d2")) : null,
+            < 0.75 => PickFilledText(),
+            _ => PickOf('e', 's', 's', 's', 'x') is { } target ? $"edits {TextOf(target)} of {target}" : null,
         };
 
         string? PickOf(params char[] letters)

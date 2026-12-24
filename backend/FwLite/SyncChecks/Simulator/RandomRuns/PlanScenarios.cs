@@ -42,6 +42,23 @@ public class PlanScenarios
         b syncs
         """);
 
+    /// <summary>The same with nothing unusual but a clock that is a few seconds behind, until it is corrected or catches up.</summary>
+    [Fact]
+    public Task SomeoneWhoseClockIsSlightlyBehind_AddsAnEntry() => Play(nameof(SomeoneWhoseClockIsSlightlyBehind_AddsAnEntry),
+        """
+        a joins
+        b joins, 5 s behind
+        a edits Gloss of s1
+        a syncs
+        b syncs
+        b edits Gloss of s2
+        b syncs
+        b adds e4
+        b sets the clock right
+        b edits Gloss of s3
+        b syncs
+        """);
+
     [Fact]
     public Task AnEditAfterABackgroundSync_WithASlowClock() => Play(nameof(AnEditAfterABackgroundSync_WithASlowClock),
         """

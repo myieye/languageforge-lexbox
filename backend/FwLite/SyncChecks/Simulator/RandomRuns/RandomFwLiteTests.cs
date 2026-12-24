@@ -34,24 +34,26 @@ public class RandomFwLiteTests(ITestOutputHelper output)
         var withOpenBugs = Environment.GetEnvironmentVariable(OpenBugsVariable) == "1";
         var watch = Stopwatch.StartNew();
         var failures = new Dictionary<string, List<(int Seed, PlanResult Result)>>();
-        var steps = 0;
+        var steps = new List<string>();
         for (var seed = range[0]; seed <= range[^1]; seed++)
         {
             var result = await PlanRun.Play(new PlanGenerator(seed, withOpenBugs).Next);
-            steps += result.Steps.Count;
+            steps.AddRange(result.Steps);
             if (result.Findings.Count == 0) continue;
             var kind = $"{result.Findings[0].Kind}: {result.Findings[0].Subject}";
             if (!failures.TryGetValue(kind, out var same)) failures[kind] = same = [];
             same.Add((seed, result));
         }
-        output.WriteLine($"{range[^1] - range[0] + 1} plans with {steps} steps took {watch.Elapsed.TotalMinutes:F1} minutes");
+        output.WriteLine($"{range[^1] - range[0] + 1} plans with {steps.Count} steps took {watch.Elapsed.TotalMinutes:F1} minutes");
+        // A kind of step that is missing or rare here isn't tested
+        output.WriteLine(string.Join(", ", steps.CountBy(step => step.Split(' ')[1].TrimEnd(',')).OrderByDescending(kind => kind.Value).Select(kind => $"{kind.Key} {kind.Value}")));
         foreach (var (kind, same) in failures)
         {
             var known = SimulatorKnownFailures.All.FirstOrDefault(known => $"{known.Kind}: {known.Subject}" == kind);
             output.WriteLine($"\n{kind}, with seed {string.Join(", ", same.Select(failure => failure.Seed))}\n{(known is null ? "New" : $"Maybe the same as in {known.Scenarios.Keys.First()}")}");
             output.WriteLine(Print(await PlanShrinker.Shrink(same.MinBy(failure => failure.Result.Steps.Count).Result, PlanRun.Play)));
         }
-        failures.Should().BeEmpty("each kind of failure and a short plan for it are in the test's output");
+        failures.Keys.Should().BeEmpty("a short plan for each is in the test's output");
     }
 
     private static string Print(PlanResult result) =>
