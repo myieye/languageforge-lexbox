@@ -51,6 +51,9 @@ public record WritingSystem: IObjectWithId<WritingSystem>, IOrderableNoId
     [MiniLcmInternal]
     public double Order { get; set; }
 
+    /// <summary>FieldWorks can have none. The code can stand in for a missing name, so it isn't one.</summary>
+    public bool HasName() => !string.IsNullOrEmpty(Name) && Name != WsId.Code;
+
     public Guid[] GetReferences()
     {
         return [];

@@ -1,6 +1,7 @@
 using FwLiteProjectSync.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
+using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 
@@ -95,14 +96,62 @@ public class AddedWritingSystemSyncTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ALanguageFieldWorksHasInTheOtherList_KeepsItsName()
+    public async Task ALanguageFieldWorksHasInTheOtherList_KeepsItsNameAndAbbreviation()
     {
         await _fixture.FwDataApi.CreateWritingSystem(Create("qaa-x-new", "New", WritingSystemType.Analysis));
-        var vernacular = Create("qaa-x-new", "New");
+        await Sync();
+        var vernacular = Create("qaa-x-new", "Other");
         vernacular.Name = "Other";
-        await _fixture.FwDataApi.CreateWritingSystem(vernacular);
+        await _fixture.CrdtApi.CreateWritingSystem(vernacular);
 
-        (await _fixture.FwDataApi.GetWritingSystem("qaa-x-new", WritingSystemType.Analysis))!.Name.Should().Be("Name");
+        await Sync();
+        await Sync();
+
+        await AssertSameWritingSystems();
+        var analysis = (await _fixture.FwDataApi.GetWritingSystem("qaa-x-new", WritingSystemType.Analysis))!;
+        (analysis.Name, analysis.Abbreviation).Should().Be(("Name", "New"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ANameThatFieldWorksDoesNotHave_ComesFromFwLite(bool addedOnBothSides)
+    {
+        await _fixture.CrdtApi.CreateWritingSystem(Create("qaa-x-new", "New"));
+        // earlier versions didn't write the name of a new one
+        if (!addedOnBothSides) await RegenerateSnapshot();
+        var nameless = Create("qaa-x-new", "New");
+        nameless.Name = "";
+        await _fixture.FwDataApi.CreateWritingSystem(nameless);
+
+        await Sync();
+
+        (await AssertSameWritingSystems()).Single(ws => ws.WsId == "qaa-x-new").Name.Should().Be("Name");
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public async Task MovedLaterInFwLite_HasTheSamePlaceInFieldWorks()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("de", "De"));
+        await _fixture.FwDataApi.CreateWritingSystem(Create("es", "Es"));
+        await Sync();
+
+        await _fixture.CrdtApi.MoveWritingSystem("fr", WritingSystemType.Vernacular, new BetweenPosition<WritingSystemId?>("de", "es"));
+        await Sync();
+
+        (await AssertSameWritingSystems()).Select(ws => ws.WsId.Code).Should().Equal("en", "de", "fr", "es");
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public async Task FwLiteRefusesACodeThatOnlyDiffersInCapitals()
+    {
+        await _fixture.CrdtApi.CreateWritingSystem(Create("pt-br", "First"));
+
+        var create = () => _fixture.CrdtApi.CreateWritingSystem(Create("pt-BR", "Second"));
+
+        await create.Should().ThrowAsync<DuplicateObjectException>();
     }
 
     /// <summary>FieldWorks decides about its details and its place.</summary>
