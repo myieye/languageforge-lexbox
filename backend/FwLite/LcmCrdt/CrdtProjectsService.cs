@@ -368,7 +368,7 @@ public partial class CrdtProjectsService(
     /// </param>
     /// <param name="clientId">
     /// Must not be the source's: Harmony takes two databases with the same client id for one, and would leave out commits.
-    /// May be the same for each fork, as long as the source has all commits of the earlier ones that were ever uploaded.
+    /// May be the same for each fork, as long as nobody but the source gets commits from a fork.
     /// </param>
     public async Task<CrdtProjectCopy> CreateFork(CrdtProject source, string path, Guid clientId)
     {
@@ -393,11 +393,16 @@ public partial class CrdtProjectsService(
     /// <summary>
     /// Opens a fork in its own scope. The file stays when the fork is closed.
     /// </summary>
-    public Task<CrdtProjectCopy> OpenFork(CrdtProject fork) => OpenCopy(fork, () =>
+    public Task<CrdtProjectCopy> OpenFork(CrdtProject fork)
     {
-        ReleaseDb(fork.DbPath);
-        return Task.CompletedTask;
-    });
+        // Opening would create an empty database
+        if (!File.Exists(fork.DbPath)) throw new FileNotFoundException("The fork is missing", fork.DbPath);
+        return OpenCopy(fork, () =>
+        {
+            ReleaseDb(fork.DbPath);
+            return Task.CompletedTask;
+        });
+    }
 
     // The backup API, because the file alone may lack what is still in the -wal file
     private static async Task CopyDb(CrdtProject source, string path)

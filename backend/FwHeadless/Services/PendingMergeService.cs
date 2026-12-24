@@ -2,11 +2,13 @@ using System.Text.Json;
 using FwDataMiniLcmBridge;
 using FwLiteProjectSync;
 using LcmCrdt;
+using Microsoft.Data.Sqlite;
+using SQLitePCL;
 
 namespace FwHeadless.Services;
 
 /// <summary>
-/// A merge that hasn't reached both FieldWorks and Lexbox yet.
+/// A merge that hasn't reached both FieldWorks and our own Harmony database yet.
 /// </summary>
 /// <param name="Id">Marks the hg commit of this merge, so that a later sync can tell whether the merge got there</param>
 /// <param name="FwDataWriteTimeBeforeSave">Until the fwdata file has another one, the merge isn't in it</param>
@@ -24,7 +26,7 @@ public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataW
 }
 
 /// <summary>
-/// Remembers a merge from just before it's saved to FwData until everyone can get it, together with the database it was made in and
+/// Remembers a merge from just before it's saved to FwData until FieldWorks and our own Harmony database have it, together with the database it was made in and
 /// the project snapshot that belongs to it. Without that, a sync that fails or stops in between leaves FwData with FW Lite's values and a snapshot without them.
 /// The next sync takes those values for edits made in FieldWorks, and writes them over newer edits in FW Lite.
 /// </summary>
@@ -51,6 +53,27 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
     public static string ForkPath(FwDataProject project) => Path.Join(Folder(project), "fork.sqlite");
 
     /// <summary>
+    /// Whether the fork of a pending merge is missing or damaged. False if in doubt, because an admin is then told to delete it,
+    /// and it may be the only place that has the merge.
+    /// </summary>
+    public static async Task<bool> IsForkLost(FwDataProject project)
+    {
+        if (!File.Exists(ForkPath(project))) return true;
+        try
+        {
+            await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = ForkPath(project), Pooling = false }.ConnectionString);
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA quick_check(1)";
+            return await command.ExecuteScalarAsync() is not "ok";
+        }
+        catch (SqliteException e)
+        {
+            return e.SqliteErrorCode is raw.SQLITE_CORRUPT or raw.SQLITE_NOTADB;
+        }
+    }
+
+    /// <summary>
     /// Call this after merging and before saving FwData: if the process stops in between, the next sync can tell that nothing was saved.
     /// The other way round, it couldn't tell that something was.
     /// </summary>
@@ -58,6 +81,9 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
     public virtual async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project)
     {
         await projectSnapshotService.WriteProjectSnapshot(fork, SnapshotPath(project));
+        // Some file systems keep only whole seconds, so a save right after the last write would leave the file's time as it is.
+        // The time can't be set here instead: liblcm refuses to save a file whose time has changed.
+        if (DateTime.UtcNow - File.GetLastWriteTimeUtc(project.FilePath) < TimeSpan.FromSeconds(2)) await Task.Delay(TimeSpan.FromSeconds(2));
         var pendingMerge = new PendingMerge(Guid.NewGuid().ToString("N")[..8], DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(project.FilePath));
         // Written last, so when it exists, the snapshot is complete
         await WriteState(project, pendingMerge);
@@ -65,12 +91,7 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
     }
 
     /// <summary>FieldWorks has the merge, or the merge has nothing for it</summary>
-    public virtual async Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
-    {
-        pendingMerge = pendingMerge with { Sent = true };
-        await WriteState(project, pendingMerge);
-        return pendingMerge;
-    }
+    public virtual Task MarkSent(FwDataProject project, PendingMerge pendingMerge) => WriteState(project, pendingMerge with { Sent = true });
 
     private static Task WriteState(FwDataProject project, PendingMerge pendingMerge) =>
         AtomicFile.Write(StatePath(project), stream => JsonSerializer.SerializeAsync(stream, pendingMerge));
@@ -105,6 +126,8 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
 
     protected virtual void Remove(FwDataProject project)
     {
+        // Already removed, for example by Get after a sync that stopped at its very end
+        if (!Directory.Exists(Folder(project))) return;
         // The state goes first, because without it the rest means nothing
         File.Delete(StatePath(project));
         Directory.Delete(Folder(project), recursive: true);
