@@ -41,10 +41,11 @@ flowchart TD
     I -- no --> J[Import: whole FwData project into Harmony]
     I -- yes --> H[Harmony sync with Lexbox<br/>pull Lite changes down]
     H --> K[Merge: two directional diffs]
-    K --> L{FwData changed?}
+    K --> P[Close FwData<br/>waits until it's written]
+    P --> L{FwData changed?}
     L -- yes --> M[Send/Receive<br/>retry once on HTTP 500]
-    L -- no --> N
-    J --> N[Save fresh snapshot<br/>from Harmony]
+    J --> P
+    L -- no --> N[Save fresh snapshot<br/>from Harmony]
     M --> N
     N --> O[Harmony sync with Lexbox<br/>push FieldWorks-origin changes]
 
@@ -91,6 +92,9 @@ A job ends in success (with counts of the changes made on each side) or a failur
 project is unknown, FwHeadless can't authenticate to Lexbox (checked first, so the job fails fast), the project
 is blocked, the repo isn't a FieldWorks project, Send/Receive failed, or the Harmony sync failed. A caller
 waiting on a job can also time out while the job keeps running.
+
+If FwData can't be written after the merge, the job fails before the Send/Receive: nothing is sent, and the
+snapshot stays as it was. The status is then the general "unknown error", with the reason in the message.
 
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and
