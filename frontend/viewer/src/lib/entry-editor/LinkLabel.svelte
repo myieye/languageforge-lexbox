@@ -1,7 +1,8 @@
 <script lang="ts">
   import {linkLabel, type LinkLabelParts} from './sense-ref';
 
-  const {parts}: {parts: LinkLabelParts} = $props();
+  /** full: wraps instead of cutting parts off */
+  const {parts, full = false}: {parts: LinkLabelParts; full?: boolean} = $props();
 
   const headword = $derived({text: parts.headword, class: 'truncate'});
   // Far apart, so that each gives way completely before the next one loses a pixel
@@ -28,6 +29,6 @@
 </script>
 
 <!-- bdi: a right-to-left part must not reorder its neighbours -->
-<span class="flex min-w-0" title={linkLabel(parts)}>
-  {#each segments as segment, i (i)}<bdi class={segment.class}>{segment.text}</bdi>{/each}
+<span class={full ? undefined : 'flex min-w-0'} title={full ? undefined : linkLabel(parts)}>
+  {#each segments as segment, i (i)}<bdi class={full ? undefined : segment.class}>{segment.text}</bdi>{/each}
 </span>

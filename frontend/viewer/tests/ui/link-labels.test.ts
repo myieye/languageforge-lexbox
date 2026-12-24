@@ -56,6 +56,7 @@ test.describe('Link labels', () => {
     const {componentId} = await seed(page);
     await projectPage.selectEntryByFilter('qriverbank');
     await expect(badges(page)).toHaveText(['qbank (2 · Noun · river edge)', 'qbank', 'qother']);
+    await expect(badges(page).first()).toHaveAccessibleName('qbank (2 · Noun · river edge)');
 
     await page.evaluate(async (id) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
@@ -65,6 +66,39 @@ test.describe('Link labels', () => {
       await api.updateEntry(entry, {...entry, senses: [{...second, partOfSpeech}, first]});
     }, componentId);
     await expect(badges(page).first()).toHaveText('qbank (1 · Place name · river edge)');
+  });
+
+  test('a slow reply does not replace a newer label', async ({page}) => {
+    const {componentId} = await seed(page);
+    await projectPage.selectEntryByFilter('qriverbank');
+    await expect(badges(page).first()).toHaveText('qbank (2 · Noun · river edge)');
+
+    const slowReply = await page.evaluateHandle(async (id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const load = api.getEntriesByIds.bind(api);
+      let asked = () => {}, send = () => {};
+      const wasAsked = new Promise<void>(resolve => asked = resolve);
+      const maySend = new Promise<void>(resolve => send = resolve);
+      api.getEntriesByIds = async (ids) => {
+        api.getEntriesByIds = load;
+        const old = structuredClone(await load(ids));
+        asked();
+        await maySend;
+        return old;
+      };
+      const entry = (await api.getEntry(id))!;
+      const renamed = {...entry, senses: [entry.senses[0], {...entry.senses[1], gloss: {en: 'shore'}}]};
+      await api.updateEntry(entry, renamed);
+      await wasAsked;
+      await api.updateEntry(renamed, {...renamed, senses: [renamed.senses[1], renamed.senses[0]]});
+      return {send};
+    }, componentId);
+    await expect(badges(page).first()).toHaveText('qbank (1 · Noun · shore)');
+    await slowReply.evaluate(async ({send}) => {
+      send();
+      await new Promise(resolve => setTimeout(resolve, 100));
+    });
+    await expect(badges(page).first()).toHaveText('qbank (1 · Noun · shore)');
   });
 
   test('saving the entry leaves the links as they were', async ({page}) => {
@@ -105,6 +139,29 @@ test.describe('Link labels', () => {
     const field = (await page.locator('[data-field-id="components"]').boundingBox())!;
     const box = (await badge.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(field.x + field.width + 1);
+  });
+
+  test('the menu of a link shows the text that is cut off, and only then', async ({page}) => {
+    await seed(page, {partOfSpeech: 'Verbo transitivo com objeto indireto preposicionado', gloss: 'edge of a river'});
+    await projectPage.selectEntryByFilter('qriverbank');
+    await page.setViewportSize({width: 360, height: 740});
+    const full = 'qbank (2 · Verbo transitivo com objeto indireto preposicionado · edge of a river)';
+    await expect(badges(page).first()).toHaveText(full);
+    await badges(page).first().click();
+    const menu = page.getByRole('menu');
+    const heading = menu.locator('[data-slot="dropdown-menu-group-heading"]');
+    await expect(heading).toHaveText(full);
+    const cut = await heading.locator('bdi').evaluateAll(parts => parts.filter(part => part.scrollWidth > part.clientWidth && getComputedStyle(part).overflowX !== 'visible').length);
+    expect(cut).toBe(0);
+    const box = (await menu.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await badges(page).last().click();
+    await expect(menu.getByRole('menuitem', {name: 'Remove'})).toBeVisible();
+    await expect(heading).toBeHidden();
   });
 
   test('a right-to-left headword keeps the order of the parts', async ({page}) => {
