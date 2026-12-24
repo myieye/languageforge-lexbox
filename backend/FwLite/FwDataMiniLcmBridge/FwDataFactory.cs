@@ -13,7 +13,7 @@ using SIL.LCModel;
 namespace FwDataMiniLcmBridge;
 
 public class FwDataSaveException(FwDataProject project, string reason)
-    : Exception($"The changes to {project.FileName} may not have been saved: {reason}");
+    : Exception($"The changes to '{project.FileName}' may not have been saved: {reason}");
 
 public class FwDataFactory(
     ILogger<FwDataMiniLcmApi> fwdataLogger,

@@ -19,11 +19,11 @@ public class SyncSaveTests : IAsyncLifetime
 
     public Task DisposeAsync() => _fixture.DisposeAsync();
 
-    private bool AutoSaveIsOn()
+    private System.Timers.Timer AutoSaveTimer()
     {
         var undoStackManager = _fixture.FwDataApi.Cache.ServiceLocator.GetInstance<IUndoStackManager>();
         var timer = undoStackManager.GetType().GetField("m_saveTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(undoStackManager);
-        return ((System.Timers.Timer)timer!).Enabled;
+        return (System.Timers.Timer)timer!;
     }
 
     [Fact]
@@ -34,13 +34,15 @@ public class SyncSaveTests : IAsyncLifetime
         SyncResult? resultBeforeSave = null;
         var unsaved = false;
         var autoSave = true;
+        // the import has stopped it already, but usually a project is loaded anew for each sync
+        AutoSaveTimer().Start();
 
         var result = await _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot, beforeSave: async merged =>
         {
             resultBeforeSave = merged;
             (await _fixture.FwDataApi.GetEntry(entry.Id)).Should().NotBeNull("the merge should be done");
             unsaved = _fixture.FwDataApi.Cache.ServiceLocator.GetInstance<IUndoStackManager>().HasUnsavedChanges;
-            autoSave = AutoSaveIsOn();
+            autoSave = AutoSaveTimer().Enabled;
         });
 
         resultBeforeSave.Should().Be(result);
