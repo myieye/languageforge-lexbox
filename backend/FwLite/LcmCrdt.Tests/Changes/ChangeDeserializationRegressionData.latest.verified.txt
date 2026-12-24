@@ -2567,5 +2567,118 @@
   {
     "$type": "MoveComponentWithSenseChange",
     "EntityId": "b7a4c9d2-63f1-4e0a-8a57-2f3c1e9d4b22"
+  },
+  {
+    "$type": "CreateCustomFieldDefinitionChange",
+    "Class": "partnerships",
+    "Type": "New Taiwan Dollar",
+    "Name": "Fresh",
+    "Label": "infomediaries",
+    "Help": "solid state",
+    "WsSelector": 1089006068,
+    "ValuesAreSynced": true,
+    "EntityId": "ed95956f-b6c8-2d55-70a5-648d3af897fe"
+  },
+  {
+    "$type": "EditCustomFieldDefinitionChange",
+    "Label": "IB",
+    "Help": "Avon",
+    "WsSelector": 1110805207,
+    "ValuesAreSynced": false,
+    "EntityId": "354c83be-e814-9dd4-5999-53d10ed64242"
+  },
+  {
+    "$type": "delete:CustomFieldDefinition",
+    "EntityId": "12f59890-42d9-a99a-a97d-2b96cd7e116f"
+  },
+  {
+    "$type": "SetCustomFieldText:Entry",
+    "FieldId": "44da3465-e478-7f97-51c1-2548f331d4ad",
+    "Ws": "wba",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "Pines",
+          "Ws": "bgu",
+          "Bold": "On",
+          "FontSize": -1483137649,
+          "ForeColor": "#00FFFF",
+          "Tags": [
+            "0571cb61-c200-f3fb-003b-26056cedef01"
+          ]
+        },
+        {
+          "Text": "Internal",
+          "Ws": "scp",
+          "Bold": "Off",
+          "FontSize": 420142129,
+          "ForeColor": "#00000000",
+          "Tags": [
+            "92fb5eb6-56ba-e8a2-d21f-2218c3e9735d"
+          ]
+        }
+      ]
+    },
+    "EntityId": "e0cc17cc-5d5c-4685-ee70-f94024e5d5a1"
+  },
+  {
+    "$type": "SetCustomFieldText:Sense",
+    "FieldId": "2edd39b2-6782-51aa-5aa8-9d9e151cd338",
+    "Ws": "iwo",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "Optimization",
+          "Ws": "is",
+          "Bold": "Off",
+          "FontSize": 740161720,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "7f47b4d6-f938-6e45-e82d-238cfb240f88"
+          ]
+        },
+        {
+          "Text": "Forward",
+          "Ws": "dor",
+          "Bold": "Off",
+          "FontSize": 1399224680,
+          "ForeColor": "#00FFFF",
+          "Tags": [
+            "ec4672ab-53a2-045d-8b86-600f24b551e6"
+          ]
+        }
+      ]
+    },
+    "EntityId": "78e2dd87-fae8-1b43-05bf-6b8b0b2285ee"
+  },
+  {
+    "$type": "SetCustomFieldText:ExampleSentence",
+    "FieldId": "560ec9bc-b179-46a5-7b3f-c34a81237c96",
+    "Ws": "lon",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "Botswana",
+          "Ws": "peg",
+          "Bold": "Off",
+          "FontSize": -550209381,
+          "ForeColor": "#ADFF2F",
+          "Tags": [
+            "16bc20d1-c39d-b772-8046-ee472dbc17c6"
+          ]
+        },
+        {
+          "Text": "withdrawal",
+          "Ws": "pej",
+          "Bold": "On",
+          "FontSize": -1323172017,
+          "ForeColor": "#ADFF2F",
+          "Tags": [
+            "006bf36e-a7d4-be3f-9329-eaea85998800"
+          ]
+        }
+      ]
+    },
+    "EntityId": "eb5ef3f1-ba59-7c07-a161-48c90736f31e"
   }
 ]

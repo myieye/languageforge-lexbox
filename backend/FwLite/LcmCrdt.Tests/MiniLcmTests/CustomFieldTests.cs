@@ -2,6 +2,7 @@ using System.Text.Json;
 using LcmCrdt.Changes;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Core;
+using SIL.Harmony.Db;
 
 namespace LcmCrdt.Tests.MiniLcmTests;
 
@@ -64,10 +65,10 @@ public class CustomFieldTests : MiniLcmTestBase
         Texts((await Api.GetAllEntries().ToArrayAsync()).Single()).Should().Equal("entry", "sense", "example");
 
         // An older app drops what it doesn't know from the change that creates the object
-        var changes = await _fixture.DbContext.Commits.SelectMany(c => c.ChangeEntities).Select(c => c.Change).ToArrayAsync();
+        var changes = await ((ICrdtDbContext)_fixture.DbContext).Commits.SelectMany(c => c.ChangeEntities).Select(c => c.Change).ToArrayAsync();
         changes.Where(c => c is CreateEntryChange or CreateSenseChange or CreateExampleSentenceChange).Should().HaveCount(3)
             .And.OnlyContain(c => !JsonSerializer.Serialize(c, _fixture.HarmonyConfig.JsonSerializerOptions).Contains(nameof(IHasCustomFields.CustomFields)));
-        var commit = (await _fixture.DbContext.Commits.Include(c => c.ChangeEntities).ToArrayAsync()).Single(c => c.ChangeEntities.Any(e => e.Change is CreateEntryChange));
+        var commit = (await ((ICrdtDbContext)_fixture.DbContext).Commits.Include(c => c.ChangeEntities).ToArrayAsync()).Single(c => c.ChangeEntities.Any(e => e.Change is CreateEntryChange));
         commit.ChangeEntities.Count(c => c.Change is ISetCustomFieldTextChange).Should().Be(3, "they belong to the same commit");
     }
 
@@ -88,7 +89,7 @@ public class CustomFieldTests : MiniLcmTestBase
         var entry = NewEntry();
         await Api.BulkCreateEntries(new[] { entry }.ToAsyncEnumerable());
         Texts((await Api.GetEntry(entry.Id))!).Should().Equal("entry", "", "example");
-        (await _fixture.DbContext.Commits.SelectMany(c => c.ChangeEntities).ToArrayAsync()).Count(c => c.Change is ISetCustomFieldTextChange).Should().Be(2);
+        (await ((ICrdtDbContext)_fixture.DbContext).Commits.SelectMany(c => c.ChangeEntities).ToArrayAsync()).Count(c => c.Change is ISetCustomFieldTextChange).Should().Be(2);
     }
 
     [Fact]

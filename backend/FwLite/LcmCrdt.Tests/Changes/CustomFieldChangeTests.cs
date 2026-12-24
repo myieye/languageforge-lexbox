@@ -280,11 +280,12 @@ public class CustomFieldChangeTests
         var expectedFields = await source.Api.GetCustomFieldDefinitions().ToArrayAsync();
         expected.Should().Contain(v => v.Length > 0, "otherwise this tests nothing");
 
-        var commits = (await source.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
         for (var arrival = 0; arrival < 3; arrival++)
         {
             await using var device = MiniLcmApiFixture.Create(seedWs: false, projectId: source.GetService<CurrentProjectService>().ProjectData.Id);
             await device.InitializeAsync();
+            // Read again for each device, because a device attaches its snapshots to them
+            var commits = (await source.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient.DefaultOrder().ToArray();
             // The project is there first, the edits arrive in batches out of order
             var setup = commits.Take(commits.Length - 60).ToArray();
             await ((ISyncable)device.DataModel).AddRangeFromSync(setup);

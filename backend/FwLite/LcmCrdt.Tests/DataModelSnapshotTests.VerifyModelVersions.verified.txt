@@ -3,3 +3,4 @@
 2 Plugins: CreatePluginChange, EditPluginChange, delete:Plugin
 3 Component links: AddEntryComponentChange
 4 Variants: AddEntryComponentChange, AddVariantChange, AddVariantTypeChange, CreateVariantTypeChange, MoveComponentWithSenseChange, MoveVariantWithSenseChange, RemoveVariantTypeChange, ReorderVariantTypeChange, delete:Variant, delete:VariantType, jsonPatch:Variant, jsonPatch:VariantType
+5 Custom fields: CreateCustomFieldDefinitionChange, EditCustomFieldDefinitionChange, SetCustomFieldText:Entry, SetCustomFieldText:ExampleSentence, SetCustomFieldText:Sense, delete:CustomFieldDefinition

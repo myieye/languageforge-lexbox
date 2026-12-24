@@ -24,6 +24,10 @@
     TypeDiscriminator: CreateComplexFormType
   },
   {
+    DerivedType: CreateCustomFieldDefinitionChange,
+    TypeDiscriminator: CreateCustomFieldDefinitionChange
+  },
+  {
     DerivedType: CreateCustomViewChange,
     TypeDiscriminator: CreateCustomViewChange
   },
@@ -74,6 +78,10 @@
   {
     DerivedType: JsonPatchExampleSentenceChange,
     TypeDiscriminator: jsonPatch:ExampleSentence
+  },
+  {
+    DerivedType: EditCustomFieldDefinitionChange,
+    TypeDiscriminator: EditCustomFieldDefinitionChange
   },
   {
     DerivedType: EditCustomViewChange,
@@ -212,6 +220,18 @@
     TypeDiscriminator: ReplaceSemanticDomainChange
   },
   {
+    DerivedType: SetCustomFieldTextChange<Entry>,
+    TypeDiscriminator: SetCustomFieldText:Entry
+  },
+  {
+    DerivedType: SetCustomFieldTextChange<ExampleSentence>,
+    TypeDiscriminator: SetCustomFieldText:ExampleSentence
+  },
+  {
+    DerivedType: SetCustomFieldTextChange<Sense>,
+    TypeDiscriminator: SetCustomFieldText:Sense
+  },
+  {
     DerivedType: SetMainPublicationChange,
     TypeDiscriminator: SetMainPublicationChange
   },
@@ -250,6 +270,10 @@
   {
     DerivedType: DeleteChange<ComplexFormType>,
     TypeDiscriminator: delete:ComplexFormType
+  },
+  {
+    DerivedType: DeleteChange<CustomFieldDefinition>,
+    TypeDiscriminator: delete:CustomFieldDefinition
   },
   {
     DerivedType: DeleteChange<CustomView>,
