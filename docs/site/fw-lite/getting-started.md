@@ -115,7 +115,7 @@ one.
 To jump to a letter, select it in the bar to the right of the list, or drag along the bar. All the
 words stay in the list. The bar follows your language's own alphabet, so a letter such as *ng* gets
 its own place if your project sorts it as one. **#** stands for words that start with something else,
-such as a digit. The bar shows when the list has 30 words or more and is sorted by headword; a search
+such as a digit or a stress mark. The bar shows when the list has 30 words or more and is sorted by headword; a search
 sorts by best match unless you choose another order.
 
 ## Your changes sync on their own

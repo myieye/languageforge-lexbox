@@ -78,6 +78,12 @@ test('follows the list as it scrolls', async () => {
   expect(current).not.toBe(first);
   const {headword} = await firstRow();
   expect(headword.localeCompare(current!, 'seh', {sensitivity: 'base'})).toBeGreaterThanOrEqual(0);
+
+  // also after a jump, which first highlights the letter picked
+  await letter('N').click();
+  await expectAtFirstWordOf('N');
+  await projectPage.entriesList.scrollToPixels(0);
+  await expect(bar().locator('[aria-current]')).toHaveAttribute('aria-label', first!);
 });
 
 test('dragging shows the letter and loads only where it ends', async () => {
