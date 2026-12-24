@@ -2,20 +2,24 @@
   import {Router} from 'svelte-routing';
   import type {IMiniLcmJsInvokable} from '$lib/dotnet-types';
   import type {ISyncServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
+  import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
   import {initProjectContext} from '$project/project-context.svelte';
   import SyncDialog from '../../SyncDialog.svelte';
   import {untrack} from 'svelte';
 
-  const {syncService, supportedFeatures}: {
+  const {syncService, supportedFeatures, projectData}: {
     syncService: ISyncServiceJsInvokable,
     supportedFeatures: IMiniLcmJsInvokable['supportedFeatures'],
+    /** Without a serverId the project isn't on Lexbox. */
+    projectData?: IProjectData,
   } = $props();
 
   initProjectContext({
     api: {supportedFeatures: untrack(() => supportedFeatures)} as unknown as IMiniLcmJsInvokable,
     projectName: 'test-project',
     projectCode: 'test-project',
-    server: {id: 'test-server', displayName: 'Lexbox', authority: 'https://test-server.com'},
+    server: untrack(() => projectData && !projectData.serverId) ? undefined : {id: 'test-server', displayName: 'Lexbox', authority: 'https://test-server.com'},
+    projectData: untrack(() => projectData),
     syncService: untrack(() => syncService),
   });
   let dialog = $state<SyncDialog>();
