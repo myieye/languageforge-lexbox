@@ -1,6 +1,7 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
+import {projectName} from '../../src/project/demo/demo-entry-data';
 import {DemoProjectPage} from './demo-project.page';
 
 function picker(container: Page | Locator) {
@@ -197,18 +198,18 @@ test.describe('Parts of speech', () => {
     await openFirstEntry(page);
     const before = (await picker(page).innerText()).trim();
     await page.evaluate(
-      async ({before, projectEvent, syncEvent}) => {
+      async ({before, projectName, projectEvent, syncEvent}) => {
         const api = window.__PLAYWRIGHT_UTILS__.demoApi;
         const pos = (await api.getPartsOfSpeech()).find((p) => p.name.en === before)!;
         await api.updatePartOfSpeech(pos, {...pos, name: {en: 'From afar'}});
         window.lexbox.EventBus!.notifyEvent({
           type: projectEvent,
           isGlobal: true,
-          project: {name: api.projectName},
+          project: {name: projectName},
           event: {type: syncEvent, isGlobal: false, status: 'Success'},
         } as never);
       },
-      {before, projectEvent: FwEventType.ProjectEvent, syncEvent: FwEventType.Sync},
+      {before, projectName, projectEvent: FwEventType.ProjectEvent, syncEvent: FwEventType.Sync},
     );
     await expect(picker(page)).toHaveText(/From afar/);
     await expect(page.getByRole('row').getByText(before, {exact: true})).toHaveCount(0);
@@ -277,7 +278,7 @@ test.describe('Parts of speech', () => {
     await listDialog(page).getByRole('button', {name: 'Add "Ideophone"'}).click();
     await page.keyboard.press('Escape');
     await expect(listDialog(page)).toHaveCount(0);
-    const firstPicker = (await picker(task).elementHandle())!;
+    const firstPicker = (await picker(task).elementHandle());
     await task.getByRole('button', {name: 'Skip'}).click();
     await expect.poll(() => firstPicker.evaluate((el) => el.isConnected)).toBe(false);
 
