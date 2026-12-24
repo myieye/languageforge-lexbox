@@ -45,11 +45,14 @@ public static class MiniLcmRouteDocs
     public static readonly MiniLcmRouteDoc GetComplexFormTypes = new("List complex form types",
         "Every complex form type in the project, e.g. compound or idiom; an entry's `complexFormTypes` refers to them.");
 
+    public static readonly MiniLcmRouteDoc GetVariantTypes = new("List variant types",
+        "Every variant type in the project, e.g. dialectal or spelling variant; the `types` of an entry's `variantOf` and `variants` refer to them by id.");
+
     public static readonly MiniLcmRouteDoc GetMorphTypes = new("List morph types",
         "Every morph type in the project, e.g. root, stem or prefix, with the prefix and postfix tokens written around forms of that type.");
 
     public static readonly MiniLcmRouteDoc CreateEntry = new("Create an entry",
-        "Creates the entry as given, including its senses, example sentences, complex forms and components, and adds it to the main publication. Ids may be supplied by the caller. Returns the created entry with a `Location` header.");
+        "Creates the entry as given, including its senses, example sentences, complex forms, components and variants, and adds it to the main publication. Ids may be supplied by the caller. Returns the created entry with a `Location` header.");
 
     public static readonly MiniLcmRouteDoc UpdateEntry = new("Update an entry",
         "Applies the difference between `before` (the entry as the caller last read it) and `after` (the entry as it should be now), so concurrent edits to other fields are kept. Both ids must match the route id. Returns the entry as stored.");

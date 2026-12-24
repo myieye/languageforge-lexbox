@@ -74,6 +74,7 @@ public static class MiniLcmRoutes
         api.MapGet("/semantic-domains", MiniLcm.GetSemanticDomains).WithDoc(MiniLcmRouteDocs.GetSemanticDomains);
         api.MapGet("/publications", MiniLcm.GetPublications).WithDoc(MiniLcmRouteDocs.GetPublications);
         api.MapGet("/complex-form-types", MiniLcm.GetComplexFormTypes).WithDoc(MiniLcmRouteDocs.GetComplexFormTypes);
+        api.MapGet("/variant-types", MiniLcm.GetVariantTypes).WithDoc(MiniLcmRouteDocs.GetVariantTypes);
         api.MapGet("/morph-types", MiniLcm.GetMorphTypes).WithDoc(MiniLcmRouteDocs.GetMorphTypes);
         api.MapPost("/entry", MiniLcm.PostEntry).WithDoc(MiniLcmRouteDocs.CreateEntry);
         api.MapPut("/entry/{id:Guid}", MiniLcm.PutEntry).ProducesProblem(StatusCodes.Status400BadRequest).WithDoc(MiniLcmRouteDocs.UpdateEntry);
@@ -156,6 +157,12 @@ public static class MiniLcmRoutes
         {
             var api = holder.MiniLcmApi;
             return api.GetComplexFormTypes();
+        }
+
+        public static IAsyncEnumerable<VariantType> GetVariantTypes([FromServices] MiniLcmHolder holder)
+        {
+            var api = holder.MiniLcmApi;
+            return api.GetVariantTypes();
         }
 
         public static IAsyncEnumerable<MorphType> GetMorphTypes([FromServices] MiniLcmHolder holder)

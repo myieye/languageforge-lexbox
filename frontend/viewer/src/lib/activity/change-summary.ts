@@ -20,6 +20,7 @@ export type BulkNoun =
   | 'semanticDomains'
   | 'publications'
   | 'complexFormTypes'
+  | 'variantTypes'
   | 'morphTypes'
   | 'writingSystems'
   | 'customViews'
@@ -296,6 +297,7 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateSemanticDomainChange: (c) => [{kind: 'createObject', object: 'semanticDomain', label: semanticDomainLabel(c)}],
   CreatePublicationChange: (c) => [{kind: 'createObject', object: 'publication', label: labelOf(prop(c, 'name'))}],
   CreateComplexFormType: (c) => [{kind: 'createObject', object: 'complexFormType', label: labelOf(prop(c, 'name'))}],
+  CreateVariantTypeChange: (c) => [{kind: 'createObject', object: 'variantType', label: labelOf(prop(c, 'name'))}],
   CreateWritingSystemChange: (c) => [{kind: 'createObject', object: 'writingSystem', label: labelOf(prop(c, 'name'))}],
   CreateMorphTypeChange: (c) => [{kind: 'createObject', object: 'morphType', label: labelOf(prop(c, 'name'))}],
   CreateCustomViewChange: (c) => [{kind: 'createObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
@@ -532,6 +534,7 @@ const BULK_CREATE_NOUNS: Record<string, BulkNoun> = {
   CreateSemanticDomainChange: 'semanticDomains',
   CreatePublicationChange: 'publications',
   CreateComplexFormType: 'complexFormTypes',
+  CreateVariantTypeChange: 'variantTypes',
   CreateMorphTypeChange: 'morphTypes',
   CreateWritingSystemChange: 'writingSystems',
   CreateCustomViewChange: 'customViews',

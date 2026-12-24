@@ -22,8 +22,8 @@ type EntityModels = {entry: IEntry; sense: ISense; example: IExampleSentence};
 
 // Model fields with no editor field. A new model field has to be added here or to entityConfig, so it can't be forgotten.
 type NotEditorFields = {
-  // homographNumber isn't shown anywhere yet
-  entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber';
+  // homographNumber and variants aren't shown anywhere yet
+  entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber' | 'variantOf' | 'variants';
   sense: 'id' | 'deletedAt' | 'entryId' | 'partOfSpeech' | 'exampleSentences';
   example: 'id' | 'deletedAt' | 'senseId';
 };

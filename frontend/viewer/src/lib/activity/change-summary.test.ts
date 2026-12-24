@@ -270,6 +270,13 @@ describe('describeChange', () => {
   const INTENTIONALLY_GENERIC = new Set<string>([
     'create:pendingUpload',
     'set:remote-resource-metadata',
+    // Variant links aren't shown in the app yet
+    'AddVariantChange',
+    'jsonPatch:Variant',
+    'delete:Variant',
+    'AddVariantTypeChange',
+    'RemoveVariantTypeChange',
+    'ReorderVariantTypeChange',
   ]);
 
   it('handles every backend change type (generated list) or allows it as intentionally generic', () => {

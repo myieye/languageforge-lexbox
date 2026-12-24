@@ -81,6 +81,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public ValueTask<VariantType[]> GetVariantTypes()
+    {
+        return _wrappedApi.GetVariantTypes().ToArrayAsync();
+    }
+
+    [JSInvokable]
     public ValueTask<CustomView[]> GetCustomViews()
     {
         return _wrappedApi.GetCustomViews().ToArrayAsync();
@@ -242,6 +248,14 @@ public class MiniLcmJsInvokable(
         var createdComplexFormType = await _wrappedApi.CreateComplexFormType(complexFormType);
         OnDataChanged();
         return createdComplexFormType;
+    }
+
+    [JSInvokable]
+    public async Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        var createdVariantType = await _wrappedApi.CreateVariantType(variantType);
+        OnDataChanged();
+        return createdVariantType;
     }
 
     [JSInvokable]

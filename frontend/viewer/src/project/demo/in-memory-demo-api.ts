@@ -20,6 +20,8 @@ import {
   type ISemanticDomain,
   type ISense,
   type IServerProjects,
+  type IVariant,
+  type IVariantType,
   type IWritingSystem,
   type IWritingSystems,
   type WritingSystemType,
@@ -30,7 +32,7 @@ import {
 } from '$lib/dotnet-types';
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
-import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writingSystems} from './demo-entry-data';
+import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, variantTypes, writingSystems} from './demo-entry-data';
 
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
@@ -460,6 +462,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   private _entries = entries;
+  private _variantTypes = variantTypes;
 
   private _Entries(): IEntry[] {
     return JSON.parse(JSON.stringify(this._entries)) as IEntry[];
@@ -593,8 +596,22 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
     this._entries.splice(this._entries.findIndex(e => e.id === after.id), 1, after);
+    this.#updateVariantsOfOtherEntries(after);
     this.#projectEventBus.notifyEntryUpdated(after);
     return Promise.resolve(after);
+  }
+
+  /** A variant link is on both entries */
+  #updateVariantsOfOtherEntries(entry: IEntry) {
+    for (const other of this._entries) {
+      if (other.id === entry.id) continue;
+      other.variants = this.#withLinksOf(other.variants, v => v.variantEntryId === entry.id, entry.variantOf.filter(v => v.mainEntryId === other.id));
+      other.variantOf = this.#withLinksOf(other.variantOf, v => v.mainEntryId === entry.id, entry.variants.filter(v => v.variantEntryId === other.id));
+    }
+  }
+
+  #withLinksOf(links: IVariant[], isOfEntry: (link: IVariant) => boolean, current: IVariant[]): IVariant[] {
+    return [...links.filter(link => !isOfEntry(link)), ...current];
   }
 
   createSense(entryGuid: string, sense: ISense): Promise<ISense> {
@@ -741,6 +758,17 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   deleteSemanticDomain(_id: string): Promise<void> {
     throw new Error('Method not implemented.');
+  }
+
+  getVariantTypes(): Promise<IVariantType[]> {
+    return Promise.resolve([...this._variantTypes]);
+  }
+
+  createVariantType(variantType: IVariantType): Promise<IVariantType> {
+    const existing = this._variantTypes.find(t => t.id === variantType.id);
+    if (existing) return Promise.resolve(existing);
+    this._variantTypes = [...this._variantTypes, variantType];
+    return Promise.resolve(variantType);
   }
 
   createComplexFormType(_complexFormType: IComplexFormType): Promise<IComplexFormType> {

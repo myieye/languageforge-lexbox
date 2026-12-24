@@ -36,7 +36,8 @@ const SHOWN_OUTSIDE_VIEW: Partial<Record<EntityType, string[]>> = {
 
 // Model keys whose changes a primitive doesn't show: a change to only these reads "No visible changes".
 const NOT_VISIBLE: Record<'entry' | 'sense' | 'example', string[]> = {
-  entry: ['id', 'deletedAt', 'senses', ...NOT_DIFFED.entry ?? []],
+  // Variants aren't shown in the app yet
+  entry: ['id', 'deletedAt', 'senses', 'variantOf', 'variants', ...NOT_DIFFED.entry ?? []],
   // partOfSpeechId is the source of truth
   sense: ['id', 'deletedAt', 'entryId', 'partOfSpeech', 'exampleSentences'],
   example: ['id', 'deletedAt', 'senseId'],
