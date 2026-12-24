@@ -69,9 +69,9 @@
           color: wsService.wsColor(ws.wsId, 'analysis'),
         }))
         .filter(({gloss, definition}) => gloss || definition),
-      // Experiment: number and name. The other branch shows only the name.
-      semanticDomains: (sense.semanticDomains ?? []).map(
-        (domain) => `${domain.code} ${wsService.pickBestAlternative(domain.name, 'analysis')}`,
+      // Experiment: only the name. The other branch shows the number too.
+      semanticDomains: (sense.semanticDomains ?? []).map((domain) =>
+        wsService.pickBestAlternative(domain.name, 'analysis'),
       ),
       exampleSentences: sense.exampleSentences.map((example) => ({
         id: example.id,

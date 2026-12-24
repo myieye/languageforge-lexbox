@@ -45,7 +45,7 @@ msgstr ""
 msgid "\"{0}\" is already in the dictionary. Is it one of these?"
 msgstr ""
 
-#: src/project/tasks/collect/DomainPage.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "\"{0}\" is already in this topic."
 msgstr ""
 
@@ -65,7 +65,7 @@ msgstr ""
 msgid "\"{0}\" was added for everyone on this project."
 msgstr ""
 
-#: src/project/tasks/collect/DomainPage.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "\"{0}\" was already in the dictionary. Added to this topic."
 msgstr ""
 
@@ -98,7 +98,6 @@ msgid "(empty)"
 msgstr ""
 
 #: src/project/tasks/collect/ExistingWords.svelte
-#: src/project/tasks/collect/WordRow.svelte
 msgid "(no gloss)"
 msgstr ""
 
@@ -178,20 +177,16 @@ msgstr ""
 msgid "{0} MB"
 msgstr "{0} MB"
 
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "{0} of {1}"
-msgstr ""
-
-#: src/project/tasks/collect/DomainOverview.svelte
-#: src/project/tasks/collect/DomainOverview.svelte
-msgid "{0} of {1} domains have words"
-msgstr ""
-
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #: src/project/tasks/SubjectPopup.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "{0} of {1} done"
+msgstr ""
+
+#: src/project/tasks/collect/DomainOverview.svelte
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "{0} of {1} topics have words"
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentThread.svelte
@@ -247,10 +242,6 @@ msgstr "{num, plural, other {# 새 FieldWorks Lite 커밋}}"
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# 읽지 않은 댓글} other {# 읽지 않은 댓글들}}"
 
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "{num, plural, one {# word in this topic} other {# words in this topic}}"
-msgstr ""
-
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
@@ -265,6 +256,10 @@ msgstr ""
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "{num, plural, one {Show # more...} other {Show # more...}}"
 msgstr "{num, plural, one {#개 더 보기...} other {#개 더 보기...}}"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "{num, plural, one {You added # word} other {You added # words}}"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "You filled in # word"
@@ -446,7 +441,7 @@ msgstr "활동"
 msgid "Activity view failed"
 msgstr ""
 
-#: src/project/tasks/collect/DomainPage.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Add"
 msgstr ""
 
@@ -506,6 +501,10 @@ msgstr "예제 추가"
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add Meaning"
 msgstr "의미 추가"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Add more to {0}"
+msgstr ""
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Add my version"
@@ -581,7 +580,7 @@ msgstr ""
 msgid "Added"
 msgstr ""
 
-#: src/project/tasks/collect/DomainPage.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Added \"{0}\"."
 msgstr ""
 
@@ -668,16 +667,8 @@ msgstr "모든 저자"
 msgid "All morph types"
 msgstr ""
 
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "All questions"
-msgstr ""
-
 #: src/project/tasks/TaskList.svelte
 msgid "All tasks"
-msgstr ""
-
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "All topics"
 msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
@@ -860,6 +851,7 @@ msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 #: src/project/tasks/collect/ExistingWords.svelte
 msgid "Back"
 msgstr "뒤로"
@@ -1061,6 +1053,10 @@ msgstr "업데이트 확인 중..."
 msgid "Choose a folder"
 msgstr ""
 
+#: src/project/tasks/collect/CollectView.svelte
+msgid "Choose a topic"
+msgstr ""
+
 #. Button label
 #: src/lib/components/ThemePicker.svelte
 msgid "Choose theme"
@@ -1257,7 +1253,7 @@ msgid "Continue"
 msgstr ""
 
 #: src/project/tasks/collect/CollectView.svelte
-msgid "Continue: {0} {1}"
+msgid "Continue with {0}"
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -2316,6 +2312,10 @@ msgstr "단어 찾기..."
 msgid "Finish"
 msgstr "완료"
 
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Finish this topic"
+msgstr ""
+
 #: src/project/sync/FolderPicker.svelte
 msgid "Folder path"
 msgstr ""
@@ -2376,9 +2376,13 @@ msgstr "지원 받기"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/dashboard/DashboardView.svelte
-#: src/project/tasks/collect/DomainPage.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Gloss"
 msgstr "광택"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Gloss {0} of {1}"
+msgstr ""
 
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Gloss or Definition is required"
@@ -2536,6 +2540,10 @@ msgstr ""
 #: src/home/Server.svelte
 msgid "I don't see my project"
 msgstr "내 프로젝트가 보이지 않습니다."
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "I know no more words"
+msgstr ""
 
 #. Toggle switch label in the delete confirmation dialog when the action is flagged as dangerous (e.g. deleting a project).
 #. User must enable this switch before the Delete button is enabled.
@@ -3159,12 +3167,12 @@ msgstr "다음 이정표: {0}. {1} 남았습니다."
 msgid "Next picture"
 msgstr "다음 사진"
 
-#: src/project/tasks/collect/DomainPage.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Next question"
 msgstr ""
 
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "Next: {0} {1}"
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Next topic: {0}"
 msgstr ""
 
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
@@ -3205,10 +3213,6 @@ msgstr ""
 #: src/project/ProjectDropdown.svelte
 msgid "No Dictionaries found"
 msgstr "사전을 찾을 수 없습니다."
-
-#: src/project/tasks/collect/DomainOverview.svelte
-msgid "No domains found. Try a more general word."
-msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "No words found"
@@ -3309,6 +3313,10 @@ msgstr "유사한 항목이 없습니다."
 msgid "No similar words found"
 msgstr "유사한 단어가 없습니다."
 
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "No topics found. Try a more general word."
+msgstr ""
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."
 msgstr "구성된 토착어 쓰기 시스템이 없습니다."
@@ -3328,10 +3336,6 @@ msgstr "단어를 찾을 수 없습니다."
 
 #: src/project/tasks/collect/DomainOverview.svelte
 msgid "No words yet"
-msgstr ""
-
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "No words yet. What words do you know for this?"
 msgstr ""
 
 #: src/project/tasks/collect/ExistingWords.svelte
@@ -3380,8 +3384,8 @@ msgstr ""
 msgid "Not logged in, unable to open file"
 msgstr ""
 
-#: src/project/tasks/collect/WordRow.svelte
-msgid "Not saved"
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Not saved. Try again"
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
@@ -3479,10 +3483,6 @@ msgstr "하나의 FieldWorks Classic 커밋은 여러 항목 또는 필드에 �
 
 #: src/project/tasks/collect/DomainOverview.svelte
 msgid "One level up"
-msgstr ""
-
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "One question"
 msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
@@ -3671,10 +3671,6 @@ msgstr ""
 msgid "Pick a Part of speech"
 msgstr "품사를 선택하세요"
 
-#: src/project/tasks/collect/CollectView.svelte
-msgid "Pick a topic and type the words you know for it."
-msgstr ""
-
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Pick an entry"
 msgstr ""
@@ -3844,10 +3840,6 @@ msgstr ""
 msgid "Previous picture"
 msgstr "이전 사진"
 
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "Previous question"
-msgstr ""
-
 #: src/home/HomeView.svelte
 #: src/lib/about/PrivacyDialog.svelte
 #: src/project/ProjectSidebar.svelte
@@ -3935,6 +3927,10 @@ msgstr ""
 #: src/lib/views/entity-config.ts
 msgid "Publish Word in"
 msgstr "단어를 다음 위치에 게시"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Question {0} of {1}"
+msgstr ""
 
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
@@ -4100,7 +4096,7 @@ msgstr "오직 원격으로만"
 msgid "Remove"
 msgstr "제거"
 
-#: src/project/tasks/collect/WordRow.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Remove {0}"
 msgstr ""
 
@@ -4123,10 +4119,6 @@ msgstr ""
 #: src/lib/activity/ActivityView.svelte
 #: src/lib/entry-editor/diff-view/DiffMarker.svelte
 msgid "Removed"
-msgstr ""
-
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "Removed \"{0}\"."
 msgstr ""
 
 #. Activity-log line. {0} = singular noun for a list-item type (e.g. "semantic domain", "component"); a chip with the removed item's name follows.
@@ -4305,6 +4297,7 @@ msgstr "같은 단어"
 
 #: src/lib/author/NameDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Save"
 msgstr "저장"
 
@@ -4579,10 +4572,6 @@ msgstr ""
 msgid "Show fewer examples"
 msgstr ""
 
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "Show more"
-msgstr ""
-
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Show or hide captions"
 msgstr "설명 표시 또는 숨기기"
@@ -4659,6 +4648,7 @@ msgstr "크기:"
 
 #. Button to skip question
 #: src/project/tasks/SubjectPopup.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Skip"
 msgstr "건너뛰기"
 
@@ -4712,6 +4702,10 @@ msgstr "대화를 시작해 보세요"
 msgid "Start a conversation…"
 msgstr "대화를 시작해 보세요…"
 
+#: src/project/tasks/collect/CollectView.svelte
+msgid "Start with {0}, which has no words yet"
+msgstr ""
+
 #. Screen-reader-only hint on Tasks list rows that open a task straight away (instead of showing a language list).
 #: src/project/tasks/TaskList.svelte
 msgid "Starts the task"
@@ -4733,6 +4727,10 @@ msgstr ""
 #: src/lib/components/ThemePicker.svelte
 msgid "stone"
 msgstr "돌"
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Stop here"
+msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Stop sharing"
@@ -5250,7 +5248,6 @@ msgstr ""
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
-#: src/project/tasks/collect/WordRow.svelte
 msgid "Try again"
 msgstr "다시 시도"
 
@@ -5343,10 +5340,6 @@ msgstr "FieldWorks에서 열 수 없음"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to upload the picture"
 msgstr "사진을 업로드할 수 없습니다."
-
-#: src/project/tasks/collect/DomainPage.svelte
-msgid "Undo"
-msgstr ""
 
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
@@ -5612,6 +5605,10 @@ msgstr "당사는 FieldWorks Lite가 어떻게 사용되고 있는지 파악하�
 msgid "What can a plugin do?"
 msgstr ""
 
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "What does this word mean?"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "What it asks for"
 msgstr ""
@@ -5619,6 +5616,10 @@ msgstr ""
 #. Short description under the Translation field name in the Tasks list.
 #: src/project/tasks/tasks-service.ts
 msgid "What the example sentence means"
+msgstr ""
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "What words do you know for “{0}”?"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
@@ -5688,7 +5689,7 @@ msgstr "단어"
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryMenu.svelte
-#: src/project/tasks/collect/DomainPage.svelte
+#: src/project/tasks/collect/DomainCards.svelte
 msgid "Word"
 msgstr "Word"
 
@@ -5728,6 +5729,10 @@ msgstr ""
 
 #: src/project/tasks/collect/DomainOverview.svelte
 msgid "Words for {0} itself"
+msgstr ""
+
+#: src/project/tasks/collect/DomainCards.svelte
+msgid "Words in this topic"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
@@ -5803,6 +5808,10 @@ msgstr ""
 #: src/home/Server.svelte
 msgid "You don't have permission to download project {0} from {1}"
 msgstr "{1}에서 {0} 프로젝트를 다운로드할 수 있는 권한이 없습니다."
+
+#: src/project/tasks/collect/CollectView.svelte
+msgid "You get questions about one topic at a time. Type every word that comes to mind."
+msgstr ""
 
 #. Error message when user attempts to download a project that has already been downloaded locally
 #: src/home/Server.svelte

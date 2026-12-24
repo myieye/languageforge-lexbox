@@ -1,3 +1,4 @@
+/* eslint-disable svelte/prefer-svelte-reactivity -- the plain Maps are lookups; only #byDomain is shown */
 import {SortField, type IEntry, type IMiniLcmJsInvokable, type ISense} from '$lib/dotnet-types';
 import {createEntryOptions} from '$lib/create-entry-options';
 import {normalizeForExactCompare} from '$lib/entry-editor/duplicate-check/duplicate-check';
