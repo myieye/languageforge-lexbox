@@ -12,6 +12,7 @@
   import {tick} from 'svelte';
   import {computeCommandScore} from 'bits-ui';
   import CommandSeparator from '../ui/command/command-separator.svelte';
+  import MatchReason from '../ui/select/match-reason.svelte';
   import ReadonlyField from './readonly-field.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
@@ -22,6 +23,7 @@
     OPTION_ROW,
     tabWithinFilter,
     trackActiveDescendant,
+    type OptionMatch,
   } from '../ui/select/select-list';
 
   type Value = ReadonlyDeep<MutableValue>;
@@ -32,6 +34,8 @@
   }: {
     value?: Value;
     options: ReadonlyArray<Value>;
+    /** Replaces the default filter, which only looks at the label */
+    search?: (filter: string) => OptionMatch<Value>[];
     readonly?: boolean;
     clearable?: boolean | 'row' | 'button';
     idSelector: ConditionalKeys<Value, Primitive> | ((value: Value) => Primitive);
@@ -47,6 +51,7 @@
 
   const {
     options,
+    search,
     readonly = false,
     clearable = false,
     idSelector,
@@ -135,7 +140,10 @@
     open = false;
   }
 
+  const searchMatches = $derived(filterValue ? search?.(filterValue) : undefined);
+  const matchReasons = $derived(new Map(searchMatches?.map(({option, reason}) => [getId(option), reason])));
   const filteredOptions = $derived.by(() => {
+    if (searchMatches) return searchMatches.map(({option}) => option);
     const filterValueLower = filterValue.toLocaleLowerCase();
     return options
       .map((option) => ({
@@ -272,16 +280,20 @@
         <CommandGroup heading={group.heading}>
           {#each group.options as option (getId(option))}
             {@const label = getLabel(option)}
+            {@const reason = matchReasons.get(getId(option))}
             {@const selected = !!value && getId(value) === getId(option)}
             <CommandItem
               keywords={[label.toLocaleLowerCase()]}
               value={itemValue(option)}
               onSelect={() => selectValue(option)}
               class={cn(OPTION_ROW, label || 'text-muted-foreground')}
-              aria-label={label}
+              aria-label={reason ? `${label}, ${reason}` : label}
               aria-checked={selected}
             >
-              <span class="min-w-0 flex-1 break-words">{label || $t`Untitled`}</span>
+              <span class="min-w-0 flex-1 break-words">
+                {label || $t`Untitled`}
+                <MatchReason {reason} filter={filterValue} />
+              </span>
               <OptionIndicator state={selected} />
             </CommandItem>
           {/each}

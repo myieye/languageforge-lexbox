@@ -1,0 +1,48 @@
+import type {ISemanticDomain} from '$lib/dotnet-types';
+import {SemanticDomainSearch} from '$lib/semantic-domains/semantic-domain-search';
+import type {ReadonlyDeep} from 'type-fest';
+import {useSemanticDomains} from './semantic-domains';
+import {useWritingSystemService} from './writing-system-service.svelte';
+
+type Domain = ReadonlyDeep<ISemanticDomain>;
+
+async function importExampleWords(): Promise<Record<string, string>> {
+  return (await import('$lib/semantic-domains/example-words.en.json')).default;
+}
+
+/**
+ * Finds semantic domains by code, name and, in projects that use English for analysis,
+ * by the example words of the standard domains.
+ */
+export function useSemanticDomainSearch() {
+  const semanticDomains = useSemanticDomains();
+  const writingSystemService = useWritingSystemService();
+  const usesEnglish = $derived(writingSystemService.analysisNoAudio.some(({wsId}) => /^en(-|$)/i.test(wsId)));
+
+  let exampleWords = $state.raw<Record<string, string>>({});
+  let loading: Promise<void> | undefined;
+
+  function name(domain: Domain) {
+    return writingSystemService.pickBestAlternative(domain.name, 'analysis');
+  }
+
+  const index = $derived(
+    new SemanticDomainSearch<Domain>(
+      semanticDomains.current.map((domain) => ({
+        domain,
+        code: domain.code,
+        name: name(domain),
+        exampleWords: (usesEnglish && exampleWords[domain.id]?.split('; ')) || [],
+      })),
+    ),
+  );
+
+  return {
+    label: (domain: Domain) => `${domain.code} ${name(domain)}`,
+    search(filter: string) {
+      // Half a megabyte, so only once somebody searches; the results refresh when it's there.
+      if (usesEnglish) loading ??= importExampleWords().then((words) => void (exampleWords = words));
+      return index.search(filter);
+    },
+  };
+}
