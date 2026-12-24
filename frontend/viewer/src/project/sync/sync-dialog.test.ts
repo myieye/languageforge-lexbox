@@ -6,6 +6,10 @@ import {DotnetService, SyncJobStatusEnum} from '$lib/dotnet-types';
 import type {IPendingCommits} from '$lib/dotnet-types/generated-types/FwLiteShared/Sync/IPendingCommits';
 import type {IProjectSyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/IProjectSyncStatus';
 import {ProjectSyncStatusEnum} from '$lib/dotnet-types/generated-types/LexCore/Sync/ProjectSyncStatusEnum';
+import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
+import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
+import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
+import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
 import {FolderSyncStatus} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/FolderSyncStatus';
 
 vi.stubGlobal('matchMedia', (query: string) => ({
@@ -257,12 +261,56 @@ describe('SyncDialog', () => {
     logged.mockRestore();
   }, 60_000);
 
+  it('still syncs with FieldWorks Classic after a failed upload if this device has nothing unsent', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.reject(new Error('download failed')));
+    syncService.countPendingCrdtCommits.mockImplementation(() => Promise.resolve({local: 0, remote: 1}));
+    syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
+      status: ProjectSyncStatusEnum.ReadyToSync,
+      pendingCrdtChanges: 0,
+      pendingMercurialChanges: 1,
+    }));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    const syncButton = getButton(/^\s*Sync\s*$/);
+    await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
+    expect(document.body.textContent).not.toContain(`haven't been uploaded to Lexbox`);
+    syncButton.click();
+    await vi.waitFor(() => expect(syncService.triggerFwHeadlessSync).toHaveBeenCalledOnce());
+    logged.mockRestore();
+  }, 60_000);
+
+  it('stops warning once a sync in the background has uploaded the changes', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []}));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+
+    const syncEvent = {type: FwEventType.Sync, isGlobal: false, status: SyncStatus.Success} satisfies ISyncEvent;
+    const projectEvent = {type: FwEventType.ProjectEvent, isGlobal: true, project: {name: 'test-project'} as IProjectEvent['project'], event: syncEvent} satisfies IProjectEvent;
+    (await import('$lib/services/event-bus')).useEventBus().notifyEvent(projectEvent);
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain(`haven't been uploaded to Lexbox`));
+  }, 60_000);
+
+  it('warns when both the upload and counting unsent changes fail', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.reject(new Error('refused')));
+    syncService.countPendingCrdtCommits.mockImplementation(() => Promise.reject(new Error('failed')));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    logged.mockRestore();
+  }, 60_000);
+
   it('reuses the upload from opening the FieldWorks Classic view when syncing', async () => {
     const syncService = fakeSyncService();
     syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
       status: ProjectSyncStatusEnum.ReadyToSync,
       pendingCrdtChanges: 0,
-      pendingMercurialChanges: 0,
+      pendingMercurialChanges: 1, // or the dialog would close itself later, during another test
     }));
     await openDialog(syncService);
     await chooseMethod('FieldWorks Classic (in Lexbox)');

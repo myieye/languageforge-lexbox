@@ -54,16 +54,25 @@
   });
 
   async function uploadDeviceChanges(): Promise<boolean> {
+    let isSynced = false;
     try {
-      const result = await service.triggerCrdtSync();
-      // An unknown count could hide unsent changes
-      hasUnsentChanges = !result.isSynced && (await service.getLocalStatus())?.local !== 0;
+      isSynced = (await service.triggerCrdtSync()).isSynced;
     } catch (error) {
       // e.g. Lexbox refused the changes
       console.error('Failed to upload changes to Lexbox', error);
-      hasUnsentChanges = true;
     }
+    hasUnsentChanges = !isSynced && await countUnsentChanges() !== 0;
     return !hasUnsentChanges;
+  }
+
+  // undefined = unknown, which could hide unsent changes
+  async function countUnsentChanges(): Promise<number | undefined> {
+    try {
+      return (await service.getLocalStatus())?.local;
+    } catch (error) {
+      console.error('Failed to count unsent changes', error);
+      return undefined;
+    }
   }
   let upload = startUpload();
   watch(() => localSyncCount, () => { upload = startUpload(); }, {lazy: true});
