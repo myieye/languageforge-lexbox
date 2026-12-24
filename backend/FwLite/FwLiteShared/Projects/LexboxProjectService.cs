@@ -21,6 +21,8 @@ public class LexboxProjectService : IDisposable
     private readonly IMemoryCache cache;
     private readonly LexboxProjectChangeListener projectChangeListener;
     private readonly IDisposable authChangedSubscription;
+    private readonly Lock cacheLock = new();
+    private int invalidations;
 
     public LexboxProjectService(
         OAuthClientFactory clientFactory,
@@ -81,8 +83,14 @@ public class LexboxProjectService : IDisposable
     {
         var key = ProjectListCacheKey(server);
         if (cache.TryGetValue(key, out ListProjectsResult? cached)) return cached;
+        var invalidationsBefore = invalidations;
         var result = await FetchLexboxProjects(server);
-        if (result is not null) cache.Set(key, result, TimeSpan.FromMinutes(5));
+        lock (cacheLock)
+        {
+            // an answer from before an invalidation may be outdated or belong to the previous account
+            if (result is not null && invalidations == invalidationsBefore)
+                cache.Set(key, result, TimeSpan.FromMinutes(5));
+        }
         return result;
     }
 
@@ -231,7 +239,11 @@ public class LexboxProjectService : IDisposable
 
     public void InvalidateProjectsCache(LexboxServer server)
     {
-        cache.Remove(ProjectListCacheKey(server));
+        lock (cacheLock)
+        {
+            invalidations++;
+            cache.Remove(ProjectListCacheKey(server));
+        }
     }
 
     public Task ListenForProjectChanges(ProjectData projectData, CancellationToken stoppingToken, bool kickReconnecting = false) =>
