@@ -88,6 +88,7 @@ describe('SemanticDomainSearch', () => {
     const {labels} = searchIn({'1 𞤢𞤣𞤤': [], '2 𞤢𞤣': [], '3 𞤥𞤢𞤣': []});
     expect(labels('𞤢𞤣').slice(0, 2)).toEqual(['2 𞤢𞤣', '1 𞤢𞤣𞤤']);
     expect(searchIn({'1 𞤢𞤣𞤤 𞤥': [], '2 𞤢𞤣 𞤥': []}).labels('𞤢𞤣')[0]).toBe('2 𞤢𞤣 𞤥');
+    expect(labels('"𞤢𞤣!"')[0]).toBe('2 𞤢𞤣');
     expect(labels('𞤢𞤣')[2]).toBe('3 𞤥𞤢𞤣'); // only loosely, inside the word
   });
 

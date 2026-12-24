@@ -66,9 +66,9 @@ interface Query {
 const MAX_REASON_WORDS = 3;
 // As in "sin (v)"
 const TRAILING_NOTE = / \([^)]*\)$/;
-const STARTS_WITH_WORD_CHARACTER = /^[\p{L}\p{N}\p{M}]/u;
-const ENDS_WITH_WORD_CHARACTER = /[\p{L}\p{N}\p{M}]$/u;
-const OUTER_PUNCTUATION = /^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu;
+const WORD_CHARACTER = /[\p{L}\p{N}\p{M}]/u;
+// Without `$`, which some V8 versions (Node 26) match wrongly after a letter of two code units
+const WITHOUT_OUTER_PUNCTUATION = /[\p{L}\p{N}\p{M}](?:.*[\p{L}\p{N}\p{M}])?/u;
 // These scripts don't put spaces between words, so a word can start anywhere
 const STARTS_WITH_UNSPACED_SCRIPT =
   /^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
@@ -100,13 +100,17 @@ function toTerm(text: string): Term {
   return {text, baseForms: guessBaseForms(text)};
 }
 
+function trimPunctuation(text: string): string {
+  return WITHOUT_OUTER_PUNCTUATION.exec(text)?.[0] ?? '';
+}
+
 function parseQuery(filter: string): Query | undefined {
   const typed = fold(filter.trim().replace(/\s+/g, ' '));
   if (!typed) return undefined;
-  const words = typed.split(' ').map((word) => word.replace(OUTER_PUNCTUATION, '')).filter(Boolean);
+  const words = typed.split(' ').map((word) => trimPunctuation(word)).filter(Boolean);
   return {
     typed,
-    phrase: toTerm(typed.replace(OUTER_PUNCTUATION, '') || typed),
+    phrase: toTerm(trimPunctuation(typed) || typed),
     words: words.length > 1 ? words.map(toTerm) : [],
   };
 }
@@ -115,9 +119,10 @@ type WordMatch = 'whole' | 'prefix' | undefined;
 
 function matchAt(text: string, start: number, end: number): WordMatch {
   // Two code units, because letters like those of Adlam take two
-  const before = text.slice(Math.max(0, start - 2), start);
-  if (ENDS_WITH_WORD_CHARACTER.test(before) && !STARTS_WITH_UNSPACED_SCRIPT.test(text.slice(start, start + 2))) return undefined;
-  return STARTS_WITH_WORD_CHARACTER.test(text.slice(end, end + 2)) ? 'prefix' : 'whole';
+  const before = [...text.slice(Math.max(0, start - 2), start)].at(-1) ?? '';
+  const [after = ''] = text.slice(end, end + 2);
+  if (WORD_CHARACTER.test(before) && !STARTS_WITH_UNSPACED_SCRIPT.test(text.slice(start, start + 2))) return undefined;
+  return WORD_CHARACTER.test(after) ? 'prefix' : 'whole';
 }
 
 function matchWord(text: string, query: string): WordMatch {
