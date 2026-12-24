@@ -85,7 +85,7 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
             await AddChanges([CreateChange(item)]);
             // a text that doesn't arrive in the project can't show up on a referrer either
             var stored = await fixture.DataModel.GetLatestSnapshotByObjectId(item.Id);
-            stored.Entity.DbObject.Should().BeEquivalentTo((object)item, options => options.RespectingRuntimeTypes());
+            stored.Entity.DbObject.Should().BeEquivalentTo((object)item, options => options.PreferringRuntimeMemberTypes());
         }
         var changes = ChangesThatRefer(item);
         foreach (var change in changes) await AddChanges([change]);
