@@ -31,6 +31,8 @@
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
+  import SuggestBar from '$project/review-lab/SuggestBar.svelte';
+  import {reviewLab} from '$project/review-lab/review-lab.svelte';
 
   type DictionaryPreviewMode = 'show' | 'hide' | 'sticky';
 
@@ -234,6 +236,7 @@
           </Alert.Root>
         </div>
       {/if}
+      {#if reviewLab.on}<SuggestBar {entry} />{/if}
     </header>
     <!-- The entry pane always renders; only the comments pane comes and goes, so opening or
          closing comments never re-creates the editor (same reason MasterDetailView keeps its
@@ -262,7 +265,7 @@
                 bind:this={editor}
                 bind:ref={editorRef}
                 bind:entry
-                readonly={!features.write || deleted}
+                readonly={!features.write || deleted || reviewLab.needsApproval || (reviewLab.on && !reviewLab.live(entry.id))}
                 {...entryPersistence.entryEditorProps} />
             {/key}
           </div>
