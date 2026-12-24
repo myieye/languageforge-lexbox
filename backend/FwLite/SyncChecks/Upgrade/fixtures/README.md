@@ -17,7 +17,7 @@ and a new entry with a sense and an example. `fixtures.tar.xz` holds all twelve:
 
 ## The project
 
-`source/small` is sena-3 cut to 32 entries and 322 semantic domains (54 MB to 2 MB), with every modelled field filled:
+`../../Projects/Small` is sena-3 cut to 32 entries and 322 semantic domains (54 MB to 2 MB), with every modelled field filled:
 rich text with styles, two pictures, a second publication, an audio writing system, a custom sort order, a literal and an
 empty translation, a complex form with two types and a sense as component. It also has fields FW Lite doesn't model
 (pronunciation, subsense, bibliography, custom fields). Not in it: system collation locale, comments, custom views, plugins.
@@ -29,9 +29,9 @@ empty translation, a complex form with two types and a sense as component. It al
     git worktree add --detach .claude/worktrees/old-1 refs/upstream-tags/v2025-08-07-7882f129
     # old-1 to old-3 use Harmony as a submodule: check out `git rev-parse HEAD:backend/harmony` of sillsdev/harmony there
     today=$(./build.sh <checkout of develop>); old=$(./build.sh <worktree old-1>)
-    ./trim.sh $today /home/user/testdata/sena/sena-3               # rebuilds source/small
-    python3 anonymize.py source/small/small.fwdata                 # removes people's names and notebook text
-    ./make.sh $old source/small/small.fwdata fixtures/old-1        # about 10 s, 18 s for all of sena-3
+    ./trim.sh $today /home/user/testdata/sena/sena-3               # rebuilds Projects/Small
+    python3 anonymize.py ../../Projects/Small/small.fwdata           # removes people's names and notebook text
+    ./make.sh $old ../../Projects/Small/small.fwdata fixtures/old-1        # about 10 s, 18 s for all of sena-3
     ./check.sh $today fixtures/old-1/clean                         # syncs twice, lists every raw change in FLEx
 
 `make.sh` takes any .fwdata, so the full sena-3 works too. Rebuilding gives new random ids for writing systems and components.
@@ -56,11 +56,9 @@ The FW Lite changes are new fields filling in from FLEx.
 - Opening old-1 to old-5 logs "no such column: w.IcuCollationRules" as an error: `SetupCollationInterceptor` reads writing
   systems before the migration runs, and catches the exception. Not in old-6, which already has that column.
 - On full sena-3 a touched entry's `DateCreated` also changes, because LCM writes `2005-6-23` back as `2005-06-23`.
+- FW Lite keeps the letters (`Exemplars`) that old-1 and old-2 collected from the entries. Later releases don't collect them.
 
-## For the check itself
+`..` has the tests that check all this. With #1912 back, old-1 to old-4 crash ("Cannot turn off the IsMain flag"),
+old-5 reports one FLEx change that is never written (collation is read-only), and old-6 can't notice.
 
-- Replace `IMediaAdapter` as `tool/Program.cs` does. `LocalMediaAdapter` hashes the absolute path, so a moved fixture
-  otherwise reports every picture as changed in FW Lite.
-- Compare `WritingSystemStore/*.ldml` as well as the .fwdata; writing systems live there. `check.sh` doesn't.
-- With #1912 back, old-1 to old-4 crash ("Cannot turn off the IsMain flag"), old-5 reports one FLEx change that is never
-  written (collation is read-only), and old-6 can't notice. So assert on the reported count and exceptions too, not only on the raw file.
+The ids of pictures are in the fixtures. They come from `MovableMediaAdapter` in `tool/Program.cs`, so `ReferencedMediaAdapter` has to make the same ones.

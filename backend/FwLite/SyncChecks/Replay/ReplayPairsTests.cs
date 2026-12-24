@@ -49,15 +49,13 @@ public class ReplayPairsTests
             "CmPicture.Caption",
             "CmPicture.PictureFile",
             "CmTranslation.(owner)",
+            "CmTranslation.Translation",
             "LexEntryRef.ComponentLexemes",
             "PartOfSpeech.Name",
             "MoMorphType.Abbreviation",
             "MoMorphType.Name",
-            // Commits do change these, but the list was written before they counted as supported. HistorySurvey will add them.
             "CmPossibility(publication).(created)",
-            "CmPossibility(publication).(deleted)",
             "CmPossibility(publication).Name",
-            "(shared settings).Abbreviation",
         ]);
     }
 

@@ -1,11 +1,16 @@
+using System.Text.Json;
 using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync;
 using LcmCrdt;
 using LexCore.Sync;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Wrappers;
+using SIL.Harmony;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
 using SyncChecks.Checks;
 
 namespace SyncChecks.Projects;
@@ -63,6 +68,28 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
         while (await reader.ReadAsync()) counts.Add(reader.GetString(0), reader.GetInt32(1));
         return counts;
     }
+
+    /// <summary>Makes the project's data again from its history.</summary>
+    public Task ReplayHistory() => services.GetRequiredService<DataModel>().RegenerateSnapshots();
+
+    /// <summary>Gets commits from Lexbox.</summary>
+    /// <param name="json">An array of commits as Lexbox sends them</param>
+    public async Task ReceiveCommits(string json)
+    {
+        var commits = JsonSerializer.Deserialize<Commit[]>(json, SyncJsonOptions) ?? [];
+        await ((ISyncable)services.GetRequiredService<DataModel>()).AddRangeFromSync(commits);
+    }
+
+    /// <summary>The commits that a Lexbox with this state doesn't have, as the app sends them.</summary>
+    public async Task<string> CommitsMissingFrom(SyncState lexbox)
+    {
+        var changes = await services.GetRequiredService<DataModel>().GetChanges(lexbox);
+        return JsonSerializer.Serialize(changes.MissingFromClient, SyncJsonOptions);
+    }
+
+    public Task<SyncState> ReadSyncState() => services.GetRequiredService<DataModel>().GetSyncState();
+
+    private JsonSerializerOptions SyncJsonOptions => services.GetRequiredService<IOptions<HarmonyConfig>>().Value.MakeLcmCrdtSyncJsonOptions();
 
     public IReadOnlyList<Finding> TakeLoggedErrors() => services.GetRequiredService<ErrorRecorder>().TakeErrors();
 }

@@ -38,6 +38,44 @@ public class EntryTests(ITestOutputHelper output) : FootprintTests(output)
     });
 
     [Fact]
+    public Task CitationForm_EditedInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        var entry = files.Entry("translations").Id;
+        return new()
+        {
+            InFlex = flex => flex.Set(flex.Get<ILexEntry>(entry), "CitationForm", (Vernacular, "edited")),
+            Edited = new(entry, $"LexEntry.CitationForm[{Vernacular}]", "edited"),
+            Expected = [new(entry, $"Entry.CitationForm[{Vernacular}]", "edited")],
+            StoredChanges = new Dictionary<string, int> { ["jsonPatch:Entry"] = 1 },
+        };
+    });
+
+    [Fact]
+    public Task LiteralMeaning_EditedInFwLite() => Check(SyncedProject.Untidy, files =>
+    {
+        var entry = files.Entry("styled");
+        return new()
+        {
+            InFwLite = api => api.EditEntry(entry, e => e.LiteralMeaning["en"] = new RichString("edited", "en")),
+            Edited = new(entry.Id, "Entry.LiteralMeaning[en]", "edited"),
+            Expected = [new(entry.Id, "LexEntry.LiteralMeaning[en]", "edited")],
+        };
+    });
+
+    [Fact]
+    public Task LiteralMeaning_EditedInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        var entry = files.Entry("translations").Id;
+        return new()
+        {
+            InFlex = flex => flex.Set(flex.Get<ILexEntry>(entry), "LiteralMeaning", ("en", "edited")),
+            Edited = new(entry, "LexEntry.LiteralMeaning[en]", "edited"),
+            Expected = [new(entry, "Entry.LiteralMeaning[en]", "edited")],
+            StoredChanges = new Dictionary<string, int> { ["jsonPatch:Entry"] = 1 },
+        };
+    });
+
+    [Fact]
     public Task LexemeForm_BecomesAHomographInFwLite() => Check(SyncedProject.Untidy, files =>
     {
         var (entry, other) = (files.Entry("translations"), files.Entry("pictures with gaps"));

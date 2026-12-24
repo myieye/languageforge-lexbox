@@ -60,11 +60,14 @@ public static class PropertyValue
             : x.Value == y.Value);
 
     private static bool IsEmpty(XElement? value) =>
-        value is null || (value.Value == "" && value.DescendantsAndSelf().Attributes().All(a => a.Name == "ws") && value.Descendants().All(d => d.Name.LocalName is "Run" or "Str" or "Uni"));
+        value is null || (value.Value == "" && value.DescendantsAndSelf().SelectMany(MeaningfulAttributes).All(a => a.Name == "ws") && value.Descendants().All(d => d.Name.LocalName is "Run" or "Str" or "Uni"));
 
     // xml:space only says how to read the file. Some old merges left it without its prefix.
+    private static IEnumerable<XAttribute> MeaningfulAttributes(XElement element) =>
+        element.Attributes().Where(a => !a.IsNamespaceDeclaration && a.Name.LocalName != "space");
+
     private static string Attributes(XElement element) =>
-        string.Join('\n', element.Attributes().Where(a => !a.IsNamespaceDeclaration && a.Name.LocalName != "space").OrderBy(a => a.Name.ToString()).Select(a => $"{a.Name}={a.Value}"));
+        string.Join('\n', MeaningfulAttributes(element).OrderBy(a => a.Name.ToString()).Select(a => $"{a.Name}={a.Value}"));
 
     // Null for anything that isn't text. Plain text counts as a single run.
     private static List<(string Format, string Text)>? Runs(XElement value) => value.Name.LocalName switch

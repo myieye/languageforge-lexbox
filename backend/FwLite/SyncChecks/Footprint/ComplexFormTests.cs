@@ -101,6 +101,63 @@ public class ComplexFormTests(ITestOutputHelper output) : FootprintTests(output)
     });
 
     [Fact]
+    public Task Component_AddedInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        var complexForm = files.Entry("reduplicated reduplicated");
+        var reference = files.Owned(complexForm, "EntryRefs")[0];
+        var added = files.Entry("translations");
+        var components = files.Entry("reduplicated").Id;
+        return new()
+        {
+            InFlex = flex => flex.Get<ILexEntryRef>(reference.Id).ComponentLexemesRS.Add(flex.Get<ILexEntry>(added.Id)),
+            Edited = new(reference.Id, "LexEntryRef.ComponentLexemes", $"{components} {components} {added.Id}"),
+            Expected =
+            [
+                new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={components} {complexForm.Id}={added.Id}"),
+                new(added.Id, "Entry.ComplexForms", $"{complexForm.Id}={added.Id}"),
+            ],
+            StoredChanges = new Dictionary<string, int> { ["AddEntryComponentChange"] = 1 },
+        };
+    });
+
+    [Fact]
+    public Task Components_ReorderedInFwLite() => Check(SyncedProject.FilledIn, files =>
+    {
+        var (complexForm, reference, first, second) = TwoComponents(files);
+        return new()
+        {
+            InFwLite = api => api.EditEntry(complexForm, e => e.Components.Reverse()),
+            Edited = new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={second} {complexForm.Id}={first}"),
+            Expected = [new(reference, "LexEntryRef.ComponentLexemes", $"{second} {first}")],
+        };
+    });
+
+    [Fact]
+    public Task Components_ReorderedInFlex() => Check(SyncedProject.FilledIn, files =>
+    {
+        var (complexForm, reference, first, second) = TwoComponents(files);
+        return new()
+        {
+            InFlex = flex =>
+            {
+                var components = flex.Get<ILexEntryRef>(reference).ComponentLexemesRS;
+                components.RemoveAt(0);
+                components.Add(flex.Get<ILexEntry>(first));
+            },
+            Edited = new(reference, "LexEntryRef.ComponentLexemes", $"{second} {first}"),
+            Expected = [new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={second} {complexForm.Id}={first}")],
+            StoredChanges = new Dictionary<string, int> { ["SetOrderChange:ComplexFormComponent"] = 1 },
+        };
+    });
+
+    private static (RawObject ComplexForm, string Reference, string First, string Second) TwoComponents(RawProject files)
+    {
+        var complexForm = files.Entry("complex form with a type (qaa-x-alpha)");
+        var reference = files.Owned(complexForm, "EntryRefs")[0];
+        return reference.References("ComponentLexemes") is [var first, var second] ? (complexForm, reference.Id, first, second) : throw new InvalidOperationException();
+    }
+
+    [Fact]
     public Task ComplexFormType_AddedInFwLite() => Check(SyncedProject.Untidy, files =>
     {
         var complexForm = files.Entry("reduplicated reduplicated");

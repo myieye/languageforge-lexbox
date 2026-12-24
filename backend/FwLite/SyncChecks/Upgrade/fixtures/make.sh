@@ -8,6 +8,7 @@ tool=$1 source=$(realpath "$2") out=$3
 name=$(basename "$source" .fwdata)
 rm -rf "$out"; mkdir -p "$out/clean/fw"
 cp -r "$(dirname "$source")" "$out/clean/fw/$name"
+rm -f "$out/clean/fw/$name/.gitattributes"
 dotnet "$tool/UpgradeFixture.dll" make "$out/clean" "$name"
 rm -f "$out/clean/fw/$name/"*.{lock,bak}
 cp -r "$out/clean" "$out/pending"

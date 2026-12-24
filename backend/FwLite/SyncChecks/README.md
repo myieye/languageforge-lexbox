@@ -9,6 +9,7 @@ Tests that syncing FW Lite with FieldWorks loses and damages nothing. They judge
 | `Checks` | Runs one sync the way FwHeadless does, and decides whether what it left behind is right |
 | `Replay` | Syncs what changed between two neighbouring FLEx commits |
 | `Footprint` | Makes one edit, syncs it, and checks that nothing else changed |
+| `Upgrade` | Opens and syncs projects made by old FW Lite releases. [Its own README](Upgrade/README.md) lists what can go wrong in an update. |
 | `GeneratedProjects` | Makes two FLEx projects: one that uses every lexicon property, and one with the oddities of old projects |
 | `Simulator` | Several people sharing a project through FwHeadless. A test project of its own, with [its own README](Simulator/README.md). |
 | `Exam` | Past bugs as patches, to prove that the checks still catch them |
@@ -77,7 +78,7 @@ Add `--logger "console;verbosity=detailed"` to see what each commit applied and 
 
 ### Add a known failure
 
-Add it to `Replay/ReplayKnownFailures.cs` or `Footprint/FootprintKnownFailures.cs`: the issue number, when it happens, and each finding as printed, with its count for each commit or test. It excuses only that finding, with that count, in those scenarios. This repository is public, so don't include any text from a project.
+Add it to `ReplayKnownFailures.cs`, `FootprintKnownFailures.cs` or `UpgradeKnownFailures.cs`: the issue number, when it happens, and each finding as printed, with its count for each commit or test. It excuses only that finding, with that count, in those scenarios. This repository is public, so don't include any text from a project.
 
 ### Add a past bug to the exam
 
@@ -90,9 +91,9 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it:
 - Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait.
 - What liblcm only prints, such as a failed save. A failed save is still found, because the project is read again from disk.
 - `.ulsx` files, the user's own keyboards and fonts
-- Edits nobody made in this one project. FW Lite could stop syncing citation forms, literal meanings, components of complex forms, references of example sentences, pictures, or the names of parts of speech and morph types, and replay would still pass. `ReplayPairsTests` has the whole list.
+- Edits nobody made in this one project. FW Lite could stop syncing citation forms, literal meanings, components of complex forms, references of example sentences, the text of translations, pictures, or the names of parts of speech, publications and morph types, and replay would still pass. `ReplayPairsTests` has the whole list. The footprint scenarios edit each of them, but only once and in small projects.
 - Texts that both the import and sync read from FLEx in the same wrong way, in a property that replay doesn't see change
 - Fonts of writing systems: a change that stays behind counts as backlog
 - Whether results change without a network connection. liblcm looks up new writing systems online.
-- Commits without a known failure list: only the 25 of a normal run have been through it, so a full run will report bugs that are known under other commits
+- Commits without a known failure list: only the 25 of a normal run and 7 that used to be in it have been through it, so a full run will report bugs that are known under other commits
 - Isolation from the machine's shared writing systems on Windows, where a process can't choose that folder
