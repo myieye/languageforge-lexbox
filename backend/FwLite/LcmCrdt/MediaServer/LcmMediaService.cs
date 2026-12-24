@@ -36,6 +36,15 @@ public class LcmMediaService(
     }
 
     /// <summary>
+    /// <see cref="AllResources"/> without the copies this device still has of files deleted on another device.
+    /// </summary>
+    public async Task<HarmonyResource<LcmFileMetadata>[]> ResourcesInProject()
+    {
+        var pendingUpload = (await resourceService.ListResourcesPendingUpload()).Select(r => r.Id).ToHashSet();
+        return [.. (await AllResources()).Where(r => !r.Local || r.Remote || pendingUpload.Contains(r.Id))];
+    }
+
+    /// <summary>
     /// should only be used in fw-headless for files which already exist in the lexbox db
     /// </summary>
     public async Task AddExistingRemoteResource(Guid fileId, string localPath, LcmFileMetadata metadata)

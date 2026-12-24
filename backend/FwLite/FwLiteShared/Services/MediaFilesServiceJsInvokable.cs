@@ -11,7 +11,7 @@ public class MediaFilesServiceJsInvokable(LcmMediaService mediaService)
     [JSInvokable]
     public async Task<HarmonyResource<LcmFileMetadata>[]> AllResources()
     {
-        return await mediaService.AllResources();
+        return await mediaService.ResourcesInProject();
     }
 
     [JSInvokable]

@@ -95,6 +95,17 @@ public class MediaCommitMetadataTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ResourcesInProject_LeavesOutTheCopyOfAFileDeletedOnAnotherDevice()
+    {
+        await SaveFile("deleted.txt");
+        var deleted = (await MediaService.ResourcesInProject()).Should().ContainSingle().Subject;
+        await SaveFile("pending.txt");
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new DeleteRemoteResourceChange<LcmFileMetadata>(deleted.Id));
+
+        (await MediaService.ResourcesInProject()).Should().ContainSingle().Which.Metadata!.Filename.Should().Be("pending.txt");
+    }
+
+    [Fact]
     public async Task DeletingAFile_CommitCarriesAuthorAndClientVersion()
     {
         _httpClientProvider.Status = ConnectionStatus.Offline;
