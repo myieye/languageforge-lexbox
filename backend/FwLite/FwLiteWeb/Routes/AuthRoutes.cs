@@ -1,4 +1,5 @@
 using System.Security.AccessControl;
+using System.Text;
 using System.Web;
 using FwLiteShared.Auth;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -62,10 +63,11 @@ public static class AuthRoutes
         return group;
     }
 
-    //only pages of this app: a login link must not lead to another site, nor back into the login
+    //only pages of this app: a login link must not lead to another site, nor back into the login.
+    //ASCII, because the redirect after the login would fail otherwise; a browser's own addresses are
     public static string SafeReturnUrl(string? returnUrl)
     {
-        return RedirectHttpResult.IsLocalUrl(returnUrl) && !returnUrl.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
+        return RedirectHttpResult.IsLocalUrl(returnUrl) && Ascii.IsValid(returnUrl) && !returnUrl.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
             ? returnUrl
             : "/";
     }
