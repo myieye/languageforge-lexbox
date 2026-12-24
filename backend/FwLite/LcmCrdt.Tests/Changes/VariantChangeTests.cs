@@ -525,7 +525,8 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         var wrong = Link(variant.EntryId, oldOwner.EntryId, oldOwner.SenseId);
         var right = Link(variant.EntryId, newOwner.EntryId, oldOwner.SenseId);
         await Apply(devices.First, wrong);
-        await devices.First.Api.MoveSense(newOwner.EntryId, oldOwner.SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        // from a device that didn't know the link, so it doesn't take it along
+        await Apply(devices.First, new MoveSenseToEntryChange(oldOwner.SenseId, newOwner.EntryId, 1));
         IChange[] repair = [right, new DeleteChange<Variant>(wrong.EntityId)];
         await Apply(devices.First, deleteFirst ? [..repair.Reverse()] : repair);
         (Guid, Guid, Guid?) link = (variant.EntryId, newOwner.EntryId, oldOwner.SenseId);

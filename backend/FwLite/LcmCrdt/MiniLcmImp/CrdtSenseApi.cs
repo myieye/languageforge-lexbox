@@ -136,24 +136,43 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     }
 
     /// <summary>
-    /// A link holds the entry of its sense, and a change can't edit other objects. So each link to the sense is made again,
+    /// A link holds the entry of its sense, and a change can't edit other objects. So each link to the sense gets its own change,
     /// in the same commit: otherwise it keeps the old entry, and goes when that entry is deleted.
-    /// Not when the sense moves into the linked entry itself: that link is left for the sync to take away.
     /// </summary>
     private async Task MoveSenseWithItsLinks(MiniLcmRepository repo, Guid senseId, Guid entryId, BetweenPosition between)
     {
         List<IChange> changes = [new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, between))];
-        await foreach (var variant in repo.Variants.Where(v => v.MainSenseId == senseId && v.MainEntryId != entryId && v.VariantEntryId != entryId).AsAsyncEnumerable())
-        {
-            changes.Add(new DeleteChange<Variant>(variant.Id));
-            changes.Add(new AddVariantChange(variant with { Id = Guid.NewGuid(), MainEntryId = entryId }));
-        }
-        await foreach (var component in repo.ComplexFormComponents.Where(c => c.ComponentSenseId == senseId && c.ComponentEntryId != entryId && c.ComplexFormEntryId != entryId).AsAsyncEnumerable())
-        {
-            changes.Add(new DeleteChange<ComplexFormComponent>(component.Id));
-            changes.Add(new AddEntryComponentChange(Guid.NewGuid(), component.Order, component.ComplexFormEntryId, entryId, senseId));
-        }
+        await foreach (var id in repo.Variants.Where(v => v.MainSenseId == senseId).Select(v => v.Id).AsAsyncEnumerable())
+            changes.Add(new MoveVariantWithSenseChange(id));
+        await foreach (var id in repo.ComplexFormComponents.Where(c => c.ComponentSenseId == senseId).Select(c => c.Id).AsAsyncEnumerable())
+            changes.Add(new MoveComponentWithSenseChange(id));
         await harmonyChangeWriter.AddChanges(changes);
+    }
+
+    /// <summary>
+    /// A link that was added on one device while its sense moved on another keeps the sense's old entry.
+    /// The conditions match those of the changes, so nothing is left to do the next time.
+    /// </summary>
+    /// <returns>how many links didn't have the entry of their sense</returns>
+    public async Task<int> MoveLinksToTheirSensesEntry()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var variantIds = await AsyncExtensions.ToArrayAsync(
+            from v in repo.Variants
+            from s in repo.Senses.Where(s => s.Id == v.MainSenseId)
+            where s.EntryId != v.MainEntryId && s.EntryId != v.VariantEntryId
+            select v.Id);
+        var componentIds = await AsyncExtensions.ToArrayAsync(
+            from c in repo.ComplexFormComponents
+            from s in repo.Senses.Where(s => s.Id == c.ComponentSenseId)
+            where s.EntryId != c.ComponentEntryId && s.EntryId != c.ComplexFormEntryId
+            select c.Id);
+        if (variantIds.Length + componentIds.Length == 0) return 0;
+        await harmonyChangeWriter.AddChanges([
+            .. variantIds.Order().Select(id => new MoveVariantWithSenseChange(id)),
+            .. componentIds.Order().Select(id => new MoveComponentWithSenseChange(id)),
+        ]);
+        return variantIds.Length + componentIds.Length;
     }
 
     private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)
