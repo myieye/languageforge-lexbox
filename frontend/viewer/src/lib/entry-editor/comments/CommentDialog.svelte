@@ -7,6 +7,7 @@
   import {ConnectionLostError, isConnectionLost, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
   import {cn} from '$lib/utils';
   import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
+  import NameDialog from '$lib/author/NameDialog.svelte';
   import {useCommentAuthor} from '$project/data';
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import type {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -46,6 +47,9 @@
   projectEventBus.onSync(() => { if (open) void commentAuthor.refetch(); });
   // Commenters can comment but not edit the project, so resolving/reopening threads needs write access
   const canComment = $derived(!!projectContext.features.commentWrite);
+  // It is stored in the comment, so entering one later doesn't help
+  const needsName = $derived(!!commentAuthor.current?.id?.startsWith('anonymous:') && !commentAuthor.current.name);
+  let nameDialog = $state<NameDialog>();
   const canResolve = $derived(canComment && !!projectContext.features.write);
 
   let saving = $state(false);
@@ -224,6 +228,10 @@
     const draft = drafts.get(key);
     const text = draft?.text.trim();
     if (!draft || !text) return;
+    if (needsName) {
+      if (!await nameDialog!.ask()) return;
+      void commentAuthor.refetch();
+    }
     drafts.markSent(key);
     const now = new Date().toISOString();
     await send(key, () => create({id: draft.id, commentThreadId: draft.threadId, text, createdAt: now, updatedAt: now}, draft.threadId));
@@ -277,6 +285,7 @@
     });
   }
 </script>
+<NameDialog bind:this={nameDialog} />
 {#if open}
   <aside
     class={cn(

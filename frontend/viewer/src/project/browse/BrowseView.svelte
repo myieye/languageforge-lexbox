@@ -90,8 +90,9 @@
     selectedId = entry.id;
   }
 
-  // The button that had the focus is gone. Not on touch, where focusing the search opens the keyboard.
+  // The button that had the focus is gone, unless the user moved on. Not on touch, where focusing the search opens the keyboard.
   function focusSearch() {
+    if (document.activeElement !== document.body) return;
     if (platform.features.hasHardwareKeyboard) listHeader?.querySelector('input')?.focus();
   }
 

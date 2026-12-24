@@ -56,6 +56,7 @@ import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteSha
 import {initProjectStorage} from '$lib/storage';
 import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
+import {PreferenceKey} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/PreferenceKey';
 import {foldText} from '$lib/utils/text-match';
 import {useCustomViewService} from '$project/data/custom-view-service.svelte';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
@@ -311,9 +312,13 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     this.#commentAuthor = {...DEMO_USER, authorId};
   }
 
-  getCommentAuthor(): Promise<ICommentAuthor | undefined> {
-    const {authorId, authorName} = this.#commentAuthor;
-    return Promise.resolve({id: authorId, name: authorName, ownIds: [authorId]});
+  async getCommentAuthor(): Promise<ICommentAuthor | undefined> {
+    const {authorId} = this.#commentAuthor;
+    if (authorId.startsWith('anonymous:')) {
+      const localName = await window.lexbox.ServiceProvider.getService(DotnetService.PreferencesService).get(PreferenceKey.LocalAuthorName);
+      this.#commentAuthor = {authorId, authorName: localName ?? ''};
+    }
+    return {id: authorId, name: this.#commentAuthor.authorName, ownIds: [authorId]};
   }
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */

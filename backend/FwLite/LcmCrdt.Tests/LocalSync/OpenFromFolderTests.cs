@@ -1,3 +1,4 @@
+using FwLiteShared.Sync;
 using Microsoft.Data.Sqlite;
 using FwLiteShared.LocalSync;
 using LcmCrdt.MediaServer;
@@ -94,6 +95,22 @@ public class OpenFromFolderTests : IAsyncLifetime
         await _otherDevice.GetService<FolderProjectOpener>().SyncWithFolder("sena-3", Path.Combine(_folder.Path, "sena-3"));
 
         (await UnreadOnOtherDevice()).Should().Equal("after");
+    }
+
+    [Fact]
+    public async Task CommentsThatCompleteAFailedDownloadAreRead_EvenIfThisDeviceWroteSomethingMeanwhile()
+    {
+        await AddComment("before");
+        var project = await _otherDevice.GetService<CrdtProjectsService>().CreateProject(new("Sena 3", "sena-3", ProjectId));
+        await using var scope = _otherDevice.GetService<IServiceProvider>().CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(project);
+        await scope.ServiceProvider.GetRequiredService<IMiniLcmApi>().CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "Main" } });
+
+        var results = await scope.ServiceProvider.GetRequiredService<DataModel>().SyncWith(_source.DataModel);
+        await scope.ServiceProvider.GetRequiredService<SyncResultsProcessor>().ApplyCommentReadStatus(results);
+
+        results.MissingFromLocal.Should().NotBeEmpty();
+        (await UnreadOnOtherDevice()).Should().BeEmpty();
     }
 
     private Task AddComment(string text) => _source.Api.CreateCommentThread(

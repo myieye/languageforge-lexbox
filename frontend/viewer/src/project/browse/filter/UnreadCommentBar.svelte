@@ -19,7 +19,11 @@
   const api = useMiniLcmApi();
   let saving = $state(false);
   let dismissUndo: (() => void) | undefined;
-  onDestroy(() => dismissUndo?.());
+  let destroyed = false;
+  onDestroy(() => {
+    destroyed = true;
+    dismissUndo?.();
+  });
 
   async function markAllRead(): Promise<void> {
     saving = true;
@@ -32,6 +36,7 @@
     } finally {
       saving = false;
     }
+    if (destroyed) return;
     unreadComments = false;
     await tick();
     onMarkedRead?.();
@@ -53,7 +58,13 @@
   }
 
   async function undo(commentIds: string[]): Promise<void> {
-    await api.markCommentsUnread(commentIds);
+    try {
+      await unlessConnectionLost(() => api.markCommentsUnread(commentIds));
+    } catch (error) {
+      if (!destroyed) offerUndo(commentIds);
+      if (error instanceof ConnectionLostError) return;
+      throw error;
+    }
     unreadComments = true;
   }
 </script>

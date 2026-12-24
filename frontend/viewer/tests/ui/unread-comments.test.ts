@@ -61,6 +61,21 @@ test.describe('Unread comments', () => {
     await expect(rows()).toHaveCount(2);
   });
 
+  test('can still be undone after the connection was lost', async ({page}) => {
+    await badge(page).click();
+    await markAll(page).click();
+    const undo = page.getByRole('button', {name: 'Undo'});
+    await expect(undo).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
+    await undo.click();
+    await page.waitForTimeout(1000); // the animation of the toast that goes
+    await expect(undo).toBeVisible();
+    await expect(badge(page)).toBeHidden();
+    await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
+    await undo.click();
+    await expect(badge(page)).toHaveAccessibleName('2 unread comments');
+  });
+
   test('marked as read in another window are gone here too', async ({page}) => {
     await badge(page).click();
     await expect(rows()).toHaveCount(2);

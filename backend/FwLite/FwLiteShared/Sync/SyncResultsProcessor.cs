@@ -3,6 +3,7 @@ using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Data;
+using LcmCrdt.LocalSync;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
 using SIL.Harmony;
@@ -20,7 +21,7 @@ public class SyncResultsProcessor(
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
     LocalCommentReadStatusService commentReadStatusService,
-    SyncRepository syncRepository,
+    ProjectIdentityService projectIdentityService,
     ILogger<SyncResultsProcessor> logger)
 {
     /// <summary>
@@ -105,12 +106,13 @@ public class SyncResultsProcessor(
     }
 
     /// <summary>
-    /// True if this sync brought everything the project has. Comments from before that aren't news. Asked afterwards
-    /// rather than told by the caller, because a download that failed is completed by an ordinary sync.
+    /// True if this sync brought the project's first commit, so its whole history. Comments from before that aren't news.
+    /// Not told by the caller, because a download that failed is completed by an ordinary sync.
     /// </summary>
     private async Task<bool> WasDownload(SyncResults syncResults)
     {
-        return await syncRepository.CountCommits() == syncResults.MissingFromLocal.Length;
+        var rootCommitId = (await projectIdentityService.GetIdentity()).RootCommitId;
+        return syncResults.MissingFromLocal.Any(c => c.Id == rootCommitId);
     }
 
     public static IEnumerable<(Guid CommentId, Guid CommentThreadId)> GetUnreadCommentsFromSyncResults(SyncResults syncResults, string? currentUserId)
