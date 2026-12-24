@@ -328,10 +328,11 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         var isEntry = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(
             dbContext.Snapshots.Where(s => s.EntityId == entityId && s.TypeName == nameof(Entry)));
         if (!isEntry) return [];
-        return await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Snapshots
+        // No DISTINCT in SQL: SQLite would walk an index for it and read every snapshot out of order
+        var linkIds = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Snapshots
             .Where(s => s.TypeName == nameof(ComplexFormComponent) && s.References.Contains(entityId))
-            .Select(s => s.EntityId)
-            .Distinct());
+            .Select(s => s.EntityId));
+        return [.. linkIds.Distinct()];
     }
 
     public async Task<ChangeContext> LoadChangeContext(Guid commitId, int changeIndex)
