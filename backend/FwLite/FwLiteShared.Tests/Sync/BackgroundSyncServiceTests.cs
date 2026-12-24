@@ -47,13 +47,18 @@ public class BackgroundSyncServiceTests
     [Fact]
     public async Task ManyTriggersBeforeASyncStartsNeedOneSync()
     {
+        // Another project's sync keeps the service busy until everything is triggered
         using var service = CreateService();
-        await StartWith(service, "bulk");
-        for (var i = 0; i < 20; i++) service.TriggerSync(Project("bulk"));
-        service.TriggerSync(Project("other"));
+        _duringSync = () =>
+        {
+            _duringSync = () => { };
+            for (var i = 0; i < 20; i++) service.TriggerSync(Project("bulk"));
+            service.TriggerSync(Project("other"));
+        };
+        await StartWith(service, "first");
 
         await _syncs.WaitFor("other");
-        _syncs.Projects.Should().Equal("bulk", "other");
+        _syncs.Projects.Should().Equal("first", "bulk", "other");
         await service.StopAsync(default);
     }
 
