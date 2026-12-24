@@ -32,11 +32,11 @@ export class HomePage {
   }
 
   serverProjects(server: Server) {
-    return this.serverSection(server).getByRole('row');
+    return this.serverSection(server).getByRole('button', {name: 'Download'});
   }
 
   // Only downloaded (local) projects render as anchors to `/project/{code}`;
-  // server-side projects appear as rows inside their server section.
+  // server-side projects appear as download buttons inside their server section.
   localProjectLink(projectCode: string) {
     return this.page.locator(`a[href="/project/${projectCode}"]`);
   }

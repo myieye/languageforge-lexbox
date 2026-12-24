@@ -67,7 +67,7 @@
   // svelte-ignore state_referenced_locally
   let downloaded = [...localProjects];
   function serverProjects({server, loggedIn}: IServerStatus) {
-    return {server, projects: loggedIn ? copy(demoRemoteProjects) : [], canDownloadByCode: false};
+    return {server, projects: loggedIn ? copy(demoRemoteProjects) : [], canDownloadByCode: false, unreachable: false};
   }
 
   const authService: IAuthService = {

@@ -143,6 +143,10 @@ msgstr ""
 msgid "{0} is already on this device, so it was opened without syncing."
 msgstr ""
 
+#: src/home/RetryMessage.svelte
+msgid "{0} is taking a long time to answer."
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "{0} KB"
@@ -175,11 +179,6 @@ msgstr "{0} các câu trả lời"
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "{0} resolved"
 msgstr "{0} đã giải quyết"
-
-#. Display name for server
-#: src/home/Server.svelte
-msgid "{0} Server"
-msgstr "Máy chủ {0}"
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
@@ -896,6 +895,10 @@ msgstr ""
 msgid "Can use the internet"
 msgstr ""
 
+#: src/home/RetryMessage.svelte
+msgid "Can't reach {0}. Check your internet connection, or try again later."
+msgstr ""
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Can't reach the other device. Check that you're on its Wi-Fi network. Retrying..."
 msgstr ""
@@ -1345,6 +1348,11 @@ msgstr ""
 msgid "Created {0} {1}"
 msgstr ""
 
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Creating..."
+msgstr ""
+
 #: src/lib/components/field-editors/multi-select.svelte
 msgid "Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list"
 msgstr ""
@@ -1498,6 +1506,11 @@ msgstr ""
 msgid "Deleted later"
 msgstr ""
 
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Deleting..."
+msgstr ""
+
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "Describe a change"
 msgstr ""
@@ -1596,7 +1609,6 @@ msgid "Done"
 msgstr "Hoàn thành"
 
 #. Notification action button
-#: src/home/Server.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
@@ -1632,26 +1644,10 @@ msgstr ""
 msgid "Download the prompt and attach the file in any AI chat (e.g. Claude, ChatGPT or Gemini). It already explains plugins and this project."
 msgstr ""
 
-#. Menu option
-#: src/home/Server.svelte
-#: src/home/Server.svelte
-msgid "Download unlisted project"
-msgstr "Tải dự án không được liệt kê"
-
 #. Button label to download an update when auto-update is unavailable
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Download Update"
 msgstr "Tải xuống bản cập nhật"
-
-#. Success notification with project name
-#: src/home/Server.svelte
-msgid "Downloaded {0}"
-msgstr "Đã tải xuống {0}"
-
-#. Progress message
-#: src/home/Server.svelte
-msgid "Downloading {0}..."
-msgstr "Đang tải xuống {0}..."
 
 #: src/lib/notifications/NotificationOutlet.svelte
 msgid "Downloading update in the background. We'll let you know when it's ready."
@@ -1660,11 +1656,6 @@ msgstr ""
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Downloading update..."
 msgstr "Đang tải bản cập nhật..."
-
-#. Generic progress message
-#: src/home/Server.svelte
-msgid "Downloading..."
-msgstr "Đang tải xuống..."
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Draft, only you can see it"
@@ -1998,11 +1989,6 @@ msgstr ""
 #: src/lib/components/ui/button/copy-button.svelte
 msgid "Failed to copy to clipboard"
 msgstr "Sao chép vào khay nhớ tạm thất bại"
-
-#. Error notification
-#: src/home/Server.svelte
-msgid "Failed to download {0}"
-msgstr "Tải xuống {0} thất bại"
 
 #. Error message when the activity feed fails to load (toast and empty state).
 #: src/lib/activity/ActivityView.svelte
@@ -2462,11 +2448,6 @@ msgstr ""
 msgid "How the word is shown in the dictionary"
 msgstr ""
 
-#. External link button text for help
-#: src/home/Server.svelte
-msgid "I don't see my project"
-msgstr "Tôi không thấy dự án của mình"
-
 #. Toggle switch label in the delete confirmation dialog when the action is flagged as dangerous (e.g. deleting a project).
 #. User must enable this switch before the Delete button is enabled.
 #: src/lib/entry-editor/DeleteDialog.svelte
@@ -2495,6 +2476,11 @@ msgstr ""
 #: src/home/HomeView.svelte
 msgid "Import"
 msgstr "Nhập"
+
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Importing..."
+msgstr ""
 
 #. Future relative date format. {0} = formatted duration string (e.g., "3 hours", "2 days"). Paired with "{0} ago" for past dates.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
@@ -2697,8 +2683,8 @@ msgid "Loading preview..."
 msgstr "Đang tải bản xem trước..."
 
 #: src/home/HomeView.svelte
-msgid "loading..."
-msgstr "đang tải..."
+msgid "Loading projects..."
+msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
 #: src/project/browse/EntriesList.svelte
@@ -3389,7 +3375,6 @@ msgid "Only project managers can add or change plugins."
 msgstr ""
 
 #. Button to open downloaded project
-#: src/home/Server.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open"
 msgstr "Mở"
@@ -3440,6 +3425,10 @@ msgstr "Mở trong FieldWorks…"
 #. Loading notification shown while a project opens.
 #: src/DotnetProjectView.svelte
 msgid "Opening project..."
+msgstr ""
+
+#: src/home/OpenFromFolderItem.svelte
+msgid "Opening..."
 msgstr ""
 
 #: src/lib/about/PrivacyDialog.svelte
@@ -3733,16 +3722,6 @@ msgstr ""
 msgid "Project"
 msgstr "Dự án"
 
-#. Error when project doesn't exist on server
-#: src/home/Server.svelte
-msgid "Project {0} not found on {1}"
-msgstr "Dự án {0} không tìm thấy trên {1}"
-
-#. Error for non-CRDT project
-#: src/home/Server.svelte
-msgid "Project {0} on {1} is not yet set up for FieldWorks Lite"
-msgstr "Dự án {0} trên {1} chưa được thiết lập cho FieldWorks Lite"
-
 #: src/DotnetProjectView.svelte
 msgid "Project not found"
 msgstr ""
@@ -3932,11 +3911,9 @@ msgstr "Tinh chỉnh bộ lọc để xem thêm..."
 msgid "Refresh"
 msgstr "Làm mới"
 
-#. Button to reload project list
 #: src/home/HomeView.svelte
-#: src/home/Server.svelte
-msgid "Refresh Projects"
-msgstr "Làm mới Dự án"
+msgid "Refresh local projects"
+msgstr ""
 
 #. Field label in Troubleshoot. Takes the names of release channels or feature flags, separated by commas or spaces. Empty means the production channel (no preview flags).
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -4832,6 +4809,10 @@ msgstr ""
 msgid "The project in this folder uses different writing systems ({0}) from the copy on this device ({1}), so the two can't be synced. Choose another folder, or compare the writing systems in each copy."
 msgstr ""
 
+#: src/home/HomeView.svelte
+msgid "The projects on this device couldn't be loaded."
+msgstr ""
+
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
 msgstr ""
@@ -5096,6 +5077,8 @@ msgstr ""
 msgid "Try {0}"
 msgstr ""
 
+#: src/home/HomeView.svelte
+#: src/home/RetryMessage.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
@@ -5475,11 +5458,6 @@ msgstr "Bạn muốn xem gì ở đây?"
 msgid "When off, a, á, à and ã count as the same letter."
 msgstr ""
 
-#. External link button text for help
-#: src/home/Server.svelte
-msgid "Where are my projects?"
-msgstr "Dự án của tôi ở đâu?"
-
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -5639,16 +5617,9 @@ msgstr ""
 msgid "You can read this project, but not change it."
 msgstr ""
 
-#. Permission error
-#: src/home/Server.svelte
-msgid "You don't have permission to download project {0} from {1}"
-msgstr "Bạn không có quyền tải dự án {0} từ {1}"
-
-#. Error message when user attempts to download a project that has already been downloaded locally
-#: src/home/Server.svelte
-#: src/home/Server.svelte
-msgid "You have already downloaded the {0} project"
-msgstr "Bạn đã tải xuống dự án {0}"
+#: src/home/RetryMessage.svelte
+msgid "You can still use the projects on this device."
+msgstr ""
 
 #. Small note under the list item "Open entries and show you short messages": the entry opens in the normal FieldWorks Lite entry view or editor, so the user does the editing, not the plugin.
 #: src/lib/plugins/PluginsView.svelte

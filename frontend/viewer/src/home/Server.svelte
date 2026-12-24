@@ -1,6 +1,6 @@
-﻿<script lang="ts">
+<script lang="ts">
   import {DownloadProjectByCodeResult} from '$lib/dotnet-types/generated-types/FwLiteShared/Projects/DownloadProjectByCodeResult';
-  import type {IProjectModel, IServerStatus} from '$lib/dotnet-types';
+  import type {IProjectModel, IServerProjects, IServerStatus} from '$lib/dotnet-types';
   import LoginButton from '$lib/auth/LoginButton.svelte';
   import {useProjectsService} from '$lib/services/service-provider';
   import {t} from 'svelte-i18n-lingui';
@@ -9,46 +9,41 @@
   import {AppNotification} from '$lib/notifications/notifications';
   import GetProjectByCodeDialog from '$lib/admin-dialogs/GetProjectByCodeDialog.svelte';
   import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
-  import ProjectListItem from './ProjectListItem.svelte';
-  import {transitionContext} from './transitions';
-  import ListItem from '$lib/components/ListItem.svelte';
+  import HomeMessage from './HomeMessage.svelte';
+  import HomeRow from './HomeRow.svelte';
+  import HomeRowPlaceholders from './HomeRowPlaceholders.svelte';
+  import HomeSectionHeading from './HomeSectionHeading.svelte';
+  import RetryMessage from './RetryMessage.svelte';
+  import type {Loader} from './loader.svelte';
   import {navigate} from 'svelte-routing';
-
-  const [send, receive] = transitionContext.getOr([function(){return {}}, function(){return {}}]);
+  import {tick} from 'svelte';
+  import {SvelteSet} from 'svelte/reactivity';
+  import {online} from 'svelte/reactivity/window';
 
   const projectsService = useProjectsService();
 
   interface Props {
-    status: IServerStatus | undefined;
-    /** undefined until the server's projects first load */
-    projects: IProjectModel[] | undefined;
+    status: IServerStatus;
+    projects: Loader<IServerProjects | undefined, [force?: boolean]>;
     localProjects: IProjectModel[];
-    loading?: boolean;
-    canDownloadByCode?: boolean;
-    refreshProjects?: () => void;
-    refreshAll?: () => Promise<void>;
+    /** Rereads the projects on this device */
+    refreshProjects: () => Promise<void>;
+    refreshAll: () => Promise<void>;
   }
 
-  let {
-    status,
-    projects,
-    localProjects,
-    loading = false,
-    canDownloadByCode,
-    refreshProjects = () => {
-    },
-    refreshAll = () => Promise.resolve()
-  }: Props = $props();
+  const {status, projects, localProjects, refreshProjects, refreshAll}: Props = $props();
 
-  const undownloadedProjects = $derived((projects ?? []).filter(project => !matchesProject(localProjects, project)?.crdt));
+  const server = $derived(status.server);
+  const canDownloadByCode = $derived(projects.value?.canDownloadByCode);
+  const serverProjects = $derived(projects.value?.projects.filter(p => p.crdt) ?? []);
+  const undownloadedProjects = $derived(serverProjects.filter(project => !matchesProject(localProjects, project)?.crdt));
+  const placeholders = $derived(status.loggedIn && !projects.value && !projects.failed && !projects.slow);
+  const unreachable = $derived(status.loggedIn && !!(projects.value?.unreachable || projects.failed || (projects.slow && !projects.value)));
 
-  let downloading = $state('');
+  const downloading = new SvelteSet<string>();
 
-  async function downloadCrdtProject(project: IProjectModel) {
-    // rows stay visible while reloading, but may be stale (e.g. just logged out)
-    if (loading || downloading === project.code) return;
-
-    downloading = project.code;
+  async function downloadCrdtProject(project: IProjectModel, row: HTMLElement) {
+    downloading.add(project.code);
     try {
       const downloadPromise = projectsService.downloadProject(project);
       AppNotification.promise(downloadPromise, {
@@ -64,14 +59,18 @@
         }
       });
       await downloadPromise;
-      await refreshAll();
+      const hadFocus = row === document.activeElement;
+      await refreshProjects();
+      await tick();
+      // the row is now further up, among the projects on this device
+      if (hadFocus) document.querySelector<HTMLElement>(`a[href="/project/${project.code}"]`)?.focus({preventScroll: true});
     } finally {
-      downloading = '';
+      downloading.delete(project.code);
     }
   }
 
   async function downloadCrdtProjectByCode(projectCode: string, userRole: UserProjectRole): Promise<string | undefined> {
-    const downloadResult = await projectsService.downloadProjectByCode(projectCode, server!, userRole);
+    const downloadResult = await projectsService.downloadProjectByCode(projectCode, server, userRole);
     switch(downloadResult)
     {
       case DownloadProjectByCodeResult.Success:
@@ -79,18 +78,18 @@
         void refreshAll();
         return;
       case DownloadProjectByCodeResult.Forbidden:
-        return $t`You don't have permission to download project ${projectCode} from ${server?.displayName ?? ''}`;
+        return $t`You don't have permission to download project ${projectCode} from ${server.displayName}`;
       case DownloadProjectByCodeResult.NotCrdtProject:
-        return $t`Project ${projectCode} on ${server?.displayName ?? ''} is not yet set up for FieldWorks Lite`;
+        return $t`Project ${projectCode} on ${server.displayName} is not yet set up for FieldWorks Lite`;
       case DownloadProjectByCodeResult.ProjectNotFound:
-        return $t`Project ${projectCode} not found on ${server?.displayName ?? ''}`;
+        return $t`Project ${projectCode} not found on ${server.displayName}`;
       case DownloadProjectByCodeResult.ProjectAlreadyDownloaded:
         return $t`You have already downloaded the ${projectCode} project`;
     }
   }
 
   function validateCodeForDownload(projectCode: string): string | undefined {
-    if (localProjects.some(p => p.code === projectCode && p.server?.id === server?.id)) {
+    if (localProjects.some(p => p.code === projectCode && p.server?.id === server.id)) {
       return $t`You have already downloaded the ${projectCode} project`;
     }
   }
@@ -106,82 +105,80 @@
   function getProjectByCode() {
     getProjectByCodeDialog?.openDialog();
   }
-  let server = $derived(status?.server);
 </script>
+
+{#snippet whereAreMyProjects(label: string)}
+  <Button variant="link" target="_blank" href="{server.authority}/wheresMyProject">
+    {label}
+    <Icon icon="i-mdi-open-in-new" class="size-4"/>
+  </Button>
+{/snippet}
+
 <GetProjectByCodeDialog
   bind:this={getProjectByCodeDialog}
   onDownloadProject={downloadCrdtProjectByCode}
   validateCode={validateCodeForDownload}
   />
-<div id={server?.id}>
-  <div class="flex flex-row mb-2 items-end mr-2 md:mr-0">
-    <div class="sub-title my-0!">
-      {#if server}
-        {$t`${server.displayName} Server`}
-      {:else}
-        <div class="h-2 w-28 bg-secondary/50 rounded-full animate-pulse"></div>
-      {/if}
-    </div>
-    <div class="grow"></div>
-    {#if status?.loggedIn}
+<section id={server.id}>
+  <HomeSectionHeading title={$t`${server.displayName} Server`}>
+    {#if status.loggedIn}
       <Button icon="i-mdi-refresh"
               title={$t`Refresh Projects`}
-              {loading}
-              class="mr-2"
+              loading={projects.loading}
               variant="ghost"
               size="icon"
-              onclick={() => refreshProjects()}/>
+              onclick={() => void projects.load(true)}/>
       <LoginButton {status} statusChange={() => refreshAll()}/>
     {/if}
+  </HomeSectionHeading>
+
+  <div role="status">
+    {#if placeholders}
+      <span class="sr-only">{$t`Loading projects from ${server.displayName}...`}</span>
+    {:else if unreachable}
+      <RetryMessage serverName={server.displayName}
+                    slow={projects.slow}
+                    loading={projects.loading}
+                    hasLocalProjects={localProjects.some(p => p.crdt)}
+                    retry={() => void projects.load(true)}/>
+    {/if}
   </div>
-  <!-- skeleton only for the first load: during a reload it would take every row off the page -->
-  {#if !status || (loading && !projects)}
-    <!--override the defaults from App.svelte-->
-    <!-- eslint-disable-next-line @typescript-eslint/naming-convention -->
-    <ProjectListItem icon="i-mdi-cloud" skeleton/>
-  {:else if !undownloadedProjects.length && !canDownloadByCode}
-    <div class="flex flex-col items-center justify-center md:rounded p-4 rounded border">
-      {#if status.loggedIn}
-        <Button class="border border-primary" variant="link" target="_blank"
-                href="{server?.authority}/wheresMyProject">
-          {$t`Where are my projects?`}
-          <Icon icon="i-mdi-open-in-new" class="size-4"/>
-        </Button>
-      {:else}
-        <LoginButton {status} statusChange={() => refreshAll()}/>
-      {/if}
-    </div>
+
+  {#if !status.loggedIn}
+    <HomeMessage message={online.current === false
+      ? $t`You appear to be offline. Connect to the internet to log in.`
+      : $t`Log in to download your projects from ${server.displayName}.`}>
+      <LoginButton {status} statusChange={() => refreshAll()}/>
+    </HomeMessage>
+  {:else if placeholders}
+    <HomeRowPlaceholders/>
   {:else}
-    <div>
-      {#each undownloadedProjects as project (project.id)}
-        {@const loading = downloading === project.code}
-        <!-- global: also crossfade when the section swaps to or from its empty state -->
-        <div out:send|global={{key: 'project-' + project.code}} in:receive|global={{key: 'project-' + project.code}}>
-          <ProjectListItem onclick={() => downloadCrdtProject(project)} icon="i-mdi-cloud" {project} {loading}>
-            {#snippet actions()}
-              <div class="pointer-events-none shrink-0">
-                <Button icon="i-mdi-book-arrow-down-outline" variant="ghost" class="p-2">
-                  {loading ? $t`Downloading...` : $t`Download`}
-                </Button>
-              </div>
-            {/snippet}
-          </ProjectListItem>
-        </div>
-      {/each}
-      {#if canDownloadByCode}
-        <ListItem icon="i-mdi-download"
-                title={$t`Download unlisted project`}
-                disabled={loading}
-                onclick={getProjectByCode}>
-          {$t`Download unlisted project`}
-        </ListItem>
+    {#each undownloadedProjects as project (project.id)}
+      <HomeRow icon="i-mdi-cloud"
+               title={project.name}
+               code={project.code}
+               busy={downloading.has(project.code) ? $t`Downloading...` : undefined}
+               onclick={e => void downloadCrdtProject(project, e.currentTarget)}>
+        {#snippet action()}
+          <span class="flex shrink-0 items-center gap-2 text-sm font-medium">
+            {$t`Download`}<Icon icon="i-mdi-book-arrow-down-outline"/>
+          </span>
+        {/snippet}
+      </HomeRow>
+    {:else}
+      {#if !unreachable}
+        <HomeMessage message={serverProjects.length
+          ? $t`All your projects from ${server.displayName} are on this device.`
+          : $t`Your account on ${server.displayName} has no projects for FieldWorks Lite yet.`}>
+          {@render whereAreMyProjects(serverProjects.length ? $t`I don't see my project` : $t`Where are my projects?`)}
+        </HomeMessage>
       {/if}
-    </div>
-    <div class="text-center pt-2">
-      <Button variant="link" target="_blank" href="{server?.authority}/wheresMyProject">
-        {$t`I don't see my project`}
-        <Icon icon="i-mdi-open-in-new" class="size-4"/>
-      </Button>
-    </div>
+    {/each}
+    {#if canDownloadByCode}
+      <HomeRow icon="i-mdi-download" title={$t`Download unlisted project`} onclick={getProjectByCode}/>
+    {/if}
+    {#if undownloadedProjects.length}
+      <div class="text-center">{@render whereAreMyProjects($t`I don't see my project`)}</div>
+    {/if}
   {/if}
-</div>
+</section>

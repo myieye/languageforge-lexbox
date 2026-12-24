@@ -138,6 +138,10 @@ msgstr "{0} can't be added: this device already has a different project with the
 msgid "{0} is already on this device, so it was opened without syncing."
 msgstr "{0} is already on this device, so it was opened without syncing."
 
+#: src/home/RetryMessage.svelte
+msgid "{0} is taking a long time to answer."
+msgstr "{0} is taking a long time to answer."
+
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "{0} KB"
@@ -170,11 +174,6 @@ msgstr "{0} replies"
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "{0} resolved"
 msgstr "{0} resolved"
-
-#. Display name for server
-#: src/home/Server.svelte
-msgid "{0} Server"
-msgstr "{0} Server"
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
@@ -891,6 +890,10 @@ msgstr "Can change your dictionary — it will ask you first"
 msgid "Can use the internet"
 msgstr "Can use the internet"
 
+#: src/home/RetryMessage.svelte
+msgid "Can't reach {0}. Check your internet connection, or try again later."
+msgstr "Can't reach {0}. Check your internet connection, or try again later."
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Can't reach the other device. Check that you're on its Wi-Fi network. Retrying..."
 msgstr "Can't reach the other device. Check that you're on its Wi-Fi network. Retrying..."
@@ -1340,6 +1343,11 @@ msgstr "Created {0}"
 msgid "Created {0} {1}"
 msgstr "Created {0} {1}"
 
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Creating..."
+msgstr "Creating..."
+
 #: src/lib/components/field-editors/multi-select.svelte
 msgid "Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list"
 msgstr "Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list"
@@ -1493,6 +1501,11 @@ msgstr "Deleted comment thread"
 msgid "Deleted later"
 msgstr "Deleted later"
 
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Deleting..."
+msgstr "Deleting..."
+
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "Describe a change"
 msgstr "Describe a change"
@@ -1591,7 +1604,6 @@ msgid "Done"
 msgstr "Done"
 
 #. Notification action button
-#: src/home/Server.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
@@ -1627,26 +1639,10 @@ msgstr "Download prompt"
 msgid "Download the prompt and attach the file in any AI chat (e.g. Claude, ChatGPT or Gemini). It already explains plugins and this project."
 msgstr "Download the prompt and attach the file in any AI chat (e.g. Claude, ChatGPT or Gemini). It already explains plugins and this project."
 
-#. Menu option
-#: src/home/Server.svelte
-#: src/home/Server.svelte
-msgid "Download unlisted project"
-msgstr "Download unlisted project"
-
 #. Button label to download an update when auto-update is unavailable
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Download Update"
 msgstr "Download Update"
-
-#. Success notification with project name
-#: src/home/Server.svelte
-msgid "Downloaded {0}"
-msgstr "Downloaded {0}"
-
-#. Progress message
-#: src/home/Server.svelte
-msgid "Downloading {0}..."
-msgstr "Downloading {0}..."
 
 #: src/lib/notifications/NotificationOutlet.svelte
 msgid "Downloading update in the background. We'll let you know when it's ready."
@@ -1655,11 +1651,6 @@ msgstr "Downloading update in the background. We'll let you know when it's ready
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Downloading update..."
 msgstr "Downloading update..."
-
-#. Generic progress message
-#: src/home/Server.svelte
-msgid "Downloading..."
-msgstr "Downloading..."
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Draft, only you can see it"
@@ -1993,11 +1984,6 @@ msgstr "Failed to change detailed logging"
 #: src/lib/components/ui/button/copy-button.svelte
 msgid "Failed to copy to clipboard"
 msgstr "Failed to copy to clipboard"
-
-#. Error notification
-#: src/home/Server.svelte
-msgid "Failed to download {0}"
-msgstr "Failed to download {0}"
 
 #. Error message when the activity feed fails to load (toast and empty state).
 #: src/lib/activity/ActivityView.svelte
@@ -2457,11 +2443,6 @@ msgstr "How the entry is shown in the dictionary"
 msgid "How the word is shown in the dictionary"
 msgstr "How the word is shown in the dictionary"
 
-#. External link button text for help
-#: src/home/Server.svelte
-msgid "I don't see my project"
-msgstr "I don't see my project"
-
 #. Toggle switch label in the delete confirmation dialog when the action is flagged as dangerous (e.g. deleting a project).
 #. User must enable this switch before the Delete button is enabled.
 #: src/lib/entry-editor/DeleteDialog.svelte
@@ -2490,6 +2471,11 @@ msgstr "Ignore diacritics"
 #: src/home/HomeView.svelte
 msgid "Import"
 msgstr "Import"
+
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Importing..."
+msgstr "Importing..."
 
 #. Future relative date format. {0} = formatted duration string (e.g., "3 hours", "2 days"). Paired with "{0} ago" for past dates.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
@@ -2692,8 +2678,8 @@ msgid "Loading preview..."
 msgstr "Loading preview..."
 
 #: src/home/HomeView.svelte
-msgid "loading..."
-msgstr "loading..."
+msgid "Loading projects..."
+msgstr "Loading projects..."
 
 #: src/lib/media-manager/MediaManagerView.svelte
 #: src/project/browse/EntriesList.svelte
@@ -3384,7 +3370,6 @@ msgid "Only project managers can add or change plugins."
 msgstr "Only project managers can add or change plugins."
 
 #. Button to open downloaded project
-#: src/home/Server.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open"
 msgstr "Open"
@@ -3436,6 +3421,10 @@ msgstr "Opening in FieldWorks…"
 #: src/DotnetProjectView.svelte
 msgid "Opening project..."
 msgstr "Opening project..."
+
+#: src/home/OpenFromFolderItem.svelte
+msgid "Opening..."
+msgstr "Opening..."
 
 #: src/lib/about/PrivacyDialog.svelte
 msgid "Opt out of analytics"
@@ -3728,16 +3717,6 @@ msgstr "Progress"
 msgid "Project"
 msgstr "Project"
 
-#. Error when project doesn't exist on server
-#: src/home/Server.svelte
-msgid "Project {0} not found on {1}"
-msgstr "Project {0} not found on {1}"
-
-#. Error for non-CRDT project
-#: src/home/Server.svelte
-msgid "Project {0} on {1} is not yet set up for FieldWorks Lite"
-msgstr "Project {0} on {1} is not yet set up for FieldWorks Lite"
-
 #: src/DotnetProjectView.svelte
 msgid "Project not found"
 msgstr "Project not found"
@@ -3927,11 +3906,9 @@ msgstr "Refine your filter to see more..."
 msgid "Refresh"
 msgstr "Refresh"
 
-#. Button to reload project list
 #: src/home/HomeView.svelte
-#: src/home/Server.svelte
-msgid "Refresh Projects"
-msgstr "Refresh Projects"
+msgid "Refresh local projects"
+msgstr "Refresh local projects"
 
 #. Field label in Troubleshoot. Takes the names of release channels or feature flags, separated by commas or spaces. Empty means the production channel (no preview flags).
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -4827,6 +4804,10 @@ msgstr "The plugin “{0}” is asking to make this change to your dictionary:"
 msgid "The project in this folder uses different writing systems ({0}) from the copy on this device ({1}), so the two can't be synced. Choose another folder, or compare the writing systems in each copy."
 msgstr "The project in this folder uses different writing systems ({0}) from the copy on this device ({1}), so the two can't be synced. Choose another folder, or compare the writing systems in each copy."
 
+#: src/home/HomeView.svelte
+msgid "The projects on this device couldn't be loaded."
+msgstr "The projects on this device couldn't be loaded."
+
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
 msgstr "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
@@ -5091,6 +5072,8 @@ msgstr "Trusted"
 msgid "Try {0}"
 msgstr "Try {0}"
 
+#: src/home/HomeView.svelte
+#: src/home/RetryMessage.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
@@ -5470,11 +5453,6 @@ msgstr "What would you like to see here?"
 msgid "When off, a, á, à and ã count as the same letter."
 msgstr "When off, a, á, à and ã count as the same letter."
 
-#. External link button text for help
-#: src/home/Server.svelte
-msgid "Where are my projects?"
-msgstr "Where are my projects?"
-
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -5634,16 +5612,9 @@ msgstr "You can read and comment on this project, but not change it."
 msgid "You can read this project, but not change it."
 msgstr "You can read this project, but not change it."
 
-#. Permission error
-#: src/home/Server.svelte
-msgid "You don't have permission to download project {0} from {1}"
-msgstr "You don't have permission to download project {0} from {1}"
-
-#. Error message when user attempts to download a project that has already been downloaded locally
-#: src/home/Server.svelte
-#: src/home/Server.svelte
-msgid "You have already downloaded the {0} project"
-msgstr "You have already downloaded the {0} project"
+#: src/home/RetryMessage.svelte
+msgid "You can still use the projects on this device."
+msgstr "You can still use the projects on this device."
 
 #. Small note under the list item "Open entries and show you short messages": the entry opens in the normal FieldWorks Lite entry view or editor, so the user does the editing, not the plugin.
 #: src/lib/plugins/PluginsView.svelte
