@@ -96,7 +96,7 @@ public class ProjectDeletionServiceTests : IDisposable
     }
 
     private void SetSharedHeads(params string[] commits) =>
-        _sendReceiveService.Setup(s => s.GetSharedHeads(_config.GetFwDataProject(_projectCode, _projectId))).ReturnsAsync(commits);
+        _sendReceiveService.Setup(s => s.GetSharedHeads(It.Is<FwDataMiniLcmBridge.FwDataProject>(p => p.ProjectFolder == _fwDataFolder))).ReturnsAsync(commits);
 
     private void CreateSyncedProject()
     {
