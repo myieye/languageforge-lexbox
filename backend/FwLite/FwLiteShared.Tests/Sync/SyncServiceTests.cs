@@ -1,3 +1,4 @@
+using System.Data;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -24,6 +25,7 @@ using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using Moq;
+using Refit;
 using SIL.Harmony;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
@@ -92,6 +94,47 @@ public class SyncServiceTests : IAsyncLifetime
         (await _device.Sync.ExecuteSync()).IsSynced.Should().BeTrue();
 
         unsentWhenAnnounced.Should().Equal([0], "the screen counts again when it hears about the sync");
+    }
+
+    // Lexbox answers 401 when the role isn't enough
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task ARefusedUpload_RefreshesTheRole_AndKeepsTheUnsentEdit(HttpStatusCode refusal)
+    {
+        _lexbox.Role = ProjectRole.Editor;
+        await _device.Edit();
+        await _device.Sync.ExecuteSync();
+        _device.Role.Should().Be(UserProjectRole.Editor);
+        await _device.Edit();
+        _lexbox.Role = ProjectRole.Observer;
+        _lexbox.UploadResponse = refusal;
+
+        // the background sync, which otherwise uses a cached project list
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<Exception>();
+
+        _device.Role.Should().Be(UserProjectRole.Observer);
+        _device.LastStatus.Should().Be(SyncStatus.UnknownError);
+        await _device.Invoking(d => d.Edit()).Should().ThrowAsync<ReadOnlyException>("more edits couldn't be sent either");
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
+
+        _lexbox.Role = ProjectRole.Editor;
+        _lexbox.UploadResponse = HttpStatusCode.OK;
+        await _device.Sync.ExecuteSync(refreshServerProjects: true);
+        _device.Role.Should().Be(UserProjectRole.Editor);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(0, "the edit is sent once the user may edit again");
+    }
+
+    [Fact]
+    public async Task ARefusedUpload_KeepsTheRole_WhenTheProjectListCantBeLoaded()
+    {
+        await _device.Edit();
+        _lexbox.UploadResponse = HttpStatusCode.Unauthorized;
+        _lexbox.LoseConnectionOn = "listProjectsV2";
+
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<ApiException>("the refusal is still what is reported");
+
+        _device.Role.Should().Be(UserProjectRole.Editor);
     }
 
     [Fact]
@@ -355,6 +398,8 @@ public class SyncServiceTests : IAsyncLifetime
         public SyncStatus? LastStatus { get; private set; }
         public SyncService Sync => Scope.ServiceProvider.GetRequiredService<SyncService>();
 
+        public UserProjectRole Role => Scope.ServiceProvider.GetRequiredService<CurrentProjectService>().ProjectData.Role;
+
         public DataModel Data => Scope.ServiceProvider.GetRequiredService<DataModel>();
 
         public async Task AddFile()
@@ -415,6 +460,8 @@ public class SyncServiceTests : IAsyncLifetime
         public List<Commit> Commits { get; } = [];
         public List<string> Requests { get; } = [];
         public HttpStatusCode UploadResponse { get; set; } = HttpStatusCode.OK;
+        /// <summary>The user's role in the project. Null if the project isn't listed.</summary>
+        public ProjectRole? Role { get; set; }
         public HttpStatusCode MediaResponse { get; set; } = HttpStatusCode.OK;
         /// <summary>Like a server from before commits were counted</summary>
         public bool OnlyReportsHeads { get; set; }
@@ -445,13 +492,15 @@ public class SyncServiceTests : IAsyncLifetime
                     // the server skips commits it already has
                     if (UploadResponse == HttpStatusCode.OK) Commits.AddRange(commits.ExceptBy(Commits.Select(c => c.Id), c => c.Id));
                     if (BeforeUploadResponse is not null) await BeforeUploadResponse();
-                    return new HttpResponseMessage(UploadResponse);
+                    // Refit needs the request to report a refusal
+                    return new HttpResponseMessage(UploadResponse) { RequestMessage = request };
                 case "media":
                     return MediaResponse == HttpStatusCode.OK
                         ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"{{\"guid\":\"{Guid.NewGuid()}\"}}", Encoding.UTF8, "application/json") }
                         : new HttpResponseMessage(MediaResponse);
                 case "listProjectsV2":
-                    return Json(new ListProjectsResult([], false));
+                    return Json(new ListProjectsResult(
+                        Role is { } role ? [new FieldWorksLiteProject(ProjectId, "device", "device", true, true, role)] : [], false));
                 default:
                     return new HttpResponseMessage(HttpStatusCode.NotFound);
             }
