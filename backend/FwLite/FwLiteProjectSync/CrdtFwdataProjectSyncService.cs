@@ -69,7 +69,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             throw new InvalidOperationException("Project sync state does not match presence of snapshot.");
         }
 
-        await VerifyWritingSystemCodes(crdtApi, fwdataApi);
+        await VerifyWritingSystemCodes(crdtApi, fwdataApi, projectSnapshot);
 
         await using var crdtCopy = dryRun ? await crdtProjectsService.OpenTempProjectCopy(crdt.Project) : null;
         if (dryRun)
@@ -125,18 +125,37 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <summary>
     /// Text is looked up by the exact code, so where FieldWorks has pt-BR and we have pt-br, text from FieldWorks looks missing and can be overwritten.
     /// </summary>
-    private static async Task VerifyWritingSystemCodes(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi)
+    private static async Task VerifyWritingSystemCodes(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot? projectSnapshot)
     {
-        static IEnumerable<string> Codes(WritingSystems all) => all.Vernacular.Concat(all.Analysis).Select(ws => ws.WsId.Code);
         var fwCodes = Codes(await fwdataApi.GetWritingSystems()).ToHashSet();
+        var syncedCodes = projectSnapshot is null ? [] : Codes(projectSnapshot.WritingSystems).ToHashSet();
         foreach (var code in Codes(await crdtApi.GetWritingSystems()))
         {
             if (fwCodes.Contains(code)) continue;
+            var fwCode = fwCodes.FirstOrDefault(c => c.Equals(code, StringComparison.OrdinalIgnoreCase));
+            // FieldWorks had it and removed it, so there is nothing left to mix up
+            if (fwCode is null && syncedCodes.Contains(code)) continue;
             // One that FieldWorks doesn't have yet would get FieldWorks' own spelling
-            var fwCode = fwCodes.FirstOrDefault(c => c.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? IetfLanguageTag.Canonicalize(code);
+            fwCode ??= IetfLanguageTag.Canonicalize(code);
             if (fwCode != code) throw new WritingSystemCodeException(code, fwCode);
         }
     }
+
+    /// <summary>
+    /// Old projects can have codes that FieldWorks no longer makes, e.g. en-Latn, which it now shortens to en.
+    /// If FieldWorks removed such a writing system, it can't be added back.
+    /// </summary>
+    private static WritingSystems WithoutRemovedOldCodes(WritingSystems crdt, WritingSystems fwdata, WritingSystems synced)
+    {
+        var removed = Codes(synced).Except(Codes(fwdata)).Where(code => IetfLanguageTag.Canonicalize(code) != code).ToHashSet();
+        return new WritingSystems
+        {
+            Vernacular = [.. crdt.Vernacular.Where(ws => !removed.Contains(ws.WsId.Code))],
+            Analysis = [.. crdt.Analysis.Where(ws => !removed.Contains(ws.WsId.Code))],
+        };
+    }
+
+    private static IEnumerable<string> Codes(WritingSystems all) => all.Vernacular.Concat(all.Analysis).Select(ws => ws.WsId.Code);
 
     private async Task<SyncResult> ImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, int entryCount)
     {
@@ -148,7 +167,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
-        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems, await crdtApi.GetWritingSystems(), fwdataApi);
+        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems,
+            WithoutRemovedOldCodes(await crdtApi.GetWritingSystems(), currentFwDataWritingSystems, projectSnapshot.WritingSystems), fwdataApi);
 
         var currentFwDataPublications = await fwdataApi.GetPublications().ToArrayAsync();
         crdtChanges += await PublicationSync.Sync(projectSnapshot.Publications, currentFwDataPublications, crdtApi);

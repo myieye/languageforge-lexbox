@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Xml.Linq;
 using FwDataMiniLcmBridge;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
@@ -113,6 +114,61 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         (await File.ReadAllTextAsync(_fixture.FwDataApi.Project.FilePath)).Should().Be(fwBefore).And.Contain("from FieldWorks");
         (await CrdtContent()).Should().Be(crdtBefore).And.Contain("from Lite");
     }
+
+    /// <summary>Old projects can have a code that FieldWorks would shorten today, here to es.</summary>
+    [Fact]
+    public async Task AnOldCodeThatFieldWorksReplaced_DoesNotStopTheSync()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("es", "Es"));
+        var entryId = (await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { ["en"] = "a", ["es"] = "text" } })).Id;
+        await EditFieldWorksFiles("es", "es-Latn");
+        await Sync();
+        (await _fixture.CrdtApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "es-Latn");
+        (await _fixture.CrdtApi.GetEntry(entryId))!.LexemeForm["es-Latn"].Should().Be("text");
+
+        await EditFieldWorksFiles("es-Latn", "es-x-new");
+        for (var i = 0; i < 2; i++)
+        {
+            await Sync();
+            await ReopenFieldWorks();
+
+            (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "es-x-new");
+            foreach (var api in new IMiniLcmApi[] { _fixture.FwDataApi, _fixture.CrdtApi })
+                (await api.GetEntry(entryId))!.LexemeForm.Values.Should().BeEquivalentTo(new Dictionary<WritingSystemId, string> { ["en"] = "a", ["es-x-new"] = "text" });
+        }
+
+        // Text that was typed in it meanwhile has no place in FieldWorks, and must not end up in another writing system there
+        await _fixture.CrdtApi.CreateEntry(new() { LexemeForm = { ["en"] = "b", ["es-Latn"] = "typed later" } });
+        (await FluentActions.Awaiting(Sync).Should().ThrowAsync<CreateObjectException>()).WithInnerException<NullReferenceException>().WithMessage("*'es-Latn'*");
+        File.ReadAllText(_fixture.FwDataApi.Project.FilePath).Should().NotContain("typed later");
+    }
+
+    /// <summary>Renames a writing system in the files, as FieldWorks does when a user replaces one with another.</summary>
+    private async Task EditFieldWorksFiles(string code, string newCode)
+    {
+        var project = _fixture.FwDataApi.Project;
+        var factory = _fixture.Services.GetRequiredService<FwDataFactory>();
+        _fixture.FwDataApi.Save();
+        await factory.CloseProjectAsync(project);
+
+        var file = await File.ReadAllTextAsync(project.FilePath);
+        file = file.Replace($"ws=\"{code}\"", $"ws=\"{newCode}\"").Replace($"<Uni>en {code}</Uni>", $"<Uni>en {newCode}</Uni>");
+        await File.WriteAllTextAsync(project.FilePath, file);
+        var ldmls = Path.Combine(project.ProjectFolder, "WritingSystemStore");
+        var ldml = XDocument.Load(Path.Combine(ldmls, $"{code}.ldml"));
+        File.Delete(Path.Combine(ldmls, $"{code}.ldml"));
+        var identity = ldml.Root!.Element("identity")!;
+        identity.Elements().Where(e => e.Name.LocalName is "script" or "special").Remove();
+        identity.Element("language")!.SetAttributeValue("type", "es");
+        if (newCode == "es-Latn") identity.Element("language")!.AddAfterSelf(new XElement("script", new XAttribute("type", "Latn")));
+        else identity.Add(new XElement(Sil + "special", new XElement(Sil + "identity", new XAttribute("variantName", "new"))));
+        ldml.Save(Path.Combine(ldmls, $"{newCode}.ldml"));
+
+        _fixture.FwDataApi = factory.GetFwDataMiniLcmApi(project, false);
+        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", newCode);
+    }
+
+    private static readonly XNamespace Sil = "urn://www.sil.org/ldml/0.1";
 
     [Fact]
     public async Task ANewPrivateLanguage_KeepsItsNameInTheFiles()
