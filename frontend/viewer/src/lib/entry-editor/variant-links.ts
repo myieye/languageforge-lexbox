@@ -21,11 +21,14 @@ export type TypeToggle = {id: string; on: boolean};
 
 /** Only touches the toggled types, so ones this project doesn't know stay */
 export function toggleTypes(types: IVariant['types'], toggles: TypeToggle[]): IVariant['types'] {
-  return toggles.reduce((types, {id, on}) => {
+  const toggled = toggles.reduce((types, {id, on}) => {
     // "Unspecified" only stands in until there is a real type
     const others = types.filter(type => type.id !== id && !(on && type.id === unspecifiedVariantTypeId));
     return on ? [...others, {id, order: Math.max(0, ...others.map(type => type.order)) + 1}] : others;
   }, types);
+  // Ticked and unticked again: "Unspecified" comes back
+  const wasUnspecified = types.some(type => type.id === unspecifiedVariantTypeId) && !toggles.some(({id}) => id === unspecifiedVariantTypeId);
+  return !toggled.length && wasUnspecified ? types : toggled;
 }
 
 const MAX_NAMES = 5;

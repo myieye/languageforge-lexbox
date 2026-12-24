@@ -37,6 +37,11 @@ describe('toggling types', () => {
     expect(toggleTypes([{id: unspecifiedVariantTypeId, order: 1}], [{id: 'a', on: true}, {id: 'b', on: true}]))
       .toEqual([{id: 'a', order: 1}, {id: 'b', order: 2}]);
   });
+  it('brings "Unspecified" back when the real type is unticked again, unless it was unticked itself', () => {
+    const types = [{id: unspecifiedVariantTypeId, order: 1}];
+    expect(toggleTypes(types, [{id: 'a', on: true}, {id: 'a', on: false}])).toEqual(types);
+    expect(toggleTypes(types, [{id: unspecifiedVariantTypeId, on: false}])).toEqual([]);
+  });
   it('takes a tick back, and leaves the other types and their order alone', () => {
     const types = [{id: 'x', order: 1.5}, {id: 'y', order: 4}];
     expect(toggleTypes(types, [{id: 'a', on: true}, {id: 'a', on: false}])).toEqual(types);
