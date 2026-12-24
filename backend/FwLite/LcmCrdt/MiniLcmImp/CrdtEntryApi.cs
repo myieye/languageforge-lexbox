@@ -52,6 +52,14 @@ public class CrdtEntryApi(
         return await repo.GetEntriesByIds(ids);
     }
 
+    public async Task<Guid[]> GetHomographIds(Guid entryId)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var entry = await repo.GetEntry(entryId);
+        if (entry is null) return [];
+        return [.. (await HomographResolver.FindHomographs(entry, repo)).Select(h => h.EntryId)];
+    }
+
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();

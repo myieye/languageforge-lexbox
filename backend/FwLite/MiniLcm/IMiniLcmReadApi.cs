@@ -31,6 +31,11 @@ public interface IMiniLcmReadApi
     /// The entries with the given ids, in no particular order. Ids with no entry are skipped.
     /// </summary>
     Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids);
+    /// <summary>
+    /// The other entries that are numbered together with this one, because they have the same headword and a morph type
+    /// that sorts the same. Empty if there are none or the entry doesn't exist.
+    /// </summary>
+    Task<Guid[]> GetHomographIds(Guid entryId);
     // a sense is an entity in its own right as it can be moved between entries
     Task<Sense?> GetSense(Guid id);
     Task<Sense?> GetSense(Guid entryId, Guid id);

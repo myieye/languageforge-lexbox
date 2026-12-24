@@ -1144,6 +1144,15 @@ public class FwDataMiniLcmApi(
             .ToArray());
     }
 
+    public Task<Guid[]> GetHomographIds(Guid entryId)
+    {
+        if (!EntriesRepository.TryGetObject(entryId, out var lexEntry)) return Task.FromResult<Guid[]>([]);
+        return Task.FromResult(EntriesRepository.CollectHomographs(lexEntry.HomographFormKey, lexEntry.PrimaryMorphType)
+            .Select(e => e.Guid)
+            .Where(id => id != entryId)
+            .ToArray());
+    }
+
     public Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
         var predicate = EntrySearchPredicate(query, options);

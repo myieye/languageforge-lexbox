@@ -87,16 +87,33 @@ public partial class MiniLcmApiNotifyWrapper(
             .. result.Components.Select(c => c.ComponentEntryId),
             .. result.ComplexForms.Select(c => c.ComplexFormEntryId),
         ]);
+        await NotifyHomographsChanged(result);
         return result;
     }
 
     async Task<Entry> IMiniLcmWriteApi.UpdateEntry(Entry before, Entry after, IMiniLcmApi? api)
     {
         await using var _ = BeginTrackingChanges();
+        var mayRenumber = MayRenumberHomographs(before, after);
+        if (mayRenumber) await NotifyHomographsChanged(before);
         var result = await _api.UpdateEntry(before, after, api ?? this);
+        if (mayRenumber) await NotifyHomographsChanged(result);
         NotifyEntryChanged(result.Id);
         return result;
     }
+
+    // Adding, deleting or renaming a homograph can renumber the others. Finding them reads the headword of every entry in
+    // a CRDT project, so only do it when a number can have changed.
+    private async Task NotifyHomographsChanged(Entry entry)
+    {
+        if (entry.HomographNumber != 0) NotifyEntriesChanged(await _api.GetHomographIds(entry.Id));
+    }
+
+    private static bool MayRenumberHomographs(Entry before, Entry after) =>
+        before.HomographNumber != after.HomographNumber
+        || before.MorphType != after.MorphType
+        || MultiStringDiff.GetMultiStringDiff<Entry>(nameof(Entry.LexemeForm), before.LexemeForm, after.LexemeForm).Any()
+        || MultiStringDiff.GetMultiStringDiff<Entry>(nameof(Entry.CitationForm), before.CitationForm, after.CitationForm).Any();
 
     async Task<Sense> IMiniLcmWriteApi.CreateSense(Guid entryId, Sense sense, BetweenPosition? position)
     {
@@ -191,6 +208,7 @@ public partial class MiniLcmApiNotifyWrapper(
     {
         await using var _ = BeginTrackingChanges();
         var entry = await _api.GetEntry(id);
+        if (entry is not null) await NotifyHomographsChanged(entry);
         await _api.DeleteEntry(id);
         if (entry is not null)
         {

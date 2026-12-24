@@ -340,6 +340,11 @@ public class CrdtMiniLcmApi(
         return await entryApi.GetEntriesByIds(ids);
     }
 
+    public async Task<Guid[]> GetHomographIds(Guid entryId)
+    {
+        return await entryApi.GetHomographIds(entryId);
+    }
+
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
         return await entryApi.GetEntryIndex(entryId, query, options);
