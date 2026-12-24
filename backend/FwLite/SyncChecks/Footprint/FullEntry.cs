@@ -34,7 +34,7 @@ public class FullEntry(RawProject files)
         {
             Id = Id,
             LexemeForm = { [_vernacular[0]] = "full", [_vernacular[1]] = "full 1" },
-            CitationForm = { [_vernacular[0]] = "citation", [_vernacular[1]] = "citation 1" },
+            CitationForm = { [_vernacular[0]] = "citation" },
             LiteralMeaning = RichTexts(_analysis, "literal meaning"),
             Note = RichTexts(_analysis, "note"),
             PublishIn = await api.GetPublications().ToListAsync(),
@@ -49,7 +49,7 @@ public class FullEntry(RawProject files)
         {
             Id = Guid.NewGuid(),
             EntryId = Id,
-            Gloss = { [_analysis[0]] = $"gloss {number}", [_analysis[1]] = $"gloss {number} b" },
+            Gloss = { [_analysis[0]] = $"gloss {number}" },
             Definition = RichTexts(_analysis, "definition"),
             PartOfSpeech = partOfSpeech,
             PartOfSpeechId = partOfSpeech.Id,
@@ -103,7 +103,7 @@ public class FullEntry(RawProject files)
     private static IEnumerable<(object Item, PropertyInfo Property)> TextsOf(Entry entry) =>
         Items(entry).SelectMany(i => i.GetType().GetProperties().Where(p => p.CanWrite).Select(p => (i, p)));
 
-    /// <summary>In every text, changes one writing system and adds another.</summary>
+    /// <summary>In every text, changes one writing system and adds others.</summary>
     public void EditTexts(Entry entry)
     {
         foreach (var (item, property) in TextsOf(entry))
@@ -113,7 +113,7 @@ public class FullEntry(RawProject files)
                 case MultiString text:
                     var list = ListOf(text.Values.Keys.First());
                     text[list[0]] = "edited";
-                    text[list[2]] = "added";
+                    foreach (var ws in list[1..]) text[ws] = "added";
                     break;
                 case RichMultiString text:
                     list = ListOf(text.Keys.First());
@@ -158,32 +158,32 @@ public class FullEntry(RawProject files)
     }
 
     /// <summary>The same in FLEx: changes one writing system of every text that FwLite supports, and adds another.</summary>
-    public void EditTexts(ProjectEditor flex) => ForEachText(flex, (writingSystems, set, _) =>
+    public void EditTexts(ProjectEditor flex) => ForEachText(flex, (writingSystems, _, set, _) =>
     {
         set(writingSystems[0], flex.Text("edited", writingSystems[0]));
         set(writingSystems[2], flex.Text("added", writingSystems[2]));
     }, "edited");
 
-    public void ClearTexts(ProjectEditor flex) => ForEachText(flex, (writingSystems, set, property) =>
+    public void ClearTexts(ProjectEditor flex) => ForEachText(flex, (writingSystems, _, set, property) =>
     {
         if (property != "Form") set(writingSystems[0], null);
         set(writingSystems[1], null);
     }, null);
 
-    public void FormatTexts(ProjectEditor flex) => ForEachText(flex, (writingSystems, set, property) =>
+    public void FormatTexts(ProjectEditor flex) => ForEachText(flex, (writingSystems, get, set, property) =>
     {
         if (property is "Form" or "CitationForm" or "Gloss") return; // Can't be formatted
-        set(writingSystems[0], Bold(flex, "bold", writingSystems[0]));
+        set(writingSystems[0], Bold(get(writingSystems[0])));
     }, null);
 
-    public static ITsString Bold(ProjectEditor flex, string text, string ws)
+    private static ITsString Bold(ITsString text)
     {
-        var builder = flex.Text(text, ws).GetBldr();
+        var builder = text.GetBldr();
         builder.SetIntPropValues(0, builder.Length, (int)FwTextPropType.ktptBold, (int)FwTextPropVar.ktpvEnum, (int)FwTextToggleVal.kttvForceOn);
         return builder.GetString();
     }
 
-    private void ForEachText(ProjectEditor flex, Action<string[], Action<string, ITsString?>, string> edit, string? reference)
+    private void ForEachText(ProjectEditor flex, Action<string[], Func<string, ITsString>, Action<string, ITsString?>, string> edit, string? reference)
     {
         var entry = flex.Get<ILexEntry>($"{Id}");
         foreach (var obj in entry.AllOwnedObjects.Prepend(entry))
@@ -196,7 +196,8 @@ public class FullEntry(RawProject files)
                 else if (flex.TypeOf(property) is CellarPropertyType.MultiString or CellarPropertyType.MultiUnicode)
                 {
                     var hasVernacular = flex.Data.get_MultiStringAlt(obj.Hvo, property, flex.Ws(_vernacular[0])).Length > 0;
-                    edit(hasVernacular ? _vernacular : _analysis, (ws, text) => flex.Data.SetMultiStringAlt(obj.Hvo, property, flex.Ws(ws), text), name);
+                    edit(hasVernacular ? _vernacular : _analysis,
+                        ws => flex.Data.get_MultiStringAlt(obj.Hvo, property, flex.Ws(ws)), (ws, text) => flex.Data.SetMultiStringAlt(obj.Hvo, property, flex.Ws(ws), text), name);
                 }
             }
         }
