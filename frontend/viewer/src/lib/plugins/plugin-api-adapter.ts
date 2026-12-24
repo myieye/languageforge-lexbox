@@ -446,8 +446,8 @@ export class PluginApiAdapter implements PluginApiMethods {
    */
   private async prepareUpdate(beforeInput: unknown, afterInput: unknown, partOfSpeechNames = this.partOfSpeechLookup()): Promise<PreparedWrite | null> {
     // Drop the computed `headword` so it never reaches the real diff/apply — it's not a model field.
-    const before = stripHeadword(beforeInput as IEntry);
-    const after = stripHeadword(afterInput as IEntry);
+    let before = stripHeadword(beforeInput as IEntry);
+    let after = stripHeadword(afterInput as IEntry);
     if (!before?.id || !after?.id || before.id !== after.id) {
       throw new PluginApiException('invalid-args', 'updateEntry requires before and after versions of the same entry');
     }
