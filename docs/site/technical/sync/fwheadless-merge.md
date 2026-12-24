@@ -139,7 +139,8 @@ waiting on a job can also time out while the job keeps running.
 
 Old projects can have codes that FieldWorks no longer makes, such as `en-Latn`, which it now shortens to `en`. If such a
 writing system is removed or replaced in FieldWorks, the merge doesn't add it back there. It stays in the FieldWorks Lite project,
-and the merge fails if someone still types text in it.
+and every merge fails while someone's new text is in it. If FieldWorks only hid the writing system, the text goes there, unseen until
+it is shown again.
 
 If FwData can't be written after the merge, the job fails before the Send/Receive: nothing is sent, and the
 snapshot stays as it was. The status is then the general "unknown error", with the reason in the message.

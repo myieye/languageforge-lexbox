@@ -143,11 +143,10 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         foreach (var code in Codes(await crdtApi.GetWritingSystems()))
         {
             if (fwCodes.Contains(code)) continue;
-            var fwCode = fwCodes.FirstOrDefault(c => c.Equals(code, StringComparison.OrdinalIgnoreCase));
-            // FieldWorks had it and removed it, so there is nothing left to mix up
-            if (fwCode is null && syncedCodes.Contains(code)) continue;
             // One that FieldWorks doesn't have yet would get FieldWorks' own spelling
-            fwCode ??= IetfLanguageTag.Canonicalize(code);
+            var fwCode = fwCodes.FirstOrDefault(c => c.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? IetfLanguageTag.Canonicalize(code);
+            // FieldWorks had this old code and removed it. If only capitals differ, it can still have the text, in a hidden writing system.
+            if (syncedCodes.Contains(code) && !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;
             if (fwCode != code) throw new WritingSystemCodeException(code, fwCode);
         }
     }

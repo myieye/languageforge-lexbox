@@ -8,6 +8,7 @@ using MiniLcm;
 using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using MiniLcm.Wrappers;
+using SIL.LCModel.Infrastructure;
 using SIL.WritingSystems;
 
 namespace FwLiteProjectSync.Tests;
@@ -115,6 +116,39 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         (await CrdtContent()).Should().Be(crdtBefore).And.Contain("from Lite");
     }
 
+    /// <summary>The text of a hidden writing system is still there, and FieldWorks finds it with other capitals too.</summary>
+    [Fact]
+    public async Task ACodeThatIsSpelledDifferently_StillStopsTheSync_WhenFieldWorksHidIt()
+    {
+        var entryId = (await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { ["en"] = "a" } })).Id;
+        await Sync();
+        // What versions before the check made of a pt-br from FW Lite
+        await _fixture.CrdtApi.CreateWritingSystem(Create("pt-br", "Lite"));
+        await _fixture.RegenerateAndGetSnapshot();
+        await _fixture.FwDataApi.CreateWritingSystem(Create("pt-BR", "Fw"));
+        await SetText(_fixture.FwDataApi, "pt-BR", "from FieldWorks");
+        var cache = _fixture.FwDataApi.Cache;
+        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            var current = cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems;
+            current.Remove(current.Single(ws => ws.Id == "pt-BR"));
+        });
+        await ReopenFieldWorks();
+        await SetText(_fixture.CrdtApi, "pt-br", "from Lite");
+
+        await FluentActions.Awaiting(Sync).Should().ThrowAsync<WritingSystemCodeException>();
+
+        (await _fixture.FwDataApi.GetEntry(entryId))!.LexemeForm["pt-BR"].Should().Be("from FieldWorks");
+
+        async Task SetText(IMiniLcmApi api, string code, string text)
+        {
+            var before = (await api.GetEntry(entryId))!;
+            var after = before.Copy();
+            after.LexemeForm[code] = text;
+            await api.UpdateEntry(before, after);
+        }
+    }
+
     /// <summary>Old projects can have a code that FieldWorks would shorten today, here to es.</summary>
     [Fact]
     public async Task AnOldCodeThatFieldWorksReplaced_DoesNotStopTheSync()
@@ -141,6 +175,35 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         await _fixture.CrdtApi.CreateEntry(new() { LexemeForm = { ["en"] = "b", ["es-Latn"] = "typed later" } });
         (await FluentActions.Awaiting(Sync).Should().ThrowAsync<CreateObjectException>()).WithInnerException<NullReferenceException>().WithMessage("*'es-Latn'*");
         File.ReadAllText(_fixture.FwDataApi.Project.FilePath).Should().NotContain("typed later");
+    }
+
+    [Fact]
+    public async Task ACodeThatFieldWorksWouldShorten_StopsTheSync_WhenFieldWorksNeverHadIt()
+    {
+        await _fixture.CrdtApi.CreateWritingSystem(Create("es-Latn", "Lite"));
+
+        (await FluentActions.Awaiting(Sync).Should().ThrowAsync<WritingSystemCodeException>()).WithMessage("*'es-Latn'*'es'*");
+    }
+
+    [Fact]
+    public async Task AnOrdinaryCodeThatFieldWorksRemoved_IsAddedBack()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("de", "De"));
+        await Sync();
+        var cache = _fixture.FwDataApi.Cache;
+        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            var all = cache.ServiceLocator.WritingSystems;
+            var de = all.VernacularWritingSystems.Single(ws => ws.Id == "de");
+            all.CurrentVernacularWritingSystems.Remove(de);
+            all.VernacularWritingSystems.Remove(de);
+        });
+        await ReopenFieldWorks();
+        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en");
+
+        await Sync();
+
+        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "de");
     }
 
     /// <summary>Renames a writing system in the files, as FieldWorks does when a user replaces one with another.</summary>
