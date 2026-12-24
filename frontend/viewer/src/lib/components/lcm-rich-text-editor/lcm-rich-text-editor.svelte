@@ -256,8 +256,14 @@
       tr.setSelection(TextSelection.create(tr.doc, tr.selection.from - 1));
     }
 
-    if (selection.empty) view.updateState(view.state.apply(tr.setMeta('addToHistory', false)));
-    else view.dispatch(tr);
+    if (selection.empty) {
+      view.updateState(view.state.apply(tr.setMeta('addToHistory', false)));
+      return;
+    }
+    // The history only adds the composed text to the same undo step if it goes where the last step made its change,
+    // so this is a single step that covers the whole field
+    const replaceAll = view.state.tr.replaceWith(0, doc.content.size, tr.doc.content);
+    view.dispatch(replaceAll.setSelection(TextSelection.create(replaceAll.doc, tr.selection.from)));
   }
 
   function isBr(node: Node | null): boolean {

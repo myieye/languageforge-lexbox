@@ -39,6 +39,15 @@ test.describe('Typing with an input method in a rich-text field', () => {
     return note;
   }
 
+  async function selectText(page: Page, note: Locator, start: number, count: number): Promise<void> {
+    await note.click();
+    await page.keyboard.press('Home');
+    for (let i = 0; i < start; i++) await page.keyboard.press('ArrowRight');
+    for (let i = 0; i < count; i++) await page.keyboard.press('Shift+ArrowRight');
+    // The editor hears of a new selection a moment later, long before a person's next key
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve))));
+  }
+
   async function compose(...steps: string[]): Promise<void> {
     for (const text of steps) {
       await cdp.send('Input.imeSetComposition', {text, selectionStart: text.length, selectionEnd: text.length});
@@ -115,20 +124,30 @@ test.describe('Typing with an input method in a rich-text field', () => {
     ['parts of two spans', 1, 3, [{text: 'okaba', ws: 'en'}, {text: 'wo', ws: 'en', bold: 'On'}, threeSpans[2]]],
     ['one span and part of the next', 0, 4, [{text: 'kabawo', ws: 'en', bold: 'On'}, threeSpans[2]]],
     ['two whole spans', 0, 6, [{text: 'kabaend', ws: 'en'}]],
+    ['the last two whole spans', 3, 6, [{text: 'onekaba', ws: 'en'}]],
     ['every span', 0, 9, [{text: 'kaba', ws: 'en'}]],
   ] as const) {
     test(`replacing a selection of ${name}`, async ({page}) => {
       const note = await openNote(page, threeSpans);
-      await note.click();
-      await page.keyboard.press('Home');
-      for (let i = 0; i < start; i++) await page.keyboard.press('ArrowRight');
-      for (let i = 0; i < count; i++) await page.keyboard.press('Shift+ArrowRight');
-      // The editor hears of a new selection a moment later, long before a person's next key
-      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve))));
+      await selectText(page, note, start, count);
       await composeKaba();
       await page.keyboard.type('!');
       await page.keyboard.press('Backspace');
       await expectSaved(page, note, 'en', [...expected]);
+    });
+
+    test(`undoing a replaced selection of ${name}`, async ({page}) => {
+      const note = await openNote(page, threeSpans);
+      await selectText(page, note, start, count);
+      await composeKaba();
+      const replaced = expected.map((span) => span.text).join('');
+      await expect(note).toHaveText(replaced);
+      await page.keyboard.press('ControlOrMeta+z');
+      await expect(note).toHaveText('onetwoend');
+      await page.keyboard.press('ControlOrMeta+y');
+      await expect(note).toHaveText(replaced);
+      await page.keyboard.press('ControlOrMeta+z');
+      await expectSaved(page, note, 'en', threeSpans);
     });
   }
 
