@@ -1338,7 +1338,8 @@ public class FwDataMiniLcmApi(
         if (entryRef.ComponentLexemesRS.Contains(lexComponent))
         {
             if (previousComponentId is null && nextComponentId is null) return;
-            entryRef.ComponentLexemesRS.Remove(lexComponent);
+            ReorderComponent(entryRef.ComponentLexemesRS, lexComponent, previousComponentId, nextComponentId);
+            return;
         }
 
         var previousComponent = entryRef.ComponentLexemesRS.FirstOrDefault(s => s.Guid == previousComponentId);
@@ -1366,6 +1367,22 @@ public class FwDataMiniLcmApi(
         }
 
         lexComplexForm.AddComponent(lexComponent);
+    }
+
+    /// <summary>
+    /// Inserts the component at its new place before removing it from the old one. If it were gone in between, LCM would also
+    /// take it out of PrimaryLexemes and ShowComplexFormsIn, which decide where FieldWorks shows the complex form.
+    /// </summary>
+    private static void ReorderComponent(ILcmReferenceSequence<ICmObject> components, ICmObject component, Guid? previousId, Guid? nextId)
+    {
+        var previous = components.FirstOrDefault(c => c.Guid == previousId);
+        var next = components.FirstOrDefault(c => c.Guid == nextId);
+        var newIndex = previous is not null ? components.IndexOf(previous) + 1
+            : next is not null ? components.IndexOf(next)
+            : components.Count;
+        var oldIndex = components.IndexOf(component);
+        components.Insert(newIndex, component);
+        components.RemoveAt(oldIndex < newIndex ? oldIndex : oldIndex + 1);
     }
 
     internal void RemoveComplexFormComponent(ILexEntry lexEntry, ComplexFormComponent component)
