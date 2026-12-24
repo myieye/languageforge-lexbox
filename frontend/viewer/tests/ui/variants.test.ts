@@ -239,6 +239,7 @@ test.describe('Variants', () => {
     await expect(dialog).toBeHidden();
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variantOf')).map(l => l.mainSenseId ?? null))
       .toEqual([seeded.senseIds[1], null]);
+    await expect(page.getByTestId('preview-variant-of')).toHaveText(`variant of ${seeded.main.headword}`);
 
     // Removing the link to the whole word leaves the one to the meaning
     await variantOf.getByRole('button', {name: new RegExp(`^${seeded.main.headword}\\s+Unspecified`)}).click();
@@ -369,6 +370,27 @@ test.describe('Variants', () => {
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variants'))[0]?.types, {timeout: 10_000})
       .toEqual([{id: pluralType, order: 1}]);
     await expect(variants.getByRole('button', {name: seeded.dialect.headword})).toContainText('Plural');
+  });
+
+  test('on a phone a long type leaves room for the word, and the list of types shows that it goes on', async ({page}) => {
+    await page.setViewportSize({width: 280, height: 740});
+    const {projectPage, seeded} = await open(page);
+    await projectPage.selectEntryByFilter(seeded.main.headword);
+    const chip = field(page, 'variants').getByRole('button', {name: seeded.plural.headword});
+    const [name, detail] = await chip.locator('span[title]').evaluateAll(spans => spans.map(({scrollWidth, clientWidth}) => ({scrollWidth, clientWidth})));
+    expect(detail.scrollWidth).toBeGreaterThan(detail.clientWidth);
+    expect(name.scrollWidth).toBe(name.clientWidth);
+
+    await chip.click();
+    const list = page.getByTestId('variant-types');
+    await expect(list).toBeVisible();
+    // The last row in sight is cut through its text
+    const cut = await list.evaluate(list => {
+      const rows = [...list.children].map(row => row as HTMLElement);
+      return (list.clientHeight / rows[0].offsetHeight) % 1;
+    });
+    expect(cut).toBeGreaterThan(0.4);
+    expect(cut).toBeLessThan(0.7);
   });
 
   test('a reader sees the links but can\'t change them', async ({page}) => {

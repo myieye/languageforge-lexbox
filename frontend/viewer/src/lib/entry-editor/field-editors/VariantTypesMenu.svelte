@@ -19,8 +19,8 @@
   <DropdownMenu.Separator />
   <DropdownMenu.Group>
     <DropdownMenu.GroupHeading>{$t`Type of variant`}</DropdownMenu.GroupHeading>
-    <!-- Scrolls by itself, with part of a row cut off, so "Remove" stays in sight on a phone -->
-    <div class="max-h-42 overflow-y-auto">
+    <!-- Scrolls by itself, so "Remove" stays in sight on a phone. 5½ rows: the cut one shows that there are more -->
+    <div class="max-h-44 overflow-y-auto" data-testid="variant-types">
     {#each options as {id, label} (id)}
       <DropdownMenu.CheckboxItem class="cursor-pointer" closeOnSelect={false}
         bind:checked={() => types.some(type => type.id === id), (on) => ontoggle(id, on)}>

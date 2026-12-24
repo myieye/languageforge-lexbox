@@ -53,10 +53,13 @@
   const variantTypeNames = useVariantTypeNames();
 
   const variantOf = $derived(
-    entry.variantOf
-      .map((variant) => {
-        const types = variantTypeNames(variant.types.filter(({id}) => id !== unspecifiedVariantTypeId)).join(', ');
-        const headword = variant.mainHeadword || '–';
+    // Once per main entry: the links to its senses would look like repetitions
+    [...new Set(entry.variantOf.map(({mainEntryId}) => mainEntryId))]
+      .map((mainEntryId) => {
+        const links = entry.variantOf.filter((variant) => variant.mainEntryId === mainEntryId);
+        const typeRefs = links.flatMap((variant) => variant.types).filter(({id}) => id !== unspecifiedVariantTypeId);
+        const types = [...new Set(variantTypeNames(typeRefs))].join(', ');
+        const headword = links[0].mainHeadword || '–';
         return types ? `${headword} (${types})` : headword;
       })
       .join('; '),

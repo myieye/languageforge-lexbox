@@ -47,6 +47,11 @@ describe('toggling types', () => {
     expect(toggleTypes(types, [{id: 'a', on: true}, {id: 'a', on: false}])).toEqual(types);
     expect(toggleTypes(types, [{id: 'a', on: true}])).toEqual([...types, {id: 'a', order: 5}]);
   });
+  it('puts a type back in its place when it was unticked by mistake', () => {
+    const types = [{id: 'x', order: 1}, {id: 'y', order: 2}];
+    expect(toggleTypes(types, [{id: 'x', on: false}, {id: 'x', on: true}])).toEqual(types);
+    expect(toggleTypes(types, [{id: 'x', on: false}, {id: 'a', on: true}, {id: 'x', on: true}])).toEqual([...types, {id: 'a', order: 3}]);
+  });
 });
 
 describe('delete warning', () => {
