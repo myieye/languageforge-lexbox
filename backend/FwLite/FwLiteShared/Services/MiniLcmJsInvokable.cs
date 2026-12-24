@@ -16,7 +16,8 @@ public class MiniLcmJsInvokable(
     IProjectIdentifier project,
     ILogger<MiniLcmJsInvokable> logger,
     MiniLcmApiNotifyWrapperFactory notificationWrapperFactory,
-    MiniLcmApiUserFacingWrappers userFacingWrappers
+    MiniLcmApiUserFacingWrappers userFacingWrappers,
+    ProjectSaveQueue saveQueue
     ) : IDisposable
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
@@ -445,146 +446,118 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions options)
+    public Task<Entry> CreateEntry(Entry entry, CreateEntryOptions options)
     {
-        var createdEntry = await Task.Run(async () => await _wrappedApi.CreateEntry(entry, options));
-        OnDataChanged();
-        return createdEntry;
+        return Save(() => _wrappedApi.CreateEntry(entry, options));
     }
 
     [JSInvokable]
-    public async Task<Entry> UpdateEntry(Entry before, Entry after)
+    public Task<Entry> UpdateEntry(Entry before, Entry after)
     {
-        var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
-        OnDataChanged();
-        return result;
+        return Save(() => _wrappedApi.UpdateEntry(before, after));
     }
 
     [JSInvokable]
-    public async Task DeleteEntry(Guid id)
+    public Task DeleteEntry(Guid id)
     {
-        await Task.Run(async () => await _wrappedApi.DeleteEntry(id));
-        OnDataChanged();
+        return Save(() => _wrappedApi.DeleteEntry(id));
     }
 
     [JSInvokable]
-    public async Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent)
+    public Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        var createdComplexFormComponent = await _wrappedApi.CreateComplexFormComponent(complexFormComponent);
-        OnDataChanged();
-        return createdComplexFormComponent;
+        return Save(() => _wrappedApi.CreateComplexFormComponent(complexFormComponent));
     }
 
     [JSInvokable]
-    public async Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent)
+    public Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        await _wrappedApi.DeleteComplexFormComponent(complexFormComponent);
-        OnDataChanged();
+        return Save(() => _wrappedApi.DeleteComplexFormComponent(complexFormComponent));
     }
 
     [JSInvokable]
-    public async Task AddComplexFormType(Guid entryId, Guid complexFormTypeId)
+    public Task AddComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
-        await _wrappedApi.AddComplexFormType(entryId, complexFormTypeId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.AddComplexFormType(entryId, complexFormTypeId));
     }
 
     [JSInvokable]
-    public async Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
+    public Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
-        await _wrappedApi.RemoveComplexFormType(entryId, complexFormTypeId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.RemoveComplexFormType(entryId, complexFormTypeId));
     }
 
     [JSInvokable]
-    public async Task<Sense> CreateSense(Guid entryId, Sense sense)
+    public Task<Sense> CreateSense(Guid entryId, Sense sense)
     {
-        var createdSense = await _wrappedApi.CreateSense(entryId, sense);
-        OnDataChanged();
-        return createdSense;
+        return Save(() => _wrappedApi.CreateSense(entryId, sense));
     }
 
     [JSInvokable]
-    public async Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after)
+    public Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after)
     {
-        var updatedSense = await _wrappedApi.UpdateSense(entryId, before, after);
-        OnDataChanged();
-        return updatedSense;
+        return Save(() => _wrappedApi.UpdateSense(entryId, before, after));
     }
 
     [JSInvokable]
-    public async Task DeleteSense(Guid entryId, Guid senseId)
+    public Task DeleteSense(Guid entryId, Guid senseId)
     {
-        await _wrappedApi.DeleteSense(entryId, senseId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.DeleteSense(entryId, senseId));
     }
 
     [JSInvokable]
-    public async Task AddSemanticDomainToSense(Guid senseId, SemanticDomain semanticDomain)
+    public Task AddSemanticDomainToSense(Guid senseId, SemanticDomain semanticDomain)
     {
-        await _wrappedApi.AddSemanticDomainToSense(senseId, semanticDomain);
-        OnDataChanged();
+        return Save(() => _wrappedApi.AddSemanticDomainToSense(senseId, semanticDomain));
     }
 
     [JSInvokable]
-    public async Task RemoveSemanticDomainFromSense(Guid senseId, Guid semanticDomainId)
+    public Task RemoveSemanticDomainFromSense(Guid senseId, Guid semanticDomainId)
     {
-        await _wrappedApi.RemoveSemanticDomainFromSense(senseId, semanticDomainId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.RemoveSemanticDomainFromSense(senseId, semanticDomainId));
     }
 
     [JSInvokable]
-    public async Task<ExampleSentence> CreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence)
+    public Task<ExampleSentence> CreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence)
     {
-        var createdExampleSentence = await _wrappedApi.CreateExampleSentence(entryId, senseId, exampleSentence);
-        OnDataChanged();
-        return createdExampleSentence;
+        return Save(() => _wrappedApi.CreateExampleSentence(entryId, senseId, exampleSentence));
     }
 
     [JSInvokable]
-    public async Task<ExampleSentence> UpdateExampleSentence(Guid entryId, Guid senseId, ExampleSentence before, ExampleSentence after)
+    public Task<ExampleSentence> UpdateExampleSentence(Guid entryId, Guid senseId, ExampleSentence before, ExampleSentence after)
     {
-        var updatedExampleSentence = await _wrappedApi.UpdateExampleSentence(entryId, senseId, before, after);
-        OnDataChanged();
-        return updatedExampleSentence;
+        return Save(() => _wrappedApi.UpdateExampleSentence(entryId, senseId, before, after));
     }
 
     [JSInvokable]
-    public async Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)
+    public Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)
     {
-        await _wrappedApi.DeleteExampleSentence(entryId, senseId, exampleSentenceId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.DeleteExampleSentence(entryId, senseId, exampleSentenceId));
     }
 
     [JSInvokable]
-    public async Task<Picture> CreatePicture(Guid entryId, Guid senseId, Picture picture)
+    public Task<Picture> CreatePicture(Guid entryId, Guid senseId, Picture picture)
     {
-        var createdPicture = await _wrappedApi.CreatePicture(entryId, senseId, picture);
-        OnDataChanged();
-        return createdPicture;
+        return Save(() => _wrappedApi.CreatePicture(entryId, senseId, picture));
     }
 
     [JSInvokable]
-    public async Task<Picture> UpdatePicture(Guid entryId, Guid senseId, Picture before, Picture after)
+    public Task<Picture> UpdatePicture(Guid entryId, Guid senseId, Picture before, Picture after)
     {
-        var updatedPicture = await _wrappedApi.UpdatePicture(entryId, senseId, before, after);
-        OnDataChanged();
-        return updatedPicture;
+        return Save(() => _wrappedApi.UpdatePicture(entryId, senseId, before, after));
     }
 
     [JSInvokable]
     // previousPictureId and nextPictureId represent the target position, where the picture should end up after being moved
-    public async Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, Guid? previousPictureId = null, Guid? nextPictureId = null)
+    public Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, Guid? previousPictureId = null, Guid? nextPictureId = null)
     {
-        await _wrappedApi.MovePicture(entryId, senseId, pictureId, new MiniLcm.SyncHelpers.BetweenPosition(previousPictureId, nextPictureId));
-        OnDataChanged();
+        return Save(() => _wrappedApi.MovePicture(entryId, senseId, pictureId, new MiniLcm.SyncHelpers.BetweenPosition(previousPictureId, nextPictureId)));
     }
 
     [JSInvokable]
-    public async Task DeletePicture(Guid entryId, Guid senseId, Guid pictureId)
+    public Task DeletePicture(Guid entryId, Guid senseId, Guid pictureId)
     {
-        await _wrappedApi.DeletePicture(entryId, senseId, pictureId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.DeletePicture(entryId, senseId, pictureId));
     }
 
     [JSInvokable]
@@ -623,6 +596,28 @@ public class MiniLcmJsInvokable(
             return result;
         });
     }
+
+    /// <summary>After the saves sent before it, so e.g. deleting an entry doesn't overtake an edit to it.</summary>
+    private Task<T> Save<T>(Func<Task<T>> save)
+    {
+        return saveQueue.Run(project, async () =>
+        {
+            var result = await Task.Run(save);
+            OnDataChanged();
+            return result;
+        });
+    }
+
+    private Task Save(Func<Task> save)
+    {
+        return Save(async () =>
+        {
+            await save();
+            return true;
+        });
+    }
+
+    public Task WaitForRunningSaves() => saveQueue.WaitForRunningSaves(project);
 
     public void Dispose()
     {

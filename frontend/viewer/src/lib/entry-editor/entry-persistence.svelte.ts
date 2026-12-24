@@ -1,4 +1,3 @@
-import type {Props} from './object-editors/EntryEditor.svelte';
 import {useMiniLcmApi} from '$lib/services/service-provider';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {type Getter, watch} from 'runed';
@@ -13,71 +12,22 @@ export class EntryPersistence {
   api = useMiniLcmApi();
   saveHandler = useSaveHandler();
   initialEntry: ReadonlyDeep<IEntry> | undefined = undefined;
-  /** Counts how often the entry was replaced by a freshly loaded one */
-  private loads = 0;
-  /** `base` resolves to what the backend has of this and earlier edits, once the save has ended */
-  private lastSave: {loads: number; base: Promise<IEntry>} | undefined;
   constructor(private entryGetter: Getter<ReadonlyDeep<IEntry> | undefined | null>, private onUpdated: () => void = () => { }) {
     watch(entryGetter, (entry) => {
-      this.loads++;
       this.updateInitialEntry(entry);
     });
-  }
-
-  get entryEditorProps(): Partial<Props> {
-    return {
-      onchange: async (changed: { entry: IEntry }) => {
-        await this.updateEntry(changed.entry);
-      },
-      ondelete: async (e: { entry: IEntry, example?: IExampleSentence, sense?: ISense }) => {
-        if (e.example !== undefined && e.sense !== undefined) {
-          await this.saveHandler.handleSave(() => this.api.deleteExampleSentence(e.entry.id, e.sense!.id, e.example!.id));
-        } else if (e.sense !== undefined) {
-          await this.saveHandler.handleSave(() => this.api.deleteSense(e.entry.id, e.sense!.id));
-        } else {
-          await this.saveHandler.handleSave(() => this.api.deleteEntry(e.entry.id));
-          this.onUpdated();
-          return;
-        }
-        //it's ok to use entry getter here because it's probably already been updated before this was called
-        this.updateInitialEntry(this.entryGetter());
-      }
-    };
   }
 
   public async updateEntry(entry: IEntry): Promise<IEntry> {
     if (this.initialEntry === undefined) throw new Error('Not sure what to compare against');
     if (this.initialEntry.id != entry.id) throw new Error('Entry id mismatch');
-    const updatedEntry = await this.saveHandler.handleSave(() => this.saveAfterPrevious(this.initialEntry as IEntry, $state.snapshot(entry)));
+    const updatedEntry = await this.saveHandler.handleSave(() => this.api.updateEntry(this.initialEntry as IEntry, $state.snapshot(entry)));
     this.onUpdated();
 
     // update with the version from the server or else we might get unsaved changes in initialEntry
     this.updateInitialEntryIfIdMatches(updatedEntry);
 
     return updatedEntry;
-  }
-
-  /**
-   * One save at a time. A save that overlaps another would send that one's edits again: a new link is then added twice,
-   * and what changed on it since is lost. A FieldWorks project can't handle two at once at all.
-   */
-  private async saveAfterPrevious(initial: IEntry, after: IEntry): Promise<IEntry> {
-    const previous = this.lastSave;
-    const loads = this.loads;
-    let before = initial;
-    const saved = (async () => {
-      const base = await previous?.base;
-      // Unless the entry was reloaded since, the edits of the previous save are in `after` too
-      if (base?.id === after.id && previous?.loads === loads) before = base;
-      return this.api.updateEntry(before, after);
-    })();
-    const save = {loads, base: saved.then(() => after, () => before)};
-    this.lastSave = save;
-    try {
-      return await saved;
-    } finally {
-      if (this.lastSave === save) this.lastSave = undefined;
-    }
   }
 
   public async updateSense(sense: ISense): Promise<ISense> {

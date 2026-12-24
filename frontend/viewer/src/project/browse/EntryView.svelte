@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {onDestroy, tick} from 'svelte';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
@@ -12,8 +13,12 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
-  import {copy, EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
+  import {useEntryAutosave, useNotifyNotSaved} from '$lib/entry-editor/entry-autosave.svelte';
+  import {copy} from '$lib/entry-editor/entry-persistence.svelte';
+  import {mergeEdit} from '$lib/entry-editor/merge-edit';
+  import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
+  import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {findFirstTabbable} from '$lib/utils/tabbable';
@@ -61,22 +66,65 @@
   const dedupedEntryId = $derived(entryId);
 
   let editor = $state<EntryEditor>();
+  /** The entry as last put on screen. */
+  let shownSnapshot = $state<ReadonlyDeep<IEntry>>();
+  /** What the screen shows of an entry apart from the next edit: an edit is what differs from it. */
+  const bases = new WeakMap<IEntry, ReadonlyDeep<IEntry>>();
+  // An effect, so that a refreshed entry has none until it is on screen
+  watch(() => entry, (entry) => {
+    if (entry && shownSnapshot && !bases.has(entry)) bases.set(entry, shownSnapshot);
+  });
+
+  const notifyNotSaved = useNotifyNotSaved();
+  const autosave = useEntryAutosave();
+  autosave.onSettled((id) => {
+    if (id === entryId) void refresh();
+  });
+
+  function save(edited: IEntry) {
+    const before = bases.get(edited);
+    if (!before) {
+      if (edited !== entry) throw new Error('Not sure what to compare against');
+      // A field that a refresh removes saves its text in the entry from before it, but sometimes in the refreshed one too
+      return;
+    }
+    const after = $state.snapshot(edited);
+    bases.set(edited, after);
+    autosave.save(before, after);
+  }
 
   const entryResource = resource(
     () => dedupedEntryId,
-    async (id) => {
+    async (id, _previousId, {signal}) => {
       await editor?.commit();
-      const entry = await miniLcmApi.getEntry(id);
+      let loaded: IEntry | undefined;
+      let thisLoad: number;
+      do {
+        thisLoad = ++lastLoad;
+        loaded = await miniLcmApi.getEntry(id);
+        // resource() would show the answer that came last, even if another entry was opened meanwhile
+        signal.throwIfAborted();
+      } while (thisLoad !== lastLoad); // a refresh was started meanwhile, so this may be out of date
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      return snapshotEntry(entry);
+      const entry = autosave.withUnsaved(id, loaded);
+      return snapshotEntry(entry && copy(entry));
     },
   );
+
+  onDestroy(() => {
+    const [id, title] = [entryId, headwordTitle];
+    // Later, because the fields save when they are removed
+    void tick().then(() => {
+      if (!autosave.interrupted || !autosave.hasUnsaved(id)) return;
+      AppNotification.display($t`Your last changes to "${title}" are not saved yet. They will be saved when the connection is back.`, {type: 'warning', timeout: 'long'});
+    });
+  });
 
   function snapshotEntry(entry: IEntry | undefined): IEntry | undefined {
     // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before EntryPersistence gets it.
     // (dirty fields immediately push their current dirty value into the entry object, which can corrupt the update diff.)
-    latestPersistedSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
+    shownSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
     deleted = !!entry?.deletedAt;
     return entry;
   }
@@ -90,11 +138,25 @@
   }
 
   eventBus.onEntryUpdated((id) => {
-    if (id !== entryId) return;
-    void miniLcmApi.getEntry(id).then(refreshed => {
-      if (id === entryId && refreshed) setEntry(refreshed); // entryId may have changed mid-fetch
-    });
+    if (id === entryId) void refresh();
   });
+  // changes from elsewhere were missed meanwhile
+  onConnectionRestored(() => void refresh());
+
+  let lastLoad = 0;
+  async function refresh() {
+    const id = entryId;
+    const thisLoad = ++lastLoad;
+    const refreshed = await miniLcmApi.getEntry(id);
+    // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
+    if (id !== entryId || thisLoad !== lastLoad || !refreshed || autosave.hasUnsaved(id)) return;
+    if (shownSnapshot?.id === id && entry?.id === id) { // not while still switching to another entry
+      const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(shownSnapshot, entry, refreshed);
+      const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
+      if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
+    }
+    setEntry(refreshed);
+  }
 
   eventBus.onEntryDeleted(id => {
     if (id === entryId) {
@@ -108,14 +170,12 @@
     setEntry(restoredEntry);
   }
 
-  let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
-  const entryPersistence = new EntryPersistence(() => latestPersistedSnapshot);
   let entry = $derived(entryResource.current ?? undefined);
   const bestHeadword = $derived(entry ? writingSystemService.viewBestHeadword(entry, viewService.currentView) : '');
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
   const headwordTitle = $derived((entry && writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView)) || $t`Untitled`);
   // An edit typed into the outgoing entry after its commit can't be saved once the next entry arrives
-  const switchingEntry = $derived(entryResource.loading && entry?.id !== entryId);
+  const switchingEntry = $derived(entry?.id !== entryId && !entryResource.error);
   const dictionaryPreview: DictionaryPreviewMode = $derived(
     isDictionaryPreviewMode(dictionaryPreviewStorage.current) ? dictionaryPreviewStorage.current : 'show'
   );
@@ -236,6 +296,16 @@
           </Alert.Root>
         </div>
       {/if}
+      {#if autosave.interrupted}
+        <div class="mb-2 px-2">
+          <Alert.Root variant="destructive">
+            <Icon icon="i-mdi-alert-circle" />
+            <Alert.Description>
+              {$t`Not saved yet: your last changes will be saved when the connection is back.`}
+            </Alert.Description>
+          </Alert.Root>
+        </div>
+      {/if}
     </header>
     <!-- The entry pane always renders; only the comments pane comes and goes, so opening or
          closing comments never re-creates the editor (same reason MasterDetailView keeps its
@@ -265,7 +335,8 @@
                 bind:ref={editorRef}
                 bind:entry
                 readonly={!features.write || deleted}
-                {...entryPersistence.entryEditorProps} />
+                onchange={(changed) => save(changed.entry)}
+                ondelete={(deleted) => save(deleted.entry)} />
             {/key}
           </div>
         </ScrollArea>
