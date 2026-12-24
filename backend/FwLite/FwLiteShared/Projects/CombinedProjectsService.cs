@@ -56,6 +56,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
     StartupProjectWarmup startupProjectWarmup,
     IMemoryCache cache,
     ProjectSaveQueue saveQueue,
+    BackgroundSyncService backgroundSyncService,
     IServiceProvider serviceProvider)
 {
     private IProjectProvider? FwDataProjectProvider => projectProviders.FirstOrDefault(p => p.DataFormat == ProjectDataFormat.FwData);
@@ -290,7 +291,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
             await startupProjectWarmup.WaitUntilDone();
             // A save that runs later would bring back an empty database file
             if (crdtProjectsService.GetProject(code) is { } project) await saveQueue.WaitForRunningSaves(project);
-            await crdtProjectsService.DeleteProject(code);
+            await backgroundSyncService.RunBetweenSyncs(() => crdtProjectsService.DeleteProject(code));
         });
     }
 
