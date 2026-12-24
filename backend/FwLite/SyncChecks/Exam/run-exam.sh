@@ -25,6 +25,7 @@ git worktree add --quiet --detach "$scratch/repo" HEAD
 failed=0
 for patch in "$@"; do
   test=$(header Test "$patch")
+  test=${test//,/%2C} # MSBuild reads a comma as the start of another property
   finding=$(header Finding "$patch")
   project=$(header Project "$patch")
   project=$scratch/repo/backend/FwLite/SyncChecks/${project:-SyncChecks.csproj}
