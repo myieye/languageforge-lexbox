@@ -143,9 +143,24 @@ public static class LcmCrdtKernel
     /// <summary>
     /// Pools are keyed by the exact connection string, so clearing a project's pool must use this string too:
     /// the builder quotes a path with a space, so a hand-built string would name a different (empty) pool.
+    /// Never creates the file: a sync that is still queued or running when its project is deleted would otherwise leave
+    /// an empty file, which counts as a local project and stops it from being downloaded again.
     /// </summary>
     internal static string DbConnectionString(string dbPath) =>
-        new SqliteConnectionStringBuilder { DataSource = dbPath }.ConnectionString;
+        new SqliteConnectionStringBuilder { DataSource = dbPath, Mode = SqliteOpenMode.ReadWrite }.ConnectionString;
+
+    /// <summary>
+    /// Creates the empty file for a new project, which <see cref="DbConnectionString"/> can then open.
+    /// </summary>
+    internal static async Task CreateDbFile(string dbPath)
+    {
+        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false }.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        // EF only sets this on files it creates itself
+        command.CommandText = "PRAGMA journal_mode = 'wal'";
+        await command.ExecuteNonQueryAsync();
+    }
 
     public static void ConfigureDbOptions(IServiceProvider provider, DbContextOptionsBuilder builder)
     {
