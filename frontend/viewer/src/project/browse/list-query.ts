@@ -1,0 +1,113 @@
+import type {IPartOfSpeech, IPublication, ISemanticDomain, ViewBase} from '$lib/dotnet-types';
+import type {WritingSystemSelection} from '$project/data';
+import {fieldFilterClause, type Op} from './filter/field-filter';
+import {isNoFilter, sameFilter, toGridify, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
+import type {SortChoice} from './sort/options';
+
+const MISSING_CLAUSES = {
+  semanticDomains: 'Senses.SemanticDomains=null',
+  partOfSpeech: 'Senses.PartOfSpeechId=',
+  publication: 'PublishIn=null',
+  senses: 'Senses=null',
+  examples: 'Senses.ExampleSentences=null',
+  translations: 'Senses.ExampleSentences.Translations=null',
+  pictures: 'Senses.Pictures=null',
+} as const;
+export type MissingOption = keyof typeof MISSING_CLAUSES;
+
+const COMMENT_CLAUSES = {
+  any: 'CommentThreads!=null',
+  unread: 'UnreadComments!=null',
+  unresolved: 'OpenCommentThreads!=null',
+} as const;
+export type CommentFilter = keyof typeof COMMENT_CLAUSES;
+
+export const FILTER_FIELDS = {
+  'lexemeForm': 'vernacular-no-audio',
+  'citationForm': 'vernacular-no-audio',
+  'senses.gloss': 'analysis-no-audio',
+} as const satisfies Record<string, WritingSystemSelection>;
+export type FilterField = keyof typeof FILTER_FIELDS;
+
+/** What the user narrowed the word list to. */
+export interface ListFilters {
+  missing?: MissingOption;
+  semanticDomain?: ISemanticDomain;
+  includeSubDomains: boolean;
+  partOfSpeech?: IPartOfSpeech;
+  publication?: IPublication;
+  comments?: CommentFilter;
+  field: FilterField;
+  /** Left out: all writing systems of the field. */
+  fieldWs?: string[];
+  fieldOp: Op;
+  fieldText: string;
+  /** Left out: the view's own choice. It counts only in views with this base, so switching view brings that view's choice. */
+  morphTypes?: {base: ViewBase, filter: MorphTypeFilter};
+}
+
+/** Everything that decides what the word list shows. Plain data, so it can be saved and compared. */
+export interface ListQuery {
+  search: string;
+  /** Also search definitions and examples, for this search only. */
+  moreFields: boolean;
+  /** Left out: the best match while searching, else the headword. */
+  sort?: SortChoice;
+  /** Writing system to sort and display by. Left out: the current view's first vernacular. */
+  sortWs?: string;
+  filters: ListFilters;
+}
+
+export function noFilters(): ListFilters {
+  return {includeSubDomains: false, field: 'lexemeForm', fieldOp: 'contains', fieldText: ''};
+}
+
+/**
+ * What "Clear filters" leaves: the view's own choice of morph types, or all of them once the user made another choice,
+ * so that clearing always brings back every entry it took away.
+ */
+export function clearedFilters(filters: ListFilters): ListFilters {
+  return {...noFilters(), morphTypes: filters.morphTypes && {base: filters.morphTypes.base, filter: 'all'}};
+}
+
+export function emptyListQuery(): ListQuery {
+  return {search: '', moreFields: false, filters: noFilters()};
+}
+
+export function morphTypesOf(filters: ListFilters, base: ViewBase): MorphTypeFilter {
+  return filters.morphTypes?.base === base ? filters.morphTypes.filter : viewDefaultMorphTypeFilter(base);
+}
+
+interface FilterContext {
+  base: ViewBase;
+  matchDiacritics: boolean;
+  wsIds: (selection: WritingSystemSelection) => string[];
+}
+
+function userClauses(filters: ListFilters, {matchDiacritics, wsIds}: Omit<FilterContext, 'base'>): string[] {
+  const clauses: string[] = [];
+  if (filters.missing) clauses.push(MISSING_CLAUSES[filters.missing]);
+  const fieldWs = filters.fieldWs ?? wsIds(FILTER_FIELDS[filters.field]);
+  if (filters.fieldText && fieldWs.length) {
+    clauses.push(fieldFilterClause(filters.field, fieldWs, filters.fieldOp, filters.fieldText, matchDiacritics));
+  }
+  if (filters.semanticDomain) clauses.push(`Senses.SemanticDomains.Code${filters.includeSubDomains ? '^' : '='}${filters.semanticDomain.code}`);
+  if (filters.partOfSpeech) clauses.push(`Senses.PartOfSpeechId=${filters.partOfSpeech.id}`);
+  if (filters.publication) clauses.push(`PublishIn.Id=${filters.publication.id}`);
+  if (filters.comments) clauses.push(COMMENT_CLAUSES[filters.comments]);
+  return clauses;
+}
+
+/** The filters as the backend reads them. Undefined when nothing narrows the list. */
+export function toGridifyFilter(filters: ListFilters, context: FilterContext): string | undefined {
+  const morphTypes = toGridify(morphTypesOf(filters, context.base));
+  const clauses = [...userClauses(filters, context), ...morphTypes ? [morphTypes] : []];
+  return clauses.length ? clauses.join(', ') : undefined;
+}
+
+/** The user narrowed the list. A view's own default (its morph type preset) does not count. */
+export function hasUserFilters(filters: ListFilters, context: FilterContext): boolean {
+  const morphTypes = morphTypesOf(filters, context.base);
+  return userClauses(filters, context).length > 0
+    || (!isNoFilter(morphTypes) && !sameFilter(morphTypes, viewDefaultMorphTypeFilter(context.base)));
+}

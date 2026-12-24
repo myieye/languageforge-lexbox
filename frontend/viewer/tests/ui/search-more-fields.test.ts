@@ -173,6 +173,8 @@ test.describe('Results from definitions and examples', () => {
     });
 
     await test.step('The choice is saved for the project', async () => {
+      // a reload keeps the search, a new start of the app does not
+      await page.evaluate(() => sessionStorage.clear());
       await page.reload();
       await projectPage.waitFor();
       await filtersToggle.click();

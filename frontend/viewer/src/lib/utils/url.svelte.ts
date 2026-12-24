@@ -44,6 +44,7 @@ export class QueryParamState {
     const isDefault = this.#current === this.defaultValue;
     this.#waitingForHistoryChange = true;
     await queueHistoryChange(() => {
+      // Replacing keeps history.state, or whoever pushed the entry could no longer tell that it is theirs to go back from.
       try {
         const currentUrl = new SvelteURL(document.location.href);
         if (isDefault) {
@@ -55,20 +56,20 @@ export class QueryParamState {
           if (allowBack) {
             if (!this.isOnTopOfHistoryStack()) {
               // e.g. after a reload or deep link: pushing would leave Back returning to the value we just cleared.
-              history.replaceState(null, '', currentUrl.href);
+              history.replaceState(history.state, '', currentUrl.href);
               return;
             }
             //the last history event was pushed by us so we need to just go back otherwise the next back will do nothing
             history.go(-1);
             return {triggeredPopstate: true};
           } else {
-            history.replaceState(null, '', currentUrl.href);
+            history.replaceState(history.state, '', currentUrl.href);
           }
         } else {
           if (allowBack) {
             history.pushState({pushKey: this.fullKey}, '', currentUrl.href);
           } else {
-            history.replaceState(null, '', currentUrl.href);
+            history.replaceState(history.state, '', currentUrl.href);
           }
         }
       } finally {

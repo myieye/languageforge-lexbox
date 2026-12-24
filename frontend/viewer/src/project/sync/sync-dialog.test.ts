@@ -39,6 +39,8 @@ describe('SyncDialog', () => {
   afterEach(async () => {
     if (app) await unmount(app);
     app = undefined;
+    // An open method goes back in the history on unmount; a slow one would land in the next test
+    await (await import('$lib/utils/history')).queueHistoryChange(() => {}, 'after each test');
     // bits-ui restores the body style 24ms after the dialog unmounts; let it run before jsdom is torn down
     await new Promise(resolve => setTimeout(resolve, 50));
     document.body.innerHTML = '';

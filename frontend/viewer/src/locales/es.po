@@ -139,6 +139,19 @@ msgstr "{0} autores"
 msgid "{0} can't be added: this device already has a different project with the same code, {1}."
 msgstr ""
 
+#. Status text above the word list, next to a "Clear filters" link. {0} = number of entries/words the user's filters leave out
+#. Follows a count, e.g. "12 words · 34 hidden by filters."
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "{0} hidden by filters."
+msgstr ""
+
+#. Status text above the word list, next to a "Show all" link. {0} = number of entries/words that the chosen view (FieldWorks Lite) leaves out by itself, such as suffixes
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "{0} hidden by this view."
+msgstr ""
+
 #: src/home/OpenFromFolderItem.svelte
 msgid "{0} is already on this device, so it was opened without syncing."
 msgstr ""
@@ -201,6 +214,11 @@ msgstr "{num, plural, one {# cambio} other {# cambios}}"
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {Falta # entrada} other {Faltan # entradas}}"
 
+#. How many entries the entry list shows, in the FieldWorks Classic view. The FieldWorks Lite view says "# words"
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# entry} other {# entries}}"
+msgstr ""
+
 #: src/project/browse/EntriesList.svelte
 msgid "{num, plural, one {# more result} other {# more results}}"
 msgstr ""
@@ -234,6 +252,11 @@ msgstr "{num, plural, one {# comentario sin leer} other {# comentarios sin leer}
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {Falta # palabra} other {Faltan # palabras}}"
+
+#. How many words the word list shows, in the FieldWorks Lite view. The FieldWorks Classic view says "# entries"
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# word} other {# words}}"
+msgstr ""
 
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -860,6 +883,8 @@ msgstr "Basado en {0}"
 
 #. Sort option
 #: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
 msgid "Best match"
 msgstr "Mejor partido"
 
@@ -1048,6 +1073,7 @@ msgid "Clear filter"
 msgstr ""
 
 #: src/project/browse/EntriesListEmptyState.svelte
+#: src/project/browse/HiddenByFilter.svelte
 msgid "Clear filters"
 msgstr ""
 
@@ -2037,6 +2063,7 @@ msgstr "Error al cargar la actividad"
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesList.svelte
 msgid "Failed to load entries"
 msgstr "Error al cargar entradas"
 
@@ -2436,6 +2463,16 @@ msgstr ""
 #: src/project/tasks/tasks-service.ts
 msgid "Headword"
 msgstr "Palabra clave"
+
+#. Sort option: by headword, from the first letter of the alphabet to the last. Use the first and last letter your readers expect
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Headword A-Z"
+msgstr ""
+
+#. Sort option: by headword, from the last letter of the alphabet to the first. Use the first and last letter your readers expect
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Headword Z-A"
+msgstr ""
 
 #: src/project/ProjectSidebar.svelte
 msgid "Help & More"
@@ -3105,6 +3142,11 @@ msgstr "Más nuevo primero"
 msgid "Next"
 msgstr "Siguiente"
 
+#. Icon button on an open entry: opens the entry after it in the entry list. FieldWorks Classic view; the Lite view says "Next word"
+#: src/project/browse/EntryView.svelte
+msgid "Next entry"
+msgstr ""
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "Next milestone: {0}. {1} to go."
 msgstr "Siguiente hito: {0}. Faltan {1}."
@@ -3113,6 +3155,11 @@ msgstr "Siguiente hito: {0}. Faltan {1}."
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Next picture"
 msgstr "Siguiente imagen"
+
+#. Icon button on an open word: opens the word after it in the word list. FieldWorks Lite view
+#: src/project/browse/EntryView.svelte
+msgid "Next word"
+msgstr ""
 
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "No"
@@ -3758,10 +3805,20 @@ msgstr ""
 msgid "Preview: the plugin would make {0}"
 msgstr ""
 
+#. Icon button on an open entry: opens the entry before it in the entry list. FieldWorks Classic view; the Lite view says "Previous word"
+#: src/project/browse/EntryView.svelte
+msgid "Previous entry"
+msgstr ""
+
 #. Accessible label for the arrow button that shows the previous picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Previous picture"
 msgstr "Imagen anterior"
+
+#. Icon button on an open word: opens the word before it in the word list. FieldWorks Lite view
+#: src/project/browse/EntryView.svelte
+msgid "Previous word"
+msgstr ""
 
 #: src/home/HomeView.svelte
 #: src/lib/about/PrivacyDialog.svelte
@@ -4490,6 +4547,7 @@ msgid "Show {0} more..."
 msgstr "Mostrar {0} más..."
 
 #. Link-style button after the hint "This view shows only whole words and phrases." Removes the morph type filter.
+#: src/project/browse/HiddenByFilter.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Show all"
 msgstr ""

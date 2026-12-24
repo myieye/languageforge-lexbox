@@ -32,6 +32,7 @@
   const projectContext = initProjectContext();
   const code = untrack(() => _code);
   projectContext.projectCode = code;
+  projectContext.projectType = untrack(() => projectType);
   projectContext.inParatext = untrack(() => paratext);
   // Before openCrdtProject (in onMount): opening triggers a sync that can change the role.
   projectContext.watchProjectRole(useEventBus());
@@ -50,8 +51,6 @@
     console.debug('ProjectView mounted');
     //the project view has its own loading UI
     markFirstScreenReady();
-    projectContext.projectCode = code;
-    projectContext.projectType = projectType;
     let openedScope: IProjectScope | undefined;
     if (projectType === 'crdt') {
       endOpeningNotice = showOpeningNotice();
