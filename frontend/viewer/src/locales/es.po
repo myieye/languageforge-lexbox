@@ -5469,6 +5469,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/entry-editor/link-loops.ts
+#: src/lib/entry-editor/link-loops.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte

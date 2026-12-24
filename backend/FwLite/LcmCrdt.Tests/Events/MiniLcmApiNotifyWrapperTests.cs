@@ -211,6 +211,22 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         deleted.DeletedEntryIds.Should().Equal(entry.Id);
     }
 
+    // Open screens read the numbers of linked senses again when the entry with the senses is reported
+    [Fact]
+    public async Task UpdateEntry_ReorderingSenses_ReportsTheEntry()
+    {
+        var (_, component, _) = await CreateLinkedEntries(toSense: true);
+        await _fixture.Api.CreateSense(component.Id, new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "layer of paint" } } });
+        var before = (await _fixture.Api.GetEntry(component.Id))!;
+        var after = before.Copy();
+        after.Senses.Reverse();
+
+        var changes = await PublishedBy(() => _api.UpdateEntry(before, after));
+
+        changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Contain(component.Id);
+        (await _fixture.Api.GetEntry(component.Id))!.Senses.Select(s => s.Id).Should().Equal(after.Senses.Select(s => s.Id));
+    }
+
     [Fact]
     public async Task DeleteSense_ReportsTheComplexFormsLinkedToThatSense()
     {
