@@ -21,7 +21,8 @@ public record Scenario
 
     /// <summary>
     /// All that sync may change on the other side, FLEx if the edit is made on both.
-    /// Null if that is too much to list. The two sides have to be equal in any case.
+    /// Null if that is too much to list. The two sides have to be equal in any case, and for an edit in FwLite,
+    /// nothing it can't see may change in FLEx either.
     /// </summary>
     public IReadOnlyList<ObjectChange>? Expected { get; init; } = [];
 
