@@ -778,6 +778,8 @@ public sealed class VariantHistory
             if (actors.Count != 1 && !(actors is [> 0, 0] && !_interrupted
                     && _typeAdds.Where(t => t.Key.Item1 == from && t.Key.Item2 == target).SelectMany(t => t.Value).All(actors.Contains))) continue;
             if (_gone.Contains(from) || _gone.Contains(target) || _removed.Contains((from, target))) continue;
+            // The same known limit as for a lost link: only FieldWorks' own link to that sense is left
+            if (actors.Any(a => a != 0) && _senseEntries.TryGetValue(target, out var owners) && owners.Any(e => _gone.Contains(e.Entry))) continue;
             var has = link.Types.Any(t => t.Id == type);
             var removes = _typeRemoves.GetValueOrDefault((from, target, type))?.Count ?? 0;
             if (!has && removes == 0) lost.Add($"Lost type: {N(type)} on {L(link)}");
