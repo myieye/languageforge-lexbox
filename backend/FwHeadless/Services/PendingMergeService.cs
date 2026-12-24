@@ -8,7 +8,7 @@ using SQLitePCL;
 namespace FwHeadless.Services;
 
 /// <summary>
-/// A merge that hasn't reached both FieldWorks and our own Harmony database yet.
+/// A merge that hasn't reached both FieldWorks and Lexbox yet.
 /// </summary>
 /// <param name="Id">Marks the hg commit of this merge, so that a later sync can tell whether the merge got there</param>
 /// <param name="FwDataWriteTimeBeforeSave">Until the fwdata file has another one, the merge isn't in it</param>
@@ -26,7 +26,7 @@ public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataW
 }
 
 /// <summary>
-/// Remembers a merge from just before it's saved to FwData until FieldWorks and our own Harmony database have it, together with the database it was made in and
+/// Remembers a merge from just before it's saved to FwData until everyone can get it, together with the database it was made in and
 /// the project snapshot that belongs to it. Without that, a sync that fails or stops in between leaves FwData with FW Lite's values and a snapshot without them.
 /// The next sync takes those values for edits made in FieldWorks, and writes them over newer edits in FW Lite.
 /// </summary>
@@ -91,7 +91,12 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
     }
 
     /// <summary>FieldWorks has the merge, or the merge has nothing for it</summary>
-    public virtual Task MarkSent(FwDataProject project, PendingMerge pendingMerge) => WriteState(project, pendingMerge with { Sent = true });
+    public virtual async Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
+    {
+        pendingMerge = pendingMerge with { Sent = true };
+        await WriteState(project, pendingMerge);
+        return pendingMerge;
+    }
 
     private static Task WriteState(FwDataProject project, PendingMerge pendingMerge) =>
         AtomicFile.Write(StatePath(project), stream => JsonSerializer.SerializeAsync(stream, pendingMerge));

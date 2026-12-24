@@ -98,12 +98,10 @@ public enum CrashPoint
     /// <summary>liblcm has renamed the old project file, but not the new one</summary>
     WhileReplacingFwData,
     AfterSendReceive,
-    BeforeTakingTheMerge,
-    /// <summary>FwHeadless' own database has the merge, so any Harmony sync can give it to everyone</summary>
-    BeforeReplacingTheSnapshot,
-    AfterReplacingTheSnapshot,
     BeforeUpload,
     AfterUpload,
+    BeforeReplacingTheSnapshot,
+    AfterReplacingTheSnapshot,
 }
 
 /// <summary>
@@ -153,11 +151,11 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     public bool LexboxIsDown { get; set; }
 
-    /// <summary>Lexbox gets the next merge, but FwHeadless doesn't get to know that</summary>
-    public bool LoseAnswerToNextUpload { get; set; }
+    /// <summary>The next upload of a merge works, and then Lexbox can't be reached</summary>
+    public bool LoseLexboxAfterUpload { get; set; }
 
-    /// <summary>FwHeadless' own database doesn't get merges from their forks, without an error</summary>
-    public bool ForkLeavesOutCommits { get; set; }
+    /// <summary>The next merge isn't sent to Lexbox, and nobody notices</summary>
+    public bool LoseNextUpload { get; set; }
 
     /// <summary>Runs when a pending merge is finished or given up</summary>
     public Action? BeforeRemovingPendingMerge { get; set; }
@@ -387,40 +385,34 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         SyncWorkerTestHarness.AddFakeLexboxConnection(services, Config);
         SyncWorkerTestHarness.AddFakeMedia(services, Config, ProjectId, Hub);
         services.AddScoped<CrdtSyncService>(sp => new FakeLexboxSync(this, sp.GetRequiredService<DataModel>(),
-            sp.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>()));
+            isUpload: sp.GetRequiredService<CurrentProjectService>().Project.DbPath != ServerProject.DbPath));
         return services.BuildServiceProvider(validateScopes: true);
     }
 
-    private sealed class FakeLexboxSync(SyncSimulation simulation, DataModel dataModel, IDbContextFactory<LcmCrdtDbContext> dbContextFactory)
-        : CrdtSyncService(null!, null!, null!, dataModel, dbContextFactory, NullLogger<CrdtSyncService>.Instance)
+    /// <param name="isUpload">Whether this is the fork of a merge, which only syncs to send the merge to Lexbox</param>
+    private sealed class FakeLexboxSync(SyncSimulation simulation, DataModel dataModel, bool isUpload)
+        : CrdtSyncService(null!, null!, null!, dataModel, NullLogger<CrdtSyncService>.Instance)
     {
-        private bool _hasNewMerge;
-
         public override async Task SyncHarmonyProject()
         {
-            if (_hasNewMerge) simulation.CrashAt(CrashPoint.BeforeUpload);
+            if (isUpload) simulation.CrashAt(CrashPoint.BeforeUpload);
             if (simulation.LexboxIsDown) throw new HttpRequestException("Lexbox is down");
-            await simulation.InLexbox(async (_, lexbox) => (await dataModel.SyncWith(lexbox)).IsSynced.Should().BeTrue());
-            if (!_hasNewMerge) return;
-            simulation.CrashAt(CrashPoint.AfterUpload);
-            if (simulation.LoseAnswerToNextUpload)
+            if (isUpload && simulation.LoseNextUpload)
             {
-                simulation.LoseAnswerToNextUpload = false;
-                throw new HttpRequestException("Lexbox didn't answer");
+                simulation.LoseNextUpload = false;
+                return;
             }
+            await simulation.InLexbox(async (_, lexbox) => (await dataModel.SyncWith(lexbox)).IsSynced.Should().BeTrue());
+            if (isUpload) simulation.CrashAt(CrashPoint.AfterUpload);
+            if (isUpload && simulation.LoseLexboxAfterUpload) simulation.LexboxIsDown = true;
         }
 
-        public override async Task TakeMerge(IServiceProvider forkServices)
+        public override Task SyncWithFork(DataModel fork)
         {
-            simulation.CrashAt(CrashPoint.BeforeTakingTheMerge);
-            await base.TakeMerge(forkServices);
-            _hasNewMerge = true;
+            if (simulation._killed) throw new SimulatedCrashException();
+            return base.SyncWithFork(fork);
         }
 
-        protected override async Task SyncWithFork(DataModel fork)
-        {
-            if (!simulation.ForkLeavesOutCommits) await base.SyncWithFork(fork);
-        }
     }
 
     private sealed class InterruptibleMerge(SyncSimulation simulation, MiniLcmImport import, ILogger<CrdtFwdataProjectSyncService> logger,
@@ -453,7 +445,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             return pendingMerge;
         }
 
-        public override Task MarkSent(FwDataProject project, PendingMerge pendingMerge)
+        public override Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
         {
             simulation.CrashAt(CrashPoint.AfterSendReceive);
             return base.MarkSent(project, pendingMerge);
