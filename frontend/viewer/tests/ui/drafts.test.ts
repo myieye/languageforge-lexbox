@@ -464,7 +464,7 @@ test.describe('A half-written comment', () => {
     await expect(newComment).toHaveValue('about the first');
     await expect(newComment).not.toBeFocused();
     await page.reload();
-    await projectPage.waitFor();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
     await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.enableComments());
     await projectPage.selectEntryByFilter(first.headword);
     if (!await newComment.isVisible()) await page.getByRole('button', {name: /^Comments/}).click();
