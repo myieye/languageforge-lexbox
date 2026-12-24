@@ -110,6 +110,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtCustomViewApi>();
         services.AddScoped<CrdtCommentApi>();
         services.AddScoped<CrdtPluginApi>();
+        services.AddScoped<CrdtCustomFieldApi>();
 
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
@@ -413,6 +414,7 @@ public static class LcmCrdtKernel
                 }).IsUnique().HasFilter($"{componentSenseId} IS NULL");
             })
             .Add<VariantType>()
+            .Add<CustomFieldDefinition>()
             .Add<Variant>(builder =>
             {
                 builder.ToTable("Variants");
@@ -521,7 +523,14 @@ public static class LcmCrdtKernel
                 .Change<MoveVariantWithSenseChange>()
                 .Change<MoveComponentWithSenseChange>()
                 //its loop check now also follows variants
-                .Change<AddEntryComponentChange>());
+                .Change<AddEntryComponentChange>())
+            .Add(5, "Custom fields", v => v
+                .Change<CreateCustomFieldDefinitionChange>()
+                .Change<EditCustomFieldDefinitionChange>()
+                .Change<DeleteChange<CustomFieldDefinition>>()
+                .Change<SetCustomFieldTextChange<Entry>>()
+                .Change<SetCustomFieldTextChange<Sense>>()
+                .Change<SetCustomFieldTextChange<ExampleSentence>>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

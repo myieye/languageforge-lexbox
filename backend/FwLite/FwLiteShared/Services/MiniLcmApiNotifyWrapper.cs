@@ -100,6 +100,12 @@ public partial class MiniLcmApiNotifyWrapper(
         return result;
     }
 
+    async Task IMiniLcmWriteApi.SetCustomFieldTexts<T>(Guid entryId, Guid objectId, IReadOnlyList<CustomFieldText> texts)
+    {
+        await _api.SetCustomFieldTexts<T>(entryId, objectId, texts);
+        NotifyEntryChanged(entryId);
+    }
+
     async Task<Sense> IMiniLcmWriteApi.CreateSense(Guid entryId, Sense sense, BetweenPosition? position)
     {
         await using var _ = BeginTrackingChanges();

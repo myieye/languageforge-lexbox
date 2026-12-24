@@ -16,7 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223231539_AddVariants";
+    public override string LastMigrationId => "20261224134358_AddCustomFields";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -236,6 +236,51 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ComplexFormType");
             });
 
+        modelBuilder.Entity("MiniLcm.Models.CustomFieldDefinition", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Class")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Help")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("ValuesAreSynced")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("WsSelector")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("CustomFieldDefinition");
+            });
+
         modelBuilder.Entity("MiniLcm.Models.CustomView", b =>
             {
                 b.Property<Guid>("Id")
@@ -295,6 +340,12 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb");
 
+                b.Property<string>("CustomFields")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'");
+
                 b.Property<DateTime?>("DeletedAt")
                     .HasColumnType("TEXT");
 
@@ -336,6 +387,12 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("TEXT");
+
+                b.Property<string>("CustomFields")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'");
 
                 b.Property<DateTime?>("DeletedAt")
                     .HasColumnType("TEXT");
@@ -567,6 +624,12 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("TEXT");
+
+                b.Property<string>("CustomFields")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'");
 
                 b.Property<string>("Definition")
                     .IsRequired()
@@ -992,6 +1055,14 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.ComplexFormType", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.CustomFieldDefinition", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.CustomFieldDefinition", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 

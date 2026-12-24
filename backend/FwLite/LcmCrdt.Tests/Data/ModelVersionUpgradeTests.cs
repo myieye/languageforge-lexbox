@@ -201,6 +201,56 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         (await AllSnapshots()).Should().BeEquivalentTo(expected);
     }
 
+    /// <summary>An app at version 4 stores custom field changes, but can't apply them. Its own edits to the same words work</summary>
+    [Fact]
+    public async Task CustomFieldChangesStoredByVersion4_AreAppliedAfterTheUpgrade()
+    {
+        var entry = await CreateEntry("word");
+        var sense = entry.Senses[0];
+        var example = await _fixture.Api.CreateExampleSentence(entry.Id, sense.Id, new ExampleSentence());
+        CreateCustomFieldDefinitionChange Create(string @class, string name) => new(
+            CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, name), @class, CustomFieldType.PlainMultiText, name, name, null, -3, true);
+        var (onEntry, onSense, onExample, deleted) = (Create(CustomFieldClass.Entry, "a"), Create(CustomFieldClass.Sense, "a"),
+            Create(CustomFieldClass.ExampleSentence, "a"), Create(CustomFieldClass.Sense, "deleted"));
+        var text = new RichString("text", "en");
+        await Apply(onEntry, onSense, onExample, deleted,
+            new EditCustomFieldDefinitionChange(onEntry.EntityId, "label", null, -3, true),
+            new SetCustomFieldTextChange<Entry>(entry.Id, onEntry.EntityId, "en", text),
+            new SetCustomFieldTextChange<Sense>(sense.Id, onSense.EntityId, "en", text),
+            new SetCustomFieldTextChange<Sense>(sense.Id, deleted.EntityId, "en", text),
+            new SetCustomFieldTextChange<ExampleSentence>(example.Id, onExample.EntityId, "en", text),
+            new DeleteChange<CustomFieldDefinition>(deleted.EntityId));
+        await _fixture.Api.UpdateSense(entry.Id, sense.Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited"));
+        string[] types = ["Entry", "Sense", "ExampleSentence", "CustomFieldDefinition"];
+        async Task<string[]> Stored() => [.. (await Task.WhenAll(types.Select(SnapshotRows))).SelectMany(r => r)];
+        var expected = await Stored();
+
+        // What version 4 has: every commit, but objects without the property and without references to fields
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"CustomFieldDefinition\"");
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"Snapshots\" WHERE \"TypeName\" = 'CustomFieldDefinition'");
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"UPDATE \"Snapshots\" SET \"Entity\" = json_remove(\"Entity\", '$.Obj.CustomFields') WHERE \"TypeName\" IN ('Entry', 'Sense', 'ExampleSentence')");
+        foreach (var table in new[] { "Entry", "Sense", "ExampleSentence" })
+            await _fixture.DbContext.Database.ExecuteSqlRawAsync($"UPDATE \"{table}\" SET \"CustomFields\" = '{{{{}}}}'");
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"""
+            UPDATE "ChangeEntities" SET "AuthoredModelVersion" = 4 WHERE json_extract("Change", '$."$type"') NOT LIKE '%CustomField%'
+            """);
+        await StoreModelVersion(4);
+        (await _fixture.Api.GetEntry(entry.Id))!.CustomFields!.Texts.Should().BeEmpty();
+
+        var result = await _fixture.DataModel.ReconcileModelVersions();
+
+        result.StoredVersion.Should().Be(4);
+        result.FullRegeneration.Should().BeFalse();
+        var upgraded = (await _fixture.Api.GetEntry(entry.Id))!;
+        upgraded.CustomFields!.Texts.Keys.Should().Equal(onEntry.EntityId);
+        upgraded.Senses[0].CustomFields!.Texts.Keys.Should().Equal(onSense.EntityId);
+        upgraded.Senses[0].ExampleSentences[0].CustomFields!.Texts.Keys.Should().Equal(onExample.EntityId);
+        upgraded.Senses[0].Gloss["en"].Should().Be("edited");
+        (await Stored()).Should().BeEquivalentTo(expected);
+        await _fixture.DataModel.RegenerateSnapshots();
+        (await Stored()).Should().BeEquivalentTo(expected);
+    }
+
     private async Task Apply(params IChange[] changes)
     {
         foreach (var change in changes) await _fixture.DataModel.AddChange(Guid.NewGuid(), change);

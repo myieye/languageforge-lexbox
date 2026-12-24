@@ -782,4 +782,36 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
             && a.Changes[0].Info.EntryId() == complexFormId
             && a.Changes[0].Info.TargetText() == "bird");
     }
+
+    [Fact]
+    public async Task ProjectActivity_ChangeInfo_CustomFieldValue_NamesTheField_AlsoWhenDeleted()
+    {
+        CustomFieldDefinition[] fields =
+        [
+            .. new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence }.Select(c => new CustomFieldDefinition
+            {
+                Id = CustomFieldDefinition.MakeId(c, CustomFieldType.PlainMultiText, "Name"), Class = c, Type = CustomFieldType.PlainMultiText, Name = "Name", Label = "Label of " + c
+            })
+        ];
+        foreach (var field in fields) await Fixture.Api.CreateCustomFieldDefinition(field);
+        var entry = await Fixture.Api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "run" },
+            Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "to run" }, ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid() }] }]
+        });
+        var sense = entry.Senses[0];
+        await Fixture.Api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, [new(fields[0].Id, "en", new RichString("text"))]);
+        await Fixture.Api.SetCustomFieldTexts<Sense>(entry.Id, sense.Id, [new(fields[1].Id, "en", new RichString("text"))]);
+        await Fixture.Api.SetCustomFieldTexts<ExampleSentence>(entry.Id, sense.ExampleSentences[0].Id, [new(fields[2].Id, "en", new RichString("text"))]);
+        await Fixture.Api.DeleteCustomFieldDefinition(fields[1].Id);
+
+        var activities = await Service.ProjectActivity(0, 4, new ActivityQuery());
+
+        activities.Select(a => (a.ChangeName, a.Changes[0].Info.EntryHeadword(), a.Changes[0].Info.SenseLabel(), a.Changes[0].Info.TargetText(), a.Changes[0].Info.ObjectName)).Should().Equal(
+            ("Delete custom field definition", null, null, null, "Label of LexSense"),
+            ("Edit example sentence custom field", "run", "to run", "Label of LexExampleSentence", null),
+            ("Edit sense custom field", "run", "to run", "Label of LexSense", null),
+            ("Edit entry custom field", "run", null, "Label of LexEntry", null));
+        (await Service.ListActivityChangeTypes()).Select(t => t.Label).Should().Contain(["Create custom field definition", "Edit sense custom field"]);
+    }
 }

@@ -161,6 +161,7 @@ public static class EntrySync
             var changes = await SensesSync(afterEntry.Id, beforeEntry.Senses, afterEntry.Senses, api, context);
             changes += await Sync(afterEntry.Id, beforeEntry.ComplexFormTypes, afterEntry.ComplexFormTypes, api);
             changes += await SyncPublications(afterEntry.Id, beforeEntry.PublishIn, afterEntry.PublishIn, api);
+            changes += await CustomFieldValuesSync.Sync(afterEntry.Id, afterEntry.Id, beforeEntry, afterEntry, api);
             return changes + (updateObjectInput is null ? 0 : 1);
         }
         catch (Exception e)
