@@ -13,6 +13,7 @@
   import HistoryView from '$lib/history/HistoryView.svelte';
   import * as ResponsiveMenu from '$lib/components/responsive-menu';
   import {useAppLauncherService} from '$lib/services/app-launcher-service';
+  import {isEmbeddedInAnotherApp} from '$lib/utils/window-messages';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import OpenInFieldWorksButton from '$lib/components/OpenInFieldWorksButton.svelte';
   import {navigate, useRouter} from 'svelte-routing';
@@ -47,6 +48,8 @@
   const features = useFeatures();
   let showHistoryView = $state(false);
   const appLauncher = useAppLauncherService();
+  // Without a launcher the page itself follows a link to FieldWorks. The apps that embed us block that, after the project was closed.
+  const canOpenInFieldWorks = $derived(features.openWithFlex && (appLauncher || (!IsMobile.value && !isEmbeddedInAnotherApp())));
 
   const {base} = useRouter();
   const pluginService = usePluginService();
@@ -82,7 +85,7 @@
         {$t`Open in new Window`}
       </ResponsiveMenu.Item>
     {/if}
-    {#if features.openWithFlex && (appLauncher || !IsMobile.value)}
+    {#if canOpenInFieldWorks}
       <ResponsiveMenu.Item>
         {#snippet child({props})}
           <OpenInFieldWorksButton {entry} {...props} />

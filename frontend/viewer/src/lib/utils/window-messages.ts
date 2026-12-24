@@ -1,3 +1,8 @@
+/** Whether FW Lite itself runs in a frame of another app, such as Paratext. */
+export function isEmbeddedInAnotherApp(): boolean {
+  return window.parent !== window;
+}
+
 /**
  * Whether a message came from a frame inside this document, e.g. a plugin's sandboxed iframe.
  * Window listeners that act on messages (the host app's notification event) must ignore those.
