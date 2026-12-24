@@ -1,8 +1,11 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
 using FwDataMiniLcmBridge;
 using FwHeadless;
 using FwHeadless.Services;
 using FwLiteProjectSync;
 using LexCore.Sync;
+using LexCore.Utils;
 using LexData;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
@@ -11,6 +14,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SIL.Harmony.Db;
+using SIL.IO.FileLock;
 using SyncChecks.Checks;
 using SyncChecks.RawFwData;
 
@@ -35,7 +39,7 @@ public sealed class HeadlessServer : IAsyncDisposable
     public FwLiteWrites FwLiteWrites => _services.GetRequiredService<FwLiteWrites>();
 
     /// <param name="storage">The folder that outlives the server, with a folder for each project</param>
-    public static async Task<HeadlessServer> Start(string storage, HgHub hgHub, LexboxHub lexbox)
+    public static async Task<HeadlessServer> Start(string storage, HgHub hgHub, LexboxHub lexbox, DeviceClock clock)
     {
         Directory.CreateDirectory(storage);
         var database = Path.Combine(Path.GetDirectoryName(storage)!, $"lexbox-{Guid.NewGuid():N}.sqlite");
@@ -55,6 +59,7 @@ public sealed class HeadlessServer : IAsyncDisposable
             .AddSingleton<ILoggerProvider>(s => s.GetRequiredService<ErrorRecorder>())
             .AddSingleton<IHostApplicationLifetime, Lifetime>()
             .AddScoped<LexBoxDbContext>(_ => new LexboxDb(databaseOptions))
+            .AddSingleton<TimeProvider>(clock)
             .AddSingleton(hgHub)
             .AddSingleton<SendReceiveObserver>()
             .AddScoped<ISendReceiveService, HubSendReceive>()
@@ -98,6 +103,30 @@ public sealed class HeadlessServer : IAsyncDisposable
 
     /// <summary>What is in the files of the server's own FLEx project.</summary>
     public RawProject ReadFlexFiles() => RawProject.Load(FlexProject);
+
+    /// <summary>Changes the time of the server's .fwdata file, as any other program that writes it does.</summary>
+    public void TouchFlexFile() => File.SetLastWriteTimeUtc(FlexProject.FilePath, File.GetLastWriteTimeUtc(FlexProject.FilePath).AddSeconds(1));
+
+    /// <summary>Another program has the server's FLEx project open until the result is disposed.</summary>
+    public IDisposable OpenInAnotherProgram()
+    {
+        // liblcm ignores the lock of a program that no longer runs
+        var program = Process.Start("sleep", "3600");
+        var file = FlexProject.FilePath + ".lock";
+        var locked = SimpleFileLock.CreateFromFilePath(file);
+        locked.TryAcquireLock().Should().BeTrue();
+        var content = JsonNode.Parse(File.ReadAllText(file))!;
+        content["PID"] = program.Id;
+        content["ProcessName"] = program.ProcessName;
+        File.WriteAllText(file, content.ToJsonString());
+        return Defer.Action(() =>
+        {
+            program.Kill();
+            program.WaitForExit();
+            program.Dispose();
+            File.Delete(file);
+        });
+    }
 
     /// <summary>Leaves half of the file with the settings of the writing systems, as an interrupted write would.</summary>
     public void CutSettingsShort()

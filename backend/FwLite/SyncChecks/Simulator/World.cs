@@ -19,6 +19,8 @@ public sealed class World : IAsyncDisposable
     /// <summary>Marks what was wrong before anybody else synced. Later syncs may bring a lost edit back, and hide the bug.</summary>
     public const string RightAfterMerge = " (right after a merge)";
 
+    public const string PendingCommitsSubject = "SyncRepository.CountPendingCommits";
+
     private const string BeforeMerge = " (before a merge)";
 
     private readonly Dictionary<string, FwLiteUser> _fwLiteUsers = [];
@@ -27,6 +29,7 @@ public sealed class World : IAsyncDisposable
     private readonly RawProject _startFiles;
     private readonly PlaceState _start;
     private int _newDevices;
+    private (int Commits, FwLiteUser Device, PlaceState State)? _lastNewDevice;
 
     private World(Simulation simulation, RawProject startFiles)
     {
@@ -38,9 +41,10 @@ public sealed class World : IAsyncDisposable
     public Simulation Simulation { get; }
     public EditLog Log { get; } = new();
 
-    public static async Task<World> Start()
+    /// <param name="serverClock">Whose times decide which edit is later when FLEx edits arrive in FwLite</param>
+    public static async Task<World> Start(StartProject project = StartProject.Small, DeviceClock? serverClock = null)
     {
-        var simulation = await Simulation.Start();
+        var simulation = await Simulation.Start(project, serverClock);
         var world = new World(simulation, simulation.ReadHub().Files);
         // Otherwise every finding could come from the two ways of reading
         await world.CheckHubs("");
@@ -99,6 +103,19 @@ public sealed class World : IAsyncDisposable
         await ShouldBeStored(user, new(name, FinalState.Gloss, "en"), text);
     }
 
+    /// <summary>Moves a sense to the end of another entry.</summary>
+    public async Task MoveSense(string user, int entry, int sense, int targetEntry)
+    {
+        var field = new Field(SenseName(entry, sense), Field.Owner);
+        await Edit(user, field, async () =>
+        {
+            if (_fwLiteUsers.TryGetValue(user, out var fwLite)) await fwLite.MoveSense(entry, sense, targetEntry);
+            else _flexUsers[user].Edit(cache => cache.Entry(targetEntry).SensesOS.Add(cache.Sense(entry, sense)));
+        });
+        Log.SetValue(user, AppOf(user), field, EntryName(targetEntry));
+        await ShouldBeStored(user, field, EntryName(targetEntry));
+    }
+
     public async Task Delete(string user, int entry)
     {
         var name = EntryName(entry);
@@ -142,6 +159,37 @@ public sealed class World : IAsyncDisposable
         if (_fwLiteUsers.TryGetValue(user, out var fwLite)) await fwLite.Sync();
         else await _flexUsers[user].SendReceive();
         Log.Synced(user, HubOf(user));
+    }
+
+    /// <summary>Lexbox stores what the user sends, but they never hear of it.</summary>
+    public async Task SyncAndLoseTheAnswer(string fwLiteUser)
+    {
+        var stored = Simulation.Lexbox.Commits.Count;
+        Simulation.Lexbox.LoseNextAnswer();
+        await _fwLiteUsers[fwLiteUser].Invoking(user => user.Sync()).Should().ThrowAsync<HttpRequestException>("the user has to notice that something went wrong");
+        Simulation.Lexbox.Commits.Count.Should().BeGreaterThan(stored, "Lexbox has to have stored it");
+        Log.Synced(fwLiteUser, Lexbox);
+    }
+
+    /// <summary>The user edits a gloss when everything is sent, and the app hasn't noted that yet.</summary>
+    public async Task SyncAndEditBeforeItIsNoted(string fwLiteUser, int entry, int sense)
+    {
+        var user = _fwLiteUsers[fwLiteUser];
+        var text = Log.NextText(fwLiteUser);
+        user.BeforeNoting = () => user.SetGloss(entry, sense, text);
+        await user.Sync();
+        user.BeforeNoting.Should().BeNull("the edit has to come during the sync");
+        Log.Synced(fwLiteUser, Lexbox);
+        Log.EnterText(fwLiteUser, App.FwLite, new(SenseName(entry, sense), FinalState.Gloss, "en")).Should().Be(text);
+        await ShouldBeStored(fwLiteUser, new(SenseName(entry, sense), FinalState.Gloss, "en"), text);
+    }
+
+    /// <summary>Checks what the app tells the user about the edits that Lexbox doesn't have yet.</summary>
+    public async Task CheckPendingCommits(string fwLiteUser, int expected)
+    {
+        var difference = await _fwLiteUsers[fwLiteUser].CountPendingCommits() - expected;
+        if (difference > 0) _findings.Add(new Finding(FindingKind.WrongReport, PendingCommitsSubject + " (too many)", difference));
+        if (difference < 0) _findings.Add(new Finding(FindingKind.WrongReport, PendingCommitsSubject + " (too few)", -difference));
     }
 
     /// <summary>
@@ -196,6 +244,28 @@ public sealed class World : IAsyncDisposable
         Simulation.Server.TakeLoggedErrors().Should().NotBeEmpty();
         await CheckHubs(" (after a failed merge)");
         if (await Simulation.Server.IsBlocked()) await Simulation.Server.Unblock();
+    }
+
+    /// <summary>Something writes the server's .fwdata file while the server has it open.</summary>
+    public async Task MergeAfterChangingFlexFile()
+    {
+        await CheckHubs(BeforeMerge);
+        Simulation.Server.Steps.At(MergeStep.Pulled, () =>
+        {
+            Simulation.Server.TouchFlexFile();
+            return Task.CompletedTask;
+        });
+        await MergeUnchecked();
+        await CheckHubs(RightAfterMerge);
+    }
+
+    /// <summary>The server can't open its FLEx project, and has to leave everything as it is.</summary>
+    public async Task FailToOpenFlexProject()
+    {
+        await CheckHubs(BeforeMerge);
+        using (Simulation.Server.OpenInAnotherProgram()) await Simulation.Server.Merge();
+        Simulation.Server.TakeLoggedErrors().Should().NotBeEmpty("the server has to notice that it can't open the project");
+        await CheckHubs(" (after a failed merge)");
     }
 
     public async Task CrashDuringMerge(CrashPoint point)
@@ -264,6 +334,7 @@ public sealed class World : IAsyncDisposable
         foreach (var user in _fwLiteUsers.Values) places.Add(await Read(user));
         var (device, state) = await ReadNewDevice();
         places.Add(state);
+        _lastNewDevice = null;
         await device.ReplayHistory();
         places.Add(await Read(device));
 
@@ -309,8 +380,14 @@ public sealed class World : IAsyncDisposable
 
     private async Task<(FwLiteUser Device, PlaceState State)> ReadNewDevice()
     {
-        var device = await Simulation.AddFwLiteUser($"new device {++_newDevices}");
-        return (device, await Read(device));
+        // Lexbox only ever adds commits, so another new device would get the same
+        if (_lastNewDevice is not { } last || last.Commits != Simulation.Lexbox.Commits.Count)
+        {
+            var device = await Simulation.AddFwLiteUser($"new device {++_newDevices}");
+            last = (Simulation.Lexbox.Commits.Count, device, await Read(device));
+            _lastNewDevice = last;
+        }
+        return (last.Device, last.State);
     }
 
     private App AppOf(string user) => _fwLiteUsers.ContainsKey(user) ? App.FwLite : App.Flex;

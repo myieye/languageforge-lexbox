@@ -6,7 +6,7 @@ using SIL.Progress;
 namespace SyncChecks.Simulator;
 
 /// <summary>What the server's Send/Receives go through, so that a test can act right before one and see what came of it.</summary>
-public class SendReceiveObserver
+public class SendReceiveObserver(MergeSteps steps)
 {
     private readonly Queue<Func<Task>> _interruptions = [];
 
@@ -24,19 +24,21 @@ public class SendReceiveObserver
     /// <summary>Does this right before the server's next Send/Receive, when the server has already put its own changes in its FLEx project.</summary>
     public void BeforeNextSendReceive(Func<Task> action) => _interruptions.Enqueue(action);
 
-    public async Task<SendReceiveHelpers.LfMergeBridgeResult> Observe(IProgress progress, Func<IProgress, Task<SendReceiveHelpers.LfMergeBridgeResult>> sendReceive)
+    public async Task<SendReceiveHelpers.LfMergeBridgeResult> Observe(FwDataProject project, IProgress progress, Func<IProgress, Task<SendReceiveHelpers.LfMergeBridgeResult>> sendReceive)
     {
         if (_interruptions.TryDequeue(out var action)) await action();
+        var written = File.GetLastWriteTimeUtc(project.FilePath) != steps.FlexFileBeforeSync;
         var chorusLog = new StringBuilderProgress();
         var result = await sendReceive(new CombiningProgress(progress, chorusLog));
-        Reports.Add(new SendReceiveReport(result, chorusLog.Text));
+        Reports.Add(new SendReceiveReport(result, chorusLog.Text, written));
         return result;
     }
 }
 
 /// <param name="Result">What FwHeadless was told. Never proof of what happened.</param>
 /// <param name="ChorusLog">What Chorus said it did, which FwHeadless only writes to its log</param>
-public record SendReceiveReport(SendReceiveHelpers.LfMergeBridgeResult Result, string ChorusLog)
+/// <param name="FlexFileWasWritten">Whether liblcm had written what the sync changed when this started</param>
+public record SendReceiveReport(SendReceiveHelpers.LfMergeBridgeResult Result, string ChorusLog, bool FlexFileWasWritten)
 {
     public bool ChorusRolledBack => ChorusLog.Contains(SendReceiveHelpers.LfMergeBridgeResult.RollbackIndicator);
 }
@@ -48,7 +50,7 @@ public record SendReceiveReport(SendReceiveHelpers.LfMergeBridgeResult Result, s
 public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLoggingProgress progress) : ISendReceiveService
 {
     public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(FwDataProject project, string? projectCode, string? commitMessage = null) =>
-        observer.Observe(progress, observed => SendReceiveHelpers.SendReceive(project, projectCode, HubUrl, FlexUser.HubLogin, commitMessage: commitMessage, progress: observed));
+        observer.Observe(project, progress, observed => SendReceiveHelpers.SendReceive(project, projectCode, HubUrl, FlexUser.HubLogin, commitMessage: commitMessage, progress: observed));
 
     // Nothing listens on port 1
     private string HubUrl => observer.HubIsUnreachable ? "http://127.0.0.1:1/" : hub.Url;

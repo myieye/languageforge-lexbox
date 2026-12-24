@@ -73,17 +73,20 @@ public class Oracle(EditLog log, PlaceState start, Func<ValueEdit, IReadOnlyList
         var deletions = log.Edits.OfType<Deletion>().Where(deletion => deletion.Object == name || deletion.Contents.Contains(name)).ToArray();
         var deleted = deletions.SelectMany(deletion => deletion.Contents.Append(deletion.Object)).ToHashSet();
         // Nobody who deleted it knew of these, so FLEx may bring the object back for them, with everything that was in it
-        var unknownEdits = log.Edits.OfType<ValueEdit>().Count(edit => deleted.Contains(edit.Field.Object) && !deletions.Any(deletion => deletion.Known.Contains(edit.Number)));
+        var unknownEdits = log.Edits.OfType<ValueEdit>()
+            .Where(edit => deleted.Contains(edit.Field.Object) && !deletions.Any(deletion => deletion.Known.Contains(edit.Number))).ToArray();
+        // Something that was moved out in time is still there, with the edits made in it
+        var lostEdits = unknownEdits.Count(edit => !place.Objects.Contains(edit.Field.Object));
 
         if (!start.Objects.Contains(name) && !log.Edits.OfType<Creation>().Any(creation => creation.Object == name)) yield return new Finding(FindingKind.UnexplainedValue, subject);
         else if (deletions.Length == 0 && !exists) yield return new Finding(FindingKind.LostEdit, subject);
-        else if (deletions.Length > 0 && exists && unknownEdits == 0) yield return new Finding(FindingKind.CameBack, subject);
+        else if (deletions.Length > 0 && exists && unknownEdits.Length == 0) yield return new Finding(FindingKind.CameBack, subject);
         else if (deletions.Length > 0 && !exists)
         {
             // It is back, but without this part of it
             if (deletions.All(deletion => deletion.Object != name && place.Objects.Contains(deletion.Object))) yield return new Finding(FindingKind.LostEdit, subject);
             // Said once, for the object that was deleted
-            else if (deletions.Any(deletion => deletion.Object == name) && unknownEdits > 0) yield return new Finding(FindingKind.OverwrittenByDelete, subject, unknownEdits);
+            else if (deletions.Any(deletion => deletion.Object == name) && lostEdits > 0) yield return new Finding(FindingKind.OverwrittenByDelete, subject, lostEdits);
         }
     }
 

@@ -23,6 +23,9 @@ public static class FootprintKnownFailures
     private const string DefaultWritingSystem =
         "The headwords in links between entries come from the default vernacular writing system, and FwLite's differ from FLEx's when that isn't the first one any more.";
 
+    private const string CreatedWritingSystem =
+        "Sync leaves the font of a new writing system to FLEx on purpose, and FwLite gets it only with the next sync. If Send/Receive failed after that, every later sync fails.";
+
     private const string RetryAddsWritingSystemAgain =
         "Send/Receive failed after a sync that added a writing system to FwLite. Every later sync fails, because the old synced state doesn't have it and FwLite does.";
 
@@ -129,6 +132,10 @@ public static class FootprintKnownFailures
             [new(SidesDiffer, "WritingSystems.Analysis.Abbreviation"), new(SecondSyncNotEmpty, "jsonPatch:WritingSystem")]),
         .. Bug(KnownFailure.NoIssueFound, RetryAddsWritingSystemAgain, "WritingSystemTests.WritingSystem_AddedInFlex",
             [new(Crash, "Retry: DuplicateObjectException in CrdtWritingSystemApi.CreateWritingSystem")]),
+        .. Bug(KnownFailure.NoIssueFound, RetryAddsWritingSystemAgain, "WritingSystemTests.WritingSystem_AddedInTheMiddleInFlex",
+            [new(Crash, "Retry: DuplicateObjectException in CrdtWritingSystemApi.CreateWritingSystem")]),
+        .. Bug(KnownFailure.NoIssueFound, CreatedWritingSystem, "WritingSystemTests.WritingSystem_CreatedInFwLite(Vernacular)", CreatedWritingSystemDiffers("Vernacular")),
+        .. Bug(KnownFailure.NoIssueFound, CreatedWritingSystem, "WritingSystemTests.WritingSystem_CreatedInFwLite(Analysis)", CreatedWritingSystemDiffers("Analysis")),
         .. Bug(KnownFailure.NoIssueFound, "An edit in FwLite after sync read the entries and before it saved the synced state. The next sync takes it for undone in FLEx.",
             "InterruptedSyncTests.EditBetweenTheSyncAndSavingItsState",
             [new(NotApplied, "LexSense.Gloss"), new(Damaged, "FwLite Sense.Gloss")]),
@@ -169,6 +176,13 @@ public static class FootprintKnownFailures
         new(SidesDiffer, "Entries.Senses.ExampleSentences.Translations (extra)", 2),
         new(SecondSyncNotEmpty, "AddTranslationChange", 2),
         new(SecondSyncNotEmpty, "RemoveTranslationChange", 2),
+    ];
+
+    private static Finding[] CreatedWritingSystemDiffers(string list) =>
+    [
+        new(SidesDiffer, $"WritingSystems.{list}.Font"),
+        new(SecondSyncNotEmpty, "jsonPatch:WritingSystem"),
+        new(Crash, "Retry: DuplicateObjectException in CrdtWritingSystemApi.CreateWritingSystem"),
     ];
 
     private static Finding[] DeletedWritingSystemIsBack =>

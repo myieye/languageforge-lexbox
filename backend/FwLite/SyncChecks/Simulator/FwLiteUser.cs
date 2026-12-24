@@ -43,6 +43,13 @@ public sealed class FwLiteUser : IAsyncDisposable
 
     public CrdtMiniLcmApi Api { get; private set; } = null!;
 
+    /// <summary>What happens right after the next sync, before the app notes that everything is sent. Runs once.</summary>
+    public Func<Task>? BeforeNoting { get; set; }
+
+    /// <summary>How many edits the app says are waiting to be sent.</summary>
+    public async Task<int> CountPendingCommits() =>
+        await _app.ServiceProvider.GetRequiredService<SyncRepository>().CountPendingCommits() ?? throw new InvalidOperationException("Couldn't count the pending commits");
+
     /// <summary>Downloads the project to a new device.</summary>
     public static async Task<FwLiteUser> Download(string folder, LexboxHub lexbox, DeviceClock clock)
     {
@@ -54,6 +61,42 @@ public sealed class FwLiteUser : IAsyncDisposable
         await user.OpenProject();
         return user;
     }
+
+    /// <summary>Opens a copy of a project that was downloaded before, as if it had been downloaded to this device. That takes a fraction of the time.</summary>
+    public static async Task<FwLiteUser> OpenCopy(string database, string folder, LexboxHub lexbox, DeviceClock clock, string userName)
+    {
+        Directory.CreateDirectory(folder);
+        var copy = Path.Combine(folder, Path.GetFileName(database));
+        File.Copy(database, copy);
+        await using (var connection = new SqliteConnection($"Data Source={copy};Pooling=False"))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE ProjectData SET ClientId = $client, LastUserName = $user, LastUserId = $user";
+            command.Parameters.AddWithValue("$client", Guid.NewGuid());
+            command.Parameters.AddWithValue("$user", userName);
+            await command.ExecuteNonQueryAsync();
+        }
+        var user = new FwLiteUser(folder, lexbox, clock);
+        user._project = user._app.ServiceProvider.GetRequiredService<CrdtProjectsService>().GetProject(SimulatedProject.Code)!;
+        await user.OpenProject();
+        return user;
+    }
+
+    /// <summary>Makes a project that has never been in FLEx, and uploads it.</summary>
+    public static async Task<FwLiteUser> CreateProject(string folder, LexboxHub lexbox, DeviceClock clock, Func<IMiniLcmApi, Task> addContents)
+    {
+        Directory.CreateDirectory(folder);
+        var user = new FwLiteUser(folder, lexbox, clock);
+        user._project = await user._app.ServiceProvider.GetRequiredService<CrdtProjectsService>().CreateProject(new(
+            SimulatedProject.Code, SimulatedProject.Code, SimulatedProject.Id, lexbox.Url,
+            AfterCreate: (services, _) => addContents(services.GetRequiredService<IMiniLcmApi>())));
+        await user.OpenProject();
+        await user.Sync();
+        return user;
+    }
+
+    public string Database => _project.DbPath;
 
     private async Task OpenProject() => Api = (CrdtMiniLcmApi)await _app.ServiceProvider.OpenCrdtProject(_project);
 
@@ -68,6 +111,14 @@ public sealed class FwLiteUser : IAsyncDisposable
 
     public Task Sync() => Sync(_app.ServiceProvider);
 
+    /// <summary>Syncs the way BackgroundSyncService does, while the project stays open: with services of its own.</summary>
+    public async Task SyncInBackground()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(_project);
+        await Sync(scope.ServiceProvider);
+    }
+
     // The steps of FwLiteShared's SyncService.ExecuteSync, which can't be used because it needs a login
     private async Task Sync(IServiceProvider services)
     {
@@ -76,6 +127,11 @@ public sealed class FwLiteUser : IAsyncDisposable
         var syncDate = DateTimeOffset.UtcNow;
         var result = await services.GetRequiredService<DataModel>().SyncWith(remote);
         if (!result.IsSynced) throw new InvalidOperationException($"Couldn't sync with {_lexbox.Url}");
+        if (BeforeNoting is { } action)
+        {
+            BeforeNoting = null;
+            await action();
+        }
         await services.GetRequiredService<SyncRepository>().UpdateSyncDate(syncDate);
     }
 

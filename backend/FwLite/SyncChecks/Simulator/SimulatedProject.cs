@@ -7,8 +7,11 @@ using SyncChecks.Projects;
 
 namespace SyncChecks.Simulator;
 
+/// <summary>Which real project a simulation starts with</summary>
+public enum StartProject { Small, Sena3 }
+
 /// <summary>
-/// The project every simulation starts with: a small real one, plus entries whose contents the tests know.
+/// The project every simulation starts with: a small real one unless a test asks for sena-3, plus entries whose contents the tests know.
 /// Setting it up takes a while, so each test process does it once and simulations get copies.
 /// </summary>
 public static class SimulatedProject
@@ -20,7 +23,7 @@ public static class SimulatedProject
     private const int EntryCount = 24;
     private const int SensesPerEntry = 3;
 
-    private static Task<string>? _repository;
+    private static readonly Dictionary<StartProject, string> Repositories = [];
 
     public static Guid EntryId(int entry) => new($"e0000000-0000-4000-8000-{entry:D12}");
 
@@ -34,16 +37,21 @@ public static class SimulatedProject
         .SelectMany(entry => Enumerable.Range(0, SensesPerEntry).Select(sense => (Id: SenseId(entry, sense), Name: $"{entry}.{sense}")).Prepend((Id: EntryId(entry), Name: $"{entry}")))
         .ToDictionary(known => known.Id, known => known.Name);
 
-    public static async Task AddTo(HgHub hub) => ProjectFiles.Copy(await (_repository ??= CreateRepository()), hub.RepositoryFolder(Code));
+    public static async Task AddTo(HgHub hub, StartProject start)
+    {
+        if (!Repositories.TryGetValue(start, out var repository)) Repositories[start] = repository = await CreateRepository(start);
+        ProjectFiles.Copy(repository, hub.RepositoryFolder(Code));
+    }
 
-    private static async Task<string> CreateRepository()
+    private static async Task<string> CreateRepository(StartProject start)
     {
         // Kept until the process ends
         var folder = Path.Combine(TestData.WorkspacesFolder, $"simulated-project-{Guid.NewGuid():N}");
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Directory.Delete(folder, true);
         var project = new FwDataProject(Code, folder);
         await SendReceiveHelpers.InitRepo(project.ProjectFolder);
-        ProjectFiles.Copy(ProjectFiles.SmallProject + "/.", project.ProjectFolder);
+        if (start == StartProject.Small) ProjectFiles.Copy(ProjectFiles.SmallProject + "/.", project.ProjectFolder);
+        else await AddSena3(project);
         await AddKnownEntries(project);
         RepairLikeAMerge(project);
 
@@ -61,6 +69,16 @@ public static class SimulatedProject
         var result = await SendReceiveHelpers.SendReceive(project, Code, hub.Url, FlexUser.HubLogin);
         if (!result.Success) throw new InvalidOperationException($"Couldn't send the project to the hub: {result.Output}");
         return hub.RepositoryFolder(Code);
+    }
+
+    private static async Task AddSena3(FwDataProject project)
+    {
+        var sena3 = new FwDataProject(project.Name, project.ProjectsPath + "-sena-3");
+        Directory.CreateDirectory(sena3.ProjectsPath);
+        new ProjectHistory(await SeedProject.Sena3.GetRepository()).CheckOut("tip", sena3);
+        File.Delete(Path.Combine(sena3.ProjectFolder, ".hg_archival.txt"));
+        ProjectFiles.Copy(sena3.ProjectFolder + "/.", project.ProjectFolder);
+        Directory.Delete(sena3.ProjectsPath, true);
     }
 
     // FLEx Bridge repairs the whole project after a merge. This one has old errors, and their repair would look like damage done by the merge.

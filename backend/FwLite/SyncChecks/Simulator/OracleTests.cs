@@ -184,6 +184,15 @@ public class OracleTests
     }
 
     [Fact]
+    public void ADeletedEntry_AfterItsSenseWasMovedOut()
+    {
+        _log.SetValue("a", App.FwLite, Owner, OtherEntry);
+        _log.Delete("b", App.FwLite, Entry, Sense);
+        Judge(With(Owner, OtherEntry) with { Objects = _start.Objects.Except([Entry]).ToHashSet() }).Should().BeEmpty();
+        Judge(Without(Entry, Sense)).Should().Equal(new Finding(OverwrittenByDelete, "LexEntry"));
+    }
+
+    [Fact]
     public void WhatAPlaceKnows_IsJudgedByWhatHasReachedIt()
     {
         var first = _log.EnterText("a", App.FwLite, Gloss);
