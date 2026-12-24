@@ -3799,6 +3799,10 @@ msgstr "Only change these when support asks you to."
 msgid "Only if editing was turned on for it, and only with your approval"
 msgstr "Only if editing was turned on for it, and only with your approval"
 
+#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
+msgid "Only possible in FieldWorks Classic"
+msgstr "Only possible in FieldWorks Classic"
+
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
 msgstr "Only project managers can add or change plugins."
@@ -4456,6 +4460,10 @@ msgstr "Remove audio"
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Remove from project"
 msgstr "Remove from project"
+
+#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
+msgid "Remove the components first"
+msgstr "Remove the components first"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Remove sense"

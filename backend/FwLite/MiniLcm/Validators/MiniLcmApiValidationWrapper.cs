@@ -14,11 +14,21 @@ public class MiniLcmApiValidationWrapperFactory(MiniLcmValidators validators) : 
     {
         return new MiniLcmApiValidationWrapper(api, validators);
     }
+
+    /// <summary>
+    /// The sync carries over changes that were already made elsewhere,
+    /// so it must accept morph type changes that users can't make here.
+    /// </summary>
+    public IMiniLcmApi CreateForSync(IMiniLcmApi api)
+    {
+        return new MiniLcmApiValidationWrapper(api, validators, allowAnyMorphTypeChange: true);
+    }
 }
 
 public partial class MiniLcmApiValidationWrapper(
     IMiniLcmApi api,
-    MiniLcmValidators validators) : IMiniLcmApi
+    MiniLcmValidators validators,
+    bool allowAnyMorphTypeChange = false) : IMiniLcmApi
 {
     private readonly IMiniLcmApi _api = api;
 
@@ -283,19 +293,22 @@ public partial class MiniLcmApiValidationWrapper(
         return await _api.CreateEntry(entry, options);
     }
 
-    public Task<Entry> UpdateEntry(Guid id, UpdateObjectInput<Entry> update)
+    public async Task<Entry> UpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {
-        return _api.UpdateEntry(id, update);
+        await ValidateMorphTypeChange(id, update);
+        return await _api.UpdateEntry(id, update);
     }
 
-    public Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update)
+    public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {
-        return _api.SubmitUpdateEntry(id, update);
+        await ValidateMorphTypeChange(id, update);
+        await _api.SubmitUpdateEntry(id, update);
     }
 
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
     {
         await validators.ValidateAndThrow(after);
+        await ValidateMorphTypeChange(before, after);
         // Only new links: an existing one may point at a sense that has since moved to another entry.
         var existing = before.Components.Concat(before.ComplexForms).Select(ComponentKey).ToHashSet();
         var existingVariants = before.VariantOf.Concat(before.Variants).Select(v => v.Key()).ToHashSet();
@@ -379,6 +392,36 @@ public partial class MiniLcmApiValidationWrapper(
                 if (removed?.Contains(link) is not true) yield return link;
             }
         }
+    }
+
+    private async Task ValidateMorphTypeChange(Guid entryId, UpdateObjectInput<Entry> update)
+    {
+        // Saves loading the entry for updates that leave the morph type alone
+        if (allowAnyMorphTypeChange || !update.Patch.Operations.Any(op =>
+                op.Path?.Contains(nameof(Entry.MorphType), StringComparison.OrdinalIgnoreCase) is true)) return;
+        var current = await ReadApi.GetEntry(entryId);
+        if (current is null) return;
+        var patched = current.Copy();
+        update.Apply(patched);
+        ThrowIfMorphTypeChangeNotAllowed(current, patched);
+    }
+
+    private async Task ValidateMorphTypeChange(Entry before, Entry after)
+    {
+        if (allowAnyMorphTypeChange || before.MorphType == after.MorphType) return;
+        // before may be out of date
+        var current = await ReadApi.GetEntry(after.Id);
+        if (current is not null) ThrowIfMorphTypeChangeNotAllowed(current, after);
+    }
+
+    private static void ThrowIfMorphTypeChangeNotAllowed(Entry current, Entry after)
+    {
+        if (current.MorphType == after.MorphType) return;
+        if (!current.MorphType.CanChangeTo(after.MorphType))
+            throw new ValidationException($"Cannot change the morph type from {current.MorphType} to {after.MorphType}. Change it in FieldWorks instead.");
+        // FieldWorks deletes the components of an entry that becomes a root
+        if (after.MorphType.IsRoot() && (current.Components.Count > 0 || after.Components.Count > 0))
+            throw new ValidationException($"Cannot change the morph type to {after.MorphType} while the entry has components. Remove them first.");
     }
 
     public Task DeleteEntry(Guid id)

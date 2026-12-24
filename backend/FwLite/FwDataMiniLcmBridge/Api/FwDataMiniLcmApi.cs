@@ -1940,6 +1940,26 @@ public class FwDataMiniLcmApi(
         return Task.FromResult(FromLexEntry(lexEntry));
     }
 
+    /// <summary>
+    /// Keeps the current type instead of throwing when FieldWorks would have to replace the form,
+    /// because older app versions can still sync such a change.
+    /// Components don't block a root here: the sync writes the morph type before it removes components.
+    /// </summary>
+    internal void SetMorphType(ILexEntry lexEntry, MorphTypeKind morphType)
+    {
+        var current = LcmHelpers.FromLcmMorphType(lexEntry.PrimaryMorphType);
+        if (current == morphType) return;
+        var form = lexEntry.LexemeFormOA;
+        // PrimaryMorphType can come from an allomorph, so also check the lexeme form itself
+        if (form is null || !current.CanChangeTo(morphType) || form is IMoAffixForm != morphType.IsAffix())
+        {
+            logger.LogWarning("Kept morph type {Current} of entry {EntryId}, changing it to {MorphType} is not supported",
+                current, lexEntry.Guid, morphType);
+            return;
+        }
+        form.MorphTypeRA = MorphTypeRepository.GetObject(LcmHelpers.ToLcmMorphTypeId(morphType)!.Value);
+    }
+
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
     {
         await Cache.DoUsingNewOrCurrentUOW("Update Entry",

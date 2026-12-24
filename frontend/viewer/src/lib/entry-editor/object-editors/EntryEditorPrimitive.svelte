@@ -16,6 +16,7 @@
   import type {Snippet} from 'svelte';
   import {tvt} from '$lib/views/view-text';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
+  import {morphTypeChangeProblem} from '$project/data/morph-type-change';
   import {morphTypeGroup, morphTypeGroupIndex} from '$project/data/morph-type-groups';
   import {t} from 'svelte-i18n-lingui';
 
@@ -26,7 +27,7 @@
     modalMode?: boolean;
     onchange?: (entry: IEntry, field: EntryFieldId) => void;
     publishInDescription?: Snippet;
-    /** Changing the morph type later can leave the lexeme form's markers inconsistent, so only a new entry may set it */
+    /** A new entry can get any morph type, an existing one only those FieldWorks can change it to without losing data */
     newEntry?: boolean;
     lexemeFormNotes?: Partial<Record<string, WsInputNote>>;
     /** Defaults to the view's vernacular writing systems */
@@ -65,6 +66,16 @@
     .map(mt => ({mt, group: morphTypeGroupIndex(mt.kind), label: morphTypeLabel(mt, writingSystemService)}))
     .toSorted((a, b) => a.group - b.group || a.label.localeCompare(b.label))
     .map(({mt}) => mt));
+
+  function morphTypeDisabledReason(kind: MorphTypeKind): string | undefined {
+    if (newEntry) return undefined;
+    switch (morphTypeChangeProblem(entry, kind)) {
+      case 'unsupported': return $t`Only possible in FieldWorks Classic`;
+      case 'hasComponents': return $t`Remove the components first`;
+    }
+  }
+  const canChangeMorphType = $derived(morphTypeOptions
+    .some(mt => mt.kind !== entry.morphType && !morphTypeDisabledReason(mt.kind)));
 </script>
 
 <Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(entryFields) } })}>
@@ -90,7 +101,8 @@
         labelSelector={(mt) => morphTypeLabel(mt, writingSystemService)}
         idSelector="id"
         groupSelector={(mt) => $t(morphTypeGroup(mt.kind).label)}
-        readonly={readonly || !newEntry}
+        disabledReason={(mt) => morphTypeDisabledReason(mt.kind)}
+        readonly={readonly || !canChangeMorphType}
         onchange={(mt) => {
           if (!mt) return;
           entry.morphType = mt.kind;

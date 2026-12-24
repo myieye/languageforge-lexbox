@@ -1,4 +1,5 @@
 using System.Globalization;
+using FluentValidation;
 
 namespace MiniLcm.Tests;
 
@@ -410,5 +411,130 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         var recreated = await Api.CreateEntry(initial);
         recreated.Should().NotBeNull();
         recreated.Should().BeEquivalentTo(initial);
+    }
+
+    public static TheoryData<MorphTypeKind, MorphTypeKind> AllowedMorphTypeChanges => new()
+    {
+        { MorphTypeKind.Stem, MorphTypeKind.Phrase },
+        { MorphTypeKind.Phrase, MorphTypeKind.Root },
+        { MorphTypeKind.Root, MorphTypeKind.BoundStem },
+        { MorphTypeKind.Particle, MorphTypeKind.Enclitic },
+        { MorphTypeKind.Prefix, MorphTypeKind.Suffix },
+        { MorphTypeKind.Infix, MorphTypeKind.SuffixingInterfix },
+        { MorphTypeKind.Simulfix, MorphTypeKind.Suprafix },
+    };
+
+    public static TheoryData<MorphTypeKind, MorphTypeKind> BlockedMorphTypeChanges => new()
+    {
+        { MorphTypeKind.Stem, MorphTypeKind.Suffix },
+        { MorphTypeKind.Prefix, MorphTypeKind.Proclitic },
+        { MorphTypeKind.Suffix, MorphTypeKind.Circumfix },
+        { MorphTypeKind.Circumfix, MorphTypeKind.Suffix },
+        { MorphTypeKind.Stem, MorphTypeKind.Unknown },
+    };
+
+    [Theory]
+    [MemberData(nameof(AllowedMorphTypeChanges))]
+    public async Task UpdateEntry_ChangesMorphTypeWithinFamily(MorphTypeKind from, MorphTypeKind to)
+    {
+        var before = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "word" } }, MorphType = from });
+        before.MorphType.Should().Be(from);
+        var after = before.Copy();
+        after.MorphType = to;
+
+        var updated = await Api.UpdateEntry(before, after);
+
+        updated.MorphType.Should().Be(to);
+        (await Api.GetEntry(before.Id))!.Should().BeEquivalentTo(after);
+    }
+
+    [Theory]
+    [MemberData(nameof(BlockedMorphTypeChanges))]
+    public async Task UpdateEntry_RejectsOtherMorphTypeChanges(MorphTypeKind from, MorphTypeKind to)
+    {
+        var before = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "word" } }, MorphType = from });
+        var after = before.Copy();
+        after.MorphType = to;
+        after.LexemeForm["en"] = "changed too";
+
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, after)).Should().ThrowAsync<ValidationException>();
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before.Id, new UpdateObjectInput<Entry>().Set(e => e.MorphType, to)))
+            .Should().ThrowAsync<ValidationException>();
+        await FluentActions.Awaiting(() => Api.SubmitUpdateEntry(before.Id, new UpdateObjectInput<Entry>().Set(e => e.MorphType, to)))
+            .Should().ThrowAsync<ValidationException>();
+
+        (await Api.GetEntry(before.Id))!.Should().BeEquivalentTo(before, "nothing may be written");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_ComparesMorphTypeWithTheCurrentEntry()
+    {
+        var suffix = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "word" } }, MorphType = MorphTypeKind.Suffix });
+        var outOfDate = suffix.Copy();
+        outOfDate.MorphType = MorphTypeKind.Stem;
+
+        // Asks for a change that looks fine, but isn't
+        var toRoot = outOfDate.Copy();
+        toRoot.MorphType = MorphTypeKind.Root;
+        await FluentActions.Awaiting(() => Api.UpdateEntry(outOfDate, toRoot)).Should().ThrowAsync<ValidationException>();
+
+        // Doesn't ask for a change
+        var otherField = outOfDate.Copy();
+        otherField.LexemeForm["en"] = "changed";
+        await Api.UpdateEntry(outOfDate, otherField);
+        // Asks for what it already is
+        await Api.UpdateEntry(outOfDate, suffix with { LexemeForm = new MultiString { { "en", "changed" } } });
+
+        var actual = await Api.GetEntry(suffix.Id);
+        actual!.MorphType.Should().Be(MorphTypeKind.Suffix);
+        actual.LexemeForm["en"].Should().Be("changed");
+    }
+
+    [Theory]
+    [InlineData(MorphTypeKind.Root)]
+    [InlineData(MorphTypeKind.BoundRoot)]
+    public async Task UpdateEntry_RejectsRootWithComponents(MorphTypeKind root)
+    {
+        var entry = (await Api.GetEntry(Entry1Id))!;
+        var component = (await Api.GetEntry(Entry2Id))!;
+        var withComponent = entry.Copy();
+        withComponent.Components = [ComplexFormComponent.FromEntries(entry, component)];
+
+        var addedTogether = withComponent.Copy();
+        addedTogether.MorphType = root;
+        await FluentActions.Awaiting(() => Api.UpdateEntry(entry, addedTogether)).Should().ThrowAsync<ValidationException>();
+        (await Api.GetEntry(Entry1Id))!.Components.Should().BeEmpty();
+
+        var complexForm = await Api.UpdateEntry(entry, withComponent);
+        var toRoot = complexForm.Copy();
+        toRoot.MorphType = root;
+        await FluentActions.Awaiting(() => Api.UpdateEntry(complexForm, toRoot)).Should().ThrowAsync<ValidationException>();
+
+        var toPhrase = complexForm.Copy();
+        toPhrase.MorphType = MorphTypeKind.Phrase;
+        (await Api.UpdateEntry(complexForm, toPhrase)).Components.Should().ContainSingle();
+
+        // A component may become a root
+        var rootComponent = component.Copy();
+        rootComponent.MorphType = root;
+        (await Api.UpdateEntry(component, rootComponent)).MorphType.Should().Be(root);
+    }
+
+    [Fact]
+    public async Task UpdateEntry_MorphTypeChangeUpdatesHeadwordsInLinks()
+    {
+        var suffix = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "ing" } }, MorphType = MorphTypeKind.Suffix });
+        var complexForm = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "going" } } };
+        complexForm.Components = [ComplexFormComponent.FromEntries(complexForm, suffix)];
+        complexForm = await Api.CreateEntry(complexForm);
+        complexForm.Components.Single().ComponentHeadword.Should().Be("-ing");
+
+        var prefix = suffix.Copy();
+        prefix.MorphType = MorphTypeKind.Prefix;
+        await Api.UpdateEntry(suffix, prefix);
+
+        (await Api.GetEntry(complexForm.Id))!.Components.Single().ComponentHeadword.Should().Be("ing-");
+        (await Api.SearchEntries("ing-").ToArrayAsync()).Select(e => e.Id).Should().Contain(suffix.Id);
+        (await Api.SearchEntries("-ing").ToArrayAsync()).Select(e => e.Id).Should().NotContain(suffix.Id);
     }
 }
