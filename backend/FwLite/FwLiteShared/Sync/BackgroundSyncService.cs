@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
 using Humanizer;
@@ -18,6 +19,8 @@ public class BackgroundSyncService(
     IHostApplicationLifetime? applicationLifetime = null) : BackgroundService, IBackgroundSyncService
 {
     private readonly Channel<CrdtProject> _syncResultsChannel = Channel.CreateUnbounded<CrdtProject>();
+    // By file, because every caller has its own CrdtProject object
+    private readonly ConcurrentDictionary<string, bool> _waiting = new();
     private bool _running;
 
     public void TriggerSync(Guid projectId, Guid? ignoredClientId = null)
@@ -52,7 +55,8 @@ public class BackgroundSyncService(
     public void TriggerSync(CrdtProject crdtProject)
     {
         if (!_running) throw new InvalidOperationException("Background sync service is not running");
-        _syncResultsChannel.Writer.TryWrite(crdtProject);
+        // A sync that hasn't started yet will take this change along. Without this, adding 1000 entries through the web API queues 1000 syncs.
+        if (_waiting.TryAdd(crdtProject.DbPath, true)) _syncResultsChannel.Writer.TryWrite(crdtProject);
     }
 
     private Task StartedAsync()
@@ -75,6 +79,8 @@ public class BackgroundSyncService(
             {
                 //todo, this might not be required, but I can't remember why I added it
                 await Task.Delay(100, stoppingToken);
+                // Before the sync reads anything, so that a change made from here on starts another one
+                _waiting.TryRemove(project.DbPath, out _);
                 await SyncProject(project, stoppingToken);
             }
         }

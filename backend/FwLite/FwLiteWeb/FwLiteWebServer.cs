@@ -73,12 +73,12 @@ public static class FwLiteWebServer
         IcuInit.TryInitialize(app.Logger);
         EnsureDataDirectoriesExist(app);
 // Configure the HTTP request pipeline.
+        app.UseOtherSiteGuard();
         if (app.Environment.IsDevelopment())
         {
             app.UseDirectoryBrowser();
         }
 
-        app.UseOtherSiteGuard();
         if (app.Services.GetRequiredService<IOptions<FwLiteWebConfig>>().Value.CorsAllowAny)
         {
             app.UseCors(policyBuilder =>

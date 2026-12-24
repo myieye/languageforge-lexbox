@@ -52,7 +52,7 @@ public static class LocalMiniLcmRoutes
     {
         var result = await next(context);
         var httpContext = context.HttpContext;
-        if (HttpMethods.IsGet(httpContext.Request.Method)) return result;
+        if (HttpMethods.IsGet(httpContext.Request.Method) || IsRefused(httpContext, result)) return result;
         var project = httpContext.Features.GetRequiredFeature<IProjectIdentifier>();
         if (project.DataFormat != ProjectDataFormat.Harmony) return result;
 
@@ -67,6 +67,13 @@ public static class LocalMiniLcmRoutes
                 .LogWarning(e, "Could not start a sync after a write through the API");
         }
         return result;
+    }
+
+    private static bool IsRefused(HttpContext context, object? result)
+    {
+        while (result is INestedHttpResult nested) result = nested.Result;
+        // An unreadable body only sets the status on the response
+        return context.Response.StatusCode >= 400 || result is IStatusCodeHttpResult { StatusCode: >= 400 };
     }
 
     private static async ValueTask<MiniLcmApiResolution> ResolveProject(HttpContext context)

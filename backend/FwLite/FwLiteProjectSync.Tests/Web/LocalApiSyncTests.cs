@@ -50,6 +50,18 @@ public class LocalApiSyncTests(LocalApiFixture server) : IClassFixture<LocalApiF
     }
 
     [Fact]
+    public async Task ARefusedWriteDoesNotTriggerASync()
+    {
+        using var otherId = await server.Client.PutAsJsonAsync($"{Api}/entry/{Guid.NewGuid()}",
+            new JsonObject { ["before"] = new JsonObject(), ["after"] = new JsonObject() });
+        otherId.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var noEntry = await server.Client.PostAsync($"{Api}/entry", new StringContent("null", Encoding.UTF8, "application/json"));
+        noEntry.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        server.Sync.Triggered.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task AFieldWorksProjectDoesNotSync()
     {
         const string code = "local-api-fwdata";

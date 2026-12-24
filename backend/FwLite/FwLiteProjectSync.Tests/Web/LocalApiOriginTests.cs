@@ -58,6 +58,22 @@ public class LocalApiOriginTests(LocalApiFixture server) : IClassFixture<LocalAp
             .Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Theory]
+    [InlineData("/API/Auth/Logout/lexbox.org")]
+    [InlineData("/%61pi/auth/logout/lexbox.org")]
+    [InlineData("//api/auth/logout/lexbox.org")]
+    [InlineData("/x/../api/auth/logout/lexbox.org")]
+    [InlineData("/api/auth/oauth-callback/../logout/lexbox.org")]
+    public async Task AnotherSpellingOfThePathDoesNotOpenTheApi(string path)
+    {
+        var url = new Uri(server.Url.GetLeftPart(UriPartial.Authority) + path, new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true });
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Add("Sec-Fetch-Site", "cross-site");
+        request.Headers.Add("Sec-Fetch-Mode", "navigate");
+        using var response = await server.Client.SendAsync(request);
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+    }
+
     [Fact]
     public async Task OtherSitesGetNoCorsPreflightApproval()
     {
