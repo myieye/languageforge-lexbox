@@ -57,8 +57,27 @@ public static class ReplayKnownFailures
             (WrongValue, "(writing system file).special/external-resources", [("594857a4001e", 1)])),
 
         .. SameBug("#3204",
-            "FLEx replaced a writing system with another. Sync adds the old one back to FLEx, doesn't find it there by its code, and crashes. That ended the scenario in its first sync.",
-            (Crash, "Forward: NullReferenceException in FwDataMiniLcmApi.MoveWritingSystem", [("547cdc6ee4d9", 1)])),
+            "FLEx replaced a writing system that has an old code, which FLEx would shorten today. Sync can't add it back to FLEx under that code, so only FwLite keeps it. On the way back, sync adds the new one to FLEx beside the old one.",
+            (DiffersFromImport, "WritingSystems.Analysis (count)", [("547cdc6ee4d9", 1)]),
+            (DiffersFromImport, "WritingSystems.Vernacular (count)", [("547cdc6ee4d9", 1)]),
+            (WrongValue, "LangProject.AnalysisWss", [("547cdc6ee4d9", 1)]),
+            (WrongValue, "LangProject.CurAnalysisWss", [("547cdc6ee4d9", 1)]),
+            (WrongValue, "LangProject.CurVernWss", [("547cdc6ee4d9", 1)]),
+            (WrongValue, "LangProject.VernWss", [("547cdc6ee4d9", 1)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
+            "The names of two private languages are missing in FLEx's files. Sync fills them in from FwLite, which creates the shared settings with an entry for each. The fourth object is the entry of the writing system that sync adds on the way back.",
+            (Damaged, "(shared settings).(created)", [("547cdc6ee4d9", 4)]),
+            (Echo, "Forward, FLEx files", [("547cdc6ee4d9", 1)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
+            "A writing system with an old code and the one with the shortened code get the same abbreviation when liblcm opens the project again. The edit of one changed the other.",
+            (LostOnSave, "WritingSystems.Analysis.Abbreviation", [("547cdc6ee4d9", 1)]),
+            (LostOnSave, "WritingSystems.Vernacular.Abbreviation", [("547cdc6ee4d9", 1)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
+            "FLEx uses its own names for registered languages, so the second sync takes back two names. It also brings the abbreviation from above to both lists.",
+            (SecondSyncNotEmpty, "Backward again, jsonPatch:WritingSystem", [("547cdc6ee4d9", 4)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a part of speech. FwLite doesn't sync its abbreviation, and sync fills it in from the name.",
