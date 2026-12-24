@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import type {IWritingSystem} from '$lib/dotnet-types';
+import type {ISemanticDomain, IWritingSystem} from '$lib/dotnet-types';
 import {useSemanticDomainSearch} from './semantic-domain-search.svelte';
 
 const SING = {id: 'de6b15d3-6409-4998-b03d-903133f4ad70', code: '4.2.3.3', name: {en: 'Sing', fr: 'Chanter'}};
@@ -25,12 +25,13 @@ describe('useSemanticDomainSearch', () => {
     project.analysis = analysis;
     const {search} = useSemanticDomainSearch();
     expect(search('choir')).toEqual([]); // starts loading the words
-    await vi.waitFor(() => expect(search('choir')).toHaveLength(1));
+    await vi.waitFor(() => expect(search('choir')).toEqual([{option: SING, reason: 'choir'}]));
   });
 
   it('leaves the English words out of a project without English', async () => {
-    project.analysis = ['fr'];
-    const {search} = useSemanticDomainSearch();
+    project.analysis = ['fr', 'enm']; // enm is Middle English
+    const {search, label} = useSemanticDomainSearch();
+    expect(label(SING as unknown as ISemanticDomain)).toBe('4.2.3.3 Chanter');
     search('choir');
     await import('$lib/semantic-domains/example-words.en.json');
     await new Promise((resolve) => setTimeout(resolve));

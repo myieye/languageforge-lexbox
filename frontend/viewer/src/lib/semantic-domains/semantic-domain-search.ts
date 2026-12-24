@@ -107,7 +107,7 @@ function parseQuery(filter: string): Query | undefined {
   return {
     typed,
     phrase: toTerm(typed.replace(OUTER_PUNCTUATION, '') || typed),
-    words: words.length > 1 ? [...new Set(words)].map(toTerm) : [],
+    words: words.length > 1 ? words.map(toTerm) : [],
   };
 }
 
@@ -190,7 +190,7 @@ function matchLoosely(d: IndexedDomain<unknown>, typed: string): Match | undefin
 }
 
 function matchDomain(d: IndexedDomain<unknown>, {typed, phrase, words}: Query): Match | undefined {
-  if (/\d/.test(phrase.text) && d.foldedLabel.startsWith(phrase.text)) return {tier: Tier.Code, order: 0, examples: []};
+  if (d.foldedLabel.startsWith(phrase.text)) return {tier: Tier.Code, order: 0, examples: []};
   return matchTerm(d, phrase) ?? matchEachWord(d, words) ?? matchLoosely(d, typed);
 }
 

@@ -80,12 +80,14 @@ describe('SemanticDomainSearch', () => {
 
   test('finds a word anywhere in a script without spaces', () => {
     expect(searchIn({'1 说话唱歌': [], '2 水': []}).labels('唱歌')).toEqual(['1 说话唱歌']);
+    expect(searchIn({'1 音乐': ['说话唱歌']}).reasons('唱歌')).toEqual(['说话唱歌']);
   });
 
   test('a script outside the basic plane still has whole words and beginnings of words', () => {
     // Adlam, where every letter takes two code units
     const {labels} = searchIn({'1 𞤢𞤣𞤤': [], '2 𞤢𞤣': [], '3 𞤥𞤢𞤣': []});
     expect(labels('𞤢𞤣').slice(0, 2)).toEqual(['2 𞤢𞤣', '1 𞤢𞤣𞤤']);
+    expect(searchIn({'1 𞤢𞤣𞤤 𞤥': [], '2 𞤢𞤣 𞤥': []}).labels('𞤢𞤣')[0]).toBe('2 𞤢𞤣 𞤥');
     expect(labels('𞤢𞤣')[2]).toBe('3 𞤥𞤢𞤣'); // only loosely, inside the word
   });
 
@@ -148,6 +150,21 @@ describe('SemanticDomainSearch', () => {
 
   test("finds a team's own code that starts with a letter", () => {
     expect(searchIn({'1 Vitamin a1': [], 'A1 Bark cloth': []}).labels('a1')).toEqual(['A1 Bark cloth', '1 Vitamin a1']);
+  });
+
+  test('looks for a whole word behind a longer word that starts the same', () => {
+    expect(searchIn({'1 Sing': [], '2 Singer who can sing': []}).labels('sing')).toEqual(['1 Sing', '2 Singer who can sing']);
+    expect(searchIn({'1 Singer': [], '2 Singer who can sing': []}).labels('sing')[0]).toBe('2 Singer who can sing');
+  });
+
+  test('several words find the domain that has them as whole words first, and name each example once', () => {
+    const {labels, reasons} = searchIn({'1 Zzz': ['fielder', 'riceless'], '2 Zzz': ['rice field']});
+    expect(labels('field rice')).toEqual(['2 Zzz', '1 Zzz']);
+    expect(reasons('field rice')[0]).toBe('rice field');
+  });
+
+  test('extra spaces do not break up a phrase', () => {
+    expect(searchIn({'1 Cooking': ['pot'], '2 Kitchen': ['cooking pot']}).labels('cooking   pot')[0]).toBe('2 Kitchen');
   });
 
   test('gives at most three words as the reason, best match first', () => {

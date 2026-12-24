@@ -41,7 +41,7 @@ export function useSemanticDomainSearch(importWords = importExampleWords) {
         domain,
         code: domain.code,
         name: name(domain),
-        exampleWords: (usesEnglish && exampleWords[domain.id]?.split('; ')) || [],
+        exampleWords: exampleWords[domain.id]?.split('; ') ?? [],
       })),
     ),
   );

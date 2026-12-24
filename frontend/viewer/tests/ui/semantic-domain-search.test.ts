@@ -34,7 +34,9 @@ test.describe('Semantic domain search', () => {
     const field = page.locator('[data-field-id="semanticDomains"]').getByRole('combobox');
     await field.click();
     await filter(page, 'choir');
-    await page.getByRole('option', {name: /^4\.2\.3\.3 Sing, choir/}).click();
+    const option = page.getByRole('option', {name: /^4\.2\.3\.3 Sing, choir/});
+    await expect(option).toContainText('choir');
+    await option.click();
     await page.keyboard.press('Escape');
     await expect(field).toContainText('4.2.3.3 Sing');
     await expect(field).not.toContainText('choir');
@@ -47,6 +49,7 @@ test.describe('Semantic domain search', () => {
     const options = page.getByRole('option');
     await expect(options.nth(0)).toHaveAccessibleName(/^4\.7\.3 Break the law, .*sin/);
     await expect(options.nth(1)).toHaveAccessibleName('4.2.3.3 Sing');
+    await expect(options.nth(0)).toContainText(/Break the law\s.*sin/);
     await options.nth(0).click();
     await expect(page.getByRole('combobox').filter({hasText: '4.7.3 Break the law'})).toBeVisible();
   });
