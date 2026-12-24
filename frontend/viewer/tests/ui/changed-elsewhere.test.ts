@@ -66,7 +66,7 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await page.locator('[data-field-id="definition"] [contenteditable="true"]').first().click();
     await page.keyboard.type('mine');
     await changeElsewhere(page, {definition: 'their definition'});
-    await expect(page.getByRole('status')).toContainText('Your text replaces "their definition"');
+    await expect(page.getByRole('status').filter({hasText: 'somewhere else'})).toContainText('Your text replaces "their definition"');
   });
 
   test('nothing is shown when another field changed', async ({page}) => {
