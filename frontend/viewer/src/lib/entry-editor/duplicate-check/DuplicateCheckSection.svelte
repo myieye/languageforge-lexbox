@@ -3,6 +3,7 @@
   component at the call site — would collapse its travel room and the pill would stop floating. -->
 <script lang="ts">
   import type {IEntry, ISense} from '$lib/dotnet-types';
+  import {tick} from 'svelte';
   import DuplicateCheck, {type DuplicateSummary} from './DuplicateCheck.svelte';
   import DuplicateSummaryPill from './DuplicateSummaryPill.svelte';
   import {fly} from 'svelte/transition';
@@ -22,10 +23,24 @@
 
   // Expand first: the widget sits near the end of the scrollable content, so without the
   // expanded list below it there isn't enough scroll room to bring its top up the dialog.
-  // WebKit doesn't scroll at all if the list is still opening.
+  // WebKit gives up on a smooth scroll if the content still changes height, so wait until it doesn't.
   async function jumpToDuplicates(): Promise<void> {
-    await duplicateCheck?.expand();
+    duplicateCheck?.expand();
+    await tick();
+    const scroller = duplicateWidgetEl?.closest('[data-slot="dialog-content"]');
+    if (scroller) await settledScrollHeight(scroller);
     duplicateWidgetEl?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+
+  /** Resolves once the scroll height has stayed the same for 5 frames, or after a second. */
+  async function settledScrollHeight(el: Element): Promise<void> {
+    const deadline = performance.now() + 1000;
+    let previous = el.scrollHeight;
+    for (let same = 0; same < 5 && performance.now() < deadline; ) {
+      await new Promise(requestAnimationFrame);
+      same = el.scrollHeight === previous ? same + 1 : 0;
+      previous = el.scrollHeight;
+    }
   }
 
   let duplicateWidgetVisible = $state(true);
