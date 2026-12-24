@@ -28,7 +28,7 @@ public class ComplexFormTests(ITestOutputHelper output) : FootprintTests(output)
     [Fact]
     public Task ComponentSense_MovedToAnotherEntryInFwLite() => Check(SyncedProject.Untidy, files =>
     {
-        var (complexForm, component, target) = (files.Entry("translations"), files.Entry("both lists"), files.Entry("pictures with gaps"));
+        var (complexForm, component, target) = (files.Entry("reduplicated reduplicated"), files.Entry("both lists"), files.Entry("pictures with gaps"));
         var sense = files.Senses(component)[0];
         return new()
         {

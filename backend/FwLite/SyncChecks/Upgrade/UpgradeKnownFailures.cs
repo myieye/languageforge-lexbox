@@ -42,9 +42,9 @@ public static class UpgradeKnownFailures
         Known(SidesDiffer, "Entries.Senses.SemanticDomains.OcmCodes", SemanticDomainDetails, BeforeSemanticDomainDetails, 1),
         Known(SidesDiffer, "Entries.Senses.SemanticDomains.LouwNidaCodes", SemanticDomainDetails, BeforeSemanticDomainDetails, 1),
         Known(SidesDiffer, "WritingSystems.Vernacular.Exemplars (count)", Exemplars, WithExemplars, 2),
-        // Once for each time the database is opened until it is migrated. A device that is updated too counts as well.
-        Known(ErrorLogged, "Microsoft.EntityFrameworkCore.Database.Command", CollationBeforeMigration, BeforeCollation, 5, onDeviceToo: 10),
-        Known(ErrorLogged, "Microsoft.EntityFrameworkCore.Query: SqliteException", CollationBeforeMigration, BeforeCollation, 5, onDeviceToo: 10),
+        // Once for each time the database is opened until it is migrated, also to look for a lock of a killed migration. A device that is updated too counts as well.
+        Known(ErrorLogged, "Microsoft.EntityFrameworkCore.Database.Command", CollationBeforeMigration, BeforeCollation, 9, onDeviceToo: 18),
+        Known(ErrorLogged, "Microsoft.EntityFrameworkCore.Query: SqliteException", CollationBeforeMigration, BeforeCollation, 9, onDeviceToo: 18),
         new(SidesDiffer, "Entries.Senses.SemanticDomains.Name", KnownFailure.NoIssueFound, RenamedSemanticDomain)
         {
             Scenarios = ((string[])[.. BeforeCollation, "old-6"]).ToDictionary(release => $"{SentWithNewer}({release})", _ => 4),

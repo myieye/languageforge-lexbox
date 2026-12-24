@@ -5,11 +5,8 @@ namespace SyncChecks.Footprint;
 
 public static class FootprintKnownFailures
 {
-    private const string DeletedPartOfSpeech =
-        "Sync deletes a part of speech in FLEx before it reads the entries, and FLEx clears it on its senses. Sync takes that for an edit in FLEx, so it stores a pointless change for each sense.";
-
     private const string DeletedListItem =
-        "The same order of steps as with a deleted part of speech, but for a list only the deleted item is removed again. That stores a pointless change and loses nothing.";
+        "Sync deletes the item in FLEx before it reads the entries, and FLEx takes it out of their lists. Sync takes that for an edit in FLEx, so it removes the item again. That stores a pointless change and loses nothing.";
 
     private const string HiddenWritingSystem = "FLEx keeps a hidden writing system. Sync takes it for deleted, and fails because it can't create it again.";
 
@@ -28,8 +25,6 @@ public static class FootprintKnownFailures
 
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
-        .. Bug(KnownFailure.NoIssueFound, DeletedPartOfSpeech, "PartOfSpeechTests.PartOfSpeechWithNestedOnes_DeletedInFwLite",
-            [new(StoredChangesDiffer, "SetPartOfSpeechChange, expected 0", 18), new(CountMismatch, "FwLite (made changes, reported none)")]),
         .. Bug(KnownFailure.NoIssueFound, DeletedListItem, "ReplacedListItemTests.SemanticDomain", [new(StoredChangesDiffer, "RemoveSemanticDomainChange, expected 0")]),
         .. Bug(KnownFailure.NoIssueFound, DeletedListItem, "ReplacedListItemTests.ComplexFormType", [new(StoredChangesDiffer, "RemoveComplexFormTypeChange, expected 0")]),
         .. Bug(KnownFailure.NoIssueFound, "Deleting a publication in FwLite leaves it in the entries that are in it. Only the next sync takes it out, after FLEx did.",
@@ -62,6 +57,16 @@ public static class FootprintKnownFailures
             new(NotApplied, "MoAffixAllomorph.(created)", 2),
             new(NotApplied, "MoAffixAllomorph.Form", 2),
             new(NotApplied, "MoAffixAllomorph.MorphType", 2),
+        ]),
+        .. Bug(KnownFailure.NoIssueFound, "A component is a sense that moved to another entry in FwLite. The link still names the old entry, and only the second sync repairs it.",
+            "ComplexFormTests.ComponentSense_MovedToAnotherEntryInFwLite",
+        [
+            new(SidesDiffer, "Entries.ComplexForms (count)", 2),
+            new(SidesDiffer, "Entries.Components.ComponentEntryId"),
+            new(SidesDiffer, "Entries.Components.ComponentHeadword"),
+            new(SecondSyncNotEmpty, "AddEntryComponentChange"),
+            new(SecondSyncNotEmpty, "delete:ComplexFormComponent"),
+            new(SecondSyncNotEmpty, "SetOrderChange:ComplexFormComponent"),
         ]),
         .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.WritingSystem_HiddenInFlex", [CannotCreateInFlex("Sync")]),
         .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.DefaultWritingSystem_HiddenInFlex", [CannotCreateInFlex("Sync")]),
