@@ -92,6 +92,16 @@ describe('mergeEdit', () => {
     expect(removed).toEqual({merged: entryWith(otherStored), conflicts: []});
   });
 
+  it('unticks a type and removes a link though the backend numbered the types anew', () => {
+    function entryWith(...types: object[]) {
+      return {id: 'e', variants: [{id: 'l', variantEntryId: 'v', mainEntryId: 'e', hideMinorEntry: false, comment: {}, types}]};
+    }
+    const before = entryWith({id: 'plural', order: 2}, {id: 'free', order: 3});
+    const stored = entryWith({id: 'plural', order: 1}, {id: 'free', order: 2});
+    for (const after of [entryWith({id: 'plural', order: 2}), {id: 'e', variants: []}])
+      expect(mergeEdit<object>(before, after, stored)).toEqual({merged: after, conflicts: []});
+  });
+
   it('reports everything when the entry is gone', () => {
     expect(mergeEdit<Entry | undefined>(entry('a'), entry('a typed'), undefined))
       .toEqual({merged: undefined, conflicts: [{texts: ['a typed'], deleted: false}]});

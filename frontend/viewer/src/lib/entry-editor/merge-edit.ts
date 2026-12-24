@@ -97,10 +97,13 @@ export function same(a: unknown, b: unknown): boolean {
   return comparable(a) === comparable(b);
 }
 
-/** Ignores what the backend changes when it stores a text: it decomposes it, and omits an empty one. */
+/**
+ * Ignores what the backend changes when it stores an entry: it decomposes a text, omits an empty one and gives a
+ * link's types other order numbers.
+ */
 function comparable(value: unknown): string | undefined {
-  return JSON.stringify(value, (_key, part: unknown) => {
-    if (part === '' || part === null || (isRichString(part) && !asString(part))) return undefined;
+  return JSON.stringify(value, (key, part: unknown) => {
+    if (key === 'order' || part === '' || part === null || (isRichString(part) && !asString(part))) return undefined;
     if (!part || typeof part !== 'object' || Array.isArray(part)) return part;
     if (isComponent(part)) return idOf(part);
     if (isVariantLink(part)) return [idOf(part), part.types, part.hideMinorEntry, part.comment];
