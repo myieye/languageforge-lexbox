@@ -1,0 +1,16 @@
+Made up: Harmony goes on from the newest checkpoint when it gets commits that are older. They are stored but never applied.
+Test: DisplayName~LateEditsTests
+Finding: DevicesDiffer: Entries.Note
+diff --git a/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs b/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs
+index be121986f..ed041ecea 100644
+--- a/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs
++++ b/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs
+@@ -507,7 +507,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
+         if (newCommits.Count == 0) return new ReplayWindow(null, []);
+         _dbContext.AddRange(newCommits);
+         await _dbContext.SaveChangesAsync();
+-        return await ReplayWindowFrom(newCommits.MinBy(c => c.CompareKey)!);
++        return await ReplayWindowFrom(await CurrentCommits().DefaultOrderDescending().FirstAsync());
+     }
+ 
+     public HybridDateTime? GetLatestDateTime()

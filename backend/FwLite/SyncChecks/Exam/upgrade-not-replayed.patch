@@ -1,0 +1,16 @@
+Made up: opening an old project doesn't make its data again from its history, so it differs from the same project downloaded anew.
+Test: DisplayName~EditsOnBothSides
+Finding: ReplayDiffers: Entries.MorphType
+diff --git a/backend/FwLite/LcmCrdt/CurrentProjectService.cs b/backend/FwLite/LcmCrdt/CurrentProjectService.cs
+index 8a424fb85..97362ee2f 100644
+--- a/backend/FwLite/LcmCrdt/CurrentProjectService.cs
++++ b/backend/FwLite/LcmCrdt/CurrentProjectService.cs
+@@ -123,7 +123,7 @@ public class CurrentProjectService(
+             {
+                 await using var dbContext = await DbContextFactory.CreateDbContextAsync();
+                 await dbContext.Database.MigrateAsync();
+-                await ReconcileModelVersions();
++                _ = (Func<Task>)ReconcileModelVersions;
+ 
+                 if (EntrySearchServiceFactory is not null)
+                 {
