@@ -16,7 +16,7 @@
   import {AllSelection, EditorState, Selection, TextSelection} from 'prosemirror-state';
   import {keymap} from 'prosemirror-keymap';
   import {baseKeymap} from 'prosemirror-commands';
-  import {undo, redo, history} from 'prosemirror-history';
+  import {closeHistory, undo, redo, history} from 'prosemirror-history';
   import {onDestroy, onMount, untrack} from 'svelte';
   import {watch} from 'runed';
   import type {HTMLAttributes} from 'svelte/elements';
@@ -263,7 +263,9 @@
     // The history only adds the composed text to the same undo step if it goes where the last step made its change,
     // so this is a single step that covers the whole field
     const replaceAll = view.state.tr.replaceWith(0, doc.content.size, tr.doc.content);
-    view.dispatch(replaceAll.setSelection(TextSelection.create(replaceAll.doc, tr.selection.from)));
+    const withCaret = replaceAll.setSelection(TextSelection.create(replaceAll.doc, tr.selection.from));
+    // Covering the whole field, it would otherwise join the undo step of an edit made elsewhere just before
+    view.dispatch(closeHistory(withCaret));
   }
 
   function isBr(node: Node | null): boolean {
