@@ -90,4 +90,29 @@ test.describe('Morph type of an existing entry', () => {
     await page.getByRole('option', {name: 'phrase', exact: true}).click();
     await expect.poll(() => savedMorphType(page, id)).toBe('Phrase');
   });
+
+  test('a refused type is put back, so later edits can still be saved', async ({page}) => {
+    const id = await openWord(page, 'Stem');
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const updateEntry = api.updateEntry.bind(api);
+      // e.g. another device just added a component, and the open entry doesn't show it yet
+      api.updateEntry = (before, after) => before.morphType === after.morphType
+        ? updateEntry(before, after)
+        : Promise.reject(new Error('Refused morph type'));
+    });
+    const select = morphTypeField(page).getByRole('combobox');
+    const citationForm = page.locator('[data-field-id="citationForm"]:visible').getByRole('textbox').first();
+    await select.click();
+    await page.getByRole('option', {name: 'root', exact: true}).click();
+    await expect(page.getByText('Refused morph type').first()).toBeVisible();
+    await expect(select).toHaveText('stem');
+
+    await citationForm.fill('typed later');
+    await citationForm.blur();
+
+    await expect.poll(() => page.evaluate(async (id) =>
+      Object.values((await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))?.citationForm ?? {}), id)).toContain('typed later');
+    expect(await savedMorphType(page, id)).toBe('Stem');
+  });
 });
