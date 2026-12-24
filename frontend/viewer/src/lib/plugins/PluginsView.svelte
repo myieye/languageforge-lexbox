@@ -180,7 +180,7 @@
 
     <!-- No role="alert": a live region would read the whole list aloud when it expands. -->
     <Alert role={null}>
-      <Icon icon="i-mdi-shield-alert-outline" class="text-warning" />
+      <Icon icon="i-mdi-shield-alert-outline" class="text-amber-500" />
       <Collapsible.Root class="col-start-2" data-testid="plugin-abilities">
         <AlertDescription>
           <span>
