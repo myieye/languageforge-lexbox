@@ -2,6 +2,7 @@ using System.Diagnostics;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SIL.Harmony;
 
 namespace LcmCrdt.Data;
 
@@ -69,5 +70,21 @@ public class SyncRepository(IDbContextFactory<LcmCrdtDbContext> dbContextFactory
             logger.LogError(e, "Failed to find most recent commit date");
             return null;
         }
+    }
+
+    /// <summary>
+    /// A peer may send commits we already have, e.g. when it retries, or resends all of a client's commits to recover missing ones.
+    /// </summary>
+    public async Task<Commit[]> WithoutKnownCommits(Commit[] commits)
+    {
+        if (commits.Length == 0) return [];
+        var ids = commits.Select(c => c.Id).ToArray();
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        // EF.Parameter sends the ids as one parameter, a first sync can hold more commits than SQLite allows parameters
+        var known = await dbContext.Set<Commit>()
+            .Where(c => EF.Parameter(ids).Contains(c.Id))
+            .Select(c => c.Id)
+            .ToHashSetAsync();
+        return [.. commits.Where(c => !known.Contains(c.Id))];
     }
 }

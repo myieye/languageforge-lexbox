@@ -21,6 +21,7 @@ public class SyncResultsProcessor(
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
     LocalCommentReadStatusService commentReadStatusService,
+    SyncRepository syncRepository,
     ILogger<SyncResultsProcessor> logger)
 {
     /// <summary>
@@ -30,7 +31,7 @@ public class SyncResultsProcessor(
     /// </summary>
     public async Task<SyncResults> SyncWith(ISyncable remote, bool skipNotifications = false)
     {
-        var recorder = new SyncRecorder(remote);
+        var recorder = new SyncRecorder(remote, syncRepository);
         try
         {
             return await dataModel.SyncWith(recorder);
@@ -52,7 +53,7 @@ public class SyncResultsProcessor(
         }
     }
 
-    private class SyncRecorder(ISyncable remote) : ISyncable
+    private class SyncRecorder(ISyncable remote, SyncRepository syncRepository) : ISyncable
     {
         public Commit[] Received { get; private set; } = [];
         public Exception? SendError { get; private set; }
@@ -60,7 +61,8 @@ public class SyncResultsProcessor(
         public async Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads)
         {
             var changes = await remote.GetChanges(otherHeads);
-            Received = changes.MissingFromClient;
+            // Processing a commit again would mark a comment that has been read as unread
+            Received = await syncRepository.WithoutKnownCommits(changes.MissingFromClient);
             return changes;
         }
 
