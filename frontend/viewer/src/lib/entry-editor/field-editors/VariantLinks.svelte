@@ -2,7 +2,9 @@
   import EntryOrSensePicker, {type EntrySenseSelection} from '../EntryOrSensePicker.svelte';
   import EntryOrSenseItemList from '../EntryOrSenseItemList.svelte';
   import VariantTypesMenu from './VariantTypesMenu.svelte';
+  import {onEditorCommit} from '$lib/components/editor/editor-root.svelte';
   import {Button} from '$lib/components/ui/button';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
   import {randomId} from '$lib/utils';
   import type {IEntry, ISense, IVariant} from '$lib/dotnet-types';
   import {useDefaultVariantTypes, useVariantTypeNames, useVariantTypes, useWritingSystemService} from '$project/data';
@@ -39,7 +41,7 @@
   const refuseLink = useRefuseLink();
   const linkedEntries = useLinkedEntries(() => value.map(linkedEntryId));
 
-  // Saved together when the menu closes: a save per tick would be compared with an entry the previous one hadn't updated yet
+  // Saved together when the menu closes, so that they are one change in the history
   let pending = $state<{key: string; toggles: TypeToggle[]}>();
 
   function typesOf(variant: IVariant): IVariant['types'] {
@@ -58,6 +60,10 @@
     pending = undefined;
     if (!removed) onchange(value);
   }
+
+  // The menu may still be open then
+  onEditorCommit(saveTypes);
+  useIdleService().onLeaving(saveTypes);
 
   // A sync can bring a link whose type arrived after the list was loaded
   const variantTypes = useVariantTypes();

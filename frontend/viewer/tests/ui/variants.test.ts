@@ -456,6 +456,62 @@ test.describe('Variants', () => {
     await expect(page.locator('[data-field-id="citationForm"]').getByRole('textbox').first()).toHaveValue('by someone else');
   });
 
+  for (const leave of ['going back to another word', 'hiding the page'] as const) {
+    test(`types ticked in a menu that is still open are saved when ${leave}`, async ({page}) => {
+      const {projectPage, seeded} = await open(page);
+      await projectPage.selectEntryByFilter(seeded.dialect.headword);
+      await field(page, 'variantOf').getByRole('button', {name: seeded.main.headword}).click();
+      await page.getByRole('menuitem', {name: 'Go to Word'}).click();
+      const chip = field(page, 'variants').getByRole('button', {name: seeded.plural.headword});
+      await chip.click();
+      await page.getByRole('menuitemcheckbox', {name: 'Free Variant'}).click();
+      await expect(chip).toContainText('Plural, Free Variant');
+      expect((await storedLinks(page, seeded.plural.id, 'variantOf'))[0].types).toHaveLength(1);
+
+      if (leave === 'hiding the page') {
+        await page.evaluate(() => {
+          Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+      } else {
+        await page.goBack();
+        await expect(field(page, 'variantOf')).toContainText(seeded.main.headword);
+      }
+      await expect.poll(async () => (await storedLinks(page, seeded.plural.id, 'variantOf'))[0].types)
+        .toEqual([{id: pluralType, order: 1}, {id: freeType, order: 2}]);
+    });
+  }
+
+  for (const id of ['variants', 'components'] as const) {
+    test(`going back while a link in ${id} is being checked doesn't add it to the other word`, async ({page}) => {
+      const {projectPage, seeded} = await open(page);
+      await projectPage.selectEntryByFilter(seeded.plural.headword);
+      await field(page, 'variantOf').getByRole('button', {name: seeded.main.headword}).click();
+      await page.getByRole('menuitem', {name: 'Go to Word'}).click();
+      await expect(field(page, 'variants')).toContainText(seeded.plural.headword);
+      await page.evaluate(() => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const original = api.getEntriesByIds.bind(api);
+        api.getEntriesByIds = async ids => {
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          document.body.dataset.checked = 'true';
+          return original(ids);
+        };
+      });
+      function readBoth() {
+        return page.evaluate(ids => Promise.all(ids.map(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))), [seeded.main.id, seeded.plural.id]);
+      }
+      const stored = await readBoth();
+      await page.locator(`[data-field-id="${id}"]`).getByRole('button', {name: id === 'variants' ? 'Variant' : 'Component', exact: true}).click();
+      await pick(page.getByRole('dialog'), seeded.free.headword);
+      await page.goBack();
+      await expect(page.locator('body[data-checked]')).toBeAttached();
+      await page.waitForTimeout(500);
+      expect(await readBoth()).toEqual(stored);
+      await expect(page.getByRole('dialog')).toBeHidden();
+    });
+  }
+
   test('a word or meaning that someone else deleted while the dialog was open is refused with a message', async ({page}) => {
     const {projectPage, seeded} = await open(page);
     await projectPage.selectEntryByFilter(seeded.free.headword);

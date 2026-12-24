@@ -11,6 +11,7 @@
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {SortField} from '$lib/dotnet-types';
+  import {onEditorCommit} from '$lib/components/editor/editor-root.svelte';
   import NewEntryButton from './NewEntryButton.svelte';
   import {resource, watch} from 'runed';
   import {Button, buttonVariants} from '$lib/components/ui/button';
@@ -130,6 +131,9 @@
     pick?.(selection);
     open = false;
   }
+
+  // Another entry is about to be shown, e.g. after going back: what is picked would be linked to that one
+  onEditorCommit(() => (open = false));
 
   $effect(() => {
     if (!open) {
