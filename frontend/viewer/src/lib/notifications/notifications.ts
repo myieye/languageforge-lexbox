@@ -37,7 +37,9 @@ type ToastOptions = {
 }
 
 type PromiseToastOptions<T> = Omit<ToastOptions, 'type'> &
-  Pick<NonNullable<Parameters<typeof toast.promise<T>>[1]>, 'loading' | 'success' | 'error' | 'action'>;
+  Pick<NonNullable<Parameters<typeof toast.promise<T>>[1]>, 'loading' | 'success' | 'error' | 'action'> & {
+    errorAction?: NonNullable<Parameters<typeof toast.error>[1]>['action'];
+  };
 
 function getToaster(type: NotificationType): ToasterFn {
   return type === 'plain' ? toast : toast[type];
@@ -60,6 +62,8 @@ export class AppNotification {
     toast.error(message, {
       duration: INFINITY,
       description: detail,
+      // the icon masks the whole button, so it's only for this one without a label
+      classes: {actionButton: 'group-[.toast]:i-mdi-content-copy group-[.toast]:[&.copied]:i-mdi-check'},
       action: {
         label: '',
         onClick: (event) => {
@@ -84,9 +88,20 @@ export class AppNotification {
     };
   }
 
+  /** `action` is offered only once the promise succeeds, `errorAction` only once it fails */
   public static promise<T>(promise: Promise<T>, options: PromiseToastOptions<T>) {
-    const { timeout = 'infinite', ...rest } = options;
-    return toast.promise(promise, { duration: pickDuration(timeout), ...rest });
+    const { timeout = 'infinite', action, errorAction, success, error, ...rest } = options;
+    const id = toast.promise(promise, { duration: pickDuration(timeout), success, error, ...rest });
+    // an action passed to toast.promise would show in every state
+    promise.then(
+      (result) => {
+        if (action && success) toast.success(typeof success === 'function' ? success(result) : success, { id, action });
+      },
+      (reason) => {
+        if (errorAction && error) toast.error(typeof error === 'function' ? error(reason) : error, { id, action: errorAction });
+      },
+    );
+    return id;
   }
 
   public static displayAction(message: string, action: NotificationAction, options?: Omit<ToastOptions, 'timeout'> | NotificationType): void {
