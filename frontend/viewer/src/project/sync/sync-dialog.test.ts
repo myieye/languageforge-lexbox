@@ -9,6 +9,9 @@ import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserPro
 import {ProjectSyncStatusEnum} from '$lib/dotnet-types/generated-types/LexCore/Sync/ProjectSyncStatusEnum';
 import type {IPendingCommits} from '$lib/dotnet-types/generated-types/FwLiteShared/Sync/IPendingCommits';
 import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
+import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
+import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
+import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
 import {FolderSyncStatus} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/FolderSyncStatus';
 
 vi.stubGlobal('matchMedia', (query: string) => ({
@@ -221,6 +224,138 @@ describe('SyncDialog', () => {
     expect(syncService.getSyncStatus).toHaveBeenCalledOnce();
   }, 60_000);
 
+  it('uploads this device\'s changes before loading the FieldWorks Classic status', async () => {
+    const syncService = fakeSyncService();
+    let finishUpload!: () => void;
+    syncService.executeSync.mockImplementation(() => new Promise(resolve => {
+      finishUpload = () => resolve({isSynced: true, missingFromLocal: [], missingFromRemote: []});
+    }));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledOnce());
+    expect(syncService.getSyncStatus).not.toHaveBeenCalled();
+    finishUpload();
+    await vi.waitFor(() => expect(syncService.getSyncStatus).toHaveBeenCalledOnce());
+  }, 60_000);
+
+  it('won\'t sync with FieldWorks Classic when this device\'s unsent changes can\'t be counted', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []}));
+    syncService.countUnsentChanges.mockImplementation(() => Promise.resolve(undefined));
+    syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
+      status: ProjectSyncStatusEnum.ReadyToSync,
+      pendingCrdtChanges: 0,
+      pendingMercurialChanges: 0,
+    }));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    const syncButton = getButton(/^\s*Sync\s*$/);
+    await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
+    const notifications = await import('$lib/notifications/notifications');
+    const display = vi.spyOn(notifications.AppNotification, 'display');
+    syncButton.click();
+    await vi.waitFor(() => expect(display).toHaveBeenCalledWith(expect.stringContaining(`haven't been uploaded to Lexbox`), {type: 'warning'}));
+    expect(syncService.triggerFwHeadlessSync).not.toHaveBeenCalled();
+    display.mockRestore();
+  }, 60_000);
+
+  it('says that changes aren\'t uploaded when Lexbox refuses them', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.reject(new Error('refused')));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    await vi.waitFor(() => expect(syncService.getSyncStatus).toHaveBeenCalled());
+    logged.mockRestore();
+  }, 60_000);
+
+  it('still syncs with FieldWorks Classic after a failed upload if this device has nothing unsent', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.reject(new Error('FieldWorks Lite is likely out of date.')));
+    syncService.countUnsentChanges.mockImplementation(() => Promise.resolve(0));
+    syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
+      status: ProjectSyncStatusEnum.ReadyToSync,
+      pendingCrdtChanges: 0,
+      pendingMercurialChanges: 1,
+    }));
+    const notifications = await import('$lib/notifications/notifications');
+    const shownError = vi.spyOn(notifications.AppNotification, 'error');
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    const syncButton = getButton(/^\s*Sync\s*$/);
+    await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
+    expect(shownError).toHaveBeenCalledWith(expect.stringContaining('likely out of date'), expect.anything());
+    expect(document.body.textContent).not.toContain(`haven't been uploaded to Lexbox`);
+    syncButton.click();
+    await vi.waitFor(() => expect(syncService.triggerFwHeadlessSync).toHaveBeenCalledOnce());
+    shownError.mockRestore();
+  }, 60_000);
+
+  it('stops warning once a sync in the background has uploaded the changes', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []}));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+
+    const syncEvent = {type: FwEventType.Sync, isGlobal: false, status: SyncStatus.Success} satisfies ISyncEvent;
+    const projectEvent = {type: FwEventType.ProjectEvent, isGlobal: true, project: {name: 'test-project'} as IProjectEvent['project'], event: syncEvent} satisfies IProjectEvent;
+    (await import('$lib/services/event-bus')).useEventBus().notifyEvent(projectEvent);
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain(`haven't been uploaded to Lexbox`));
+  }, 60_000);
+
+  it('warns when both the upload and counting unsent changes fail', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.reject(new Error('refused')));
+    syncService.countUnsentChanges.mockImplementation(() => Promise.reject(new Error('failed')));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    logged.mockRestore();
+  }, 60_000);
+
+  it('reuses the upload from opening the FieldWorks Classic view when syncing', async () => {
+    const syncService = fakeSyncService();
+    syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
+      status: ProjectSyncStatusEnum.ReadyToSync,
+      pendingCrdtChanges: 0,
+      pendingMercurialChanges: 1, // or the dialog would close itself later, during another test
+    }));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    const syncButton = getButton(/^\s*Sync\s*$/);
+    await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
+    syncButton.click();
+    await vi.waitFor(() => expect(syncService.triggerFwHeadlessSync).toHaveBeenCalledOnce());
+    expect(syncService.executeSync).toHaveBeenCalledOnce();
+  }, 60_000);
+
+  it('won\'t sync with FieldWorks Classic while this device\'s changes aren\'t on Lexbox', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []}));
+    syncService.countUnsentChanges.mockImplementation(() => Promise.resolve(2));
+    syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
+      status: ProjectSyncStatusEnum.ReadyToSync,
+      pendingCrdtChanges: 0,
+      pendingMercurialChanges: 0,
+    }));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`Changes on this device haven't been uploaded to Lexbox yet`));
+    const syncButton = getButton(/^\s*Sync\s*$/);
+    await vi.waitFor(() => expect(syncButton.disabled).toBe(false));
+    const notifications = await import('$lib/notifications/notifications');
+    const display = vi.spyOn(notifications.AppNotification, 'display');
+    syncButton.click();
+    await vi.waitFor(() => expect(display).toHaveBeenCalledWith(expect.stringContaining(`haven't been uploaded to Lexbox`), {type: 'warning'}));
+    expect(syncService.executeSync).toHaveBeenCalledTimes(2);
+    expect(syncService.triggerFwHeadlessSync).not.toHaveBeenCalled();
+    display.mockRestore();
+  }, 60_000);
+
   // Folder sync is a beta feature, and asks for a name before the first sync in a project without a Lexbox user
   async function enableFolderSync(authorName = 'Test User') {
     (await import('$lib/feature-flags/feature-flags.svelte')).featureFlags.channel = 'beta';
@@ -301,6 +436,37 @@ describe('SyncDialog', () => {
     // The method list shows the new folder too
     back();
     await vi.waitFor(() => expect(methodButtons()).toContainEqual(expect.stringContaining(String.raw`Sync with E:`)));
+  }, 60_000);
+
+  it('uploads again after a folder sync, which can bring in commits that aren\'t on Lexbox', async () => {
+    await setFolderSyncSupport(() => Promise.resolve(String.raw`E:\test-project`));
+    const syncService = fakeSyncService();
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledOnce());
+    back();
+    await chooseMethod('USB Drive / Folder');
+    await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
+    await vi.waitFor(() => expect(syncService.syncWithFolder).toHaveBeenCalled());
+    await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledTimes(2));
+  }, 60_000);
+
+  it('keeps the not-uploaded warning after a folder sync, which doesn\'t reach Lexbox', async () => {
+    await setFolderSyncSupport(() => Promise.resolve(String.raw`E:\test-project`));
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.resolve({isSynced: false, missingFromLocal: [], missingFromRemote: []}));
+    syncService.countUnsentChanges.mockImplementation(() => Promise.resolve(2));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    back();
+    await chooseMethod('USB Drive / Folder');
+    await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
+    // The upload after the folder sync fails too, and counts again
+    await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledTimes(2));
+    back();
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
   }, 60_000);
 
   it('hides folder sync outside the beta channel', async () => {
