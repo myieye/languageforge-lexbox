@@ -426,6 +426,56 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task PartOfSpeechDeletedInFwData_CanBeAddedAgainInCrdt()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var verb = new PartOfSpeech { Id = new Guid("86ff66f6-0774-407a-a0dc-3eeaf873daf7"), Name = { { "en", "Verb" } }, Predefined = true };
+        await fwdataApi.CreatePartOfSpeech(verb);
+        await _syncService.Import(crdtApi, fwdataApi);
+        await fwdataApi.DeletePartOfSpeech(verb.Id);
+        await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        (await crdtApi.GetPartOfSpeech(verb.Id)).Should().BeNull();
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var senseId = (await crdtApi.GetEntry(_testEntry.Id))!.Senses[0].Id;
+
+        await crdtApi.CreatePartOfSpeech(verb);
+        await crdtApi.SetSensePartOfSpeech(senseId, verb.Id);
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        (await fwdataApi.GetPartOfSpeech(verb.Id))!.Name["en"].Should().Be("Verb");
+        (await fwdataApi.GetEntry(_testEntry.Id))!.Senses[0].PartOfSpeechId.Should().Be(verb.Id);
+        await AssertNextSyncIsQuiet();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechRenamedOnBothSides_EndsUpTheSame_AndKeepsTheAbbreviation()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var before = await CreatePartOfSpeechInFwData("Adverb");
+        var lcmPos = fwdataApi.Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(before.Id);
+        void EditInFieldWorks(Action edit) => UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Edit POS",
+            "Revert POS", fwdataApi.Cache.ServiceLocator.ActionHandler, edit);
+        EditInFieldWorks(() => lcmPos.Abbreviation.set_String(fwdataApi.Cache.DefaultAnalWs, "adv"));
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        EditInFieldWorks(() => lcmPos.Name.set_String(fwdataApi.Cache.DefaultAnalWs, "From FieldWorks"));
+        var after = before.Copy();
+        after.Name["en"] = "From Lite";
+        await crdtApi.UpdatePartOfSpeech(before, after, crdtApi);
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        (await crdtApi.GetPartOfSpeech(before.Id))!.Name["en"].Should().Be("From FieldWorks");
+        (await fwdataApi.GetPartOfSpeech(before.Id))!.Name["en"].Should().Be("From FieldWorks");
+        lcmPos.Abbreviation.AnalysisDefaultWritingSystem.Text.Should().Be("adv");
+        await AssertNextSyncIsQuiet();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task PartsOfSpeechSyncInEntries()
     {
         var crdtApi = _fixture.CrdtApi;

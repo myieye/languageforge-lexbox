@@ -332,6 +332,9 @@ public class FwDataMiniLcmApi(
                 UpdateLcmMultiString(lcmPartOfSpeech.Name, partOfSpeech.Name);
                 // FieldWorks shows a part of speech by its abbreviation, and *** without one
                 UpdateLcmMultiString(lcmPartOfSpeech.Abbreviation, partOfSpeech.Name);
+                // FieldWorks recognizes its catalog's items by this, and would add this one again with the same guid
+                if (PartOfSpeechCatalog.GetSourceId(partOfSpeech.Id) is { } sourceId)
+                    lcmPartOfSpeech.CatalogSourceId = sourceId;
             });
         return Task.FromResult(FromLcmPartOfSpeech(
             lcmPartOfSpeech ?? throw new InvalidOperationException("Part of speech was not created")));
