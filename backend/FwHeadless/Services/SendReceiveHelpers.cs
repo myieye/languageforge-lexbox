@@ -167,7 +167,7 @@ public static class SendReceiveHelpers
 
     /// <summary>
     /// Whether FieldWorks users have moved on to a branch with a newer model than ours. LfMergeBridge refuses to work then,
-    /// but only in the Send/Receive that pulls the new branch. The next one would commit to the branch that they have left.
+    /// but only in a Send/Receive that pulls something. The next one would commit to the branch that they have left.
     /// </summary>
     public static async Task<bool> HasMovedToNewerModel(string folder, string ourBranch, IProgress? progress = null)
     {

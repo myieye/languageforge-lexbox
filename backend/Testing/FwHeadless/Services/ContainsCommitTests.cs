@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Chorus;
 using Chorus.VcsDrivers.Mercurial;
 using FwDataMiniLcmBridge;
 using FwHeadless;
@@ -114,27 +116,63 @@ public class ContainsCommitTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SendReceive_IsRefusedOnABranchThatFieldWorksUsersLeft()
+    public async Task SendReceive_IsRefusedOnABranchThatFieldWorksUsersLeft_UntilSomethingNewArrives()
     {
         Hg($"branch {OurBranch}");
         Commit("ours.txt", "same model");
         Hg("branch 7500002.7000073");
         Commit("theirs.txt", "upgraded");
         Hg("update 1");
-        WriteFile("unsent.txt");
-        var config = new FwHeadlessConfig
+        WriteFile($"{_folder.Name}.fwdata");
+        var hub = Directory.CreateTempSubdirectory("contains-commit-hub-");
+        var serverRepo = Path.Combine(hub.FullName, "test");
+        Hg($"clone -U . \"{serverRepo}\"");
+        using var server = ServeHg(hub.FullName, out var url);
+        try
         {
-            LexboxUrl = "http://localhost:1/", LexboxUsername = "test", LexboxPassword = "test",
-            ProjectStorageRoot = _folder.Parent!.FullName, MediaFileAuthority = "media.test"
-        };
-        var service = new SendReceiveService(Options.Create(config),
-            new SafeLoggingProgress(NullLoggerFactory.Instance, new LogSanitizerService(Options.Create(config))));
+            var config = Options.Create(new FwHeadlessConfig
+            {
+                LexboxUrl = url, LexboxUsername = "test", LexboxPassword = "test",
+                ProjectStorageRoot = _folder.Parent!.FullName, MediaFileAuthority = "media.test"
+            });
+            var service = new SendReceiveService(config, new SafeLoggingProgress(NullLoggerFactory.Instance, new LogSanitizerService(config)));
+            var project = new FwDataProject(_folder.Name, _folder.Parent.FullName);
 
-        var result = await service.SendReceive(new FwDataProject(_folder.Name, _folder.Parent.FullName), "test", Message);
+            var refused = await service.SendReceive(project, "test", Message);
 
-        result.Success.Should().BeFalse();
-        result.Output.Should().Contain("newer data model");
-        (await ContainsCommit()).Should().BeFalse();
+            refused.Success.Should().BeFalse();
+            refused.Output.Should().Contain("newer data model");
+            (await ContainsCommit()).Should().BeFalse();
+
+            // someone who still has the old FieldWorks
+            Hg($"-R \"{serverRepo}\" update {OurBranch}");
+            await File.WriteAllTextAsync(Path.Combine(serverRepo, "old.txt"), "old");
+            Hg($"-R \"{serverRepo}\" commit -A -u test -m \"not upgraded\"");
+
+            // it can't finish without a real project, but it has to get as far as pulling
+            var allowed = await service.SendReceive(project, "test", Message);
+
+            allowed.Output.Should().NotContain("newer data model");
+            (await HasMovedToNewerModel()).Should().BeFalse("the new commit was pulled");
+        }
+        finally
+        {
+            server.Kill(entireProcessTree: true);
+            await server.WaitForExitAsync();
+            hub.Delete(recursive: true);
+        }
+    }
+
+    // Not just a folder, because Lexbox is asked over HTTP too
+    private static Process ServeHg(string folder, out string lexboxUrl)
+    {
+        var config = Path.Combine(folder, "hgweb.config");
+        File.WriteAllText(config, $"[paths]\n/hg = {folder}/*\n[web]\npush_ssl = false\nallow_push = *\n");
+        var server = Process.Start(new ProcessStartInfo(MercurialLocation.PathToHgExecutable,
+            ["serve", "--web-conf", config, "--address", "127.0.0.1", "--port", "0", "--print-url"]) { RedirectStandardOutput = true })!;
+        var port = new Uri(server.StandardOutput.ReadLine() ?? throw new InvalidOperationException("hg serve didn't start")).Port;
+        lexboxUrl = $"http://127.0.0.1:{port}/";
+        return server;
     }
 
     private string WriteFile(string name)

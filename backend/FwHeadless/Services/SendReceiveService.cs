@@ -7,7 +7,10 @@ public class SendReceiveService(IOptions<FwHeadlessConfig> config, SafeLoggingPr
 {
     public async Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(FwDataProject project, string? projectCode, string? commitMessage = null)
     {
-        if (await SendReceiveHelpers.HasMovedToNewerModel(project.ProjectFolder, config.Value.SendReceiveBranchName, progress))
+        // If something is incoming, LfMergeBridge pulls it and then does this check itself. Refusing it here would keep out
+        // the very commit that makes the project usable again.
+        if (await SendReceiveHelpers.HasMovedToNewerModel(project.ProjectFolder, config.Value.SendReceiveBranchName, progress)
+            && await PendingCommitCountIncoming(project, projectCode) == 0)
         {
             return new SendReceiveHelpers.LfMergeBridgeResult(
                 $"Sync failure: FieldWorks users have upgraded the project to a newer data model than {config.Value.FdoDataModelVersion}");

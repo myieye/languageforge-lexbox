@@ -126,5 +126,6 @@ button for it.
 
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data. When FieldWorks users have upgraded
-the project to a newer data model than FwHeadless has, every Send/Receive fails until FwHeadless is updated too.
+the project to a newer data model than FwHeadless has, every Send/Receive fails until FwHeadless is updated too, or
+someone sends an edit from the old model.
 Otherwise it would commit to the branch those users have left.
