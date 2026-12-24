@@ -51,7 +51,7 @@ public class SnapshotAtCommitService(
             // could pull this out of the new scope, but it's nice making it so explicit,
             // because deleting commits is kinda risky business 🕵️‍♂️
             var optionsBuilder = new DbContextOptionsBuilder<LcmCrdtDbContext>()
-                .UseSqlite($"Data Source={forkDbPath}");
+                .UseSqlite(LcmCrdtKernel.DbConnectionString(forkDbPath));
             LcmCrdtKernel.ConfigureDbOptions(serviceScope.ServiceProvider, optionsBuilder);
             await using var forkDbContext = new LcmCrdtDbContext(optionsBuilder.Options, harmonyConfig);
 
@@ -70,7 +70,7 @@ public class SnapshotAtCommitService(
             {
                 try
                 {
-                    using var clearConn = new SqliteConnection($"Data Source={forkDbPath}");
+                    using var clearConn = new SqliteConnection(LcmCrdtKernel.DbConnectionString(forkDbPath));
                     SqliteConnection.ClearPool(clearConn);
                     File.Delete(forkDbPath);
                 }
@@ -84,9 +84,9 @@ public class SnapshotAtCommitService(
 
     private async Task ForkDatabase(string sourcePath, string destPath)
     {
-        await using var sourceConnection = new SqliteConnection($"Data Source={sourcePath}");
+        await using var sourceConnection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(sourcePath));
         await sourceConnection.OpenAsync();
-        await using var destConnection = new SqliteConnection($"Data Source={destPath}");
+        await using var destConnection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = destPath, Pooling = false }.ConnectionString);
         await destConnection.OpenAsync();
         sourceConnection.BackupDatabase(destConnection);
     }

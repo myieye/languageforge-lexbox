@@ -311,6 +311,7 @@ public partial class CrdtProjectsService(
                 ProjectData.GetOriginDomain(request.Domain),
                 Guid.NewGuid(), request.FwProjectId, request.AuthenticatedUser, request.AuthenticatedUserId, request.Role ?? UserProjectRole.Editor);
             crdtProject.Data = projectData;
+            await LcmCrdtKernel.CreateDbFile(sqliteFile);
             await InitProjectDb(db, projectData);
             // Stores the current model versions while the db is empty, or the reconcile after AfterCreate rebuilds every snapshot it wrote
             await serviceScope.ServiceProvider.GetRequiredService<DataModel>().ReconcileModelVersions();
@@ -352,8 +353,8 @@ public partial class CrdtProjectsService(
         AsyncServiceScope? scope = null;
         try
         {
-            await using (var sourceConnection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = source.DbPath }.ConnectionString))
-            await using (var copyConnection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = tempPath }.ConnectionString))
+            await using (var sourceConnection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(source.DbPath)))
+            await using (var copyConnection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = tempPath, Pooling = false }.ConnectionString))
             {
                 await sourceConnection.OpenAsync();
                 await copyConnection.OpenAsync();
