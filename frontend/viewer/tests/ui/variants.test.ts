@@ -208,6 +208,20 @@ test.describe('Variants', () => {
     }
   });
 
+  test('a project that syncs waits for its types instead of getting ones its team may have deleted', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    await page.evaluate((role) => {
+      const {demoApi, setProjectRole} = window.__PLAYWRIGHT_UTILS__;
+      setProjectRole(role, 'https://lexbox.org');
+      (demoApi as unknown as {_variantTypes: unknown[]})._variantTypes = [];
+    }, UserProjectRole.Editor);
+    await projectPage.selectEntryByFilter(seeded.free.headword);
+    await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
+    await pick(page.getByRole('dialog', {name: 'Add variant'}), seeded.dialect.headword);
+    await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variants')).map(link => link.types)).toEqual([[]]);
+    expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.getVariantTypes())).toEqual([]);
+  });
+
   test('a word can be made a variant of one meaning, and a second link to the same word is separate', async ({page}) => {
     const {projectPage, seeded} = await open(page);
     await projectPage.selectEntryByFilter(seeded.free.headword);
@@ -277,6 +291,29 @@ test.describe('Variants', () => {
     await input.press('Tab');
     await expect.poll(() => page.evaluate(async id => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))?.citationForm, seeded.main.id))
       .toMatchObject({seh: 'still saves'});
+  });
+
+  test('cancelling while the link is being checked adds nothing', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    await projectPage.selectEntryByFilter(seeded.free.headword);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const original = api.getEntriesByIds.bind(api);
+      api.getEntriesByIds = async ids => {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        document.body.dataset.checked = 'true';
+        return original(ids);
+      };
+    });
+    await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
+    const dialog = page.getByRole('dialog', {name: 'Add variant'});
+    await pick(dialog, seeded.plural.headword);
+    await expect(dialog.getByRole('button', {name: /^Select/})).toBeDisabled();
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('body[data-checked]')).toBeAttached();
+    await page.waitForTimeout(500);
+    expect(await storedLinks(page, seeded.free.id, 'variants')).toEqual([]);
   });
 
   test('a reader sees the links but can\'t change them', async ({page}) => {

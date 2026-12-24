@@ -165,14 +165,14 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       },
       addCustomView: (customView: ICustomView) => customViewService.add(customView),
       updateCustomView: (customView: ICustomView) => customViewService.update(customView),
-      setProjectRole(role: UserProjectRole) {
+      setProjectRole(role: UserProjectRole, originDomain?: string) {
         // The demo has no project data (so it counts as local and manageable) until a test sets a role.
         projectContext.setup({
           api: inMemoryLexboxApi,
           projectName: inMemoryLexboxApi.projectName,
           projectCode: inMemoryLexboxApi.projectName,
           projectType: 'crdt',
-          projectData: {name: inMemoryLexboxApi.projectName, code: inMemoryLexboxApi.projectName, id: 'demo', clientId: 'demo', role},
+          projectData: {name: inMemoryLexboxApi.projectName, code: inMemoryLexboxApi.projectName, id: 'demo', clientId: 'demo', role, originDomain},
         });
       },
     };

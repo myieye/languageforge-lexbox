@@ -44,8 +44,9 @@
     disableEntry?: ((entry: IEntry) => false | { reason: string, disableSenses?: true }) | undefined;
     disableSense?: ((sense: ISense, entry: IEntry) => false | string) | undefined;
     mode?: 'entries-and-senses' | 'only-entries';
-    /** Resolve to a message to refuse the selection: the dialog shows it and stays open */
-    pick?: (selection: EntrySenseSelection) => void | Promise<string | void>;
+    /** Resolves to the reason why the selection can't be picked: the dialog shows it and stays open */
+    refuse?: (selection: EntrySenseSelection) => Promise<string | undefined>;
+    pick?: (selection: EntrySenseSelection) => void;
     trigger?: DialogTriggerProps['child'];
   }
 
@@ -56,6 +57,7 @@
     disableEntry,
     disableSense,
     mode = 'entries-and-senses',
+    refuse,
     pick,
     trigger,
   }: Props = $props();
@@ -103,20 +105,30 @@
     fetchCount += PAGE_SIZE;
   }
 
-  let picking = $state(false);
+  let checking = $state(false);
   let refusal = $state<string>();
   watch([() => selectedEntry, () => selectedSense], () => {
     refusal = undefined;
+    checking = false;
   });
 
   async function onPick() {
-    picking = true;
-    try {
-      refusal = await pick?.({entry: selectedEntry!, sense: selectedSense}) || undefined;
-    } finally {
-      picking = false;
+    const selection = {entry: selectedEntry!, sense: selectedSense};
+    // The user can close the dialog or select something else meanwhile
+    const isCurrent = () => open && selectedEntry === selection.entry && selectedSense === selection.sense;
+    if (refuse) {
+      checking = true;
+      try {
+        const reason = await refuse(selection);
+        if (!isCurrent()) return;
+        refusal = reason;
+      } finally {
+        if (isCurrent()) checking = false;
+      }
+      if (refusal) return;
     }
-    if (!refusal) open = false;
+    pick?.(selection);
+    open = false;
   }
 
   $effect(() => {
@@ -290,7 +302,7 @@
         <p role="alert" class="px-4 pt-4 text-sm text-destructive wrap-break-word">{refusal}</p>
       {/if}
       <SubmitOrCancel
-        canSubmit={!picking && !refusal && !!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
+        canSubmit={!checking && !refusal && !!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
         onCancel={() => open = false}
         onSubmit={onPick}
         submitLabel={$t`Select ${selectedSense ? pt($t`Sense`, $t`Meaning`, viewService.currentView) : pt($t`Entry`, $t`Word`, viewService.currentView)}`}

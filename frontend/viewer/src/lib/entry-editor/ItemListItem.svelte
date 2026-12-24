@@ -11,6 +11,7 @@
     getDetail?: (item: T) => string | undefined;
     onchange?: (value: T[]) => void;
     menuItems?: Snippet<[T]>;
+    onMenuClose?: () => void;
   };
 </script>
 
@@ -30,6 +31,7 @@
     getDetail,
     onchange,
     menuItems,
+    onMenuClose,
   } : ItemListItemProps<T> = $props();
 
   const displayName = $derived(getDisplayName(item) || '–');
@@ -41,7 +43,7 @@
   }
 </script>
 
-<DropdownMenu.Root>
+<DropdownMenu.Root onOpenChange={(open) => open || onMenuClose?.()}>
   <DropdownMenu.Trigger class={badgeVariants({ class: 'max-w-full space-x-2 pr-1 text-sm' })}>
     <span class="truncate" title={displayName}>{displayName}</span>
     {#if detail}

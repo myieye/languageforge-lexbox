@@ -56,7 +56,8 @@
     entry.variantOf
       .map((variant) => {
         const types = variantTypeNames(variant.types.filter(({id}) => id !== unspecifiedVariantTypeId)).join(', ');
-        return types ? `${variant.mainHeadword ?? '–'} (${types})` : (variant.mainHeadword ?? '–');
+        const headword = variant.mainHeadword || '–';
+        return types ? `${headword} (${types})` : headword;
       })
       .join('; '),
   );

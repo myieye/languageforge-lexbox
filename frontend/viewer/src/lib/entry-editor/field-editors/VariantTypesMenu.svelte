@@ -1,23 +1,18 @@
 <script lang="ts">
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import type {IVariantTypeRef} from '$lib/dotnet-types';
-  import {unspecifiedVariantTypeId, useVariantTypes, useWritingSystemService} from '$project/data';
+  import {useVariantTypes, useWritingSystemService} from '$project/data';
   import {t} from 'svelte-i18n-lingui';
 
-  // Types this project doesn't know aren't listed, but stay in `types`
-  const {types, onchange}: {types: IVariantTypeRef[]; onchange: (types: IVariantTypeRef[]) => void} = $props();
+  const {types, ontoggle}: {types: IVariantTypeRef[]; ontoggle: (id: string, on: boolean) => void} = $props();
 
   const writingSystemService = useWritingSystemService();
   const variantTypes = useVariantTypes();
+  // Types can arrive with a sync while the project is open
+  void variantTypes.refetch();
   const options = $derived(variantTypes.current
     .map(({id, name}) => ({id, label: writingSystemService.pickBestAlternative(name, 'analysis') || '–'}))
     .toSorted((a, b) => a.label.localeCompare(b.label)));
-
-  function toggle(id: string, on: boolean) {
-    // "Unspecified" only stands in until there is a real type
-    const others = types.filter(type => type.id !== id && !(on && type.id === unspecifiedVariantTypeId));
-    onchange(on ? [...others, {id, order: Math.max(0, ...others.map(type => type.order)) + 1}] : others);
-  }
 </script>
 
 {#if options.length}
@@ -28,7 +23,7 @@
     <div class="max-h-42 overflow-y-auto">
     {#each options as {id, label} (id)}
       <DropdownMenu.CheckboxItem class="cursor-pointer" closeOnSelect={false}
-        bind:checked={() => types.some(type => type.id === id), (on) => toggle(id, on)}>
+        bind:checked={() => types.some(type => type.id === id), (on) => ontoggle(id, on)}>
         {label}
       </DropdownMenu.CheckboxItem>
     {/each}

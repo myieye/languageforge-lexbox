@@ -71,7 +71,7 @@
   <span>{$t`Your real dictionary. Changes it tries are shown, not saved.`}</span>
   <div class="grow"></div>
   {#if needsEntry}
-    <EntryOrSensePicker title={$t`Preview with entry`} mode="only-entries" pick={(selection) => void (previewEntry = selection.entry)}>
+    <EntryOrSensePicker title={$t`Preview with entry`} mode="only-entries" pick={(selection) => previewEntry = selection.entry}>
       {#snippet trigger({props})}
         <Button {...props} variant="outline" size="sm" icon="i-mdi-book-open-variant" title={$t`Entry the plugin starts from`}>
           <span class="max-w-40 truncate">{previewEntryLabel}</span>

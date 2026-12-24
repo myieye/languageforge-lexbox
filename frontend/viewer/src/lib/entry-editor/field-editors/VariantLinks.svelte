@@ -4,8 +4,8 @@
   import VariantTypesMenu from './VariantTypesMenu.svelte';
   import {Button} from '$lib/components/ui/button';
   import {randomId} from '$lib/utils';
-  import type {IEntry, ISense, IVariant, IVariantTypeRef} from '$lib/dotnet-types';
-  import {useDefaultVariantTypes, useVariantTypeNames, useWritingSystemService} from '$project/data';
+  import type {IEntry, ISense, IVariant} from '$lib/dotnet-types';
+  import {useDefaultVariantTypes, useVariantTypeNames, useVariantTypes, useWritingSystemService} from '$project/data';
   import {t} from 'svelte-i18n-lingui';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -13,7 +13,7 @@
   import {useLinkedEntries} from '../linked-entries.svelte';
   import {useRefuseLoop} from '../link-loops';
   import {linkLabel, senseLabelInEntry} from '../sense-ref';
-  import {variantKey} from '../variant-links';
+  import {toggleTypes, variantKey, type TypeToggle} from '../variant-links';
 
   type Props = {
     /** variantOf: what this entry is a variant of. variants: the variants of this entry and its senses. */
@@ -39,6 +39,38 @@
   const refuseLoop = useRefuseLoop();
   const linkedEntries = useLinkedEntries(() => value.map(linkedEntryId));
 
+  // Saved together when the menu closes: a save per tick would be compared with an entry the previous one hadn't updated yet
+  let pending = $state<{key: string; toggles: TypeToggle[]}>();
+
+  function typesOf(variant: IVariant): IVariant['types'] {
+    return pending?.key === variantKey(variant) ? toggleTypes(variant.types, pending.toggles) : variant.types;
+  }
+
+  function toggleType(variant: IVariant, id: string, on: boolean) {
+    const key = variantKey(variant);
+    pending = {key, toggles: [...(pending?.key === key ? pending.toggles : []), {id, on}]};
+  }
+
+  function saveTypes() {
+    const key = pending?.key;
+    const removed = !value.some(v => variantKey(v) === key);
+    if (!removed) value = value.map(v => variantKey(v) === key ? {...v, types: typesOf(v)} : v);
+    pending = undefined;
+    if (!removed) onchange(value);
+  }
+
+  // A sync can bring a link whose type arrived after the list was loaded
+  const variantTypes = useVariantTypes();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- only keeps the effect from asking twice
+  const askedFor = new Set<string>();
+  $effect(() => {
+    if (!variantTypes.loaded) return;
+    const missing = value.flatMap(v => v.types).filter(({id}) => !askedFor.has(id) && !variantTypes.current.some(type => type.id === id));
+    if (!missing.length) return;
+    missing.forEach(({id}) => askedFor.add(id));
+    void variantTypes.refetch();
+  });
+
   function linkedEntryId(variant: IVariant): string {
     return field === 'variantOf' ? variant.mainEntryId : variant.variantEntryId;
   }
@@ -57,7 +89,7 @@
     const sense = field === 'variants'
       ? senseLabelInEntry(writingSystemService, viewService.currentView, entry, variant.mainSenseId) : undefined;
     return [
-      ...typeNames(variant.types),
+      ...typeNames(typesOf(variant)),
       sense && pt($t`of sense ${sense}`, $t`of meaning ${sense}`, viewService.currentView),
     ].filter(Boolean).join(', ');
   }
@@ -70,16 +102,17 @@
     value = value.filter(v => keys.has(variantKey(v)));
   }
 
-  function setTypes(variant: IVariant, types: IVariantTypeRef[]) {
-    const key = variantKey(variant);
-    value = value.map(v => variantKey(v) === key ? {...v, types} : v);
-    onchange(value);
+  function ends(picked: IEntry) {
+    return field === 'variantOf' ? [entry, picked] as const : [picked, entry] as const;
   }
 
-  async function add({entry: picked, sense}: EntrySenseSelection): Promise<string | undefined> {
-    const [variantEntry, mainEntry] = field === 'variantOf' ? [entry, picked] : [picked, entry];
-    const refusal = await refuseLoop({fromId: variantEntry.id, toId: mainEntry.id, picked});
-    if (refusal) return refusal;
+  function refuse({entry: picked}: EntrySenseSelection) {
+    const [variantEntry, mainEntry] = ends(picked);
+    return refuseLoop({fromId: variantEntry.id, toId: mainEntry.id, picked});
+  }
+
+  async function add({entry: picked, sense}: EntrySenseSelection) {
+    const [variantEntry, mainEntry] = ends(picked);
     const variant: IVariant = {
       id: randomId(),
       variantEntryId: variantEntry.id,
@@ -126,15 +159,15 @@
 </script>
 
 <EntryOrSenseItemList bind:items={() => shown, setShown} {readonly} onchange={() => onchange(value)}
-  getKey={variantKey} getEntryId={linkedEntryId} getHeadword={label} getDetail={detail}>
+  getKey={variantKey} getEntryId={linkedEntryId} getHeadword={label} getDetail={detail} onMenuClose={saveTypes}>
   {#snippet extraMenuItems(variant)}
     {#if !readonly}
-      <VariantTypesMenu types={variant.types} onchange={(types) => setTypes(variant, types)} />
+      <VariantTypesMenu types={typesOf(variant)} ontoggle={(id, on) => toggleType(variant, id, on)} />
     {/if}
   {/snippet}
   {#snippet actions()}
     <EntryOrSensePicker title={field === 'variantOf' ? $t`Add variant of` : $t`Add variant`} description={pickerDescription}
-      mode={field === 'variantOf' ? 'entries-and-senses' : 'only-entries'} pick={add} {disableEntry} {disableSense}>
+      mode={field === 'variantOf' ? 'entries-and-senses' : 'only-entries'} {refuse} pick={(e) => void add(e)} {disableEntry} {disableSense}>
       {#snippet trigger({props})}
         <Button {...props} icon="i-mdi-plus" size="xs">
           {field === 'variantOf' ? $t`Variant of` : $t`Variant`}

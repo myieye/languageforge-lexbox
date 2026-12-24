@@ -26,15 +26,17 @@ export const standardVariantTypes: IVariantType[] = [
 
 /**
  * The types a new link starts with: "Unspecified Variant", as in FieldWorks, when the project has it.
- * A project from before variants that never synced with FieldWorks has no types, so it gets the standard ones.
+ * A project from before variants has none. Without a server it gets the standard ones; with one they come from FieldWorks,
+ * where the team may have deleted some.
  */
 export function useDefaultVariantTypes(): () => Promise<IVariantTypeRef[]> {
   const variantTypes = useVariantTypes();
   const api = useMiniLcmApi();
+  const projectContext = useProjectContext();
 
   return async () => {
     let types = await api.getVariantTypes();
-    if (!types.length) {
+    if (!types.length && projectContext.projectType === 'crdt' && !projectContext.projectData?.originDomain) {
       for (const type of standardVariantTypes) await api.createVariantType(type);
       types = await api.getVariantTypes();
     }

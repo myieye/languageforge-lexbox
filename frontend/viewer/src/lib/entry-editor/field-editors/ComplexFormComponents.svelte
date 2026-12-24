@@ -41,9 +41,11 @@
     );
   }
 
-  async function addComponent(selection: EntrySenseSelection): Promise<string | undefined> {
-    const refusal = await refuseLoop({fromId: entry.id, toId: selection.entry.id, picked: selection.entry});
-    if (refusal) return refusal;
+  function refuse({entry: picked}: EntrySenseSelection) {
+    return refuseLoop({fromId: entry.id, toId: picked.id, picked});
+  }
+
+  function addComponent(selection: EntrySenseSelection) {
     const component: IComplexFormComponent = {
       id: randomId(),
       complexFormEntryId: entry.id,
@@ -71,7 +73,7 @@
 
 <EntryOrSenseItemList bind:items={value} {readonly} orderable {onchange} getEntryId={(e) => e.componentEntryId} getHeadword={componentLabel}>
   {#snippet actions()}
-    <EntryOrSensePicker title={$t`Add component`} pick={(e) => addComponent(e)}
+    <EntryOrSensePicker title={$t`Add component`} {refuse} pick={(e) => addComponent(e)}
       {disableEntry} {disableSense}>
       {#snippet trigger({ props })}
         <Button {...props} icon="i-mdi-plus" size="xs">

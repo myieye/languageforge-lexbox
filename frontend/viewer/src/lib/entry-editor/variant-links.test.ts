@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import type {IEntry, IVariant} from '$lib/dotnet-types';
 import {defaultEntry} from '$lib/utils';
-import {deleteWarning, isVariant, mainHeadwords, variantKey} from './variant-links';
+import {unspecifiedVariantTypeId} from '$project/data/variant-types';
+import {deleteWarning, isVariant, mainHeadwords, toggleTypes, variantKey} from './variant-links';
 
 function link(over: Partial<IVariant>): IVariant {
   return {id: 'l', variantEntryId: 'v', mainEntryId: 'm', types: [], hideMinorEntry: false, comment: {}, ...over};
@@ -24,6 +25,22 @@ describe('variant links', () => {
   it('names a main entry once, also when two of its senses are linked', () => {
     const variantOf = [link({mainHeadword: 'colour'}), link({mainHeadword: 'colour', mainSenseId: 's'}), link({mainEntryId: 'n', mainHeadword: 'hue'})];
     expect(mainHeadwords(entry({variantOf}))).toBe('colour, hue');
+  });
+
+  it('still says there is a main entry when it has no headword in the default writing system', () => {
+    expect(mainHeadwords(entry({variantOf: [link({mainHeadword: ''})]}))).toBe('–');
+  });
+});
+
+describe('toggling types', () => {
+  it('replaces "Unspecified" with the first real type', () => {
+    expect(toggleTypes([{id: unspecifiedVariantTypeId, order: 1}], [{id: 'a', on: true}, {id: 'b', on: true}]))
+      .toEqual([{id: 'a', order: 1}, {id: 'b', order: 2}]);
+  });
+  it('takes a tick back, and leaves the other types and their order alone', () => {
+    const types = [{id: 'x', order: 1.5}, {id: 'y', order: 4}];
+    expect(toggleTypes(types, [{id: 'a', on: true}, {id: 'a', on: false}])).toEqual(types);
+    expect(toggleTypes(types, [{id: 'a', on: true}])).toEqual([...types, {id: 'a', order: 5}]);
   });
 });
 

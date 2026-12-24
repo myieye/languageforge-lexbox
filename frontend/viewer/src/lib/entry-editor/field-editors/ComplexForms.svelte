@@ -45,9 +45,11 @@
     value = [...value.filter(cf => !isShownHere(cf)), ...newShown];
   }
 
-  async function addComplexForm(selection: EntrySenseSelection): Promise<string | undefined> {
-    const refusal = await refuseLoop({fromId: selection.entry.id, toId: entry.id, picked: selection.entry});
-    if (refusal) return refusal;
+  function refuse({entry: picked}: EntrySenseSelection) {
+    return refuseLoop({fromId: picked.id, toId: entry.id, picked});
+  }
+
+  function addComplexForm(selection: EntrySenseSelection) {
     const complexForm: IComplexFormComponent = {
       id: randomId(),
       complexFormEntryId: selection.entry.id,
@@ -83,7 +85,7 @@
   getEntryId={(e) => e.complexFormEntryId} getHeadword={complexFormHeadword}>
   {#snippet actions()}
     <EntryOrSensePicker title={pt($t`Add complex form`, $t`Add part of`, viewService.currentView)} description={pickerDescription}
-      mode="only-entries" pick={(e) => addComplexForm(e)} {disableEntry}>
+      mode="only-entries" {refuse} pick={(e) => addComplexForm(e)} {disableEntry}>
       {#snippet trigger({ props })}
         <Button {...props} icon="i-mdi-plus" size="xs">
           {pt($t`Complex Form`, $t`Part of`, viewService.currentView)}
