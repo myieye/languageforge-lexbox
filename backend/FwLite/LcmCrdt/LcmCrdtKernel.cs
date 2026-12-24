@@ -530,7 +530,11 @@ public static class LcmCrdtKernel
                 .Change<DeleteChange<CustomFieldDefinition>>()
                 .Change<SetCustomFieldTextChange<Entry>>()
                 .Change<SetCustomFieldTextChange<Sense>>()
-                .Change<SetCustomFieldTextChange<ExampleSentence>>());
+                .Change<SetCustomFieldTextChange<ExampleSentence>>())
+            // Experiment, never to be merged: a throwaway version
+            .Add(6, "Lab: restore stand-ins", v => v
+                .Change<LabUndeleteEntryChange>()
+                .Change<LabUndeleteSenseChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration
