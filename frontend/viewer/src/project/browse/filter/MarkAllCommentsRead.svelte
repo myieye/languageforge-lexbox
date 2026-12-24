@@ -14,7 +14,8 @@
 
   const api = useMiniLcmApi();
   const unreadCount = resource(() => api, () => api.countUnreadComments(undefined), {initialValue: 0});
-  useProjectEventBus().onCommentsChanged(() => void unreadCount.refetch());
+  const eventBus = useProjectEventBus();
+  eventBus.onCommentsChanged(() => void unreadCount.refetch());
 
   let root = $state<HTMLElement>();
   let open = $state(false);
@@ -24,8 +25,13 @@
   async function ask() {
     // opening a conversation marks it read without an event, so the count can be too high
     await unreadCount.refetch();
-    if (unreadCount.current) open = true;
-    else await markAllRead(); // nothing to lose, and it refreshes the count above the list
+    if (unreadCount.current) {
+      open = true;
+      return;
+    }
+    // Only the count above the list is out of date. Nothing is written, as a comment could have arrived since.
+    eventBus.notifyCommentsChanged();
+    await finish();
   }
 
   async function markAllRead() {

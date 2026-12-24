@@ -80,11 +80,17 @@ test.describe('Mark all as read', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('alertdialog')).toBeHidden();
 
-    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.markCommentThreadRead('thread-1'));
+    // With nothing left to ask about, nothing may be written: a comment could arrive after the count.
+    await page.evaluate(async () => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      await demoApi.markCommentThreadRead('thread-1');
+      demoApi.markAllCommentsRead = () => Promise.reject(new Error('must not be called'));
+    });
     await markAll(page).click();
     await expect(markAll(page)).toBeHidden();
     await expect(page.getByRole('alertdialog')).toBeHidden();
     await expect(badge(page)).toBeHidden();
+    await expect(page.getByText('must not be called')).toBeHidden();
   });
 });
 
