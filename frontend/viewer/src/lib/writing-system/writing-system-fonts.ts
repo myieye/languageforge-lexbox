@@ -17,6 +17,12 @@ const renamedFonts = [
   ['Gentium Plus', 'Gentium'],
 ];
 
+/**
+ * FieldWorks (now Charis SIL, formerly Times New Roman) and our project template set these when nobody chose a font,
+ * and the data can't tell that from a choice. They come after Noto Sans, so they only draw letters it lacks.
+ */
+const defaultFonts = ['charis sil', 'charis', 'times new roman'];
+
 /** The font's possible names, best first. Empty for placeholders such as FieldWorks' "<default font>". */
 export function fontNames(font: string | undefined | null): string[] {
   const name = font?.trim();
@@ -44,21 +50,25 @@ export function writingSystemFontCss(
   naturalLineHeight: (fontFamily: string) => number | undefined = () => undefined,
 ): string | undefined {
   const families: Record<string, string> = {};
+  const projectFonts = new Set<string>();
   // A writing system can be both vernacular and analysis: the first one with a font wins
   for (const ws of writingSystems) {
     if (ws.isAudio || Object.hasOwn(families, ws.wsId)) continue;
     const names = fontNames(ws.font);
-    if (names.length) families[ws.wsId] = names.map(cssString).join(', ');
+    if (!names.length) continue;
+    const family = names.map(cssString).join(', ');
+    projectFonts.add(family);
+    families[ws.wsId] = defaultFonts.includes(names[0].toLowerCase()) ? `"Noto Sans", ${family}` : family;
   }
-  const distinct = [...new Set(Object.values(families))];
-  if (!distinct.length) return undefined;
+  if (!projectFonts.size) return undefined;
+  const lineHeights = new Map([...new Set(Object.values(families))].map(family => [family, naturalLineHeight(family) ?? 0]));
 
   return [
-    `:root { --project-fonts: "System Emoji", ${distinct.join(', ')}; }`,
+    `:root { --project-fonts: "System Emoji", ${[...projectFonts].join(', ')}; }`,
     // Text nested in another writing system's text must not inherit its font
     '[data-ws] { font-family: var(--font-app); }',
     ...Object.entries(families).map(([wsId, family]) => {
-      const needed = naturalLineHeight(family) ?? 0;
+      const needed = lineHeights.get(family)!;
       const lineHeight = needed > tallFont ? ` line-height: ${Math.min(needed, maxLineHeight).toFixed(2)};` : '';
       return `[data-ws=${cssString(wsId)}] { font-family: ${family}, var(--font-app);${lineHeight} }`;
     }),

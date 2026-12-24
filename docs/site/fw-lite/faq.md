@@ -73,6 +73,10 @@ The one set for that writing system in FieldWorks Classic. You can't choose font
 FieldWorks Lite itself: change the font in FieldWorks Classic, sync, then close and reopen
 the project in FieldWorks Lite.
 
+Charis SIL and Times New Roman are exceptions. FieldWorks Classic sets them when nobody
+chooses a font, so FieldWorks Lite keeps its own font and uses them only for letters its
+own font doesn't have.
+
 The font has to be installed on the device you are using. If it isn't, or if it has no
 shape for a letter, FieldWorks Lite uses its own font or one from the device instead. Many
 phones and tablets don't have special fonts, so text there can look different than on your

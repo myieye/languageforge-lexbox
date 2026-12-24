@@ -30,6 +30,20 @@ describe('writingSystemFontCss', () => {
     expect(css).not.toContain('[data-ws="en"]');
   });
 
+  it.each(['Charis SIL', 'Charis', 'times new roman'])('keeps the app font first for %s, which FieldWorks sets by itself', (font) => {
+    const css = writingSystemFontCss([ws('seh', font)], family => family.startsWith('"Noto Sans"') ? 1.4 : 2)!;
+    expect(css).toMatch(new RegExp(`\\[data-ws="seh"\\] \\{ font-family: "Noto Sans", "${font}"[^;]*, var\\(--font-app\\); \\}`));
+    // Still there for letters Noto Sans lacks
+    expect(css).toMatch(new RegExp(`--project-fonts: [^;]*"${font}"`));
+  });
+
+  it('measures each font once, however many writing systems use it', () => {
+    const measured: string[] = [];
+    const many = Array.from({length: 200}, (_, i) => ws(`x${i}`, i % 2 ? 'Andika' : 'Padauk'));
+    writingSystemFontCss(many, family => void measured.push(family));
+    expect(measured).toEqual(['"Padauk"', '"Andika"']);
+  });
+
   it('uses the first usable font of a writing system listed twice', () => {
     const css = writingSystemFontCss([ws('en', '<default font>'), ws('en', 'Andika'), ws('en', 'Arial')])!;
     expect(css).toContain('"Andika"');

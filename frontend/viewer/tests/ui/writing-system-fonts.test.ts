@@ -50,6 +50,7 @@ test.describe('Writing system fonts', () => {
     const headword = row.locator('h2 [data-ws="seh"]');
     await expect(headword).toHaveText(/\S/);
     expect(await drawnFonts(headword)).toEqual([installed]);
+    await expect(row.locator('div[data-ws]')).toHaveAttribute('data-ws', 'en');
 
     await projectPage.entriesList.selectEntryByIndex(0);
     await projectPage.entryView.waitForEntryLoaded();
@@ -70,13 +71,41 @@ test.describe('Writing system fonts', () => {
     await expect(page.locator('body')).toHaveCSS('font-family', `"Noto Sans", "System Emoji", "${installed}", "${missing}", sans-serif`);
   });
 
-  test('a run of rich text keeps the font of its own writing system', async ({page}) => {
-    const projectPage = await openProject(page, {seh: installed});
+  test('a font FieldWorks sets by itself only draws letters the app font lacks', async ({page}) => {
+    // Test machines draw Times New Roman with the metric-compatible Liberation Serif
+    const projectPage = await openProject(page, {seh: 'Times New Roman'});
     const id = await projectPage.api.getEntryIdAtIndex(0);
     await page.evaluate(async (entryId) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       const before = (await api.getEntry(entryId))!;
-      await api.updateEntry(before, {...before, note: {en: {spans: [{text: 'see ', ws: 'en'}, {text: 'nyumba', ws: 'seh'}, {text: ' there', ws: 'en'}]}}});
+      await api.updateEntry(before, {...before, note: {en: {spans: [{text: '\u05d0\u05d1', ws: 'seh'}]}}});
+    }, id);
+    await projectPage.entriesList.selectEntryByIndex(0);
+    await projectPage.entryView.waitForEntryLoaded();
+    expect(await drawnFonts(page.locator('h2[data-ws="seh"]'))).toEqual(['Noto Sans']);
+    const hebrew = page.locator('[data-field-id="note"] [contenteditable] span', {hasText: '\u05d0'});
+    expect(await drawnFonts(hebrew)).toEqual([installed]);
+  });
+
+  test('closing the project removes its fonts', async ({page}) => {
+    await openProject(page, {seh: installed});
+    const style = page.locator('style[data-writing-system-fonts]');
+    await expect(style).toHaveCount(1);
+    await page.getByText('Close Dictionary').click();
+    await expect(page.getByText('Close Dictionary')).toHaveCount(0);
+    await expect(style).toHaveCount(0);
+  });
+
+  test('a run of rich text keeps the font of its own writing system', async ({page}) => {
+    const projectPage = await openProject(page, {seh: installed, pt: installed});
+    const id = await projectPage.api.getEntryIdAtIndex(0);
+    await page.evaluate(async (entryId) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const before = (await api.getEntry(entryId))!;
+      await api.updateEntry(before, {...before, note: {
+        en: {spans: [{text: 'see ', ws: 'en'}, {text: 'nyumba', ws: 'seh'}, {text: ' there', ws: 'en'}]},
+        pt: {spans: [{text: 'veja ', ws: 'pt'}, {text: 'house', ws: 'en'}]},
+      }});
     }, id);
     await projectPage.entriesList.selectEntryByIndex(0);
     await projectPage.entryView.waitForEntryLoaded();
@@ -84,6 +113,10 @@ test.describe('Writing system fonts', () => {
     await expect(note).toContainText('see nyumba there');
     expect(await drawnFonts(note.locator('span', {hasText: 'nyumba'}))).toEqual([installed]);
     expect(await drawnFonts(note.locator('span', {hasText: 'see'}))).toEqual(['Noto Sans']);
+    // A run whose writing system has no font doesn't take the field's
+    const ptNote = page.locator('[data-field-id="note"] [data-ws="pt"] [contenteditable]').first();
+    expect(await drawnFonts(ptNote.locator('span', {hasText: 'veja'}))).toEqual([installed]);
+    expect(await drawnFonts(ptNote.locator('span', {hasText: 'house'}))).toEqual(['Noto Sans']);
 
     // Editing leaves the runs alone
     await note.click();
