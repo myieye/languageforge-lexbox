@@ -203,8 +203,15 @@ public static class MergeRoutes
             catch (Exception e)
             {
                 activity?.AddException(e);
+                if (!await PendingMergeService.IsForkLost(fwDataProject))
+                {
+                    return TypedResults.Problem(
+                        $"The merge {sentMerge.Id} was sent to FieldWorks, but couldn't be finished: {e.GetBaseException().Message}. " +
+                        "The project's pending_merge folder still has it, so keep that. Solve the problem, and call this again or sync the project",
+                        statusCode: StatusCodes.Status500InternalServerError);
+                }
                 return TypedResults.Problem(
-                    $"The merge {sentMerge.Id} was sent to FieldWorks, but the database with FieldWorks' changes can't be read: {e.Message}. " +
+                    $"The merge {sentMerge.Id} was sent to FieldWorks, but the database with FieldWorks' changes is missing or damaged: {e.GetBaseException().Message}. " +
                     "The only way on is to delete the project's pending_merge folder by hand and to call this again. The next sync then takes FieldWorks' " +
                     "values of that merge once more, and writes them over what FW Lite users have changed in the same fields since",
                     statusCode: StatusCodes.Status409Conflict);

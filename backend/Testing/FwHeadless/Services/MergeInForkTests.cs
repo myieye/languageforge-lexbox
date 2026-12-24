@@ -260,29 +260,83 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "changed again"));
     }
 
-    /// <summary>Nothing can finish such a merge. An admin has to be told so, and what giving it up costs.</summary>
+    /// <summary>The fork has all of the merge, so nobody may be told to delete it</summary>
     [Fact]
-    public async Task ASentMergeWhoseForkIsLost_SaysSo_AndCanBeGivenUpByHand()
+    public async Task ASentMergeThatOurDatabaseCantTake_KeepsItsFork_AndCanBeFinishedLater()
+    {
+        await using var simulation = await template.StartSimulation();
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.NextCrash = CrashPoint.BeforeUpload;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        await simulation.LetServerDatabaseRefuseCommits();
+
+        var failed = await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true);
+
+        var problem = failed.Result.Should().BeOfType<ProblemHttpResult>().Subject;
+        problem.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+        problem.ProblemDetails.Detail.Should().Contain("disk is full").And.NotContain("by hand");
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeTrue();
+
+        await simulation.LetServerDatabaseTakeCommits();
+        (await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true)).Result.Should().BeOfType<Ok>();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "fieldworks"));
+    }
+
+    /// <summary>Nothing can finish such a merge. An admin has to be told so, and what giving it up costs.</summary>
+    [Theory]
+    [InlineData(ForkDamage.Missing)]
+    [InlineData(ForkDamage.NotADatabase)]
+    [InlineData(ForkDamage.Empty)]
+    [InlineData(ForkDamage.CutInHalf)]
+    [InlineData(ForkDamage.ReadableInPart)]
+    public async Task ASentMergeWhoseForkIsLost_SaysSo_AndCanBeGivenUpByHand(ForkDamage damage)
     {
         await using var simulation = await template.StartSimulation();
         await simulation.EditInLite("one");
         simulation.NextCrash = CrashPoint.BeforeUpload;
         (await simulation.SyncUnlessKilled()).Should().BeNull();
         var fork = PendingMergeService.ForkPath(simulation.FwDataProject);
-        File.Delete(fork);
+        Damage(fork, damage);
 
-        await FluentActions.Awaiting(() => simulation.Sync()).Should().ThrowAsync<FileNotFoundException>();
+        await FluentActions.Awaiting(() => simulation.Sync()).Should().ThrowAsync<Exception>();
         var refused = await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true);
 
         var problem = refused.Result.Should().BeOfType<ProblemHttpResult>().Subject;
-        problem.StatusCode.Should().Be(StatusCodes.Status409Conflict);
-        problem.ProblemDetails.Detail.Should().Contain("pending_merge");
-        File.Exists(fork).Should().BeFalse();
+        problem.StatusCode.Should().Be(StatusCodes.Status409Conflict, problem.ProblemDetails.Detail);
+        problem.ProblemDetails.Detail.Should().Contain("delete the project's pending_merge folder by hand");
+        File.Exists(fork).Should().Be(damage != ForkDamage.Missing);
 
         Directory.Delete(Path.GetDirectoryName(fork)!, recursive: true);
         (await simulation.RegenerateSnapshot(discardPendingMerge: true)).Result.Should().BeOfType<Ok>();
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("one", Initial));
+    }
+
+    public enum ForkDamage { Missing, NotADatabase, Empty, CutInHalf, ReadableInPart }
+
+    private static void Damage(string fork, ForkDamage damage)
+    {
+        // Or what was written last would still be read from there
+        File.Delete($"{fork}-wal");
+        File.Delete($"{fork}-shm");
+        if (damage == ForkDamage.Missing)
+        {
+            File.Delete(fork);
+            return;
+        }
+        using var file = File.Open(fork, FileMode.Open);
+        var length = file.Length;
+        if (damage == ForkDamage.Empty) file.SetLength(0);
+        if (damage == ForkDamage.CutInHalf) file.SetLength(length / 2);
+        if (damage == ForkDamage.NotADatabase) file.Write(Enumerable.Repeat((byte)'x', (int)length).ToArray());
+        if (damage == ForkDamage.ReadableInPart)
+        {
+            // It still opens, and lists its tables
+            const int start = 0x10000;
+            file.Position = start;
+            file.Write(Enumerable.Repeat((byte)'x', (int)length - start).ToArray());
+        }
     }
 
     /// <summary>FwHeadless runs for a long time, and several parts of it never forget the path of a database.</summary>

@@ -2,6 +2,8 @@ using System.Text.Json;
 using FwDataMiniLcmBridge;
 using FwLiteProjectSync;
 using LcmCrdt;
+using Microsoft.Data.Sqlite;
+using SQLitePCL;
 
 namespace FwHeadless.Services;
 
@@ -49,6 +51,30 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
     }
 
     public static string ForkPath(FwDataProject project) => Path.Join(Folder(project), "fork.sqlite");
+
+    /// <summary>
+    /// Whether the fork of a pending merge is missing or damaged. False if in doubt, because an admin is then told to delete it,
+    /// and it may be the only place that has the merge.
+    /// </summary>
+    public static async Task<bool> IsForkLost(FwDataProject project)
+    {
+        if (!File.Exists(ForkPath(project))) return true;
+        try
+        {
+            await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = ForkPath(project), Pooling = false }.ConnectionString);
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA quick_check(1)";
+            if (await command.ExecuteScalarAsync() is not "ok") return true;
+            // An empty file is a valid database
+            command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE name = 'ProjectData'";
+            return await command.ExecuteScalarAsync() is 0L;
+        }
+        catch (SqliteException e)
+        {
+            return e.SqliteErrorCode is raw.SQLITE_CORRUPT or raw.SQLITE_NOTADB;
+        }
+    }
 
     /// <summary>
     /// Call this after merging and before saving FwData: if the process stops in between, the next sync can tell that nothing was saved.
