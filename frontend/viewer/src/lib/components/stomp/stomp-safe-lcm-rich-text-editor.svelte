@@ -1,5 +1,6 @@
 <script lang="ts">
   import {onDestroy, onMount, type ComponentProps} from 'svelte';
+  import ReplacedTextNote from './replaced-text-note.svelte';
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
   import LcmRichTextEditor from '../lcm-rich-text-editor/lcm-rich-text-editor.svelte';
@@ -46,3 +47,4 @@
     rest,
   )}
 />
+<ReplacedTextNote text={guard.replacedText} />

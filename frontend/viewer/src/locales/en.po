@@ -52,6 +52,10 @@ msgstr "“{0}” tried to leave its sandbox page, which plugins are not allowed
 msgid "\"{0}\" was added for everyone on this project."
 msgstr "\"{0}\" was added for everyone on this project."
 
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "\"{0}\" was deleted while you were changing it"
+msgstr "\"{0}\" was deleted while you were changing it"
+
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "“{0}” will ask before making changes again."
@@ -1202,6 +1206,10 @@ msgstr "Conversation"
 #: src/lib/components/ui/button/copy-button.svelte
 msgid "Copied to clipboard"
 msgstr "Copied to clipboard"
+
+#: src/lib/components/stomp/replaced-text-note.svelte
+msgid "Copy"
+msgstr "Copy"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
@@ -3485,6 +3493,10 @@ msgstr "Part"
 msgid "Part of"
 msgstr "Part of"
 
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Part of \"{0}\" was removed while you were changing it"
+msgstr "Part of \"{0}\" was removed while you were changing it"
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Added part of speech", "Changed part of speech to"). Refers to the grammatical category of a word (noun, verb, adjective, etc.). Classic view calls this "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
 msgid "part of speech"
@@ -5017,6 +5029,14 @@ msgstr "This version"
 msgid "This view shows only whole words and phrases."
 msgstr "This view shows only whole words and phrases."
 
+#: src/lib/components/stomp/replaced-text-note.svelte
+msgid "This was also changed somewhere else. Your text replaces \"{0}\""
+msgstr "This was also changed somewhere else. Your text replaces \"{0}\""
+
+#: src/lib/components/stomp/replaced-text-note.svelte
+msgid "This was cleared somewhere else. Your text is kept."
+msgstr "This was cleared somewhere else. Your text is kept."
+
 #. Description of sync operation
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
@@ -5269,6 +5289,7 @@ msgstr "Unsaved changes"
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
