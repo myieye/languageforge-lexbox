@@ -61,6 +61,12 @@ public class AnySiteLocalApiFixture : LocalApiFixture
     protected override string[] ExtraArgs => ["--FwLiteWeb:CorsAllowAny=true"];
 }
 
+/// <summary>The same server with a fixed port in the settings, which makes it listen on every address.</summary>
+public class ListenOnEveryAddressFixture : LocalApiFixture
+{
+    protected override string[] ExtraArgs => ["--http_ports=0"];
+}
+
 public class RecordingBackgroundSyncService : IBackgroundSyncService
 {
     public List<string> Triggered { get; } = [];

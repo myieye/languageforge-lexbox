@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.WebSockets;
 using System.Text;
+using FwLiteWeb;
 
 namespace FwLiteProjectSync.Tests.Web;
 
@@ -144,5 +145,25 @@ public class LocalApiAnySiteTests(AnySiteLocalApiFixture server) : IClassFixture
         using var response = await server.Client.SendAsync(request);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Headers.GetValues("Access-Control-Allow-Origin").Should().Equal("*");
+    }
+}
+
+public class ListenOnEveryAddressTests(ListenOnEveryAddressFixture server) : IClassFixture<ListenOnEveryAddressFixture>
+{
+    [Fact]
+    public async Task TheUrlOpenedInTheBrowserIsAccepted()
+    {
+        using var client = new HttpClient();
+        using var response = await client.GetAsync(LocalAppLauncher.ToBrowserUrl(server.Url.OriginalString));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData("http://[::]:49279", "http://localhost:49279")]
+    [InlineData("http://0.0.0.0:49279", "http://localhost:49279")]
+    [InlineData("http://127.0.0.1:49279", "http://127.0.0.1:49279")]
+    public void OpensLocalhostForEveryAddress(string serverUrl, string browserUrl)
+    {
+        LocalAppLauncher.ToBrowserUrl(serverUrl).Should().Be(browserUrl);
     }
 }
