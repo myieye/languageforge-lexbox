@@ -110,6 +110,27 @@ public class MovedSenseLinksTests : IAsyncLifetime
         await ShouldBothHaveLinksTo();
     }
 
+    [Fact]
+    public async Task ComponentsPlacedNextToAnOldEntry_GoToTheirPlace()
+    {
+        // As FieldWorks names it: with the old entry and without an id
+        var moved = ComplexFormComponent.FromEntries(_linked, _oldOwner, _senseId) with { Id = default };
+        var last = await First.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_linked, _entryB));
+        await Move(First, _entryA);
+
+        var added = await First.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_linked, _oldOwner),
+            new BetweenPosition<ComplexFormComponent>(moved, last));
+        (await Order()).Should().Equal(_entryA.Id, _oldOwner.Id, _entryB.Id);
+
+        await First.MoveComplexFormComponent(last, new BetweenPosition<ComplexFormComponent>(moved, added));
+        (await Order()).Should().Equal(_entryA.Id, _entryB.Id, _oldOwner.Id);
+
+        await First.MoveComplexFormComponent(moved, new BetweenPosition<ComplexFormComponent>(added, null));
+        (await Order()).Should().Equal(_entryB.Id, _oldOwner.Id, _entryA.Id);
+
+        async Task<Guid[]> Order() => [.. (await First.GetEntry(_linked.Id))!.Components.Select(c => c.ComponentEntryId)];
+    }
+
     /// <summary>What a device leaves behind that moved the sense without knowing its links</summary>
     private async Task MoveOnlyTheSense(Entry to)
     {
