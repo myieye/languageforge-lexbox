@@ -68,7 +68,10 @@ function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: C
 
   const wasReordered = order(before, after) !== order(after, before);
   if (wasReordered && order(before, current) === order(current, before)) {
-    return [...after.flatMap((item) => find(merged, item) ?? []), ...merged.filter((item) => !find(after, item))];
+    // What only `current` has stays where it is, the rest takes the other places in the new order
+    const positions = after.map(idOf);
+    const reordered = merged.filter((item) => find(after, item)).sort((a, b) => positions.indexOf(idOf(a)) - positions.indexOf(idOf(b)));
+    return merged.map((item) => (find(after, item) ? reordered.shift()! : item));
   }
   if (wasReordered && order(after, current) !== order(current, after)) conflicts.push({texts: [], deleted: false});
   return merged;

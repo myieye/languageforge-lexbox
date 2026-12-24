@@ -48,6 +48,12 @@ describe('mergeEdit', () => {
       .toEqual({merged: entry('c', 'a', 'new'), conflicts: []});
   });
 
+  it('leaves a sense that was added elsewhere where it is when it redoes a new order', () => {
+    expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a', 'b'), entry('new', 'a', 'b', 'c')))
+      .toEqual({merged: entry('new', 'c', 'a', 'b'), conflicts: []});
+    expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a', 'b'), entry('a', 'new', 'b', 'c')).merged).toEqual(entry('c', 'new', 'a', 'b'));
+  });
+
   it('reports a removed component that is still there because its sense moved to another entry', () => {
     const before = {id: 'e', components: [{complexFormEntryId: 'e', componentEntryId: 'old', componentSenseId: 's'}]};
     const moved = {id: 'e', components: [{...before.components[0], componentEntryId: 'new'}]};
@@ -56,7 +62,7 @@ describe('mergeEdit', () => {
 
   it('keeps and reports a deleted sense that was changed elsewhere when the rest got a new order', () => {
     expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a'), entry('a', 'b elsewhere', 'c')))
-      .toEqual({merged: entry('c', 'a', 'b elsewhere'), conflicts: [{texts: [], deleted: false}]});
+      .toEqual({merged: entry('c', 'b elsewhere', 'a'), conflicts: [{texts: [], deleted: false}]});
   });
 
   it('replaces a field that was cleared before, which the backend stores as missing', () => {
