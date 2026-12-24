@@ -488,6 +488,29 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         (await Api.GetEntry(_componentEntryId))!.Components.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task UpdateEntry_InALoopThroughASense_OnlyRefusesNewLinks()
+    {
+        var entry3 = await CreateOtherEntry();
+        // the order FieldWorks accepts
+        await Api.SubmitCreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId1));
+        await Api.SubmitCreateComplexFormComponent(ComplexFormComponent.FromEntries(_componentEntry, entry3));
+        await Api.SubmitCreateComplexFormComponent(ComplexFormComponent.FromEntries(entry3, _complexFormEntry));
+        var before = (await Api.GetEntry(_complexFormEntryId))!;
+        before.Components.Should().ContainSingle();
+        before.ComplexForms.Should().ContainSingle();
+        var edited = before.Copy();
+        edited.LexemeForm["en"] = "edited";
+
+        var saved = await Api.UpdateEntry(before, edited);
+
+        saved.LexemeForm["en"].Should().Be("edited");
+        var after = saved.Copy();
+        after.Components.Add(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId2));
+        await Api.Invoking(api => api.UpdateEntry(saved, after)).Should().ThrowAsync<FluentValidation.ValidationException>();
+        (await Api.GetEntry(_complexFormEntryId))!.Components.Should().ContainSingle();
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -267,11 +267,11 @@ public partial class MiniLcmApiValidationWrapper(
         await validators.ValidateAndThrow(after);
         // Only new links: an existing one may point at a sense that has since moved to another entry.
         var existing = before.Components.Concat(before.ComplexForms).Select(ComponentKey).ToHashSet();
-        await ThrowIfComponentSenseNotInEntry(after,
-            after.Components.Concat(after.ComplexForms).Where(c => !existing.Contains(ComponentKey(c))));
-        var linksBefore = ToLinks(before, [..before.Components, ..before.ComplexForms]);
-        var linksAfter = ToLinks(after, [..after.Components, ..after.ComplexForms]);
-        await ThrowIfCreatesLoop([..linksAfter.Except(linksBefore)], removed: [..linksBefore.Except(linksAfter)]);
+        ComplexFormComponent[] links = [..after.Components, ..after.ComplexForms];
+        ComplexFormComponent[] newLinks = [..links.Where(c => !existing.Contains(ComponentKey(c)))];
+        await ThrowIfComponentSenseNotInEntry(after, newLinks);
+        await ThrowIfCreatesLoop(ToLinks(after, newLinks),
+            removed: [..ToLinks(before, [..before.Components, ..before.ComplexForms]).Except(ToLinks(after, links))]);
         return await _api.UpdateEntry(before, after, api ?? this);
     }
 

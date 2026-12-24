@@ -68,6 +68,19 @@ public class ComplexFormTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcm
     }
 
     [Fact]
+    public async Task AddEntryComponent_WhenTheNamedEntryIsDeleted_KeepsTheLinkToTheSense()
+    {
+        var complexForm = await CreateEntryWithSense(fixture, "complex form");
+        var named = await CreateEntryWithSense(fixture, "named");
+        var owner = await CreateEntryWithSense(fixture, "owner of the sense");
+        await fixture.Api.DeleteEntry(named.EntryId);
+
+        await fixture.DataModel.AddChange(Guid.NewGuid(), Link(complexForm.EntryId, named.EntryId, owner.SenseId));
+
+        (await fixture.Api.GetEntry(complexForm.EntryId))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(owner.EntryId);
+    }
+
+    [Fact]
     public async Task AddEntryComponent()
     {
         var complexEntry = await fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "Coat rack" } }, });
