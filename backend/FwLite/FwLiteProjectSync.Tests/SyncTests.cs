@@ -1,4 +1,5 @@
 using FluentAssertions.Equivalency;
+using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Media;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
@@ -6,6 +7,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Harmony;
 using LexCore.Sync;
 using LcmCrdt.Tests;
+using LexCore.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
@@ -1400,6 +1402,97 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
         //one of the entries will be created first, it will try to create the reference to the other but it won't exist yet
         await _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, projectSnapshot);
+    }
+
+    private Task<SyncResult> SyncAgain(ProjectSnapshot snapshot) =>
+        _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot);
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AComponentLiblcmRefuses_IsRemovedFromTheCrdtByTheNextSync()
+    {
+        // The CRDT doesn't know about variants, so it can't see that this component closes a loop
+        var variant = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "variant" } } });
+        var main = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "main" } } });
+        await _fixture.FwDataApi.Cache.DoUsingNewOrCurrentUOW("Add variant", "Remove variant", () =>
+        {
+            _fixture.FwDataApi.EntriesRepository.GetObject(variant.Id)
+                .MakeVariantOf(_fixture.FwDataApi.EntriesRepository.GetObject(main.Id), null);
+            return ValueTask.CompletedTask;
+        });
+        await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await _fixture.CrdtApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(main, variant));
+
+        await SyncAgain(snapshot);
+        (await _fixture.FwDataApi.GetEntry(main.Id))!.Components.Should().BeEmpty();
+
+        await SyncAgain(await _fixture.RegenerateAndGetSnapshot());
+        (await _fixture.CrdtApi.GetEntry(main.Id))!.Components.Should().BeEmpty();
+        _fixture.FwDataApi.EntriesRepository.GetObject(variant.Id).VariantEntryRefs.Should().ContainSingle();
+
+        var third = await SyncAgain(await _fixture.RegenerateAndGetSnapshot());
+        third.CrdtChanges.Should().Be(0);
+        third.FwdataChanges.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("a", "b")]
+    [InlineData("b", "a")]
+    [Trait("Category", "Integration")]
+    public async Task ALinkToASenseThatMovedInTheCrdt_StaysInFwData(string from, string to)
+    {
+        var senseId = Guid.NewGuid();
+        var complexForm = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "complex form" } } });
+        var oldOwner = await _fixture.FwDataApi.CreateEntry(new()
+        {
+            LexemeForm = { { "en", from } },
+            Senses = [new Sense { Id = senseId, Gloss = { { "en", "moves" } } }]
+        });
+        var newOwner = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", to } } });
+        await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await _fixture.CrdtApi.SubmitMoveSense(newOwner.Id, senseId, new(null, null), MoveKind.Reparent);
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, oldOwner, senseId));
+
+        await SyncAgain(snapshot);
+        (await _fixture.FwDataApi.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(newOwner.Id);
+        await SyncAgain(await _fixture.RegenerateAndGetSnapshot());
+
+        (await _fixture.FwDataApi.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
+        (await _fixture.CrdtApi.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(newOwner.Id);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ALoopThroughASense_StaysInFwData()
+    {
+        async Task<Entry> CreateEntry(string headword) => await _fixture.FwDataApi.CreateEntry(new()
+        {
+            LexemeForm = { { "en", headword } },
+            Senses = [new Sense { Gloss = { { "en", headword } } }]
+        });
+        var a = await CreateEntry("a");
+        var b = await CreateEntry("b");
+        var c = await CreateEntry("c");
+        // the order liblcm accepts
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(a, b, b.Senses[0].Id));
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(b, c));
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(c, a));
+
+        await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        for (var i = 0; i < 2; i++)
+        {
+            var result = await SyncAgain(await _fixture.RegenerateAndGetSnapshot());
+            result.CrdtChanges.Should().Be(0);
+            result.FwdataChanges.Should().Be(0);
+        }
+
+        foreach (var entry in new[] { a, b, c })
+        {
+            (await _fixture.FwDataApi.GetEntry(entry.Id))!.Components.Should().ContainSingle();
+            (await _fixture.CrdtApi.GetEntry(entry.Id))!.Components.Should().ContainSingle();
+        }
     }
 
     [Fact]

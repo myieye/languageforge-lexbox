@@ -52,6 +52,95 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         component.ComponentHeadword.Should().Be("component");
     }
 
+    private async Task<Entry> CreateOtherEntry() =>
+        await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", "other" } } });
+
+    private ComplexFormComponent SenseLinkedToWrongEntry(Entry wrongEntry) => new()
+    {
+        Id = Guid.NewGuid(),
+        ComplexFormEntryId = _complexFormEntryId,
+        ComponentEntryId = wrongEntry.Id,
+        ComponentSenseId = _componentSenseId1,
+    };
+
+    [Fact]
+    public async Task CreateComplexFormComponent_SenseFromAnotherEntry_Throws()
+    {
+        var other = await CreateOtherEntry();
+
+        var act = () => Api.CreateComplexFormComponent(SenseLinkedToWrongEntry(other));
+
+        await act.Should().ThrowAsync<FluentValidation.ValidationException>();
+        (await Api.GetEntry(_complexFormEntryId))!.Components.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UpdateEntry_AddingComponentWithSenseFromAnotherEntry_Throws()
+    {
+        var other = await CreateOtherEntry();
+        var before = (await Api.GetEntry(_complexFormEntryId))!;
+        var after = before.Copy();
+        after.Components.Add(SenseLinkedToWrongEntry(other));
+
+        var act = () => Api.UpdateEntry(before, after);
+
+        await act.Should().ThrowAsync<FluentValidation.ValidationException>();
+        (await Api.GetEntry(_complexFormEntryId))!.Components.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateEntry_WithComponentSenseFromAnotherEntry_Throws()
+    {
+        var other = await CreateOtherEntry();
+        var entryId = Guid.NewGuid();
+        var component = SenseLinkedToWrongEntry(other);
+        component.ComplexFormEntryId = entryId;
+
+        var act = () => Api.CreateEntry(new()
+        {
+            Id = entryId,
+            LexemeForm = { { "en", "new complex form" } },
+            Components = [component]
+        });
+
+        await act.Should().ThrowAsync<FluentValidation.ValidationException>();
+        (await Api.GetEntry(entryId)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CreateEntry_WithoutComponents_IgnoresAComponentSenseFromAnotherEntry()
+    {
+        var other = await CreateOtherEntry();
+        var entryId = Guid.NewGuid();
+        var component = SenseLinkedToWrongEntry(other);
+        component.ComplexFormEntryId = entryId;
+
+        var created = await Api.CreateEntry(new()
+        {
+            Id = entryId,
+            LexemeForm = { { "en", "new complex form" } },
+            Components = [component]
+        }, CreateEntryOptions.WithoutComplexFormsAndComponents);
+
+        created.Components.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SubmitCreateComplexFormComponent_SenseFromAnotherEntry_LinksTheSensesEntry()
+    {
+        var other = await CreateOtherEntry();
+
+        var link = SenseLinkedToWrongEntry(other);
+        await Api.SubmitCreateComplexFormComponent(link);
+
+        link.ComponentEntryId.Should().Be(other.Id, "a sync still needs the caller's object as it was");
+        var component = (await Api.GetEntry(_complexFormEntryId))!.Components.Should().ContainSingle().Subject;
+        component.ComponentEntryId.Should().Be(_componentEntryId);
+        component.ComponentSenseId.Should().Be(_componentSenseId1);
+        component.ComponentHeadword.Should().Be("component");
+        (await Api.GetEntry(other.Id))!.ComplexForms.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task ComplexFormComponentHeadwords_UpdateWhenReferencedEntriesChange()
     {
@@ -324,14 +413,14 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
     public async Task CreateComplexFormComponent_ThrowsWhenMakingASimpleReferenceCycle()
     {
         var act = async () => await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_componentEntry, _componentEntry));
-        await act.Should().ThrowAsync<Exception>();
+        await act.Should().ThrowAsync<FluentValidation.ValidationException>();
     }
 
     [Fact]
     public async Task CreateComplexFormComponent_ThrowsWhenUsingASenseOfItself()
     {
         var act = async () => await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_componentEntry, _componentEntry, _componentSenseId1));
-        await act.Should().ThrowAsync<Exception>();
+        await act.Should().ThrowAsync<FluentValidation.ValidationException>();
     }
 
     [Fact]
@@ -349,7 +438,7 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
     {
         await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
         var act = async () => await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_componentEntry, _complexFormEntry));
-        await act.Should().ThrowAsync<Exception>();
+        await act.Should().ThrowAsync<FluentValidation.ValidationException>();
     }
 
     [Fact]
@@ -363,7 +452,99 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, entry3));
         await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry3, _componentEntry));
         var act = async () => await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_componentEntry, _complexFormEntry));
-        await act.Should().ThrowAsync<Exception>();
+        await act.Should().ThrowAsync<FluentValidation.ValidationException>();
+    }
+
+    [Fact]
+    public async Task CreateComplexFormComponent_ThrowsWhenMakingACycleThroughASense()
+    {
+        var entry3 = await CreateOtherEntry();
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId1));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_componentEntry, entry3));
+
+        // FieldWorks accepts this link, but not every order of adding the three
+        var act = async () => await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry3, _complexFormEntry));
+
+        await act.Should().ThrowAsync<FluentValidation.ValidationException>();
+        (await Api.GetEntry(entry3.Id))!.Components.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateEntry_ThrowsWhenANewLinkMakesACycle(bool addToComponents)
+    {
+        var entry3 = await CreateOtherEntry();
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, entry3));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry3, _componentEntry));
+        var before = (await Api.GetEntry(addToComponents ? _componentEntryId : _complexFormEntryId))!;
+        var after = before.Copy();
+        var link = ComplexFormComponent.FromEntries(_componentEntry, _complexFormEntry);
+        (addToComponents ? after.Components : after.ComplexForms).Add(link);
+
+        var act = async () => await Api.UpdateEntry(before, after);
+
+        await act.Should().ThrowAsync<FluentValidation.ValidationException>();
+        (await Api.GetEntry(_componentEntryId))!.Components.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UpdateEntry_InALoopThroughASense_OnlyRefusesNewLinks()
+    {
+        var entry3 = await CreateOtherEntry();
+        // the order FieldWorks accepts
+        await Api.SubmitCreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId1));
+        await Api.SubmitCreateComplexFormComponent(ComplexFormComponent.FromEntries(_componentEntry, entry3));
+        await Api.SubmitCreateComplexFormComponent(ComplexFormComponent.FromEntries(entry3, _complexFormEntry));
+        var before = (await Api.GetEntry(_complexFormEntryId))!;
+        before.Components.Should().ContainSingle();
+        before.ComplexForms.Should().ContainSingle();
+        var edited = before.Copy();
+        edited.LexemeForm["en"] = "edited";
+
+        var saved = await Api.UpdateEntry(before, edited);
+
+        saved.LexemeForm["en"].Should().Be("edited");
+        var after = saved.Copy();
+        after.Components.Add(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId2));
+        await Api.Invoking(api => api.UpdateEntry(saved, after)).Should().ThrowAsync<FluentValidation.ValidationException>();
+        (await Api.GetEntry(_complexFormEntryId))!.Components.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateEntry_CanTurnALinkAround(bool fromComplexForm)
+    {
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+        var before = (await Api.GetEntry(fromComplexForm ? _complexFormEntryId : _componentEntryId))!;
+        var after = before.Copy();
+        var turned = ComplexFormComponent.FromEntries(_componentEntry, _complexFormEntry);
+        after.Components = fromComplexForm ? [] : [turned];
+        after.ComplexForms = fromComplexForm ? [turned] : [];
+
+        await Api.UpdateEntry(before, after);
+
+        (await Api.GetEntry(_complexFormEntryId))!.Components.Should().BeEmpty();
+        (await Api.GetEntry(_componentEntryId))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(_complexFormEntryId);
+    }
+
+    [Fact]
+    public async Task CreateEntry_ThrowsWhenItsLinksMakeACycleTogether()
+    {
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+        var entryId = Guid.NewGuid();
+
+        var act = async () => await Api.CreateEntry(new()
+        {
+            Id = entryId,
+            LexemeForm = { { "en", "new" } },
+            Components = [new ComplexFormComponent { ComponentEntryId = _complexFormEntryId, ComplexFormEntryId = entryId }],
+            ComplexForms = [new ComplexFormComponent { ComponentEntryId = Guid.Empty, ComplexFormEntryId = _componentEntryId }]
+        });
+
+        await act.Should().ThrowAsync<FluentValidation.ValidationException>();
+        (await Api.GetEntry(entryId)).Should().BeNull();
     }
 
     [Fact]
