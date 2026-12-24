@@ -344,7 +344,7 @@ describe('SyncDialog', () => {
   it('says what to do when the project is not on Lexbox, and leads home', async () => {
     window.history.replaceState({}, '', '/project/test-project/browse');
     const syncService = fakeSyncService();
-    await openDialog({...syncService, getCurrentServer: () => Promise.resolve(undefined)} as unknown as ISyncServiceJsInvokable, true, projectData);
+    await openDialog({...syncService, getCurrentServer: () => Promise.resolve(undefined)}, true, projectData);
     await vi.waitFor(() => expect(document.body.textContent).toContain(notOnLexbox));
     expect(document.body.textContent).not.toMatch(/unknown|\?|Last sync/);
     expect(document.querySelector('a[href*="/project/"]')).toBeNull();
