@@ -1,6 +1,14 @@
-import {expect, test} from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
 import {DemoProjectPage} from './demo-project.page';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
+
+async function expectNoUnnamedControls(page: Page) {
+  const unnamed = await page.getByRole('button', {name: /^$/})
+    .or(page.getByRole('combobox', {name: /^$/}))
+    .or(page.getByRole('link', {name: /^$/}))
+    .evaluateAll((elements) => elements.map((e) => e.outerHTML.slice(0, 200)));
+  expect(unnamed).toEqual([]);
+}
 
 test('entry editor buttons and boxes have accessible names', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
@@ -47,9 +55,33 @@ test('entry editor buttons and boxes have accessible names', async ({page}) => {
   await expect(page.getByRole('combobox', {name: 'Semantic domains None'})).toHaveCount(2);
   await expect(page.getByRole('link', {name: 'Help', exact: true})).not.toHaveCount(0);
 
-  const unnamed = await page.getByRole('button', {name: /^$/})
-    .or(page.getByRole('combobox', {name: /^$/}))
-    .or(page.getByRole('link', {name: /^$/}))
-    .evaluateAll((elements) => elements.map((e) => e.outerHTML.slice(0, 200)));
-  expect(unnamed).toEqual([]);
+  await expectNoUnnamedControls(page);
 });
+
+for (const viewport of [undefined, {width: 360, height: 740}]) {
+  test(`dialogs and menus have accessible names${viewport ? ' on a phone' : ''}`, async ({page}) => {
+    if (viewport) await page.setViewportSize(viewport);
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+
+    await page.getByRole('button', {name: /^New( Word)?$/}).first().click();
+    await expect(page.getByRole('button', {name: 'Remove meaning'})).toBeVisible();
+    await expectNoUnnamedControls(page);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+
+    await projectPage.entriesList.entryRows.first().click();
+    await expect(page.getByRole('button', {name: 'More options'})).toBeVisible();
+    await page.getByRole('button', {name: 'View options'}).last().click();
+    const viewOptions = page.getByRole('heading', {name: 'Dictionary Preview'});
+    await expect(viewOptions).toBeVisible();
+    if (viewport) await expect(page.getByRole('dialog').getByRole('button', {name: 'Close', exact: true})).toBeVisible();
+    await expectNoUnnamedControls(page);
+    await page.keyboard.press('Escape');
+    await expect(viewOptions).toBeHidden();
+
+    await page.getByRole('button', {name: 'More options'}).click();
+    await expect(page.getByRole(viewport ? 'dialog' : 'menu')).toBeVisible();
+    await expectNoUnnamedControls(page);
+  });
+}
