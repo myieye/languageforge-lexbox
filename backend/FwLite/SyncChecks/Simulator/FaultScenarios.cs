@@ -127,6 +127,7 @@ public class FaultScenarios : IAsyncLifetime
     [InlineData(CrashPoint.SyncedButNotWritten)]
     [InlineData(CrashPoint.Synced)]
     [InlineData(CrashPoint.Sent)]
+    [InlineData(CrashPoint.Published)]
     public async Task TheServerIsKilled_AndTheSameWordIsEditedAgain(CrashPoint point)
     {
         await EditOnBothSides();
@@ -137,6 +138,31 @@ public class FaultScenarios : IAsyncLifetime
         await _world.Sync(FwLite);
         await _world.Merge();
         await _world.SettleAndJudge(nameof(TheServerIsKilled_AndTheSameWordIsEditedAgain));
+    }
+
+    /// <summary>A stop before that is no danger: then nobody has seen the edit from FLEx. After it, the merge has to be finished, and not done again.</summary>
+    [Theory]
+    [InlineData(CrashPoint.PartOfFwLiteWritten)]
+    [InlineData(CrashPoint.SyncedButNotWritten)]
+    [InlineData(CrashPoint.Synced)]
+    [InlineData(CrashPoint.Sent)]
+    [InlineData(CrashPoint.Published)]
+    public async Task TheServerIsKilled_AndWhatFlexSentIsEditedInFwLite(CrashPoint point)
+    {
+        await EditOnBothSides();
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+        await _world.CrashDuringMerge(point);
+        // The server does this by itself
+        await _world.Simulation.Server.SyncWithLexboxOnly();
+        await _world.Sync(FwLite);
+        if (point == CrashPoint.Published)
+        {
+            await _world.EditGloss(FwLite, 3, 0);
+            await _world.Sync(FwLite);
+        }
+        await _world.Merge();
+        await _world.SettleAndJudge(nameof(TheServerIsKilled_AndWhatFlexSentIsEditedInFwLite));
     }
 
     /// <summary>Otherwise the server would commit to the branch that FLEx users have left, and say that all is well.</summary>
@@ -176,6 +202,7 @@ public class FaultScenarios : IAsyncLifetime
     [InlineData(CrashPoint.Synced)]
     [InlineData(CrashPoint.Sent)]
     [InlineData(CrashPoint.HalfNoted)]
+    [InlineData(CrashPoint.Published)]
     [InlineData(CrashPoint.Noted)]
     public async Task TheServerIsKilled(CrashPoint point)
     {

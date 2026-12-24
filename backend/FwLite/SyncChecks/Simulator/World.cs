@@ -278,6 +278,7 @@ public sealed class World : IAsyncDisposable
         LogPulledAndSynced();
         await Simulation.CrashDuringMerge(point);
         if (point >= CrashPoint.Sent) Log.Synced(ServerFlex, HgHub);
+        if (point is CrashPoint.HalfNoted or CrashPoint.Published or CrashPoint.Noted) Log.Synced(ServerFwLite, Lexbox);
         await CheckHubs(" (after a crash)");
     }
 

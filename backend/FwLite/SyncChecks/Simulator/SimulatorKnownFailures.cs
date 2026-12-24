@@ -38,9 +38,6 @@ public static class SimulatorKnownFailures
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss" + World.RightAfterMerge, 1),
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss", 1),
         KilledWhileNoting(FindingKind.Diverged, "LexSense.Gloss", 1),
-        SlowClock(FindingKind.Reverted, World.RightAfterMerge),
-        SlowClock(FindingKind.Reverted, ""),
-        SlowClock(FindingKind.Diverged, ""),
         new(FindingKind.WrongReport, World.PendingCommitsSubject + " (too few)", KnownFailure.NoIssueFound,
             """
             Someone edits after their app has sent its commits and before SyncRepository.UpdateSyncDate runs, which marks every commit without a date as synced.
@@ -57,9 +54,6 @@ public static class SimulatorKnownFailures
         {
             Scenarios = new Dictionary<string, int> { [nameof(FwLiteScenarios.LexboxStoresAnUpload_AndTheAnswerGetsLost)] = 1 },
         },
-        LostPartOfSpeech(FindingKind.LostEdit, World.RightAfterMerge),
-        LostPartOfSpeech(FindingKind.LostEdit, ""),
-        LostPartOfSpeech(FindingKind.Diverged, ""),
     ];
 
     private static KnownFailure KilledWhileNoting(FindingKind kind, string subject, int count) => new(kind, subject, KnownFailure.NoIssueFound,
@@ -69,26 +63,5 @@ public static class SimulatorKnownFailures
         """)
     {
         Scenarios = new Dictionary<string, int> { [$"{nameof(FaultScenarios.TheServerIsKilled)} {CrashPoint.HalfNoted}"] = count },
-    };
-
-    private static KnownFailure SlowClock(FindingKind kind, string when) => new(kind, "LexSense.Gloss" + when, KnownFailure.NoIssueFound,
-        """
-        The same cause as for two FwLite users: the server keeps tenths of microseconds of its own commits, and Lexbox cuts them off.
-        A FLEx edit gets to FwLite, and someone whose clock is behind corrects it there. Their commit counts from the time that was cut, so on the server
-        it is older than the edit it corrects. FLEx users never get the correction, and FwLite users never see that.
-        It hits nine in ten such corrections, and the clock only has to be behind by the time between the merge and the correction.
-        """)
-    {
-        Scenarios = new Dictionary<string, int> { [nameof(FwLiteScenarios.SomeoneWithASlowClock_CorrectsWhatCameFromFlex)] = 1 },
-    };
-
-    private static KnownFailure LostPartOfSpeech(FindingKind kind, string when) => new(kind, "LexSense.PartOfSpeech" + when, KnownFailure.NoIssueFound,
-        """
-        SenseSync.Sync doesn't count a change of only the part of speech. SyncWorker takes 0 changes to mean that there is nothing to send,
-        and later merges don't notice either, because they count commits. So the edit stays in the server's own FLEx project
-        until another edit in FwLite makes the server send. FLEx users don't get it, and nobody is told.
-        """)
-    {
-        Scenarios = new Dictionary<string, int> { [nameof(MergeScenarios.OnlyAPartOfSpeechChangesInFwLite)] = 1 },
     };
 }
