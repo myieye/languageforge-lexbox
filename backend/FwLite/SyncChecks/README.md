@@ -82,11 +82,11 @@ Add it to `ReplayKnownFailures.cs`, `FootprintKnownFailures.cs` or `UpgradeKnown
 
 ### Add a past bug to the exam
 
-Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it: `Test:` with a filter for the scenario, and `Finding:` with what it must report. Commit the patch, because the exam runs on a copy of the last commit, and run `run-exam.sh <issue>.patch`.
+Undo its fix, save the diff as `Exam/<issue>.patch`, and put these lines above it: `Test:` with a filter for the scenario, and `Finding:` with what it must report. If the scenario is in the simulator, add `Project: Simulator/SyncChecks.Simulator.csproj`. Commit the patch, because the exam runs on a copy of the last commit, and run `run-exam.sh <issue>.patch`.
 
 ## Not covered
 
-- Media files, and Send/Receive and syncing with Lexbox, which the simulator covers. Past bug #2052 was in FwHeadless's own handling of a failed Send/Receive: the exam has no patch for it, although `SendReceiveRolledBack` checks that sync copes with one.
+- Media files, and Send/Receive and syncing with Lexbox, which the simulator covers.
 - Hiding a writing system in FW Lite, and text in hidden ones, which need #3204
 - Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait.
 - What liblcm only prints, such as a failed save. A failed save is still found, because the project is read again from disk.
