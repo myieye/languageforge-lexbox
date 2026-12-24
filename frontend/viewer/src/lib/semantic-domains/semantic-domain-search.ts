@@ -29,6 +29,8 @@ enum Tier {
 }
 
 const MAX_REASON_WORDS = 3;
+// As in "sin (v)"
+const TRAILING_NOTE = / \([^)]*\)$/;
 const WORD_CHARACTER = /[\p{L}\p{N}\p{M}]/u;
 // These scripts don't put spaces between words, so a word can start anywhere
 const UNSPACED_SCRIPT = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
@@ -97,7 +99,8 @@ export class SemanticDomainSearch<T> {
     d.foldedWords.split('\n').forEach((word, index) => {
       const match = matchWord(word, query);
       if (!match) return;
-      const tier = word === query ? Tier.FullExample : match === 'whole' ? Tier.WordInExample : Tier.ExamplePrefix;
+      const isFullExample = word.replace(TRAILING_NOTE, '') === query;
+      const tier = isFullExample ? Tier.FullExample : match === 'whole' ? Tier.WordInExample : Tier.ExamplePrefix;
       matches.push({word: d.exampleWords[index], tier, index});
     });
     if (!matches.length) return undefined;

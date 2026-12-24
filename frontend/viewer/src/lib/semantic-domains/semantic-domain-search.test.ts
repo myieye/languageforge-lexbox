@@ -50,6 +50,11 @@ describe('SemanticDomainSearch', () => {
     expect(labels('nail')).toEqual(['2 Hand', '1 Tool']);
   });
 
+  test('a note after an example word does not make it a weaker match', () => {
+    const { labels } = searchIn({ '1 Repent': ['confess', 'sin'], '2 Bad': ['sin (v)', 'evil'] });
+    expect(labels('sin')).toEqual(['2 Bad', '1 Repent']);
+  });
+
   test('a code finds the domain and those below it, in order', () => {
     const {labels} = searchIn({'1.2 Land': [], '1.2.1 Mountain': [], '2.1.2 Torso': ['1.2'], '8 Time': ['1.2']});
     expect(labels('1.2').slice(0, 2)).toEqual(['1.2 Land', '1.2.1 Mountain']);

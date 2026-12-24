@@ -145,6 +145,6 @@ test('ordinary words find the domain a person expects', () => {
   }));
   const missing = (limit: number) => ranks.filter(({rank}) => !rank || rank > limit).map(({word}) => word);
   // "shoe" and "ladder" find other sensible domains; the standard list doesn't have them where expected.
-  expect(missing(3)).toEqual(['sin', 'shoe', 'ladder']);
+  expect(missing(3)).toEqual(['shoe', 'ladder']);
   expect(missing(10)).toEqual(['shoe', 'ladder']);
 });
