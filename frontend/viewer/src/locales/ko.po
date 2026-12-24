@@ -3404,6 +3404,10 @@ msgstr ""
 msgid "Not logged in, unable to open file"
 msgstr ""
 
+#: src/project/browse/EntryView.svelte
+msgid "Not saved yet: your last changes will be saved when the connection is back."
+msgstr ""
+
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
@@ -4728,6 +4732,10 @@ msgstr ""
 msgid "Snapshots rebuilt"
 msgstr ""
 
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Some of your last changes to \"{0}\" were not saved"
+msgstr ""
+
 #. Info popover on the sync dialog, for users whose role can't sync with FieldWorks Classic
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Some people may work on this project in FieldWorks Classic. Changes only move between FieldWorks Lite and FieldWorks Classic when someone with permission syncs them."
@@ -5934,6 +5942,10 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "여러분의 사전은 여기서 시작됩니다"
+
+#: src/project/browse/EntryView.svelte
+msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
+msgstr ""
 
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte

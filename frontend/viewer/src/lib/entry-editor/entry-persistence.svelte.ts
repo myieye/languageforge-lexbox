@@ -1,4 +1,3 @@
-import {type Props} from './object-editors/EntryEditor.svelte';
 import {useMiniLcmApi} from '$lib/services/service-provider';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {type Getter, watch} from 'runed';
@@ -17,27 +16,6 @@ export class EntryPersistence {
     watch(entryGetter, (entry) => {
       this.updateInitialEntry(entry);
     });
-  }
-
-  get entryEditorProps(): Partial<Props> {
-    return {
-      onchange: async (changed: { entry: IEntry }) => {
-        await this.updateEntry(changed.entry);
-      },
-      ondelete: async (e: { entry: IEntry, example?: IExampleSentence, sense?: ISense }) => {
-        if (e.example !== undefined && e.sense !== undefined) {
-          await this.saveHandler.handleSave(() => this.api.deleteExampleSentence(e.entry.id, e.sense!.id, e.example!.id));
-        } else if (e.sense !== undefined) {
-          await this.saveHandler.handleSave(() => this.api.deleteSense(e.entry.id, e.sense!.id));
-        } else {
-          await this.saveHandler.handleSave(() => this.api.deleteEntry(e.entry.id));
-          this.onUpdated();
-          return;
-        }
-        //it's ok to use entry getter here because it's probably already been updated before this was called
-        this.updateInitialEntry(this.entryGetter());
-      }
-    };
   }
 
   public async updateEntry(entry: IEntry): Promise<IEntry> {

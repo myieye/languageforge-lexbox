@@ -23,6 +23,7 @@
   import {IsUsingKeyboard} from 'bits-ui';
   import type {IRichSpan} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichSpan';
   import {on} from 'svelte/events';
+  import {same} from '$lib/entry-editor/merge-edit';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {findNextTabbable} from '$lib/utils/tabbable';
   import {inputVariants} from '../ui/input/input.svelte';
@@ -206,6 +207,8 @@
     if (!editor) return;
     const newDoc = valueToDoc();
     if (newDoc.eq(editor.state.doc)) return;
+    // Replacing the same text while it is being typed would move the caret and break a composition (e.g. Korean)
+    if (editor.hasFocus() && isShown(newDoc, editor.state.doc)) return;
     editor.updateState(newState(newDoc));
     if (prevSelection) prevSelection = editor.state.selection;
   });
@@ -267,6 +270,18 @@
   // Browsers only keep the caret in an empty span if it has a <br>
   function emptySpan(): Node {
     return textSchema.node('span', {}, [textSchema.node('br')]);
+  }
+
+  /** Apart from what the backend changes when it saves: the text's encoding and a writing system for new text. */
+  function isShown(newDoc: Node, shownDoc: Node): boolean {
+    return (
+      newDoc.childCount === shownDoc.childCount &&
+      newDoc.children.every((node, i) => {
+        const span = richSpanFromNode(node);
+        const shown = richSpanFromNode(shownDoc.child(i));
+        return same(span, {...shown, ws: shown.ws ?? span.ws});
+      })
+    );
   }
 
   function newState(doc: Node = valueToDoc()): EditorState {
@@ -372,8 +387,8 @@
     ]);
   }
 
-  function richSpanFromNode(node: Node) {
-    return {...node.attrs.richSpan, text: replaceNewLineWithLineSeparator(node.textContent)};
+  function richSpanFromNode(node: Node): IRichSpan {
+    return {...(node.attrs.richSpan as IRichSpan), text: replaceNewLineWithLineSeparator(node.textContent)};
   }
 
   function selectAll(editor: EditorView) {

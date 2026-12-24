@@ -117,5 +117,10 @@ one.
 You don't have to save your work to the server by hand. While the app is open and online,
 FieldWorks Lite sends your changes to Lexbox and picks up other people's changes.
 
+Each change to a word is saved on its own, also when you close the page or switch apps while
+you're typing. If the connection is lost, a red message above the word says so, and your
+changes are saved when it is back. If a change can't be saved, a message shows the text you
+typed, so you can copy it.
+
 See [How sync works](/fw-lite/how-sync-works) for what happens to your changes, what to do
 if someone doesn't see them, and how FieldWorks Classic fits in.
