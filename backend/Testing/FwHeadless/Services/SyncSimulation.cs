@@ -201,6 +201,8 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         {
             Hub.BeforeNextSend += () =>
             {
+                // left over from a sync that ended before it sent anything
+                if (NextCrash != CrashPoint.WhileReplacingFwData) return;
                 File.Move(FwDataProject.FilePath, Path.ChangeExtension(FwDataProject.FilePath, "tmp"));
                 CrashAt(CrashPoint.WhileReplacingFwData);
             };
