@@ -121,11 +121,31 @@ public static class EntrySync
     /// </summary>
     public static async Task<int> SyncFull(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api)
     {
+        (beforeEntry, afterEntry) = (WithOwnIdInLinks(beforeEntry), WithOwnIdInLinks(afterEntry));
         var context = SyncContext.For(beforeEntry, afterEntry);
         var changes = await SyncWithoutComplexFormsAndComponents(beforeEntry, afterEntry, api, context);
         changes += await context.FlushDeletes();
         changes += await SyncComplexFormsAndComponents([beforeEntry], [afterEntry], api);
         return changes;
+    }
+
+    /// <summary>Clients may leave out the entry's own id in its links, but it is part of the key they are compared by</summary>
+    private static Entry WithOwnIdInLinks(Entry entry)
+    {
+        return entry with
+        {
+            Components = [.. entry.Components.Select(c => c.ComplexFormEntryId == default ? Component(c, x => x.ComplexFormEntryId = entry.Id) : c)],
+            ComplexForms = [.. entry.ComplexForms.Select(c => c.ComponentEntryId == default ? Component(c, x => x.ComponentEntryId = entry.Id) : c)],
+            VariantOf = [.. entry.VariantOf.Select(v => v.VariantEntryId == default ? v with { VariantEntryId = entry.Id } : v)],
+            Variants = [.. entry.Variants.Select(v => v.MainEntryId == default ? v with { MainEntryId = entry.Id } : v)],
+        };
+
+        static ComplexFormComponent Component(ComplexFormComponent component, Action<ComplexFormComponent> setId)
+        {
+            var copy = component.Copy();
+            setId(copy);
+            return copy;
+        }
     }
 
     private static async Task<int> SyncWithoutComplexFormsAndComponents(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api, SyncContext context)

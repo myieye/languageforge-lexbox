@@ -322,6 +322,29 @@ public abstract class VariantTestsBase : MiniLcmTestBase
         (await Api.GetEntry(_mainEntryId))!.Variants.Should().BeEmpty();
     }
 
+    /// <summary>The entry's own id may be left out of its links. That must not look like another link</summary>
+    [Fact]
+    public async Task UpdateEntry_WithoutTheOwnIdInItsLinks_KeepsThem()
+    {
+        await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_variantEntry, _mainEntry, _mainSenseId1));
+        foreach (var id in new[] { _variantEntryId, _mainEntryId })
+        {
+            var before = (await Api.GetEntry(id))!;
+            var after = before.Copy();
+            foreach (var link in after.VariantOf) link.VariantEntryId = Guid.Empty;
+            foreach (var link in after.Variants) link.MainEntryId = Guid.Empty;
+            foreach (var link in after.Components) link.ComplexFormEntryId = Guid.Empty;
+            foreach (var link in after.ComplexForms) link.ComponentEntryId = Guid.Empty;
+
+            await Api.UpdateEntry(before, after);
+
+            var updated = (await Api.GetEntry(_variantEntryId))!;
+            updated.VariantOf.Should().ContainSingle().Which.MainEntryId.Should().Be(_mainEntryId);
+            updated.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(_mainEntryId);
+        }
+    }
+
     [Fact]
     public async Task CreateEntry_WithVariants_CreatesTheLinks()
     {
