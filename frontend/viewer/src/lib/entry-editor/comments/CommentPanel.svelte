@@ -13,6 +13,7 @@
   import CommentItem from './CommentItem.svelte';
   import CommentReplyInput from './CommentReplyInput.svelte';
   import CommentThread from './CommentThread.svelte';
+  import {useCommentDrafts} from './comment-drafts.svelte';
   import type {ThreadView} from './types';
   import {slide} from 'svelte/transition';
   import {SvelteSet} from 'svelte/reactivity';
@@ -67,6 +68,7 @@
   } = $props();
 
   const projectContext = useProjectContext();
+  const drafts = useCommentDrafts();
   const authorName = $derived(projectContext.projectData?.lastUserName);
 
   const openThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Open));
@@ -94,12 +96,11 @@
 
   function startAdding(): void {
     addingComment = true;
-    newThreadText = '';
   }
 
   function cancelAdding(): void {
-    addingComment = false;
     newThreadText = '';
+    addingComment = false;
   }
 
   function submitNewThread(): void {
@@ -137,7 +138,7 @@
             <CommentAuthorAvatar {authorName} authorId={currentUserId} size="md" class="mt-1 shrink-0" />
             <div class="flex flex-1 flex-col gap-1.5">
               <Textarea
-                autofocus
+                autofocus={!newThreadText}
                 bind:value={newThreadText}
                 placeholder={$t`Start a conversation…`}
                 rows={3}
@@ -207,7 +208,7 @@
               arrived={arrivals.has(comment.id)}
               canEdit={Boolean(currentUserId && comment.authorId === currentUserId)}
               {saving}
-              editing={editingCommentId === comment.id}
+              editing={editingCommentId === comment.id || !!drafts.get(comment.id)}
               onStartEdit={() => onStartEdit(comment)}
               onCancelEdit={() => onCancelEdit(comment.id)}
               onSaveEdit={(text) => onSaveEdit(comment.id, text)}
@@ -220,6 +221,7 @@
         <div class="shrink-0 border-t border-border px-3.5 py-2.5">
           <CommentReplyInput
             variant="inline"
+            bind:value={() => drafts.text(mobileThreadView.thread.id), (text) => drafts.write(mobileThreadView.thread.id, text)}
             {saving}
             onSubmit={(text) => onReply(mobileThreadView, text)}
           />

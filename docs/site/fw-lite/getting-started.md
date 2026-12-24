@@ -90,5 +90,9 @@ If the text you're typing in is also changed somewhere else, for example by a co
 below it shows the other text, so you can copy it. Yours replaces it. If the word, or the part of
 it you're typing in, is deleted, a message shows your text.
 
+Closing a task saves what you typed too. If you choose **Skip**, your text is kept until that word
+comes up again. A new word, meaning, example or comment that you didn't finish is also kept until
+you add it, choose **Cancel** or close the app.
+
 See [How sync works](/fw-lite/how-sync-works) for what happens to your changes, what to do
 if someone doesn't see them, and how FieldWorks Classic fits in.

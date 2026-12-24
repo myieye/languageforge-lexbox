@@ -1,6 +1,7 @@
 import {onDestroy} from 'svelte';
 
 import {ConnectionLostError, isConnectionLost, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
+import {tryStorage} from '$lib/utils/try-storage';
 import {logError} from '$lib/errors/global-errors';
 import {changedTexts, mergeEdit, mergeEdits, same, type Conflict, type Edit} from './merge-edit';
 
@@ -168,12 +169,4 @@ function whatIsRemoved(current: unknown, conflicts: Conflict[]): Removed | undef
   if (!current) return 'all';
   const typed = conflicts.filter((c) => c.texts.length);
   return typed.length && typed.every((c) => c.deleted) ? 'part' : undefined;
-}
-
-function tryStorage<R>(action: (storage: Storage) => R): R | undefined {
-  try {
-    return action(sessionStorage);
-  } catch (error) {
-    console.warn('Session storage is full or blocked', error);
-  }
 }

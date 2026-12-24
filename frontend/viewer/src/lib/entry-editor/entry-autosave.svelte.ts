@@ -31,6 +31,21 @@ export function initEntryAutosave(): void {
   });
 }
 
+/** For when a view closes that said an edit still waits for the connection. */
+export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
+  const autosave = useEntryAutosave();
+  const writingSystemService = useWritingSystemService();
+  const viewService = useViewService();
+  return (entry) => {
+    if (!autosave.interrupted || !autosave.hasUnsaved(entry.id)) return;
+    const title = writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || gt`Untitled`;
+    AppNotification.display(
+      gt`Your last changes to "${title}" are not saved yet. They will be saved when the connection is back.`,
+      {type: 'warning', timeout: 'long'},
+    );
+  };
+}
+
 export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[], removed?: Removed) => void {
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
