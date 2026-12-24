@@ -125,7 +125,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   #morphTypesService: MorphTypesService;
   #writingSystemService: WritingSystemService;
   #projectEventBus: ProjectEventBus;
+  #projectContext: ProjectContext;
   constructor(projectContext: ProjectContext, eventBus: EventBus) {
+    this.#projectContext = projectContext;
     this.#morphTypesService = new MorphTypesService(projectContext);
     this.#writingSystemService = new WritingSystemService(projectContext, this.#morphTypesService);
     this.#projectEventBus = new ProjectEventBus(projectContext, eventBus);
@@ -302,7 +304,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   getCommentAuthor(): Promise<ICommentAuthor | undefined> {
-    return Promise.resolve(undefined);
+    const {lastUserId: id, lastUserName: name} = this.#projectContext.projectData ?? {};
+    return Promise.resolve(id ? {id, name, ownIds: [id], needsName: false} : undefined);
   }
 
   readonly projectName = projectName;
