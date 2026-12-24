@@ -57,9 +57,10 @@ export class AppNotification {
     });
   }
 
-  public static error(message: string, detail?: string, clipboardText?: string): void {
+  /** Returns a function that closes the message */
+  public static error(message: string, detail?: string, clipboardText?: string): () => void {
     clipboardText ??= `${message}${detail ? `\n\n${detail}` : ''}`;
-    toast.error(message, {
+    const id = toast.error(message, {
       duration: INFINITY,
       description: detail,
       // the icon masks the whole button, so it's only for this one without a label
@@ -77,6 +78,7 @@ export class AppNotification {
         },
       },
     });
+    return () => toast.dismiss(id);
   }
 
   /** A spinner toast the user can't close: the caller updates it in place and ends it with `dismiss` */

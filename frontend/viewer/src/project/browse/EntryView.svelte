@@ -13,7 +13,7 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
-  import {useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
+  import {dismissNotSaved, useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
   import {mergeEdit} from '$lib/entry-editor/merge-edit';
@@ -186,6 +186,7 @@
     } else if (onScreen) {
       restored = await miniLcmApi.createEntry(onScreen, createEntryOptions.asIs);
     } else return;
+    dismissNotSaved(restored); // typed text was refused while the entry was deleted
     if (id === entryId) setEntry(restored);
   }
 

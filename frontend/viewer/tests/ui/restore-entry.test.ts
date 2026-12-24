@@ -39,6 +39,10 @@ async function deleteWithHistory(page: Page, entryId: string) {
   }, entryId);
 }
 
+function notSaved(page: Page) {
+  return page.locator('[data-sonner-toast]').filter({hasText: /Some of your last changes to ".+" were not saved/});
+}
+
 test('text that was typed but not saved when the entry was deleted is kept', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
@@ -58,6 +62,34 @@ test('text that was typed but not saved when the entry was deleted is kept', asy
   await expect(note).toContainText('typed-unsaved');
   await expect.poll(() => page.evaluate(async (id) => JSON.stringify((await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))?.note), entryId))
     .toContain('typed-unsaved');
+  await expect(notSaved(page)).toHaveCount(0);
+});
+
+test('only what was saved by restoring the entry is no longer reported as not saved', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+  await projectPage.selectEntryByFilter(headword);
+
+  // Typed in a meaning that is deleted elsewhere, so restoring the entry doesn't save it
+  await page.locator('[data-field-id="gloss"] input').first().fill('lost-gloss');
+  await page.evaluate(async (id) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    await demoApi.deleteSense(id, (await demoApi.getEntry(id))!.senses[0].id);
+  }, entryId);
+  await expect(notSaved(page)).toContainText('lost-gloss');
+
+  const note = page.locator('[data-field-id="note"] [contenteditable="true"]').first();
+  await note.click();
+  await page.keyboard.type('typed-unsaved');
+  await deleteWithHistory(page, entryId);
+  await expect(page.getByText(/This word was deleted/)).toBeVisible();
+  await projectPage.entriesList.searchInput.click(); // leaving the field saves it
+  await expect(notSaved(page)).toHaveCount(2);
+
+  await page.getByRole('button', {name: 'Restore'}).click();
+  await expect(notSaved(page)).toHaveCount(1);
+  await expect(notSaved(page)).toContainText('lost-gloss');
 });
 
 test('an entry that was deleted before it is opened can be restored', async ({page}) => {

@@ -8,6 +8,7 @@ import {useViewService} from '$lib/views/view-service.svelte';
 import {useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
 import {Autosave} from './autosave.svelte';
+import {changedTexts} from './merge-edit';
 
 type EntryAutosave = Autosave<ReadonlyDeep<IEntry>>;
 
@@ -46,12 +47,25 @@ export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
   };
 }
 
+let notSaved: {id: string, texts: string[], dismiss: () => void}[] = [];
+
 export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[]) => void {
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   return (edited, typedTexts) => {
     const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView);
     const text = typedTexts.join('\n');
-    AppNotification.error(gt`Some of your last changes to "${headword}" were not saved`, text, text);
+    const dismiss = AppNotification.error(gt`Some of your last changes to "${headword}" were not saved`, text, text);
+    notSaved.push({id: edited.id, texts: typedTexts, dismiss});
   };
+}
+
+/** Closes the messages about text that has been saved after all. */
+export function dismissNotSaved(saved: ReadonlyDeep<IEntry>): void {
+  const savedTexts = changedTexts(undefined, saved);
+  notSaved = notSaved.filter(({id, texts, dismiss}) => {
+    if (id !== saved.id || !texts.every(text => savedTexts.includes(text))) return true;
+    dismiss();
+    return false;
+  });
 }
