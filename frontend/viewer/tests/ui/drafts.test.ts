@@ -116,6 +116,24 @@ test.describe('Text typed in a task', () => {
     await expect(page.locator('body')).toHaveAttribute('data-saves', '1');
   });
 
+  test('after the page was hidden is saved by Skip too, as the word does not come up again', async ({page}) => {
+    const field = await open(page, '!!one');
+    await field.pressSequentially('half');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await field.pressSequentially(' and half');
+    await page.getByRole('dialog').getByRole('button', {name: 'Skip'}).click();
+    await expect.poll(() => definition(page, 0)).toEqual(saved('half and half'));
+  });
+
+  test('counts as done when the task is closed', async ({page}) => {
+    const field = await open(page, '!!one');
+    await field.pressSequentially('done');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await open(page, '!!two');
+    await expect(page.getByRole('dialog').getByText('1 of 10 done')).toBeVisible();
+  });
+
   test('is saved by Back', async ({page}) => {
     const errors: Error[] = [];
     page.on('pageerror', (error) => errors.push(error));
@@ -350,6 +368,26 @@ test.describe('A half-filled new word', () => {
     await expect(gloss).toHaveValue('of zzaaa');
   });
 
+  test('does not get back a publication that was removed', async ({page}) => {
+    await openDialog();
+    await form.fill('zzunpublished');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    // a default view doesn't show the field
+    await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((key) => key.startsWith('draft-new-entry'))!;
+      sessionStorage.setItem(key, sessionStorage.getItem(key)!.replace(/"publishIn":\[\{.*?\}\]/, '"publishIn":[]'));
+    });
+    await page.reload();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await openDialog();
+    await expect(form).toHaveValue('zzunpublished');
+    await dialog.getByRole('button', {name: /add word|create entry/i}).click();
+    await expect(dialog).toBeHidden();
+    const words = await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzunpublished'));
+    expect(words.map((w) => w.publishIn)).toEqual([[]]);
+  });
+
   test('keeps the morph type that was picked', async ({page}) => {
     await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.addCustomView({
       id: crypto.randomUUID(), name: 'Classic', base: 'FieldWorks' as never,
@@ -498,6 +536,29 @@ test('a half-filled new meaning is there again after Escape, for its own word on
   await expect(gloss).toHaveValue('');
 });
 
+test('a new meaning that another window added a copy of is not added again', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {entryId, headword, senseCount} = await projectPage.api.getEntryAtIndex(15);
+  const dialog = page.getByRole('dialog');
+  const gloss = dialog.locator('[data-field-id="gloss"] input').first();
+  await projectPage.selectEntryByFilter(headword);
+  await projectPage.entryView.addSenseButton.click();
+  await gloss.fill('copied');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.evaluate(async (entryId) => {
+    const key = Object.keys(sessionStorage).find((key) => key.startsWith('draft-new-object'))!;
+    const [[, sense]] = JSON.parse(sessionStorage.getItem(key)!) as [[string, IEntry['senses'][0]]];
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const entry = (await api.getEntry(entryId))!;
+    await api.updateEntry(entry, {...entry, senses: [...entry.senses, sense]});
+  }, entryId);
+  await expect(page.locator('[data-field-id="gloss"]')).toHaveCount(senseCount + 1);
+  await projectPage.entryView.addSenseButton.click();
+  await expect(gloss).toHaveValue('');
+});
+
 test.describe('A half-written comment', () => {
   let projectPage: DemoProjectPage;
   let first: {entryId: string; headword: string};
@@ -613,6 +674,28 @@ test.describe('A half-written comment', () => {
     await expect(edit).toHaveValue('second try');
     await page.getByRole('button', {name: 'Save'}).click();
     await expect.poll(() => threads(first.entryId)).toEqual([['second try']]);
+  });
+
+  test('to a conversation that fills a narrow panel is kept too', async ({page}) => {
+    const errors: Error[] = [];
+    page.on('pageerror', (error) => errors.push(error));
+    await page.setViewportSize({width: 1000, height: 720});
+    await startButton().click();
+    await newComment.fill('question');
+    await send().click();
+    await expect(newComment).toBeHidden();
+    await page.getByText('question').first().click();
+    const reply = page.getByPlaceholder('Reply…');
+    await reply.fill('half a reply');
+    await page.getByRole('button', {name: 'Back', exact: true}).click();
+    await expect(reply).toBeHidden();
+    await expect(page.getByText('Draft', {exact: true})).toBeVisible();
+    await page.getByText('question').first().click();
+    await expect(reply).toHaveValue('half a reply');
+    await page.getByRole('button', {name: 'Reply', exact: true}).click();
+    await expect.poll(() => threads(first.entryId)).toEqual([['question', 'half a reply']]);
+    await expect(reply).toHaveValue('');
+    expect(errors).toEqual([]);
   });
 
   test('is not shown to the next user', async ({page}) => {
