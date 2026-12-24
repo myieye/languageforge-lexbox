@@ -35,6 +35,8 @@ import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writin
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
+import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -497,8 +499,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entries.slice(options.offset, options.offset + options.count);
   }
 
-  /** `searchFields` are MiniLcm `ExtraSearchFields` flags: 1 definitions, 2 examples and their translations, 4 leave out core matches. */
-  private filterEntries(entries: IEntry[], query: string, matchDiacritics = false, searchFields = 0): IEntry[] {
+  private filterEntries(entries: IEntry[], query: string, matchDiacritics = false, searchFields = ExtraSearchFields.None): IEntry[] {
     // the matcher the entry list highlights with, so the demo lists what the highlighting can show
     function matches(value: string) {
       return findTextMatches(value, query, {matchDiacritics}).length > 0;
@@ -512,18 +513,18 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
         ]),
       ].some(value => value && matches(value));
     if (!searchFields) return entries.filter(core);
-    // the rule of MiniLcm SearchQuery.SupportsExtraFields: 3 letters, combining marks not counted
-    const supportsExtra = [...query.normalize('NFC')].filter(c => !/\p{Mn}/u.test(c)).length >= 3;
+    // the rule of MiniLcm SearchQuery.SupportsExtraFields: enough letters, combining marks not counted
+    const supportsExtra = [...query.normalize('NFC')].filter(c => !/\p{Mn}/u.test(c)).length >= SearchQuery.MinExtraFieldsQueryLength;
     function rich(value: Record<string, IRichString> | undefined): string[] {
       return Object.values(value ?? {}).map(v => v.spans.map(span => span.text).join(''));
     }
     function extra(entry: IEntry): boolean {
       return supportsExtra && entry.senses.some(sense => [
-        ...(searchFields & 1 ? rich(sense.definition) : []),
-        ...(searchFields & 2 ? sense.exampleSentences.flatMap(example => [...rich(example.sentence), ...example.translations.flatMap(translation => rich(translation.text))]) : []),
+        ...(searchFields & ExtraSearchFields.Definition ? rich(sense.definition) : []),
+        ...(searchFields & ExtraSearchFields.Examples ? sense.exampleSentences.flatMap(example => [...rich(example.sentence), ...example.translations.flatMap(translation => rich(translation.text))]) : []),
       ].some(value => value && matches(value)));
     }
-    return searchFields & 4
+    return searchFields & ExtraSearchFields.ExcludeCoreMatches
       ? entries.filter(entry => extra(entry) && !core(entry))
       : entries.filter(entry => core(entry) || extra(entry));
   }

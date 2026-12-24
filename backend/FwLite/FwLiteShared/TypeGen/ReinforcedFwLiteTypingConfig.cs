@@ -131,6 +131,8 @@ public static class ReinforcedFwLiteTypingConfig
             .WithPublicProperties()
             .WithPublicMethods(b => b.AlwaysReturnPromise().OnlyJsInvokable());
         builder.ExportAsEnum<SortField>().UseString();
+        builder.ExportAsEnum<ExtraSearchFields>();
+        builder.ExportAsClasses([typeof(SearchQuery)], exportBuilder => exportBuilder.WithPublicFields());
         builder.ExportAsInterfaces([
                 typeof(QueryOptions),
                 typeof(FilterQueryOptions),
