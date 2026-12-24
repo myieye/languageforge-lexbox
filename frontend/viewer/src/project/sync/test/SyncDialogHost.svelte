@@ -7,14 +7,15 @@
   import SyncDialog from '../../SyncDialog.svelte';
   import {untrack} from 'svelte';
 
-  const {syncService, supportedFeatures, projectData}: {
+  const {syncService, supportedFeatures, projectData, inParatext = false}: {
     syncService: ISyncServiceJsInvokable,
     supportedFeatures: IMiniLcmJsInvokable['supportedFeatures'],
     /** Without a serverId the project isn't on Lexbox. */
     projectData?: IProjectData,
+    inParatext?: boolean,
   } = $props();
 
-  initProjectContext({
+  const projectContext = initProjectContext({
     api: {supportedFeatures: untrack(() => supportedFeatures)} as unknown as IMiniLcmJsInvokable,
     projectName: 'test-project',
     projectCode: 'test-project',
@@ -22,6 +23,7 @@
     projectData: untrack(() => projectData),
     syncService: untrack(() => syncService),
   });
+  projectContext.inParatext = untrack(() => inParatext);
   let dialog = $state<SyncDialog>();
   export function open() {
     dialog?.open();

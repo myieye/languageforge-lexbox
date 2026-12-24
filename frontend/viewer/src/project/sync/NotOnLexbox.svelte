@@ -4,8 +4,10 @@
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
   import DevContent from '$lib/layout/DevContent.svelte';
+  import {useProjectContext} from '$project/project-context.svelte';
   import {confirmLeave} from '$lib/utils/leave-guard';
 
+  const projectContext = useProjectContext();
   const {onUploadClick}: {onUploadClick: () => void} = $props();
 
   async function goHome() {
@@ -19,10 +21,13 @@
   <p class="max-w-md text-muted-foreground">
     {$t`Your changes are saved on this device, but they can't be synced through Lexbox.`}
   </p>
-  <p class="max-w-md text-muted-foreground">
-    {$t`To work with others, download a project from Lexbox on the home page. What you did in this project won't be copied to it.`}
-  </p>
-  <Button variant="outline" onclick={goHome}>{$t`Go to home page`}</Button>
+  <!-- In Paratext the project is chosen in Paratext -->
+  {#if !projectContext.inParatext}
+    <p class="max-w-md text-muted-foreground">
+      {$t`To work with others, download a project from Lexbox on the home page. What you did in this project won't be copied to it.`}
+    </p>
+    <Button variant="outline" onclick={goHome}>{$t`Go to home page`}</Button>
+  {/if}
   <DevContent>
     <Button variant="outline" size="sm" icon="i-mdi-cloud-upload-outline" onclick={onUploadClick}>
       Upload to Lexbox...

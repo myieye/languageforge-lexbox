@@ -50,13 +50,13 @@ describe('SyncDialog', () => {
     (await import('$lib/feature-flags/feature-flags.svelte')).featureFlags.channel = '';
   });
 
-  async function openDialog(syncService: ISyncServiceJsInvokable, fieldWorksSync = true, projectData?: IProjectData) {
+  async function openDialog(syncService: ISyncServiceJsInvokable, fieldWorksSync = true, projectData?: IProjectData, inParatext = false) {
     const supportedFeatures = vi.fn(() => Promise.resolve({sync: true, write: true, fieldWorksSync}));
     // Imported after the stubs above: the dialog reads matchMedia when its module loads
     const syncDialogHost = (await import('./test/SyncDialogHost.svelte')).default;
     const target = document.createElement('div');
     document.body.appendChild(target);
-    app = mount(syncDialogHost, {target, props: {syncService, supportedFeatures, projectData}});
+    app = mount(syncDialogHost, {target, props: {syncService, supportedFeatures, projectData, inParatext}});
     flushSync();
     (app as {open: () => void}).open();
     flushSync();
@@ -351,6 +351,13 @@ describe('SyncDialog', () => {
 
     getButton(/Go to home page/).click();
     await vi.waitFor(() => expect(location.pathname).toBe('/'));
+  }, 60_000);
+
+  it('does not send people to the home page in Paratext, where the project is chosen in Paratext', async () => {
+    const syncService = {...fakeSyncService(), getCurrentServer: () => Promise.resolve(undefined)} as unknown as ISyncServiceJsInvokable;
+    await openDialog(syncService, true, projectData, true);
+    await vi.waitFor(() => expect(document.body.textContent).toContain(notOnLexbox));
+    expect(document.body.textContent).not.toContain('home page');
   }, 60_000);
 
   it('still offers the other ways to sync when the project is not on Lexbox', async () => {
