@@ -237,6 +237,42 @@ test.describe('Text typed in a task', () => {
     await expect.poll(async () => ((await api.getEntry(id)) as IEntry).senses.map((s) => [s.gloss.en, s.definition.en])).toEqual([['added elsewhere', saved('not sure')]]);
   });
 
+  test('and kept by Skip is shown to copy when somebody else filled that field since', async ({page}) => {
+    const setTranslation = (text: string) => page.evaluate(async ([id, text]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await api.getEntry(id))!;
+      const [sense] = entry.senses;
+      const translations = [{id: '22222222-2222-4222-8222-222222222222', text: {en: {spans: [{text, ws: 'en'}]}}}];
+      const example = {id: '33333333-3333-4333-8333-333333333333', senseId: sense.id, sentence: {}, translations};
+      await api.updateEntry(entry, {...entry, senses: [{...sense, exampleSentences: [example]}]} as IEntry);
+    }, [ids[0], text]);
+    await setTranslation('before');
+    await page.evaluate(() => {
+      history.pushState({}, '', '/testing/project-view/tasks?taskId=example-sentence-seh');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page.getByText('Example sentence').first()).toBeVisible();
+    const dialog = page.getByRole('dialog');
+    const translation = dialog.locator('[data-field-id="translations"] .ProseMirror').first();
+    // the list takes a moment to load what changed
+    const openWith = (text: string) => expect(async () => {
+      if (await dialog.isVisible()) await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await page.getByRole('row', {name: '!!one'}).click();
+      await expect(translation).toHaveText(text, {timeout: 1000});
+    }).toPass();
+    await openWith('before');
+    await translation.fill('mine');
+    await dialog.getByRole('button', {name: 'Skip'}).click();
+    await expect(dialog.getByText('!!two')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await setTranslation('theirs');
+    await page.waitForTimeout(1000); // the list has loaded it by now
+    await openWith('theirs');
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'})).toContainText('mine');
+  });
+
   test('is saved by Next when the connection is back', async ({page}) => {
     const field = await open(page, '!!one');
     await field.pressSequentially('offline');
