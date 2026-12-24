@@ -69,7 +69,8 @@ public class ProjectTemplateTests : IAsyncLifetime
         var snapshot = await api.TakeProjectSnapshot();
         // Ship analysis WS only (every FW project has at least the "en" analysis WS);
         // CreateProjectFromTemplate adds the requested vernacular WS at runtime.
-        snapshot = snapshot with { WritingSystems = snapshot.WritingSystems with { Vernacular = [] } };
+        // It also adds the variant types, from CanonicalVariantTypes.
+        snapshot = snapshot with { WritingSystems = snapshot.WritingSystems with { Vernacular = [] }, VariantTypes = [] };
 
         Directory.CreateDirectory(TemplateDirectory);
         await using var file = File.Create(TemplatePath);
@@ -104,7 +105,8 @@ public class ProjectTemplateTests : IAsyncLifetime
         fr.Order = actualFr.Order;
         var expected = template with
         {
-            WritingSystems = template.WritingSystems with { Vernacular = [.. template.WritingSystems.Vernacular, fr] }
+            WritingSystems = template.WritingSystems with { Vernacular = [.. template.WritingSystems.Vernacular, fr] },
+            VariantTypes = [.. CanonicalVariantTypes.All]
         };
 
         actual.Should().BeEquivalentTo(expected);

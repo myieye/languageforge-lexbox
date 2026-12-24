@@ -31,19 +31,19 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
     }
 
     /// <summary>A device that receives the fixture's changes as if an app on model version 2 had made them</summary>
-    private async Task<MiniLcmApiFixture> ReceiveAsWrittenByVersion2()
+    private async Task<MiniLcmApiFixture> ReceiveAsWrittenByVersion2(Guid? exceptEntity = null)
     {
         var device = MiniLcmApiFixture.Create(seedWs: false, projectId: _fixture.GetService<CurrentProjectService>().ProjectData.Id);
         await device.InitializeAsync();
         var commits = (await _fixture.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
-        foreach (var change in commits.SelectMany(c => c.ChangeEntities)) change.AuthoredModelVersion = 2;
+        foreach (var change in commits.SelectMany(c => c.ChangeEntities).Where(c => c.EntityId != exceptEntity || c.Change is DeleteChange<ComplexFormComponent>)) change.AuthoredModelVersion = 2;
         await ((ISyncable)device.DataModel).AddRangeFromSync(commits);
         return device;
     }
 
-    private async Task<(Guid, Guid, Guid?)[]> VisibleLinksWhenWrittenByVersion2()
+    private async Task<(Guid, Guid, Guid?)[]> VisibleLinksWhenWrittenByVersion2(Guid? exceptEntity = null)
     {
-        await using var device = await ReceiveAsWrittenByVersion2();
+        await using var device = await ReceiveAsWrittenByVersion2(exceptEntity);
         return [.. (await device.Api.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Components)
             .Select(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId))];
     }
@@ -83,6 +83,29 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         await AddLink(a, b);
 
         (await VisibleLinksWhenWrittenByVersion2()).Should().BeEquivalentTo([(a.Id, b.Id, (Guid?)b.Senses[0].Id), (a.Id, b.Id, null)]);
+    }
+
+    /// <summary>
+    /// A new app adds a link while its sense moves. An old FwHeadless sees it under the old entry and replaces it, in one order or the other.
+    /// Adding first loses the link, so FwHeadless has to be updated before the apps.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALinkFromVersion3ThatVersion2Replaces_IsLostWhenTheNewOneIsAddedFirst(bool addFirst)
+    {
+        var complexForm = await CreateEntry("complex form");
+        var oldOwner = await CreateEntry("old owner");
+        var newOwner = await CreateEntry("new owner");
+        var senseId = oldOwner.Senses[0].Id;
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new MoveSenseToEntryChange(senseId, newOwner.Id, 1));
+        var link = await AddLink(complexForm, oldOwner, senseId);
+        if (addFirst) await AddLink(complexForm, newOwner, senseId);
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new DeleteChange<ComplexFormComponent>(link));
+        if (!addFirst) await AddLink(complexForm, newOwner, senseId);
+
+        (await VisibleLinksWhenWrittenByVersion2(exceptEntity: link)).Should().BeEquivalentTo(
+            addFirst ? [] : new[] { (complexForm.Id, newOwner.Id, (Guid?)senseId) });
     }
 
     [Fact]
@@ -163,7 +186,6 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             new JsonPatchChange<VariantType>(type, new JsonPatchDocument<VariantType>().Replace(t => t.Name["en"], "Spelling")),
             new AddVariantChange(link, variant.Id, main.Id, main.Senses[0].Id, [new VariantTypeRef { Id = deletedType }]),
             new AddVariantTypeChange(link, type),
-            new ReorderVariantTypeChange(link, type, 0),
             new RemoveVariantTypeChange(link, deletedType),
             new DeleteChange<VariantType>(deletedType),
             new JsonPatchChange<Variant>(link, new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true)),

@@ -89,7 +89,7 @@ public class ResumableTests : IAsyncLifetime
         // entries that come first link to one that comes last, and the other way round
         foreach (var (variant, main) in new[] { (expectedEntries[0], expectedEntries[99]), (expectedEntries[98], expectedEntries[1]) })
         {
-            var link = new Variant { VariantEntryId = variant.Id, MainEntryId = main.Id, MainSenseId = main.Senses[0].Id, Types = [expectedVariantTypes[0].ToRef(1)] };
+            var link = new Variant { VariantEntryId = variant.Id, MainEntryId = main.Id, MainSenseId = main.Senses[0].Id, Types = [expectedVariantTypes[0].ToRef()] };
             variant.VariantOf.Add(link);
             main.Variants.Add(link.Copy());
         }

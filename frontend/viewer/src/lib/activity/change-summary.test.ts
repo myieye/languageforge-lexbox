@@ -148,7 +148,7 @@ describe('describeChange', () => {
   });
 
   it('describes what happened to a variant link', () => {
-    const facts = ['AddVariantChange', 'delete:Variant', 'jsonPatch:Variant', 'AddVariantTypeChange', 'RemoveVariantTypeChange', 'ReorderVariantTypeChange']
+    const facts = ['AddVariantChange', 'delete:Variant', 'jsonPatch:Variant', 'AddVariantTypeChange', 'RemoveVariantTypeChange']
       .map(type => describeChange(changeEntity({'$type': type, EntityId: 'v'})));
     expect(facts).toEqual([
       [{kind: 'variantLink', action: 'add'}],
@@ -156,9 +156,8 @@ describe('describeChange', () => {
       [{kind: 'variantLink', action: 'change'}],
       [{kind: 'variantType', action: 'add'}],
       [{kind: 'variantType', action: 'remove'}],
-      [{kind: 'variantType', action: 'reorder'}],
     ]);
-    expect(facts.map(([fact]) => factCategory(fact))).toEqual(['added', 'removed', 'changed', 'added', 'removed', 'reordered']);
+    expect(facts.map(([fact]) => factCategory(fact))).toEqual(['added', 'removed', 'changed', 'added', 'removed']);
   });
 
   it('describes removing a publication without a label (id only)', () => {

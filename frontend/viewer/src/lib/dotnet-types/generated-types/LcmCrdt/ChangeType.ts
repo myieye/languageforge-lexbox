@@ -40,7 +40,6 @@ export type ChangeType =
   | 'RemoveTranslationChange'
   | 'RemoveVariantTypeChange'
   | 'ReorderSensePictureChange'
-  | 'ReorderVariantTypeChange'
   | 'ReplacePublicationChange'
   | 'ReplaceSemanticDomainChange'
   | 'SetCommentThreadStatusChange'
@@ -122,7 +121,6 @@ export const knownChangeTypes = [
   'RemoveTranslationChange',
   'RemoveVariantTypeChange',
   'ReorderSensePictureChange',
-  'ReorderVariantTypeChange',
   'ReplacePublicationChange',
   'ReplaceSemanticDomainChange',
   'SetCommentThreadStatusChange',

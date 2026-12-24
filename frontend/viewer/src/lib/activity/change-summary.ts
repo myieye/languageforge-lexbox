@@ -51,7 +51,7 @@ export type ChangeFact =
   // Subject is the variant, target its main entry
   | {kind: 'variantLink'; action: 'add' | 'remove' | 'change'}
   // A type of a variant link, named by the target
-  | {kind: 'variantType'; action: 'add' | 'remove' | 'reorder'}
+  | {kind: 'variantType'; action: 'add' | 'remove'}
   | {kind: 'setDefaultTranslation'}
   // A sense picture (a develop feature): added/removed/updated one, or reordered the list. Subject is the sense.
   | {kind: 'sensePicture'; action: 'add' | 'remove' | 'update' | 'reorder'}
@@ -281,7 +281,6 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   AddVariantChange: () => [{kind: 'variantLink', action: 'add'}],
   AddVariantTypeChange: () => [{kind: 'variantType', action: 'add'}],
   RemoveVariantTypeChange: () => [{kind: 'variantType', action: 'remove'}],
-  ReorderVariantTypeChange: () => [{kind: 'variantType', action: 'reorder'}],
 
   AddTranslationChange: () => [{kind: 'addItem', entity: 'example', fieldId: 'translations'}],
   RemoveTranslationChange: () => [{kind: 'removeItem', entity: 'example', fieldId: 'translations'}],

@@ -66,7 +66,7 @@
   const twoSenses: IEntry = {...other, senses: [other.senses[0], secondSense]};
   const variantLink: IVariant = {
     id: 'variant-link', variantEntryId: longHeadword.id, variantHeadword: 'variant', mainEntryId: twoSenses.id, mainSenseId: secondSense.id,
-    mainHeadword: 'dance', types: [{id: 'a32f1d1c-4832-46a2-9732-c2276d6547e8', order: 1}], hideMinorEntry: false, comment: {},
+    mainHeadword: 'dance', types: [{id: 'a32f1d1c-4832-46a2-9732-c2276d6547e8'}], hideMinorEntry: false, comment: {},
   };
   const senseLink: IComplexFormComponent = {...link, componentSenseId: secondSense.id};
   const staleSenseLink: IComplexFormComponent = {...link, componentSenseId: 'removed-sense'};
