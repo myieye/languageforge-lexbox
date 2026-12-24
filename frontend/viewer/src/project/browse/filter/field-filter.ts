@@ -1,3 +1,5 @@
+import type {ISemanticDomain} from '$lib/dotnet-types';
+
 export type Op = 'starts-with' | 'contains' | 'ends-with' | 'equals' | 'not-equals';
 
 /**
@@ -15,6 +17,12 @@ export function fieldFilterClause(fieldId: string, wsIds: string[], op: Op, valu
   };
   const escapedValue = escapeGridifyValue(value);
   return '(' + wsIds.map(ws => `${fieldId}[${ws}]${operators[op]}${escapedValue}`).join('|') + ')';
+}
+
+/** Subdomains are found by their code, so a domain without one is only found itself */
+export function semanticDomainFilterClause(domain: Pick<ISemanticDomain, 'id' | 'code'>, includeSubDomains: boolean): string {
+  if (!domain.code) return `Senses.SemanticDomains.Id=${domain.id}`;
+  return `Senses.SemanticDomains.Code${includeSubDomains ? '^' : '='}${domain.code}`;
 }
 
 export function escapeGridifyValue(value: string): string {

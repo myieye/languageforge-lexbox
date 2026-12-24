@@ -81,6 +81,7 @@ public static class GridifyFilterDocs
 
         public override Expression<Func<Entry, object?>> EntrySensesSemanticDomains => Field;
         public override Expression<Func<Entry, object?>> EntrySensesSemanticDomainsCode => Field;
+        public override Expression<Func<Entry, object?>> EntrySensesSemanticDomainsId => Field;
         public override Expression<Func<Entry, object?>> EntrySensesExampleSentences => Field;
         public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesSentence => WsField;
         public override Expression<Func<Entry, object?>> EntrySensesExampleSentencesTranslations => Field;

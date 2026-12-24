@@ -10,7 +10,7 @@
   import ViewT from '$lib/views/ViewT.svelte';
   import {Input} from '$lib/components/ui/input';
   import OpFilter from './filter/OpFilter.svelte';
-  import {fieldFilterClause, type Op} from './filter/field-filter';
+  import {fieldFilterClause, semanticDomainFilterClause, type Op} from './filter/field-filter';
   import WsSelect from './filter/WsSelect.svelte';
   import FieldSelect, {type SelectedField} from './filter/FieldSelect.svelte';
   import MissingSelect, {type MissingOption} from './filter/MissingSelect.svelte';
@@ -110,7 +110,7 @@
     }
 
     if (semanticDomain) {
-      newFilter.push(`Senses.SemanticDomains.Code${includeSubDomains ? '^' : '='}${semanticDomain.code}`);
+      newFilter.push(semanticDomainFilterClause(semanticDomain, includeSubDomains));
     }
 
     if (partOfSpeech) {
