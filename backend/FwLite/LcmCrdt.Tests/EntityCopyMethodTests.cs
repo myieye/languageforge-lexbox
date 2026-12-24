@@ -62,7 +62,7 @@ public class EntityCopyMethodTests
         var original = new RichString([
             new RichSpan()
             {
-                Text = "test",
+                Text = "\uFFFC",
                 ObjData = new RichTextObjectData() { Type = RichTextObjectDataType.NameGuid, Value = "test" },
                 Tags = [Guid.NewGuid()]
             }
