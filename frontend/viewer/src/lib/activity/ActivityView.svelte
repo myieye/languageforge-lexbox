@@ -101,7 +101,7 @@
         console.error('Invalid history data', data);
         return {items: [], hasMorePages: false, queryKey: key};
       }
-      const prev =
+      const prev: IProjectActivity[] =
         pages > 1 && current.data?.queryKey === key
           ? current.data.items
           : [];

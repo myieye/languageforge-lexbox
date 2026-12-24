@@ -47,6 +47,7 @@ public class HistoryServiceRandomTests : HistoryServiceActivityTestsBase
                 select (commit.Id, change.Index, change.EntityId);
             var history = await Service.GetHistory(id);
             history.Select(h => (h.CommitId, h.changeIndex, h.EntityId)).Should().Equal(expected);
+            history.Should().OnlyContain(h => h.Entity == null || h.Entity.Id == h.EntityId);
             history.Should().OnlyContain(h => !_links.ContainsKey(h.EntityId) || h.Info.Entry!.Id == _links[h.EntityId].ComplexFormEntryId);
         }
 
