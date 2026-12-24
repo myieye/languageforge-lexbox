@@ -67,7 +67,7 @@ test.describe('Writing system fonts', () => {
     await expect(gloss).toHaveCSS('font-family', new RegExp(`^"${missing}"`));
     expect(await drawnFonts(gloss)).toEqual(['Noto Sans']);
     // Text that names no writing system gets the project's fonts only for letters Noto Sans lacks
-    await expect(page.locator('body')).toHaveCSS('font-family', `"Noto Sans", "${installed}", "${missing}", sans-serif`);
+    await expect(page.locator('body')).toHaveCSS('font-family', `"Noto Sans", "System Emoji", "${installed}", "${missing}", sans-serif`);
   });
 
   test('a run of rich text keeps the font of its own writing system', async ({page}) => {

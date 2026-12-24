@@ -24,6 +24,14 @@
   src: url('./lib/assets/fonts/noto-sans/NotoSans-Italic-Variable.woff2') format('woff2');
 }
 
+/* Keeps emoji and flags in the device's emoji font when a project's fonts have plain versions of them.
+   Used by lib/writing-system/writing-system-fonts.ts */
+@font-face {
+  font-family: 'System Emoji';
+  src: local('Noto Color Emoji'), local('Segoe UI Emoji'), local('Apple Color Emoji');
+  unicode-range: U+1F000-1FAFF;
+}
+
 @keyframes shimmer {
   from { background-position: 100% 0; }
   to { background-position: -100% 0; }

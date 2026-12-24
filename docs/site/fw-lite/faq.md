@@ -67,6 +67,17 @@ Tell us right away at [lexbox_support@groups.sil.org](mailto:lexbox_support@grou
 with the project name and what looks wrong. Until we reply, avoid editing the entries
 that look wrong.
 
+## Which font does FieldWorks Lite use for my language?
+
+The one set for that writing system in FieldWorks Classic. You can't choose fonts in
+FieldWorks Lite itself: change the font in FieldWorks Classic, sync, then close and reopen
+the project in FieldWorks Lite.
+
+The font has to be installed on the device you are using. If it isn't, or if it has no
+shape for a letter, FieldWorks Lite uses its own font or one from the device instead. Many
+phones and tablets don't have special fonts, so text there can look different than on your
+computer.
+
 ## How do I remove a project from my device?
 
 In the project list, right-click the project (on a phone or tablet, press and hold it) and

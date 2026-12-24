@@ -54,7 +54,7 @@ export function writingSystemFontCss(
   if (!distinct.length) return undefined;
 
   return [
-    `:root { --project-fonts: ${distinct.join(', ')}; }`,
+    `:root { --project-fonts: "System Emoji", ${distinct.join(', ')}; }`,
     // Text nested in another writing system's text must not inherit its font
     '[data-ws] { font-family: var(--font-app); }',
     ...Object.entries(families).map(([wsId, family]) => {
