@@ -11,6 +11,7 @@ describe('isOwnComment', () => {
 
   it('is false for someone else', () => {
     expect(isOwnComment(author, 'other-user')).toBe(false);
+    expect(isOwnComment(author, 'anonymous:other-device')).toBe(false);
   });
 
   it('is false while the author is unknown or the comment has no author', () => {

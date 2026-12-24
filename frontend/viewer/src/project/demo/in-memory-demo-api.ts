@@ -391,7 +391,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       && this._commentThreads.some(thread => thread.id === comment.commentThreadId && thread.subjectId === entry.id));
   }
 
-  createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
+  async createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
+    await this.getCommentAuthor(); // the name may have just been entered
     const now = new Date().toISOString();
     const createdThread = {
       ...thread,
@@ -412,7 +413,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve({...createdThread});
   }
 
-  addUserComment(threadId: string, comment: IUserComment): Promise<IUserComment> {
+  async addUserComment(threadId: string, comment: IUserComment): Promise<IUserComment> {
+    await this.getCommentAuthor();
     const now = new Date().toISOString();
     const createdComment = {
       ...this.#commentAuthor,

@@ -24,5 +24,5 @@ test('someone without an account is asked for a name once, can comment, and can 
   await page.getByRole('button', {name: 'Reply', exact: true}).click();
   await expect(page.getByText('answer')).toBeVisible();
   await expect(name).toBeHidden();
-  await expect(page.getByRole('button', {name: 'Edit', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Edit', exact: true})).toHaveCount(2);
 });
