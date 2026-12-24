@@ -35,6 +35,8 @@
   import {pt} from '$lib/views/view-text';
   import {foldText} from '$lib/utils/text-match';
   import type {SearchMoreFieldsMode} from './SearchFilter.svelte';
+  import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
+  import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
 
   let {
     search = '',
@@ -181,12 +183,12 @@
     && hidden.query.matchDiacritics === results.query.matchDiacritics ? hidden.count : 0);
 
   // --- Results from definitions and examples: a second section under the word results ---
-  // MiniLcm ExtraSearchFields.AllOnly: definitions, examples and their translations, minus the entries the word results have.
-  const MORE_SEARCH_FIELDS = 7;
+  // Definitions, examples and their translations, minus the entries the word results have.
+  const MORE_SEARCH_FIELDS = ExtraSearchFields.AllOnly;
   const MORE_COUNT_CAP = 100;
-  // The rule of MiniLcm SearchQuery.SupportsExtraFields: 3 letters, combining marks not counted.
+  // The rule of MiniLcm SearchQuery.SupportsExtraFields: enough letters, combining marks not counted.
   function supportsMoreFields(text: string): boolean {
-    return [...text.trim().normalize('NFC')].filter(char => !/\p{Mn}/u.test(char)).length >= 3;
+    return [...text.trim().normalize('NFC')].filter(char => !/\p{Mn}/u.test(char)).length >= SearchQuery.MinExtraFieldsQueryLength;
   }
   const moreFields = $derived(moreFieldsMode !== 'off');
   // The section follows the word results on screen, so it never runs ahead of them.
