@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge;
 using FwHeadless;
 using FwHeadless.Services;
 using FwLiteProjectSync;
@@ -8,8 +9,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using SIL.Harmony.Db;
 using SyncChecks.Checks;
+using SyncChecks.RawFwData;
 
 namespace SyncChecks.Simulator;
 
@@ -90,6 +93,18 @@ public sealed class HeadlessServer : IAsyncDisposable
         (await _services.GetRequiredService<IProjectMetadataService>().GetSyncBlockedInfoAsync(SimulatedProject.Id))?.IsBlocked ?? false;
 
     public Task Unblock() => _services.GetRequiredService<IProjectMetadataService>().UnblockFromSyncAsync(SimulatedProject.Id);
+
+    private FwDataProject FlexProject => _services.GetRequiredService<IOptions<FwHeadlessConfig>>().Value.GetFwDataProject(SimulatedProject.Code, SimulatedProject.Id);
+
+    /// <summary>What is in the files of the server's own FLEx project.</summary>
+    public RawProject ReadFlexFiles() => RawProject.Load(FlexProject);
+
+    /// <summary>Leaves half of the file with the settings of the writing systems, as an interrupted write would.</summary>
+    public void CutSettingsShort()
+    {
+        using var settings = File.OpenWrite(Directory.GetFiles(Path.Combine(FlexProject.ProjectFolder, "SharedSettings"), "*.plsx").Single());
+        settings.SetLength(settings.Length / 2);
+    }
 
     public IReadOnlyList<Finding> TakeLoggedErrors() => _services.GetRequiredService<ErrorRecorder>().TakeErrors();
 

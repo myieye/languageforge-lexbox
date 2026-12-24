@@ -1,3 +1,5 @@
+using LexCore.Utils;
+
 namespace SyncChecks.Simulator;
 
 /// <summary>The server fails or is killed in the middle of a merge, or an edit comes at a bad moment. The next merge has to make up for it.</summary>
@@ -18,9 +20,36 @@ public class FaultScenarios : IAsyncLifetime
 
     public async Task DisposeAsync() => await _world.DisposeAsync();
 
-    /// <summary>Past bug #2052: the server noted the edits as synced although FLEx users never got them, and then took them back from FwLite too.</summary>
+    /// <summary>
+    /// Past bug #2052: the server noted the edits as synced before it sent them. Chorus checks each file it commits, and if one is broken, it undoes the commit
+    /// and puts the server's FLEx project back. The next merge took the old values for edits in FLEx, and took the edits back from FwLite too.
+    /// </summary>
     [Fact]
-    public async Task SendingIsRolledBack_AndWorksTheNextTime()
+    public async Task ChorusTakesTheServersFlexProjectBack_AndTheNextMergeWorks()
+    {
+        var edit = await EditOnBothSides();
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+
+        var server = _world.Simulation.Server;
+        string? merged = null;
+        await _world.FailToSend(() => Task.CompletedTask, () =>
+        {
+            merged = server.ReadFlexFiles().Gloss(0, 0);
+            server.CutSettingsShort();
+            // Chorus puts the settings back too
+            return Defer.Action(() => { });
+        });
+        merged.Should().Be(edit, "the server has to have the edit before it can lose it");
+        server.ReadFlexFiles().Gloss(0, 0).Should().Be("gloss 0.0", "the scenario needs a FLEx project that lost the edit");
+
+        await _world.Merge();
+        await _world.SettleAndJudge(nameof(ChorusTakesTheServersFlexProjectBack_AndTheNextMergeWorks));
+    }
+
+    /// <summary>Here the server has committed already, so its FLEx project keeps the edits.</summary>
+    [Fact]
+    public async Task MergingWithAFlexUserFails_AndWorksTheNextTime()
     {
         await _world.AddFlexUser(Y);
         await EditOnBothSides();
@@ -32,7 +61,7 @@ public class FaultScenarios : IAsyncLifetime
         _world.Simulation.Server.SendReceives.Reports[^1].ChorusRolledBack.Should().BeTrue("the scenario needs a real rollback");
 
         await _world.Merge();
-        await _world.SettleAndJudge(nameof(SendingIsRolledBack_AndWorksTheNextTime));
+        await _world.SettleAndJudge(nameof(MergingWithAFlexUserFails_AndWorksTheNextTime));
     }
 
     [Fact]
@@ -90,14 +119,16 @@ public class FaultScenarios : IAsyncLifetime
     }
 
     // Different fields and entries, so nothing may lose
-    private async Task EditOnBothSides()
+    /// <returns>The FwLite user's new gloss of the first sense</returns>
+    private async Task<string> EditOnBothSides()
     {
-        await _world.EditGloss(FwLite, 0, 0);
+        var edit = await _world.EditGloss(FwLite, 0, 0);
         await _world.AddSense(FwLite, 1);
         await _world.Delete(FwLite, 2);
         await _world.EditGloss(X, 3, 0);
         await _world.AddSense(X, 4);
         await _world.Delete(X, 5);
         await _world.EditGloss(X, 6, 0);
+        return edit;
     }
 }

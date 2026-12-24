@@ -67,6 +67,13 @@ A scenario states how many edits have to lose a conflict. Everything else that i
 
 A crash is a copy of the server's files at that moment, which the next server starts with (`CrashImage`).
 
+A failed Send/Receive leaves the server's FLEx project in one of two states:
+
+| What fails | The server's FLEx project |
+|---|---|
+| Chorus's check of the files it has just committed | Goes back to the commit before, without the FW Lite edits |
+| The merge with someone else's work | Keeps the FW Lite edits, because they are committed by then |
+
 ## Not covered yet
 
 - Requests that get lost between FW Lite and Lexbox
