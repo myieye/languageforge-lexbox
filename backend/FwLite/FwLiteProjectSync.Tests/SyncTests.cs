@@ -864,15 +864,10 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
     [Trait("Category", "Integration")]
     public async Task AComponentLiblcmRefuses_IsRemovedFromTheCrdtByTheNextSync()
     {
-        // Two people offline: the CRDT accepts this loop because it goes through a sense
+        // The CRDT allows this loop, because it goes through a sense
         var variant = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "variant" } } });
-        var main = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "main" } } });
-        await _fixture.FwDataApi.Cache.DoUsingNewOrCurrentUOW("Add variant", "Remove variant", () =>
-        {
-            _fixture.FwDataApi.EntriesRepository.GetObject(variant.Id)
-                .MakeVariantOf(_fixture.FwDataApi.EntriesRepository.GetObject(main.Id), null);
-            return ValueTask.CompletedTask;
-        });
+        var main = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "main" } }, Senses = [new Sense { Gloss = { { "en", "main" } } }] });
+        await _fixture.FwDataApi.CreateVariant(Variant.FromEntries(variant, main, main.Senses[0].Id));
         await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
         var snapshot = await _fixture.RegenerateAndGetSnapshot();
         await _fixture.CrdtApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(main, variant));

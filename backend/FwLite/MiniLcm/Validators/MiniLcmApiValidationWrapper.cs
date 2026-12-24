@@ -298,14 +298,12 @@ public partial class MiniLcmApiValidationWrapper(
         await validators.ValidateAndThrow(after);
         // Only new links: an existing one may point at a sense that has since moved to another entry.
         var existing = before.Components.Concat(before.ComplexForms).Select(ComponentKey).ToHashSet();
-        await ThrowIfComponentSenseNotInEntry(after,
-            after.Components.Concat(after.ComplexForms).Where(c => !existing.Contains(ComponentKey(c))));
         var existingVariants = before.VariantOf.Concat(before.Variants).Select(v => v.Key()).ToHashSet();
-        await ThrowIfMainSenseNotInEntry(after,
-            after.VariantOf.Concat(after.Variants).Where(v => !existingVariants.Contains(v.Key())));
-        var linksBefore = ToLinks(before);
-        var linksAfter = ToLinks(after);
-        await ThrowIfCreatesLoop([..linksAfter.Except(linksBefore)], removed: [..linksBefore.Except(linksAfter)]);
+        ComplexFormComponent[] newComponents = [..after.Components.Concat(after.ComplexForms).Where(c => !existing.Contains(ComponentKey(c)))];
+        Variant[] newVariants = [..after.VariantOf.Concat(after.Variants).Where(v => !existingVariants.Contains(v.Key()))];
+        await ThrowIfComponentSenseNotInEntry(after, newComponents);
+        await ThrowIfMainSenseNotInEntry(after, newVariants);
+        await ThrowIfCreatesLoop(ToLinks(after, newComponents, newVariants), removed: [..ToLinks(before).Except(ToLinks(after))]);
         return await _api.UpdateEntry(before, after, api ?? this);
     }
 
@@ -346,14 +344,12 @@ public partial class MiniLcmApiValidationWrapper(
     }
 
     /// <summary>A new entry's links may leave out its own id</summary>
-    private static LinkGraph.Link[] ToLinks(Entry entry)
+    private static LinkGraph.Link[] ToLinks(Entry entry) =>
+        ToLinks(entry, entry.Components.Concat(entry.ComplexForms), entry.VariantOf.Concat(entry.Variants));
+
+    private static LinkGraph.Link[] ToLinks(Entry entry, IEnumerable<ComplexFormComponent> components, IEnumerable<Variant> variants)
     {
-        IEnumerable<LinkGraph.Link> links =
-        [
-            ..entry.Components.Concat(entry.ComplexForms).Select(ToLink),
-            ..entry.VariantOf.Concat(entry.Variants).Select(ToLink),
-        ];
-        return [..links.Select(l => l with
+        return [..components.Select(ToLink).Concat(variants.Select(ToLink)).Select(l => l with
         {
             FromEntryId = l.FromEntryId == Guid.Empty ? entry.Id : l.FromEntryId,
             ToEntryId = l.ToEntryId == Guid.Empty ? entry.Id : l.ToEntryId,

@@ -285,5 +285,6 @@
         "Order": 0
       }
     ]
-  }
+  },
+  "VariantTypes": []
 }

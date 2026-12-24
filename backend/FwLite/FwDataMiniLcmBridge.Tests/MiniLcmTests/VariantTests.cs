@@ -230,6 +230,19 @@ public class VariantTests(ProjectLoaderFixture fixture) : VariantTestsBase
 
         return added;
     }
+
+    [Fact]
+    public async Task UpdateEntry_ThrowsWhenFieldWorksRefusesANewVariant()
+    {
+        FwDataApi.AddVariantRef(_variantEntryId, [], _mainEntryId);
+        var after = _mainEntry.Copy();
+        after.LexemeForm["en"] = "changed";
+        after.VariantOf = [Variant.FromEntries(_mainEntry, _variantEntry)];
+
+        await FwDataApi.Invoking(api => api.UpdateEntry(_mainEntry, after)).Should().ThrowAsync<FluentValidation.ValidationException>();
+
+        (await Api.GetEntry(_mainEntryId))!.LexemeForm["en"].Should().Be("main entry", "nothing is saved");
+    }
 }
 
 /// <summary>In FLEx one LexEntryRef can have several targets, which then share its types, flag and comment</summary>

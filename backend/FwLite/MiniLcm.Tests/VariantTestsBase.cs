@@ -277,6 +277,52 @@ public abstract class VariantTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task UpdateEntry_InALoopThroughASense_OnlyRefusesNewLinks()
+    {
+        var third = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", "third" } } });
+        // the order FieldWorks accepts
+        await Api.SubmitCreateVariant(Variant.FromEntries(_variantEntry, _mainEntry, _mainSenseId1));
+        await Api.SubmitCreateVariant(Variant.FromEntries(_mainEntry, third));
+        await Api.SubmitCreateVariant(Variant.FromEntries(third, _variantEntry));
+        var before = (await Api.GetEntry(_variantEntryId))!;
+        var edited = before.Copy();
+        edited.LexemeForm["en"] = "edited";
+        edited.VariantOf.Single().HideMinorEntry = true;
+
+        var saved = await Api.UpdateEntry(before, edited);
+
+        saved.LexemeForm["en"].Should().Be("edited");
+        saved.VariantOf.Should().ContainSingle().Which.HideMinorEntry.Should().BeTrue();
+        var after = saved.Copy();
+        after.VariantOf.Add(Variant.FromEntries(saved, _mainEntry, _mainSenseId2));
+        await Api.Invoking(api => api.UpdateEntry(saved, after)).Should().ThrowAsync<ValidationException>();
+        (await Api.GetEntry(_variantEntryId))!.VariantOf.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateEntry_SyncsVariantsFromBothSides(bool fromVariant)
+    {
+        var type = await CreateVariantType();
+        var before = (await Api.GetEntry(fromVariant ? _variantEntryId : _mainEntryId))!;
+        var after = before.Copy();
+        (fromVariant ? after.VariantOf : after.Variants).Add(Variant.FromEntries(_variantEntry, _mainEntry, _mainSenseId1));
+
+        var added = await Api.UpdateEntry(before, after);
+        var edited = added.Copy();
+        var link = (fromVariant ? edited.VariantOf : edited.Variants).Should().ContainSingle().Subject;
+        link.Types.Add(type.ToRef());
+        edited = await Api.UpdateEntry(added, edited);
+
+        (await Api.GetEntry(_variantEntryId))!.VariantOf.Should().ContainSingle().Which.Types.Should().ContainSingle(t => t.Id == type.Id);
+        var without = edited.Copy();
+        (without.VariantOf, without.Variants) = ([], []);
+        await Api.UpdateEntry(edited, without);
+        (await Api.GetEntry(_mainEntryId))!.Variants.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task CreateEntry_WithVariants_CreatesTheLinks()
     {
         var type = await CreateVariantType();
