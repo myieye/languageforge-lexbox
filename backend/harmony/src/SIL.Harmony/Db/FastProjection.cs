@@ -29,7 +29,8 @@ internal class FastProjection
     public async Task AddSnapshotsRawAsync(
         ICrdtDbContext dbContext,
         IReadOnlyCollection<ObjectSnapshot> snapshots,
-        Func<IReadOnlyCollection<ObjectSnapshot>, ValueTask>? afterProjectedWrite = null)
+        Func<IReadOnlyCollection<ObjectSnapshot>, ValueTask>? afterProjectedWrite = null,
+        IReadOnlyCollection<ObjectSnapshot>? alreadyStored = null)
     {
         // AddSnapshots is normally called inside a caller-managed transaction; reuse it so the raw
         // SQL runs on the same connection/transaction as the snapshot insert. When called outside a
@@ -45,7 +46,7 @@ internal class FastProjection
 
             if (_crdtConfig.EnableProjectedTables)
             {
-                var latest = LatestPerEntity(snapshots);
+                var latest = LatestPerEntity([.. snapshots, .. alreadyStored ?? []]);
                 await ProjectAsync(dbContext, latest);
                 if (latest.Count > 0 && afterProjectedWrite is not null)
                 {

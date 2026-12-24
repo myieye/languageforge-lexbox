@@ -53,6 +53,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
             ? await repo.CurrentSnapshotsRewoundBy(checkpoint)
             : null;
 
+        HashSet<Guid> rewoundIds = checkpoint is null ? [] : await repo.EntityIdsRewoundBy(checkpoint);
         ISnapshotView baseline;
         // A database with no checkpoints replays all of history,
         // which is what we want, because it will trigger creating checkpoints
@@ -71,7 +72,15 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
 
         await PreloadTouched(baseline, commitsToApply);
         var replay = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, commitsToApply, Config, logger, policy);
-        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, rewound is null ? null : PreBatchSnapshots(replay, rewound));
+        // The rewind made an older snapshot current again for these, and the replay didn't touch them:
+        // their projected rows still show the snapshot that was deleted
+        rewoundIds.ExceptWith(replay.BaselineSnapshots.Keys);
+        var untouched = new List<ObjectSnapshot>();
+        foreach (var id in rewoundIds)
+        {
+            if (await baseline.GetAsync(id) is { } snapshot) untouched.Add(snapshot);
+        }
+        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, rewound is null ? null : PreBatchSnapshots(replay, rewound), untouched);
     }
 
     /// <summary>

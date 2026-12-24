@@ -295,6 +295,9 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
             .ToDictionaryAsync(s => s.EntityId);
     }
 
+    public async Task<HashSet<Guid>> EntityIdsRewoundBy(CheckpointCommit resumeFrom) =>
+        [.. await SnapshotsAfter(resumeFrom.Commit).Select(s => s.EntityId).Distinct().ToListAsync()];
+
     public IQueryable<Commit> CurrentCommits()
     {
         return Commits.DefaultOrder();
@@ -401,7 +404,8 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// <param name="preBatchSnapshots">becomes <see cref="ProjectedEntityChange.Previous"/>; null leaves it null</param>
     public Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots,
         IReadOnlyList<CheckpointFlag> checkpointFlags,
-        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null)
+        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null,
+        IReadOnlyCollection<ObjectSnapshot>? alreadyStored = null)
     {
         //the commits are tracked, so this rides along on the save below
         foreach (var (commit, isCheckpoint) in checkpointFlags)
@@ -413,7 +417,8 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return _fastProjection.AddSnapshotsRawAsync(
             _dbContext,
             snapshotList,
-            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots) : null);
+            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots) : null,
+            alreadyStored);
     }
 
     internal bool ShouldNotifyProjectedChanges()
