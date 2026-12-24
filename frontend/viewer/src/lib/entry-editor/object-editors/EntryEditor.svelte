@@ -84,8 +84,14 @@
     else drafts.delete(parentId);
   }
 
+  function takeDraft<T extends ISense | IExampleSentence>(parentId: string, existing: T[]): T | undefined {
+    const draft = drafts.get(parentId) as T | undefined;
+    // a window opened from this one has a copy of the draft, and may have added it already
+    return existing.some(({id}) => id === draft?.id) ? undefined : draft;
+  }
+
   function addSense() {
-    draftSense = (drafts.get(entry.id) as ISense | undefined) ?? defaultSense(entry.id);
+    draftSense = takeDraft(entry.id, entry.senses) ?? defaultSense(entry.id);
     senseDialogOpen = true;
   }
 
@@ -99,7 +105,7 @@
   }
 
   function addExample(sense: ISense) {
-    draftExample = (drafts.get(sense.id) as IExampleSentence | undefined) ?? defaultExampleSentence(sense.id);
+    draftExample = takeDraft(sense.id, sense.exampleSentences) ?? defaultExampleSentence(sense.id);
     exampleDialogOpen = true;
   }
 

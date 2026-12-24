@@ -4787,8 +4787,8 @@ msgid "The copy of {0} in this folder didn't come from the same original as the 
 msgstr "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "The entry was not added. You can add it when the connection is back."
-msgstr "The entry was not added. You can add it when the connection is back."
+msgid "The entry may not have been added. Try again when the connection is back."
+msgstr "The entry may not have been added. Try again when the connection is back."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "The word's main form, for words that have none yet"
@@ -4883,8 +4883,8 @@ msgid "The version before it worked offline. Online, a plugin can send this proj
 msgstr "The version before it worked offline. Online, a plugin can send this project's data to any website."
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "The word was not added. You can add it when the connection is back."
-msgstr "The word was not added. You can add it when the connection is back."
+msgid "The word may not have been added. Try again when the connection is back."
+msgstr "The word may not have been added. Try again when the connection is back."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry's main form, for entries that have none yet"
@@ -5302,6 +5302,7 @@ msgstr "Unsaved changes"
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
@@ -5735,14 +5736,14 @@ msgid "Your changes will show the name #."
 msgstr "Your changes will show the name #."
 
 #: src/lib/entry-editor/comments/CommentDialog.svelte
-msgid "Your comment was not sent. You can send it again when the connection is back."
-msgstr "Your comment was not sent. You can send it again when the connection is back."
+msgid "Your comment may not have been sent. Try again when the connection is back."
+msgstr "Your comment may not have been sent. Try again when the connection is back."
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "Your dictionary starts here"
 
-#: src/project/browse/EntryView.svelte
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
 msgstr "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
 

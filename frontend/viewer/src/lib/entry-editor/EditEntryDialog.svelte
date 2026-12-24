@@ -4,7 +4,7 @@
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import type {IEntry} from '$lib/dotnet-types';
   import {copy} from '$lib/entry-editor/copy';
-  import {useEntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
+  import {useEntryAutosave, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import {same} from '$lib/entry-editor/merge-edit';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {useIdleService} from '$lib/services/idle-service.svelte';
@@ -38,13 +38,17 @@
     if (open) currentMode = mode;
   });
   const autosave = useEntryAutosave();
+  const warnIfUnsaved = useWarnIfUnsaved();
   let loaded: ReadonlyDeep<IEntry> | undefined;
   /** The entry with what was saved here */
   let saved: ReadonlyDeep<IEntry> | undefined;
   // Again for each opening, as it may have changed since
-  let entryResource = resource([() => entryId, () => open], async ([entryId, open]) => {
+  let entryResource = resource([() => entryId, () => open], async ([entryId, open], _previous, {signal}) => {
+    loaded = saved = undefined;
     if (!entryId || !open) return undefined;
-    loaded = saved = autosave.withUnsaved(entryId, await api.getEntry(entryId));
+    const current = await api.getEntry(entryId);
+    signal.throwIfAborted();
+    loaded = saved = autosave.withUnsaved(entryId, current);
     return loaded && (copy(loaded));
   });
   $effect(() => {
@@ -67,6 +71,7 @@
 
   function close() {
     save();
+    if (entry) warnIfUnsaved(entry);
     open = false;
   }
 

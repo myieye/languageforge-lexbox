@@ -99,8 +99,8 @@
   }
 
   function cancelAdding(): void {
-    addingComment = false;
     newThreadText = '';
+    addingComment = false;
   }
 
   function submitNewThread(): void {

@@ -12,9 +12,9 @@ describe('Drafts', () => {
     drafts.set('a', 'changed');
     const reloaded = new Drafts<string>('test');
     expect(reloaded.get('b')).toBe('second');
-    expect(reloaded.newest).toBe('changed');
+    expect(reloaded.newestFirst).toEqual(['changed', 'second']);
     reloaded.delete('a');
-    expect(new Drafts<string>('test').newest).toBe('second');
+    expect(new Drafts<string>('test').newestFirst).toEqual(['second']);
   });
 
   it('do not turn up in another project', () => {

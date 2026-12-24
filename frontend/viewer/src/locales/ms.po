@@ -4792,7 +4792,7 @@ msgid "The copy of {0} in this folder didn't come from the same original as the 
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "The entry was not added. You can add it when the connection is back."
+msgid "The entry may not have been added. Try again when the connection is back."
 msgstr ""
 
 #. Relevant view: Classic
@@ -4888,7 +4888,7 @@ msgid "The version before it worked offline. Online, a plugin can send this proj
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "The word was not added. You can add it when the connection is back."
+msgid "The word may not have been added. Try again when the connection is back."
 msgstr ""
 
 #. Relevant view: Lite
@@ -5307,6 +5307,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
@@ -5740,14 +5741,14 @@ msgid "Your changes will show the name #."
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentDialog.svelte
-msgid "Your comment was not sent. You can send it again when the connection is back."
+msgid "Your comment may not have been sent. Try again when the connection is back."
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "Kamus anda bermula di sini"
 
-#: src/project/browse/EntryView.svelte
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
 msgstr ""
 

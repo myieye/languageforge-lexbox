@@ -20,9 +20,8 @@ export class Drafts<T> {
     return this.#drafts.get(id);
   }
 
-  /** The one that was changed last. */
-  get newest(): T | undefined {
-    return [...this.#drafts.values()].at(-1);
+  get newestFirst(): T[] {
+    return [...this.#drafts.values()].reverse();
   }
 
   set(id: string, draft: T): void {

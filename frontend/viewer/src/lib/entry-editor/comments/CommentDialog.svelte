@@ -4,8 +4,8 @@
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {useProjectContext} from '$project/project-context.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
-  import {ConnectionLostError, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
-  import {cn, randomId} from '$lib/utils';
+  import {ConnectionLostError, isConnectionLost, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
+  import {cn} from '$lib/utils';
   import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import type {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -68,23 +68,27 @@
         setTimeout(() => (arrivals = new Set()), 1300);
       }
       shownIds = new SvelteSet(ids);
-      deleteArrivedDrafts(targetSubjectId, threads);
+      removeArrivedDrafts(targetSubjectId, threads);
       return threads.map((thread) => ({thread, comments: thread.comments ?? []}));
     },
     {initialValue: [] satisfies ThreadView[]},
   );
   /** What was sent may have arrived although the connection was lost before the answer. */
-  function deleteArrivedDrafts(subject: string, threads: ICommentThread[]): void {
-    const comments = threads.flatMap((thread) => thread.comments ?? []);
-    const arrived = new Set([...threads, ...comments].map(({id}) => id));
-    for (const id of [subject, ...arrived]) {
-      const draft = drafts.get(id);
-      if (!draft || !arrived.has(draft.id)) continue;
-      drafts.delete(id);
-      if (addingFor === id) addingFor = undefined;
-    }
-    for (const {id, text} of comments) {
-      if (drafts.get(id)?.text.trim() === text) drafts.delete(id);
+  function removeArrivedDrafts(subject: string, threads: ICommentThread[]): void {
+    for (const thread of threads) {
+      for (const {id, text} of thread.comments ?? []) {
+        for (const key of [subject, thread.id]) {
+          const draft = drafts.get(key);
+          if (draft?.id !== id) continue;
+          drafts.delete(key);
+          if (addingFor === key) addingFor = undefined;
+          if (draft.text === draft.sentText) continue;
+          // typed on after sending it, so that is a change to the comment now
+          drafts.writeEdit(id, draft.text);
+          expandedThreadIds.add(thread.id);
+        }
+        if (drafts.get(id)?.text.trim() === text) drafts.delete(id);
+      }
     }
   }
 
@@ -186,6 +190,11 @@
     setOpen(value);
   }
 
+  function setNewThreadText(text: string): void {
+    addingFor = subjectId; // or emptying a draft would close the box
+    drafts.write(subjectId, text);
+  }
+
   /** Sends a draft, and deletes it once it has arrived. */
   async function send(id: string, action: () => Promise<unknown>): Promise<void> {
     saving = true;
@@ -193,7 +202,7 @@
       await unlessConnectionLost(action);
     } catch (error) {
       if (!(error instanceof ConnectionLostError)) throw error;
-      AppNotification.display($t`Your comment was not sent. You can send it again when the connection is back.`, {type: 'warning', timeout: 'long'});
+      AppNotification.display($t`Your comment may not have been sent. Try again when the connection is back.`, {type: 'warning', timeout: 'long'});
       return;
     } finally {
       saving = false;
@@ -203,39 +212,31 @@
     await refetchUnreadIfNeeded();
   }
 
-  async function startThread(): Promise<void> {
-    const subject = {subjectId, subjectType};
-    const draft = drafts.get(subjectId);
+  async function sendNew(key: string, create: (comment: IUserComment, threadId: string) => Promise<unknown>): Promise<void> {
+    // Sent before without an answer: this removes the draft if it did arrive
+    if (drafts.get(key)?.sentText !== undefined && !isConnectionLost()) await threadsResource.refetch();
+    const draft = drafts.get(key);
     const text = draft?.text.trim();
     if (!draft || !text) return;
-
+    drafts.markSent(key);
     const now = new Date().toISOString();
-    const times = {createdAt: now, updatedAt: now};
-    await send(subject.subjectId, async () => {
-      await api.createCommentThread(
-        {id: draft.id, ...subject, status: ThreadStatus.Open, ...times},
-        {id: randomId(), commentThreadId: draft.id, text, ...times},
-      );
+    await send(key, () => create({id: draft.id, commentThreadId: draft.threadId, text, createdAt: now, updatedAt: now}, draft.threadId));
+  }
+
+  async function startThread(): Promise<void> {
+    const subject = {subjectId, subjectType};
+    await sendNew(subjectId, async (comment, threadId) => {
+      const {createdAt, updatedAt} = comment;
+      await api.createCommentThread({id: threadId, ...subject, status: ThreadStatus.Open, createdAt, updatedAt}, comment);
       addingFor = undefined;
-      expandedThreadIds.add(draft.id);
+      expandedThreadIds.add(threadId);
     });
   }
 
   async function replyToThread(threadView: ThreadView): Promise<void> {
     const threadId = threadView.thread.id;
-    const draft = drafts.get(threadId);
-    const text = draft?.text.trim();
-    if (!draft || !text) return;
-
-    const now = new Date().toISOString();
-    await send(threadId, () => api.addUserComment(threadId, {
-      id: draft.id,
-      commentThreadId: threadId,
-      previousCommentId: threadView.comments.at(-1)?.id,
-      text,
-      createdAt: now,
-      updatedAt: now,
-    }));
+    const previousCommentId = threadView.comments.at(-1)?.id;
+    await sendNew(threadId, (comment) => api.addUserComment(threadId, {...comment, commentThreadId: threadId, previousCommentId}));
   }
 
   async function toggleResolveThread(threadView: ThreadView): Promise<void> {
@@ -277,7 +278,7 @@
     )}
   >
   <CommentPanel
-    bind:newThreadText={() => drafts.text(subjectId), (text) => drafts.write(subjectId, text)}
+    bind:newThreadText={() => drafts.text(subjectId), setNewThreadText}
     bind:addingComment={() => addingFor === subjectId || !!drafts.get(subjectId), (adding) => (addingFor = adding ? subjectId : undefined)}
     {expandedThreadIds}
     bind:mobileThreadId

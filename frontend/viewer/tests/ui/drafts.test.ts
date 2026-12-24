@@ -128,6 +128,49 @@ test.describe('Text typed in a task', () => {
     expect(senses.map((s) => s.definition.en)).toEqual([saved('ab')]);
   });
 
+  test('kept by Skip is not saved by closing before the next word shows', async ({page}) => {
+    const dialog = page.getByRole('dialog');
+    const field = await open(page, '!!one');
+    await field.pressSequentially('not sure');
+    // clicked in the same moment, so the next word isn't there yet
+    await page.evaluate(() => {
+      const buttons = [...document.querySelectorAll<HTMLElement>('[role=dialog] button')];
+      buttons.find((b) => b.textContent?.trim() === 'Skip')!.click();
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await expect(dialog.getByText('!!two')).toBeVisible();
+    expect(await definition(page, 0)).toBeUndefined();
+  });
+
+  test('and kept by Skip is there when the word got a meaning since', async ({page}) => {
+    const {api} = new DemoProjectPage(page);
+    const {id} = await api.createEntryWithHeadword('!!none');
+    const dialog = page.getByRole('dialog');
+    const addMeaning = () => page.evaluate(async (id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await api.getEntry(id))!;
+      await api.updateEntry(entry, {...entry, senses: [{
+        id: '11111111-1111-4111-8111-111111111111', entryId: id, gloss: {en: 'added elsewhere'}, definition: {},
+        semanticDomains: [], exampleSentences: [], pictures: [],
+      }]} as never);
+    }, id);
+    async function skipAndClose() {
+      await dialog.getByRole('button', {name: 'Skip'}).click();
+      await expect(dialog.getByText('!!one').or(dialog.getByText('!!two'))).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    }
+    let field = await open(page, '!!none');
+    await field.pressSequentially('not sure');
+    await skipAndClose();
+    await addMeaning();
+    await expect(page.getByRole('row', {name: /!!none.*added elsewhere/})).toBeVisible();
+    field = await open(page, '!!none');
+    await expect(field).toHaveText('not sure');
+    await dialog.getByRole('button', {name: 'Next'}).click();
+    await expect.poll(async () => ((await api.getEntry(id)) as IEntry).senses.map((s) => [s.gloss.en, s.definition.en])).toEqual([['added elsewhere', saved('not sure')]]);
+  });
+
   test('is saved by Next when the connection is back', async ({page}) => {
     const field = await open(page, '!!one');
     await field.pressSequentially('offline');
@@ -221,6 +264,100 @@ test.describe('A half-filled new word', () => {
     // what was typed for the other word isn't lost either
     await openDialog('zzother');
     await expect(gloss).toHaveValue('of the other');
+  });
+
+  test('is found again by its search text, also when another one is newer', async ({page}) => {
+    for (const word of ['zzaaa', 'zzbbb']) {
+      await openDialog(word);
+      await gloss.fill(`of ${word}`);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    }
+    await openDialog('zzaaa');
+    await expect(gloss).toHaveValue('of zzaaa');
+  });
+
+  test('keeps the morph type that was picked', async ({page}) => {
+    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.addCustomView({
+      id: crypto.randomUUID(), name: 'Classic', base: 'FieldWorks' as never,
+      entryFields: [{fieldId: 'lexemeForm'}, {fieldId: 'morphType'}], senseFields: [{fieldId: 'gloss'}], exampleFields: [],
+    }));
+    await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
+    await page.getByRole('radio', {name: /^Classic/}).click();
+    await page.keyboard.press('Escape');
+    await openDialog();
+    await form.fill('zzroot');
+    const morphType = dialog.locator('[data-field-id="morphType"]').getByRole('combobox');
+    await morphType.click();
+    await page.getByRole('option', {name: 'root', exact: true}).click();
+    await expect(morphType).toContainText('root');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await openDialog();
+    await expect(form).toHaveValue('zzroot');
+    await page.waitForTimeout(800); // longer than the pause after which the type follows the form
+    await expect(morphType).toContainText('root');
+  });
+
+  test('that was added after all does not undo what happened to the word since', async ({page}) => {
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const createEntry = api.createEntry.bind(api);
+      api.createEntry = async (...args) => {
+        api.createEntry = createEntry;
+        await createEntry(...args);
+        return new Promise(() => {});
+      };
+      // like the backend, save only what differs
+      const updateEntry = api.updateEntry.bind(api);
+      api.updateEntry = async (before, after) => {
+        const current = (await api.getEntry(after.id))!;
+        const changed = Object.entries(after).filter(([key, value]) => JSON.stringify(before[key as never]) !== JSON.stringify(value));
+        return updateEntry(current, {...current, ...Object.fromEntries(changed)});
+      };
+    });
+    await openDialog('zzarrived');
+    const add = dialog.getByRole('button', {name: /add word|create entry/i});
+    await add.click();
+    const words = () => page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzarrived'));
+    await expect.poll(async () => (await words()).length).toBe(1);
+    await connection(page, 'lost');
+    await expect(dialog.getByText('may not have been added')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await connection(page, 'restored');
+    const [word] = await words();
+    await page.evaluate(async (word) => {
+      await window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry(word, {...word, citationForm: {seh: 'since'}});
+    }, word);
+    await openDialog();
+    await gloss.fill('typed later');
+    await add.click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await words()).map((w) => [w.citationForm.seh, w.senses[0].gloss.en])).toEqual([['since', 'typed later']]);
+  });
+
+  test('opened again while it is being added is not closed or lost by that', async ({page}) => {
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const createEntry = api.createEntry.bind(api);
+      api.createEntry = async (...args) => {
+        await new Promise<void>((resolve) => window.addEventListener('test-create', () => resolve(), {once: true}));
+        return createEntry(...args);
+      };
+    });
+    await openDialog();
+    await form.fill('zzslow');
+    await dialog.getByRole('button', {name: /add word|create entry/i}).click();
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await openDialog();
+    await expect(form).toHaveValue('');
+    await form.fill('zznext');
+    await page.evaluate(() => window.dispatchEvent(new Event('test-create')));
+    await expect.poll(() => page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.countEntries('zzslow'))).toBe(1);
+    await page.waitForTimeout(300);
+    await expect(form).toHaveValue('zznext');
   });
 
   test('only opened with a search text is not kept', async ({page}) => {
@@ -369,7 +506,7 @@ test.describe('A half-written comment', () => {
     await send().click();
     await connection(page, 'lost');
     await expect(newComment).toBeEnabled();
-    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'Your comment was not sent'})).toBeVisible();
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'Your comment may not have been sent'})).toBeVisible();
     await connection(page, 'restored');
     await expect(newComment).toHaveValue('typed once');
 
@@ -379,6 +516,41 @@ test.describe('A half-written comment', () => {
     await connection(page, 'restored');
     await expect(newComment).toBeHidden();
     expect(await threads(first.entryId)).toEqual([['typed once']]);
+  });
+
+  test('changed after sending it becomes a change of the comment that arrived', async ({page}) => {
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const createCommentThread = api.createCommentThread.bind(api);
+      api.createCommentThread = async (...args) => {
+        await createCommentThread(...args);
+        return new Promise(() => {});
+      };
+    });
+    await startButton().click();
+    await newComment.fill('first try');
+    await send().click();
+    await expect.poll(() => threads(first.entryId)).toEqual([['first try']]);
+    await connection(page, 'lost');
+    await newComment.fill('second try');
+    await connection(page, 'restored');
+    await expect(newComment).toBeHidden();
+    const edit = page.getByRole('textbox', {name: 'Edit comment'});
+    await expect(edit).toHaveValue('second try');
+    await page.getByRole('button', {name: 'Save'}).click();
+    await expect.poll(() => threads(first.entryId)).toEqual([['second try']]);
+  });
+
+  test('can be emptied and written anew after coming back to it', async ({page}) => {
+    await startButton().click();
+    await newComment.fill('half');
+    const toggle = page.getByRole('button', {name: /^Comments/});
+    await toggle.click();
+    await expect(newComment).toBeHidden();
+    await toggle.click();
+    await newComment.fill('');
+    await newComment.pressSequentially('anew');
+    await expect(newComment).toHaveValue('anew');
   });
 
   test('replies and changed comments are kept too', async ({page}) => {
@@ -443,6 +615,28 @@ test.describe('An entry edited in a dialog', () => {
       await expect.poll(() => new DemoProjectPage(page).api.getEntryLexeme(id)).toBe('!!changed');
     });
   }
+
+  test('is not undone by Cancel while it loads the next time', async ({page}) => {
+    const {id, dialog, lexeme} = await openDialog(page);
+    const {api} = new DemoProjectPage(page);
+    await lexeme.fill('!!changed');
+    await dialog.getByRole('button', {name: 'Update'}).click();
+    await expect.poll(() => api.getEntryLexeme(id)).toBe('!!changed');
+    await expect(dialog).toBeHidden();
+    await page.evaluate(() => {
+      const demoApi = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = demoApi.getEntry.bind(demoApi);
+      demoApi.getEntry = () => {
+        demoApi.getEntry = getEntry;
+        return new Promise(() => {});
+      };
+    });
+    await page.getByText('!!edited').click();
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toBeHidden();
+    await page.waitForTimeout(300);
+    expect(await api.getEntryLexeme(id)).toBe('!!changed');
+  });
 
   test('is not saved by Cancel, also after the page was hidden', async ({page}) => {
     const {id, dialog, lexeme} = await openDialog(page);

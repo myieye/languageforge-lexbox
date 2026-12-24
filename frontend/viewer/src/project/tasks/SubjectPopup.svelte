@@ -10,7 +10,7 @@
   import ExampleEditorPrimitive from '$lib/entry-editor/object-editors/ExampleEditorPrimitive.svelte';
   import {Separator} from '$lib/components/ui/separator';
   import {useDrafts} from '$lib/entry-editor/drafts.svelte';
-  import {useEntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
+  import {useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import {mergeEdit, same, type Edit} from '$lib/entry-editor/merge-edit';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {useIdleService} from '$lib/services/idle-service.svelte';
@@ -45,6 +45,8 @@
   const viewService = useViewService();
   const shownFields = $derived([...task.subjectFields, ...task.optionalFields ?? []]);
   const autosave = useEntryAutosave();
+  const notifyNotSaved = useNotifyNotSaved();
+  const warnIfUnsaved = useWarnIfUnsaved();
   /** What was typed before Skip. */
   const skipped = useDrafts<Edit<ReadonlyDeep<SubjectObject>>>('task');
   /** What a subject was when it was shown or last saved, to notice what is typed. */
@@ -74,10 +76,15 @@
   let editor = $state<Editor.Root>();
 
   function skippedKey(subject: TaskSubject): string {
-    // a new sense or example gets another id each time, so it goes by what it is added to
-    const isNew = !findObject(openedEntry!, subject);
-    const {id} = isNew ? (subject.exampleSentence ? subject.sense! : subject.entry) : objectOf(subject);
-    return `${task.id}:${id}`;
+    const {entry, sense, exampleSentence} = subject;
+    const own = `${task.id}:${objectOf(subject).id}`;
+    if (!sense) return own;
+    // A new sense or example gets another id each time, so it goes by what it is added to.
+    // The first one may have been added elsewhere since.
+    const [parent, siblings] = exampleSentence ? [sense, sense.exampleSentences] : [entry, entry.senses];
+    const byParent = `${task.id}:${parent.id}`;
+    const isNew = !savedObject(subject);
+    return isNew || (siblings.length === 1 && skipped.get(byParent)) ? byParent : own;
   }
 
   function prepare(subject: TaskSubject): TaskSubject {
@@ -87,9 +94,18 @@
   }
 
   function restoreSkipped(subject: TaskSubject) {
-    const draft = skipped.get(skippedKey(subject));
+    const key = skippedKey(subject);
+    const draft = skipped.get(key);
     if (!draft) return;
-    const {merged} = mergeEdit(draft.before, draft.after, findObject(openedEntry!, subject) ?? objectOf(subject));
+    const current = findObject(openedEntry!, subject) ?? objectOf(subject);
+    const {merged, conflicts} = mergeEdit(draft.before, draft.after, current);
+    if (conflicts.length) {
+      // later, as this runs while the subjects are being derived
+      queueMicrotask(() => {
+        notifyNotSaved(subject.entry, conflicts.flatMap(c => c.texts));
+        skipped.set(key, {before: current, after: merged});
+      });
+    }
     if (subject.exampleSentence) subject.exampleSentence = merged as IExampleSentence;
     else if (subject.sense) subject.sense = merged as ISense;
     else subject.entry = merged as IEntry;
@@ -99,8 +115,8 @@
     return !!subject && !same(untouched.get(subject), $state.snapshot(objectOf(subject)));
   }
 
-  function savedObject(): ReadonlyDeep<SubjectObject> | undefined {
-    return savedEntry && subject && findObject(savedEntry, subject);
+  function savedObject(of = subject): ReadonlyDeep<SubjectObject> | undefined {
+    return savedEntry && of && findObject(savedEntry, of);
   }
 
   function isCompleteAsSaved(): boolean {
@@ -111,10 +127,10 @@
   function save() {
     if (!subject || !savedEntry) return;
     const after = withSubject(savedEntry, subject);
+    skipped.delete(skippedKey(subject));
     if (!same(savedEntry, after)) autosave.save(savedEntry, after);
     savedEntry = after;
     untouched.set(subject, $state.snapshot(objectOf(subject)));
-    skipped.delete(skippedKey(subject));
   }
 
   function saveWhatWasTyped() {
@@ -128,6 +144,7 @@
     if (!entry) return;
     saveWhatWasTyped();
     if (subject && !advancing && isCompleteAsSaved()) onCompletedSubject(subject);
+    warnIfUnsaved(entry);
     entry = undefined;
   }
 
@@ -137,7 +154,9 @@
     if (isCompleteAsSaved()) return save();
     const key = skippedKey(subject);
     const before = savedObject() ?? skipped.get(key)?.before ?? untouched.get(subject)!;
-    skipped.set(key, {before, after: $state.snapshot(objectOf(subject))});
+    const after = $state.snapshot(objectOf(subject));
+    skipped.set(key, {before, after});
+    untouched.set(subject, after); // or closing before the next subject shows would save it
   }
 
   // Enter or Next again before the next subject shows would complete the same subject twice.

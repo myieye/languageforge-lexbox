@@ -13,11 +13,10 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
-  import {useEntryAutosave, useNotifyNotSaved} from '$lib/entry-editor/entry-autosave.svelte';
+  import {useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
   import {mergeEdit} from '$lib/entry-editor/merge-edit';
-  import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
@@ -112,13 +111,11 @@
     },
   );
 
+  const warnIfUnsaved = useWarnIfUnsaved();
   onDestroy(() => {
-    const [id, title] = [entryId, headwordTitle];
+    const left = entry && $state.snapshot(entry);
     // Later, because the fields save when they are removed
-    void tick().then(() => {
-      if (!autosave.interrupted || !autosave.hasUnsaved(id)) return;
-      AppNotification.display($t`Your last changes to "${title}" are not saved yet. They will be saved when the connection is back.`, {type: 'warning', timeout: 'long'});
-    });
+    if (left) void tick().then(() => warnIfUnsaved(left));
   });
 
   function snapshotEntry(entry: IEntry | undefined): IEntry | undefined {

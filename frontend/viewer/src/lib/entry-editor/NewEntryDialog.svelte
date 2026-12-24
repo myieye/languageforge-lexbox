@@ -45,6 +45,10 @@
     sense?: ISense,
     /** What the dialog was opened with */
     request: Request,
+    pickedMorphType?: MorphTypeKind,
+    hasMainPublication: boolean,
+    /** What was sent to be added, if there was no answer yet: it may have been added. */
+    sent?: IEntry,
   };
 
   let open = $state(false);
@@ -67,6 +71,7 @@
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
+  let hasMainPublication = false;
   let addMainPublicationPromise: Promise<void> | undefined;
 
   // Watch for changes in the open state to detect when the dialog is closed
@@ -149,6 +154,7 @@
 
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
+      creatingId = entrySnapshot.id;
       await saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(entrySnapshot)));
       drafts.delete(entrySnapshot.id);
       if (entry.id !== entrySnapshot.id) return; // closed meanwhile
@@ -157,18 +163,25 @@
       open = false;
     } catch (error) {
       if (!(error instanceof ConnectionLostError)) throw error;
-      errors = [pt($t`The entry was not added. You can add it when the connection is back.`, $t`The word was not added. You can add it when the connection is back.`, viewService.currentView)];
+      errors = [pt($t`The entry may not have been added. Try again when the connection is back.`, $t`The word may not have been added. Try again when the connection is back.`, viewService.currentView)];
     } finally {
+      creatingId = undefined;
       loading = false;
     }
   }
 
-  /** A draft may have been added already, if the connection was lost before the answer. */
   async function createOrUpdate(newEntry: IEntry): Promise<void> {
-    const [existing] = drafts.get(newEntry.id) ? await api.getEntriesByIds([newEntry.id]) : [];
-    if (!existing) await api.createEntry(newEntry, createEntryOptions.asIs);
-    else if (!same(existing, newEntry)) autosave.save(existing, newEntry);
+    const sent = drafts.get(newEntry.id)?.sent;
+    if (sent && (await api.getEntriesByIds([newEntry.id])).length) {
+      if (!same(sent, newEntry)) autosave.save(sent, newEntry);
+      return;
+    }
+    storeDraft(newEntry);
+    await api.createEntry(newEntry, createEntryOptions.asIs);
   }
+
+  /** The word that is being added, also after the dialog closed */
+  let creatingId: string | undefined;
 
   let errors: string[] = $state([]);
   function validateEntry(): boolean {
@@ -214,11 +227,14 @@
       if (requester) requester.resolve(undefined);
       requester = { resolve };
 
-      const draft = drafts.newest;
-      const wasAskedFor = !newEntry.lexemeForm || same(newEntry.lexemeForm, draft?.request.entry.lexemeForm);
+      const unfinished = drafts.newestFirst.filter(draft => draft.entry.id !== creatingId);
+      const {lexemeForm} = newEntry;
+      const wanted = lexemeForm
+        ? unfinished.find(({entry, request}) => same(lexemeForm, request.entry.lexemeForm) || same(lexemeForm, entry.lexemeForm))
+        : unfinished[0];
       requested = {entry: newEntry, sense: newSense};
-      if (draft && wasAskedFor) continueDraft(draft);
-      else startNew(draft);
+      if (wanted) continueDraft(wanted);
+      else startNew(unfinished[0]);
       open = true;
     });
   }
@@ -233,6 +249,7 @@
     publishInIsFromTemplate = undefined;
     entry = {...tmpEntry, ...request.entry, senses: [], id: tmpEntry.id};
     morphType.reset();
+    hasMainPublication = false;
     addMainPublicationPromise = addMainPublication(entry.id);
     addSense();
     errors = [];
@@ -245,8 +262,9 @@
     publishInIsFromTemplate = partOfSpeechIsFromTemplate = semanticDomainIsFromTemplate = false;
     entry = structuredClone(draft.entry);
     sense = structuredClone(draft.sense);
-    addMainPublicationPromise = undefined;
-    morphType.reset();
+    hasMainPublication = draft.hasMainPublication;
+    addMainPublicationPromise = hasMainPublication ? undefined : addMainPublication(entry.id);
+    morphType.reset(draft.pickedMorphType);
     errors = [];
   }
 
@@ -254,9 +272,20 @@
     if (!open) return;
     editor?.commitFields();
     const typed = {...$state.snapshot(entry), senses: sense ? [$state.snapshot(sense)] : []};
-    if (changedTexts({...defaultEntry(), ...request.entry}, typed).length) {
-      drafts.set(entry.id, {entry: typed, sense: typed.senses[0], request: $state.snapshot(request)});
-    } else drafts.delete(entry.id);
+    const sent = drafts.get(entry.id)?.sent;
+    if (sent || changedTexts({...defaultEntry(), ...request.entry}, typed).length) storeDraft(sent);
+    else drafts.delete(entry.id);
+  }
+
+  function storeDraft(sent?: IEntry) {
+    drafts.set(entry.id, {
+      entry: {...$state.snapshot(entry), senses: []},
+      sense: $state.snapshot(sense),
+      request: $state.snapshot(request),
+      pickedMorphType: morphType.picked,
+      hasMainPublication,
+      sent,
+    });
   }
   useIdleService().onLeaving(keepDraft);
 
@@ -276,7 +305,9 @@
   async function addMainPublication(entryId: string) {
     if (!publicationService.loaded) await publicationService.refetch();
     const main = publicationService.mainPublication;
-    if (!main || entry.id !== entryId) return; // dialog moved on while we awaited
+    if (entry.id !== entryId) return; // dialog moved on while we awaited
+    hasMainPublication = true;
+    if (!main) return;
     if (!entry.publishIn.some(p => p.id === main.id)) {
       entry.publishIn = [...entry.publishIn, main];
     }
