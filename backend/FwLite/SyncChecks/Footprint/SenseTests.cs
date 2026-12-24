@@ -37,6 +37,26 @@ public class SenseTests(ITestOutputHelper output) : FootprintTests(output)
         };
     });
 
+    [Fact]
+    public Task Gloss_EditedOnBothSidesInDifferentWritingSystems() => Check(SyncedProject.Untidy, files =>
+    {
+        var entry = files.Entry("both lists");
+        var sense = files.Senses(entry)[0].Id;
+        return new()
+        {
+            InFwLite = api => api.EditEntry(entry, e => e.Senses[0].Gloss["en"] = "edited in FwLite"),
+            InFlex = flex =>
+            {
+                flex.Set(flex.Get<ILexSense>(sense), "Gloss", ("fr", "edited in FLEx"));
+                flex.Set(flex.Get<ILexSense>(sense), "Definition", ("en", "edited in FLEx"));
+            },
+            Edited = new(sense, "Sense.Gloss[en]", "edited in FwLite"),
+            Expected = [new(sense, "LexSense.Gloss[en]", "edited in FwLite")],
+            ExpectedInFwLite = [new(sense, "Sense.Gloss[fr]", "edited in FLEx"), new(sense, "Sense.Definition[en]", "edited in FLEx")],
+            StoredChanges = new Dictionary<string, int> { ["jsonPatch:Sense"] = 1 },
+        };
+    });
+
     // People type composed text. FLEx keeps it decomposed in memory and composed in the file.
     [Fact]
     public Task AccentedGloss_EditedInFwLite() => Check(SyncedProject.Untidy, files =>
