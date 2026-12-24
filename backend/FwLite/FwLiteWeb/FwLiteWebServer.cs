@@ -78,6 +78,7 @@ public static class FwLiteWebServer
             app.UseDirectoryBrowser();
         }
 
+        app.UseOtherSiteGuard();
         if (app.Services.GetRequiredService<IOptions<FwLiteWebConfig>>().Value.CorsAllowAny)
         {
             app.UseCors(policyBuilder =>
