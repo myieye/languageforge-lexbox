@@ -1536,6 +1536,12 @@ public class FwDataMiniLcmApi(
         ApplySenseToLexSense(sense, lexSense);
     }
 
+    /// <summary>
+    /// Subsenses whose parent moved to another entry without them, with that parent.
+    /// If they follow it (each moves on its own), they become its subsenses again.
+    /// </summary>
+    private readonly Dictionary<Guid, Guid> _separatedParents = [];
+
     internal void InsertSense(ILexEntry lexEntry, ILexSense lexSense, BetweenPosition? between = null)
     {
         var previousSenseId = between?.Previous;
@@ -1548,9 +1554,12 @@ public class FwDataMiniLcmApi(
         // (LCM would put it inside itself and then loop forever.)
         if ((previousSense ?? nextSense) is { } neighbor && lexSense.AllSenses.Contains(neighbor)) return;
 
+        // put it back under its parent if that is right above it
+        _separatedParents.Remove(lexSense.Guid, out var separatedParent);
+
         if (previousSense is not null)
         {
-            if (previousSense.SensesOS.Count > 0)
+            if (previousSense.SensesOS.Count > 0 || previousSense.Guid == separatedParent)
             {
                 // if the sense has sub-senses, our sense will only come directly after it if it is the first sub-sense
                 // ILcmOwningSequence treats an insert as a move if the item is already in it
@@ -1560,7 +1569,7 @@ public class FwDataMiniLcmApi(
             {
                 var owner = previousSense.Owner;
                 // prefer flat hierarchies: if the previous sense is the last subsense of its parent, we can promote lexSense
-                while (owner is ILexSense parent && previousSense == parent.SensesOS.LastOrDefault())
+                while (owner is ILexSense parent && parent.Guid != separatedParent && previousSense == parent.SensesOS.LastOrDefault())
                 {
                     owner = parent.Owner;
                     previousSense = parent;
@@ -1714,6 +1723,11 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                if (lexSense.Entry != lexEntry)
+                {
+                    foreach (var subsense in lexSense.SensesOS) _separatedParents[subsense.Guid] = lexSense.Guid;
+                    PromoteSubsenses(lexSense);
+                }
                 InsertSense(lexEntry, lexSense, between);
             });
         return Task.CompletedTask;
@@ -1797,7 +1811,7 @@ public class FwDataMiniLcmApi(
     }
 
     /// <summary>
-    /// Like <see cref="PromoteSubPossibilities"/>: LCM's Delete() takes the subsenses too, but MiniLcm's senses are a flat list.
+    /// Like <see cref="PromoteSubPossibilities"/>: LCM deletes and moves the subsenses too, but in MiniLcm's flat list only the sense itself goes.
     /// </summary>
     private static void PromoteSubsenses(ILexSense sense)
     {
