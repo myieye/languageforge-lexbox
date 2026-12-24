@@ -16,7 +16,7 @@ public class SyncChangeCountTests
 
     private void AssertEveryWriteWasCounted(int changes)
     {
-        string[] writes = [.. _api.Invocations.Select(i => i.Method.Name).Where(name => name != nameof(IMiniLcmApi.GetEntry))];
+        string[] writes = [.. _api.Invocations.Select(i => i.Method.Name).Where(name => name is not (nameof(IMiniLcmApi.GetEntry) or nameof(IMiniLcmApi.GetWritingSystems)))];
         writes.Should().NotBeEmpty();
         changes.Should().Be(writes.Length, "each write is one change: {0}", string.Join(", ", writes));
     }
@@ -151,6 +151,7 @@ public class SyncChangeCountTests
             Id = Guid.NewGuid(), WsId = id, Name = id, Abbreviation = id, Font = "Arial", Type = WritingSystemType.Analysis, Order = order
         };
         var before = new[] { Ws("en", 1), Ws("fr", 2), Ws("es", 3) };
+        _api.Setup(a => a.GetWritingSystems()).ReturnsAsync(new WritingSystems { Analysis = before });
         // es is removed (never synced), de added, en and fr swapped, fr edited
         var after = new[] { Ws("fr", 1) with { Abbreviation = "edited" }, Ws("en", 2), Ws("de", 3) };
 
