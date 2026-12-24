@@ -46,6 +46,19 @@ public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisp
         return subsense;
     });
 
+    private IWfiMorphBundle AddTextAnalysis(ILexSense sense) => Edit(() =>
+    {
+        var services = _api.Cache.ServiceLocator;
+        var wordform = services.GetInstance<IWfiWordformFactory>().Create();
+        var analysis = services.GetInstance<IWfiAnalysisFactory>().Create();
+        wordform.AnalysesOC.Add(analysis);
+        var bundle = services.GetInstance<IWfiMorphBundleFactory>().Create();
+        analysis.MorphBundlesOS.Add(bundle);
+        bundle.SenseRA = sense;
+        bundle.MsaRA = sense.MorphoSyntaxAnalysisRA;
+        return bundle;
+    });
+
     private async Task<PartOfSpeech> CreatePartOfSpeech(string name) =>
         await _api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", name } } });
 
@@ -117,6 +130,50 @@ public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisp
         moved.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
         bundles.Should().AllSatisfy(bundle => bundle.MsaRA.Should().Be(moved.MorphoSyntaxAnalysisRA));
         oldEntry.MorphoSyntaxAnalysesOC.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TextAnalysisThatLiblcmClearsStaysEmpty()
+    {
+        var oldEntry = await CreateEntry(await CreatePartOfSpeech("noun"));
+        var newEntry = await CreateEntry(await CreatePartOfSpeech("verb"));
+        var variant = await CreateEntry(await CreatePartOfSpeech("adverb"));
+        var moved = oldEntry.SensesOS[0];
+        var bundle = AddTextAnalysis(moved);
+        Edit(() => bundle.MorphRA = variant.LexemeFormOA);
+
+        await _api.MoveSense(newEntry.Guid, moved.Guid, new BetweenPosition(newEntry.SensesOS[0].Guid, null), MoveKind.Reparent);
+
+        // liblcm does this when the word form is a variant of the old entry: grammatical info alone would be a leftover
+        bundle.MorphRA.Should().BeNull();
+        bundle.SenseRA.Should().BeNull();
+        bundle.MsaRA.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task TextAnalysesOfOtherSensesKeepTheirMsa()
+    {
+        var noun = await CreatePartOfSpeech("noun");
+        var oldEntry = await CreateEntry(noun);
+        var newEntry = await CreateEntry(noun);
+        // each with an MSA of its own, although they are equal
+        var others = Edit(() =>
+        {
+            var services = _api.Cache.ServiceLocator;
+            var second = services.GetInstance<ILexSenseFactory>().Create();
+            newEntry.SensesOS.Add(second);
+            var msa = services.GetInstance<IMoStemMsaFactory>().Create();
+            newEntry.MorphoSyntaxAnalysesOC.Add(msa);
+            msa.PartOfSpeechRA = ((IMoStemMsa)newEntry.SensesOS[0].MorphoSyntaxAnalysisRA).PartOfSpeechRA;
+            second.MorphoSyntaxAnalysisRA = msa;
+            return newEntry.SensesOS.ToArray();
+        });
+        var bundles = others.Select(AddTextAnalysis).ToArray();
+
+        await _api.MoveSense(newEntry.Guid, oldEntry.SensesOS[0].Guid, new BetweenPosition(others[1].Guid, null), MoveKind.Reparent);
+
+        others[0].MorphoSyntaxAnalysisRA.Should().NotBe(others[1].MorphoSyntaxAnalysisRA);
+        bundles.Should().AllSatisfy(bundle => bundle.MsaRA.Should().Be(bundle.SenseRA.MorphoSyntaxAnalysisRA));
     }
 
     [Fact]

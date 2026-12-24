@@ -49,7 +49,7 @@ public static class MorphoSyntaxExtensions
     {
         var senses = sense.AllSenses.Where(s => s.MorphoSyntaxAnalysisRA is not null).ToArray();
         var textAnalyses = senses.SelectMany(s => s.MorphoSyntaxAnalysisRA.ReferringObjects.OfType<IWfiMorphBundle>()
-            .Select(bundle => (bundle, s))).ToArray();
+            .Select(bundle => (bundle, bundle.SenseRA, s))).ToArray();
 
         // before the move, because liblcm deletes an unused MSA through the entry of the sense that used it last
         foreach (var user in senses) KeepMsaWithinItsEntry(user.MorphoSyntaxAnalysisRA);
@@ -63,7 +63,11 @@ public static class MorphoSyntaxExtensions
 
         foreach (var moved in senses) MergeIntoEqualMsa(moved);
         // liblcm clears the MSA of text analyses without a sense when it deletes an unused one
-        foreach (var (bundle, user) in textAnalyses) bundle.MsaRA ??= user.MorphoSyntaxAnalysisRA;
+        foreach (var (bundle, bundleSense, user) in textAnalyses)
+        {
+            // it also clears the whole bundle if the word form is a variant of the old entry
+            if (bundle.SenseRA == bundleSense) bundle.MsaRA ??= user.MorphoSyntaxAnalysisRA;
+        }
     }
 
     /// <summary>
@@ -210,8 +214,11 @@ public static class MorphoSyntaxExtensions
             .FirstOrDefault(other => other != msa && CanBeMerged(other) && HasEqualGrammaticalInfo(msa, other));
         if (equalMsa is null) return;
 
-        // Text analyses go first, because liblcm deletes the MSA once no sense uses it
-        foreach (var bundle in msa.ReferringObjects.OfType<IWfiMorphBundle>()) bundle.MsaRA = equalMsa;
+        // The setter only moves the text analyses of this sense. The rest goes first, because liblcm deletes the MSA once no sense uses it.
+        if (!msa.ReferringObjects.OfType<ILexSense>().Any(user => user != sense))
+        {
+            foreach (var bundle in msa.ReferringObjects.OfType<IWfiMorphBundle>()) bundle.MsaRA = equalMsa;
+        }
         sense.MorphoSyntaxAnalysisRA = equalMsa;
     }
 
