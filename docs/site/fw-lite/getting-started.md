@@ -53,6 +53,9 @@ Your project shows up only when all of these are true:
 Then press **Refresh Projects** (the circular arrow next to your name). Still missing? Choose
 **I don't see my project** below the list.
 
+If it says **Can't reach Lexbox** instead, check your internet connection and choose **Try
+again**. Projects that are already on your device keep working.
+
 ## Open it and edit a word
 
 Tap the project in the list to open it. **Browse** shows your words. Pick one and change a

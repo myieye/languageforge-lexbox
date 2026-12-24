@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ListItem from '$lib/components/ListItem.svelte';
+  import HomeRow from './HomeRow.svelte';
   import {t} from 'svelte-i18n-lingui';
   import {navigate} from 'svelte-routing';
   import {AppNotification} from '$lib/notifications/notifications';
@@ -80,10 +80,11 @@
 </script>
 
 {#if platformFeatures.features.supportsFolderSync && hasFlag('folder-sync')}
-  <ListItem icon="i-mdi-folder-open-outline" class="mb-2" onclick={() => void openFromFolder()} {loading}>
-    <span>{$t`Get project from folder...`}</span>
-    <span class="text-sm text-muted-foreground">{$t`From a USB drive or shared folder`}</span>
-  </ListItem>
+  <HomeRow icon="i-mdi-folder-open-outline"
+           title={$t`Get project from folder...`}
+           subtitle={$t`From a USB drive or shared folder`}
+           busy={loading ? $t`Opening...` : undefined}
+           onclick={() => void openFromFolder()}/>
 {/if}
 <NameDialog bind:this={nameDialog} />
 <FolderPicker bind:this={folderPicker} />

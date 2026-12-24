@@ -17,9 +17,8 @@ public class OAuthClientFactory(IServiceProvider provider,
     private string AuthorityKey(LexboxServer server) => "AuthHelper|" + server.Authority.Authority;
 
     /// <summary>
-    /// gets an Auth Helper for the given server
+    /// gets an Auth Helper for the given server (virtual so tests can replace it)
     /// </summary>
-    //virtual so tests can replace the login
     public virtual OAuthClient GetClient(LexboxServer server)
     {
         var helper = _helpers.GetOrAdd(AuthorityKey(server),

@@ -178,6 +178,10 @@ msgstr ""
 msgid "{0} is required"
 msgstr ""
 
+#: src/home/RetryMessage.svelte
+msgid "{0} is taking a long time to answer."
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "{0} KB"
@@ -802,6 +806,10 @@ msgstr ""
 msgid "All tasks"
 msgstr ""
 
+#: src/home/Server.svelte
+msgid "All your projects from {0} are on this device."
+msgstr ""
+
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Allow and run it"
 msgstr ""
@@ -1115,6 +1123,10 @@ msgstr ""
 #. Error in the dialog that links two entries. Example of a circle: A is a variant of B, B is a component of C, and the user links C to A. {0} = headword of the selected entry
 #: src/lib/entry-editor/link-loops.ts
 msgid "Can't link {0}, because it would make a circle: an entry can't be a variant or component of itself, also not through other entries."
+msgstr ""
+
+#: src/home/RetryMessage.svelte
+msgid "Can't reach {0}. Check your internet connection, or try again later."
 msgstr ""
 
 #: src/project/sync/wifi-sync-messages.ts
@@ -1675,6 +1687,11 @@ msgstr ""
 msgid "Created {0} {1}"
 msgstr ""
 
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Creating..."
+msgstr ""
+
 #: src/lib/components/field-editors/multi-select.svelte
 msgid "Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list"
 msgstr ""
@@ -1911,6 +1928,11 @@ msgstr ""
 msgid "Deleted later"
 msgstr ""
 
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Deleting..."
+msgstr ""
+
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "Describe a change"
 msgstr ""
@@ -2048,7 +2070,6 @@ msgid "Download the prompt and attach the file in any AI chat (e.g. Claude, Chat
 msgstr ""
 
 #. Menu option
-#: src/home/Server.svelte
 #: src/home/Server.svelte
 msgid "Download unlisted project"
 msgstr "Descargar proyecto no listado"
@@ -3076,6 +3097,7 @@ msgstr ""
 
 #. External link button text for help
 #: src/home/Server.svelte
+#: src/home/Server.svelte
 msgid "I don't see my project"
 msgstr "No veo mi proyecto"
 
@@ -3112,6 +3134,11 @@ msgstr ""
 #: src/home/HomeView.svelte
 msgid "Import"
 msgstr "Importar"
+
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Importing..."
+msgstr ""
 
 #. Future relative date format. {0} = formatted duration string (e.g., "3 hours", "2 days"). Paired with "{0} ago" for past dates.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
@@ -3364,9 +3391,13 @@ msgstr "Cargando metadatos..."
 msgid "Loading preview..."
 msgstr "Cargando vista previa..."
 
+#: src/home/Server.svelte
+msgid "Loading projects from {0}..."
+msgstr ""
+
 #: src/home/HomeView.svelte
-msgid "loading..."
-msgstr "cargando..."
+msgid "Loading projects..."
+msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
 #: src/project/browse/EntriesList.svelte
@@ -3388,6 +3419,10 @@ msgstr "Local y remoto"
 #: src/lib/media-manager/media-file-utils.ts
 msgid "Local only"
 msgstr "Sólo local"
+
+#: src/home/Server.svelte
+msgid "Log in to download your projects from {0}."
+msgstr ""
 
 #. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
 #: src/project/sync/FwClassicSyncView.svelte
@@ -4239,6 +4274,10 @@ msgstr "Abriendo en FieldWorks…"
 msgid "Opening project..."
 msgstr ""
 
+#: src/home/OpenFromFolderItem.svelte
+msgid "Opening..."
+msgstr ""
+
 #: src/lib/about/PrivacyDialog.svelte
 msgid "Opt out of analytics"
 msgstr "Desactivar los análisis"
@@ -4792,8 +4831,11 @@ msgstr "Afine su filtro para ver más..."
 msgid "Refresh"
 msgstr "Refrescar"
 
-#. Button to reload project list
 #: src/home/HomeView.svelte
+msgid "Refresh local projects"
+msgstr ""
+
+#. Button to reload project list
 #: src/home/Server.svelte
 msgid "Refresh Projects"
 msgstr "Actualizar proyectos"
@@ -5925,6 +5967,10 @@ msgstr ""
 msgid "The project in this folder uses different writing systems ({0}) from the copy on this device ({1}), so the two can't be synced. Choose another folder, or compare the writing systems in each copy."
 msgstr ""
 
+#: src/home/HomeView.svelte
+msgid "The projects on this device couldn't be loaded."
+msgstr ""
+
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
 msgstr ""
@@ -6214,6 +6260,8 @@ msgstr ""
 msgid "Try {0}"
 msgstr ""
 
+#: src/home/HomeView.svelte
+#: src/home/RetryMessage.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
@@ -6866,6 +6914,10 @@ msgstr ""
 msgid "You appear to be offline. Can you connect to {0}?"
 msgstr "Pareces estar desconectado. ¿Puedes conectarte a {0}?"
 
+#: src/home/Server.svelte
+msgid "You appear to be offline. Connect to the internet to log in."
+msgstr ""
+
 #. Status message when no updates are available
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "You are running the latest version."
@@ -6877,6 +6929,10 @@ msgstr ""
 
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read this project, but not change it."
+msgstr ""
+
+#: src/home/RetryMessage.svelte
+msgid "You can still use the projects on this device."
 msgstr ""
 
 #. Permission error
@@ -6928,6 +6984,10 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "You've passed every milestone. What an achievement!"
 msgstr "Has superado cada hito. ¡Qué logro!"
+
+#: src/home/Server.svelte
+msgid "Your account on {0} has no projects for FieldWorks Lite yet."
+msgstr ""
 
 #: src/project/sync/NotOnLexbox.svelte
 msgid "Your changes are saved on this device, but they can't be synced through Lexbox."
