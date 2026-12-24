@@ -93,6 +93,23 @@ test.describe('Pasting into a rich-text field', () => {
       {'text/plain': '"one\ntwo"', 'text/html': '<table><tr><td>"one<br>two"</td></tr></table>'},
       `"one${lineBreak}two"`,
     ],
+    [
+      'a quotation in a web table that mentions a spreadsheet program',
+      {
+        'text/plain': '"LibreOffice\ntwo"',
+        'text/html': '<table><tr><td>"<a href="/wiki/LibreOffice">LibreOffice</a><br>two"</td></tr></table>',
+      },
+      `"LibreOffice${lineBreak}two"`,
+    ],
+    [
+      'a LibreOffice cell with a break',
+      {
+        'text/plain': '"one\ntwo"\n',
+        'text/html':
+          '<html><head><meta name="generator" content="LibreOffice 24.8.2 (Linux)"/></head><body><table><tr><td>one<br>two</td></tr></table></body></html>',
+      },
+      `one${lineBreak}two`,
+    ],
     ['quoted plain text', {'text/plain': '"one\ntwo"'}, `"one${lineBreak}two"`],
     ['Word with a page break', {'text/plain': 'one two\fthree\r\n'}, `one two${lineBreak}three`],
     [
