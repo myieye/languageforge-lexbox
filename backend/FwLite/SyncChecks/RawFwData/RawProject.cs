@@ -20,6 +20,15 @@ public class RawProject(IReadOnlyDictionary<string, RawObject> objects)
 
     public IReadOnlyDictionary<string, RawObject> Objects { get; } = objects;
 
+    private readonly Lazy<HashSet<string>> _currentWritingSystems = new(() =>
+        [.. objects.Values.Where(o => o.Class == "LangProject")
+            .SelectMany(o => new[] { "CurVernWss", "CurAnalysisWss" }.Select(list => o.Parts.GetValueOrDefault(new(list))?.Value ?? ""))
+            .SelectMany(codes => codes.Split(' '))]);
+
+    /// <summary>Whether it holds the shared settings of a writing system that is hidden in FLEx, which FwLite doesn't have.</summary>
+    public bool IsOfHiddenWritingSystem(RawObject obj) =>
+        obj.Class == SharedSettingsClass && !_currentWritingSystems.Value.Contains(obj.Id.Split(' ')[^1]);
+
     public static RawProject Load(FwDataProject project)
     {
         var objects = new Dictionary<string, RawObject>();

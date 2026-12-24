@@ -38,6 +38,18 @@ public class SnapshotComparisonTests
         Compare(WithEntry(Entry), WithEntry(reordered)).Should().Equal(new Finding(FindingKind.DiffersFromImport, "Entries.Senses (order)"));
     }
 
+    [Fact]
+    public void Publications_MayBeInAnyOrder()
+    {
+        var entry = Entry.Copy();
+        entry.PublishIn = [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid() }];
+        var reordered = entry.Copy();
+        reordered.PublishIn.Reverse();
+        Compare(WithEntry(entry), WithEntry(reordered)).Should().BeEmpty();
+        reordered.PublishIn.RemoveAt(0);
+        Compare(WithEntry(entry), WithEntry(reordered)).Should().Equal(new Finding(FindingKind.DiffersFromImport, "Entries.PublishIn (missing)"));
+    }
+
     public static TheoryData<string> SnapshotMembers => [.. typeof(ProjectSnapshot).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name)];
 
     [Theory]
