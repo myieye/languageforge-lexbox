@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>SIL.Harmony</RootNamespace>
+        <IsPackable>true</IsPackable>
+        <Description>CRDT application library for building offline-first apps with Entity Framework Core.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="SIL.Harmony.Tests" />
+        <InternalsVisibleTo Include="SIL.Harmony.Benchmarks" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+        <PrivateAssets>all</PrivateAssets>
+        <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      </PackageReference>
+      <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+      <PackageReference Include="Nito.AsyncEx.Coordination" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\SIL.Harmony.Core\SIL.Harmony.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="SIL.Harmony.Core"/>
+    </ItemGroup>
+
+</Project>
