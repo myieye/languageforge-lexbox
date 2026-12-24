@@ -1,8 +1,6 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
-using MiniLcm;
 using MiniLcm.Models;
-using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 
@@ -524,8 +522,11 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
         nounMsa.PartOfSpeechRA.Should().Be(noun);
     }
 
-    /// <summary>liblcm only gives a moved sense an MSA of its new entry if it was, and still is, a top level sense</summary>
-    private async Task<ILexSense> MoveSubsenseSharingTheMsa(ILexEntry oldEntry, ILexEntry newEntry)
+    /// <summary>
+    /// liblcm only gives a moved sense an MSA of its new entry if it was, and still is, a top level sense.
+    /// Our MoveSense handles the rest too, but projects can still have such senses.
+    /// </summary>
+    private ILexSense MoveSubsenseSharingTheMsa(ILexEntry oldEntry, ILexEntry newEntry)
     {
         var msa = oldEntry.SensesOS[0].MorphoSyntaxAnalysisRA;
         var subsense = Edit(() =>
@@ -534,7 +535,7 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
             created.MorphoSyntaxAnalysisRA = msa;
             return created;
         });
-        await _api.MoveSense(newEntry.Guid, subsense.Guid, new BetweenPosition(newEntry.SensesOS[0].Guid, null), MoveKind.Reparent);
+        Edit(() => newEntry.SensesOS.Add(subsense));
         subsense.Entry.Should().Be(newEntry);
         subsense.MorphoSyntaxAnalysisRA.Should().Be(msa);
         msa.Owner.Should().Be(oldEntry);
@@ -553,7 +554,7 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
         var oldEntry = await CreateEntry(MorphTypeKind.Stem, 1);
         var newEntry = await CreateEntry(MorphTypeKind.Stem, 1);
         var nounMsa = SetMsa<IMoStemMsa>(oldEntry, msa => msa.PartOfSpeechRA = noun, 0);
-        var subsense = await MoveSubsenseSharingTheMsa(oldEntry, newEntry);
+        var subsense = MoveSubsenseSharingTheMsa(oldEntry, newEntry);
         var (changed, other) = changeMovedSense ? (subsense, oldEntry.SensesOS[0]) : (oldEntry.SensesOS[0], subsense);
 
         // these belong to the old entry, wherever its other senses go
