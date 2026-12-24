@@ -138,6 +138,8 @@ public static class FootprintKnownFailures
             "ExampleTests.Translation_MovedToAnotherExampleInFlex", [new(Crash, "Sync: MoveNotSupportedException in SyncContext")]),
         .. Bug(KnownFailure.NoIssueFound, "To move a component to the end, sync removes it and adds it again. With that, FLEx also starts to show the complex form under it.",
             "ComplexFormTests.Components_ReorderedInFwLite", [new(Damaged, "LexEntryRef.ShowComplexFormsIn")]),
+        .. Bug(KnownFailure.NoIssueFound, "To move a component to the end, sync removes it and adds it again. With that, FLEx also starts to show the complex form under it.",
+            "FullEntryInFwLiteTests.EveryList_Reordered", [new(Damaged, "LexEntryRef.ShowComplexFormsIn")]),
         .. Bug(KnownFailure.NoIssueFound, NamelessWritingSystem, "NoEditTests.Oddity_Imported(writing system without a name)", [FailsValidation("Setup")]),
         .. Bug(KnownFailure.NoIssueFound, NamelessWritingSystem, "NoEditTests.Oddity_AddedAfterTheImport(writing system without a name)", [FailsValidation("Sync")]),
         .. Bug(KnownFailure.NoIssueFound, NamelessComplexFormType, "NoEditTests.Oddity_Imported(complex form type without a name)", [FailsValidation("Setup")]),

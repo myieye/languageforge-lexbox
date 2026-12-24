@@ -4,6 +4,8 @@ public enum FindingKind
 {
     /// <summary>The scenario changed nothing that sync should act on, so it proves nothing. Can't be a known failure.</summary>
     NothingToActOn,
+    /// <summary>FwLite saved an edit differently from what the user entered.</summary>
+    EditNotSaved,
     /// <summary>The sync threw. The rest of the scenario wasn't checked.</summary>
     Crash,
     /// <summary>Something logged an error, but the sync went on.</summary>

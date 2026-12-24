@@ -29,6 +29,10 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
             var (fwLite, flex) = await project.CopyTo(workspace);
             await Run(workspace, fwLite, flex);
         }
+        catch (EditNotSavedException e)
+        {
+            _findings.AddRange(e.Findings);
+        }
         catch (Exception e)
         {
             log($"{_step}: {(ShowText ? e : e.GetType().Name)}");
@@ -109,7 +113,9 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
 
     private async Task JudgeFlex(Workspace workspace, Scenario scenario, IReadOnlySet<string> chosenIds, IReadOnlyList<ObjectChange> changes)
     {
-        var problems = Compare(scenario.InFwLite is null ? [] : scenario.Expected ?? [], changes);
+        var problems = scenario is { InFwLite: not null, Expected: null }
+            ? [.. changes.Where(IsUnseenDamage).Select(c => (new Finding(FindingKind.Damaged, c.SubjectWithoutWritingSystem), (ObjectChange?)c))]
+            : Compare(scenario.InFwLite is null ? [] : scenario.Expected ?? [], changes);
         if (scenario.ControlInFlex is not null)
         {
             await using var controlWorkspace = new Workspace();
@@ -123,10 +129,14 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         _findings.AddRange(problems.Select(p => p.Finding));
     }
 
+    // If FwLite supports it, comparing the two sides finds the damage. A new object needs more than FwLite knows of.
+    private static bool IsUnseenDamage(ObjectChange change) =>
+        FwLiteSupport.Of(change.SubjectWithoutWritingSystem.Split(" (")[0]) != Support.Supported && !change.Id.StartsWith(ObjectChange.NewId(""));
+
     private void JudgeFwLite(Scenario scenario, IReadOnlyList<ObjectChange> changes, IReadOnlyDictionary<string, int> stored)
     {
-        if (scenario.Expected is null) return;
-        _findings.AddRange(Compare(scenario.InFwLite is null ? scenario.Expected : scenario.ExpectedInFwLite, changes)
+        if (scenario is { InFwLite: null, Expected: null }) return;
+        _findings.AddRange(Compare(scenario.InFwLite is null ? scenario.Expected! : scenario.ExpectedInFwLite, changes)
             .Select(p => p.Finding with { Subject = $"FwLite {p.Finding.Subject}" }));
         foreach (var type in stored.Keys.Union(scenario.StoredChanges.Keys))
         {

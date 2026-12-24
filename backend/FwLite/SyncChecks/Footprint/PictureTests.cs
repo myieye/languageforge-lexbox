@@ -197,7 +197,7 @@ public class PictureTests(ITestOutputHelper output) : FootprintTests(output)
     });
 
     // liblcm reuses a file only if it is in the folder that FLEx keeps pictures in, and exists on disk
-    private static void AddMissingFile(ProjectEditor flex)
+    internal static void AddMissingFile(ProjectEditor flex)
     {
         var folder = flex.Cache.LangProject.PicturesOC.First();
         flex.Set(folder, "Name", ("en", CmFolderTags.LocalPictures));
