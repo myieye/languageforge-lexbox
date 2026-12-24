@@ -215,6 +215,8 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await localRow(page, 'Sena 3').focus();
       await page.keyboard.press('Tab');
       await expect(page.getByRole('button', {name: 'Create Example Project'})).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(localRow(page, 'Sena 3')).toBeFocused();
     });
   });
 }
