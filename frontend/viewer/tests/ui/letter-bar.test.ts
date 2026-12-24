@@ -171,6 +171,47 @@ test('moves along when words are added', async () => {
   await expectAtFirstWordOf('T');
 });
 
+test('a jump while words are being added still ends at its letter', async () => {
+  await page.evaluate(async () => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const getEntryLetters = api.getEntryLetters.bind(api);
+    let release = () => {};
+    const released = new Promise<void>(resolve => release = resolve);
+    Object.assign(window, {asked: false, release});
+    api.getEntryLetters = async (...args) => {
+      const letters = await getEntryLetters(...args);
+      Object.assign(window, {asked: true});
+      await released;
+      return letters;
+    };
+    const [first] = await api.getEntries({offset: 0, count: 1, order: {field: 'Headword' as never, writingSystem: 'default', ascending: true}});
+    for (let i = 0; i < 20; i++) {
+      await api.createEntry({...first, id: crypto.randomUUID(), citationForm: {}, lexemeForm: {seh: `baaa${i}`}, senses: []}, {} as never);
+    }
+  });
+  await page.waitForFunction(() => (window as unknown as {asked: boolean}).asked);
+  // the rows are the new ones, the letters still the old ones
+  await letter('N').click();
+  await projectPage.entriesList.waitForSkeletonsToResolve();
+  expect((await firstRow()).headword).not.toMatch(/^n/i);
+
+  await page.evaluate(() => (window as unknown as {release: () => void}).release());
+  await expectAtFirstWordOf('N');
+});
+
+test('goes when its letters fail to load, and the list stays', async () => {
+  await page.evaluate(async () => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {
+      getEntryLetters: () => Promise<never>, _entries: IEntry[], updateEntry: (a: IEntry, b: IEntry) => Promise<IEntry>,
+    };
+    api.getEntryLetters = () => Promise.reject(new Error('no letters'));
+    await api.updateEntry({} as IEntry, api._entries[0]);
+  });
+  await expect(bar()).toHaveCount(0);
+  await expect(projectPage.entriesList.entryRows.first()).toBeVisible();
+  await expect(page.getByText('no letters')).toHaveCount(0);
+});
+
 test.describe('on a phone', () => {
   test.use({viewport: PHONE, hasTouch: true});
 

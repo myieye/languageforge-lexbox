@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace MiniLcm.Culture;
@@ -54,17 +55,31 @@ public static class LetterFinder
         var beginning = ShortestSectionOf(word, comparer);
         if (beginning is null) return null;
         // Characters that aren't letters to Unicode can still be letters of an alphabet that sorts them like one.
-        if (Rune.IsLetter(Rune.GetRuneAt(word, 0)) || comparer.Compare(beginning, "9" + Highest) > 0)
+        if (IsLetter(word, 0) || comparer.Compare(beginning, "9" + Highest) > 0 || IsInPlainAlphabet(beginning, comparer))
             return beginning.Normalize(NormalizationForm.FormC);
 
         // The sort may skip the word's first characters, such as a hyphen. Then the word sits among the words without them.
         var firstLetter = 0;
-        while (firstLetter < word.Length && !Rune.IsLetter(Rune.GetRuneAt(word, firstLetter)))
+        while (firstLetter < word.Length && !IsLetter(word, firstLetter))
             firstLetter += Rune.GetRuneAt(word, firstLetter).Utf16SequenceLength;
         if (firstLetter == word.Length) return null;
         var letter = ShortestSectionOf(word[firstLetter..], comparer);
         return letter is not null && IsInSection(word, letter, comparer) ? letter.Normalize(NormalizationForm.FormC) : null;
     }
+
+    /// <summary>Not for modifier letters, such as the stress mark in "ˈaba", which may or may not be letters of the alphabet.</summary>
+    private static bool IsLetter(string word, int index)
+    {
+        var rune = Rune.GetRuneAt(word, index);
+        return Rune.IsLetter(rune) && Rune.GetUnicodeCategory(rune) != UnicodeCategory.ModifierLetter;
+    }
+
+    /// <summary>
+    /// FieldWorks turns an alphabet given as a plain list ("a b ng '") into rules that put it between the punctuation,
+    /// of which % is the last, and the symbols, of which ` is the first.
+    /// </summary>
+    private static bool IsInPlainAlphabet(string beginning, IComparer<string?> comparer) =>
+        comparer.Compare(beginning, "%" + Highest) > 0 && comparer.Compare(beginning, "`") < 0;
 
     private static string? ShortestSectionOf(string word, IComparer<string?> comparer)
     {

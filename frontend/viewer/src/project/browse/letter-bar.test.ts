@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {letterLabels, letterOfRow} from './letter-bar';
+import {isUsefulLetterBar, letterLabels, letterOfRow} from './letter-bar';
 
 function labels(letters: string, wsId?: string) {
   return letterLabels(letters.split(' ').map((letter, index) => ({letter: letter === '_' ? '' : letter, index})), wsId).join(' ');
@@ -22,9 +22,27 @@ describe('letterLabels', () => {
     expect(labels('ა ß ක', 'en')).toBe('ა ß ක');
   });
 
+  it('writes Korean consonants as a keyboard does', () => {
+    // the sort gives the form that waits for a vowel, which fonts draw off-center
+    expect(labels('\u1100 \u1101 \u1102 \u1112', 'ko')).toBe('ㄱ ㄲ ㄴ ㅎ');
+  });
+
   it('copes with a writing system id that is no language tag', () => {
     expect(labels('a b', 'not_a_tag!')).toBe('A B');
     expect(labels('a b')).toBe('A B');
+  });
+});
+
+describe('isUsefulLetterBar', () => {
+  const letters = (count: number) => Array.from({length: count}, (_, index) => ({letter: `${index}`, index}));
+  it.each([
+    ['an alphabet, few words', 26, 40, true],
+    ['two letters', 2, 400, false],
+    ['a syllabary, many words', 230, 3000, true],
+    ['Chinese, few words', 250, 400, false],
+    ['Chinese, many words', 2000, 20000, false],
+  ])('%s', (_, letterCount, entryCount, expected) => {
+    expect(isUsefulLetterBar(letters(letterCount), entryCount)).toBe(expected);
   });
 });
 

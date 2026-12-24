@@ -446,17 +446,31 @@
 
   // --- The letter bar: where each letter starts in `results` ---
   const canShowLetters = $derived(letterBar && canHaveLetterBar(results));
-  let letters = $state.raw<{queryKey: string, letters: IEntryLetter[]}>();
+  let letters = $state.raw<{results: EntryResults, letters: IEntryLetter[]}>();
+  // Picked while the letters were older than the rows, so where it starts may have moved.
+  let pickedFromOldLetters: IEntryLetter | undefined;
   watch(() => [results, canShowLetters] as const, () => {
-    if (!results || !canShowLetters) return;
-    const {queryKey} = results;
-    void entryLoader?.loadLetters().then(loaded => {
-      if (loaded) letters = {queryKey, letters: loaded};
+    const asked = results;
+    if (!asked || !canShowLetters || !entryLoader) return;
+    entryLoader.loadLetters().catch((error: unknown) => {
+      // The list works without the bar, so this isn't worth a message.
+      console.error('Failed to load the letters of the list', error);
+      return asked === results ? [] : undefined;
+    }).then(loaded => {
+      if (!loaded) return;
+      letters = {results: asked, letters: loaded};
+      const picked = pickedFromOldLetters;
+      pickedFromOldLetters = undefined;
+      const moved = loaded.find(({letter}) => letter.toLowerCase() === picked?.letter.toLowerCase());
+      if (!moved || moved.index === picked?.index || pickedRow !== picked?.index) return;
+      jumpToLetter(moved);
+      // not when the user has gone on to the search box meanwhile
+      if (listElem?.contains(document.activeElement)) settleAtLetter(moved);
     });
   });
   // After an edit the last letters stay until the new ones are in. The bar keeps its room meanwhile, so no row moves.
-  const shownLetters = $derived(letters && letters.queryKey === results?.queryKey ? letters.letters : undefined);
-  const showLetterBar = $derived(canShowLetters && (!shownLetters || isUsefulLetterBar(shownLetters)));
+  const shownLetters = $derived(letters && letters.results.queryKey === results?.queryKey ? letters.letters : undefined);
+  const showLetterBar = $derived(canShowLetters && (!shownLetters || isUsefulLetterBar(shownLetters, results?.count ?? 0)));
 
   let topRow = $state(0);
   // The last letters can't reach the top of the list, so the picked one stays current while its row is on screen.
@@ -476,9 +490,10 @@
   });
   const currentLetter = $derived(shownLetters ? letterOfRow(shownLetters, pickedRow ?? topRow) : 0);
 
-  function jumpToLetter({index}: IEntryLetter) {
-    vList?.scrollToIndex(index, {align: 'start'});
-    pickedRow = index;
+  function jumpToLetter(letter: IEntryLetter) {
+    vList?.scrollToIndex(letter.index, {align: 'start'});
+    pickedRow = letter.index;
+    pickedFromOldLetters = letters?.results === results ? undefined : letter;
   }
   function settleAtLetter({index}: IEntryLetter) {
     void entryLoader?.loadRow(index);

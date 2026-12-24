@@ -1,6 +1,7 @@
 using System.Text;
 using LcmCrdt.Culture;
 using MiniLcm.Culture;
+using SIL.WritingSystems;
 
 namespace LcmCrdt.Tests.Culture;
 
@@ -54,6 +55,33 @@ public class LetterFinderTests
     public void FindLetters_NeverMakesALetterOfAHyphen(string rules, string words, string expected)
     {
         Letters(IcuCollator.FromRules(rules), words).Should().Be(expected);
+    }
+
+    [Theory]
+    // the sort puts stress and tone marks before the digits, away from the letters they are written with
+    [InlineData("ˈaba ˌbala ꜜa aˈb ba", "# a b")]
+    [InlineData("ʔa ʼa ʰa ha ŋa ǃa", "h ŋ ʔ ʼ ǃ")]
+    public void FindLetters_NeverMakesALetterOfAStressMark(string words, string expected)
+    {
+        Letters(IcuCollator.Root(), words).Should().Be(expected);
+    }
+
+    [Fact]
+    public void FindLetters_OfKorean_AreItsInitialConsonants()
+    {
+        Letters(IcuCollator.FromLocale("ko"), "가 각 거 까 나 노 하").Should().Be("\u1100 \u1101 \u1102 \u1112");
+    }
+
+    [Theory]
+    [InlineData("a A|b B|ng Ng|n N|'|e E", "ab Ab ba nga na 'a ea -b", "# a b ng n ' e")]
+    [InlineData("'|a|7|ˈ|b", "'a a 7a ˈa b -b", "# ' a 7 ˈ b")]
+    // digits that aren't in the alphabet sort after it
+    [InlineData("a|b", "a b 3a", "a b")]
+    public void FindLetters_FollowsAnAlphabetGivenAsAPlainList(string alphabet, string words, string expected)
+    {
+        var collation = new SimpleRulesCollationDefinition("standard") { SimpleRules = alphabet.Replace('|', '\n') };
+        collation.Validate(out var error).Should().BeTrue(error);
+        Letters(IcuCollator.FromRules(collation.CollationRules), words).Should().Be(expected);
     }
 
     [Fact]
