@@ -331,7 +331,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         if (change.Change is OpaqueChange)
             return new ChangeContext(change, null, null, []);
 
-        // These branches are independent read-only lookups that each open their own
+        // These branches are read-only lookups that each open their own
         // DbContext (via the repository factories), so run them concurrently.
         // Both reads resume from Harmony's nearest snapshot checkpoint, which it keeps at most
         // HarmonyConfig.MaxChangesBetweenSnapshotCheckpoints changes apart, so a pruned snapshot costs a short replay,
@@ -342,11 +342,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         var previousSnapshotTask = ResolveSnapshot(async () => await dataModel.GetBeforeCommit<object>(commitId, change.EntityId));
         // the entity's latest state; a deleted entity comes back with DeletedAt set
         var currentSnapshotTask = ResolveSnapshot(async () => await dataModel.GetLatest<object>(change.EntityId));
-        var affectedEntriesTask = GetAffectedEntryIds(change)
-            .Select(async (Guid entryId, CancellationToken _) => await GetCurrentOrLatestEntry(entryId))
-            .OfType<Entry>()
-            .ToArrayAsync()
-            .AsTask();
+        var affectedEntriesTask = GetAffectedEntries(currentSnapshotTask);
 
         await Task.WhenAll(snapshotTask, previousSnapshotTask, currentSnapshotTask, affectedEntriesTask);
 
@@ -386,52 +382,13 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         return await dataModel.GetLatest<Entry>(entryId);
     }
 
-    private async IAsyncEnumerable<Guid> GetAffectedEntryIds(ChangeEntity<IChange> changeEntity)
+    private async Task<Entry[]> GetAffectedEntries(Task<IObjectWithId?> currentSnapshot)
     {
-        if (changeEntity.Change.EntityType == typeof(ComplexFormComponent))
-        {
-            var cfc = await dataModel.GetLatest<ComplexFormComponent>(changeEntity.EntityId)
-                ?? throw NotFoundException.ForType<ComplexFormComponent>(changeEntity.EntityId);
-            yield return cfc.ComplexFormEntryId;
-            yield return cfc.ComponentEntryId;
-        }
-        else if (await OwningEntryId(changeEntity.Change.EntityType, changeEntity.EntityId) is { } entryId)
-        {
-            yield return entryId;
-        }
-    }
-
-    // Must agree with ActivityChangeInfoResolver's Entry, which the activity list shows for the same change.
-    private async Task<Guid?> OwningEntryId(Type? entityType, Guid entityId)
-    {
-        if (entityType == typeof(Entry)) return entityId;
-        if (entityType == typeof(Sense))
-        {
-            var sense = await dataModel.GetLatest<Sense>(entityId);
-            return sense?.EntryId;
-        }
-        if (entityType == typeof(ExampleSentence))
-        {
-            var example = await dataModel.GetLatest<ExampleSentence>(entityId);
-            return example is null ? null : await OwningEntryId(typeof(Sense), example.SenseId);
-        }
-        if (entityType == typeof(CommentThread))
-        {
-            var thread = await dataModel.GetLatest<CommentThread>(entityId) ?? throw NotFoundException.ForType<CommentThread>(entityId);
-            return thread.SubjectType switch
-            {
-                SubjectType.Entry => await OwningEntryId(typeof(Entry), thread.SubjectId),
-                SubjectType.Sense => await OwningEntryId(typeof(Sense), thread.SubjectId),
-                SubjectType.ExampleSentence => await OwningEntryId(typeof(ExampleSentence), thread.SubjectId),
-                _ => null,
-            };
-        }
-        if (entityType == typeof(UserComment))
-        {
-            var comment = await dataModel.GetLatest<UserComment>(entityId) ?? throw NotFoundException.ForType<UserComment>(entityId);
-            return await OwningEntryId(typeof(CommentThread), comment.CommentThreadId);
-        }
-        return null;
+        if (await currentSnapshot is not { } current) return [];
+        return await dataModel.GetEntryIds(current)
+            .Select(async (Guid entryId, CancellationToken _) => await GetCurrentOrLatestEntry(entryId))
+            .OfType<Entry>()
+            .ToArrayAsync();
     }
 
     public static string ChangesNameHelper(IReadOnlyList<ActivityChange> changes)

@@ -51,23 +51,7 @@ internal static class ActivityChangeInfoResolver
 
         foreach (var change in activities.SelectMany(a => a.Changes))
         {
-            switch (change.Change.EntityType?.Name)
-            {
-                case nameof(Entry): entryIds.Add(change.EntityId); break;
-                case nameof(Sense): senseIds.Add(change.EntityId); break;
-                case nameof(ExampleSentence): exampleIds.Add(change.EntityId); break;
-                case nameof(ComplexFormComponent): componentIds.Add(change.EntityId); break;
-                case nameof(PartOfSpeech): partOfSpeechIds.Add(change.EntityId); break;
-                case nameof(SemanticDomain): semanticDomainIds.Add(change.EntityId); break;
-                case nameof(Publication): publicationIds.Add(change.EntityId); break;
-                case nameof(ComplexFormType): complexFormTypeIds.Add(change.EntityId); break;
-                case nameof(MorphType): morphTypeIds.Add(change.EntityId); break;
-                case nameof(WritingSystem): writingSystemIds.Add(change.EntityId); break;
-                case nameof(CustomView): customViewIds.Add(change.EntityId); break;
-                case nameof(Plugin): pluginIds.Add(change.EntityId); break;
-                case nameof(CommentThread): commentThreadIds.Add(change.EntityId); break;
-                case nameof(UserComment): userCommentIds.Add(change.EntityId); break;
-            }
+            IdsOf(change.Change.EntityType)?.Add(change.EntityId);
 
             // Some changes name a referenced item only by id; fold those ids into the same batch-loads so we can label them.
             switch (change.Change)
@@ -90,30 +74,17 @@ internal static class ActivityChangeInfoResolver
         // comment text (target), mirroring example sentences. Load comments and their threads up front so the
         // commented subject's id can join the entry/sense/example batch-loads below (via the cascade further down).
         var userComments = await LoadWithRecovery(db, userCommentIds, LoadUserComments);
-        foreach (var comment in userComments.Values) commentThreadIds.Add(comment.CommentThreadId);
+        AddOwners(userComments.Values);
         var commentThreads = await LoadWithRecovery(db, commentThreadIds, LoadCommentThreads);
-        foreach (var thread in commentThreads.Values)
-        {
-            switch (thread.SubjectType)
-            {
-                case SubjectType.Entry: entryIds.Add(thread.SubjectId); break;
-                case SubjectType.Sense: senseIds.Add(thread.SubjectId); break;
-                case SubjectType.ExampleSentence: exampleIds.Add(thread.SubjectId); break;
-            }
-        }
+        AddOwners(commentThreads.Values);
 
-        // Walk up to the owning entry: component → entry, example → sense → entry. Load both ends of a component link so we can name either.
+        // Walk up to the owning entry. A component link has two, so we can name either end.
         var components = await LoadWithRecovery(db, componentIds, LoadComponents);
-        foreach (var component in components.Values)
-        {
-            entryIds.Add(component.ComplexFormEntryId);
-            entryIds.Add(component.ComponentEntryId);
-        }
-
+        AddOwners(components.Values);
         var examples = await LoadWithRecovery(db, exampleIds, LoadExamples);
-        foreach (var example in examples.Values) senseIds.Add(example.SenseId);
+        AddOwners(examples.Values);
         var senses = await LoadWithRecovery(db, senseIds, LoadSenses);
-        foreach (var sense in senses.Values) entryIds.Add(sense.EntryId);
+        AddOwners(senses.Values);
 
         var sensesByEntry = await LoadSensesByEntry(db, [.. senses.Values.Select(s => s.EntryId)]);
 
@@ -144,6 +115,31 @@ internal static class ActivityChangeInfoResolver
             activity.Timestamp,
             [.. activity.Changes.Select(change => new ActivityChange(change, Build(change)))],
             activity.Metadata))];
+
+        HashSet<Guid>? IdsOf(Type? type) => type?.Name switch
+        {
+            nameof(Entry) => entryIds,
+            nameof(Sense) => senseIds,
+            nameof(ExampleSentence) => exampleIds,
+            nameof(ComplexFormComponent) => componentIds,
+            nameof(PartOfSpeech) => partOfSpeechIds,
+            nameof(SemanticDomain) => semanticDomainIds,
+            nameof(Publication) => publicationIds,
+            nameof(ComplexFormType) => complexFormTypeIds,
+            nameof(MorphType) => morphTypeIds,
+            nameof(WritingSystem) => writingSystemIds,
+            nameof(CustomView) => customViewIds,
+            nameof(Plugin) => pluginIds,
+            nameof(CommentThread) => commentThreadIds,
+            nameof(UserComment) => userCommentIds,
+            _ => null
+        };
+
+        // Queues what the objects belong to, so load bottom-up: an owner's ids must be complete before it's loaded.
+        void AddOwners(IEnumerable<IObjectWithId> objects)
+        {
+            foreach (var (type, id) in objects.SelectMany(EntryOwnership.GetOwners)) IdsOf(type)?.Add(id);
+        }
 
         ActivityChangeInfo Build(ChangeEntity<IChange> change)
         {
