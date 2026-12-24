@@ -115,6 +115,32 @@ public class OldProject
         return await workspace.AddFwLiteProject(Code, changed);
     }
 
+    /// <summary>
+    /// The old releases made these projects without Lexbox. This adds what a project on a device also has:
+    /// where it came from, its user, a downloaded file, and when each commit was synced and by whom it was made.
+    /// </summary>
+    private static void AddWhatLexboxAdds(string release)
+    {
+        const string LastSynced = "(SELECT MAX(DateTime) FROM synced.Commits)";
+        foreach (var version in new[] { "pending", "clean" })
+        {
+            using var connection = new SqliteConnection($"Data Source={DatabaseIn(version)};Pooling=False");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = $"""
+                ATTACH $synced AS synced;
+                UPDATE main.Commits SET Metadata = json_set(Metadata, '$.AuthorName', 'FieldWorks', '$.ExtraMetadata.SyncDate', '2026-12-23 19:00:00Z') WHERE DateTime <= {LastSynced};
+                UPDATE main.Commits SET Metadata = json_set(Metadata, '$.AuthorName', 'Test User', '$.AuthorId', '5a5a5a5a-0000-4000-8000-000000000004') WHERE DateTime > {LastSynced};
+                UPDATE main.ProjectData SET OriginDomain = 'https://lexbox.org', LastUserName = 'Test User', LastUserId = '5a5a5a5a-0000-4000-8000-000000000004', Role = 'Manager';
+                INSERT INTO main.LocalResource (Id, LocalPath) VALUES ('5A5A5A5A-0000-4000-8000-000000000005', '/files/recording.wav');
+                """;
+            command.Parameters.AddWithValue("$synced", DatabaseIn("clean"));
+            command.ExecuteNonQuery();
+        }
+
+        string DatabaseIn(string version) => Path.Combine(release, version, "crdt", $"{Code}.sqlite");
+    }
+
     private static string Unpack()
     {
         var folder = Directory.CreateDirectory(Path.Combine(TestData.WorkspacesFolder, $"old-{Guid.NewGuid():N}")).FullName;
@@ -125,6 +151,7 @@ public class OldProject
         var error = tar.StandardError.ReadToEnd();
         tar.WaitForExit();
         if (tar.ExitCode != 0) throw new InvalidOperationException($"Could not unpack {archive}: {error}");
+        foreach (var project in Directory.EnumerateDirectories(Path.Combine(folder, "fixtures"))) AddWhatLexboxAdds(project);
         return folder;
     }
 }

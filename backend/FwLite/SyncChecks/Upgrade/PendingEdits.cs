@@ -6,10 +6,10 @@ namespace SyncChecks.Upgrade;
 /// <summary>What <c>fixtures/tool/Program.cs</c> edited in the old FwLite after its last sync.</summary>
 public static class PendingEdits
 {
-    private const string Entry = "03830f0e-f6ea-4022-9293-9b1700f8b954";
+    public const string Entry = "03830f0e-f6ea-4022-9293-9b1700f8b954";
     private const string Example = "fef0afcb-272a-41ce-a4c8-2cba61d2edd4";
     private const string Translation = "bcb28fdf-eeda-4fbf-a068-2378b022b86d";
-    private const string NewEntry = "5a5a5a5a-0000-4000-8000-000000000001";
+    public const string NewEntry = "5a5a5a5a-0000-4000-8000-000000000001";
     private const string NewSense = "5a5a5a5a-0000-4000-8000-000000000002";
     private const string NewExample = "5a5a5a5a-0000-4000-8000-000000000003";
     private const string MainPublication = "70c0a758-5901-4884-b992-94ca31087607";

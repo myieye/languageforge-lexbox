@@ -6,6 +6,7 @@ using SIL.LCModel;
 using SyncChecks.Checks;
 using SyncChecks.Footprint;
 using SyncChecks.Projects;
+using SyncChecks.RawFwData;
 using Xunit.Abstractions;
 
 namespace SyncChecks.Upgrade;
@@ -34,6 +35,7 @@ public class EditsAfterTheUpdateTests(ITestOutputHelper output) : UpgradeTests(o
     private const string OtherPublication = "50637405-33f3-4cda-a53e-2a79470bebc9";
     private const string EntryWithDomain = "701bbea4-6b2f-45c9-8a01-86d512091405";
     private const string SenseWithDomain = "7b0399ba-f65d-4a8d-a58c-123281cd7c74";
+    private const string Stem = "d7f713e8-e8cf-11d3-9764-00c04f186933";
     private const string Domain = "36e8f1df-1798-4ae6-904d-600ca6eb4145";
 
     /// <summary>
@@ -83,6 +85,22 @@ public class EditsAfterTheUpdateTests(ITestOutputHelper output) : UpgradeTests(o
         await upgrade.SyncAgain();
         await upgrade.CompareSides();
     });
+
+    /// <summary>
+    /// An admin repairs the project by going back to a synced state from before the update.
+    /// Sync may not take what FwLite has got since for new, or turn back what FLEx changed.
+    /// </summary>
+    [Theory, MemberData(nameof(Releases))]
+    public Task OldSyncedStateRestored(string release) => Check(release, new OldProject(release, withPendingEdits: false), async upgrade =>
+    {
+        await upgrade.Open();
+        await upgrade.FirstSync(toFlex: []);
+        await upgrade.RestoreOldSyncedState();
+        await upgrade.Flex.Edit(flex => flex.Set(flex.Get<IMoMorphType>(Stem), "Name", ("en", "edited in FLEx")));
+        await upgrade.SyncEdits(toFwLite: [new(Stem, "MorphType.Name[en]", "edited in FLEx")], toFlex: []);
+        await upgrade.SyncAgain();
+        await upgrade.CompareSides();
+    });
 }
 
 public class EditsBeforeTheUpdateTests(ITestOutputHelper output) : UpgradeTests(output)
@@ -120,6 +138,63 @@ public class LateEditsTests(ITestOutputHelper output) : UpgradeTests(output)
         await ReceiveAndSync(upgrade, release, await device.CommitsMissingFrom(await upgrade.FwLite.ReadSyncState()));
         await device.ReceiveCommits(ThroughLexbox(await upgrade.FwLite.CommitsMissingFrom(await device.ReadSyncState())));
         await upgrade.CompareWith(device);
+    });
+
+    /// <summary>
+    /// The updated app sends old and new edits together, and the server has made more commits between them than Harmony keeps between
+    /// checkpoints. FLEx has also edited the same note since, and the newer edit wins.
+    /// </summary>
+    [Theory, MemberData(nameof(Releases))]
+    public Task SentWithNewerEdits(string release) => Check(release, Server(release), async upgrade =>
+    {
+        await using var workspace = new Workspace();
+        var device = await new OldProject(release, withPendingEdits: true).OpenFwLite(workspace);
+        await upgrade.Open();
+        await upgrade.FirstSync(toFlex: []);
+        var domains = (await upgrade.FwLite.Read()).SemanticDomains.Select(d => $"{d.Id}").Order(StringComparer.Ordinal).Take(250).ToArray();
+        await upgrade.Flex.Edit(flex =>
+        {
+            flex.Set(flex.Get<ILexEntry>(PendingEdits.Entry), "Comment", ("en", "newer note"));
+            foreach (var id in domains) flex.Set(flex.Get<ICmSemanticDomain>(id), "Name", ("en", "edited in FLEx"));
+        });
+        await upgrade.SyncEdits(toFwLite:
+        [
+            new(PendingEdits.Entry, "Entry.Note[en]", "newer note"),
+            .. domains.Select(id => new ObjectChange(id, "SemanticDomain.Name[en]", "edited in FLEx")),
+        ], toFlex: []);
+
+        var newEntry = await device.UserApi.GetEntry(Guid.Parse(PendingEdits.NewEntry)) ?? throw new InvalidOperationException("The device lost the new entry");
+        var edited = newEntry.Copy();
+        edited.CitationForm["seh"] = "newest";
+        await device.UserApi.UpdateEntry(newEntry, edited);
+
+        var commits = await device.CommitsMissingFrom(await upgrade.FwLite.ReadSyncState());
+        await upgrade.Edit("Receive the edits", () => upgrade.FwLite.ReceiveCommits(ThroughLexbox(commits)),
+        [
+            .. PendingEdits.InFwLite(release).Where(change => change.Id != PendingEdits.Entry),
+            new(PendingEdits.NewEntry, "Entry.CitationForm[seh]", "newest"),
+        ]);
+        await upgrade.SyncEdits(toFwLite: [],
+        [
+            .. PendingEdits.InFlex(release).Where(change => change.Id != PendingEdits.Entry),
+            new(PendingEdits.NewEntry, "LexEntry.CitationForm[seh]", "newest"),
+        ]);
+        await upgrade.SyncAgain();
+        await upgrade.CompareSides();
+        await device.ReceiveCommits(ThroughLexbox(await upgrade.FwLite.CommitsMissingFrom(await device.ReadSyncState())));
+        await upgrade.CompareWith(device);
+    });
+
+    /// <summary>Kinds of edits that no old project has in its history.</summary>
+    [Theory, MemberData(nameof(Releases))]
+    public Task OtherEditsSentByTheOldApp(string release) => Check(release, Server(release), async upgrade =>
+    {
+        await upgrade.Open();
+        await upgrade.FirstSync(toFlex: []);
+        await upgrade.Edit("Receive the edits", async () => await upgrade.FwLite.ReceiveCommits(ThroughLexbox(OtherOldEdits.ToCommit(release, await ReadPendingCommits(release)))), OtherOldEdits.InFwLite);
+        await upgrade.SyncEdits(toFwLite: [], OtherOldEdits.InFlex);
+        await upgrade.SyncAgain();
+        await upgrade.CompareSides();
     });
 
     private static OldProject Server(string release) => new(release, withPendingEdits: false, asAnotherClient: true);
