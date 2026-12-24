@@ -85,3 +85,15 @@ public class SetCustomFieldTextChange<T>(Guid entityId, Guid fieldId, WritingSys
         (entity.CustomFields ??= new()).SetText(field, Ws, Text);
     }
 }
+
+internal static class CustomFieldChangeContext
+{
+    /// <summary>
+    /// What a deleted object had, for the change that creates it again: a create change carries no custom fields,
+    /// and an older app that restores a word doesn't send them separately either
+    /// </summary>
+    public static async ValueTask<CustomFieldValues?> CustomFieldsBeforeDelete<T>(this IChangeContext context, Guid entityId) where T : class, IHasCustomFields
+    {
+        return ((await context.GetSnapshot(entityId))?.Entity.DbObject as T)?.CustomFields?.Copy();
+    }
+}
