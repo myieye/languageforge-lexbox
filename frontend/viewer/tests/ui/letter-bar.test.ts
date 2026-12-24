@@ -18,14 +18,24 @@ test.beforeEach(async ({page: testPage}) => {
   await expect(bar().getByRole('button').first()).toBeVisible();
 });
 
-/** The headword and top of the first row that is wholly in view, measured from the top of the list. */
+/**
+ * The headword and top of the first row that is wholly in view, measured from the top of the list.
+ * Waits for a loaded one: until the browser reports a scroll, which WebKit in CI can take over 300 ms for,
+ * the list still has the rows it had before, all of them out of view and none a skeleton.
+ */
 async function firstRow(): Promise<{headword: string, top: number}> {
+  let row: Awaited<ReturnType<typeof firstRowNow>>;
+  await expect.poll(async () => (row = await firstRowNow())?.headword).toBeTruthy();
+  return row!;
+}
+
+async function firstRowNow(): Promise<{headword: string, top: number} | undefined> {
   return await projectPage.entriesList.vlist.evaluate(list => {
     const listTop = list.getBoundingClientRect().top;
     const rows = [...list.querySelectorAll('[role="row"]')]
       .map(row => ({headword: row.querySelector('h2')?.textContent?.trim() ?? '', top: row.getBoundingClientRect().top - listTop}))
       .sort((a, b) => a.top - b.top);
-    return rows.find(({top}) => top >= -1)!;
+    return rows.find(({top}) => top >= -1);
   });
 }
 
@@ -66,7 +76,7 @@ test('jumps to the first word of a letter, keeps every word and leaves the selec
   await projectPage.entriesList.showSelectedButton.click();
   await expect(projectPage.entriesList.selectedEntry).toBeVisible();
   await projectPage.entriesList.scrollToPixels(0);
-  expect((await firstRow()).headword).toBe(first.headword);
+  await expect.poll(async () => (await firstRow()).headword).toBe(first.headword);
 });
 
 test('follows the list as it scrolls', async () => {
@@ -74,9 +84,9 @@ test('follows the list as it scrolls', async () => {
   const first = await bar().locator('[aria-current]').getAttribute('aria-label');
   await projectPage.entriesList.scrollToPercent(0.5);
   await projectPage.entriesList.waitForSkeletonsToResolve();
+  const {headword} = await firstRow();
   const current = await bar().locator('[aria-current]').getAttribute('aria-label');
   expect(current).not.toBe(first);
-  const {headword} = await firstRow();
   expect(headword.localeCompare(current!, 'seh', {sensitivity: 'base'})).toBeGreaterThanOrEqual(0);
 
   // also after a jump, which first highlights the letter picked
@@ -122,6 +132,22 @@ test('the keyboard reaches it before the rows and goes on from the word', async 
   await bar().locator('[tabindex="0"]').focus();
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role="table"]'))).toBe(true);
+});
+
+test('the keyboard goes on from the word also when the browser reports the scroll late', async () => {
+  // As WebKit can. The entry is loaded by then, so its row is there at once, but hidden until the list has measured it.
+  await page.evaluate(() => {
+    window.addEventListener('scroll', event => {
+      const target = event.target;
+      if (!event.isTrusted || !(target instanceof Element)) return;
+      event.stopImmediatePropagation();
+      setTimeout(() => target.dispatchEvent(new Event('scroll')), 400);
+    }, {capture: true});
+  });
+  await letter('M').focus();
+  await page.keyboard.press('Enter');
+  await expectAtFirstWordOf('M');
+  await expect(page.locator('[role="row"]:focus h2')).toContainText((await firstRow()).headword);
 });
 
 test('goes with the headword sort and covers only the words listed', async () => {
