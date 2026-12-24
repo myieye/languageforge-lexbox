@@ -34,7 +34,7 @@ public class ComplexFormTests(ITestOutputHelper output) : FootprintTests(output)
         {
             FirstInFwLite = api => api.CreateComplexFormComponent(Link(complexForm.Guid, component.Guid, sense.Guid)),
             InFwLite = api => api.MoveSense(target.Guid, sense.Guid, new(null, null), MoveKind.Reparent),
-            Edited = new(sense.Id, "Sense.(owner)", target.Id),
+            Edited = new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={files.Entry("reduplicated").Id} {complexForm.Id}={target.Id}/{sense.Id}"),
             Expected = null,
         };
     });
