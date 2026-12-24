@@ -76,7 +76,7 @@
 </script>
 
 <EntryOrSenseItemList bind:items={() => shown, setShown} {readonly} onchange={() => onchange?.(value)}
-  getEntryId={(e) => e.complexFormEntryId} getHeadword={complexFormHeadword}>
+  getEntryId={(e) => e.complexFormEntryId} getLabel={(cf) => ({headword: complexFormHeadword(cf)})}>
   {#snippet actions()}
     <EntryOrSensePicker title={pt($t`Add complex form`, $t`Add part of`, viewService.currentView)} description={pickerDescription}
       mode="only-entries" pick={(e) => addComplexForm(e)} {disableEntry}>

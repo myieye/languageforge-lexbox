@@ -7,6 +7,8 @@
     readonly: boolean;
     orderable?: boolean;
     getDisplayName: (item: T) => string | undefined;
+    /** Markup in place of the plain display name */
+    label?: Snippet<[T]>;
     onchange?: (value: T[]) => void;
     menuItems?: Snippet<[T]>;
   };
@@ -25,6 +27,7 @@
     readonly,
     orderable = false,
     getDisplayName,
+    label,
     onchange,
     menuItems,
   } : ItemListItemProps<T> = $props();
@@ -39,7 +42,11 @@
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger class={badgeVariants({ class: 'max-w-full space-x-2 pr-1 text-sm' })}>
-    <span class="truncate" title={displayName}>{displayName}</span>
+    {#if label}
+      {@render label(item)}
+    {:else}
+      <span class="truncate" title={displayName}>{displayName}</span>
+    {/if}
     <Icon icon="i-mdi-dots-vertical" class="shrink-0" />
   </DropdownMenu.Trigger>
   <DropdownMenu.Content>
