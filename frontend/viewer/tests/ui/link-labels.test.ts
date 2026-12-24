@@ -141,6 +141,16 @@ test.describe('Link labels', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(field.x + field.width + 1);
   });
 
+  test('on a phone a short part of speech stays readable beside a long gloss', async ({page}) => {
+    await seed(page, {gloss: 'the raised ground along the edge of a river or a stream'});
+    await page.setViewportSize({width: 360, height: 740});
+    await projectPage.selectEntryByFilter('qriverbank');
+    const badge = badges(page).first();
+    await expect(badge).toContainText('Noun');
+    const cut = await badge.locator('bdi').evaluateAll(parts => parts.filter(part => part.scrollWidth > part.clientWidth).map(part => part.textContent));
+    expect(cut).toEqual(['the raised ground along the edge of a river or a stream']);
+  });
+
   test('the menu of a link shows the text that is cut off, and only then', async ({page}) => {
     await seed(page, {partOfSpeech: 'Verbo transitivo com objeto indireto preposicionado', gloss: 'edge of a river'});
     await projectPage.selectEntryByFilter('qriverbank');
