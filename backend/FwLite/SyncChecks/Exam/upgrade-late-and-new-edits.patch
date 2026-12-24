@@ -1,6 +1,6 @@
 Made up: Harmony replays from the newest of the commits it gets instead of the oldest, so the older ones are never applied.
 Test: DisplayName~SentWithNewerEdits
-Finding: DevicesDiffer: Entries (missing)
+Finding: NotApplied: FwLite Entry.(created)
 diff --git a/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs b/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs
 index be121986f..68911b184 100644
 --- a/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs

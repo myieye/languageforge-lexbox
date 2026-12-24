@@ -163,21 +163,21 @@ public class LateEditsTests(ITestOutputHelper output) : UpgradeTests(output)
             .. domains.Select(id => new ObjectChange(id, "SemanticDomain.Name[en]", "edited in FLEx")),
         ], toFlex: []);
 
-        var newEntry = await device.UserApi.GetEntry(Guid.Parse(PendingEdits.NewEntry)) ?? throw new InvalidOperationException("The device lost the new entry");
-        var edited = newEntry.Copy();
-        edited.CitationForm["seh"] = "newest";
-        await device.UserApi.UpdateEntry(newEntry, edited);
+        var entry = await device.UserApi.GetEntry(Guid.Parse(PendingEdits.Entry)) ?? throw new InvalidOperationException("The device lost the entry");
+        var edited = entry.Copy();
+        edited.LiteralMeaning["en"] = new RichString("newest", "en");
+        await device.UserApi.UpdateEntry(entry, edited);
 
         var commits = await device.CommitsMissingFrom(await upgrade.FwLite.ReadSyncState());
         await upgrade.Edit("Receive the edits", () => upgrade.FwLite.ReceiveCommits(ThroughLexbox(commits)),
         [
             .. PendingEdits.InFwLite(release).Where(change => change.Id != PendingEdits.Entry),
-            new(PendingEdits.NewEntry, "Entry.CitationForm[seh]", "newest"),
+            new(PendingEdits.Entry, "Entry.LiteralMeaning[en]", "newest"),
         ]);
         await upgrade.SyncEdits(toFwLite: [],
         [
             .. PendingEdits.InFlex(release).Where(change => change.Id != PendingEdits.Entry),
-            new(PendingEdits.NewEntry, "LexEntry.CitationForm[seh]", "newest"),
+            new(PendingEdits.Entry, "LexEntry.LiteralMeaning[en]", "newest"),
         ]);
         await upgrade.SyncAgain();
         await upgrade.CompareSides();
