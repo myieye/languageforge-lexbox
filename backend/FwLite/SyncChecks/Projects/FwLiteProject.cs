@@ -28,11 +28,7 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
     public Task<ProjectSnapshot> Read() => api.TakeProjectSnapshot();
 
     /// <summary>Saves the current state to the file that the next sync with <paramref name="flex"/> compares FLEx with.</summary>
-    public async Task<ProjectSnapshot> SaveSyncedState(FlexProject flex)
-    {
-        await _syncedStates.RegenerateProjectSnapshot(api, flex.Project, keepBackup: false);
-        return await Read();
-    }
+    public Task SaveSyncedState(FlexProject flex) => _syncedStates.RegenerateProjectSnapshot(api, flex.Project, keepBackup: false);
 
     /// <summary>Makes the synced state again as it was at an earlier commit, like an admin does to repair a project.</summary>
     public async Task RestoreSyncedState(FlexProject flex, Guid commitId)

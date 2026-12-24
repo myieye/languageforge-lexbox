@@ -84,8 +84,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         await JudgeFlex(scenario, chosenIds, [.. flexChanges.Where(c => !FollowsRemovedComponent(c, sync.FlexBefore, sync.FlexAfter)
             && (scenario.Expected is not null || !FollowsCreatedOrDeletedReference(c, sync.FlexBefore, sync.FlexAfter)))]);
         JudgeFwLite(scenario, fwLiteChanges, sync.StoredChanges);
-        _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter)
-            .Select(id => new Finding(FindingKind.BrokenOwnership, sync.FlexAfter.Objects.GetValueOrDefault(id)?.Class ?? "(missing object)")));
+        _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter));
         _findings.AddRange(SnapshotComparison.Compare(FindingKind.SidesDiffer, synced, sync.FlexRead));
         _findings.AddRange(EqualOrders(synced));
 

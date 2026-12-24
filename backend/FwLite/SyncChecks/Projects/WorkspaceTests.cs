@@ -1,4 +1,5 @@
 using MiniLcm.Models;
+using SIL.WritingSystems;
 using SyncChecks.RawFwData;
 
 namespace SyncChecks.Projects;
@@ -35,5 +36,35 @@ public class WorkspaceTests
         RawComparison.FindDamage(before.Other, otherProject.ReadFiles()).Should().BeEmpty();
 
         Task<FlexProject> AddSena3(Workspace workspace) => workspace.AddFlexProject("sena-3", project => history.CheckOut("tip", project));
+    }
+
+    // liblcm keeps a copy of each writing system in a folder that projects share, and starts a new one from the copy
+    [Fact]
+    public async Task NewWritingSystem_GetsNothingFromAnotherWorkspace()
+    {
+        const string code = "qaa-x-shared";
+        var history = new ProjectHistory(await SeedProject.Sena3.GetRepository());
+        await using var first = new Workspace();
+        await using var other = new Workspace();
+
+        (await CreateWritingSystem(first, "first", "Some Font")).Should().NotBe("Some Font");
+        (await CreateWritingSystem(first, "second", null)).Should().Be("Some Font", "projects of one workspace do share it");
+        (await CreateWritingSystem(other, "third", null)).Should().NotBe("Some Font");
+
+        async Task<string?> CreateWritingSystem(Workspace workspace, string project, string? newFont)
+        {
+            var flex = await workspace.AddFlexProject(project, files => history.CheckOut("tip", files));
+            string? font;
+            using (var api = flex.Open())
+            {
+                var writingSystems = api.Cache.ServiceLocator.WritingSystemManager;
+                writingSystems.GetOrSet(code, out var created);
+                font = created.DefaultFont?.Name;
+                if (newFont is not null) created.DefaultFont = new FontDefinition(newFont);
+                writingSystems.Save();
+            }
+            await flex.CloseAndWaitUntilWritten();
+            return font;
+        }
     }
 }

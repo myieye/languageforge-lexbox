@@ -51,7 +51,7 @@ public sealed class FwLiteUser : IAsyncDisposable
         await _app.ServiceProvider.GetRequiredService<SyncRepository>().CountPendingCommits() ?? throw new InvalidOperationException("Couldn't count the pending commits");
 
     /// <summary>Downloads the project to a new device.</summary>
-    public static async Task<FwLiteUser> Download(string folder, LexboxHub lexbox, DeviceClock clock)
+    public static async Task<FwLiteUser> Download(string folder, LexboxHub lexbox, DeviceClock clock, string userName)
     {
         Directory.CreateDirectory(folder);
         var user = new FwLiteUser(folder, lexbox, clock);
@@ -59,6 +59,7 @@ public sealed class FwLiteUser : IAsyncDisposable
             SimulatedProject.Code, SimulatedProject.Code, SimulatedProject.Id, lexbox.Url,
             AfterCreate: (services, _) => user.Sync(services)));
         await user.OpenProject();
+        await user._app.ServiceProvider.GetRequiredService<CurrentProjectService>().UpdateLastUser(userName, userName);
         return user;
     }
 
@@ -172,7 +173,11 @@ public sealed class FwLiteUser : IAsyncDisposable
     public async Task<string[]?> Glosses(int entry) =>
         (await Api.GetEntry(SimulatedProject.EntryId(entry)))?.Senses.Select(sense => sense.Gloss["en"]).ToArray();
 
-    public async Task<Entry[]> Entries() => [.. (await Api.TakeProjectSnapshot()).Entries];
+    /// <summary>Everything the app has, also what the oracle knows nothing of.</summary>
+    public Task<ProjectSnapshot> ReadAll() => Api.TakeProjectSnapshot();
+
+    /// <summary>Tells the commits of this device from those of others.</summary>
+    public Guid ClientId => _app.ServiceProvider.GetRequiredService<CurrentProjectService>().ProjectData.ClientId;
 
     /// <summary>Works everything out again from the commits, as the app does when an older commit arrives.</summary>
     public Task ReplayHistory() => _app.ServiceProvider.GetRequiredService<DataModel>().RegenerateSnapshots();

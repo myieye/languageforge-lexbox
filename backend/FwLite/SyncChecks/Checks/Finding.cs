@@ -22,7 +22,8 @@ public enum FindingKind
     WrongValue,
     /// <summary>Something in FLEx changed that the edit didn't touch.</summary>
     Damaged,
-    /// <summary>An object and its owner no longer agree: the owner doesn't list it exactly once, or lists one that isn't its own.</summary>
+    /// <summary>An object and its owner no longer agree: the owner doesn't list it exactly once, or lists one that isn't its own.
+    /// Or a sense uses the grammatical info of another entry.</summary>
     BrokenOwnership,
     /// <summary>Sync created several objects in FLEx, and it isn't clear which of the expected ones they are.</summary>
     AmbiguousMatch,
@@ -74,6 +75,8 @@ public enum FindingKind
     NeverSettles,
     /// <summary>FwHeadless can't sync the project any more, whatever the users do.</summary>
     Stuck,
+    /// <summary>The history names somebody else as the author of an edit, or nobody.</summary>
+    WrongAuthor,
     /// <summary>What FwHeadless reports about a sync isn't what happened.</summary>
     WrongReport,
     /// <summary>FieldWorks' own code found something wrong with the project that wasn't wrong before the sync.</summary>

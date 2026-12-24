@@ -42,6 +42,15 @@ public static class FlexEdits
             sense.Gloss.set_String(cache.WritingSystem("en"), gloss);
         }
 
+        public void AddExample(int entry, int sense, string text, Guid id)
+        {
+            var example = cache.ServiceLocator.GetInstance<ILexExampleSentenceFactory>().Create(id, cache.Sense(entry, sense));
+            example.Example.set_String(cache.WritingSystem("seh"), TsStringUtils.MakeString(text, cache.WritingSystem("seh")));
+        }
+
+        public void AddSemanticDomain(int entry, int sense, Guid domain) =>
+            cache.Sense(entry, sense).SemanticDomainsRC.Add(cache.ServiceLocator.GetInstance<ICmSemanticDomainRepository>().GetObject(domain));
+
         /// <summary>The definition the known entries start with, except for what is given.</summary>
         public void SetDefinition(int entry, int sense, string start = "plain ", string end = " end", bool endIsItalic = false)
         {

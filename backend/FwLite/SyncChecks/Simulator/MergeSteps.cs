@@ -62,6 +62,13 @@ public class ObservedSync(MergeSteps steps, MiniLcmImport import, ILogger<CrdtFw
         return result;
     }
 
+    // The first merge of a project
+    public override async Task<SyncResult> Import(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, bool dryRun = false)
+    {
+        await steps.Reach(MergeStep.Pulled);
+        return await base.Import(crdtApi, fwdataApi, dryRun);
+    }
+
     // Only for tests that act here. Without this, what they find would depend on how fast liblcm's other thread is.
     private static void WaitUntilWritten(FwDataMiniLcmApi api)
     {

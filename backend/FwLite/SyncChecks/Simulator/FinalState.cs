@@ -17,6 +17,9 @@ public static class FinalState
     public const string Definition = nameof(Definition);
     public const string PartOfSpeech = nameof(PartOfSpeech);
     public const string Example = nameof(Example);
+    /// <summary>Each domain of a sense counts as a value of its own, because two people can add one each. Its id takes the place of the writing system.</summary>
+    public const string SemanticDomains = nameof(SemanticDomains);
+    public const string Added = "added";
 
     public static PlaceState Read(RawProject files)
     {
@@ -43,6 +46,7 @@ public static class FinalState
             AddTexts(name, Gloss, sense, Gloss);
             AddTexts(name, Definition, sense, Definition);
             state.Values[new(name, PartOfSpeech)] = sense.Parts.GetValueOrDefault(RawObject.PartOfSpeech)?.Element("objsur")?.Attribute("guid")!.Value;
+            foreach (var domain in sense.Parts.GetValueOrDefault(new(SemanticDomains))?.Elements("objsur") ?? []) state.Values[new(name, SemanticDomains, domain.Attribute("guid")!.Value)] = Added;
             var examples = files.Owned(sense, "Examples");
             state.Lists[name] = [.. examples.Select(Name)];
             foreach (var example in examples)
@@ -85,6 +89,7 @@ public static class FinalState
             foreach (var (ws, text) in sense.Gloss.Values) state.AddText(name, Gloss, ws.Code, text);
             AddRichTexts(name, Definition, sense.Definition);
             state.Values[new(name, PartOfSpeech)] = sense.PartOfSpeechId?.ToString();
+            foreach (var domain in sense.SemanticDomains) state.Values[new(name, SemanticDomains, domain.Id.ToString())] = Added;
             state.Lists[name] = [.. sense.ExampleSentences.Select(example => SimulatedProject.NameOf("LexExampleSentence", example.Id))];
             foreach (var example in sense.ExampleSentences)
             {

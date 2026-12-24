@@ -145,8 +145,7 @@ public sealed class UpgradeRunner(OldProject old, Action<string> log) : IAsyncDi
         var before = await FwLite.Read();
         var sync = await SyncStep.Run(FwLite, Flex);
         _findings.AddRange(sync.Findings);
-        _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter)
-            .Select(id => new Finding(FindingKind.BrokenOwnership, sync.FlexAfter.Objects.GetValueOrDefault(id)?.Class ?? "(missing object)")));
+        _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter));
         var fwLiteChanges = FwLiteChanges.Between(before, await FwLite.Read(), PendingEdits.ChosenIds);
         var flexChanges = RawChanges.Between(sync.FlexBefore, sync.FlexAfter, PendingEdits.ChosenIds);
         Log($"{_step} changed FwLite", fwLiteChanges);
@@ -162,36 +161,10 @@ public sealed class UpgradeRunner(OldProject old, Action<string> log) : IAsyncDi
         await using var workspace = new Workspace();
         var copy = await workspace.AddCopy(FwLite);
         _findings.AddRange(SnapshotComparison.CompareWithEarlier(FindingKind.LostOnSave, expected, await copy.Read()));
-        await CheckSearchIndex(copy, shown);
+        _findings.AddRange(await SearchIndex.FindDifferences(copy.Api.Project.DbPath, shown));
         await copy.ReplayHistory();
         _findings.AddRange(SnapshotComparison.CompareWithEarlier(FindingKind.ReplayDiffers, expected, await copy.Read()));
         _findings.AddRange(copy.TakeLoggedErrors());
-    }
-
-    private async Task CheckSearchIndex(FwLiteProject fwLite, ProjectSnapshot shown)
-    {
-        var indexed = (await StoredHistory.ReadRows(fwLite.Api.Project.DbPath, "SELECT * FROM EntrySearchRecord")).ToLookup(row => Guid.Parse(row["Id"]!.ToString()));
-        var audio = shown.WritingSystems.Vernacular.Where(ws => ws.IsAudio).Select(ws => ws.WsId).ToHashSet();
-        foreach (var entry in shown.Entries)
-        {
-            if (indexed[entry.Id].ToArray() is not [var row])
-            {
-                _findings.Add(new(FindingKind.SearchIndexDiffers, "Entry (not once)"));
-                continue;
-            }
-            Check(nameof(Entry.LexemeForm), entry.LexemeForm.Values.Where(v => !audio.Contains(v.Key)).Select(v => v.Value));
-            Check(nameof(Entry.CitationForm), entry.CitationForm.Values.Where(v => !audio.Contains(v.Key)).Select(v => v.Value));
-            Check(nameof(Sense.Gloss), entry.Senses.SelectMany(s => s.Gloss.Values.Values));
-            Check(nameof(Sense.Definition), entry.Senses.SelectMany(s => s.Definition.Values).Select(text => text.GetPlainText()));
-
-            void Check(string column, IEnumerable<string> texts)
-            {
-                var stored = row[column]!.ToString().Normalize();
-                if (!texts.All(text => stored.Contains(text.Normalize()))) _findings.Add(new(FindingKind.SearchIndexDiffers, $"Entry.{column}"));
-            }
-        }
-        var extra = indexed.Count - shown.Entries.Length;
-        if (extra > 0) _findings.Add(new(FindingKind.SearchIndexDiffers, "Entry (extra)", extra));
     }
 
     private static IEnumerable<Finding> Compare(IReadOnlyList<ObjectChange> expected, IReadOnlyList<ObjectChange> changes, string side)

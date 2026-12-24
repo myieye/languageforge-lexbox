@@ -45,6 +45,7 @@ public static class SimulatorKnownFailures
         SlowClock(FindingKind.Reverted, World.RightAfterMerge),
         SlowClock(FindingKind.Reverted, ""),
         SlowClock(FindingKind.Diverged, ""),
+        SlowClock(FindingKind.DevicesDiffer, " (on the server)", "Entries.Senses.Gloss"),
         NotWritten("LexSense.Gloss", World.RightAfterMerge),
         NotWritten("LexSense", World.RightAfterMerge),
         NotWritten("LexSense.Gloss", ""),
@@ -66,6 +67,14 @@ public static class SimulatorKnownFailures
             Scenarios = new Dictionary<string, int> { [nameof(FwLiteScenarios.LexboxStoresAnUpload_AndTheAnswerGetsLost)] = 1 },
         },
         .. FoundByRandomPlans,
+        new(FindingKind.EqualOrder, "LexEntry.(order)", KnownFailure.NoIssueFound,
+            """
+            An FwLite user moves the last sense to the top, and a FLEx user adds one at the end at the same time. Sync puts the new sense after the one that used to be last,
+            and OrderPicker gives it that one's position plus 1, which another sense already has. So chance decides whether it ends up before or behind that one, but on every device alike.
+            """)
+        {
+            Scenarios = new Dictionary<string, int> { [nameof(MergeScenarios.ThreePeopleChangeTheSameLists)] = 1 },
+        },
         LostPartOfSpeech(FindingKind.LostEdit, World.RightAfterMerge),
         LostPartOfSpeech(FindingKind.LostEdit, ""),
         LostPartOfSpeech(FindingKind.Diverged, ""),
@@ -105,7 +114,7 @@ public static class SimulatorKnownFailures
         Scenarios = new Dictionary<string, int> { [$"{nameof(FaultScenarios.TheServerIsKilled)} {CrashPoint.Synced}"] = finding.Item3, [nameof(FaultScenarios.TheHubIsUnreachableAfterTheSync_AndIsBackTheNextTime)] = finding.Item3 },
     })];
 
-    private static KnownFailure SlowClock(FindingKind kind, string when) => new(kind, "LexSense.Gloss" + when, KnownFailure.NoIssueFound,
+    private static KnownFailure SlowClock(FindingKind kind, string when, string subject = "LexSense.Gloss") => new(kind, subject + when, KnownFailure.NoIssueFound,
         """
         The same cause as for two FwLite users: the server keeps tenths of microseconds of its own commits, and Lexbox cuts them off.
         A FLEx edit gets to FwLite, and someone whose clock is behind corrects it there. Their commit counts from the time that was cut, so on the server
@@ -157,10 +166,8 @@ public static class SimulatorKnownFailures
             }),
         new(FindingKind.LostEdit, "LexEntry", "Harmony fork PR 2", NeverSentToLexbox)
         {
-            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.SomeoneWhoseClockIsSlightlyBehind_AddsAnEntry)] = 1, [RandomPlan(21)] = 1 },
+            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.SomeoneWhoseClockIsSlightlyBehind_AddsAnEntry)] = 1 },
         },
-        new(FindingKind.CameBack, "LexSense", "Harmony fork PR 2", NeverSentToLexbox) { Scenarios = new Dictionary<string, int> { [RandomPlan(21)] = 1 } },
-        new(FindingKind.CameBack, "LexExampleSentence", "Harmony fork PR 2", NeverSentToLexbox) { Scenarios = new Dictionary<string, int> { [RandomPlan(21)] = 1 } },
         new(FindingKind.LostEdit, "PartOfSpeech", "Harmony fork PR 2", NeverSentToLexbox) { Scenarios = new Dictionary<string, int> { [RandomPlan(17)] = 1 } },
         new(FindingKind.SortedTooEarly, "(commit)", "Harmony fork PR 3", AfterBackgroundSync + "The edit then loses to the value that it replaced.")
         {

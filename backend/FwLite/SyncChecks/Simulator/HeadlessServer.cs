@@ -4,7 +4,9 @@ using FwDataMiniLcmBridge;
 using FwHeadless;
 using FwHeadless.Services;
 using FwLiteProjectSync;
+using LcmCrdt;
 using LexCore.Sync;
+using MiniLcm;
 using LexCore.Utils;
 using LexData;
 using Microsoft.Data.Sqlite;
@@ -100,6 +102,15 @@ public sealed class HeadlessServer : IAsyncDisposable
     public Task Unblock() => _services.GetRequiredService<IProjectMetadataService>().UnblockFromSyncAsync(SimulatedProject.Id);
 
     private FwDataProject FlexProject => _services.GetRequiredService<IOptions<FwHeadlessConfig>>().Value.GetFwDataProject(SimulatedProject.Code, SimulatedProject.Id);
+
+    /// <summary>Everything in the server's own FwLite project, and the id that tells its commits from those of others.</summary>
+    public async Task<(ProjectSnapshot Contents, Guid ClientId)> ReadFwLite()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var file = _services.GetRequiredService<IOptions<FwHeadlessConfig>>().Value.GetCrdtFile(SimulatedProject.Code, SimulatedProject.Id);
+        var api = (CrdtMiniLcmApi)await scope.ServiceProvider.OpenCrdtProject(new CrdtProject(SimulatedProject.Code, file));
+        return (await api.TakeProjectSnapshot(), scope.ServiceProvider.GetRequiredService<CurrentProjectService>().ProjectData.ClientId);
+    }
 
     /// <summary>What is in the files of the server's own FLEx project.</summary>
     public RawProject ReadFlexFiles() => RawProject.Load(FlexProject);

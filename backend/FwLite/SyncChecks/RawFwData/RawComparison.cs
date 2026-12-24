@@ -63,8 +63,7 @@ public class RawComparison
         var (resultObjects, ambiguous) = NewObjectMatcher.UseTargetIds(before, target, result);
         var comparison = new RawComparison(before, target, resultObjects);
         foreach (var className in ambiguous) comparison.AddFinding(FindingKind.AmbiguousMatch, $"{className}.{Created}");
-        foreach (var id in Ownership.FindNewBreaks(before, result))
-            comparison.AddFinding(FindingKind.BrokenOwnership, result.Objects.GetValueOrDefault(id)?.Class ?? "(missing object)");
+        foreach (var broken in Ownership.FindNewBreaks(before, result)) comparison.AddFinding(broken.Kind, broken.Subject);
         foreach (var id in before.Objects.Keys.Union(target.Objects.Keys).Union(resultObjects.Keys))
         {
             comparison.CompareObject(
