@@ -76,6 +76,14 @@ public class SyncRepositoryTests: IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetUnsyncedCommits_LeavesTheDbModelAlone()
+    {
+        await _syncRepository.GetUnsyncedCommits();
+
+        _apiFixture.DbContext.Model.ToDebugString().Should().NotContain(nameof(UnsyncedCommit));
+    }
+
+    [Fact]
     public async Task UpdateSyncDate_TakesMoreIdsThanSqliteAllowsParameters()
     {
         var unsynced = await UnsyncedIds();
