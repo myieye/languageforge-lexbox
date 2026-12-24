@@ -30,8 +30,10 @@ async function seed(page: Page): Promise<SeededEntries> {
     const options = {includeComplexFormsAndComponents: true, autoAddMainPublication: false};
     const main = blank('vmain'), dialect = blank('vdial'), plural = blank('vplur'), free = blank('vfree');
     const senseIds: [string, string] = [crypto.randomUUID(), crypto.randomUUID()];
+    const nounId = crypto.randomUUID();
     const senses = ['first', 'second'].map((gloss, i) => (
-      {id: senseIds[i], entryId: main.id, gloss: {en: gloss}, definition: {}, partOfSpeechId: undefined, semanticDomains: [], exampleSentences: [], pictures: []}));
+      {id: senseIds[i], entryId: main.id, gloss: {en: gloss}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: [],
+        partOfSpeechId: nounId, partOfSpeech: {id: nounId, name: {en: 'Noun'}, predefined: false}}));
     function link(variant: typeof main, mainSenseId?: string) {
       return {
         id: crypto.randomUUID(), variantEntryId: variant.id, variantHeadword: variant.lexemeForm.seh,
@@ -105,7 +107,7 @@ test.describe('Variants', () => {
 
     await chips.nth(1).click();
     await page.getByRole('menuitem', {name: 'Go to Word'}).click();
-    await expect(field(page, 'variantOf')).toContainText(`${seeded.main.headword} (2 · second)`);
+    await expect(field(page, 'variantOf')).toContainText(`${seeded.main.headword} (2 · Noun · second)`);
     await expect(field(page, 'variantOf')).toContainText('Plural');
   });
 
@@ -281,7 +283,7 @@ test.describe('Variants', () => {
     const dialog = page.getByRole('dialog', {name: 'Add variant of'});
     await expect(dialog).toHaveAccessibleDescription(`${seeded.free.headword} becomes a variant of the word or meaning you select.`);
     await pick(dialog, seeded.main.headword, 'second');
-    await expect(variantOf.getByRole('button', {name: `${seeded.main.headword} (2 · second)`})).toBeVisible();
+    await expect(variantOf.getByRole('button').filter({hasText: `${seeded.main.headword} (2 · Noun · second)`})).toBeVisible();
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variantOf'))[0])
       .toMatchObject({variantEntryId: seeded.free.id, mainEntryId: seeded.main.id, mainSenseId: seeded.senseIds[1]});
 
@@ -522,7 +524,7 @@ test.describe('Variants', () => {
     await dialog.getByText(/·\s*second$/).click();
     await page.evaluate(({id, senseId}) => window.__PLAYWRIGHT_UTILS__.demoApi.deleteSense(id, senseId), {id: seeded.main.id, senseId: seeded.senseIds[1]});
     await dialog.getByRole('button', {name: /^Select/}).click();
-    await expect(dialog.getByRole('alert')).toHaveText(`Can't link ${seeded.main.headword} (2 · second), because it was deleted.`);
+    await expect(dialog.getByRole('alert')).toHaveText(`Can't link ${seeded.main.headword} (2 · Noun · second), because it was deleted.`);
 
     await dialog.getByText('Word only').click();
     await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(id), seeded.main.id);

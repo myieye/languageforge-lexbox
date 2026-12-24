@@ -14,7 +14,7 @@ async function seed(page: Page, options: Partial<Options> = {}) {
     const senseId = crypto.randomUUID();
     const blank = {
       citationForm: {}, note: {}, literalMeaning: {}, morphType, complexFormTypes: [], publishIn: [],
-      components: [], complexForms: [], senses: [], homographNumber: 0,
+      components: [], complexForms: [], variantOf: [], variants: [], senses: [], homographNumber: 0,
     };
     function sense(id: string, gloss: string, pos?: string) {
       const posId = crypto.randomUUID();

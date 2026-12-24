@@ -14,7 +14,7 @@
   import type {ReadonlyDeep} from 'type-fest';
   import {useLinkedEntries} from '../linked-entries.svelte';
   import {useRefuseLink} from '../link-loops';
-  import {linkLabel, senseLabelInEntry} from '../sense-ref';
+  import {linkLabel, linkLabelParts, senseLabelInEntry, type LinkLabelParts} from '../sense-ref';
   import {toggleTypes, variantKey, type TypeToggle} from '../variant-links';
 
   type Props = {
@@ -81,13 +81,10 @@
     return field === 'variantOf' ? variant.mainEntryId : variant.variantEntryId;
   }
 
-  function label(variant: IVariant): string | undefined {
+  function label(variant: IVariant): LinkLabelParts {
     const linkedEntry = linkedEntries.get(linkedEntryId(variant));
-    if (!linkedEntry) return field === 'variantOf' ? variant.mainHeadword : variant.variantHeadword;
-    return linkLabel(
-      writingSystemService.viewBestHeadwordWithHomograph(linkedEntry, viewService.currentView),
-      field === 'variantOf' ? senseLabelInEntry(writingSystemService, viewService.currentView, linkedEntry, variant.mainSenseId) : undefined,
-    );
+    if (!linkedEntry) return {headword: field === 'variantOf' ? variant.mainHeadword : variant.variantHeadword};
+    return linkLabelParts(writingSystemService, viewService.currentView, linkedEntry, field === 'variantOf' ? variant.mainSenseId : undefined);
   }
 
   function detail(variant: IVariant): string {
@@ -101,7 +98,7 @@
   }
 
   // FieldWorks gives the links no order. Only the display is sorted, the stored list stays as it is.
-  const shown = $derived(value.toSorted((a, b) => (label(a) ?? '').localeCompare(label(b) ?? '')));
+  const shown = $derived(value.toSorted((a, b) => (linkLabel(label(a)) ?? '').localeCompare(linkLabel(label(b)) ?? '')));
 
   function setShown(newShown: IVariant[]) {
     const keys = new Set(newShown.map(variantKey));
@@ -170,7 +167,7 @@
 </script>
 
 <EntryOrSenseItemList bind:items={() => shown, setShown} {readonly} onchange={() => onchange(value)}
-  getKey={variantKey} getEntryId={linkedEntryId} getHeadword={label} getDetail={detail} onMenuClose={saveTypes}>
+  getKey={variantKey} getEntryId={linkedEntryId} getLabel={label} getDetail={detail} onMenuClose={saveTypes}>
   {#snippet extraMenuItems(variant)}
     {#if !readonly}
       <VariantTypesMenu types={typesOf(variant)} ontoggle={(id, on) => toggleType(variant, id, on)} />

@@ -24,7 +24,8 @@ Open a word and look for two fields:
 - **Variants**: the words that are variants of this word.
 
 Each link shows the type of variant, such as "Plural". Select a link and choose **Go to Word** to
-open the other word. If the link belongs to one meaning, that meaning is shown too.
+open the other word. If the link belongs to one meaning, that meaning is shown too: its
+number (if the word has several), part of speech and gloss.
 
 If you don't see the fields, your project uses a custom view that was made before the fields
 existed. Someone who can manage custom views can add them to it.
