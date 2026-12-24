@@ -482,19 +482,14 @@ public partial class MiniLcmApiValidationWrapper(
         return _api.DeleteVariant(variant);
     }
 
-    public Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null)
+    public Task AddVariantType(Variant variant, Guid variantTypeId)
     {
-        return _api.AddVariantType(variant, variantTypeId, position);
+        return _api.AddVariantType(variant, variantTypeId);
     }
 
     public Task RemoveVariantType(Variant variant, Guid variantTypeId)
     {
         return _api.RemoveVariantType(variant, variantTypeId);
-    }
-
-    public Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
-    {
-        return _api.MoveVariantType(variant, variantTypeId, position);
     }
 
     #endregion

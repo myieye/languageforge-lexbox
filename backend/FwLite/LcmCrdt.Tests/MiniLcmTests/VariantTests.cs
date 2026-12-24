@@ -63,7 +63,7 @@ public class VariantTests : VariantTestsBase
             Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "bulk" } } }]
         };
         var variant = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "bulk variant" } } };
-        var link = new Variant { VariantEntryId = variant.Id, MainEntryId = main.Id, MainSenseId = main.Senses[0].Id, Types = [type.ToRef(1)] };
+        var link = new Variant { VariantEntryId = variant.Id, MainEntryId = main.Id, MainSenseId = main.Senses[0].Id, Types = [type.ToRef()] };
         variant.VariantOf = [link];
         main.Variants = [link.Copy()];
 

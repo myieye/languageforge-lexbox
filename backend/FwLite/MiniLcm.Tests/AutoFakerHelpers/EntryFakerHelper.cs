@@ -153,10 +153,9 @@ public static class EntryFakerHelper
         variant.MainEntryId = mainEntry.Id;
         variant.MainHeadword = mainEntry.Headword();
         if (!entryIsVariant) variant.MainSenseId = null;
-        for (var i = 0; i < variant.Types.Count; i++)
+        foreach (var type in variant.Types)
         {
-            variant.Types[i].Order = i + 1;
-            await api.CreateVariantType(new VariantType { Id = variant.Types[i].Id, Name = new() { { "en", "test variant type" } } });
+            await api.CreateVariantType(new VariantType { Id = type.Id, Name = new() { { "en", "test variant type" } } });
         }
     }
 

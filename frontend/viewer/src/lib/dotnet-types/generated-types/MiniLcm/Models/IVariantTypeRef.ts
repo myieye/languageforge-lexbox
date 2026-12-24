@@ -6,6 +6,5 @@
 export interface IVariantTypeRef
 {
 	id: string;
-	order: number;
 }
 /* eslint-enable */

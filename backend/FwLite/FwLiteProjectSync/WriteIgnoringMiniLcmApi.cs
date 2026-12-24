@@ -353,17 +353,12 @@ public partial class WriteIgnoringMiniLcmApi(IMiniLcmReadApi api) : IMiniLcmApi
         return Task.CompletedTask;
     }
 
-    public Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null)
+    public Task AddVariantType(Variant variant, Guid variantTypeId)
     {
         return Task.CompletedTask;
     }
 
     public Task RemoveVariantType(Variant variant, Guid variantTypeId)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
     {
         return Task.CompletedTask;
     }

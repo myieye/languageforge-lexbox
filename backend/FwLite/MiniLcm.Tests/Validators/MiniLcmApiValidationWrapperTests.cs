@@ -78,7 +78,6 @@ public class MiniLcmApiValidationWrapperTests
         nameof(IMiniLcmWriteApi.SubmitUpdateVariant),
         nameof(IMiniLcmWriteApi.AddVariantType),
         nameof(IMiniLcmWriteApi.RemoveVariantType),
-        nameof(IMiniLcmWriteApi.MoveVariantType),
     ];
 
     /// <summary>Every T we have an AbstractValidator for.</summary>

@@ -14,8 +14,21 @@ public static class VariantSync
             await api.SubmitUpdateVariant(after, update);
             changes++;
         }
-        return changes + await DiffCollection.DiffOrderable(before.Types, after.Types, new VariantTypesDiffApi(api, after));
+        return changes + await DiffCollection.Diff(before.Types, after.Types, new VariantTypesDiffApi(api, after));
     }
+
+    /// <summary>The ends of the link, without the entry of the sense: it differs while a move isn't synced</summary>
+    public static (Guid VariantEntryId, Guid TargetId) Target(Variant link) => (link.VariantEntryId, link.MainSenseId ?? link.MainEntryId);
+
+    /// <summary>
+    /// Stands in for the last synced link when that isn't known. As the before of a sync from <paramref name="source"/>,
+    /// it takes nothing off <paramref name="target"/> that only the target has.
+    /// </summary>
+    public static Variant WithOnlyWhatBothHave(Variant target, Variant source) => target with
+    {
+        Types = [.. target.Types.Where(t => source.Types.Any(s => s.Id == t.Id))],
+        Comment = new(target.Comment.Where(c => source.Comment.ContainsKey(c.Key)).ToDictionary()),
+    };
 
     public static UpdateObjectInput<Variant>? VariantDiffToUpdate(Variant before, Variant after)
     {
@@ -25,28 +38,22 @@ public static class VariantSync
         return patchDocument.Operations.Count == 0 ? null : new UpdateObjectInput<Variant>(patchDocument);
     }
 
-    private class VariantTypesDiffApi(IMiniLcmApi api, Variant variant) : IOrderableCollectionDiffApi<VariantTypeRef, Guid>
+    private class VariantTypesDiffApi(IMiniLcmApi api, Variant variant) : CollectionDiffApi<VariantTypeRef, Guid>
     {
-        public Guid GetId(VariantTypeRef type) => type.Id;
+        public override Guid GetId(VariantTypeRef type) => type.Id;
 
-        public async Task<int> Add(VariantTypeRef type, BetweenPosition<VariantTypeRef> between)
+        public override async Task<int> Add(VariantTypeRef type)
         {
-            await api.AddVariantType(variant, type.Id, new BetweenPosition(between.Previous?.Id, between.Next?.Id));
+            await api.AddVariantType(variant, type.Id);
             return 1;
         }
 
-        public async Task<int> Move(VariantTypeRef type, BetweenPosition<VariantTypeRef> between)
-        {
-            await api.MoveVariantType(variant, type.Id, new BetweenPosition(between.Previous?.Id, between.Next?.Id));
-            return 1;
-        }
-
-        public async Task<int> Remove(VariantTypeRef type)
+        public override async Task<int> Remove(VariantTypeRef type)
         {
             await api.RemoveVariantType(variant, type.Id);
             return 1;
         }
 
-        public Task<int> Replace(VariantTypeRef before, VariantTypeRef after) => Task.FromResult(0);
+        public override Task<int> Replace(VariantTypeRef before, VariantTypeRef after) => Task.FromResult(0);
     }
 }

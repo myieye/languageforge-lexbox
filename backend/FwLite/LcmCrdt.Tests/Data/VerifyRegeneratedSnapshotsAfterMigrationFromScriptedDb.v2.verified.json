@@ -767,13 +767,146 @@
   },
   {
     "Id": "Guid_58",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_59",
+        "Name": {
+          "en": "Irregularly Inflected Form"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_59",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_60",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_61",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_62",
+        "Name": {
+          "en": "Dialectal Variant"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_62",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_60",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_63",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_64",
+        "Name": {
+          "en": "Spelling Variant"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_64",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_60",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_65",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_66",
+        "Name": {
+          "en": "Unspecified Variant"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_66",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_60",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_67",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_68",
+        "Name": {
+          "en": "Free Variant"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_68",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_60",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_69",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_70",
+        "Name": {
+          "en": "Past"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_70",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_60",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_71",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_72",
+        "Name": {
+          "en": "Plural"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_72",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_60",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_73",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "WritingSystem",
-        "Id": "Guid_59",
-        "MaybeId": "Guid_59",
+        "Id": "Guid_74",
+        "MaybeId": "Guid_74",
         "WsId": "en",
         "IsAudio": false,
         "Name": "English",
@@ -812,20 +945,20 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_59",
+    "EntityId": "Guid_74",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_60",
+    "CommitId": "Guid_75",
     "IsRoot": true
   },
   {
-    "Id": "Guid_61",
+    "Id": "Guid_76",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "WritingSystem",
-        "Id": "Guid_62",
-        "MaybeId": "Guid_62",
+        "Id": "Guid_77",
+        "MaybeId": "Guid_77",
         "WsId": "de",
         "IsAudio": false,
         "Name": "German",
@@ -864,20 +997,20 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_62",
+    "EntityId": "Guid_77",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_63",
+    "CommitId": "Guid_78",
     "IsRoot": true
   },
   {
-    "Id": "Guid_64",
+    "Id": "Guid_79",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "WritingSystem",
-        "Id": "Guid_65",
-        "MaybeId": "Guid_65",
+        "Id": "Guid_80",
+        "MaybeId": "Guid_80",
         "WsId": "en-Zxxx-x-audio",
         "IsAudio": true,
         "Name": "English (A)",
@@ -916,20 +1049,20 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_65",
+    "EntityId": "Guid_80",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_66",
+    "CommitId": "Guid_81",
     "IsRoot": true
   },
   {
-    "Id": "Guid_67",
+    "Id": "Guid_82",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "WritingSystem",
-        "Id": "Guid_68",
-        "MaybeId": "Guid_68",
+        "Id": "Guid_83",
+        "MaybeId": "Guid_83",
         "WsId": "en",
         "IsAudio": false,
         "Name": "English",
@@ -968,20 +1101,20 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_68",
+    "EntityId": "Guid_83",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_69",
+    "CommitId": "Guid_84",
     "IsRoot": true
   },
   {
-    "Id": "Guid_70",
+    "Id": "Guid_85",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "WritingSystem",
-        "Id": "Guid_71",
-        "MaybeId": "Guid_71",
+        "Id": "Guid_86",
+        "MaybeId": "Guid_86",
         "WsId": "en-Zxxx-x-audio",
         "IsAudio": true,
         "Name": "English (A)",
@@ -1020,20 +1153,20 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_71",
+    "EntityId": "Guid_86",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_72",
+    "CommitId": "Guid_87",
     "IsRoot": true
   },
   {
-    "Id": "Guid_73",
+    "Id": "Guid_88",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "WritingSystem",
-        "Id": "Guid_74",
-        "MaybeId": "Guid_74",
+        "Id": "Guid_89",
+        "MaybeId": "Guid_89",
         "WsId": "fr",
         "IsAudio": false,
         "Name": "French",
@@ -1072,9 +1205,9 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_74",
+    "EntityId": "Guid_89",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_75",
+    "CommitId": "Guid_90",
     "IsRoot": true
   }
 ]

@@ -7899,8 +7899,7 @@
           "MainHeadword": "invoice",
           "Types": [
             {
-              "Id": "4121cabf-4623-890e-6c43-f417f3c78a6b",
-              "Order": 0
+              "Id": "4121cabf-4623-890e-6c43-f417f3c78a6b"
             }
           ],
           "HideMinorEntry": false,
@@ -8054,8 +8053,7 @@
           "MainHeadword": "redundant",
           "Types": [
             {
-              "Id": "a9ff95c5-7d62-3a67-6bc8-decad81b24e2",
-              "Order": 0
+              "Id": "a9ff95c5-7d62-3a67-6bc8-decad81b24e2"
             }
           ],
           "HideMinorEntry": false,
@@ -8219,8 +8217,7 @@
       "MainHeadword": "Fresh",
       "Types": [
         {
-          "Id": "447df38e-0356-b0b5-6cee-5b9d2860f4b9",
-          "Order": 0
+          "Id": "447df38e-0356-b0b5-6cee-5b9d2860f4b9"
         }
       ],
       "HideMinorEntry": true,

@@ -5,6 +5,7 @@ using FluentValidation;
 using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Tests;
+using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
@@ -215,6 +216,21 @@ public sealed class VariantHistory
         if (_fixture is not null) await _fixture.DisposeAsync();
     }
 
+    private Dictionary<Guid, Guid[]> TypesInFwData() => FwData.EntriesRepository.AllInstances().SelectMany(e => e.VariantEntryRefs)
+        .ToDictionary(r => r.Guid, r => r.VariantEntryTypesRS.Select(t => t.Guid).ToArray());
+
+    private async Task<SyncResult> KeepsOrderOfTypes(Func<Task<SyncResult>> sync)
+    {
+        var before = TypesInFwData();
+        var result = await sync();
+        foreach (var (entryRef, after) in TypesInFwData())
+        {
+            if (before.TryGetValue(entryRef, out var types) && !types.Where(after.Contains).SequenceEqual(after.Where(types.Contains)))
+                throw new HistoryException("The sync changed the order of types in FieldWorks: " + string.Join(',', types.Select(t => N(t))) + " to " + string.Join(',', after.Select(t => N(t))));
+        }
+        return result;
+    }
+
     private void InFwData(Action action) =>
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Do", "Undo", FwData.Cache.ActionHandlerAccessor, action);
 
@@ -322,7 +338,7 @@ public sealed class VariantHistory
                 }
                 case Op.AddType when link is not null && type is not null && link.Types.All(t => t.Id != type.Id):
                     Log($"{who} add type {N(type.Id)} to {L(link)}");
-                    await api.AddVariantType(link, type.Id, step.D % 2 == 0 && link.Types.Count > 0 ? new BetweenPosition(null, link.Types[0].Id) : null);
+                    await api.AddVariantType(link, type.Id);
                     At(_typeAdds, (link.VariantEntryId, Key(link).Item2, type.Id)).Add(actor);
                     _touched.Add(Key(link));
                     break;
@@ -332,10 +348,18 @@ public sealed class VariantHistory
                     At(_typeRemoves, (link.VariantEntryId, Key(link).Item2, removedType.Id)).Add(actor);
                     _touched.Add(Key(link));
                     break;
-                case Op.MoveType when link is { Types.Count: > 1 }:
+                // Only FieldWorks has an order
+                case Op.MoveType when api == FwData && link is { Types.Count: > 1 }:
                     Log($"{who} move type {N(link.Types[^1].Id)} first on {L(link)}");
-                    await api.MoveVariantType(link, link.Types[^1].Id, new BetweenPosition(null, link.Types[0].Id));
-                    _touched.Add(Key(link));
+                    InFwData(() =>
+                    {
+                        var target = link.MainSenseId ?? link.MainEntryId;
+                        var refTypes = FwData.EntriesRepository.GetObject(link.VariantEntryId).VariantEntryRefs
+                            .First(r => r.ComponentLexemesRS.Any(c => c.Guid == target)).VariantEntryTypesRS;
+                        var last = refTypes[^1];
+                        refTypes.RemoveAt(refTypes.Count - 1);
+                        refTypes.Insert(0, last);
+                    });
                     break;
                 case Op.EditLink when link is not null:
                 {
@@ -614,7 +638,7 @@ public sealed class VariantHistory
 
     private async Task<bool> Sync()
     {
-        var result = await _fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        var result = await KeepsOrderOfTypes(async () => await _fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot()));
         await _fixture.RegenerateAndGetSnapshot();
         return result is { CrdtChanges: 0, FwdataChanges: 0 };
     }
@@ -627,13 +651,13 @@ public sealed class VariantHistory
         {
             case 0:
                 Log("FW sync, stops before it saves the snapshot");
-                await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+                await KeepsOrderOfTypes(() => _fixture.SyncService.Sync(Crdt, FwData, snapshot));
                 return;
             case 1:
                 Log("FW sync, stops when it saves FieldWorks");
                 var actions = FwData.Cache.ActionHandlerAccessor;
                 var depth = actions.UndoableSequenceCount;
-                await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+                await KeepsOrderOfTypes(() => _fixture.SyncService.Sync(Crdt, FwData, snapshot));
                 while (actions.UndoableSequenceCount > depth) actions.Undo();
                 return;
             default:
@@ -816,7 +840,7 @@ public sealed class VariantHistory
             if (e.Components.Count > 0) lines.Add($"components of {name}: {string.Join(',', e.Components.Select(c => $"{N(c.ComponentEntryId)}/{N(c.ComponentSenseId)}"))}");
             if (e.ComplexForms.Count > 0) lines.Add($"complex forms of {name}: {string.Join(',', e.ComplexForms.Select(c => $"{N(c.ComplexFormEntryId)}>{N(c.ComponentSenseId)}").Order())}");
             foreach (var v in e.VariantOf)
-                lines.Add($"variant {name} of {N(v.MainEntryId)}/{N(v.MainSenseId)} types {string.Join(',', v.Types.Select(t => N(t.Id)))} hide {v.HideMinorEntry} comment {string.Join(',', v.Comment.Select(c => c.Key + "=" + c.Value.GetPlainText()))}");
+                lines.Add($"variant {name} of {N(v.MainEntryId)}/{N(v.MainSenseId)} types {string.Join(',', v.Types.Select(t => N(t.Id)).Order())} hide {v.HideMinorEntry} comment {string.Join(',', v.Comment.Select(c => c.Key + "=" + c.Value.GetPlainText()))}");
             if (e.Variants.Count > 0) lines.Add($"variants of {name}: {string.Join(',', e.Variants.Select(c => $"{N(c.VariantEntryId)}>{N(c.MainSenseId)}").Order())}");
         }
         await foreach (var t in api.GetVariantTypes()) lines.Add($"type {N(t.Id)} {t.Name["en"]}");

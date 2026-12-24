@@ -372,6 +372,153 @@
   },
   {
     "Id": "Guid_Scrubbed",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "01d4fbc1-3b0c-4f52-9163-7ab0d4f4711c",
+        "Name": {
+          "en": "Irregularly Inflected Form"
+        },
+        "DeletedAt": null
+      }
+    },
+    "References": [],
+    "EntityId": "01d4fbc1-3b0c-4f52-9163-7ab0d4f4711c",
+    "EntityIsDeleted": false,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "Commit": null,
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_Scrubbed",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "024b62c9-93b3-41a0-ab19-587a0030219a",
+        "Name": {
+          "en": "Dialectal Variant"
+        },
+        "DeletedAt": null
+      }
+    },
+    "References": [],
+    "EntityId": "024b62c9-93b3-41a0-ab19-587a0030219a",
+    "EntityIsDeleted": false,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "Commit": null,
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_Scrubbed",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "0c4663b3-4d9a-47af-b9a1-c8565d8112ed",
+        "Name": {
+          "en": "Spelling Variant"
+        },
+        "DeletedAt": null
+      }
+    },
+    "References": [],
+    "EntityId": "0c4663b3-4d9a-47af-b9a1-c8565d8112ed",
+    "EntityIsDeleted": false,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "Commit": null,
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_Scrubbed",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "3942addb-99fd-43e9-ab7d-99025ceb0d4e",
+        "Name": {
+          "en": "Unspecified Variant"
+        },
+        "DeletedAt": null
+      }
+    },
+    "References": [],
+    "EntityId": "3942addb-99fd-43e9-ab7d-99025ceb0d4e",
+    "EntityIsDeleted": false,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "Commit": null,
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_Scrubbed",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "4343b1ef-b54f-4fa4-9998-271319a6d74c",
+        "Name": {
+          "en": "Free Variant"
+        },
+        "DeletedAt": null
+      }
+    },
+    "References": [],
+    "EntityId": "4343b1ef-b54f-4fa4-9998-271319a6d74c",
+    "EntityIsDeleted": false,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "Commit": null,
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_Scrubbed",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "837ebe72-8c1d-4864-95d9-fa313c499d78",
+        "Name": {
+          "en": "Past"
+        },
+        "DeletedAt": null
+      }
+    },
+    "References": [],
+    "EntityId": "837ebe72-8c1d-4864-95d9-fa313c499d78",
+    "EntityIsDeleted": false,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "Commit": null,
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_Scrubbed",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "a32f1d1c-4832-46a2-9732-c2276d6547e8",
+        "Name": {
+          "en": "Plural"
+        },
+        "DeletedAt": null
+      }
+    },
+    "References": [],
+    "EntityId": "a32f1d1c-4832-46a2-9732-c2276d6547e8",
+    "EntityIsDeleted": false,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "Commit": null,
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_Scrubbed",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",

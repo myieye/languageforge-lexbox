@@ -1,5 +1,9 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Tests.Utils;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
 
 namespace LcmCrdt.Tests.Changes;
 
@@ -89,6 +93,23 @@ public class MovedSenseLinksTests : IAsyncLifetime
         await ShouldBothHaveLinksTo();
     }
 
+    /// <summary>A sync, or a screen that was opened before the move, still names the old entry</summary>
+    [Fact]
+    public async Task LinksNamedByTheirOldEntry_AreEditedAndDeleted()
+    {
+        var variant = await Link(First);
+        var component = (await First.GetEntry(_linked.Id))!.Components.Single();
+        await Move(First, _entryA);
+
+        await First.AddVariantType(variant, _type);
+        (await Link(First)).Types.Should().ContainSingle();
+        await First.DeleteVariant(variant);
+        await First.DeleteComplexFormComponent(component);
+
+        await _devices.Sync();
+        await ShouldBothHaveLinksTo();
+    }
+
     /// <summary>What a device leaves behind that moved the sense without knowing its links</summary>
     private async Task MoveOnlyTheSense(Entry to)
     {
@@ -130,5 +151,46 @@ public class MovedSenseLinksTests : IAsyncLifetime
 
         await _devices.Sync();
         await ShouldBothHaveLinksTo(_oldOwner);
+    }
+
+    /// <summary>
+    /// An app or FwHeadless from before component links could move replaces a link whose sense moved, by adding one and deleting the old one.
+    /// The only order that loses the link is a new app moving it before that, so FwHeadless has to be updated before the apps.
+    /// </summary>
+    [Theory]
+    [InlineData("move, add, delete", false)]
+    [InlineData("move, delete, add", true)]
+    [InlineData("add, move, delete", true)]
+    [InlineData("add, delete, move", true)]
+    [InlineData("delete, move, add", true)]
+    [InlineData("delete, add, move", true)]
+    public async Task AComponentThatAnOldAppReplaces_IsLostOnlyWhenItMovedBefore(string order, bool survives)
+    {
+        var component = (await First.GetEntry(_linked.Id))!.Components.Single();
+        var time = DateTimeOffset.UtcNow;
+        await _devices.First.DataModel.AddChange(Guid.NewGuid(), new MoveSenseToEntryChange(_senseId, _entryA.Id, 1));
+        await _devices.Sync();
+        var commits = order.Split(", ").Select((name, i) => name switch
+        {
+            "move" => Commit(i, 4, new MoveComponentWithSenseChange(component.Id)),
+            "add" => Commit(i, 2, new AddEntryComponentChange(Guid.NewGuid(), 1, _linked.Id, _entryA.Id, _senseId)),
+            _ => Commit(i, 2, new DeleteChange<ComplexFormComponent>(component.Id)),
+        }).ToArray();
+
+        foreach (var commit in commits) await Receive(_devices.First, commit);
+        var copies = (await _devices.First.DataModel.GetChanges(await _devices.Second.DataModel.GetSyncState())).MissingFromClient;
+        foreach (var commit in copies.OrderByDescending(c => c.HybridDateTime.DateTime)) await Receive(_devices.Second, commit);
+
+        await _devices.ShouldBothHave(async device => (await device.Api.GetEntry(_linked.Id))!.Components.Select(c => c.ComponentEntryId).ToArray(),
+            survives ? [_entryA.Id] : []);
+
+        Commit Commit(int minute, int modelVersion, IChange change)
+        {
+            var commit = SyncedCommit.Create(time.AddMinutes(minute + 1), change);
+            commit.ChangeEntities.Single().AuthoredModelVersion = modelVersion;
+            return commit;
+        }
+
+        static Task Receive(MiniLcmApiFixture device, Commit commit) => ((ISyncable)device.DataModel).AddRangeFromSync([commit]);
     }
 }
