@@ -151,6 +151,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     public bool LexboxIsDown { get; set; }
 
+    /// <summary>How often files were compared, which deletes those that the FieldWorks project doesn't have</summary>
+    public int MediaSyncs { get; private set; }
+
     /// <summary>The next upload of a merge works, and then Lexbox can't be reached</summary>
     public bool LoseLexboxAfterUpload { get; set; }
 
@@ -391,7 +394,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         services.AddSingleton<IProjectMetadataService, ProjectMetadataService>();
         services.AddSingleton(Mock.Of<IProjectLookupService>(s => s.GetProjectCode(ProjectId) == ValueTask.FromResult<string?>(ProjectCode)));
         SyncWorkerTestHarness.AddFakeLexboxConnection(services, Config);
-        SyncWorkerTestHarness.AddFakeMedia(services, Config, ProjectId, Hub);
+        SyncWorkerTestHarness.AddFakeMedia(services, Config, ProjectId, Hub, _ => MediaSyncs++);
         services.AddScoped<CrdtSyncService>(sp => new FakeLexboxSync(this, sp.GetRequiredService<DataModel>(),
             isUpload: sp.GetRequiredService<CurrentProjectService>().Project.DbPath != ServerProject.DbPath));
         return services.BuildServiceProvider(validateScopes: true);

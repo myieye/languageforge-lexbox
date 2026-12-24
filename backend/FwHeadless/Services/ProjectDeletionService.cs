@@ -23,6 +23,8 @@ public class ProjectDeletionService(
     public async Task<bool> DeleteRepo(Guid projectId)
     {
         AssertSyncNotInProgress(projectId);
+        // A sync that starts before the repo is gone would find everything there, and remove the record
+        using var reservation = syncHostedService.TryReserve(projectId) ?? throw new ProjectSyncInProgressException(projectId);
         var projectCode = await projectLookupService.GetProjectCode(projectId);
         if (projectCode is null)
         {

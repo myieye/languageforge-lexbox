@@ -104,4 +104,75 @@ public class SyncAfterResetTests(SyncSimulationTemplate template)
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(Synced);
     }
+
+    /// <summary>For example if the words were deleted on purpose, or the repo was rebuilt with new commit ids</summary>
+    [Fact]
+    public async Task AnyRepo_IsMerged_OnceAnAdminAcceptsItAsItIs()
+    {
+        var (simulation, oldBackup, _) = await StartWithBackups();
+        await using var _s = simulation;
+        await simulation.ResetProject();
+        simulation.Hub.Restore(oldBackup);
+
+        (await simulation.RegenerateSnapshot()).Result.Should().BeOfType<Ok>();
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, Initial));
+    }
+
+    [Fact]
+    public async Task WhenTheLastCommitsAreUnknown_OnlyAnAdminCanGoOn_AndTheMessageSaysSo()
+    {
+        var (simulation, _, _) = await StartWithBackups();
+        await using var _s = simulation;
+        simulation.DeleteRepo();
+        await simulation.ResetProject();
+
+        var result = await simulation.Sync();
+        result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        result.Error.Should().Contain("Lexbox admin").And.NotContain("Send/Receive", "that wouldn't help");
+
+        (await simulation.RegenerateSnapshot()).Result.Should().BeOfType<Ok>();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(Synced);
+    }
+
+    [Fact]
+    public async Task AHarmonySync_ComparesNoFilesWithAnOlderBackup()
+    {
+        var (simulation, oldBackup, newBackup) = await StartWithBackups();
+        await using var _s = simulation;
+        await simulation.ResetProject();
+        simulation.Hub.Restore(oldBackup);
+        var before = simulation.MediaSyncs;
+
+        (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        simulation.MediaSyncs.Should().Be(before, "that would delete the newer files for everyone");
+
+        simulation.Hub.SendFromFieldWorks(newBackup);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        simulation.MediaSyncs.Should().BeGreaterThan(before);
+    }
+
+    [Fact]
+    public async Task APendingMerge_IsKept_UntilTheRepoHasEverythingAgain()
+    {
+        await using var simulation = await template.StartSimulation();
+        var oldBackup = simulation.Hub.Backup();
+        await simulation.EditInLite("lite");
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.Hub.NextFault = SendReceiveFault.AnswerLost;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        var newBackup = simulation.Hub.Backup();
+        await simulation.ResetProject();
+        simulation.Hub.Restore(oldBackup);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        await simulation.EditInLite("newer");
+
+        simulation.Hub.SendFromFieldWorks(newBackup);
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("newer", "fieldworks"));
+    }
 }

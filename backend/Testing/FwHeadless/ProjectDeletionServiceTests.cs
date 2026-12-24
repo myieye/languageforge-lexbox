@@ -131,6 +131,21 @@ public class ProjectDeletionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteRepo_LetsNoSyncStart_BetweenTheRecordAndTheDeletion()
+    {
+        CreateSyncedProject();
+        // It would find the repo that is about to be deleted, and remove the record
+        IDisposable? sync = null;
+        _sendReceiveService.Setup(s => s.GetSharedHeads(It.IsAny<FwDataMiniLcmBridge.FwDataProject>()))
+            .Callback(() => sync = _syncHostedService.TryReserve(_projectId)).ReturnsAsync(["synced"]);
+
+        await _deletionService.DeleteRepo(_projectId);
+
+        sync.Should().BeNull();
+        _syncHostedService.TryReserve(_projectId).Should().NotBeNull("the reset is over");
+    }
+
+    [Fact]
     public async Task DeleteRepo_WhenNothingWasEverMerged_RemembersNothing()
     {
         _projectLookupService.RegisterProject(_projectId, _projectCode);

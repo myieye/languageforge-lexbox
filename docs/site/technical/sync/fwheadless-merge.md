@@ -142,11 +142,15 @@ fails with `ProjectIncompatible` and changes nothing. That ends when:
 
 - a FieldWorks user who still has that commit does a Send/Receive, or
 - an admin restores a backup that has it, or
-- an admin accepts the repo as it is, with `regenerate-snapshot` at the last Harmony commit from before the backup. The next merge then adds
-  the newer entries to FwData.
+- an admin accepts the repo as it is, with `regenerate-snapshot`. The `commitId` decides what the next merge does with words that the repo
+  doesn't have: at the last Harmony commit from before the backup, it adds them to FwData; at the last commit of the last merge,
+  it deletes them in FW Lite.
 
 If the working copy was already gone or damaged at the reset, the last commit is unknown and only the last way is left. A repo that was
-rebuilt with new commit ids is refused too, even if it has the same entries.
+rebuilt with new commit ids is refused too, even if it has the same entries. If a repo does have everything, use the last commit of the last merge.
+
+Audio and pictures aren't covered by `regenerate-snapshot`: the next full sync deletes files in FW Lite that the repo doesn't have. Add them to the
+backup first, or take a newer one. Until the check has passed, `sync-harmony` leaves files alone.
 
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and
