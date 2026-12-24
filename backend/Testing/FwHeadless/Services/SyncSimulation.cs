@@ -368,7 +368,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         services.AddSingleton(Mock.Of<IProjectMetadataService>());
         services.AddSingleton(Mock.Of<IProjectLookupService>(s => s.GetProjectCode(ProjectId) == ValueTask.FromResult<string?>(ProjectCode)));
         SyncWorkerTestHarness.AddFakeLexboxConnection(services, Config);
-        SyncWorkerTestHarness.AddFakeMedia(services, Config, Hub);
+        SyncWorkerTestHarness.AddFakeMedia(services, Config, ProjectId, Hub);
         services.AddScoped<CrdtSyncService>(sp => new FakeLexboxSync(this, sp.GetRequiredService<DataModel>(),
             isUpload: sp.GetRequiredService<CurrentProjectService>().Project.DbPath != ServerProject.DbPath));
         return services.BuildServiceProvider(validateScopes: true);
