@@ -33,6 +33,8 @@ public class HistoryServiceEntryHistoryTests : HistoryServiceActivityTestsBase
         var component = await CreateEntry("bird");
         var link = await AddComponent(complexForm, component);
         await DataModel.AddChange(ClientId, new DeleteChange<ComplexFormComponent>(link.Id), Meta());
+        // Rebuilding keeps fewer snapshots
+        await DataModel.RegenerateSnapshots();
 
         (await Changes(component)).Select(c => c.GetType())
             .Should().Equal(typeof(CreateEntryChange), typeof(AddEntryComponentChange), typeof(DeleteChange<ComplexFormComponent>));
