@@ -109,6 +109,7 @@ test.describe('Variants', () => {
     await page.getByRole('menuitem', {name: 'Go to Word'}).click();
     await expect(field(page, 'variantOf')).toContainText(`${seeded.main.headword} (2 · Noun · second)`);
     await expect(field(page, 'variantOf')).toContainText('Plural');
+    await expect(field(page, 'variantOf').getByRole('button', {name: `${seeded.main.headword} (2 · Noun · second) Plural`, exact: true})).toBeVisible();
   });
 
   test('a variant is marked in the list, the heading and the preview, also when the view hides the fields', async ({page}) => {
@@ -283,7 +284,7 @@ test.describe('Variants', () => {
     const dialog = page.getByRole('dialog', {name: 'Add variant of'});
     await expect(dialog).toHaveAccessibleDescription(`${seeded.free.headword} becomes a variant of the word or meaning you select.`);
     await pick(dialog, seeded.main.headword, 'second');
-    await expect(variantOf.getByRole('button').filter({hasText: `${seeded.main.headword} (2 · Noun · second)`})).toBeVisible();
+    await expect(variantOf.getByRole('button', {name: `${seeded.main.headword} (2 · Noun · second)`})).toBeVisible();
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variantOf'))[0])
       .toMatchObject({variantEntryId: seeded.free.id, mainEntryId: seeded.main.id, mainSenseId: seeded.senseIds[1]});
 

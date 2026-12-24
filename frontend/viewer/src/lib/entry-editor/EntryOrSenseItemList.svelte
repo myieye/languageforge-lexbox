@@ -30,9 +30,9 @@
   bind:items
   {...rest}
   getDisplayName={(item) => linkLabel(getLabel(item))}>
-  {#snippet label(item)}
+  {#snippet label(item, full)}
     {@const parts = getLabel(item)}
-    <LinkLabel parts={linkLabel(parts) ? parts : {headword: '–'}} />
+    <LinkLabel parts={linkLabel(parts) ? parts : {headword: '–'}} {full} />
   {/snippet}
   {#snippet menuItems(entry)}
     {@const entryId = getEntryId(entry)}
