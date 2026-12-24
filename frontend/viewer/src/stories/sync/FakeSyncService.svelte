@@ -40,6 +40,8 @@
     getCurrentServer: () => Promise.resolve(server),
     syncWithFolder: () => delay(1000).then(() => data.folderSyncResult ?? {status: FolderSyncStatus.Synced, mediaSent: 2, mediaReceived: 3, mediaFailed: 0}),
     getRememberedSyncFolder: () => Promise.resolve(data.rememberedSyncFolder),
+    getSyncHealth: () => Promise.resolve(undefined),
+    trackSyncBanner: () => Promise.resolve(),
     ...idleWifiSync,
   };
 

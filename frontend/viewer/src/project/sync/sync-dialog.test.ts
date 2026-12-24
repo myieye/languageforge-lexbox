@@ -25,6 +25,8 @@ function fakeSyncService() {
     getCurrentServer: vi.fn(() => Promise.resolve({id: 'test-server', displayName: 'Lexbox', authority: 'https://test-server.com'})),
     syncWithFolder: vi.fn(() => Promise.resolve({status: FolderSyncStatus.Synced, mediaSent: 0, mediaReceived: 0, mediaFailed: 0})),
     getRememberedSyncFolder: vi.fn(() => Promise.resolve<string | undefined>(undefined)),
+    getSyncHealth: vi.fn(() => Promise.resolve(undefined)),
+    trackSyncBanner: vi.fn(() => Promise.resolve()),
     ...idleWifiSync,
   } satisfies ISyncServiceJsInvokable;
 }

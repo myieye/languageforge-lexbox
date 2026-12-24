@@ -181,6 +181,14 @@ msgstr "{0} Server"
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "{num, plural, one {# change is only on this device.} other {# changes are only on this device.}}"
+msgstr "{num, plural, one {# change is only on this device.} other {# changes are only on this device.}}"
+
+#: src/project/ProjectSidebar.svelte
+msgid "{num, plural, one {# change waiting to sync} other {# changes waiting to sync}}"
+msgstr "{num, plural, one {# change waiting to sync} other {# changes waiting to sync}}"
+
 #. Number of changes in sync operation
 #: src/lib/plugins/PluginSandbox.svelte
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
@@ -978,6 +986,10 @@ msgstr "Changing the same field twice, for example, can result in two commits bu
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr "Check the markers in \"{0}\". Did you mean {1}?"
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Check your internet connection. Your changes will be shared automatically once you're connected."
+msgstr "Check your internet connection. Your changes will be shared automatically once you're connected."
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Checking for similar words…"
 #. Status line in the New Entry dialog while searching for possible duplicate entries
@@ -1258,6 +1270,10 @@ msgstr "Couldn't open the folder. Copy its path from this dialog instead."
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Couldn't reach the other device. Check that you're on its Wi-Fi network, then try again."
 msgstr "Couldn't reach the other device. Check that you're on its Wi-Fi network, then try again."
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Couldn't reach the server."
+msgstr "Couldn't reach the server."
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Couldn't rebuild search index"
@@ -1889,7 +1905,6 @@ msgid "Error checking for updates: {0}"
 msgstr "Error checking for updates: {0}"
 
 #. Error notification
-#: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Error getting sync status"
 msgstr "Error getting sync status"
@@ -2716,6 +2731,20 @@ msgstr "Local and remote"
 msgid "Local only"
 msgstr "Local only"
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Log in"
+msgstr "Log in"
+
+#: src/project/ProjectSidebar.svelte
+msgid "Logged out"
+msgstr "Logged out"
+
+#. Status of the Sync Changes button, read by screen readers and shown as a tooltip
+#. {0} = e.g. "3 changes waiting to sync"
+#: src/project/ProjectSidebar.svelte
+msgid "Logged out, {0}"
+msgstr "Logged out, {0}"
+
 #. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
@@ -3195,7 +3224,6 @@ msgid "No server"
 msgstr "No server"
 
 #. Status text in the project sidebar when the project has no server/sync partner configured.
-#: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "No server configured"
 msgstr "No server configured"
@@ -3256,7 +3284,6 @@ msgstr "Not in this project. Try one on your data, then add it or make it your o
 
 #. Status text in the project sidebar indicating the user is not authenticated with the sync server.
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
-#: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Not logged in"
 msgstr "Not logged in"
@@ -3268,6 +3295,11 @@ msgstr "Not logged in, unable to download"
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Not logged in, unable to open file"
 msgstr "Not logged in, unable to open file"
+
+#. Button that hides the sync banner for a day
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Not now"
+msgstr "Not now"
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
@@ -3330,6 +3362,12 @@ msgstr "OCM codes"
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Offline"
 msgstr "Offline"
+
+#. Status of the Sync Changes button, read by screen readers and shown as a tooltip
+#. {0} = e.g. "3 changes waiting to sync"
+#: src/project/ProjectSidebar.svelte
+msgid "Offline, {0}"
+msgstr "Offline, {0}"
 
 #. Error when offline and trying to download audio
 #: src/lib/components/field-editors/audio-input.svelte
@@ -4608,6 +4646,8 @@ msgstr "Sync"
 
 #. Dialog title
 #: src/project/ProjectSidebar.svelte
+#: src/project/ProjectSidebar.svelte
+#: src/project/ProjectSidebar.svelte
 #: src/project/SyncDialog.svelte
 msgid "Sync Changes"
 msgstr "Sync Changes"
@@ -4616,6 +4656,14 @@ msgstr "Sync Changes"
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Sync didn't work."
+msgstr "Sync didn't work."
+
+#: src/project/ProjectSidebar.svelte
+msgid "Sync failed"
+msgstr "Sync failed"
 
 #. Section title
 #: src/project/sync/FwClassicSyncView.svelte
@@ -4627,6 +4675,7 @@ msgid "Sync FieldWorks Lite and FieldWorks Classic in Lexbox"
 msgstr "Sync FieldWorks Lite and FieldWorks Classic in Lexbox"
 
 #: src/home/OpenFromFolderItem.svelte
+#: src/project/sync/SyncHealthBanner.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Sync now"
 msgstr "Sync now"
@@ -4655,6 +4704,7 @@ msgstr "Sync your changes with other FieldWorks Lite users"
 
 #. Sync status label in the project sidebar indicating all changes are in sync with the server.
 #: src/project/ProjectSidebar.svelte
+#: src/project/sync/SyncHealthBanner.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Synced"
 msgstr "Synced"
@@ -4695,6 +4745,7 @@ msgstr "Syncing with the folder..."
 #. Progress indicator
 #: src/project/sync/FolderSyncSection.svelte
 #: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncHealthBanner.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Syncing..."
 msgstr "Syncing..."
@@ -4794,6 +4845,12 @@ msgstr "The number of FieldWorks Classic commits will not necessarily match the 
 msgid "The number of FieldWorks Lite commits will not necessarily match the number of changes shown in the sync result message."
 msgstr "The number of FieldWorks Lite commits will not necessarily match the number of changes shown in the sync result message."
 
+#. Banner at the top of a project, after "N changes are only on this device."
+#. {0} = how long ago, e.g. "10 days ago"
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "The oldest was made {0}."
+msgstr "The oldest was made {0}."
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "The other device declined."
 msgstr "The other device declined."
@@ -4869,6 +4926,10 @@ msgstr "These changes have not been uploaded yet. Ensure you're online and logge
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "They'll be shared automatically once you're connected."
+msgstr "They'll be shared automatically once you're connected."
 
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
 #: src/project/browse/EntryView.svelte
@@ -5098,6 +5159,10 @@ msgstr "Try {0}"
 msgid "Try again"
 msgstr "Try again"
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Try again later. Your changes are still safe on this device."
+msgstr "Try again later. Your changes are still safe on this device."
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Try it"
 msgstr "Try it"
@@ -5198,7 +5263,6 @@ msgstr "Unknown"
 
 #. Generic error notification
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/project/ProjectSidebar.svelte
 msgid "Unknown error"
 msgstr "Unknown error"
 
@@ -5663,6 +5727,10 @@ msgstr "You'll see the entries that need it, a few at a time. Fill them in or sk
 #: src/project/tasks/TaskList.svelte
 msgid "You'll see the words that need it, a few at a time. Fill them in or skip them."
 msgstr "You'll see the words that need it, a few at a time. Fill them in or skip them."
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "You're logged out, so your changes aren't being shared with your team."
+msgstr "You're logged out, so your changes aren't being shared with your team."
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 msgid "You're offline"

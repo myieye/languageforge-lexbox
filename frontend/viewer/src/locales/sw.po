@@ -186,6 +186,14 @@ msgstr "Seva ya {0}"
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr ""
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "{num, plural, one {# change is only on this device.} other {# changes are only on this device.}}"
+msgstr ""
+
+#: src/project/ProjectSidebar.svelte
+msgid "{num, plural, one {# change waiting to sync} other {# changes waiting to sync}}"
+msgstr ""
+
 #. Number of changes in sync operation
 #: src/lib/plugins/PluginSandbox.svelte
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
@@ -983,6 +991,10 @@ msgstr "Kubadilisha sehemu sawa mara mbili, kwa mfano, kunaweza kusababisha kumb
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr ""
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Check your internet connection. Your changes will be shared automatically once you're connected."
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Checking for similar words…"
 #. Status line in the New Entry dialog while searching for possible duplicate entries
@@ -1262,6 +1274,10 @@ msgstr ""
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Couldn't reach the other device. Check that you're on its Wi-Fi network, then try again."
+msgstr ""
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Couldn't reach the server."
 msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -1894,7 +1910,6 @@ msgid "Error checking for updates: {0}"
 msgstr "Hitilafu wakati wa kukagua masasisho: {0}"
 
 #. Error notification
-#: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Error getting sync status"
 msgstr "Hitilafu katika kupata hali ya kuoanisha"
@@ -2721,6 +2736,20 @@ msgstr "Kwenye eneo na mbali"
 msgid "Local only"
 msgstr "Mitaa tu"
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Log in"
+msgstr ""
+
+#: src/project/ProjectSidebar.svelte
+msgid "Logged out"
+msgstr ""
+
+#. Status of the Sync Changes button, read by screen readers and shown as a tooltip
+#. {0} = e.g. "3 changes waiting to sync"
+#: src/project/ProjectSidebar.svelte
+msgid "Logged out, {0}"
+msgstr ""
+
 #. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
@@ -3200,7 +3229,6 @@ msgid "No server"
 msgstr "Hakuna seva"
 
 #. Status text in the project sidebar when the project has no server/sync partner configured.
-#: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "No server configured"
 msgstr "Hakuna seva iliyotengwa"
@@ -3261,7 +3289,6 @@ msgstr ""
 
 #. Status text in the project sidebar indicating the user is not authenticated with the sync server.
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
-#: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Not logged in"
 msgstr "Haijaingia"
@@ -3272,6 +3299,11 @@ msgstr ""
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Not logged in, unable to open file"
+msgstr ""
+
+#. Button that hides the sync banner for a day
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Not now"
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
@@ -3335,6 +3367,12 @@ msgstr ""
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Offline"
 msgstr "Nyuma ya mtandao"
+
+#. Status of the Sync Changes button, read by screen readers and shown as a tooltip
+#. {0} = e.g. "3 changes waiting to sync"
+#: src/project/ProjectSidebar.svelte
+msgid "Offline, {0}"
+msgstr ""
 
 #. Error when offline and trying to download audio
 #: src/lib/components/field-editors/audio-input.svelte
@@ -4613,6 +4651,8 @@ msgstr "Kuoanisha"
 
 #. Dialog title
 #: src/project/ProjectSidebar.svelte
+#: src/project/ProjectSidebar.svelte
+#: src/project/ProjectSidebar.svelte
 #: src/project/SyncDialog.svelte
 msgid "Sync Changes"
 msgstr "Kuoanisha Mabadiliko"
@@ -4621,6 +4661,14 @@ msgstr "Kuoanisha Mabadiliko"
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "Kuoanisha kumekamilika. {0} ilitumiwa kwa FieldWorks Classic. {1} ilitumiwa kwa FieldWorks Lite."
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Sync didn't work."
+msgstr ""
+
+#: src/project/ProjectSidebar.svelte
+msgid "Sync failed"
+msgstr ""
 
 #. Section title
 #: src/project/sync/FwClassicSyncView.svelte
@@ -4632,6 +4680,7 @@ msgid "Sync FieldWorks Lite and FieldWorks Classic in Lexbox"
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
+#: src/project/sync/SyncHealthBanner.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Sync now"
 msgstr ""
@@ -4660,6 +4709,7 @@ msgstr "Kuoanisha mabadiliko yako na watumiaji wengine wa FieldWorks Lite"
 
 #. Sync status label in the project sidebar indicating all changes are in sync with the server.
 #: src/project/ProjectSidebar.svelte
+#: src/project/sync/SyncHealthBanner.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Synced"
 msgstr "Kuoanishwa"
@@ -4700,6 +4750,7 @@ msgstr ""
 #. Progress indicator
 #: src/project/sync/FolderSyncSection.svelte
 #: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncHealthBanner.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Syncing..."
 msgstr "Inaoanisha..."
@@ -4799,6 +4850,12 @@ msgstr "Idadi ya kumbukas za FieldWorks Classic haitabindanishi lazima na idadi 
 msgid "The number of FieldWorks Lite commits will not necessarily match the number of changes shown in the sync result message."
 msgstr "Idadi ya kumbukas za FieldWorks Lite haitabindanishi lazima na idadi ya mabadiliko yaliyoonyeshwa katika ujumbe wa matokeo ya kuoanisha."
 
+#. Banner at the top of a project, after "N changes are only on this device."
+#. {0} = how long ago, e.g. "10 days ago"
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "The oldest was made {0}."
+msgstr ""
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "The other device declined."
 msgstr ""
@@ -4873,6 +4930,10 @@ msgstr "Mabadiliko haya hayajawekwa bado. Hakikisha unaunganishwa na kuingia ili
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
+msgstr ""
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "They'll be shared automatically once you're connected."
 msgstr ""
 
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
@@ -5103,6 +5164,10 @@ msgstr ""
 msgid "Try again"
 msgstr "Jaribu tena"
 
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "Try again later. Your changes are still safe on this device."
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Try it"
 msgstr ""
@@ -5203,7 +5268,6 @@ msgstr "Haijulikani"
 
 #. Generic error notification
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/project/ProjectSidebar.svelte
 msgid "Unknown error"
 msgstr "Hitilafu isiyojulikana"
 
@@ -5667,6 +5731,10 @@ msgstr ""
 #. Step in the "How tasks work" help card.
 #: src/project/tasks/TaskList.svelte
 msgid "You'll see the words that need it, a few at a time. Fill them in or skip them."
+msgstr ""
+
+#: src/project/sync/SyncHealthBanner.svelte
+msgid "You're logged out, so your changes aren't being shared with your team."
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte

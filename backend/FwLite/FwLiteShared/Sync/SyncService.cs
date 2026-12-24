@@ -104,9 +104,10 @@ public class SyncService(
                 return syncResults;
             }
             logger.LogInformation("Synced project {ProjectName} with server", project.Name);
-            UpdateSyncStatus(SyncStatus.Success);
             await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
             await syncRepository.UpdateSyncDate(syncDate);
+            // After the sync date, so listeners that count unsynced changes don't count the ones just sent
+            UpdateSyncStatus(SyncStatus.Success);
             await TryRefreshUserRole(server, project, refreshServerProjects);
             // Best-effort: if the push listener failed to start at project-open (e.g. user was offline), this
             // restarts it now that we know auth + network are healthy. If it's already running, the cache
@@ -208,6 +209,17 @@ public class SyncService(
         var remoteChanges = await remoteChangesPending;
         if (localChanges is null) return null;
         return new PendingCommits(localChanges.Value, remoteChanges);
+    }
+
+    /// <summary>Null for a project that isn't connected to a server.</summary>
+    public async Task<SyncHealth?> GetSyncHealth()
+    {
+        var project = await currentProjectService.GetProjectData();
+        if (!authOptions.Value.TryGetServer(project, out var server)) return null;
+        var login = await oAuthClientFactory.GetClient(server).CheckLogin();
+        var localChanges = await syncRepository.CountPendingCommits();
+        var oldestLocalChange = await syncRepository.GetOldestPendingCommitDate();
+        return new SyncHealth(login, localChanges, oldestLocalChange);
     }
 
     public async Task UploadPendingMedia()

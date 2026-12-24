@@ -1,4 +1,7 @@
 using LcmCrdt.Data;
+using LcmCrdt.Utils;
+using Microsoft.EntityFrameworkCore;
+using SIL.Harmony.Core;
 
 namespace LcmCrdt.Tests.Data;
 
@@ -28,5 +31,21 @@ public class SyncRepositoryTests: IAsyncLifetime
     {
         var latestCommitDate = await _syncRepository.GetLatestSyncedCommitDate();
         latestCommitDate.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetOldestPendingCommitDate_IsTheFirstUnsyncedCommit()
+    {
+        await _syncRepository.UpdateSyncDate(DateTimeOffset.UtcNow);
+        (await _syncRepository.GetOldestPendingCommitDate()).Should().BeNull();
+
+        await _apiFixture.Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "first" } });
+        await _apiFixture.Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "second" } });
+        var commits = await _apiFixture.DbContext.Set<Commit>().AsNoTracking().DefaultOrder().ToListAsync();
+        var first = commits.First(c => !c.Metadata.ExtraMetadata.ContainsKey(CommitHelpers.SyncDateProp));
+        (await _syncRepository.GetOldestPendingCommitDate()).Should().Be(first.HybridDateTime.DateTime);
+
+        await _syncRepository.UpdateSyncDate(DateTimeOffset.UtcNow);
+        (await _syncRepository.GetOldestPendingCommitDate()).Should().BeNull();
     }
 }

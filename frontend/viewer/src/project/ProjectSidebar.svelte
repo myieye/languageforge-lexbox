@@ -8,7 +8,7 @@
   import type {IconClass} from '../lib/icon-class';
   import {useFwLiteConfig} from '../lib/services/service-provider';
   import ProjectDropdown from './ProjectDropdown.svelte';
-  import {t} from 'svelte-i18n-lingui';
+  import {t, plural} from 'svelte-i18n-lingui';
   import ThemePicker from '$lib/components/ThemePicker.svelte';
   import {navigate, useRouter} from 'svelte-routing';
   import type {IProjectModel} from '$lib/dotnet-types';
@@ -21,8 +21,7 @@
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectStats} from '$project/data';
   import {formatNumber} from '$lib/components/ui/format';
-  import {useProjectEventBus} from '$lib/services/event-bus';
-  import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
+  import {useSyncHealth} from '$project/sync/sync-health.svelte';
   import LocalizationPicker from '$lib/i18n/LocalizationPicker.svelte';
   import {useProjectContext} from '$project/project-context.svelte';
   import DevToolsDialog from '$lib/layout/DevToolsDialog.svelte';
@@ -36,9 +35,20 @@
   const projectContext = useProjectContext();
   const features = useFeatures();
   const stats = useProjectStats();
-  const projectEventBus = useProjectEventBus();
-  let syncStatus = $state<SyncStatus>();
-  projectEventBus.onSync(e => syncStatus = e.status);
+  const syncHealth = useSyncHealth();
+
+  // Local-only projects get no indicator
+  const syncState = $derived.by((): {tone: 'synced' | 'waiting' | 'offline' | 'error', text: string, count?: number} | undefined => {
+    if (!syncHealth.connected) return undefined;
+    const count = syncHealth.localChanges || undefined;
+    const waiting = count ? $plural(count, {one: '# change waiting to sync', other: '# changes waiting to sync'}) : undefined;
+    if (syncHealth.loggedOut) return {tone: 'waiting', count, text: waiting ? $t`Logged out, ${waiting}` : $t`Logged out`};
+    if (syncHealth.failed) return {tone: 'error', text: $t`Sync failed`};
+    if (waiting) return {tone: 'waiting', count, text: syncHealth.offline ? $t`Offline, ${waiting}` : waiting};
+    if (syncHealth.offline) return {tone: 'offline', text: $t`Offline`};
+    return {tone: 'synced', text: $t`Synced`};
+  });
+  const syncLabel = $derived(syncState ? `${$t`Sync Changes`}: ${syncState.text}` : undefined);
 
   async function handleProjectSelect(selectedProject: IProjectModel) {
     if (!await confirmLeave()) return;
@@ -140,31 +150,28 @@
           <Sidebar.Menu>
               {#if features.sync}
                 <Sidebar.MenuItem>
-                  <Sidebar.MenuButton onclick={() => syncDialog?.open()} class="justify-between">
+                  <Sidebar.MenuButton onclick={() => syncDialog?.open()} class="justify-between" aria-label={syncLabel}>
                     {#snippet tooltipContent()}
-                      {#if syncStatus === SyncStatus.Offline}
-                        <span>{$t`Offline`}</span>
-                      {:else if syncStatus === SyncStatus.NotLoggedIn}
-                        <span>{$t`Not logged in`}</span>
-                      {:else if syncStatus === SyncStatus.NoServer}
-                        <span>{$t`No server configured`}</span>
-                      {:else if syncStatus === SyncStatus.UnknownError}
-                        <span>{$t`Unknown error`}</span>
-                      {:else if syncStatus === SyncStatus.Success}
-                        <span>{$t`Synced`}</span>
-                      {:else}
-                        <span>{$t`Error getting sync status`}</span>
-                      {/if}
+                      <span>{syncState?.text ?? $t`Sync Changes`}</span>
                     {/snippet}
                     <div class="flex items-center gap-2">
                       <Icon icon="i-mdi-sync"/>
                       <span>{$t`Sync Changes`}</span>
                     </div>
-                    <div
-                      class="size-2 rounded-full"
-                      class:bg-red-500={syncStatus !== SyncStatus.Success}
-                      class:bg-green-500={syncStatus === SyncStatus.Success}
-                    ></div>
+                    {#if syncState}
+                      {#if syncState.count}
+                        <span class="min-w-5 rounded-full bg-amber-500 px-1.5 text-center text-xs font-semibold leading-5 text-amber-950 tabular-nums">
+                          {formatNumber(syncState.count)}
+                        </span>
+                      {:else}
+                        <div class={cn('size-2 rounded-full', {
+                          'bg-green-500': syncState.tone === 'synced',
+                          'bg-amber-500': syncState.tone === 'waiting',
+                          'bg-muted-foreground/50': syncState.tone === 'offline',
+                          'bg-red-500': syncState.tone === 'error',
+                        })}></div>
+                      {/if}
+                    {/if}
                   </Sidebar.MenuButton>
                 </Sidebar.MenuItem>
               {/if}
@@ -259,7 +266,7 @@ e.g. when transitioning to mobile
 <UpdateDialog bind:open={updateDialogOpen}/>
 <TroubleshootDialog bind:this={troubleshootDialog}/>
 {#if features.sync}
-  <SyncDialog bind:this={syncDialog} {syncStatus} />
+  <SyncDialog bind:this={syncDialog} syncStatus={syncHealth.lastStatus} />
 {/if}
 <FeedbackDialog bind:open={feedbackOpen} />
 <PrivacyDialog bind:open={privacyOpen} />

@@ -53,6 +53,8 @@ import {type IAvailableUpdate, UpdateResult} from '$lib/dotnet-types/generated-t
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
+import {DemoSyncService, type DemoSyncCall} from './demo-sync-service';
+import type {ISyncHealth} from '$lib/dotnet-types/generated-types/FwLiteShared/Sync/ISyncHealth';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
 import {foldText} from '$lib/utils/text-match';
@@ -151,6 +153,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     window.lexbox.ServiceProvider.setService(DotnetService.UpdateService, mockUpdateService);
     window.lexbox.ServiceProvider.setService(DotnetService.JsEventListener, mockJsEventListener);
     const customViewService = useCustomViewService();
+    let demoSync: DemoSyncService | undefined;
     window.__PLAYWRIGHT_UTILS__ = {
       demoApi: inMemoryLexboxApi,
       async setWrite(write: boolean) {
@@ -173,6 +176,23 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           projectData: {name: inMemoryLexboxApi.projectName, code: inMemoryLexboxApi.projectName, id: 'demo', clientId: 'demo', role},
         });
       },
+      async setSyncHealth(health: ISyncHealth) {
+        demoSync = new DemoSyncService(health);
+        window.lexbox.ServiceProvider.setService(DotnetService.AuthService, demoSync.authService);
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+          syncService: demoSync.syncService,
+          server: {id: 'demo-server', displayName: 'Demo server', authority: 'https://example.com'},
+        });
+        inMemoryLexboxApi.setSync(true);
+        await projectContext.refetchFeatures();
+      },
+      trackedSyncBannerEvents: () => demoSync?.tracked ?? [],
+      holdDemoSync: (call: DemoSyncCall) => demoSync?.hold(call),
+      releaseDemoSync: (call: DemoSyncCall) => demoSync?.release(call),
     };
 
     window.lexbox.ServiceProvider.setService(DotnetService.CombinedProjectsService, {
@@ -280,6 +300,12 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   #write = true;
+  #sync = false;
+
+  /** Test-only: a project connected to a server, see setSyncHealth */
+  setSync(sync: boolean) {
+    this.#sync = sync;
+  }
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   setWrite(write: boolean) {
@@ -289,6 +315,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   supportedFeatures() {
     return Promise.resolve({
       write: this.#write,
+      sync: this.#sync,
       audio: true,
       customViews: true,
       plugins: true,
