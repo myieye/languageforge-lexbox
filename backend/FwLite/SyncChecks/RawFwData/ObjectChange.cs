@@ -45,7 +45,7 @@ public static class RawChanges
             for (var owner = OwnerOf(id); owner is not null && changedIds.Add(owner); owner = OwnerOf(owner)) { }
         }
         changes.AddRange(onlyDated
-            .Where(o => !changedIds.Contains(o.Id) && (o.Class != "LangProject" || changedIds.Count == 0))
+            .Where(o => !changedIds.Contains(o.Id) && (o.Class != "LangProject" || (changedIds.Count == 0 && onlyDated.All(d => d.Class == "LangProject"))))
             .Select(o => new ObjectChange(o.Id, $"{o.Class}.{DateModified} (nothing else changed)", "")));
         return changes;
 

@@ -145,8 +145,7 @@ public sealed class UpgradeRunner(OldProject old, Action<string> log) : IAsyncDi
         var before = await FwLite.Read();
         var sync = await SyncStep.Run(FwLite, Flex);
         _findings.AddRange(sync.Findings);
-        _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter)
-            .Select(id => new Finding(FindingKind.BrokenOwnership, sync.FlexAfter.Objects.GetValueOrDefault(id)?.Class ?? "(missing object)")));
+        _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter));
         var fwLiteChanges = FwLiteChanges.Between(before, await FwLite.Read(), PendingEdits.ChosenIds);
         var flexChanges = RawChanges.Between(sync.FlexBefore, sync.FlexAfter, PendingEdits.ChosenIds);
         Log($"{_step} changed FwLite", fwLiteChanges);

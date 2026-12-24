@@ -391,7 +391,7 @@ public sealed class World : IAsyncDisposable
     }
 
     private IEnumerable<Finding> FindDamage(RawProject files, EditLog log) => UntouchedData.FindDamage(_startFiles, files, log)
-        .Concat(Ownership.FindNewBreaks(_startFiles, files).Select(id => new Finding(FindingKind.BrokenOwnership, files.Objects.GetValueOrDefault(id)?.Class ?? "(missing object)")));
+        .Concat(Ownership.FindNewBreaks(_startFiles, files));
 
     /// <summary>What is wrong in one place, given what has reached it. That one of two edits had to lose is only reported at the end.</summary>
     private IEnumerable<Finding> Judge(string place, PlaceState state) => new Oracle(Log.KnownTo(place), _start).Judge(state).Where(finding => !IsConflict(finding));

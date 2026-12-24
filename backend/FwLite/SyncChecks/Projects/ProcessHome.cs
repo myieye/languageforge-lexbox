@@ -8,12 +8,10 @@ namespace SyncChecks.Projects;
 /// <summary>
 /// liblcm shares writing system files between all projects of a user, and changes them when it saves a project.
 /// Each test process gets a folder of its own for them, so that results don't depend on the machine or on another test run.
+/// <see cref="WorkspaceProjectLoader"/> does the same for each scenario.
 /// </summary>
 public static class ProcessHome
 {
-    /// <summary>liblcm fails when two projects add the same writing system to the shared folder at the same moment.</summary>
-    public static readonly Lock WritingSystemsLock = new();
-
     // Runs before anything else in this assembly, because liblcm looks up the folder only once.
     // Only Linux and macOS let a process choose this folder.
 #pragma warning disable CA2255 // Meant for libraries that other code uses, and this is a test project
