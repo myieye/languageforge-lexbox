@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import type {ISemanticDomain, IWritingSystem} from '$lib/dotnet-types';
+import type * as SemanticDomains from './semantic-domains';
 import {useSemanticDomainSearch} from './semantic-domain-search.svelte';
 
 const SING = {id: 'de6b15d3-6409-4998-b03d-903133f4ad70', code: '4.2.3.3', name: {en: 'Sing', fr: 'Chanter'}};
@@ -7,7 +8,7 @@ const SING = {id: 'de6b15d3-6409-4998-b03d-903133f4ad70', code: '4.2.3.3', name:
 const project = vi.hoisted(() => ({analysis: [] as string[]}));
 
 vi.mock('./semantic-domains', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./semantic-domains')>()),
+  ...(await importOriginal<typeof SemanticDomains>()),
   useSemanticDomains: () => ({current: [SING]}),
 }));
 vi.mock('./writing-system-service.svelte', () => ({
