@@ -15,8 +15,10 @@
   import {cn} from '$lib/utils';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
+  import {onErrorEvent} from '$lib/errors/global-errors';
   import {useSyncStatusService} from '$lib/services/sync-status-service';
-  import {resource} from 'runed';
+  import {resource, watch} from 'runed';
+  import {useProjectEventBus} from '$lib/services/event-bus';
   import {delay} from '$lib/utils/time';
   import type {SyncTarget} from './sync-target';
 
@@ -25,6 +27,7 @@
     server,
     syncing = $bindable(),
     syncCount = 0,
+    localSyncCount = 0,
     canSync,
     onLoginStatusChange = () => {},
     onSyncedAndUpToDate = () => {},
@@ -35,15 +38,57 @@
     syncing?: SyncTarget;
     /** Bumped by the dialog after each sync; the status reloads when it changes */
     syncCount?: number;
+    /** Bumped after each folder or Wi-Fi sync, which can bring in commits that aren't on Lexbox yet */
+    localSyncCount?: number;
     canSync?: boolean;
     onLoginStatusChange?: (status: 'logged-in' | 'logged-out') => void;
     onSyncedAndUpToDate?: () => void;
   } = $props();
 
   const service = useSyncStatusService();
+  // The status only counts commits that are already on Lexbox, so this device's go up first
+  let uploading = $state(true);
+  let hasUnsentChanges = $state(false);
+  // Any successful Lexbox sync uploaded them. Not on syncCount: folder, Wi-Fi and failed syncs bump it too.
+  useProjectEventBus().onSync(e => {
+    if (e.status === SyncStatus.Success) hasUnsentChanges = false;
+  });
+
+  async function uploadDeviceChanges(): Promise<boolean> {
+    let isSynced = false;
+    try {
+      isSynced = (await service.triggerCrdtSync()).isSynced;
+    } catch (error) {
+      // e.g. Lexbox refused the changes, or this version is too old to read the ones it downloaded
+      onErrorEvent(error instanceof Error ? error : new Error(String(error)));
+    }
+    hasUnsentChanges = !isSynced && await countUnsentChanges() !== 0;
+    return !hasUnsentChanges;
+  }
+
+  // undefined = unknown, which could hide unsent changes
+  async function countUnsentChanges(): Promise<number | undefined> {
+    try {
+      return await service.countUnsentChanges();
+    } catch (error) {
+      console.error('Failed to count unsent changes', error);
+      return undefined;
+    }
+  }
+  let upload = startUpload();
+  watch(() => localSyncCount, () => { upload = startUpload(); }, {lazy: true});
+
+  function startUpload() {
+    uploading = true;
+    const upload = uploadDeviceChanges();
+    void upload.finally(() => uploading = false);
+    return upload;
+  }
+
   // A Lexbox request that can take many seconds, so it only loads once this view is shown.
   // Errors (e.g. Lexbox unreachable) are expected, so they're shown inline instead of thrown.
-  const remote = resource(() => syncCount, async (_, _prev, {signal}) => {
+  const remote = resource(() => ({syncCount, uploading}), async ({uploading}, _prev, {signal}) => {
+    if (uploading) return undefined;
     const status = await service.getStatus();
     // Our calls can't be cancelled, so drop the result if a newer load has started
     signal.throwIfAborted();
@@ -66,8 +111,16 @@
   }
 
   let loading = $derived(remoteStatus === undefined && !remote.error);
+  const notUploadedMessage = $derived($t`Changes on this device haven't been sent to Lexbox yet, so they can't be synced with FieldWorks Classic.`);
 
   async function sync() {
+    // Otherwise the merge would run without this device's changes. The dialog blocks editing and local syncs upload
+    // again, so a successful upload still covers them; a failed one is retried in case the device is back online.
+    if (!await upload) upload = uploadDeviceChanges();
+    if (!await upload) {
+      AppNotification.display(notUploadedMessage, {type: 'warning'});
+      return;
+    }
     const syncPromise = service.triggerFwHeadlessSync();
     AppNotification.promise(syncPromise, {
       loading: $t`Synchronizing FieldWorks Lite and FieldWorks Classic...`,
@@ -125,6 +178,9 @@
 </p>
 {#if remote.error}
   <p class="mb-4 text-center text-sm text-destructive">{$t`Couldn't get the FieldWorks Classic status from Lexbox.`}</p>
+{/if}
+{#if hasUnsentChanges}
+  <p class="mb-4 text-center text-sm text-warning">{notUploadedMessage}</p>
 {/if}
 
 <div class="grid grid-cols-[1fr_auto_1fr] gap-4">
