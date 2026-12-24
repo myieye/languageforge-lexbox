@@ -37,12 +37,14 @@ export function useSemanticDomainSearch() {
     ),
   );
 
+  function search(filter: string) {
+    // Half a megabyte, so only once somebody searches; the results refresh when it's there.
+    if (usesEnglish) loading ??= importExampleWords().then((words) => void (exampleWords = words));
+    return index.search(filter);
+  }
+
   return {
     label: (domain: Domain) => `${domain.code} ${name(domain)}`,
-    search(filter: string) {
-      // Half a megabyte, so only once somebody searches; the results refresh when it's there.
-      if (usesEnglish) loading ??= importExampleWords().then((words) => void (exampleWords = words));
-      return index.search(filter);
-    },
+    search,
   };
 }

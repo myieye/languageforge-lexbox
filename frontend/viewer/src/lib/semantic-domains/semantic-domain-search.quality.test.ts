@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/naming-convention -- .NET writes the project template with these names */
 import {readFileSync} from 'node:fs';
 import {expect, test} from 'vitest';
 import exampleWords from './example-words.en.json';
@@ -143,7 +144,9 @@ test('ordinary words find the domain a person expects', () => {
     word,
     rank: search.search(word).findIndex(({option}) => codes.includes(option)) + 1,
   }));
-  const missing = (limit: number) => ranks.filter(({rank}) => !rank || rank > limit).map(({word}) => word);
+  function missing(limit: number) {
+    return ranks.filter(({rank}) => !rank || rank > limit).map(({word}) => word);
+  }
   // "shoe" and "ladder" find other sensible domains; the standard list doesn't have them where expected.
   expect(missing(3)).toEqual(['shoe', 'ladder']);
   expect(missing(10)).toEqual(['shoe', 'ladder']);
