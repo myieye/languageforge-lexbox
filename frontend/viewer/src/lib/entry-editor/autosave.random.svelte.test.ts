@@ -53,10 +53,10 @@ class Backend {
   constructor(private readonly hasIds: boolean) {}
 
   /** Never answered when the connection is lost meanwhile. */
-  update(before: Entry, after: Entry): Promise<void> {
+  update(before: Entry, after: Entry): Promise<Entry> {
     return new Promise((resolve) => this.#queue.push(() => {
       this.stored = this.#write(clone(before), clone(after), clone(this.stored));
-      resolve();
+      resolve(clone(this.stored));
     }));
   }
 

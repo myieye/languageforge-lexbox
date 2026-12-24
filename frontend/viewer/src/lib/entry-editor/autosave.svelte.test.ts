@@ -125,7 +125,7 @@ describe('Autosave', () => {
   });
 
   describe('while a save is still running', () => {
-    type Save = {before: Word; after: Word; resolve: (result?: unknown) => void; reject: (error: Error) => void};
+    type Save = {before: Word; after: Word; resolve: () => void; reject: (error: Error) => void};
     let saves: Save[];
 
     beforeEach(() => {
@@ -134,8 +134,8 @@ describe('Autosave', () => {
       stop = $effect.root(() => {
         autosave = new Autosave<Word>({
           storageKey: () => 'word:test',
-          load: () => Promise.resolve({...saved}),
-          save: (before, after) => new Promise((resolve, reject) => saves.push({before, after, resolve, reject})),
+          load: () => Promise.resolve(saved && {...saved}),
+          save: (before, after) => new Promise((resolve, reject) => saves.push({before, after, resolve: () => resolve(after), reject})),
           onNotSaved,
         });
       });
@@ -160,7 +160,7 @@ describe('Autosave', () => {
       autosave.save(original, first);
       autosave.save(first, second);
       saves[0].reject(new Error('refused'));
-      await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(first, ['refused']));
+      await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(first, ['refused'], undefined));
       expect(autosave.hasUnsaved('word')).toBe(true);
       saves[1].resolve();
       await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));

@@ -2667,11 +2667,6 @@ msgstr "Hasn't asked to join"
 msgid "Headword"
 msgstr "Headword"
 
-#. Tooltip on a small question-mark icon next to a field label; opens that field's help page
-#: src/lib/entry-editor/FieldHelpIcon.svelte
-msgid "Help"
-msgstr "Help"
-
 #. Sort option: by headword, from the first letter of the alphabet to the last. Use the first and last letter your readers expect
 #: src/project/browse/sort/SortMenu.svelte
 msgid "Headword A-Z"
@@ -2681,6 +2676,11 @@ msgstr "Headword A-Z"
 #: src/project/browse/sort/SortMenu.svelte
 msgid "Headword Z-A"
 msgstr "Headword Z-A"
+
+#. Tooltip on a small question-mark icon next to a field label; opens that field's help page
+#: src/lib/entry-editor/FieldHelpIcon.svelte
+msgid "Help"
+msgstr "Help"
 
 #: src/project/ProjectSidebar.svelte
 msgid "Help & More"
@@ -5891,6 +5891,7 @@ msgstr "Unsaved changes"
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/entry-editor/link-loops.ts
@@ -6101,9 +6102,9 @@ msgstr "View"
 msgid "View {0}"
 msgstr "View {0}"
 
-#: src/project/browse/EditorViewOptions.svelte
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte
+#: src/project/browse/EditorViewOptions.svelte
 #: src/project/browse/EntryListViewOptions.svelte
 #: src/project/browse/EntryListViewOptions.svelte
 msgid "View options"
