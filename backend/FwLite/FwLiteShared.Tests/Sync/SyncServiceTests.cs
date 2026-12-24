@@ -235,21 +235,17 @@ public class SyncServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AnEditTheSyncSkipped_BecauseTheClockRanAhead_StaysUnsentUntilItIsSent()
+    public async Task AnEditMadeAfterTheClockRanAhead_IsSentAtOnce()
     {
         var start = DateTimeOffset.UtcNow;
         _clock.UtcNow = start.AddHours(1);
         await _device.Edit();
         await _device.Sync.ExecuteSync();
-        // Dated the same as the previous one, because time in a project never goes back
+        // Harmony dates it after the previous one, so the server doesn't seem to have it already
         _clock.UtcNow = start;
         await _device.Edit();
         _clock.UtcNow = start.AddHours(2);
         await _device.Edit();
-
-        await _device.Sync.ExecuteSync();
-        _lexbox.Commits.Should().HaveCount(2, "Harmony only sends what is newer than the server's newest");
-        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
 
         await _device.Sync.ExecuteSync();
         _lexbox.Commits.Should().HaveCount(3);
