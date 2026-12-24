@@ -10,12 +10,11 @@ namespace FwHeadless.Services;
 /// </summary>
 /// <param name="Id">Marks the hg commit of this merge, so that a later sync can tell whether the merge got there</param>
 /// <param name="FwDataWriteTimeBeforeSave">Until the fwdata file has another one, the merge isn't in it</param>
-/// <param name="Fork">The name of the database with the merge. Null if an older FwHeadless merged straight into the project's own database.</param>
 /// <param name="Sent">
 /// FieldWorks has everything. From then on the merge must be finished: FW Lite users may already have it, and doing it again
 /// would write FieldWorks' values over what they have changed since.
 /// </param>
-public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataWriteTimeBeforeSave, string? Fork = null, bool Sent = false)
+public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataWriteTimeBeforeSave, bool Sent = false)
 {
     /// <summary>FieldWorks users see this in the project's history</summary>
     public string CommitMessage => $"FieldWorks Lite sync {Id}";
@@ -45,28 +44,27 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
         if (Exists(project)) throw new InvalidOperationException("The last merge has to be finished or given up first");
         if (Directory.Exists(Folder(project))) Directory.Delete(Folder(project), recursive: true);
         Directory.CreateDirectory(Folder(project));
-        return Path.Join(Folder(project), $"{Guid.NewGuid():N}.sqlite");
+        // Always the same, see CreateFork
+        return ForkPath(project);
     }
 
-    public string? ForkPath(FwDataProject project, PendingMerge pendingMerge) =>
-        pendingMerge.Fork is null ? null : Path.Join(Folder(project), pendingMerge.Fork);
+    public static string ForkPath(FwDataProject project) => Path.Join(Folder(project), "fork.sqlite");
 
     /// <summary>
     /// Call this after merging and before saving FwData: if the process stops in between, the next sync can tell that nothing was saved.
     /// The other way round, it couldn't tell that something was.
     /// </summary>
     /// <param name="fork">The database with the merge. Must not have been synced with Lexbox since: the snapshot is taken from it, and may only have what was merged.</param>
-    /// <param name="nothingToSend">The merge has no changes for FieldWorks, and FwData is saved already</param>
-    public virtual async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project, bool nothingToSend = false)
+    public virtual async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project)
     {
         await projectSnapshotService.WriteProjectSnapshot(fork, SnapshotPath(project));
-        var pendingMerge = new PendingMerge(Guid.NewGuid().ToString("N")[..8], DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(project.FilePath),
-            Path.GetFileName(fork.Project.DbPath), Sent: nothingToSend);
+        var pendingMerge = new PendingMerge(Guid.NewGuid().ToString("N")[..8], DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(project.FilePath));
         // Written last, so when it exists, the snapshot is complete
         await WriteState(project, pendingMerge);
         return pendingMerge;
     }
 
+    /// <summary>FieldWorks has the merge, or the merge has nothing for it</summary>
     public virtual async Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
     {
         pendingMerge = pendingMerge with { Sent = true };

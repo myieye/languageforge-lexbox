@@ -1,6 +1,5 @@
 using System.Reflection;
 using FwLiteProjectSync.Tests.Fixtures;
-using LexCore.Sync;
 using MiniLcm.Models;
 using SIL.LCModel;
 
@@ -27,25 +26,22 @@ public class SyncSaveTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task BeforeSave_GetsTheResultWhileNothingIsSaved()
+    public async Task BeforeSave_IsCalledWhenAllIsMergedAndNothingIsSaved()
     {
         var snapshot = await _fixture.RegenerateAndGetSnapshot();
         var entry = await _fixture.CrdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "new" } } });
-        SyncResult? resultBeforeSave = null;
         var unsaved = false;
         var autoSave = true;
         // the import has stopped it already, but usually a project is loaded anew for each sync
         AutoSaveTimer().Start();
 
-        var result = await _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot, beforeSave: async merged =>
+        var result = await _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot, beforeSave: async () =>
         {
-            resultBeforeSave = merged;
             (await _fixture.FwDataApi.GetEntry(entry.Id)).Should().NotBeNull("the merge should be done");
             unsaved = _fixture.FwDataApi.Cache.ServiceLocator.GetInstance<IUndoStackManager>().HasUnsavedChanges;
             autoSave = AutoSaveTimer().Enabled;
         });
 
-        resultBeforeSave.Should().Be(result);
         result.FwdataChanges.Should().Be(1);
         unsaved.Should().BeTrue();
         // it could save half of a merge

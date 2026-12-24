@@ -296,11 +296,12 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             null!);
 
         syncService
-            .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false, It.IsAny<Func<SyncResult, Task>?>()))
-            .Returns(async (IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _, Func<SyncResult, Task>? beforeSave) =>
+            .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false, It.IsAny<Func<Task>?>()))
+            .Returns(async (IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _, Func<Task>? beforeSave) =>
             {
                 RecordMerge(Sync, fwdataApi);
-                if (beforeSave is not null) await beforeSave(syncResult);
+                if (beforeSave is not null) await beforeSave();
+                if (syncResult.FwdataChanges > 0) File.SetLastWriteTimeUtc(fwdataApi.Project.FilePath, DateTime.UtcNow.AddSeconds(1));
                 return syncResult;
             });
 
@@ -326,10 +327,10 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         pendingMergeService.Setup(s => s.Get(It.IsAny<FwDataProject>())).ReturnsAsync((PendingMerge?)null);
         pendingMergeService.Setup(s => s.NewForkPath(It.IsAny<FwDataProject>())).CallBase();
         pendingMergeService
-            .Setup(s => s.Start(It.IsAny<CrdtMiniLcmApi>(), It.IsAny<FwDataProject>(), It.IsAny<bool>()))
+            .Setup(s => s.Start(It.IsAny<CrdtMiniLcmApi>(), It.IsAny<FwDataProject>()))
             .Callback(() => Steps.Add(StartPendingMerge))
-            .ReturnsAsync((CrdtMiniLcmApi fork, FwDataProject _, bool nothingToSend) =>
-                new PendingMerge("0a1b2c3d", DateTimeOffset.UtcNow, DateTime.UtcNow, Path.GetFileName(fork.Project.DbPath), nothingToSend));
+            .ReturnsAsync((CrdtMiniLcmApi _, FwDataProject project) =>
+                new PendingMerge("0a1b2c3d", DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(project.FilePath)));
         pendingMergeService
             .Setup(s => s.MarkSent(It.IsAny<FwDataProject>(), It.IsAny<PendingMerge>()))
             .Callback(() => Steps.Add(MarkSent))

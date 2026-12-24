@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
@@ -147,8 +146,8 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     /// <summary>Runs once, when a merge has compared everything and has written nothing down yet</summary>
     public Func<Task>? DuringNextMerge { get; set; }
 
-    /// <summary>The next merge says that it changes FwData, even if it doesn't. Then there is nothing to commit.</summary>
-    public bool CountTooManyChanges { get; set; }
+    /// <summary>Merges say that they change nothing in FwData, even if they do</summary>
+    public bool CountNoFwDataChanges { get; set; }
 
     public bool LexboxIsDown { get; set; }
 
@@ -224,8 +223,10 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         }
     }
 
-    public async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateSnapshot(bool discardPendingMerge = false, bool whileSyncing = false)
+    public async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateSnapshot(bool discardPendingMerge = false, bool whileSyncing = false,
+        bool preserveAllFieldWorksCommits = false)
     {
+        _killed = false;
         await using var services = BuildServices();
         await using var scope = services.CreateAsyncScope();
         var projectContext = scope.ServiceProvider.GetRequiredService<CurrentProjectService>();
@@ -240,30 +241,12 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             scope.ServiceProvider.GetRequiredService<PendingMergeService>(),
             SyncHostedService,
             scope.ServiceProvider.GetRequiredService<SnapshotAtCommitService>(),
+            scope.ServiceProvider.GetRequiredService<CrdtProjectsService>(),
+            scope.ServiceProvider.GetRequiredService<CrdtSyncService>(),
             Options.Create(Config),
             lastCommit.Id,
+            preserveAllFieldWorksCommits: preserveAllFieldWorksCommits,
             discardPendingMerge: discardPendingMerge);
-    }
-
-    /// <summary>Turns the pending merge into one of the FwHeadless before this one, which merged in its own database and noted less</summary>
-    public async Task MakePendingMergeOlder()
-    {
-        var folder = Path.Join(FwDataProject.ProjectsPath, "pending_merge");
-        var fork = Directory.GetFiles(folder, "*.sqlite").Single();
-        await using (var services = BuildServices())
-        await using (var forkScope = services.CreateAsyncScope())
-        await using (var serverScope = services.CreateAsyncScope())
-        {
-            await forkScope.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", fork));
-            await serverScope.ServiceProvider.OpenCrdtProject(ServerProject);
-            await serverScope.ServiceProvider.GetRequiredService<DataModel>().SyncWith(forkScope.ServiceProvider.GetRequiredService<DataModel>());
-        }
-        foreach (var file in Directory.GetFiles(folder, "*.sqlite*")) File.Delete(file);
-        var statePath = Path.Join(folder, "state.json");
-        var state = JsonNode.Parse(await File.ReadAllTextAsync(statePath))!.AsObject();
-        state.Remove("Fork").Should().BeTrue();
-        state.Remove("Sent").Should().BeTrue();
-        await File.WriteAllTextAsync(statePath, state.ToJsonString());
     }
 
     /// <summary>What an admin does to a broken repository</summary>
@@ -419,10 +402,10 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         MiniLcmApiValidationWrapperFactory validation, CrdtProjectsService projects, FwDataFactory factory)
         : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory)
     {
-        public override Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
-            Func<SyncResult, Task>? beforeSave = null)
+        public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
+            Func<Task>? beforeSave = null)
         {
-            return base.Sync(crdtApi, fwdataApi, projectSnapshot, dryRun, async result =>
+            var result = await base.Sync(crdtApi, fwdataApi, projectSnapshot, dryRun, async () =>
             {
                 if (simulation.DuringNextMerge is { } action)
                 {
@@ -430,18 +413,17 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
                     await action();
                 }
                 simulation.CrashAt(CrashPoint.BeforeRecordingTheMerge);
-                if (simulation.CountTooManyChanges) result = result with { FwdataChanges = result.FwdataChanges + 1 };
-                simulation.CountTooManyChanges = false;
-                if (beforeSave is not null) await beforeSave(result);
+                if (beforeSave is not null) await beforeSave();
             });
+            return simulation.CountNoFwDataChanges ? result with { FwdataChanges = 0 } : result;
         }
     }
 
     private sealed class KillablePendingMerges(SyncSimulation simulation, ProjectSnapshotService snapshots) : PendingMergeService(snapshots)
     {
-        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project, bool nothingToSend = false)
+        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project)
         {
-            var pendingMerge = await base.Start(fork, project, nothingToSend);
+            var pendingMerge = await base.Start(fork, project);
             simulation.CrashAt(CrashPoint.BeforeSavingFwData);
             return pendingMerge;
         }

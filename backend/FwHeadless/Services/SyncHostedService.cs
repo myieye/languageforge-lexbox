@@ -392,10 +392,8 @@ public class SyncWorker(
         await using (var fork = await projectsService.CreateFork(crdtProject, pendingMergeService.NewForkPath(fwDataProject), FieldWorksClientId))
         {
             using var stampFieldWorks = StampFieldWorks(fork.Services);
-            result = await syncService.Sync(fork.Api, fwdataApi, projectSnapshot, beforeSave: async merged =>
-            {
-                if (merged.FwdataChanges > 0) pendingMerge = await pendingMergeService.Start(fork.Api, fwDataProject);
-            });
+            result = await syncService.Sync(fork.Api, fwdataApi, projectSnapshot,
+                beforeSave: async () => pendingMerge = await pendingMergeService.Start(fork.Api, fwDataProject));
 
             logger.LogInformation("Sync result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}", result.CrdtChanges, result.FwdataChanges);
 
@@ -415,11 +413,12 @@ public class SyncWorker(
             If none of the changes needed to be applied to fw (i.e. also no fw changes), those same changes were maybe/presumably already made in fw as well.
             If the same change was made in both fwdata and crdt, no changes would be detected, but we still need that change to get into the snapshot
             */
-            pendingMerge ??= await pendingMergeService.Start(fork.Api, fwDataProject, nothingToSend: true);
         }
+        if (pendingMerge is null) throw new InvalidOperationException("The merge was saved without being recorded");
 
-        // If it fails from here on, the merge stays pending, and the next sync finishes it
-        if (pendingMerge.Sent)
+        // If it fails from here on, the merge stays pending, and the next sync finishes it.
+        // Whether there is something to send doesn't depend on FwdataChanges, because a change that isn't counted would never be sent.
+        if (!pendingMerge.MayBeSaved(fwDataProject))
         {
             logger.LogInformation("No Send/Receive needed after CRDT sync as no FW changes were made by the sync");
         }
@@ -442,8 +441,8 @@ public class SyncWorker(
                 return new SyncJobResult(SyncJobStatusEnum.SendReceiveFailed, $"Send/Receive after CRDT sync failed: {srResult.Output}");
             }
             logger.LogInformation("Send/Receive result after CRDT sync: {Output}", srResult.Output);
-            pendingMerge = await pendingMergeService.MarkSent(fwDataProject, pendingMerge);
         }
+        pendingMerge = await pendingMergeService.MarkSent(fwDataProject, pendingMerge);
 
         return await PublishAndFinish(pendingMerge, fwDataProject) ?? new SyncJobResult(result);
     }
@@ -457,9 +456,8 @@ public class SyncWorker(
     private async Task<SyncJobResult?> PublishAndFinish(PendingMerge pendingMerge, FwDataProject fwDataProject)
     {
         SyncJobResult? failure = null;
-        if (pendingMergeService.ForkPath(fwDataProject, pendingMerge) is { } forkPath)
+        await using (var fork = await projectsService.OpenFork(new CrdtProject("crdt", PendingMergeService.ForkPath(fwDataProject))))
         {
-            await using var fork = await projectsService.OpenFork(new CrdtProject("crdt", forkPath));
             var crdtSyncService = services.GetRequiredService<CrdtSyncService>();
             try
             {
@@ -475,7 +473,6 @@ public class SyncWorker(
                 failure = new SyncJobResult(SyncJobStatusEnum.CrdtSyncFailed, $"FieldWorks has the changes, but Lexbox doesn't have them yet: {e.Message}");
             }
         }
-        // Otherwise the merge is in our own database, which has just been synced
         pendingMergeService.Finish(fwDataProject);
         return failure;
     }

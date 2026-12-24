@@ -10,6 +10,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using LcmCrdt.Data;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.Project;
 using Microsoft.Data.Sqlite;
@@ -362,17 +363,31 @@ public partial class CrdtProjectsService(
     /// <summary>
     /// Copies a project's database so that both can be written to and synced from then on.
     /// </summary>
-    /// <param name="path">Must never have been used before, because connections and migrations are remembered by path</param>
+    /// <param name="path">
+    /// Where no file is. Forks that come one after the other should have the same path: Harmony's locks, for example, are kept for every path.
+    /// </param>
     /// <param name="clientId">
     /// Must not be the source's: Harmony takes two databases with the same client id for one, and would leave out commits.
     /// May be the same for each fork, as long as the source has all commits of the earlier ones that were ever uploaded.
     /// </param>
     public async Task<CrdtProjectCopy> CreateFork(CrdtProject source, string path, Guid clientId)
     {
+        // What is remembered of an earlier fork at the same path
+        ReleaseDb(path);
+        provider.GetRequiredService<SetupCollationInterceptor>().InvalidateWritingSystems(LcmCrdtKernel.DbConnectionString(path));
+
         await CopyDb(source, path);
         var fork = await OpenFork(new CrdtProject(source.Name, path));
-        await fork.Services.GetRequiredService<CurrentProjectService>().ChangeClientId(clientId);
-        return fork;
+        try
+        {
+            await fork.Services.GetRequiredService<CurrentProjectService>().ChangeClientId(clientId);
+            return fork;
+        }
+        catch
+        {
+            await fork.DisposeAsync();
+            throw;
+        }
     }
 
     /// <summary>
