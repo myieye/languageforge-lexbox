@@ -1,4 +1,5 @@
 using FwLiteShared.Events;
+using LcmCrdt;
 using LexCore.Utils;
 using MiniLcm;
 using MiniLcm.Models;
@@ -75,6 +76,9 @@ public partial class MiniLcmApiNotifyWrapper(
         bus.PublishEntriesChanged(project, changedEntryIds, deletedEntryIds);
     }
 
+    private static IEnumerable<Guid> LinkedEntryIds(Entry entry) =>
+        entry.Components.Concat<IObjectWithId>(entry.ComplexForms).Concat(entry.VariantOf).Concat(entry.Variants).SelectMany(EntryOwnership.GetOwners).Select(owner => owner.Id);
+
     // ********** Overrides go here **********
 
     async Task<Entry> IMiniLcmWriteApi.CreateEntry(Entry entry, CreateEntryOptions? options)
@@ -82,13 +86,7 @@ public partial class MiniLcmApiNotifyWrapper(
         await using var _ = BeginTrackingChanges();
         var result = await _api.CreateEntry(entry, options);
         // Links created with the entry change the entries at their other ends too.
-        NotifyEntriesChanged([
-            result.Id,
-            .. result.Components.Select(c => c.ComponentEntryId),
-            .. result.ComplexForms.Select(c => c.ComplexFormEntryId),
-            .. result.VariantOf.Select(v => v.MainEntryId),
-            .. result.Variants.Select(v => v.VariantEntryId),
-        ]);
+        NotifyEntriesChanged([result.Id, .. LinkedEntryIds(result)]);
         return result;
     }
 
@@ -241,15 +239,7 @@ public partial class MiniLcmApiNotifyWrapper(
         await using var _ = BeginTrackingChanges();
         var entry = await _api.GetEntry(id);
         await _api.DeleteEntry(id);
-        if (entry is not null)
-        {
-            NotifyEntriesChanged([
-                .. entry.Components.Select(c => c.ComponentEntryId),
-                .. entry.ComplexForms.Select(c => c.ComplexFormEntryId),
-                .. entry.VariantOf.Select(v => v.MainEntryId),
-                .. entry.Variants.Select(v => v.VariantEntryId),
-            ]);
-        }
+        if (entry is not null) NotifyEntriesChanged([.. LinkedEntryIds(entry)]);
         NotifyEntryDeleted(id);
     }
 

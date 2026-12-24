@@ -106,14 +106,16 @@ public class SyncResultsProcessor(
 
             var changedEntryIds = new List<Guid>();
             await foreach (var entryId in syncResults.MissingFromLocal
-                               .SelectMany(c => c.Snapshots, (commit, snapshot) => snapshot.Entity)
+                               .SelectMany(c => c.Snapshots, (commit, snapshot) => snapshot.Entity.DbObject)
+                               .OfType<IObjectWithId>()
+                               // comments aren't part of what an entry shows, they have their own notification
+                               .Where(o => o is not (CommentThread or UserComment))
                                .ToAsyncEnumerable()
-                               .SelectMany(e => GetEntryId(e.DbObject as IObjectWithId))
-                               .Concat(syncResults.MissingFromLocal.ToAsyncEnumerable().SelectMany(MovedFromEntryIds))
+                               .Concat(syncResults.MissingFromLocal.ToAsyncEnumerable().SelectMany(BeforeMoves))
+                               .SelectMany(dataModel.GetEntryIds)
                                .Distinct())
             {
-                if (entryId is null || deletedEntryIds.Contains(entryId.Value)) continue;
-                changedEntryIds.Add(entryId.Value);
+                if (!deletedEntryIds.Contains(entryId)) changedEntryIds.Add(entryId);
             }
 
             if (changedEntryIds.Count == 0 && deletedEntryIds.Count == 0) return;
@@ -195,46 +197,13 @@ public class SyncResultsProcessor(
     }
 
     // A snapshot only names the new parent, so a moved sense or example's old entry is read from before the move.
-    private async IAsyncEnumerable<Guid?> MovedFromEntryIds(Commit commit)
+    private async IAsyncEnumerable<IObjectWithId> BeforeMoves(Commit commit)
     {
         foreach (var change in commit.ChangeEntities.Select(c => c.Change))
         {
-            switch (change)
-            {
-                case MoveSenseToEntryChange move:
-                    yield return (await dataModel.GetBeforeCommit<Sense>(commit.Id, move.EntityId))?.EntryId;
-                    break;
-                case MoveExampleSentenceToSenseChange move:
-                    var example = await dataModel.GetBeforeCommit<ExampleSentence>(commit.Id, move.EntityId);
-                    if (example is not null) yield return (await dataModel.GetLatest<Sense>(example.SenseId))?.EntryId;
-                    break;
-            }
-        }
-    }
-
-    private async IAsyncEnumerable<Guid?> GetEntryId(IObjectWithId? entity)
-    {
-        switch (entity)
-        {
-            case Entry entry:
-                yield return entry.Id;
-                break;
-            case Sense sense:
-                yield return sense.EntryId;
-                break;
-            case ExampleSentence exampleSentence:
-                yield return (await dataModel.GetLatest<Sense>(exampleSentence.SenseId))?.EntryId;
-                break;
-            case ComplexFormComponent complexFormComponent:
-                yield return complexFormComponent.ComplexFormEntryId;
-                yield return complexFormComponent.ComponentEntryId;
-                break;
-            case Variant variant:
-                yield return variant.VariantEntryId;
-                yield return variant.MainEntryId;
-                break;
-            default:
-                break;
+            if (change is MoveSenseToEntryChange or MoveExampleSentenceToSenseChange
+                && await dataModel.GetBeforeCommit<IObjectWithId>(commit.Id, change.EntityId) is { } before)
+                yield return before;
         }
     }
 }
