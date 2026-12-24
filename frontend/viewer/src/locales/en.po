@@ -36,6 +36,11 @@ msgstr "“{0}” can now make changes without asking. You can change this from 
 msgid "“{0}” changed an entry"
 msgstr "“{0}” changed an entry"
 
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "\"{0}\" is already in the dictionary. Answer below when you like."
+msgstr "\"{0}\" is already in the dictionary. Answer below when you like."
+
+#: src/project/tasks/collect/ExistingWords.svelte
 #: src/project/tasks/collect/ExistingWords.svelte
 msgid "\"{0}\" is already in the dictionary. Is it one of these?"
 msgstr "\"{0}\" is already in the dictionary. Is it one of these?"
@@ -177,17 +182,17 @@ msgstr "{0} MB"
 msgid "{0} of {1}"
 msgstr "{0} of {1}"
 
-#: src/project/tasks/collect/DomainOverview.svelte
-#: src/project/tasks/collect/DomainOverview.svelte
-msgid "{0} of {1} domains have words"
-msgstr "{0} of {1} domains have words"
-
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #: src/project/tasks/SubjectPopup.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "{0} of {1} done"
 msgstr "{0} of {1} done"
+
+#: src/project/tasks/collect/DomainOverview.svelte
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "{0} of {1} topics have words"
+msgstr "{0} of {1} topics have words"
 
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "{0} replies"
@@ -855,7 +860,6 @@ msgstr "Auto syncing. Last sync: #"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
-#: src/project/tasks/collect/ExistingWords.svelte
 msgid "Back"
 msgstr "Back"
 
@@ -2663,6 +2667,10 @@ msgstr "Learn more"
 msgid "Leave"
 msgstr "Leave"
 
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "Leave it out"
+msgstr "Leave it out"
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Leave this empty unless support gives you a value."
 msgstr "Leave this empty unless support gives you a value."
@@ -3201,10 +3209,6 @@ msgstr "No devices found. Make sure you're on the same Wi-Fi network."
 msgid "No Dictionaries found"
 msgstr "No Dictionaries found"
 
-#: src/project/tasks/collect/DomainOverview.svelte
-msgid "No domains found. Try a more general word."
-msgstr "No domains found. Try a more general word."
-
 #. Relevant view: Classic
 #. Lite view equivalent: "No words found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
@@ -3303,6 +3307,10 @@ msgstr "No similar entries found"
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "No similar words found"
 msgstr "No similar words found"
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "No topics found. Try a more general word."
+msgstr "No topics found. Try a more general word."
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."

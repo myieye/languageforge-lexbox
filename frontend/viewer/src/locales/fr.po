@@ -41,6 +41,11 @@ msgstr ""
 msgid "“{0}” changed an entry"
 msgstr ""
 
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "\"{0}\" is already in the dictionary. Answer below when you like."
+msgstr ""
+
+#: src/project/tasks/collect/ExistingWords.svelte
 #: src/project/tasks/collect/ExistingWords.svelte
 msgid "\"{0}\" is already in the dictionary. Is it one of these?"
 msgstr ""
@@ -182,16 +187,16 @@ msgstr "{0} MB"
 msgid "{0} of {1}"
 msgstr ""
 
-#: src/project/tasks/collect/DomainOverview.svelte
-#: src/project/tasks/collect/DomainOverview.svelte
-msgid "{0} of {1} domains have words"
-msgstr ""
-
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #: src/project/tasks/SubjectPopup.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "{0} of {1} done"
+msgstr ""
+
+#: src/project/tasks/collect/DomainOverview.svelte
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "{0} of {1} topics have words"
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentThread.svelte
@@ -860,7 +865,6 @@ msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
-#: src/project/tasks/collect/ExistingWords.svelte
 msgid "Back"
 msgstr "Précédent"
 
@@ -2668,6 +2672,10 @@ msgstr "En savoir plus"
 msgid "Leave"
 msgstr ""
 
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "Leave it out"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Leave this empty unless support gives you a value."
 msgstr ""
@@ -3206,10 +3214,6 @@ msgstr ""
 msgid "No Dictionaries found"
 msgstr "Aucun dictionnaire trouvé"
 
-#: src/project/tasks/collect/DomainOverview.svelte
-msgid "No domains found. Try a more general word."
-msgstr ""
-
 #. Relevant view: Classic
 #. Lite view equivalent: "No words found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
@@ -3308,6 +3312,10 @@ msgstr "Aucune entrée similaire trouvée"
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "No similar words found"
 msgstr "Aucun mot similaire trouvé"
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "No topics found. Try a more general word."
+msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."

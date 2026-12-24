@@ -7,7 +7,7 @@
   import {plural, t} from 'svelte-i18n-lingui';
   import {useDomainQuestions} from './domain-questions.svelte';
   import type {Domain, DomainNode, DomainTree} from './domain-tree';
-  import {useCollectDrafts} from './draft.svelte';
+  import {useCollectDrafts, type Draft} from './draft.svelte';
   import ExistingWords from './ExistingWords.svelte';
   import WordRow from './WordRow.svelte';
   import type {AddResult, CollectedWord, WordCollection} from './word-collection.svelte';
@@ -36,9 +36,10 @@
   const draft = untrack(() => drafts.read(node.domain.id));
   let word = $state(draft.word);
   let gloss = $state(draft.gloss);
-  $effect(() => drafts.write(domain.id, {word, gloss}));
+  // Words that exist with another meaning wait in the list for an answer, so that nobody has to stop typing.
+  let open = $state<Draft[]>(draft.open ?? []);
+  $effect(() => drafts.write(domain.id, {word, gloss, open: $state.snapshot(open)}));
 
-  let ask = $state<CollectedWord[]>();
   let message = $state('');
   let undo = $state<() => void>();
   let wordInput = $state<HTMLElement | null>(null);
@@ -58,41 +59,46 @@
 
   function clear() {
     word = gloss = '';
-    ask = undefined;
     // Synchronous, so that the phone keeps its keyboard open.
     wordInput?.focus();
   }
 
-  /** Returns false when a question about existing words has to be answered first. */
-  function add(evenIfExists = false): boolean {
-    if (!word.trim()) {
-      wordInput?.focus();
-      return !gloss.trim();
-    }
-    const result = collection.add(domain, word.trim(), gloss.trim(), evenIfExists);
+  function add() {
+    const typed = {word: word.trim(), gloss: gloss.trim()};
+    if (!typed.word) return wordInput?.focus();
+    const result = collection.add(domain, typed.word, typed.gloss);
     if (result.kind === 'ask') {
-      ask = result.existing;
-      return false;
-    }
-    announce(result);
+      if (!open.some((other) => other.word === typed.word && other.gloss === typed.gloss)) open = [typed, ...open];
+      undo = undefined;
+      message = $t`"${typed.word}" is already in the dictionary. Answer below when you like.`;
+    } else announce(result);
     clear();
-    return true;
   }
 
-  function link(existing: CollectedWord) {
+  function answered(item: Draft) {
+    open = open.filter((other) => other !== item);
+  }
+
+  function addAnyway(item: Draft) {
+    const result = collection.add(domain, item.word, item.gloss, true);
+    answered(item);
+    if (result.kind !== 'ask') announce(result);
+  }
+
+  function link(item: Draft, existing: CollectedWord) {
     announce({kind: 'linked', word: collection.link(domain, existing)});
-    clear();
+    answered(item);
   }
 
   function onkeydown(event: KeyboardEvent) {
     if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     if (event.currentTarget === wordInput && word.trim()) glossInput?.focus();
-    else add(!!ask);
+    else add();
   }
 
   function goTo(target: DomainNode) {
-    if (word.trim() && !add()) return;
+    if (word.trim()) add();
     onOpen(target.domain);
   }
 
@@ -137,7 +143,7 @@
   <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
     <div class="flex flex-col gap-1">
       <Label for="collect-word">{$t`Word`} <span class="text-muted-foreground font-normal">{collection.wordWs.name}</span></Label>
-      <Input id="collect-word" bind:ref={wordInput} bind:value={word} oninput={() => ask = undefined} {onkeydown} enterkeyhint="next" dir="auto"
+      <Input id="collect-word" bind:ref={wordInput} bind:value={word} {onkeydown} enterkeyhint="next" dir="auto"
         autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck={false} class="h-12 text-lg md:text-lg"
         aria-describedby={domainQuestions.length ? 'domain-question' : undefined} />
     </div>
@@ -148,14 +154,22 @@
     </div>
     <Button class="h-12" icon="i-mdi-plus" onclick={() => add()}>{$t`Add`}</Button>
   </div>
-  {#if ask}
-    <ExistingWords {word} gloss={gloss.trim()} domainName={name(domain)} existing={ask} onLink={link} onNew={() => add(true)}
-      onCancel={() => { ask = undefined; wordInput?.focus(); }} />
-  {/if}
   <div class="text-muted-foreground flex min-h-6 items-center gap-2 text-sm">
     <span role="status">{message}</span>
     {#if undo}<Button variant="link" class="h-auto min-h-6 px-0" onclick={() => { undo?.(); undo = undefined; message = ''; }}>{$t`Undo`}</Button>{/if}
   </div>
+
+  {#each open as item (item.word + item.gloss)}
+    <ExistingWords
+      word={item.word}
+      gloss={item.gloss}
+      domainName={name(domain)}
+      existing={collection.existing(item.word)}
+      onLink={(existing) => link(item, existing)}
+      onNew={() => addAnyway(item)}
+      onCancel={() => answered(item)}
+    />
+  {/each}
 
   <div>
     <h3 class="text-muted-foreground mb-2 text-sm font-medium">
@@ -171,8 +185,9 @@
     {/if}
   </div>
 
+  <!-- Sticky, so that it is in reach below a long list of words. -->
   {#if next}
-    <Button variant="outline" class="h-auto min-h-12 justify-between text-start whitespace-normal" onclick={() => goTo(next)}>
+    <Button variant="outline" class="bg-background h-auto [@media(min-height:600px)]:sticky [@media(min-height:600px)]:bottom-0 min-h-12 shrink-0 justify-between text-start whitespace-normal" onclick={() => goTo(next)}>
       <span>{$t`Next: ${next.domain.code} ${name(next.domain)}`}</span>
       <i class="i-mdi-arrow-right size-5 shrink-0 rtl:rotate-180"></i>
     </Button>

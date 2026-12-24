@@ -31,9 +31,17 @@
   const openNode = $derived(openId ? tree.get(openId) : undefined);
   const level = $derived((openNode?.children ?? tree.roots).filter(shown));
   const total = $derived(coverage(openNode ? [openNode] : tree.roots, collection.hasWords));
-  const found = $derived(filter.trim()
-    ? domainSearch.search(filter).map(result => tree.get(result.option.id)).filter(node => !!node).filter(shown).slice(0, MAX_FOUND)
-    : undefined);
+  const found = $derived(
+    filter.trim()
+      ? domainSearch
+          .search(filter)
+          .flatMap(({option, reason}) => {
+            const node = tree.get(option.id);
+            return node && shown(node) ? [{node, reason}] : [];
+          })
+          .slice(0, MAX_FOUND)
+      : undefined,
+  );
 
   function shown(node: DomainNode): boolean {
     if (!onlyEmpty) return true;
@@ -66,7 +74,7 @@
   {/if}
 {/snippet}
 
-{#snippet row(node: DomainNode, self = false)}
+{#snippet row(node: DomainNode, self = false, reason?: string)}
   <li>
     <ChoiceRow starts={self || !node.children.length || !!filter.trim()} selected={selectedId === node.domain.id && (self || !node.children.length)}
       data-domain-code={node.domain.code}
@@ -74,6 +82,7 @@
       <span class="font-medium">
         {#if self}{$t`Words for ${name(node.domain)} itself`}{:else}<span class="text-muted-foreground font-normal tabular-nums">{node.domain.code}</span> {name(node.domain)}{/if}
       </span>
+      {#if reason}<span class="text-sm">{reason}</span>{/if}
       <span class="text-muted-foreground text-sm tabular-nums">{@render count(node, self || !!filter.trim())}</span>
     </ChoiceRow>
   </li>
@@ -84,7 +93,7 @@
   <label class="flex min-h-6 items-center gap-2 text-sm"><Switch bind:checked={onlyEmpty} />{$t`Only where words are missing`}</label>
   {#if found}
     <ul class="flex flex-col divide-y overflow-hidden rounded-lg border" data-testid="domains-found">
-      {#each found as node (node.domain.id)}{@render row(node)}{:else}
+      {#each found as {node, reason} (node.domain.id)}{@render row(node, false, reason)}{:else}
         <li class="text-muted-foreground p-4">{$t`No topics found. Try a more general word.`}</li>
       {/each}
     </ul>
