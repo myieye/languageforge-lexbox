@@ -6,7 +6,7 @@
 import {SvelteMap} from 'svelte/reactivity';
 import {watch} from 'runed';
 
-import type {IEntry} from '$lib/dotnet-types';
+import type {IEntry, IEntryLetter} from '$lib/dotnet-types';
 import type {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
 import type {IFilterQueryOptions} from '$lib/dotnet-types/generated-types/MiniLcm/IFilterQueryOptions';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
@@ -177,6 +177,14 @@ export class EntryLoaderService {
     const index = await lookup;
     // The list may have moved on to newer results while we asked.
     return results === this.#results ? index : -1;
+  }
+
+  /** The letters of `results`, or undefined when the list moved on to newer results while asking. */
+  async loadLetters(): Promise<IEntryLetter[] | undefined> {
+    const results = this.#results;
+    if (!results) return undefined;
+    const letters = await this.api.getEntryLetters(results.query.search || undefined, this.#queryOptions(results.query, 0, 0));
+    return results === this.#results ? letters : undefined;
   }
 
   /**

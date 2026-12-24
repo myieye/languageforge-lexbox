@@ -2617,6 +2617,10 @@ msgstr ""
 msgid "Joined"
 msgstr ""
 
+#: src/project/browse/LetterBar.svelte
+msgid "Jump to letter"
+msgstr ""
+
 #. Relative timestamp used instead of a duration when the event is less than one unit old, e.g. "Last sync: just now". Lowercase because it is usually substituted into a longer phrase.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "just now"
@@ -3542,6 +3546,10 @@ msgstr "machungwa"
 #. Group header in morph type lists for morph types that are not words and phrases, affixes, or clitics.
 #: src/project/data/morph-type-groups.ts
 msgid "Other"
+msgstr ""
+
+#: src/project/browse/LetterBar.svelte
+msgid "Other characters"
 msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte

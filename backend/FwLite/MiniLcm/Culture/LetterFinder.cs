@@ -1,0 +1,101 @@
+using System.Globalization;
+using System.Text;
+
+namespace MiniLcm.Culture;
+
+/// <summary>
+/// Finds the letters that a sorted list of headwords starts with. Only the list's own comparer decides what a letter is,
+/// so digraphs, diacritics and custom alphabets come out the way the list sorts them.
+/// </summary>
+/// <remarks>
+/// A letter is the shortest beginning of a word whose section holds that word. The section of "a" is everything whose
+/// primary weights start with those of "a": "a", "Ábel" and "azure", but not "å" in Swedish.
+/// </remarks>
+public static class LetterFinder
+{
+    // ICU sorts these two noncharacters before and after every other character
+    // https://www.unicode.org/reports/tr35/tr35-collation.html#tailored-noncharacter-weights
+    private const char Lowest = '\uFFFE';
+    private const char Highest = '\uFFFF';
+
+    // Longer than any digraph or trigraph with its marks. A comparer that knows nothing of the characters above ends up here.
+    private const int MaxLetterLength = 8;
+
+    /// <param name="headwords">In list order, ascending or descending. Null where an entry has none.</param>
+    /// <param name="comparer">The comparer the headwords are sorted with.</param>
+    public static EntryLetter[] FindLetters(IReadOnlyList<string?> headwords, IComparer<string?> comparer, bool ascending)
+    {
+        // Descending, a section is walked from its last word to its first, so it starts where the next one ended.
+        var count = headwords.Count;
+        var sections = new List<(string Letter, int Start)>();
+        string? current = null;
+        for (var i = 0; i < count; i++)
+        {
+            var word = headwords[ascending ? i : count - 1 - i];
+            var letter = string.IsNullOrEmpty(word) || (current is not null && IsInSection(word, current, comparer))
+                ? null
+                : LetterOf(word, comparer);
+            // Words without a letter come before the first one. Any others belong to the letter around them.
+            if (letter is null && i > 0) continue;
+            current = letter;
+            sections.Add((letter ?? "", i));
+        }
+
+        if (ascending) return [..sections.Select(s => new EntryLetter(s.Letter, s.Start))];
+        return
+        [
+            ..sections.Select((s, i) => new EntryLetter(s.Letter, count - (i + 1 < sections.Count ? sections[i + 1].Start : count)))
+                .Reverse()
+        ];
+    }
+
+    private static string? LetterOf(string word, IComparer<string?> comparer)
+    {
+        word = word.Normalize(NormalizationForm.FormD);
+        var beginning = ShortestSectionOf(word, comparer);
+        if (beginning is null) return null;
+        // Characters that aren't letters to Unicode can still be letters of an alphabet that sorts them like one.
+        if (IsLetter(word, 0) || comparer.Compare(beginning, "9" + Highest) > 0 || IsInPlainAlphabet(beginning, comparer))
+            return beginning.Normalize(NormalizationForm.FormC);
+
+        // The sort may skip the word's first characters, such as a hyphen. Then the word sits among the words without them.
+        var firstLetter = 0;
+        while (firstLetter < word.Length && !IsLetter(word, firstLetter))
+            firstLetter += Rune.GetRuneAt(word, firstLetter).Utf16SequenceLength;
+        if (firstLetter == word.Length) return null;
+        var letter = ShortestSectionOf(word[firstLetter..], comparer);
+        return letter is not null && IsInSection(word, letter, comparer) ? letter.Normalize(NormalizationForm.FormC) : null;
+    }
+
+    /// <summary>Not for modifier letters, such as the stress mark in "ˈaba", which may or may not be letters of the alphabet.</summary>
+    private static bool IsLetter(string word, int index)
+    {
+        var rune = Rune.GetRuneAt(word, index);
+        return Rune.IsLetter(rune) && Rune.GetUnicodeCategory(rune) != UnicodeCategory.ModifierLetter;
+    }
+
+    /// <summary>
+    /// FieldWorks turns an alphabet given as a plain list ("a b ng '") into rules that put it between the punctuation,
+    /// of which % is the last, and the symbols, of which ` is the first.
+    /// </summary>
+    private static bool IsInPlainAlphabet(string beginning, IComparer<string?> comparer) =>
+        comparer.Compare(beginning, "%" + Highest) > 0 && comparer.Compare(beginning, "`") < 0;
+
+    private static string? ShortestSectionOf(string word, IComparer<string?> comparer)
+    {
+        var length = 0;
+        while (length < word.Length && length < MaxLetterLength)
+        {
+            length += Rune.GetRuneAt(word, length).Utf16SequenceLength;
+            if (IsInSection(word, word[..length], comparer)) return word[..length];
+        }
+        return null;
+    }
+
+    private static bool IsInSection(string word, string letter, IComparer<string?> comparer)
+    {
+        if (comparer.Compare(word, letter + Highest) >= 0) return false;
+        // "a" sorts before "á" but belongs to its section: with something after both, only the primary weights count
+        return comparer.Compare(word, letter) >= 0 || comparer.Compare(word + Highest, letter + Lowest) > 0;
+    }
+}

@@ -45,6 +45,11 @@ public partial class MiniLcmApiQueryNormalizationWrapper(
         return _api.GetEntryIndex(entryId, NormalizeQuery(query), options?.Normalized(Form));
     }
 
+    public Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        return _api.GetEntryLetters(NormalizeQuery(query), options?.Normalized(Form));
+    }
+
     /// <summary>A space typed before or after the search text is not part of what the user is looking for.</summary>
     [return: NotNullIfNotNull(nameof(query))]
     private static string? NormalizeQuery(string? query)
