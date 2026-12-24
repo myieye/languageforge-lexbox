@@ -1,0 +1,164 @@
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
+
+namespace FwDataMiniLcmBridge.Tests.MiniLcmTests;
+
+/// <summary>
+/// A sense's grammatical info (MSA) is owned by its entry, so a sense that moves to another entry needs one there.
+/// </summary>
+[Collection(ProjectLoaderFixture.Name)]
+public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposable
+{
+    private readonly FwDataMiniLcmApi _api = fixture.NewProjectApi("move-sense-grammatical-info-test", "en", "en");
+
+    public void Dispose()
+    {
+        _api.Dispose();
+    }
+
+    private T Edit<T>(Func<T> edit)
+    {
+        var result = default(T);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Edit", "Undo edit", _api.Cache.ActionHandlerAccessor, () => result = edit());
+        return result!;
+    }
+
+    private async Task<ILexEntry> CreateEntry(PartOfSpeech partOfSpeech)
+    {
+        var entry = await _api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "test" } },
+            Senses = [new Sense { Gloss = { { "en", "gloss" } }, PartOfSpeechId = partOfSpeech.Id }]
+        });
+        return _api.EntriesRepository.GetObject(entry.Id);
+    }
+
+    private ILexSense AddSubsense(ILexSense parent) => Edit(() =>
+    {
+        var subsense = _api.Cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create();
+        parent.SensesOS.Add(subsense);
+        subsense.MorphoSyntaxAnalysisRA = parent.MorphoSyntaxAnalysisRA;
+        return subsense;
+    });
+
+    private async Task<PartOfSpeech> CreatePartOfSpeech(string name) =>
+        await _api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", name } } });
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public async Task MovedSenseKeepsItsPartOfSpeechWithoutTheOldEntry(bool isSubsense, bool becomesSubsense, bool hasSubsense)
+    {
+        var noun = await CreatePartOfSpeech("noun");
+        var verb = await CreatePartOfSpeech("verb");
+        var oldEntry = await CreateEntry(noun);
+        var newEntry = await CreateEntry(verb);
+        var moved = isSubsense ? AddSubsense(oldEntry.SensesOS[0]) : oldEntry.SensesOS[0];
+        ILexSense[] senses = hasSubsense ? [moved, AddSubsense(moved)] : [moved];
+        var after = newEntry.SensesOS[0];
+        // a sense that is put after one with subsenses becomes its first subsense
+        if (becomesSubsense) AddSubsense(after);
+
+        await _api.MoveSense(newEntry.Guid, moved.Guid, new BetweenPosition(after.Guid, null), MoveKind.Reparent);
+
+        if (becomesSubsense) after.SensesOS[0].Should().Be(moved);
+        else newEntry.SensesOS.Should().Equal(after, moved);
+        senses.Should().AllSatisfy(sense =>
+        {
+            sense.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
+            sense.MorphoSyntaxAnalysisRA.Owner.Should().Be(newEntry);
+        });
+
+        await _api.DeleteEntry(oldEntry.Guid);
+
+        senses.Should().AllSatisfy(sense => sense.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TextAnalysesKeepTheirGrammaticalInfo(bool isSubsense)
+    {
+        var noun = await CreatePartOfSpeech("noun");
+        var oldEntry = await CreateEntry(noun);
+        var newEntry = await CreateEntry(await CreatePartOfSpeech("verb"));
+        var moved = isSubsense ? AddSubsense(oldEntry.SensesOS[0]) : oldEntry.SensesOS[0];
+        var msa = moved.MorphoSyntaxAnalysisRA;
+        if (isSubsense) Edit(() => oldEntry.SensesOS[0].MorphoSyntaxAnalysisRA = null);
+        var bundles = Edit(() =>
+        {
+            var services = _api.Cache.ServiceLocator;
+            var wordform = services.GetInstance<IWfiWordformFactory>().Create();
+            var analysis = services.GetInstance<IWfiAnalysisFactory>().Create();
+            wordform.AnalysesOC.Add(analysis);
+            return new[] { moved, null }.Select(sense =>
+            {
+                var bundle = services.GetInstance<IWfiMorphBundleFactory>().Create();
+                analysis.MorphBundlesOS.Add(bundle);
+                bundle.SenseRA = sense;
+                bundle.MsaRA = msa;
+                return bundle;
+            }).ToArray();
+        });
+
+        await _api.MoveSense(newEntry.Guid, moved.Guid, new BetweenPosition(newEntry.SensesOS[0].Guid, null), MoveKind.Reparent);
+
+        moved.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
+        bundles.Should().AllSatisfy(bundle => bundle.MsaRA.Should().Be(moved.MorphoSyntaxAnalysisRA));
+        oldEntry.MorphoSyntaxAnalysesOC.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SenseWithAnMsaOfAThirdEntryCanBeMoved()
+    {
+        var noun = await CreatePartOfSpeech("noun");
+        var thirdEntry = await CreateEntry(noun);
+        var oldEntry = await CreateEntry(await CreatePartOfSpeech("verb"));
+        var newEntry = await CreateEntry(await CreatePartOfSpeech("adverb"));
+        var moved = oldEntry.SensesOS[0];
+        Edit(() =>
+        {
+            moved.MorphoSyntaxAnalysisRA = thirdEntry.SensesOS[0].MorphoSyntaxAnalysisRA;
+            // no sense of the third entry uses its MSA anymore, so liblcm would delete it through the wrong entry
+            moved.SensesOS.Add(thirdEntry.SensesOS[0]);
+            return moved;
+        });
+
+        await _api.MoveSense(newEntry.Guid, moved.Guid, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        moved.AllSenses.Should().AllSatisfy(sense =>
+        {
+            sense.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
+            sense.MorphoSyntaxAnalysisRA.Owner.Should().Be(newEntry);
+        });
+        thirdEntry.MorphoSyntaxAnalysesOC.Should().OnlyContain(msa => msa.IsValidObject);
+    }
+
+    [Fact]
+    public async Task SenseOfAThirdEntryKeepsTheMsaOfTheMovedSense()
+    {
+        var noun = await CreatePartOfSpeech("noun");
+        var verb = await CreatePartOfSpeech("verb");
+        var oldEntry = await CreateEntry(noun);
+        var newEntry = await CreateEntry(verb);
+        var thirdEntry = await CreateEntry(verb);
+        var moved = oldEntry.SensesOS[0];
+        Edit(() => thirdEntry.SensesOS[0].MorphoSyntaxAnalysisRA = moved.MorphoSyntaxAnalysisRA);
+
+        await _api.MoveSense(newEntry.Guid, moved.Guid, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        moved.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
+        thirdEntry.SensesOS[0].MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
+    }
+}

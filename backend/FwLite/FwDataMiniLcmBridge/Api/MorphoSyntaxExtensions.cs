@@ -25,8 +25,7 @@ public static class MorphoSyntaxExtensions
         if (msa.GetPartOfSpeech() == pos) return;
 
         var entry = sense.Entry;
-        foreach (var user in msa.ReferringObjects.OfType<ILexSense>().ToArray())
-            UseMsaOfOwnEntry(user);
+        KeepMsaWithinItsEntry(msa);
         msa = sense.MorphoSyntaxAnalysisRA;
 
         if (entry.AllSenses.Any(other => other != sense && other.MorphoSyntaxAnalysisRA == msa))
@@ -43,9 +42,39 @@ public static class MorphoSyntaxExtensions
     }
 
     /// <summary>
-    /// When a subsense moves to another entry, liblcm leaves its MSA in the old one.
+    /// Moves the sense to another entry and gives it and its subsenses MSAs there.
+    /// liblcm only does that when a top level sense stays one, and then a subsense that shares the MSA loses it.
+    /// </summary>
+    public static void MoveToEntry(this ILexSense sense, ILexEntry newEntry, Action move)
+    {
+        var senses = sense.AllSenses.Where(s => s.MorphoSyntaxAnalysisRA is not null).ToArray();
+        var textAnalyses = senses.SelectMany(s => s.MorphoSyntaxAnalysisRA.ReferringObjects.OfType<IWfiMorphBundle>()
+            .Select(bundle => (bundle, s))).ToArray();
+
+        // before the move, because liblcm deletes an unused MSA through the entry of the sense that used it last
+        foreach (var user in senses) KeepMsaWithinItsEntry(user.MorphoSyntaxAnalysisRA);
+        foreach (var users in senses.GroupBy(s => s.MorphoSyntaxAnalysisRA).ToArray())
+        {
+            var copy = CopyMsa(users.Key, newEntry);
+            foreach (var user in users) user.MorphoSyntaxAnalysisRA = copy;
+        }
+
+        move();
+
+        foreach (var moved in senses) MergeIntoEqualMsa(moved);
+        // liblcm clears the MSA of text analyses without a sense when it deletes an unused one
+        foreach (var (bundle, user) in textAnalyses) bundle.MsaRA ??= user.MorphoSyntaxAnalysisRA;
+    }
+
+    /// <summary>
+    /// Projects can have senses that use an MSA of another entry, because liblcm leaves it there when a subsense moves.
     /// liblcm doesn't expect that: it deletes an MSA as soon as no sense of the owning entry uses it.
     /// </summary>
+    private static void KeepMsaWithinItsEntry(IMoMorphSynAnalysis msa)
+    {
+        foreach (var user in msa.ReferringObjects.OfType<ILexSense>().ToArray()) UseMsaOfOwnEntry(user);
+    }
+
     private static void UseMsaOfOwnEntry(ILexSense sense)
     {
         var msa = sense.MorphoSyntaxAnalysisRA;
