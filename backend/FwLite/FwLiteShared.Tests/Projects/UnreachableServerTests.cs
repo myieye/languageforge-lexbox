@@ -57,7 +57,7 @@ public class UnreachableServerTests
         return (
             new AuthService(lexboxProjects, clientFactory, NullLogger<AuthService>.Instance, AuthOptions),
             // a list that couldn't be loaded doesn't get as far as the other services
-            new CombinedProjectsService(lexboxProjects, null!, [], clientFactory, null!, null!, null!, null!, null!));
+            new CombinedProjectsService(lexboxProjects, null!, [], clientFactory, null!, null!, null!, null!, null!, null!, null!, null!));
     }
 
     private sealed class FakeOAuthClientFactory(OAuthClient client)
