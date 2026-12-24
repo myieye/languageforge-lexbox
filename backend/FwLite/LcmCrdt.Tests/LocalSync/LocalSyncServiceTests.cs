@@ -1,5 +1,8 @@
+using System.Reactive.Linq;
+using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
 using LcmCrdt.LocalSync;
+using SIL.Harmony.Core;
 using static LcmCrdt.Tests.LocalSync.LocalSyncTestHelpers;
 
 namespace LcmCrdt.Tests.LocalSync;
@@ -91,5 +94,72 @@ public class LocalSyncServiceTests : IAsyncLifetime
 
         var unread = await _local.Api.GetUnreadComments().ToArrayAsync();
         unread.Should().ContainSingle().Which.Text.Should().Be("from the other copy");
+    }
+
+    [Fact]
+    public async Task WhenOnlySendingFails_WhatArrivedIsStillUnreadAndAnnounced()
+    {
+        var onOther = await CommentOnANewEntry();
+        await _local.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "banana" } });
+        var events = RecordLocalEvents();
+        var remote = new UnreliableCopy(OverJsonFrom(_other));
+
+        var sync = async () => await _local.GetService<LocalSyncService>().SyncWith(remote, await IdentityOf(_other));
+
+        (await sync.Should().ThrowAsync<IOException>()).WithMessage("The drive is full");
+        (await _local.Api.GetEntry(onOther.Id)).Should().NotBeNull("the download worked, so no later sync brings it again");
+        (await _local.Api.GetUnreadComments().ToArrayAsync()).Should().ContainSingle();
+        events.OfType<EntriesChangedEvent>().Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(onOther.Id);
+        events.OfType<CommentsChangedEvent>().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task WhenReceivingFailsToo_NothingIsAnnounced()
+    {
+        var onOther = await CommentOnANewEntry();
+        await _local.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "banana" } });
+        var events = RecordLocalEvents();
+        var remote = new UnreliableCopy(OverJsonFrom(_other)) { HasABrokenCommit = true };
+
+        var sync = async () => await _local.GetService<LocalSyncService>().SyncWith(remote, await IdentityOf(_other));
+
+        await sync.Should().ThrowAsync<AggregateException>();
+        (await _local.Api.GetEntry(onOther.Id)).Should().BeNull();
+        events.Should().BeEmpty();
+    }
+
+    private async Task<Entry> CommentOnANewEntry()
+    {
+        var entry = await _other.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _other.Api.CreateCommentThread(
+            new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = entry.Id },
+            new UserComment { Id = Guid.NewGuid(), Text = "from the other copy" });
+        return entry;
+    }
+
+    private List<IFwEvent> RecordLocalEvents()
+    {
+        var events = new List<IFwEvent>();
+        _local.GetService<GlobalEventBus>().OnGlobalEvent.OfType<ProjectEvent>().Subscribe(e => events.Add(e.Event));
+        return events;
+    }
+
+    /// <summary>A copy that can be read but not written to.</summary>
+    private class UnreliableCopy(ISyncable inner) : ISyncable
+    {
+        /// <summary>Makes storing them fail</summary>
+        public bool HasABrokenCommit { get; init; }
+
+        public async Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads)
+        {
+            var changes = await inner.GetChanges(otherHeads);
+            return HasABrokenCommit ? changes with { MissingFromClient = [.. changes.MissingFromClient, null!] } : changes;
+        }
+
+        public Task<Commit[]> AddRangeFromSync(IEnumerable<Commit> commits) => throw new IOException("The drive is full");
+        public Task<SyncState> GetSyncState() => inner.GetSyncState();
+        public Task<SyncResults> SyncWith(ISyncable remoteModel) => throw new NotSupportedException();
+        public Task SyncMany(ISyncable[] remotes) => throw new NotSupportedException();
+        public ValueTask<bool> ShouldSync() => inner.ShouldSync();
     }
 }

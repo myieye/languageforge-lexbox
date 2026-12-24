@@ -18,7 +18,6 @@ public record LocalSyncResult(IdentityComparison Comparison, SyncResults? SyncRe
 /// commits exchanged locally still have to reach Lexbox.
 /// </summary>
 public class LocalSyncService(
-    DataModel dataModel,
     ProjectIdentityService projectIdentityService,
     SyncResultsProcessor syncResultsProcessor)
 {
@@ -29,7 +28,7 @@ public class LocalSyncService(
         var comparison = ProjectIdentity.Compare(await projectIdentityService.GetIdentity(), remoteIdentity);
         if (comparison != IdentityComparison.Match) return new LocalSyncResult(comparison, null);
 
-        var syncResults = await dataModel.SyncWith(remote);
+        var syncResults = await syncResultsProcessor.SyncWith(remote);
         if (syncResults.IsSynced)
         {
             await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
@@ -46,7 +45,7 @@ public class LocalSyncService(
     {
         if ((await projectIdentityService.GetIdentity()).RootCommitId is not null)
             throw new InvalidOperationException("Can only download into a project that has no commits yet");
-        var syncResults = await dataModel.SyncWith(remote);
+        var syncResults = await syncResultsProcessor.SyncWith(remote);
         if (syncResults.IsSynced)
         {
             await syncResultsProcessor.ApplyCommentReadStatus(syncResults);

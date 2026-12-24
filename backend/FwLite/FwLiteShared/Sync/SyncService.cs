@@ -96,7 +96,7 @@ public class SyncService(
 
             await UploadPendingMedia();
             var syncDate = DateTimeOffset.UtcNow;//create sync date first to ensure it's consistent and not based on how long it takes to sync
-            var syncResults = await dataModel.SyncWith(remoteModel);
+            var syncResults = await syncResultsProcessor.SyncWith(remoteModel, skipNotifications);
             if (!syncResults.IsSynced)
             {
                 logger.LogWarning("Did not sync with server, {ProjectName}", project.Name);
