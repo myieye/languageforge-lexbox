@@ -297,13 +297,24 @@
    * where its lines end: ProseMirror joins the blocks of HTML, because the schema has none.
    */
   function textSlice(data: DataTransfer | null, {content}: Slice): Slice | undefined {
-    const text = (data?.getData('text/plain') || content.textBetween(0, content.size))
-      // Word uses \v for a line break within a paragraph
-      .replace(/\r\n?|[\v\u2028\u2029]/g, newLine)
-      // the end of the last line or spreadsheet row
-      .replace(/\n+$/, '')
+    const html = data?.getData('text/html') ?? '';
+    let text = (data?.getData('text/plain') || content.textBetween(0, content.size)).replace(/\r\n?/g, newLine);
+    // other programs end the last line or spreadsheet row too. Text of an editor like this one has only its own breaks
+    if (!html.includes('data-pm-slice')) text = text.replace(/\n+$/, '');
+    // spreadsheets put quotes around a cell with several lines
+    if (html.includes('<table')) {
+      text = text.replace(/(?<=^|[\t\n])"((?:[^"]|"")*)"(?=[\t\n]|$)/g, (quoted, cell: string) =>
+        cell.includes(newLine) ? cell.replaceAll('""', '"') : quoted,
+      );
+    }
+    text = text
+      // Word uses \v for a line break within a paragraph and \f for a page break
+      .replace(/[\v\f\u2028\u2029]/g, newLine)
       // between spreadsheet cells. FieldWorks doesn't let tabs into these fields either
-      .replaceAll('\t', ' ');
+      .replaceAll('\t', ' ')
+      // FieldWorks can't save other control characters: it drops them, so every sync would find a difference
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\0-\x08\x0e-\x1f\ufffe\uffff]/g, '');
     if (!text) return;
     // open on both sides, so that it joins the span it lands in
     return new Slice(Fragment.from(textSchema.node('span', {}, textSchema.text(text))), 1, 1);

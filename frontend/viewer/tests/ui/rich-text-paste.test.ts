@@ -44,7 +44,9 @@ test.describe('Pasting into a rich-text field', () => {
   }
 
   async function paste(field: Locator, data: Record<string, string>): Promise<void> {
-    await field.evaluate((element, data) => {
+    await field.evaluate(async (element, data) => {
+      // the editor hears about a moved caret a little later than the browser moves it
+      await new Promise((resolve) => setTimeout(resolve, 100));
       const clipboardData = new DataTransfer();
       for (const [type, value] of Object.entries(data)) clipboardData.setData(type, value);
       element.dispatchEvent(new ClipboardEvent('paste', {clipboardData, bubbles: true, cancelable: true}));
@@ -77,6 +79,21 @@ test.describe('Pasting into a rich-text field', () => {
       `one two${lineBreak}${lineBreak}three`,
     ],
     ['a spreadsheet', spreadsheet, `one two${lineBreak}three four`],
+    [
+      'a spreadsheet cell with a break and quotes',
+      {
+        'text/plain': '"one ""two""\nthree"\tfour\r\n"five"\r\n',
+        'text/html': '<table><tr><td>one "two"<br>three</td><td>four</td></tr><tr><td>"five"</td></tr></table>',
+      },
+      `one "two"${lineBreak}three four${lineBreak}"five"`,
+    ],
+    ['quoted plain text', {'text/plain': '"one\ntwo"'}, `"one${lineBreak}two"`],
+    ['Word with a page break', {'text/plain': 'one two\fthree\r\n'}, `one two${lineBreak}three`],
+    [
+      'text with control characters that FieldWorks cannot save',
+      {'text/plain': 'one\u0000 \u0007two\nth\u001free\ufffe'},
+      `one two${lineBreak}three`,
+    ],
     ['one cell', {'text/plain': 'one\r\n', 'text/html': '<table><tr><td>one</td></tr></table>'}, 'one'],
     ['one line', {'text/plain': ' one ', 'text/html': '<b> one </b>'}, ' one '],
   ] as [string, Record<string, string>, string][]) {
@@ -97,6 +114,13 @@ test.describe('Pasting into a rich-text field', () => {
     await page.keyboard.press('ControlOrMeta+y');
     await page.keyboard.type('!');
     await expectSaved(page, note, `startone two${lineBreak}three!end`);
+  });
+
+  test('keeps a FieldWorks line break at the end of the pasted text', async ({page}) => {
+    const note = await openNote(page, 'end');
+    await page.keyboard.press('Home');
+    await paste(note, {'text/plain': `one${lineBreak}${lineBreak}`});
+    await expectSaved(page, note, `one${lineBreak}${lineBreak}end`);
   });
 
   test('replaces a selected text', async ({page}) => {
@@ -153,6 +177,17 @@ test.describe('Pasting into a rich-text field', () => {
       await expectSaved(page, note, `${before}one two${lineBreak}three`);
     });
   }
+
+  test('copies its own line break at the end', async ({page, browserName}) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium gives a headless test a real clipboard');
+    const note = await openNote(page, `one${lineBreak}two`);
+    await page.keyboard.press('ControlOrMeta+Home');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('ControlOrMeta+c');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ControlOrMeta+v');
+    await expectSaved(page, note, `one${lineBreak}one${lineBreak}two`);
+  });
 
   test('copies its own lines to another field, and to one line in a plain field', async ({page, browserName}) => {
     test.skip(browserName !== 'chromium', 'Only Chromium gives a headless test a real clipboard');
