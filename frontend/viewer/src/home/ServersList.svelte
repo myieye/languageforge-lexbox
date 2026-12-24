@@ -1,6 +1,10 @@
 <script lang="ts">
-  import type {ILexboxServer, IProjectModel, IServerProjects} from '$lib/dotnet-types';
+  import type {IProjectModel, IServerProjects, IServerStatus} from '$lib/dotnet-types';
   import {useAuthService, useProjectsService} from '$lib/services/service-provider';
+  import {Loader} from './loader.svelte';
+  import RetryMessage from './RetryMessage.svelte';
+  import HomeRowPlaceholders from './HomeRowPlaceholders.svelte';
+  import HomeSectionHeading from './HomeSectionHeading.svelte';
   import Server from './Server.svelte';
 
   interface Props {
@@ -8,69 +12,78 @@
     refreshProjects: () => Promise<void>;
   }
 
-  const { localProjects, refreshProjects }: Props = $props();
+  const {localProjects, refreshProjects}: Props = $props();
 
   const projectsService = useProjectsService();
   const authService = useAuthService();
 
-  const remoteProjects: { [server: string]: IServerProjects } = $state({});
-  let loadingRemoteProjects = $state(false);
+  const servers = new Loader(() => authService.servers());
+  // one request per server, so a server that doesn't answer holds up nobody else
+  let projects = $state.raw<Record<string, Loader<IServerProjects | undefined, [force?: boolean]>>>({});
 
-  async function fetchRemoteProjects(): Promise<void> {
-    loadingRemoteProjects = true;
-    try {
-      let result = await projectsService.remoteProjects();
-      for (let serverProjects of result) {
-        remoteProjects[serverProjects.server.id] = serverProjects;
-      }
-    } finally {
-      loadingRemoteProjects = false;
+  // another account starts over: its projects aren't those of the one before
+  function key({server, loggedInAs}: IServerStatus) {
+    return `${server.id} ${loggedInAs ?? ''}`;
+  }
+
+  function createProjectsLoader(serverId: string) {
+    return new Loader(async (force: boolean = false) => {
+      const result = await projectsService.serverProjects(serverId, force);
+      // an empty list can also mean that the login has expired
+      if (!result?.unreachable && !result?.projects.length) await refreshLogins();
+      return result;
+    });
+  }
+
+  /** Also starts loading the projects of accounts that weren't there before */
+  async function refreshLogins() {
+    await servers.load();
+    const known = projects;
+    const statuses = servers.value ?? [];
+    projects = Object.fromEntries(statuses.map(status => [key(status), known[key(status)] ?? createProjectsLoader(status.server.id)]));
+    for (const status of statuses) {
+      if (status.loggedIn && !known[key(status)]) void projects[key(status)].load();
     }
   }
 
-  let loadingServerProjects: undefined | string = $state(undefined);
-
-  async function refreshServerProjects(server: ILexboxServer, force: boolean = false) {
-    loadingServerProjects = server.id;
-    try {
-      const projects = await projectsService.serverProjects(server.id, force);
-      if (projects) remoteProjects[server.id] = projects;
-    } finally {
-      loadingServerProjects = undefined;
-    }
+  async function refreshServers() {
+    const known = projects;
+    await refreshLogins();
+    const loggedIn = (servers.value ?? []).filter(status => status.loggedIn);
+    await Promise.all(loggedIn.filter(status => known[key(status)]).map(status => projects[key(status)].load()));
   }
+  void refreshServers();
 
-  fetchRemoteProjects().catch((error) => {
-    console.error('Failed to fetch remote projects', error);
-    throw error;
-  });
-
-  async function refreshProjectsAndServers() {
+  async function refreshAll() {
     await refreshProjects();
-    await fetchRemoteProjects();
-    const promise = authService.servers();
-    await promise; // a pending promise would swap every server for the skeleton
-    serversPromise = promise;
+    await refreshServers();
   }
 
-
-  let serversPromise = $state(authService.servers());
-
+  function retryUnreachable() {
+    for (const loader of Object.values(projects)) {
+      if (loader.value?.unreachable || loader.failed) void loader.load();
+    }
+  }
 </script>
 
-{#await serversPromise}
-  <Server status={undefined} projects={[]} localProjects={[]} loading={true}/>
-{:then serversStatus}
-  {#each serversStatus as status (status.server.id)}
-    {@const server = status.server}
-    {@const serverProjects = remoteProjects[server.id]?.projects.filter(p => p.crdt)}
-    {@const canDownloadByCode = remoteProjects[server.id]?.canDownloadByCode}
-    <Server {status}
-            projects={serverProjects}
-            {canDownloadByCode}
-            {localProjects}
-            loading={loadingServerProjects === server.id || loadingRemoteProjects}
-            refreshProjects={() => refreshServerProjects(server, true)}
-            refreshAll={() => refreshProjectsAndServers()}/>
-  {/each}
-{/await}
+<svelte:window ononline={retryUnreachable}/>
+
+{#each servers.value ?? [] as status (status.server.id)}
+  {#if projects[key(status)]}
+    <Server {status} projects={projects[key(status)]} {localProjects} {refreshProjects} {refreshAll}/>
+  {/if}
+{:else}
+  {#if servers.loading || servers.failed}
+    <section>
+      <HomeSectionHeading title={undefined}/>
+      <div role="status">
+        {#if servers.slow || servers.failed}
+          <RetryMessage slow={servers.slow} loading={servers.loading} serverName="Lexbox" hasLocalProjects={localProjects.some(p => p.crdt)} retry={() => void refreshServers()}/>
+        {/if}
+      </div>
+      {#if !servers.slow && !servers.failed}
+        <HomeRowPlaceholders/>
+      {/if}
+    </section>
+  {/if}
+{/each}

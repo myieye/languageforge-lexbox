@@ -138,6 +138,10 @@ msgstr "{0} can't be added: this device already has a different project with the
 msgid "{0} is already on this device, so it was opened without syncing."
 msgstr "{0} is already on this device, so it was opened without syncing."
 
+#: src/home/RetryMessage.svelte
+msgid "{0} is taking a long time to answer."
+msgstr "{0} is taking a long time to answer."
+
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "{0} KB"
@@ -621,6 +625,10 @@ msgstr "All morph types"
 msgid "All tasks"
 msgstr "All tasks"
 
+#: src/home/Server.svelte
+msgid "All your projects from {0} are on this device."
+msgstr "All your projects from {0} are on this device."
+
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Allow and run it"
 msgstr "Allow and run it"
@@ -890,6 +898,10 @@ msgstr "Can change your dictionary — it will ask you first"
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Can use the internet"
 msgstr "Can use the internet"
+
+#: src/home/RetryMessage.svelte
+msgid "Can't reach {0}. Check your internet connection, or try again later."
+msgstr "Can't reach {0}. Check your internet connection, or try again later."
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Can't reach the other device. Check that you're on its Wi-Fi network. Retrying..."
@@ -1340,6 +1352,11 @@ msgstr "Created {0}"
 msgid "Created {0} {1}"
 msgstr "Created {0} {1}"
 
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Creating..."
+msgstr "Creating..."
+
 #: src/lib/components/field-editors/multi-select.svelte
 msgid "Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list"
 msgstr "Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list"
@@ -1493,6 +1510,11 @@ msgstr "Deleted comment thread"
 msgid "Deleted later"
 msgstr "Deleted later"
 
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Deleting..."
+msgstr "Deleting..."
+
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "Describe a change"
 msgstr "Describe a change"
@@ -1628,7 +1650,6 @@ msgid "Download the prompt and attach the file in any AI chat (e.g. Claude, Chat
 msgstr "Download the prompt and attach the file in any AI chat (e.g. Claude, ChatGPT or Gemini). It already explains plugins and this project."
 
 #. Menu option
-#: src/home/Server.svelte
 #: src/home/Server.svelte
 msgid "Download unlisted project"
 msgstr "Download unlisted project"
@@ -2459,6 +2480,7 @@ msgstr "How the word is shown in the dictionary"
 
 #. External link button text for help
 #: src/home/Server.svelte
+#: src/home/Server.svelte
 msgid "I don't see my project"
 msgstr "I don't see my project"
 
@@ -2490,6 +2512,11 @@ msgstr "Ignore diacritics"
 #: src/home/HomeView.svelte
 msgid "Import"
 msgstr "Import"
+
+#: src/home/HomeView.svelte
+#: src/home/HomeView.svelte
+msgid "Importing..."
+msgstr "Importing..."
 
 #. Future relative date format. {0} = formatted duration string (e.g., "3 hours", "2 days"). Paired with "{0} ago" for past dates.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
@@ -2691,9 +2718,13 @@ msgstr "Loading metadata..."
 msgid "Loading preview..."
 msgstr "Loading preview..."
 
+#: src/home/Server.svelte
+msgid "Loading projects from {0}..."
+msgstr "Loading projects from {0}..."
+
 #: src/home/HomeView.svelte
-msgid "loading..."
-msgstr "loading..."
+msgid "Loading projects..."
+msgstr "Loading projects..."
 
 #: src/lib/media-manager/MediaManagerView.svelte
 #: src/project/browse/EntriesList.svelte
@@ -2715,6 +2746,10 @@ msgstr "Local and remote"
 #: src/lib/media-manager/media-file-utils.ts
 msgid "Local only"
 msgstr "Local only"
+
+#: src/home/Server.svelte
+msgid "Log in to download your projects from {0}."
+msgstr "Log in to download your projects from {0}."
 
 #. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3437,6 +3472,10 @@ msgstr "Opening in FieldWorks…"
 msgid "Opening project..."
 msgstr "Opening project..."
 
+#: src/home/OpenFromFolderItem.svelte
+msgid "Opening..."
+msgstr "Opening..."
+
 #: src/lib/about/PrivacyDialog.svelte
 msgid "Opt out of analytics"
 msgstr "Opt out of analytics"
@@ -3927,8 +3966,11 @@ msgstr "Refine your filter to see more..."
 msgid "Refresh"
 msgstr "Refresh"
 
-#. Button to reload project list
 #: src/home/HomeView.svelte
+msgid "Refresh local projects"
+msgstr "Refresh local projects"
+
+#. Button to reload project list
 #: src/home/Server.svelte
 msgid "Refresh Projects"
 msgstr "Refresh Projects"
@@ -4827,6 +4869,10 @@ msgstr "The plugin “{0}” is asking to make this change to your dictionary:"
 msgid "The project in this folder uses different writing systems ({0}) from the copy on this device ({1}), so the two can't be synced. Choose another folder, or compare the writing systems in each copy."
 msgstr "The project in this folder uses different writing systems ({0}) from the copy on this device ({1}), so the two can't be synced. Choose another folder, or compare the writing systems in each copy."
 
+#: src/home/HomeView.svelte
+msgid "The projects on this device couldn't be loaded."
+msgstr "The projects on this device couldn't be loaded."
+
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
 msgstr "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
@@ -5091,6 +5137,8 @@ msgstr "Trusted"
 msgid "Try {0}"
 msgstr "Try {0}"
 
+#: src/home/HomeView.svelte
+#: src/home/RetryMessage.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
@@ -5621,6 +5669,10 @@ msgstr "Yes"
 msgid "You appear to be offline. Can you connect to {0}?"
 msgstr "You appear to be offline. Can you connect to {0}?"
 
+#: src/home/Server.svelte
+msgid "You appear to be offline. Connect to the internet to log in."
+msgstr "You appear to be offline. Connect to the internet to log in."
+
 #. Status message when no updates are available
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "You are running the latest version."
@@ -5633,6 +5685,10 @@ msgstr "You can read and comment on this project, but not change it."
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read this project, but not change it."
 msgstr "You can read this project, but not change it."
+
+#: src/home/RetryMessage.svelte
+msgid "You can still use the projects on this device."
+msgstr "You can still use the projects on this device."
 
 #. Permission error
 #: src/home/Server.svelte
@@ -5683,6 +5739,10 @@ msgstr "You're offline and this plugin's file isn't on this device yet. Connect 
 #: src/project/dashboard/DashboardView.svelte
 msgid "You've passed every milestone. What an achievement!"
 msgstr "You've passed every milestone. What an achievement!"
+
+#: src/home/Server.svelte
+msgid "Your account on {0} has no projects for FieldWorks Lite yet."
+msgstr "Your account on {0} has no projects for FieldWorks Lite yet."
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."
