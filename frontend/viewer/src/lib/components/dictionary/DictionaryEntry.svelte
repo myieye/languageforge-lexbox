@@ -153,7 +153,9 @@
   <Headwords {entry} {respectView} class={cn('mr-1', headwordClass)} />
   {#if variantOf}
     <!-- Shown whatever the view hides: without it a variant looks like a duplicate -->
-    <i data-no-search-highlight data-testid="preview-variant-of">{$t`variant of ${variantOf}`}</i>
+    <span class="text-muted-foreground" data-no-search-highlight data-testid="preview-variant-of"
+      >{$t`variant of ${variantOf}`}</span
+    >
   {/if}
   {#each senses as sense (sense.id)}
     {#if numbered}

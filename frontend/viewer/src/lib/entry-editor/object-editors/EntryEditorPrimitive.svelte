@@ -154,7 +154,7 @@
           field="variantOf"
           onchange={() => onFieldChanged('variantOf')}
           bind:value={entry.variantOf}
-          readonly
+          {readonly}
           {entry} />
       </Editor.Field.Body>
     </Editor.Field.Root>
@@ -166,7 +166,7 @@
           field="variants"
           onchange={() => onFieldChanged('variants')}
           bind:value={entry.variants}
-          readonly
+          {readonly}
           {entry} />
       </Editor.Field.Body>
     </Editor.Field.Root>
