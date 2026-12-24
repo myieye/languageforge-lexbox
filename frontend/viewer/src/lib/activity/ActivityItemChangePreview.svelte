@@ -11,14 +11,15 @@
   import DiffFieldRows from '$lib/entry-editor/diff-view/DiffFieldRows.svelte';
   import DiffMultiSelect from '$lib/entry-editor/diff-view/DiffMultiSelect.svelte';
   import DiffNoVisibleChanges from '$lib/entry-editor/diff-view/DiffNoVisibleChanges.svelte';
-  import {objectDiffRows, type ObjectType} from '$lib/entry-editor/diff-view/diff-fields';
+  import {diffRowsFor, type ObjectType} from '$lib/entry-editor/diff-view/diff-fields';
   import DiffAnchor from '$lib/entry-editor/diff-view/DiffAnchor.svelte';
   import {entryAnchor, exampleAnchor, objectAnchor, senseAnchor, type AnchorText} from '$lib/entry-editor/diff-view/anchor-text';
   import {useVariantTypeNames, useWritingSystemService} from '$project/data';
   import ActivityChangeHeader from './ActivityChangeHeader.svelte';
   import {senseInEntry, senseLabel} from '$lib/entry-editor/sense-ref';
+  import {changeLabel} from './change-labels';
   import {changeBadge, changeKind, headwordMovedOn, isLink, isReorder, linkEnds, parentCrumb} from './change-header';
-  import {pt} from '$lib/views/view-text';
+  import {pt, tvt} from '$lib/views/view-text';
   import {existing, type SinceThen} from './since-then';
   import {cn} from '$lib/utils';
   import {useFeatures} from '$lib/services/feature-service';
@@ -154,6 +155,10 @@
   {#if kind === 'sense' && info?.sense?.number}{info.sense.number}&nbsp;·&nbsp;{/if}<DiffAnchor {...anchor} />
 {/snippet}
 
+{#snippet commentIdentity()}
+  {context.entityType === 'CommentThread' ? $t`Conversation` : $t({message: 'Comment', context: 'noun'})}
+{/snippet}
+
 {#snippet linkEnd(entry: IEntry | undefined, snapshotHeadword: string | undefined)}
   {@const liveEntry = live(entry)}
   <span class="text-lg font-semibold text-foreground">
@@ -209,10 +214,10 @@
 {/snippet}
 
 <div class={cn(gone && 'diff-gone', fresh && 'diff-new')}>
-  {#if anchor || link}
+  {#if anchor || link || kind === 'comment'}
     <div class="mb-3">
-      <ActivityChangeHeader label={context.changeName} {crumbs} {badge} {actions} {now}
-                            identity={link ? linkIdentity : anchorIdentity}
+      <ActivityChangeHeader label={change ? pt($tvt(changeLabel(change, context)), viewService.currentView) : context.changeName} {crumbs} {badge} {actions} {now}
+                            identity={link ? linkIdentity : kind === 'comment' ? commentIdentity : anchorIdentity}
                             restore={restorable && restoreButton} />
       {#if restorable && synced}
         <RestoreNote id={restoreNoteId} class="text-muted-foreground" />
@@ -250,7 +255,7 @@
         {:else if kind === 'example'}
           <DiffExamplePrimitive mode="changes" anchor={false} noVisibleChangesNote={showNote} before={diffBefore as IExampleSentence | undefined} after={diffAfter as IExampleSentence | undefined}/>
         {:else}
-          <DiffFieldRows mode="changes" noVisibleChangesNote={showNote} rows={objectDiffRows[context.entityType as ObjectType]} before={diffBefore} after={diffAfter}/>
+          <DiffFieldRows mode="changes" noVisibleChangesNote={showNote} rows={diffRowsFor(context.entityType) ?? {}} before={diffBefore} after={diffAfter}/>
         {/if}
       </Editor.Grid>
     </Editor.Root>

@@ -9,12 +9,12 @@
   import ActivityFilter from './ActivityFilter.svelte';
   import Loading from '$lib/components/Loading.svelte';
   import {Icon} from '$lib/components/ui/icon';
-  import {XButton} from '$lib/components/ui/button';
+  import {Button, XButton} from '$lib/components/ui/button';
   import {AppNotification} from '$lib/notifications/notifications';
   import type {IProjectActivity} from '$lib/dotnet-types';
   import ActivityViewPicker from './ActivityViewPicker.svelte';
   import ChangeSummary from './ChangeSummary.svelte';
-  import {summarizeActivity, groupByOwningEntry, factCategory, commitBadge, type CommitBadge} from './change-summary';
+  import {changeType, summarizeActivity, groupByOwningEntry, factCategory, commitBadge, type CommitBadge} from './change-summary';
   import type {IconClass} from '$lib/icon-class';
   import type {ChangeFact, ChangeFactWithInfo} from './change-summary';
   import {FACT_GLYPH} from './fact-glyph';
@@ -23,12 +23,14 @@
     emptyActivityLoad,
     hasActiveServerSideFilters,
     MIN_VISIBLE_FILTERED,
-    serverQueryKey,
     toServerQuery,
     type ActivityFilters,
     type ActivityLoad,
   } from './utils';
   import AuthorLabel from './AuthorLabel.svelte';
+  import {changeTypeLabel} from './change-labels';
+  import {pt, tvt} from '$lib/views/view-text';
+  import {useViewService} from '$lib/views/view-service.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import MasterDetailView from '$lib/components/master-detail/MasterDetailView.svelte';
   import ViewErrorBoundary from '$lib/layout/ViewErrorBoundary.svelte';
@@ -37,6 +39,7 @@
   import {tick} from 'svelte';
 
   const historyService = useHistoryService();
+  const viewService = useViewService();
 
   function glyphFor(fact: ChangeFact) {
     return FACT_GLYPH[factCategory(fact)];
@@ -73,12 +76,16 @@
   let filters = $state<ActivityFilters>(createDefaultActivityFilters());
   let pageCount = $state(1);
 
-  const queryKey = $derived.by(() => serverQueryKey(filters));
-  const serverQuery = $derived.by(() => toServerQuery(filters));
+  // Ticking several types in a row makes one request; the other filters apply at once
+  const changeTypeKeys = new Debounced(() => filters.changeTypeFilterKeys, 300);
+  const serverQuery = $derived(toServerQuery({...filters, changeTypeFilterKeys: changeTypeKeys.current}));
+  const queryKey = $derived(JSON.stringify(serverQuery));
 
   const activity = resource(
-    [() => queryKey, () => pageCount, () => serverQuery, () => historyService.loaded],
-    async ([key, pages, query, loaded], _previous, current): Promise<ActivityLoad> => {
+    // serverQuery is read untracked: a new but equal query object must not refetch (and re-append) the page
+    [() => queryKey, () => pageCount, () => historyService.loaded],
+    async ([key, pages, loaded], _previous, current): Promise<ActivityLoad> => {
+      const query = serverQuery;
       if (!loaded) return emptyActivityLoad;
 
       if (pages > 1 && current.data?.queryKey !== key) {
@@ -94,12 +101,14 @@
         console.error('Invalid history data', data);
         return {items: [], hasMorePages: false, queryKey: key};
       }
-      const prev =
+      const prev: IProjectActivity[] =
         pages > 1 && current.data?.queryKey === key
           ? current.data.items
           : [];
+      // Commits that arrived since the last page push known ones into this page, and a repeated key breaks the list
+      const known = new Set(prev.map((a) => a.commitId));
       return {
-        items: [...prev, ...data],
+        items: [...prev, ...data.filter((a) => !known.has(a.commitId))],
         hasMorePages: data.length >= BATCH_SIZE,
         queryKey: key,
       };
@@ -153,6 +162,11 @@
       pageCount += 1;
     }
   });
+
+  function clearFilters() {
+    filters = {...createDefaultActivityFilters(), sort: filters.sort};
+    changeTypeKeys.setImmediately(filters.changeTypeFilterKeys);
+  }
 
   let prevQueryKey = '';
   $effect.pre(() => {
@@ -238,7 +252,7 @@
                   selected={selectedRow?.commitId === row.commitId}
                   class="mb-2 relative overflow-hidden">
                   {#if summary.entries.length === 0}
-                    <span>{row.changeName}</span>
+                    <span>{row.changes.length ? pt($tvt(changeTypeLabel(changeType(row.changes[0].entity.change))), viewService.currentView) : $t`No changes`}</span>
                   {:else}
                     <!-- Facts group by the entry tree they touch: the header line is the group's `lead` (the
                          entry's own create/delete — the main event) when the commit contains one, else the bare
@@ -301,7 +315,15 @@
               {/snippet}
             </VList>
           {:else if !loading.current}
-            <div class="p-4 text-center opacity-75">{$t`No activity matches these filters`}</div>
+            <div class="flex flex-col items-center gap-2 p-4 text-center opacity-75">
+              <span>{$t`No activity matches these filters`}</span>
+              {#if hasActiveServerSideFilters(filters)}
+                <Button variant="outline" size="sm"
+                  onclick={clearFilters}>
+                  {$t`Clear filters`}
+                </Button>
+              {/if}
+            </div>
           {/if}
         </div>
       </div>

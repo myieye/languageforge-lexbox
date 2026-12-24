@@ -118,12 +118,14 @@ describe('describeChange', () => {
       .toEqual([{kind: 'mediaResource', action: 'delete', resourceId: 'r1', audio: true}]);
   });
 
-  it('falls back to a PAST-TENSE humanized type for unrecognized changes', () => {
-    expect(describeChange(changeEntity({'$type': 'SomeFutureChange', EntityId: 'e'})))
-      .toEqual([{kind: 'generic', text: 'Some future'}]);
-    // Leading verb is past-tensed so the fallback matches every other summary's tense.
-    expect(describeChange(changeEntity({'$type': 'create:widget', EntityId: 'e'})))
-      .toEqual([{kind: 'generic', text: 'Created widget'}]);
+  it('calls a type this version does not have unknown, never by its class name', () => {
+    for (const type of ['SomeFutureChange', 'create:widget', 'jsonPatch:Widget', 'delete:Widget', 'SetOrderChange:Widget'])
+      expect(describeChange(changeEntity({'$type': type, EntityId: 'e'}))).toEqual([{kind: 'unknown'}]);
+  });
+
+  it('describes a patch of a field that no view has as an edit', () => {
+    expect(describeChange(changeEntity({'$type': 'jsonPatch:Entry', PatchDocument: [{op: 'replace', path: '/DeletedAt', value: null}]})))
+      .toEqual([{kind: 'edit', entity: 'entry'}]);
   });
 
   it('yields one fact per patch operation', () => {
@@ -180,7 +182,12 @@ describe('describeChange', () => {
     expect(describeChange(changeEntity({
       '$type': 'jsonPatch:PartOfSpeech',
       PatchDocument: [{op: 'replace', path: '/Name/en', value: 'Verb'}],
-    }))).toEqual([{kind: 'editObjectField', object: 'partOfSpeech', field: 'Name', ws: 'en', value: 'Verb'}]);
+    }))).toEqual([{kind: 'editObjectField', object: 'partOfSpeech', field: 'name', ws: 'en', value: 'Verb'}]);
+  });
+
+  it('does not name an internal field of a vocab object', () => {
+    expect(describeChange(changeEntity({'$type': 'jsonPatch:PartOfSpeech', PatchDocument: [{op: 'replace', path: '/Predefined', value: true}]})))
+      .toEqual([{kind: 'editObject', object: 'partOfSpeech'}]);
   });
 
   it('falls back to a generic object edit when a vocab jsonPatch has no decodable ops', () => {
@@ -251,7 +258,7 @@ describe('describeChange', () => {
     expect(describeChange(changeEntity({
       '$type': 'jsonPatch:PartOfSpeech',
       PatchDocument: [{op: 'remove', path: '/Name/en'}],
-    }))).toEqual([{kind: 'editObjectField', object: 'partOfSpeech', field: 'Name', ws: 'en', cleared: true}]);
+    }))).toEqual([{kind: 'editObjectField', object: 'partOfSpeech', field: 'name', ws: 'en', cleared: true}]);
   });
 
   it('summarizes a comment post as just the comment (the paired thread create is plumbing, not a fact)', () => {
@@ -280,17 +287,9 @@ describe('describeChange', () => {
       .toEqual([{kind: 'commentThread', action: 'reopen'}]);
   });
 
-  // Substrate plumbing that intentionally uses the generic humanized fallback (not a user-facing edit).
-  const INTENTIONALLY_GENERIC = new Set<string>([
-    'create:pendingUpload',
-    'set:remote-resource-metadata',
-  ]);
-
-  it('handles every backend change type (generated list) or allows it as intentionally generic', () => {
-    // A patch with no recognized field falls back to generic, so give each entity a field it has
-    const PatchDocument = ['lexemeForm', 'gloss', 'sentence'].map((field) => ({op: 'remove', path: `/${field}/en`}));
-    const unhandled = knownChangeTypes.filter((type) => !INTENTIONALLY_GENERIC.has(type)
-      && describeChange(changeEntity({'$type': type, PatchDocument})).some((fact) => fact.kind === 'generic'));
+  it('handles every backend change type (generated list)', () => {
+    const unhandled = knownChangeTypes.filter((type) =>
+      describeChange(changeEntity({'$type': type})).some((fact) => fact.kind === 'unknown'));
     expect(unhandled).toEqual([]);
   });
 
@@ -481,7 +480,7 @@ describe('factCategory', () => {
     expect(factCategory({kind: 'reorder', collection: 'senses'})).toBe('reordered');
     expect(factCategory({kind: 'componentLink', action: 'remove'})).toBe('removed');
     expect(factCategory({kind: 'mediaResource', action: 'delete'})).toBe('removed');
-    expect(factCategory({kind: 'generic', text: 'x'})).toBe('other');
+    expect(factCategory({kind: 'unknown'})).toBe('other');
   });
 });
 
@@ -511,7 +510,7 @@ describe('commitBadge', () => {
       {kind: 'delete', entity: 'sense'},
     ))).toBeUndefined();
     expect(commitBadge({entries: summary({kind: 'setField', entity: 'entry', fieldId: 'lexemeForm', value: 'x'}).entries, remaining: 12})).toBeUndefined();
-    expect(commitBadge(summary({kind: 'generic', text: 'Create remote resource'}))).toBeUndefined();
+    expect(commitBadge(summary({kind: 'unknown'}))).toBeUndefined();
   });
 });
 

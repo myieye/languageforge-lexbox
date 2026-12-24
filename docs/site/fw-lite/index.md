@@ -34,6 +34,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   forms.
 - [Discuss words with comments](/fw-lite/comments): ask your team about a word, and keep
   track of what you haven't read.
+- [See who changed what](/fw-lite/activity): all changes in the project, or the history of
+  one word.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

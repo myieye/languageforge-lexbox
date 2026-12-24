@@ -9,8 +9,9 @@
   import type {IActivityChangeInfo} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityChangeInfo';
   import type {IActivityEntryName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityEntryName';
   import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
+  import {UNKNOWN_CHANGE} from './change-labels';
   import {senseText} from './change-header';
-  import {subjectLead, type BulkNoun, type ChangeFact, type CollectionKind, type ObjectKind, type SummaryEntity} from './change-summary';
+  import {objectFieldLabel, subjectLead, type BulkNoun, type ChangeFact, type CollectionKind, type ObjectKind, type SummaryEntity} from './change-summary';
 
   // `grouped`: this line renders under an entry-group header (see ActivityView), which already names the entry.
   let {fact, info, grouped = false}: {
@@ -225,7 +226,7 @@
 {:else if fact.kind === 'variantType'}
   {#if fact.action === 'add'}{$t`Added variant type`}{:else if fact.action === 'remove'}{$t`Removed variant type`}{:else}{$t`Reordered variant type`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
 {:else if fact.kind === 'setDefaultTranslation'}
-  {$t`Set default translation`}
+  {$t`Repaired translation`}
 {:else if fact.kind === 'createObject'}
   {@const name = info?.objectName ?? fact.label}
   {$t`Created ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}
@@ -234,7 +235,8 @@
   {$t`Edited ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}
 {:else if fact.kind === 'editObjectField'}
   {@const objectType = capitalize(objectNoun(fact.object))}
-  {objectType}{#if info?.objectName}{@render nameToken(info.objectName, 0, true)}{/if}{#if fact.cleared}{$t`Cleared ${fact.field}`}{#if fact.ws}{@render wsAbbr(fact.ws)}{/if}{:else if fact.value !== undefined}{@const value = fact.value}{#if fact.ws}<T msg="Set # to #" cmt="First # is a field label plus writing-system abbreviation, second # is the new value">{fact.field}{@render wsAbbr(fact.ws)}{#snippet second()}{@render chip(value, true)}{/snippet}</T>{:else}{$t`Set ${fact.field} to`}{@render chip(value)}{/if}{:else}{$t`Changed ${fact.field}`}{/if}
+  {@const field = $t(objectFieldLabel(fact.object, fact.field) ?? fact.field)}
+  {objectType}{#if info?.objectName}{@render nameToken(info.objectName, 0, true)}{/if}{#if fact.cleared}{$t`Cleared ${field}`}{#if fact.ws}{@render wsAbbr(fact.ws)}{/if}{:else if fact.value !== undefined}{@const value = fact.value}{#if fact.ws}<T msg="Set # to #" cmt="First # is a field label plus writing-system abbreviation, second # is the new value">{field}{@render wsAbbr(fact.ws)}{#snippet second()}{@render chip(value, true)}{/snippet}</T>{:else}{$t`Set ${field} to`}{@render chip(value)}{/if}{:else}{$t`Changed ${field}`}{/if}
 {:else if fact.kind === 'deleteObject'}
   {$t`Deleted ${objectNoun(fact.object)}`}{#if info?.objectName}{@render nameToken(info.objectName, 0, true)}{/if}
 {:else if fact.kind === 'sensePicture'}
@@ -245,11 +247,13 @@
   {$t`Created ${fact.count} ${bulkNoun(fact.noun)}`}
 {:else if fact.kind === 'mediaResource'}
   {@const noun = fact.audio ? $t`audio recording` : $t`media file`}
-  {#if fact.action === 'delete'}{$t`Deleted ${noun}`}{:else if fact.action === 'upload'}{$t`Uploaded ${noun}`}{:else}{$t`Added ${noun}`}{/if}{#if fact.audio}{@render audioNote()}{/if}
+  {#if fact.action === 'delete'}{$t`Deleted ${noun}`}{:else if fact.action === 'update'}{$t`Edited ${noun}`}{:else if fact.action === 'upload'}{$t`Uploaded ${noun}`}{:else}{$t`Added ${noun}`}{/if}{#if fact.audio}{@render audioNote()}{/if}
 {:else if fact.kind === 'comment'}
   {#if fact.action === 'add'}{$t`Added comment`}{:else if fact.action === 'edit'}{$t`Edited comment`}{:else}{$t`Deleted comment`}{/if}{#if fact.text}{@render chip(fact.text)}{/if}
 {:else if fact.kind === 'commentThread'}
-  {#if fact.action === 'close'}{$t`Closed comment thread`}{:else if fact.action === 'reopen'}{$t`Reopened comment thread`}{:else}{$t`Deleted comment thread`}{/if}
+  {#if fact.action === 'close'}{$t`Resolved conversation`}{:else if fact.action === 'reopen'}{$t`Reopened conversation`}{:else}{$t`Deleted conversation`}{/if}
+{:else if fact.kind === 'edit'}
+  {$t`Edited ${entityNoun(fact.entity)}`}
 {:else}
-  {fact.text}
+  {pt($tvt(UNKNOWN_CHANGE), viewService.currentView)}
 {/if}

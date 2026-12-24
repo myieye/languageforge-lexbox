@@ -2,10 +2,10 @@ import type {IActivityChangeInfo, IChangeEntity, IComplexFormComponent, IVariant
 import {formatSenseLabel} from '$lib/entry-editor/sense-ref';
 import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
 import type {AnchorText} from '$lib/entry-editor/diff-view/anchor-text';
-import {isObjectType} from '$lib/entry-editor/diff-view/diff-fields';
+import {isCommentType, isObjectType} from '$lib/entry-editor/diff-view/diff-fields';
 
 /** How the activity preview names a change: each kind gets its own header. */
-export type ChangeKind = 'entry' | 'sense' | 'example' | 'complexFormComponent' | 'variant' | 'object' | 'unknown';
+export type ChangeKind = 'entry' | 'sense' | 'example' | 'complexFormComponent' | 'variant' | 'object' | 'comment' | 'unknown';
 
 export function changeKind(entityType: string): ChangeKind {
   switch (entityType) {
@@ -14,7 +14,9 @@ export function changeKind(entityType: string): ChangeKind {
     case 'ExampleSentence': return 'example';
     case 'ComplexFormComponent': return 'complexFormComponent';
     case 'Variant': return 'variant';
-    default: return isObjectType(entityType) ? 'object' : 'unknown';
+    default:
+      if (isObjectType(entityType)) return 'object';
+      return isCommentType(entityType) ? 'comment' : 'unknown';
   }
 }
 
@@ -87,8 +89,8 @@ export function senseText(sense: IActivitySenseName | undefined): string | undef
 }
 
 /**
- * The parents a change's header names before its identity. A sense's entry, an example's entry and sense, a
- * link's complex form or variant. Empty when the backend couldn't resolve them.
+ * The parents a change's header names before its identity. A sense's entry, an example's or comment's entry and
+ * sense, a link's complex form or variant. Empty when the backend couldn't resolve them.
  */
 export function parentCrumb(kind: ChangeKind, info: IActivityChangeInfo | undefined): CrumbText[] {
   const entry = info?.entry?.headword ? {text: info.entry.headword, homographNumber: info.entry.homographNumber} : undefined;
@@ -98,7 +100,8 @@ export function parentCrumb(kind: ChangeKind, info: IActivityChangeInfo | undefi
     case 'variant':
       // A sense's own name is the header's identity
       return entry ? [entry] : [];
-    case 'example': {
+    case 'example':
+    case 'comment': {
       const sense = senseText(info?.sense);
       return [...(entry ? [entry] : []), ...(sense ? [{text: sense}] : [])];
     }

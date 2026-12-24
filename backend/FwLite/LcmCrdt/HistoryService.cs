@@ -110,24 +110,25 @@ public record HistoryLineItem(
     int changeIndex,
     ChangeEntity<IChange> change,
     string ChangeName,
-    IObjectWithId? Entity)
+    IObjectWithId? Entity,
+    ActivityChangeInfo Info)
 {
     public HistoryLineItem(
         Commit commit,
-        Guid entityId,
         DateTimeOffset timestamp,
         Guid? snapshotId,
         int changeIndex,
         ChangeEntity<IChange> change,
         IObjectBase? entity) : this(commit.Id,
         commit.Metadata,
-        entityId,
+        change.EntityId,
         timestamp,
         snapshotId,
         changeIndex,
         change,
         HistoryService.ChangeNameHelper(change.Change, commit.IsRestore()),
-        (IObjectWithId?)entity?.DbObject)
+        (IObjectWithId?)entity?.DbObject,
+        new ActivityChangeInfo(null))
     {
     }
 }
@@ -293,28 +294,49 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         return await dataModel.GetAtTime<IObjectWithId>(new DateTimeOffset(timestamp), entityId);
     }
 
-    public async IAsyncEnumerable<HistoryLineItem> GetHistory(Guid entityId)
+    /// <summary>The object's changes, oldest first. For an entry that includes the changes to its component and variant links, at either end.</summary>
+    public async Task<HistoryLineItem[]> GetHistory(Guid entityId)
     {
         await using ICrdtDbContext dbContext = await dbContextFactory.CreateDbContextAsync();
+        Guid[] objectIds = [entityId, .. await LinkIds(dbContext, entityId)];
         var changeEntities = dbContext.Set<ChangeEntity<IChange>>();
         var query =
-            from commit in dbContext.Commits.DefaultOrder()
-            from snapshot in dbContext.Snapshots.LeftJoin(
-                s => s.CommitId == commit.Id && s.EntityId == entityId)
-            // a snapshot without a change is a side effect, e.g. a sense deleted with its entry
+            from commit in dbContext.Commits
+            // a snapshot without a change is a side effect, e.g. a link deleted with its entry
             from change in changeEntities.InnerJoin(c =>
-                c.CommitId == commit.Id && c.EntityId == entityId)
+                c.CommitId == commit.Id && objectIds.Contains(c.EntityId))
+            from snapshot in dbContext.Snapshots.LeftJoin(
+                s => s.CommitId == commit.Id && s.EntityId == change.EntityId)
+            // Harmony's DefaultOrder, then the order within the commit
+            orderby commit.HybridDateTime.DateTime, commit.HybridDateTime.Counter, commit.Id, change.Index
             select new HistoryLineItem(commit,
-                entityId,
                 commit.HybridDateTime.DateTime,
                 snapshot.Id,
                 change.Index,
                 change,
                 snapshot.Entity);
-        await foreach (var historyLineItem in query.ToLinqToDB().AsAsyncEnumerable())
-        {
-            yield return historyLineItem;
-        }
+        var history = await query.ToLinqToDB().ToArrayAsyncLinqToDB();
+        if (history.Length == 0) return history;
+
+        var asActivity = history
+            .Select(h => new UnresolvedActivity(h.CommitId, h.Timestamp, [h.change], h.Metadata))
+            .ToArray();
+        var writingSystems = await miniLcmApi.GetWritingSystems();
+        var resolved = await ActivityChangeInfoResolver.ResolveAsync(dbContext, asActivity, writingSystems);
+        return [.. history.Zip(resolved, (h, activity) => h with { Info = activity.Changes[0].Info })];
+    }
+
+    // The links that name the entry at either end. From the snapshots, because the projected table no longer has the deleted links.
+    private static async Task<Guid[]> LinkIds(ICrdtDbContext dbContext, Guid entityId)
+    {
+        var isEntry = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(
+            dbContext.Snapshots.Where(s => s.EntityId == entityId && s.TypeName == nameof(Entry)));
+        if (!isEntry) return [];
+        // No DISTINCT in SQL: SQLite would walk an index for it and read every snapshot out of order
+        var linkIds = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Snapshots
+            .Where(s => (s.TypeName == nameof(ComplexFormComponent) || s.TypeName == nameof(Variant)) && s.References.Contains(entityId))
+            .Select(s => s.EntityId));
+        return [.. linkIds.Distinct()];
     }
 
     public async Task<ChangeContext> LoadChangeContext(Guid commitId, int changeIndex)
