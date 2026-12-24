@@ -11,6 +11,8 @@ using SIL.Progress;
 namespace Testing.FwHeadless.Services;
 
 /// <summary>Uses the real hg in a local repository</summary>
+// Send/Receive resets FLEx Bridge's static metadata cache, so not in parallel with the other tests that use it
+[Collection("FLEx Bridge")]
 public class ContainsCommitTests : IAsyncLifetime
 {
     private const string Message = "FieldWorks Lite sync 0a1b2c3d";
