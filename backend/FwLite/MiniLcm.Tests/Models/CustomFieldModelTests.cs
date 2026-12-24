@@ -136,6 +136,7 @@ public class CustomFieldModelTests
     [InlineData("""{"Id":"b01cfae0-fd4b-4b4a-97b1-1b5a46e8dcf2","CustomFields":null}""", false)]
     [InlineData("""{"Id":"b01cfae0-fd4b-4b4a-97b1-1b5a46e8dcf2","CustomFields":{}}""", true)]
     [InlineData("""{"Id":"b01cfae0-fd4b-4b4a-97b1-1b5a46e8dcf2","CustomFields":{"Texts":null}}""", true)]
+    [InlineData("""{"Id":"b01cfae0-fd4b-4b4a-97b1-1b5a46e8dcf2","CustomFields":{"Texts":{"11111111-1111-1111-1111-111111111111":null}}}""", true)]
     public void Json_LeftOutIsNullAndEmptyIsEmpty(string json, bool empty)
     {
         foreach (var obj in new IHasCustomFields[]

@@ -79,9 +79,9 @@ public class SetCustomFieldTextChange<T>(Guid entityId, Guid fieldId, WritingSys
 
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
     {
-        // The field may be deleted, remade as another one, or never have been here
-        var field = await context.GetCurrent<CustomFieldDefinition>(FieldId);
-        if (field is null || field.DeletedAt is not null || !field.IsText || field.Class != CustomFieldClass.Of<T>()) return;
+        // The field may be deleted, remade as another one, or never have been here. An exception would stop every device from syncing
+        if ((await context.GetSnapshot(FieldId))?.Entity.DbObject is not CustomFieldDefinition field) return;
+        if (field.DeletedAt is not null || !field.IsText || field.Class != CustomFieldClass.Of<T>()) return;
         (entity.CustomFields ??= new()).SetText(field, Ws, Text);
     }
 }
