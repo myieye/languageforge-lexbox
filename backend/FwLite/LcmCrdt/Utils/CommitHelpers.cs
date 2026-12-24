@@ -8,6 +8,8 @@ public static class CommitHelpers
     // Mirrored by SYSTEM_AUTHOR_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string SystemAuthorId = "00000000-0000-0000-0000-000000000001";
     public const string TemplateProp = "Template";
+    // On a commit that restores a deleted entry: the entry's id. Mirrored by RESTORED_ENTRY_KEY in frontend/viewer/src/lib/activity/utils.ts
+    public const string RestoredEntryProp = "RestoredEntry";
     // Author of the commits FwHeadless's merge writes. Mirrored by FIELDWORKS_AUTHOR_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string FieldWorksAuthorName = "FieldWorks";
 
@@ -22,6 +24,8 @@ public static class CommitHelpers
 
         return null;
     }
+
+    public static bool IsRestore(this CommitBase commit) => commit.Metadata[RestoredEntryProp] is not null;
 
     public static void SetSyncDate(this CommitBase commit, DateTimeOffset? syncDate)
     {

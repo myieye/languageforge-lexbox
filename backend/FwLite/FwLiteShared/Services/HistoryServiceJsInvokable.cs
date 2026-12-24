@@ -1,3 +1,5 @@
+using FwLiteShared.Events;
+using FwLiteShared.Sync;
 using LcmCrdt;
 using Microsoft.JSInterop;
 using MiniLcm.Models;
@@ -5,7 +7,12 @@ using SIL.Harmony.Db;
 
 namespace FwLiteShared.Services;
 
-public class HistoryServiceJsInvokable(HistoryService historyService)
+public class HistoryServiceJsInvokable(
+    HistoryService historyService,
+    EntryRestoreService restoreService,
+    IBackgroundSyncService backgroundSyncService,
+    ProjectEventBus eventBus,
+    IProjectIdentifier project)
 {
     [JSInvokable]
     public Task<IObjectWithId> GetObject(Guid commitId, Guid entityId)
@@ -53,5 +60,26 @@ public class HistoryServiceJsInvokable(HistoryService historyService)
     public Task<ChangeContext> LoadChangeContext(Guid commitId, int changeIndex)
     {
         return Task.Run(async () => await historyService.LoadChangeContext(commitId, changeIndex));
+    }
+
+    /// <returns>null when the entry isn't deleted, or was never here</returns>
+    [JSInvokable]
+    public Task<DeletedEntry?> GetDeletedEntry(Guid entryId)
+    {
+        return Task.Run(() => restoreService.GetDeletedEntry(entryId));
+    }
+
+    [JSInvokable]
+    public async Task<RestoredEntry> RestoreEntry(Guid entryId)
+    {
+        var restored = await Task.Run(() => restoreService.RestoreEntry(entryId));
+        eventBus.PublishEntriesChanged(project,
+        [
+            entryId,
+            .. restored.Entry.Components.Select(c => c.ComponentEntryId),
+            .. restored.Entry.ComplexForms.Select(c => c.ComplexFormEntryId),
+        ], []);
+        backgroundSyncService.TriggerSync(project);
+        return restored;
     }
 }
