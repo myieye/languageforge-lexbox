@@ -750,6 +750,37 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>The device that moved the sense didn't know the links, and the one that added them didn't know the move</summary>
+    [Fact]
+    public async Task LinksAddedWhileTheSenseMovedElsewhere_FollowItInTheNextSync()
+    {
+        var newOwner = await CreateEntry("new owner");
+        await Import();
+        var dataModel = fixture.Services.GetRequiredService<DataModel>();
+        await using var device = LcmCrdt.Tests.MiniLcmApiFixture.Create(seedWs: false);
+        await device.InitializeAsync();
+        await device.DataModel.SyncWith(dataModel);
+        await device.Api.CreateVariant(Link(SenseId, Dialectal));
+        await device.Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_variant, _main, OtherSenseId));
+        await Crdt.MoveSense(newOwner.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Crdt.MoveSense(newOwner.Id, OtherSenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await device.DataModel.SyncWith(dataModel);
+        (await VariantOf(Crdt, _variant)).Single().MainEntryId.Should().Be(_main.Id, "otherwise this tests nothing");
+
+        await Sync();
+        await Sync(); // FieldWorks gave the new complex form a type
+        await ShouldBeInSync();
+        await Crdt.DeleteEntry(_main.Id);
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            (await VariantOf(api, _variant)).Should().ContainSingle().Which.Key().Should().Be((_variant.Id, newOwner.Id, SenseId));
+            (await api.GetEntry(_variant.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(newOwner.Id);
+        }
+        await ShouldBeInSync();
+    }
+
     /// <summary>Two devices and FieldWorks edit links at random, with syncs in between. Links that nobody deleted must survive everywhere.</summary>
     [Theory]
     [InlineData(11)]
@@ -832,10 +863,7 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
 
         var crdtLinks = await Crdt.GetAllEntries().SelectMany(e => e.VariantOf).ToArrayAsync();
         var fwDataLinks = await FwData.GetAllEntries().SelectMany(e => e.VariantOf).ToArrayAsync();
-        // Known limit: a link that a device added while the sense moved elsewhere keeps the sense's old entry in the CRDT.
-        // So the links are compared by their target only.
-        fwDataLinks.Select(l => (l.VariantEntryId, l.MainSenseId ?? l.MainEntryId)).Should()
-            .BeEquivalentTo(crdtLinks.Select(l => (l.VariantEntryId, l.MainSenseId ?? l.MainEntryId)).Distinct());
+        fwDataLinks.Select(l => l.Key()).Should().BeEquivalentTo(crdtLinks.Select(l => l.Key()));
         fwDataLinks.Select(l => (l.VariantEntryId, l.MainSenseId ?? l.MainEntryId)).Should().Contain(added.Except(deleted));
         foreach (var device in devices)
         {

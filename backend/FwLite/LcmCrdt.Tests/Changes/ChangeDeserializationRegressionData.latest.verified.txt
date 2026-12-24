@@ -2559,5 +2559,13 @@
     "VariantTypeId": "90bc2437-5c5c-1bae-9aba-a23877702fac",
     "Order": 0.0009112016882012464,
     "EntityId": "8cf63d83-c849-2cb0-3257-73d7e2d67374"
+  },
+  {
+    "$type": "MoveVariantWithSenseChange",
+    "EntityId": "5f0d2f0e-5d3b-4c55-9b0e-0d1f6f6d2c11"
+  },
+  {
+    "$type": "MoveComponentWithSenseChange",
+    "EntityId": "b7a4c9d2-63f1-4e0a-8a57-2f3c1e9d4b22"
   }
 ]
