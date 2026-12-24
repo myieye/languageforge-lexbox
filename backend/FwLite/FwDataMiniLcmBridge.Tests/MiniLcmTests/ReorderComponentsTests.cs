@@ -94,6 +94,9 @@ public class ReorderComponentsTests(ProjectLoaderFixture fixture) : IAsyncLifeti
     [InlineData("ab/a/a c/c/", "cab", "cab/ac/a //")]
     // in both references: FW Lite only knows the first place
     [InlineData("ab/a/a ac/a/a", "bca", "b// ca/a/a")]
+    [InlineData("ab/a/a ac//", "bca", "b// ca/a/a")]
+    [InlineData("ab//a ac/a/", "bca", "b// ca/a/a")]
+    [InlineData("ab// ac/c/c", "cab", "cab/c/c a//")]
     public async Task ReorderingComponents_OfTwoReferences_KeepsEachComponentInOne(string start, string newOrder, string expected)
     {
         await SetReferences(start);

@@ -1376,32 +1376,31 @@ public class FwDataMiniLcmApi(
     /// </summary>
     private static void MoveComponent(ILexEntry lexComplexForm, ILexEntryRef currentRef, ICmObject component, Guid? previousId, Guid? nextId)
     {
-        // We show the components of all references as one list, so the new neighbours can be in another reference
-        var newRef = HasNeighbour(currentRef) ? currentRef : lexComplexForm.ComplexFormEntryRefs.FirstOrDefault(HasNeighbour) ?? currentRef;
+        // We show the components of all references as one list, each at its first place, so the new neighbours can be in another reference
+        var previousRef = FirstReferenceWith(previousId);
+        var nextRef = FirstReferenceWith(nextId);
+        var newRef = previousRef == currentRef || nextRef == currentRef ? currentRef : previousRef ?? nextRef ?? currentRef;
         var components = newRef.ComponentLexemesRS;
-        var previous = components.FirstOrDefault(c => c.Guid == previousId);
-        var next = components.FirstOrDefault(c => c.Guid == nextId);
-        var newIndex = previous is not null ? components.IndexOf(previous) + 1
-            : next is not null ? components.IndexOf(next)
+        var newIndex = previousRef == newRef ? IndexOf(previousId) + 1
+            : nextRef == newRef ? IndexOf(nextId)
             : components.Count;
         var oldIndex = components.IndexOf(component);
+        var isPrimary = currentRef.PrimaryLexemesRS.Contains(component);
+        var isShown = currentRef.ShowComplexFormsInRS.Contains(component) || newRef.ShowComplexFormsInRS.Contains(component);
         // Inserted before it's removed: LCM leaves the two lists alone while the component is still there
         components.Insert(newIndex, component);
         if (oldIndex >= 0) components.RemoveAt(oldIndex < newIndex ? oldIndex : oldIndex + 1);
         if (newRef == currentRef) return;
 
-        if (oldIndex < 0)
-        {
-            if (currentRef.PrimaryLexemesRS.Contains(component)) newRef.PrimaryLexemesRS.Add(component);
-            // LCM also shows the complex form under a component that becomes primary
-            var isShown = newRef.ShowComplexFormsInRS.Contains(component);
-            var shouldBeShown = currentRef.ShowComplexFormsInRS.Contains(component);
-            if (shouldBeShown && !isShown) newRef.ShowComplexFormsInRS.Add(component);
-            if (!shouldBeShown && isShown) newRef.ShowComplexFormsInRS.Remove(component);
-        }
+        if (isPrimary && !newRef.PrimaryLexemesRS.Contains(component)) newRef.PrimaryLexemesRS.Add(component);
+        // LCM also shows the complex form under a component that becomes primary
+        var isShownNow = newRef.ShowComplexFormsInRS.Contains(component);
+        if (isShown && !isShownNow) newRef.ShowComplexFormsInRS.Add(component);
+        if (!isShown && isShownNow) newRef.ShowComplexFormsInRS.Remove(component);
         currentRef.ComponentLexemesRS.Remove(component);
 
-        bool HasNeighbour(ILexEntryRef entryRef) => entryRef.ComponentLexemesRS.Any(c => c.Guid == previousId || c.Guid == nextId);
+        ILexEntryRef? FirstReferenceWith(Guid? id) => lexComplexForm.ComplexFormEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Any(c => c.Guid == id));
+        int IndexOf(Guid? id) => components.IndexOf(components.First(c => c.Guid == id));
     }
 
     internal void RemoveComplexFormComponent(ILexEntry lexEntry, ComplexFormComponent component)
