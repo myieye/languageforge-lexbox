@@ -66,6 +66,8 @@ test.describe('Text typed in a task', () => {
   };
   for (const [way, leave] of Object.entries(closing)) {
     test(`is saved once by ${way}`, async ({page}) => {
+      const errors: Error[] = [];
+      page.on('pageerror', (error) => errors.push(error));
       const field = await open(page, '!!one');
       await countSaves(page);
       await field.pressSequentially('half a defini');
@@ -73,6 +75,32 @@ test.describe('Text typed in a task', () => {
       await expect(page.getByRole('dialog')).toBeHidden();
       await expect.poll(() => definition(page, 0)).toEqual(saved('half a defini'));
       await expect(page.locator('body')).toHaveAttribute('data-saves', '1');
+      await expect(page.getByRole('row', {name: '!!two'})).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
+
+  for (const [way, leave] of Object.entries(closing)) {
+    test(`is saved as a new example by ${way}, and the list stays usable`, async ({page}) => {
+      const errors: Error[] = [];
+      page.on('pageerror', (error) => errors.push(error));
+      await page.evaluate(() => {
+        history.pushState({}, '', '/testing/project-view/tasks?taskId=example-sentence-seh');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      await expect(page.getByText('Example sentence').first()).toBeVisible();
+      await page.getByRole('row', {name: '!!one'}).click();
+      const dialog = page.getByRole('dialog');
+      const field = dialog.locator('.ProseMirror').first();
+      await expect(field).toBeFocused();
+      await field.pressSequentially('half a sent');
+      await leave(dialog);
+      await expect(dialog).toBeHidden();
+      const examples = () => page.evaluate(async (id) =>
+        (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses[0].exampleSentences.map((e) => e.sentence.seh), ids[0]);
+      await expect.poll(examples).toEqual([{spans: [expect.objectContaining({text: 'half a sent', ws: 'seh'})]}]);
+      await expect(page.getByRole('table')).toBeVisible();
+      expect(errors).toEqual([]);
     });
   }
 

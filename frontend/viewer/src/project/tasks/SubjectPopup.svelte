@@ -240,27 +240,26 @@
         <p class="text-lg">
           {pt(currentTask.prompt, viewService.currentView)}
         </p>
-        {#if subject}
-          {#key subject}
-            <form bind:this={form} onsubmit={(e) => {e.preventDefault(); void onNext()}}>
-              <!--        lets us submit by pressing enter on any field-->
-              <input type="submit" style="display: none;"/>
-              <Editor.Root bind:this={editor}>
-                <Editor.Grid>
-                  <OverrideFields {shownFields} {overrides}>
-                    {#if task.subjectType === 'entry' && subject.entry}
-                      <EntryEditorPrimitive autofocus modalMode bind:entry={subject.entry}/>
-                    {:else if task.subjectType === 'sense' && subject.sense}
-                      <SenseEditorPrimitive bind:sense={subject.sense}/>
-                    {:else if task.subjectType === 'example-sentence' && subject.exampleSentence}
-                      <ExampleEditorPrimitive bind:example={subject.exampleSentence}/>
-                    {/if}
-                  </OverrideFields>
-                </Editor.Grid>
-              </Editor.Root>
-            </form>
-          {/key}
-        {/if}
+        <!-- Not #if and #key: a removed field still reads its subject, which is gone from `subject` by then -->
+        {#each subject ? [subject] : [] as shown (shown)}
+          <form bind:this={form} onsubmit={(e) => {e.preventDefault(); void onNext()}}>
+            <!--        lets us submit by pressing enter on any field-->
+            <input type="submit" style="display: none;"/>
+            <Editor.Root bind:this={editor}>
+              <Editor.Grid>
+                <OverrideFields {shownFields} {overrides}>
+                  {#if task.subjectType === 'entry' && shown.entry}
+                    <EntryEditorPrimitive autofocus modalMode bind:entry={shown.entry}/>
+                  {:else if task.subjectType === 'sense' && shown.sense}
+                    <SenseEditorPrimitive bind:sense={shown.sense}/>
+                  {:else if task.subjectType === 'example-sentence' && shown.exampleSentence}
+                    <ExampleEditorPrimitive bind:example={shown.exampleSentence}/>
+                  {/if}
+                </OverrideFields>
+              </Editor.Grid>
+            </Editor.Root>
+          </form>
+        {/each}
       </div>
     </div>
     <Drawer.Footer>
