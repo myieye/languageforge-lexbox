@@ -65,7 +65,10 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
             await connection.OpenAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = "PRAGMA quick_check(1)";
-            return await command.ExecuteScalarAsync() is not "ok";
+            if (await command.ExecuteScalarAsync() is not "ok") return true;
+            // An empty file is a valid database
+            command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE name = 'ProjectData'";
+            return await command.ExecuteScalarAsync() is 0L;
         }
         catch (SqliteException e)
         {
