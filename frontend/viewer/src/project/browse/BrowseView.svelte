@@ -112,7 +112,9 @@
   const restoredId = untrack(() => browseState.selectedId);
   // After a reload the view is on screen before the project is open.
   watch(() => projectContext.maybeApi, api => {
-    if (!api || !restoredId) return;
+    if (!api) return;
+    void browseState.lookUpFilters(api);
+    if (!restoredId) return;
     void api.getEntry(restoredId).then(entry => {
       if (!entry && browseState.selectedId === restoredId) browseState.selectedId = '';
     });
@@ -162,22 +164,24 @@
             </div>
           </div>
         </div>
-        <EntriesList bind:this={entriesList}
-                     search={query.search}
-                     selectedEntryId={masterSelectedId}
-                     {sort}
-                     {gridifyFilter}
-                     bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
-                     bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode}
-                     publication={query.filters.publication}
-                     partOfSpeech={query.filters.partOfSpeech}
-                     semanticDomain={query.filters.semanticDomain}
-                     {filtersActive}
-                     {clearedGridifyFilter}
-                     onClearFilters={() => query.filters = clearedFilters(query.filters)}
-                     onShowAll={showAll}
-                     onSelectEntry={(e) => select(e?.id ?? '')}
-                     previewDictionary={entryMode === 'preview'}/>
+        {#if browseState.filtersReady}
+          <EntriesList bind:this={entriesList}
+                       search={query.search}
+                       selectedEntryId={masterSelectedId}
+                       {sort}
+                       {gridifyFilter}
+                       bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
+                       bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode}
+                       publication={query.filters.publication}
+                       partOfSpeech={query.filters.partOfSpeech}
+                       semanticDomain={query.filters.semanticDomain}
+                       {filtersActive}
+                       {clearedGridifyFilter}
+                       onClearFilters={() => query.filters = clearedFilters(query.filters)}
+                       onShowAll={showAll}
+                       onSelectEntry={(e) => select(e?.id ?? '')}
+                       previewDictionary={entryMode === 'preview'}/>
+        {/if}
       </div>
     {/snippet}
     {#snippet detail({selectedId: detailSelectedId, close, showClose})}

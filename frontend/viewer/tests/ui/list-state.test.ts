@@ -247,6 +247,52 @@ test.describe('The list is as it was left', () => {
     });
   });
 
+  test('a filter on a publication, until that publication is deleted', async () => {
+    await createWords('qpub', 2);
+    // The demo ignores this filter, which the backends apply.
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {
+        getFilteredEntries: (query?: string, options?: IFilterQueryOptions) => IEntry[]};
+      const filtered = api.getFilteredEntries.bind(api);
+      api.getFilteredEntries = (query, options) => {
+        const entries = filtered(query, options);
+        const filterOn = options?.filter?.gridifyFilter?.includes('PublishIn.Id=2');
+        return filterOn ? entries.filter(entry => entry.lexemeForm.seh === 'qpub1') : entries;
+      };
+    });
+    const filterIcon = page.getByRole('button', {name: 'Toggle filters'}).locator('.i-mdi-filter');
+
+    await openLikeTheApp();
+    await listSearch().fill('qpub');
+    await page.getByRole('button', {name: 'Toggle filters'}).click();
+    await page.getByRole('combobox').filter({hasText: 'Any publication'}).click();
+    await page.getByRole('option', {name: 'School Dictionary'}).click();
+    await page.keyboard.press('Escape');
+    await expect(headwords()).toHaveText(['qpub1']);
+
+    await page.evaluate(() => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const getPublications = demoApi.getPublications.bind(demoApi);
+      demoApi.getPublications = () => new Promise(resolve => setTimeout(() => resolve(getPublications()), 1000));
+      const seen = window as unknown as {sawHidden: boolean};
+      new MutationObserver(() => seen.sawHidden ||= document.body.textContent.includes('qpub2')).observe(document.body, {childList: true, subtree: true, characterData: true});
+    });
+    await openLikeTheApp();
+    await expect(headwords()).toHaveText(['qpub1']);
+    await expect(filterIcon).toBeVisible();
+    // Not even for a moment, while the publications load
+    expect(await page.evaluate(() => (window as unknown as {sawHidden?: boolean}).sawHidden)).toBe(false);
+
+    await page.evaluate(() => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const getPublications = demoApi.getPublications.bind(demoApi);
+      demoApi.getPublications = async () => (await getPublications()).filter(publication => publication.id !== '2');
+    });
+    await openLikeTheApp();
+    await expect(headwords()).toHaveText(['qpub1', 'qpub2']);
+    await expect(filterIcon).toHaveCount(0);
+  });
+
   test('on a phone it comes back as the list, not the open word', async () => {
     await openOnPhone();
     await setUp();
