@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 
@@ -97,12 +98,51 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TurnedOnOnBothSides_KeepsTheOrderOfFieldWorks()
+    {
+        var audio = AudioWritingSystems.FindMissing(await _fixture.FwDataApi.GetWritingSystems()).First();
+        await _fixture.FwDataApi.CreateWritingSystem(audio, new BetweenPosition<WritingSystemId?>("en", "qaa-x-abc"));
+        await _fixture.CrdtApi.TurnOnAudio(audio.WsId);
+
+        await Sync();
+
+        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code)
+            .Should().Equal("en", "en-Zxxx-x-audio", "qaa-x-abc");
+        await AssertSameWritingSystems("en-Zxxx-x-audio");
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Theory]
+    [InlineData(true)] // hidden in the vernacular list
+    [InlineData(false)] // only in the analysis list
+    public async Task FieldWorksKeepsTheAbbreviationItAlreadyHas(bool hidden)
+    {
+        var fwAudio = AudioWritingSystems.FindMissing(await _fixture.FwDataApi.GetWritingSystems()).First();
+        fwAudio.Abbreviation = "Own";
+        if (!hidden) fwAudio.Type = WritingSystemType.Analysis;
+        await _fixture.FwDataApi.CreateWritingSystem(fwAudio);
+        if (hidden) HideAudio();
+        await _fixture.CrdtApi.TurnOnAudio(fwAudio.WsId);
+
+        await Sync();
+        (await _fixture.FwDataApi.GetWritingSystem(fwAudio.WsId, WritingSystemType.Vernacular))!.Abbreviation.Should().Be("Own");
+        await Sync();
+        await AssertSameWritingSystems("en-Zxxx-x-audio");
+    }
+
+    private void HideAudio()
+    {
+        var container = _fixture.FwDataApi.Cache.ServiceLocator.WritingSystems;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Hide", "Show", _fixture.FwDataApi.Cache.ActionHandlerAccessor, () =>
+            container.CurrentVernacularWritingSystems.Remove(container.CurrentVernacularWritingSystems.Single(ws => ws.IsVoice)));
+    }
+
+    [Fact]
     public async Task HiddenInFieldWorks_IsShownAgain()
     {
         await _fixture.FwDataApi.TurnOnAudio("en-Zxxx-x-audio");
         var container = _fixture.FwDataApi.Cache.ServiceLocator.WritingSystems;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Hide", "Show", _fixture.FwDataApi.Cache.ActionHandlerAccessor, () =>
-            container.CurrentVernacularWritingSystems.Remove(container.CurrentVernacularWritingSystems.Single(ws => ws.IsVoice)));
+        HideAudio();
         await _fixture.CrdtApi.TurnOnAudio("en-Zxxx-x-audio");
 
         await Sync();

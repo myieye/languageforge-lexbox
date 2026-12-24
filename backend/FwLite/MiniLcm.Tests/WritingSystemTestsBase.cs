@@ -117,6 +117,18 @@ public abstract class WritingSystemTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task MoveWritingSystem_ToALaterPosition()
+    {
+        await CreateVernacular("es", "Spanish");
+        await CreateVernacular("fr", "French");
+        await CreateVernacular("de", "German");
+
+        await Api.MoveWritingSystem("en", WritingSystemType.Vernacular, new("es", "fr"));
+
+        (await Api.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("es", "en", "fr", "de");
+    }
+
+    [Fact]
     public async Task InsertWritingSystem_Works()
     {
         var writingSystems = await Api.GetWritingSystems();

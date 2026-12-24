@@ -187,9 +187,12 @@ public class FwDataMiniLcmApi(
             "Remove writing system",
             async () =>
             {
-                var isNew = !Cache.ServiceLocator.WritingSystemManager.TryGet(writingSystem.WsId.Code, out _);
+                // Asking the manager isn't enough: it also finds definitions that are left over in the project folder
+                var isNew = !WritingSystemContainer.VernacularWritingSystems.Concat(WritingSystemContainer.AnalysisWritingSystems)
+                    .Any(existing => existing.Id == writingSystem.WsId);
                 Cache.ServiceLocator.WritingSystemManager.GetOrSet(writingSystem.WsId.Code, out ws);
-                ws.Abbreviation = writingSystem.Abbreviation;
+                // One FieldWorks already has (in the other list, or hidden) keeps its details
+                if (isNew) ws.Abbreviation = writingSystem.Abbreviation;
                 // FieldWorks only knows the names of registered languages, not of private-use ones
                 if (isNew && !string.IsNullOrEmpty(writingSystem.Name)) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
                 // An audio one takes the font of its written language, as a copy made in FieldWorks does
@@ -294,6 +297,10 @@ public class FwDataMiniLcmApi(
 
                     if (index < 0)
                         throw new InvalidOperationException("unable to find writing system with id " + between.Previous + " or " + between.Next);
+
+                    // Taking it out of its old place shifts everything after it
+                    var oldIndex = CollectionExtensions.IndexOf(list, ws);
+                    if (oldIndex >= 0 && oldIndex < index) index--;
 
                     LcmHelpers.AddOrMoveInList(list, index, ws);
                 }
