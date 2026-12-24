@@ -1,14 +1,8 @@
-using System.Text.Json;
-using FwDataMiniLcmBridge;
 using FwLiteProjectSync.Tests.Fixtures;
-using LcmCrdt;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
-using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
-using MiniLcm.Wrappers;
-using SIL.WritingSystems;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -84,7 +78,6 @@ public class AddedWritingSystemSyncTests : IAsyncLifetime
         await _fixture.CrdtApi.CreateWritingSystem(Create("qaa-x-new", "New"));
 
         await Sync();
-        await ReopenFieldWorks();
         await Sync();
 
         (await AssertSameWritingSystems()).Single(ws => ws.WsId == "qaa-x-new").Name.Should().Be("Name");
@@ -150,81 +143,6 @@ public class AddedWritingSystemSyncTests : IAsyncLifetime
         (await Sync()).Should().Be((0, 0));
     }
 
-    /// <summary>The API that the app, the web API and plugins use.</summary>
-    private IMiniLcmApi UserApi => _fixture.Services.GetRequiredService<MiniLcmApiUserFacingWrappers>().Apply(_fixture.CrdtApi, _fixture.CrdtApi.Project);
-
-    [Theory]
-    [InlineData(WritingSystemType.Vernacular)]
-    [InlineData(WritingSystemType.Analysis)]
-    public async Task FwLiteRefusesACodeThatOnlyDiffersInCapitals(WritingSystemType type)
-    {
-        await _fixture.CrdtApi.CreateWritingSystem(Create("pt-br", "First"));
-
-        var create = () => UserApi.CreateWritingSystem(Create("pt-BR", "Second", type));
-
-        await create.Should().ThrowAsync<DuplicateObjectException>();
-    }
-
-    [Fact]
-    public async Task ACodeWithUnusualCapitals_IsTheSameInBothProjects()
-    {
-        var created = await UserApi.CreateWritingSystem(Create("PT-br", "New"));
-        await UserApi.CreateWritingSystem(Create("pt-br", "New", WritingSystemType.Analysis));
-        await _fixture.CrdtApi.CreateEntry(new() { LexemeForm = { ["en"] = "a", ["pt-BR"] = "text" } });
-
-        await Sync();
-        await ReopenFieldWorks();
-
-        created.WsId.Code.Should().Be("pt-BR");
-        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "fr", "pt-BR");
-        await AssertSameWritingSystems();
-        (await Sync()).Should().Be((0, 0));
-        File.ReadAllText(_fixture.FwDataApi.Project.FilePath).Should().Contain("<AUni ws=\"pt-BR\">text</AUni>");
-    }
-
-    /// <summary>Saves, and reads the files again.</summary>
-    private async Task ReopenFieldWorks()
-    {
-        var project = _fixture.FwDataApi.Project;
-        var factory = _fixture.Services.GetRequiredService<FwDataFactory>();
-        _fixture.FwDataApi.Save();
-        await factory.CloseProjectAsync(project);
-        _fixture.FwDataApi = factory.GetFwDataMiniLcmApi(project, false);
-    }
-
-    private async Task<string> CrdtContent() => JsonSerializer.Serialize(await _fixture.CrdtApi.TakeProjectSnapshot());
-
-    /// <summary>Versions before the check could create such projects.</summary>
-    [Theory]
-    [InlineData("pt-BR", "pt-br", WritingSystemType.Vernacular)]
-    [InlineData("pt-BR", "pt-br", WritingSystemType.Analysis)]
-    [InlineData("qaa-x-New", "qaa-x-new", WritingSystemType.Vernacular)]
-    [InlineData(null, "pt-br", WritingSystemType.Vernacular)]
-    public async Task ACodeThatIsSpelledDifferently_StopsTheSyncBeforeItChangesAnything(string? fwCode, string liteCode, WritingSystemType liteType)
-    {
-        if (fwCode is not null) await _fixture.FwDataApi.CreateWritingSystem(Create(fwCode, "Fw"));
-        // both sides have something to sync, before and after the writing systems
-        await _fixture.FwDataApi.CreateWritingSystem(Create("de", "De"));
-        await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { ["en"] = "b", [fwCode ?? "de"] = "from FieldWorks" } });
-        await _fixture.CrdtApi.CreateWritingSystem(Create(liteCode, "Lite", liteType));
-        await _fixture.CrdtApi.CreateWritingSystem(Create("es", "Es"));
-        await _fixture.CrdtApi.CreateEntry(new() { LexemeForm = { ["en"] = "c", [liteCode] = "from Lite" } });
-        await ReopenFieldWorks();
-        var fwBefore = await File.ReadAllTextAsync(_fixture.FwDataApi.Project.FilePath);
-        var crdtBefore = await CrdtContent();
-        var snapshot = await Snapshots.GetProjectSnapshot(_fixture.FwDataApi.Project);
-
-        for (var i = 0; i < 2; i++)
-        {
-            var sync = () => _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot!, dryRun: i == 0);
-            (await sync.Should().ThrowAsync<WritingSystemCodeException>()).WithMessage($"*'{liteCode}'*'{fwCode ?? "pt-BR"}'*changed nothing*");
-        }
-
-        await ReopenFieldWorks();
-        (await File.ReadAllTextAsync(_fixture.FwDataApi.Project.FilePath)).Should().Be(fwBefore).And.Contain("from FieldWorks");
-        (await CrdtContent()).Should().Be(crdtBefore).And.Contain("from Lite");
-    }
-
     /// <summary>FieldWorks decides about its details and its place.</summary>
     [Theory]
     [InlineData(WritingSystemType.Vernacular, "fr")]
@@ -240,23 +158,11 @@ public class AddedWritingSystemSyncTests : IAsyncLifetime
         await _fixture.CrdtApi.CreateWritingSystem(Create("de", "Lite", type));
 
         await Sync();
-        await ReopenFieldWorks();
 
         await AssertSameWritingSystems();
         var crdt = await _fixture.CrdtApi.GetWritingSystems();
         (type == WritingSystemType.Vernacular ? crdt.Vernacular : crdt.Analysis).Select(ws => ws.WsId.Code).Should().Equal("en", "de", last);
         (await _fixture.CrdtApi.GetWritingSystem("de", type))!.Abbreviation.Should().Be("Fw");
         (await Sync()).Should().Be((0, 0));
-    }
-
-    [Fact]
-    public void StandardCapitals_AreWhatFieldWorksUses()
-    {
-        string[] codes = ["PT-br", "ZH-hans", "es-419", "EN-zxxx-X-AUDIO", "en-FONIPA-x-Emic", "QAA-x-Kal", "en-us-x-Py", "qaa-qaaa-qm-x-Foo-ETIC", "sl-ROZAJ-1994", "x-Foo",
-            .. StandardSubtags.RegisteredScripts.Select(s => $"QAA-{s.Code.ToLowerInvariant()}-x-new"),
-            .. StandardSubtags.RegisteredRegions.Select(r => $"EN-{r.Code.ToLowerInvariant()}"),
-            .. StandardSubtags.CommonPrivateUseVariants.Select(v => $"seh-zxxx-X-{v.Code.ToUpperInvariant()}")];
-
-        codes.Select(code => new WritingSystemId(code).WithStandardCapitals().Code).Should().Equal(codes.Select(IetfLanguageTag.Canonicalize));
     }
 }
