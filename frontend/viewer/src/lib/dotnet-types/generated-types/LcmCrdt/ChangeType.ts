@@ -26,6 +26,8 @@ export type ChangeType =
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
+  | 'LabUndeleteEntryChange'
+  | 'LabUndeleteSenseChange'
   | 'MoveExampleSentenceToSenseChange'
   | 'MoveSenseToEntryChange'
   | 'RemoveComplexFormTypeChange'
@@ -44,6 +46,7 @@ export type ChangeType =
   | 'SetOrderChange:Sense'
   | 'SetOrderChange:WritingSystem'
   | 'SetPartOfSpeechChange'
+  | 'SetReviewStateChange'
   | 'UpdateSensePictureChange'
   | 'UpdateTranslationChange'
   | 'create:pendingUpload'
@@ -97,6 +100,8 @@ export const knownChangeTypes = [
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
+  'LabUndeleteEntryChange',
+  'LabUndeleteSenseChange',
   'MoveExampleSentenceToSenseChange',
   'MoveSenseToEntryChange',
   'RemoveComplexFormTypeChange',
@@ -115,6 +120,7 @@ export const knownChangeTypes = [
   'SetOrderChange:Sense',
   'SetOrderChange:WritingSystem',
   'SetPartOfSpeechChange',
+  'SetReviewStateChange',
   'UpdateSensePictureChange',
   'UpdateTranslationChange',
   'create:pendingUpload',

@@ -23,6 +23,7 @@ export interface IEntry extends IObjectWithId
 	homographNumber: number;
 	senses: ISense[];
 	note: IRichMultiString;
+	reviewState?: string;
 	components: IComplexFormComponent[];
 	complexForms: IComplexFormComponent[];
 	complexFormTypes: IComplexFormType[];
