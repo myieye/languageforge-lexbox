@@ -513,9 +513,9 @@ public class CrdtMiniLcmApi(
     }
 
     [Obsolete($"Use {nameof(AddTranslation)} instead")]
-    public async Task SetFirstTranslationIds(IDictionary<Guid, Guid> exampleSentenceIdToTranslationId)
+    public async Task SetMissingTranslationIds(IDictionary<Guid, Guid> firstTranslationIds, ILookup<Guid, Translation> laterTranslations)
     {
-        await exampleSentenceApi.SetFirstTranslationIds(exampleSentenceIdToTranslationId);
+        await exampleSentenceApi.SetMissingTranslationIds(firstTranslationIds, laterTranslations);
     }
     #endregion
 

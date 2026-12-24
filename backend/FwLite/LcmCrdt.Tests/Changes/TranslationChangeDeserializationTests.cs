@@ -89,6 +89,23 @@ public class TranslationChangeDeserializationTests
         translation.Text["en"].Should().BeEquivalentTo(new RichString("translation", "en"));
     }
 
+    [Fact]
+    public async Task StoredCreateExampleChange_ReplaysAnEmptyTranslationIdUnchanged()
+    {
+        // older versions stored empty ids; giving them one on replay would make devices differ
+        var stored = JsonSerializer.Serialize<IChange>(new CreateExampleSentenceChange(new ExampleSentence { Id = Guid.NewGuid() }, Guid.NewGuid())
+        {
+            Translations = [new Translation { Text = { ["en"] = new RichString("translation", "en") } }]
+        }, _options);
+        var mockContext = new Mock<IChangeContext>(MockBehavior.Strict);
+        mockContext.Setup(c => c.IsObjectDeleted(It.IsAny<Guid>())).ReturnsAsync(false);
+
+        var change = JsonSerializer.Deserialize<IChange>(stored, _options).Should().BeOfType<CreateExampleSentenceChange>().Subject;
+        var exampleSentence = await change.NewEntity(null!, mockContext.Object);
+
+        exampleSentence.Translations.Should().ContainSingle().Which.Id.Should().Be(Guid.Empty);
+    }
+
     private const string JsonPatchTranslationAdd = /*lang=json,strict*/ """
 {
   "$type": "jsonPatch:ExampleSentence",
