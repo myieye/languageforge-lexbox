@@ -281,7 +281,8 @@
     publishInIsFromTemplate = partOfSpeechIsFromTemplate = semanticDomainIsFromTemplate = false;
     // Another id until it was sent: a window opened from this one has a copy, and may have added that
     const id = draft.sent ? draft.entry.id : randomId();
-    entry = {...structuredClone(draft.entry), id};
+    // defaultEntry: an older version stored it without the fields that are new since
+    entry = {...defaultEntry(), ...structuredClone(draft.entry), id};
     sense = draft.sense && {...structuredClone(draft.sense), id: draft.sent ? draft.sense.id : randomId(), entryId: id};
     hasMainPublication = draft.hasMainPublication;
     addMainPublicationPromise = hasMainPublication ? undefined : addMainPublication(entry.id);

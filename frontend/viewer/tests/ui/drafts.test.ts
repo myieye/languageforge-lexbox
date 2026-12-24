@@ -38,7 +38,7 @@ test.describe('Text typed in a task', () => {
         await api.createEntry({
           id, lexemeForm: {seh: name}, citationForm: {}, note: {}, literalMeaning: {},
           senses: [{id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
-          components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+          components: [], complexForms: [], variantOf: [], variants: [], complexFormTypes: [], publishIn: [],
         } as unknown as IEntry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
       }
       return ids;

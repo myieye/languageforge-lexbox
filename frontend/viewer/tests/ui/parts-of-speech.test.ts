@@ -1,7 +1,7 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
-import {projectName} from '../../src/project/demo/demo-entry-data';
+import {projectName} from '../../src/project/demo/demo-project-name';
 import {DemoProjectPage} from './demo-project.page';
 
 function picker(container: Page | Locator) {
