@@ -1,3 +1,4 @@
+using LexCore.Sync;
 using LexCore.Utils;
 
 namespace SyncChecks.Simulator;
@@ -5,6 +6,8 @@ namespace SyncChecks.Simulator;
 /// <summary>The server fails or is killed in the middle of a merge, or an edit comes at a bad moment. The next merge has to make up for it.</summary>
 public class FaultScenarios : IAsyncLifetime
 {
+    public enum SendFault { HubUnreachable, AnswerLost, RolledBack, NotValid }
+
     private const string FwLite = "FwLite";
     private const string X = "x";
     private const string Y = "y";
@@ -86,6 +89,117 @@ public class FaultScenarios : IAsyncLifetime
         await _world.SettleAndJudge(nameof(TheHubIsUnreachableAfterTheSync_AndIsBackTheNextTime));
     }
 
+    /// <summary>
+    /// The server's FLEx project has an edit from FwLite that the server hasn't noted as synced. Without the recovery, the next merge
+    /// takes it for an edit in FLEx, and undoes the newer edit in FwLite.
+    /// </summary>
+    [Theory]
+    [InlineData(SendFault.HubUnreachable, false)]
+    [InlineData(SendFault.AnswerLost, false)]
+    [InlineData(SendFault.RolledBack, false)]
+    [InlineData(SendFault.NotValid, false)]
+    [InlineData(SendFault.HubUnreachable, true)]
+    [InlineData(SendFault.AnswerLost, true)]
+    public async Task SendingFails_AndTheSameWordIsEditedAgain(SendFault fault, bool deleteRepo)
+    {
+        await _world.AddFlexUser(Y);
+        await EditOnBothSides();
+        await _world.EditGloss(Y, 0, 1);
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+        var server = _world.Simulation.Server;
+        await _world.FailToSend(() => fault == SendFault.RolledBack ? _world.Sync(Y) : Task.CompletedTask, () =>
+        {
+            switch (fault)
+            {
+                case SendFault.HubUnreachable: return server.SendReceives.DisconnectHub();
+                case SendFault.RolledBack: return new BrokenTool(BrokenTool.MergeTool);
+                case SendFault.NotValid: server.CutSettingsShort(); break;
+                default: server.SendReceives.LoseNextAnswer = true; break;
+            }
+            return Defer.Action(() => { });
+        }, arrived: fault == SendFault.AnswerLost);
+        if (deleteRepo) Directory.Delete(server.FlexFolder, true);
+        var newer = await _world.EditGloss(FwLite, 0, 0);
+        await _world.Sync(FwLite);
+
+        await _world.Merge();
+        await _world.SettleAndJudge(nameof(SendingFails_AndTheSameWordIsEditedAgain));
+        server.ReadFlexFiles().Gloss(0, 0).Should().Be(newer);
+    }
+
+    [Theory]
+    [InlineData(CrashPoint.SyncedButNotWritten)]
+    [InlineData(CrashPoint.Synced)]
+    [InlineData(CrashPoint.Sent)]
+    [InlineData(CrashPoint.Published)]
+    public async Task TheServerIsKilled_AndTheSameWordIsEditedAgain(CrashPoint point)
+    {
+        await EditOnBothSides();
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+        await _world.CrashDuringMerge(point);
+        await _world.EditGloss(FwLite, 0, 0);
+        await _world.Sync(FwLite);
+        await _world.Merge();
+        await _world.SettleAndJudge(nameof(TheServerIsKilled_AndTheSameWordIsEditedAgain));
+    }
+
+    /// <summary>A stop before that is no danger: then nobody has seen the edit from FLEx. After it, the merge has to be finished, and not done again.</summary>
+    [Theory]
+    [InlineData(CrashPoint.PartOfFwLiteWritten)]
+    [InlineData(CrashPoint.SyncedButNotWritten)]
+    [InlineData(CrashPoint.Synced)]
+    [InlineData(CrashPoint.Sent)]
+    [InlineData(CrashPoint.Published)]
+    public async Task TheServerIsKilled_AndWhatFlexSentIsEditedInFwLite(CrashPoint point)
+    {
+        await EditOnBothSides();
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+        await _world.CrashDuringMerge(point);
+        // The server does this by itself
+        await _world.Simulation.Server.SyncWithLexboxOnly();
+        await _world.Sync(FwLite);
+        if (point == CrashPoint.Published)
+        {
+            await _world.EditGloss(FwLite, 3, 0);
+            await _world.Sync(FwLite);
+        }
+        await _world.Merge();
+        await _world.SettleAndJudge(nameof(TheServerIsKilled_AndWhatFlexSentIsEditedInFwLite));
+    }
+
+    /// <summary>Otherwise the server would commit to the branch that FLEx users have left, and say that all is well.</summary>
+    [Fact]
+    public async Task FlexUsersUpgradeTheProjectDuringTheMerge_AndTheServerKeepsRefusing()
+    {
+        await _world.EditGloss(FwLite, 0, 0);
+        await _world.Sync(FwLite);
+        var server = _world.Simulation.Server;
+        IReadOnlyList<string> headsAfterUpgrade = [];
+        server.Steps.At(MergeStep.Synced, () =>
+        {
+            HgInHub($"update {HubSendReceive.Branch}");
+            HgInHub("branch 7500002.7000073");
+            HgInHub("commit -u flex -m upgraded");
+            headsAfterUpgrade = [.. _world.Simulation.HgHub.Heads(SimulatedProject.Code)];
+            return Task.CompletedTask;
+        });
+
+        for (var i = 0; i < 3; i++) (await server.Merge()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+
+        headsAfterUpgrade.Should().NotBeEmpty();
+        _world.Simulation.HgHub.Heads(SimulatedProject.Code).Should().BeEquivalentTo(headsAfterUpgrade);
+        Directory.Exists(server.PendingMergeFolder).Should().BeTrue("the next merge has to finish it after an update of the server");
+    }
+
+    private void HgInHub(string arguments)
+    {
+        var hg = Chorus.VcsDrivers.Mercurial.HgRunner.Run("hg " + arguments, _world.Simulation.HgHub.RepositoryFolder(SimulatedProject.Code), 60, new SIL.Progress.NullProgress());
+        hg.ExitCode.Should().Be(0, hg.StandardError + hg.StandardOutput);
+    }
+
     [Theory]
     [InlineData(CrashPoint.Pulled)]
     [InlineData(CrashPoint.PartOfFwLiteWritten)]
@@ -93,6 +207,7 @@ public class FaultScenarios : IAsyncLifetime
     [InlineData(CrashPoint.Synced)]
     [InlineData(CrashPoint.Sent)]
     [InlineData(CrashPoint.HalfNoted)]
+    [InlineData(CrashPoint.Published)]
     [InlineData(CrashPoint.Noted)]
     public async Task TheServerIsKilled(CrashPoint point)
     {

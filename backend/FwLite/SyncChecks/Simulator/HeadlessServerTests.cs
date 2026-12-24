@@ -1,3 +1,4 @@
+using LexCore.Sync;
 using SyncChecks.Checks;
 
 namespace SyncChecks.Simulator;
@@ -50,6 +51,32 @@ public class HeadlessServerTests : IAsyncLifetime
         _flex.ReadFiles().Glosses(0).Should().Equal(both);
         (await _fwLite.Glosses(0)).Should().Equal(both);
         Verdict.AssertOnlyKnownFailures(brokenTool, findings, SimulatorKnownFailures.All);
+    }
+
+    [Fact]
+    public async Task LexboxIsDownWhenFlexHasTheMerge_AndTheServerSendsItLater()
+    {
+        await _fwLite.SetGloss(0, 0, FromFwLite);
+        await _fwLite.Sync();
+        _flex.Edit(cache => cache.SetGloss(0, 1, FromFlex));
+        await _flex.SendReceive();
+        var stored = _simulation.Lexbox.Commits.Count;
+        _simulation.Server.Steps.At(MergeStep.Sent, () =>
+        {
+            _simulation.Lexbox.IsDown = true;
+            return Task.CompletedTask;
+        });
+
+        (await _simulation.Server.Merge()).Status.Should().Be(SyncJobStatusEnum.CrdtSyncFailed);
+
+        _simulation.Lexbox.IsDown = false;
+        _simulation.Lexbox.Commits.Count.Should().Be(stored, "the scenario needs an upload that failed");
+        // Nobody asks the server for it
+        for (var i = 0; i < 60 && _simulation.Lexbox.Commits.Count == stored; i++) await Task.Delay(500);
+        await _fwLite.Sync();
+        string[] both = [FromFwLite, FromFlex, "gloss 0.2"];
+        (await _fwLite.Glosses(0)).Should().Equal(both);
+        _simulation.ReadHub().Files.Glosses(0).Should().Equal(both);
     }
 
     [Fact]

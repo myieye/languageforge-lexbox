@@ -24,6 +24,11 @@ public sealed class LexboxHub : IAsyncDisposable
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         _app = builder.Build();
+        _app.Use(async (context, next) =>
+        {
+            if (IsDown) context.Abort();
+            else await next();
+        });
         _app.MapPost("/api/login", (HttpContext context) =>
             context.Response.Cookies.Append(LexAuthConstants.AuthCookieName, "token", new CookieOptions { Expires = DateTimeOffset.UtcNow.AddDays(1) }));
         _app.MapGet("/api/crdt/checkConnection", () => Results.Ok());
@@ -40,6 +45,9 @@ public sealed class LexboxHub : IAsyncDisposable
     public enum Fault { None, UploadLost, AnswerLost }
 
     private Fault _nextFault;
+
+    /// <summary>Nobody gets an answer</summary>
+    public bool IsDown { get; set; }
 
     public Uri Url { get; private set; } = null!;
 

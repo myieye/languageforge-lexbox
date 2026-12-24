@@ -307,7 +307,8 @@ public sealed class World : IAsyncDisposable
     /// <summary>The server puts everything in its own two projects, and then can't send it to FLEx users. It has to do that the next time.</summary>
     /// <param name="meanwhile">What others do when the server has changed its own FLEx project and not yet sent it</param>
     /// <param name="cause">Makes the server's Send/Receive fail until it is disposed</param>
-    public async Task FailToSend(Func<Task> meanwhile, Func<IDisposable> cause)
+    /// <param name="arrived">Whether the hub has everything in spite of that</param>
+    public async Task FailToSend(Func<Task> meanwhile, Func<IDisposable> cause, bool arrived = false)
     {
         await CheckHubs(BeforeMerge);
         IDisposable? broken = null;
@@ -323,12 +324,13 @@ public sealed class World : IAsyncDisposable
         // That nothing was sent is checked below, because the log doesn't say that the hub has it
         result.Error.Should().NotBeNull("the server has to notice that sending failed");
         Simulation.Server.TakeLoggedErrors().Should().NotBeEmpty();
+        if (arrived) Log.Synced(ServerFlex, HgHub);
         await CheckHubs(" (after a failed merge)");
         if (await Simulation.Server.IsBlocked()) await Simulation.Server.Unblock();
     }
 
-    /// <summary>Something writes the server's .fwdata file while the server has it open.</summary>
-    public async Task MergeAfterChangingFlexFile()
+    /// <summary>Something writes the server's .fwdata file while the server has it open, so the server can't save the merge, and mustn't go on.</summary>
+    public async Task FailToSaveBecauseTheFlexFileChanged()
     {
         await CheckHubs(BeforeMerge);
         Simulation.Server.Steps.At(MergeStep.Pulled, () =>
@@ -336,8 +338,10 @@ public sealed class World : IAsyncDisposable
             Simulation.Server.TouchFlexFile();
             return Task.CompletedTask;
         });
-        await MergeUnchecked();
-        await CheckHubs(RightAfterMerge);
+        LogPulledAndSynced();
+        await Simulation.Server.Merge();
+        Simulation.Server.TakeLoggedErrors().Should().NotBeEmpty("the server has to notice that it can't save the project");
+        await CheckHubs(" (after a failed merge)");
     }
 
     /// <summary>The server can't open its FLEx project, and has to leave everything as it is.</summary>
@@ -355,6 +359,7 @@ public sealed class World : IAsyncDisposable
         LogPulledAndSynced();
         await Simulation.CrashDuringMerge(point);
         if (point >= CrashPoint.Sent) Log.Synced(ServerFlex, HgHub);
+        if (point is CrashPoint.HalfNoted or CrashPoint.Published or CrashPoint.Noted) Log.Synced(ServerFwLite, Lexbox);
         await CheckHubs(" (after a crash)");
     }
 

@@ -70,6 +70,8 @@ public sealed class HeadlessServer : IAsyncDisposable
             .AddSingleton<IProjectedEntityInterceptor>(s => s.GetRequiredService<FwLiteWrites>())
             .AddScoped<CrdtFwdataProjectSyncService, ObservedSync>()
             .AddScoped<ProjectSnapshotService, ObservedSnapshots>()
+            .AddScoped<PendingMergeService, ObservedPendingMerges>()
+            .AddScoped<CrdtSyncService, ObservedLexboxSync>()
             .BuildServiceProvider();
         var server = new HeadlessServer(services);
         // The scheduler for syncs with Lexbox alone isn't started, so that nothing happens unless a test asks for it
@@ -145,6 +147,10 @@ public sealed class HeadlessServer : IAsyncDisposable
         using var settings = File.OpenWrite(Directory.GetFiles(Path.Combine(FlexProject.ProjectFolder, "SharedSettings"), "*.plsx").Single());
         settings.SetLength(settings.Length / 2);
     }
+
+    public string FlexFolder => FlexProject.ProjectFolder;
+
+    public string PendingMergeFolder => Path.Combine(FlexProject.ProjectsPath, "pending_merge");
 
     public IReadOnlyList<Finding> TakeLoggedErrors() => _services.GetRequiredService<ErrorRecorder>().TakeErrors();
 

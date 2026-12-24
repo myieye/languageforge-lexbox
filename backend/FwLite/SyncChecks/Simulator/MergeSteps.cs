@@ -1,14 +1,17 @@
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
+using FwHeadless.Services;
 using FwLiteProjectSync;
 using LcmCrdt;
 using LcmCrdt.Project;
+using LcmCrdt.RemoteSync;
 using LexCore.Sync;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Validators;
+using SIL.Harmony;
 using SIL.Harmony.Config;
 using SIL.LCModel;
 
@@ -23,7 +26,9 @@ public enum MergeStep
     Synced,
     /// <summary>FLEx users can get everything, and the server hasn't noted that yet.</summary>
     Sent,
-    /// <summary>The server has noted what is synced, and FwLite users can't get it yet.</summary>
+    /// <summary>FwLite users can get everything too, and the server's own FwLite project doesn't have it yet.</summary>
+    Published,
+    /// <summary>The server has noted what is synced.</summary>
     Noted,
 }
 
@@ -52,7 +57,7 @@ public class ObservedSync(MergeSteps steps, MiniLcmImport import, ILogger<CrdtFw
     CrdtProjectsService projects, FwDataFactory factory) : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory)
 {
     public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
-        Func<SyncResult, Task>? beforeSave = null)
+        Func<Task>? beforeSave = null)
     {
         await steps.Reach(MergeStep.Pulled);
         steps.FlexFileBeforeSync = File.GetLastWriteTimeUtc(fwdataApi.Project.FilePath);
@@ -79,6 +84,35 @@ public class ObservedSync(MergeSteps steps, MiniLcmImport import, ILogger<CrdtFw
     }
 }
 
+/// <summary>How the server notes a merge</summary>
+public class ObservedPendingMerges(MergeSteps steps, ProjectSnapshotService snapshots) : PendingMergeService(snapshots)
+{
+    public override async Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
+    {
+        await steps.Reach(MergeStep.Sent);
+        return await base.MarkSent(project, pendingMerge);
+    }
+
+    public override void Finish(FwDataProject project)
+    {
+        base.Finish(project);
+        steps.Reach(MergeStep.Noted).GetAwaiter().GetResult();
+    }
+}
+
+/// <summary>The server's syncs with Lexbox</summary>
+public class ObservedLexboxSync(MergeSteps steps, CrdtHttpSyncService http, IHttpClientFactory clients, CurrentProjectService project, DataModel dataModel, ILogger<CrdtSyncService> logger)
+    : CrdtSyncService(http, clients, project, dataModel, logger)
+{
+    public override async Task SyncHarmonyProject()
+    {
+        await base.SyncHarmonyProject();
+        // Only a merge has a database of its own
+        if (Path.GetFileName(Path.GetDirectoryName(project.Project.DbPath)) == "pending_merge") await steps.Reach(MergeStep.Published);
+    }
+}
+
+/// <summary>How the server notes the first merge</summary>
 public class ObservedSnapshots(MergeSteps steps, IOptions<HarmonyConfig> config) : ProjectSnapshotService(config)
 {
     public override async Task RegenerateProjectSnapshot(IMiniLcmReadApi crdtApi, FwDataProject project, bool keepBackup)
