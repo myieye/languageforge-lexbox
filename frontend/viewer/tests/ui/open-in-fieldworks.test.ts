@@ -18,6 +18,7 @@ test('the entry menu hides Open in FieldWorks when embedded in another app', asy
   await page.goto('/testing/project-view');
   await page.setContent('<iframe name="app" src="/testing/project-view" style="width: 1200px; height: 700px"></iframe>');
   await expect.poll(() => page.frame('app')?.url()).toContain('/testing/project-view');
-  await openEntryMenu(page.frame('app')!);
-  await expect(page.getByRole('menuitem', {name: 'Open in FieldWorks'})).toHaveCount(0);
+  const app = page.frame('app')!;
+  await openEntryMenu(app);
+  await expect(app.getByRole('menuitem', {name: 'Open in FieldWorks'})).toHaveCount(0);
 });
