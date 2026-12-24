@@ -84,6 +84,23 @@ public class EveryEdit
         await _api.CreateSense(entries[5].Id, NewSense(oldPartOfSpeech));
         await _api.CreateSense(entries[5].Id, NewSense(null));
 
+        var variantTypes = await _api.GetVariantTypes().Take(2).ToArrayAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            var variant = NewEntry($"variant {i}");
+            await _api.CreateEntry(variant);
+            await _api.CreateVariant(new()
+            {
+                Id = NewId(),
+                VariantEntryId = variant.Id,
+                MainEntryId = entries[i].Id,
+                MainSenseId = i % 2 == 0 ? null : entries[i].Senses[0].Id,
+                Types = [.. variantTypes.Take(i).Select((t, order) => t.ToRef(order + 1))],
+                HideMinorEntry = i % 2 == 0,
+                Comment = { [_analysis] = Text("new") },
+            });
+        }
+
         Entry NewEntry(string form, string? citationForm = null)
         {
             var entry = new Entry { Id = NewId(), MorphType = MorphTypeKind.Stem, LexemeForm = { [_vernacular] = form }, Senses = [NewSense(oldPartOfSpeech)] };
@@ -147,6 +164,17 @@ public class EveryEdit
         var withDomain = (await Entries()).First(e => e.Senses.Any(s => s.SemanticDomains.Count > 0));
         await _api.EditEntry(withDomain.Id, e => e.Senses.First(s => s.SemanticDomains.Count > 0).SemanticDomains = [domains[^1]]);
 
+        foreach (var variant in (await Entries()).SelectMany(e => e.VariantOf).Take(3))
+        {
+            var edited = variant.Copy();
+            edited.HideMinorEntry = !variant.HideMinorEntry;
+            edited.Comment[_analysis] = Text("edited");
+            await _api.UpdateVariant(variant, edited);
+            var type = await _api.GetVariantTypes().FirstAsync(t => variant.Types.All(used => used.Id != t.Id));
+            await _api.AddVariantType(edited, type.Id);
+            if (variant.Types.Count > 0) await _api.RemoveVariantType(edited, variant.Types[0].Id);
+        }
+
         await Rename(partsOfSpeech[0], p => p.Copy(), p => p.Name[_analysis] = "renamed", _api.UpdatePartOfSpeech);
         await Rename(publications[^1], p => p.Copy(), p => p.Name[_analysis] = "renamed", _api.UpdatePublication);
         await Rename(domains[0], p => p.Copy(), p => p.Name[_analysis] = "renamed", _api.UpdateSemanticDomain);
@@ -192,6 +220,8 @@ public class EveryEdit
 
         var complexForm = (await Entries()).First(e => e.Components.Count > 2);
         await _api.MoveComplexFormComponent(complexForm.Components[0], new BetweenPosition<ComplexFormComponent>(complexForm.Components[^1], null));
+        var variant = (await Entries()).SelectMany(e => e.VariantOf).First(v => v.Types.Count > 1);
+        await _api.MoveVariantType(variant, variant.Types[0].Id, new BetweenPosition(variant.Types[^1].Id, null));
         var writingSystems = (await _api.GetWritingSystems()).Analysis;
         if (writingSystems.Length > 2) await _api.MoveWritingSystem(writingSystems[2].WsId, WritingSystemType.Analysis, new(writingSystems[0].WsId, writingSystems[1].WsId));
     }
@@ -223,6 +253,11 @@ public class EveryEdit
         await _api.DeleteEntry(complexForms[1].Components[0].ComponentEntryId);
         await _api.DeleteEntry(complexForms[1].Id);
         await ClearTypes(complexForms[0]);
+
+        // Without its main entry, and a link that goes by itself
+        var variants = (await Entries()).SelectMany(e => e.VariantOf).ToArray();
+        await _api.DeleteVariant(variants[0]);
+        await _api.DeleteEntry(variants.First(v => v.MainEntryId != variants[0].MainEntryId).MainEntryId);
         await _api.DeleteEntry((await Entries()).First(e => e.MorphType == MorphTypeKind.Suffix).Id);
         foreach (var homographs in (await Entries()).GroupBy(e => e.LexemeForm[_vernacular]).Where(g => g.Key != "" && g.Count() > 1).Take(3).ToArray())
             await _api.DeleteEntry(homographs.First().Id);
@@ -242,7 +277,7 @@ public class EveryEdit
     {
         var entries = await Entries();
         var forms = entries.CountBy(e => e.LexemeForm[_vernacular]).ToDictionary();
-        var plain = entries.Where(e => e is { Components: [], ComplexForms: [], Senses.Count: > 0, MorphType: MorphTypeKind.Stem }
+        var plain = entries.Where(e => e is { Components: [], ComplexForms: [], VariantOf: [], Variants: [], Senses.Count: > 0, MorphType: MorphTypeKind.Stem }
             && e.LexemeForm[_vernacular] is { Length: > 0 } form && forms[form] == 1 && !_used.Contains(e.Id)).Take(count).ToArray();
         if (plain.Length < count) throw new InvalidOperationException($"The project has only {plain.Length} plain entries, {count} are needed");
         _used.UnionWith(plain.Select(e => e.Id));
