@@ -69,6 +69,13 @@ flowchart LR
 
 [`platform.bible-extension/`](https://github.com/sillsdev/languageforge-lexbox/tree/develop/platform.bible-extension) is a PT10 extension named Lexicon. On activation it launches a FW Lite process on `http://localhost:29348` and talks to it over HTTP REST, then exposes `lexicon.entryService` as a PAPI network object so other extensions can add, find and display dictionary entries. It follows FW Lite's `GET /api/events` stream (server-sent events) and re-emits entry changes as the `lexicon.onEntriesChanged` network event, so those extensions know when what they read is stale. Delivery is best effort. UI is React WebViews registered with the platform.
 
+That local API has no login, so FW Lite's web server decides by where a request comes from:
+
+- **Programs** on the same machine, such as the extension (which calls from Node), are let in.
+- **Its own pages** are let in, also when Paratext shows them in a frame.
+- **Other websites** open in a browser get 403, for reads as well as writes. The setting `FwLiteWeb:CorsAllowAny` turns this off; only the SDK build does that.
+- **Names other than `localhost`, `127.0.0.1` and `[::1]`** get 400, because a website can point its own name at the user's machine. The setting `AllowedHosts` changes the list.
+
 ## APIs Lexbox offers
 
 | API | Where | Notes |

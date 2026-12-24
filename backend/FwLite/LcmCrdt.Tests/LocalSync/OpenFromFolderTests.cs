@@ -47,7 +47,7 @@ public class OpenFromFolderTests : IAsyncLifetime
         // pooled connections keep the downloaded projects' files open; release just those (ClearAllPools breaks parallel tests)
         foreach (var file in Directory.EnumerateFiles(_otherDeviceProjects.Path, "*.sqlite"))
         {
-            using var connection = new SqliteConnection($"Data Source={file}");
+            using var connection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(file));
             SqliteConnection.ClearPool(connection);
         }
         _otherDeviceProjects.Dispose();

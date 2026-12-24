@@ -16,7 +16,7 @@ await using (app)
 
     if (openBrowser)
     {
-        var baseUrl = app.Urls.First();
+        var baseUrl = LocalAppLauncher.ToBrowserUrl(app.Urls.First());
         var lastUrl = app.Services.GetRequiredService<IPreferencesService>().Get(nameof(PreferenceKey.AppLastUrl));
         app.Services.GetRequiredService<StartupProjectWarmup>().Start(lastUrl);
         var launchUrl = lastUrl?.StartsWith('/') == true

@@ -19,6 +19,7 @@ public class RegressionTestHelper(string projectName) : IAsyncLifetime
         var initialSqlFile = GetFilePath($"Scripts/{version}.sql");
         var projectsService = _asyncScope.ServiceProvider.GetRequiredService<CurrentProjectService>();
         projectsService.SetupProjectContextForNewDb(_crdtProject);
+        await LcmCrdtKernel.CreateDbFile(_crdtProject.DbPath);
         await using var lcmCrdtDbContext = await _asyncScope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         var sql = await File.ReadAllTextAsync(initialSqlFile);
         var dbConnection = lcmCrdtDbContext.Database.GetDbConnection();
@@ -63,7 +64,7 @@ public class RegressionTestHelper(string projectName) : IAsyncLifetime
 
         if (File.Exists(_crdtProject.DbPath))
         {
-            using var connection = new SqliteConnection($"Data Source={_crdtProject.DbPath}");
+            using var connection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(_crdtProject.DbPath));
             SqliteConnection.ClearPool(connection);
             File.Delete(_crdtProject.DbPath);
         }
