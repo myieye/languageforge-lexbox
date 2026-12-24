@@ -180,6 +180,11 @@ msgstr "{0} Majibu"
 msgid "{0} resolved"
 msgstr "{0} Kimetatuliwa"
 
+#. Display name for server
+#: src/home/Server.svelte
+msgid "{0} Server"
+msgstr "Seva ya {0}"
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -623,6 +628,10 @@ msgstr ""
 
 #: src/project/tasks/TaskList.svelte
 msgid "All tasks"
+msgstr ""
+
+#: src/home/Server.svelte
+msgid "All your projects from {0} are on this device."
 msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
@@ -1609,6 +1618,7 @@ msgid "Done"
 msgstr "Imekamilika"
 
 #. Notification action button
+#: src/home/Server.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
@@ -1644,10 +1654,25 @@ msgstr ""
 msgid "Download the prompt and attach the file in any AI chat (e.g. Claude, ChatGPT or Gemini). It already explains plugins and this project."
 msgstr ""
 
+#. Menu option
+#: src/home/Server.svelte
+msgid "Download unlisted project"
+msgstr "Pakua mradi usiotajwa"
+
 #. Button label to download an update when auto-update is unavailable
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Download Update"
 msgstr "Pakua Sasisho"
+
+#. Success notification with project name
+#: src/home/Server.svelte
+msgid "Downloaded {0}"
+msgstr "Kupakuwa {0}"
+
+#. Progress message
+#: src/home/Server.svelte
+msgid "Downloading {0}..."
+msgstr "Inapakua {0}..."
 
 #: src/lib/notifications/NotificationOutlet.svelte
 msgid "Downloading update in the background. We'll let you know when it's ready."
@@ -1656,6 +1681,11 @@ msgstr ""
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Downloading update..."
 msgstr "Inapakua sasisho..."
+
+#. Generic progress message
+#: src/home/Server.svelte
+msgid "Downloading..."
+msgstr "Inapakua..."
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Draft, only you can see it"
@@ -1989,6 +2019,11 @@ msgstr ""
 #: src/lib/components/ui/button/copy-button.svelte
 msgid "Failed to copy to clipboard"
 msgstr "Imeshindwa kunakili kwenye ubao wa kunakili"
+
+#. Error notification
+#: src/home/Server.svelte
+msgid "Failed to download {0}"
+msgstr "Imeshindwa kupakua {0}"
 
 #. Error message when the activity feed fails to load (toast and empty state).
 #: src/lib/activity/ActivityView.svelte
@@ -2448,6 +2483,12 @@ msgstr ""
 msgid "How the word is shown in the dictionary"
 msgstr ""
 
+#. External link button text for help
+#: src/home/Server.svelte
+#: src/home/Server.svelte
+msgid "I don't see my project"
+msgstr "Siioni mradi wangu"
+
 #. Toggle switch label in the delete confirmation dialog when the action is flagged as dangerous (e.g. deleting a project).
 #. User must enable this switch before the Delete button is enabled.
 #: src/lib/entry-editor/DeleteDialog.svelte
@@ -2682,6 +2723,10 @@ msgstr "Inapakia metadata..."
 msgid "Loading preview..."
 msgstr "Inapakia awali..."
 
+#: src/home/Server.svelte
+msgid "Loading projects from {0}..."
+msgstr ""
+
 #: src/home/HomeView.svelte
 msgid "Loading projects..."
 msgstr ""
@@ -2706,6 +2751,10 @@ msgstr "Kwenye eneo na mbali"
 #: src/lib/media-manager/media-file-utils.ts
 msgid "Local only"
 msgstr "Mitaa tu"
+
+#: src/home/Server.svelte
+msgid "Log in to download your projects from {0}."
+msgstr ""
 
 #. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3375,6 +3424,7 @@ msgid "Only project managers can add or change plugins."
 msgstr ""
 
 #. Button to open downloaded project
+#: src/home/Server.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open"
 msgstr "Fungua"
@@ -3722,6 +3772,16 @@ msgstr ""
 msgid "Project"
 msgstr "Mradi"
 
+#. Error when project doesn't exist on server
+#: src/home/Server.svelte
+msgid "Project {0} not found on {1}"
+msgstr "Mradi {0} haipatikani kwenye {1}"
+
+#. Error for non-CRDT project
+#: src/home/Server.svelte
+msgid "Project {0} on {1} is not yet set up for FieldWorks Lite"
+msgstr "Mradi {0} kwenye {1} haujajajengwa kwa FieldWorks Lite"
+
 #: src/DotnetProjectView.svelte
 msgid "Project not found"
 msgstr ""
@@ -3914,6 +3974,11 @@ msgstr "Onyesha upya"
 #: src/home/HomeView.svelte
 msgid "Refresh local projects"
 msgstr ""
+
+#. Button to reload project list
+#: src/home/Server.svelte
+msgid "Refresh Projects"
+msgstr "Onyesha Upya Miradi"
 
 #. Field label in Troubleshoot. Takes the names of release channels or feature flags, separated by commas or spaces. Empty means the production channel (no preview flags).
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -5458,6 +5523,11 @@ msgstr "Ungependa kuona nini hapa?"
 msgid "When off, a, á, à and ã count as the same letter."
 msgstr ""
 
+#. External link button text for help
+#: src/home/Server.svelte
+msgid "Where are my projects?"
+msgstr "Miradi yangu iko wapi?"
+
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -5604,6 +5674,10 @@ msgstr ""
 msgid "You appear to be offline. Can you connect to {0}?"
 msgstr "Inaonekana uko nje ya mtandao. Je, unaweza kuunganisha na {0}?"
 
+#: src/home/Server.svelte
+msgid "You appear to be offline. Connect to the internet to log in."
+msgstr ""
+
 #. Status message when no updates are available
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "You are running the latest version."
@@ -5620,6 +5694,17 @@ msgstr ""
 #: src/home/RetryMessage.svelte
 msgid "You can still use the projects on this device."
 msgstr ""
+
+#. Permission error
+#: src/home/Server.svelte
+msgid "You don't have permission to download project {0} from {1}"
+msgstr "Huna ruhusa ya kupakua mradi {0} kutoka {1}"
+
+#. Error message when user attempts to download a project that has already been downloaded locally
+#: src/home/Server.svelte
+#: src/home/Server.svelte
+msgid "You have already downloaded the {0} project"
+msgstr "Umeshapakua mradi wa {0}"
 
 #. Small note under the list item "Open entries and show you short messages": the entry opens in the normal FieldWorks Lite entry view or editor, so the user does the editing, not the plugin.
 #: src/lib/plugins/PluginsView.svelte
@@ -5659,6 +5744,10 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "You've passed every milestone. What an achievement!"
 msgstr "Umefikia kila hatua muhimu. Ni mafanikio makubwa!"
+
+#: src/home/Server.svelte
+msgid "Your account on {0} has no projects for FieldWorks Lite yet."
+msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."
