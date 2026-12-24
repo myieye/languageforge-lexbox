@@ -7,13 +7,15 @@ namespace MiniLcm.SyncHelpers;
 
 public static class EntrySync
 {
+    /// <param name="sensesMovedInTarget">Senses that <paramref name="api"/> has in another entry than before and after, with that entry</param>
     public static async Task<int> SyncFull(Entry[] beforeEntries,
         Entry[] afterEntries,
-        IMiniLcmApi api)
+        IMiniLcmApi api,
+        IReadOnlyDictionary<Guid, Guid>? sensesMovedInTarget = null)
     {
         var (changes, addedEntries) = await SyncWithoutComplexFormsAndComponents(beforeEntries, afterEntries, api);
         var updatedBeforeEntries = beforeEntries.Where(before => afterEntries.Any(after => after.Id == before.Id));
-        changes += await SyncComplexFormsAndComponents([.. updatedBeforeEntries, .. addedEntries], afterEntries, api);
+        changes += await SyncComplexFormsAndComponents([.. updatedBeforeEntries, .. addedEntries], afterEntries, api, sensesMovedInTarget);
         return changes;
     }
 
@@ -33,13 +35,15 @@ public static class EntrySync
     /// </summary>
     public static async Task<int> SyncComplexFormsAndComponents(Entry[] beforeEntries,
         Entry[] afterEntries,
-        IMiniLcmApi api)
+        IMiniLcmApi api,
+        IReadOnlyDictionary<Guid, Guid>? sensesMovedInTarget = null)
     {
         // A link is on both entries. When both are here, the side of the complex form or variant is enough.
         // The other side would even remove the link when its sense has moved, from the entry that had the sense
         var entryIds = afterEntries.Select(e => e.Id).ToHashSet();
         // A link to a sense names the sense's entry. When the sense has moved, it is still the same link
         var senseOwners = afterEntries.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
+        foreach (var (senseId, entryId) in sensesMovedInTarget ?? new Dictionary<Guid, Guid>()) senseOwners[senseId] = entryId;
         beforeEntries = [.. beforeEntries.Select(WithoutRepeatedLinks).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
         afterEntries = [.. afterEntries.Select(WithoutRepeatedLinks).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
 
@@ -121,11 +125,31 @@ public static class EntrySync
     /// </summary>
     public static async Task<int> SyncFull(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api)
     {
+        (beforeEntry, afterEntry) = (WithOwnIdInLinks(beforeEntry), WithOwnIdInLinks(afterEntry));
         var context = SyncContext.For(beforeEntry, afterEntry);
         var changes = await SyncWithoutComplexFormsAndComponents(beforeEntry, afterEntry, api, context);
         changes += await context.FlushDeletes();
         changes += await SyncComplexFormsAndComponents([beforeEntry], [afterEntry], api);
         return changes;
+    }
+
+    /// <summary>Clients may leave out the entry's own id in its links, but it is part of the key they are compared by</summary>
+    private static Entry WithOwnIdInLinks(Entry entry)
+    {
+        return entry with
+        {
+            Components = [.. entry.Components.Select(c => c.ComplexFormEntryId == default ? Component(c, x => x.ComplexFormEntryId = entry.Id) : c)],
+            ComplexForms = [.. entry.ComplexForms.Select(c => c.ComponentEntryId == default ? Component(c, x => x.ComponentEntryId = entry.Id) : c)],
+            VariantOf = [.. entry.VariantOf.Select(v => v.VariantEntryId == default ? v with { VariantEntryId = entry.Id } : v)],
+            Variants = [.. entry.Variants.Select(v => v.MainEntryId == default ? v with { MainEntryId = entry.Id } : v)],
+        };
+
+        static ComplexFormComponent Component(ComplexFormComponent component, Action<ComplexFormComponent> setId)
+        {
+            var copy = component.Copy();
+            setId(copy);
+            return copy;
+        }
     }
 
     private static async Task<int> SyncWithoutComplexFormsAndComponents(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api, SyncContext context)

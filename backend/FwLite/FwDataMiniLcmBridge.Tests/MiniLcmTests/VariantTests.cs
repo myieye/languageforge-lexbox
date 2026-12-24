@@ -442,6 +442,11 @@ public class VariantLoopOnDiskTests
                 entry.VariantOf.Should().BeEmpty();
                 entry.Variants.Should().BeEmpty();
             }
+
+            // Lite doesn't know of the link, so someone can add it there. That must not stop the sync
+            var hidden = new Variant { VariantEntryId = ids[0], MainEntryId = ids[1] };
+            await reloaded.Invoking(api => api.SubmitCreateVariant(hidden)).Should().NotThrowAsync();
+            reloaded.EntriesRepository.GetObject(ids[0]).VariantEntryRefs.Should().ContainSingle();
         }
         finally
         {

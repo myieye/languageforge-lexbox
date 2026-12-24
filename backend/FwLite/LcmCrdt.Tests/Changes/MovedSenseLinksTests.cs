@@ -1,3 +1,4 @@
+using LcmCrdt.Changes;
 using MiniLcm.SyncHelpers;
 
 namespace LcmCrdt.Tests.Changes;
@@ -86,5 +87,48 @@ public class MovedSenseLinksTests : IAsyncLifetime
         await _devices.Sync();
 
         await ShouldBothHaveLinksTo();
+    }
+
+    /// <summary>What a device leaves behind that moved the sense without knowing its links</summary>
+    private async Task MoveOnlyTheSense(Entry to)
+    {
+        await _devices.First.DataModel.AddChange(Guid.NewGuid(), new MoveSenseToEntryChange(_senseId, to.Id, 1));
+    }
+
+    [Fact]
+    public async Task LinksLeftBehind_AreMovedOnce()
+    {
+        await MoveOnlyTheSense(_entryA);
+
+        (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(2);
+        (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(0);
+
+        await _devices.Sync();
+        await ShouldBothHaveLinksTo(_entryA);
+    }
+
+    [Fact]
+    public async Task LinksLeftBehind_NextToTheSameLinkWithTheRightEntry_AreDropped()
+    {
+        await MoveOnlyTheSense(_entryA);
+        await First.CreateVariant(Variant.FromEntries(_linked, _entryA, _senseId));
+        await First.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_linked, _entryA, _senseId));
+
+        await _devices.First.Api.MoveLinksToTheirSensesEntry();
+
+        await _devices.Sync();
+        await ShouldBothHaveLinksTo(_entryA);
+        (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ASenseThatMovesIntoTheLinkedEntry_LeavesTheLinksToTheSync()
+    {
+        await Move(First, _linked);
+
+        (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(0);
+
+        await _devices.Sync();
+        await ShouldBothHaveLinksTo(_oldOwner);
     }
 }

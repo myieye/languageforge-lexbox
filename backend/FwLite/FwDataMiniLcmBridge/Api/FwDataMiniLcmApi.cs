@@ -2535,7 +2535,8 @@ public class FwDataMiniLcmApi(
     {
         // Another side may have deleted an end
         if (!TryFindVariantEnds(variant, out var variantEntry, out var target)) return;
-        if (VariantRefFor(variantEntry, target) is null && SkipRefusedLink(variantEntry, target)) return;
+        // It may exist without being read, in a loop of entries
+        if (VariantRefFor(variantEntry, target) is not null || SkipRefusedLink(variantEntry, target)) return;
         await CreateVariant(variant);
     }
     public Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)

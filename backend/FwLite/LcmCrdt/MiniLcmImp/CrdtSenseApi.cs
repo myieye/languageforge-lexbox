@@ -175,6 +175,12 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         return variantIds.Length + componentIds.Length;
     }
 
+    public async Task<Dictionary<Guid, Guid>> GetSenseEntryIds()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return (await AsyncExtensions.ToArrayAsync(repo.Senses.Select(s => new { s.Id, s.EntryId }))).ToDictionary(s => s.Id, s => s.EntryId);
+    }
+
     private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)
     {
         return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between);
