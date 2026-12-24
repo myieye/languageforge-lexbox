@@ -99,10 +99,11 @@ test.describe('Long select paging', () => {
     await holdFrames(page);
     for (let i = 0; i < 29; i++) await page.keyboard.press('ArrowDown');
     await expect(options).toHaveCount(60);
-    await page.keyboard.press('ArrowDown');
+    // far enough that it's out of view from wherever the page began to load
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
     await releaseFrames(page);
-    await expect(options.nth(30)).toHaveAttribute('aria-selected', 'true');
-    await expect(options.nth(30)).toBeInViewport();
+    await expect(options.nth(39)).toHaveAttribute('aria-selected', 'true');
+    await expect(options.nth(39)).toBeInViewport();
   });
 
   test('an arrow key pressed on the first option while a page loads still moves the highlight', async ({page}) => {
@@ -115,6 +116,21 @@ test.describe('Long select paging', () => {
     await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
     await expect(options.nth(1)).toBeInViewport();
   });
+
+  for (const [key, reached, loaded] of [['Home', 0, 60], ['End', 59, 90]] as const) {
+    test(`${key} pressed while a page loads moves the highlight there`, async ({page}) => {
+      const options = await openSemanticDomains(page);
+      await page.keyboard.press('ArrowDown');
+      await holdFrames(page);
+      await scrollListToBottom(page);
+      await expect(options).toHaveCount(60);
+      await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press(key);
+      await releaseFrames(page);
+      await expect(options).toHaveCount(loaded);
+      await expect(options.nth(reached)).toHaveAttribute('aria-selected', 'true');
+    });
+  }
 
   test('single-select opens around a deep value and loads more below it', async ({page}) => {
     await page.getByRole('button', {name: 'Toggle filters'}).click();
