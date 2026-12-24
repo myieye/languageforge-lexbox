@@ -82,6 +82,34 @@ public class OpenFromFolderTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CommentsFromBeforeTheDownloadAreRead_AndLaterOnesAreNot()
+    {
+        await AddComment("before");
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await OpenOnOtherDevice();
+        (await UnreadOnOtherDevice()).Should().BeEmpty();
+
+        await AddComment("after");
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await _otherDevice.GetService<FolderProjectOpener>().SyncWithFolder("sena-3", Path.Combine(_folder.Path, "sena-3"));
+
+        (await UnreadOnOtherDevice()).Should().Equal("after");
+    }
+
+    private Task AddComment(string text) => _source.Api.CreateCommentThread(
+        new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = Guid.NewGuid() },
+        new UserComment { Id = Guid.NewGuid(), Text = text });
+
+    private async Task<string[]> UnreadOnOtherDevice()
+    {
+        var project = _otherDevice.GetService<CrdtProjectsService>().GetProject("sena-3")!;
+        await using var scope = _otherDevice.GetService<IServiceProvider>().CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(project);
+        var unread = await scope.ServiceProvider.GetRequiredService<IMiniLcmApi>().GetUnreadComments().ToArrayAsync();
+        return [.. unread.Select(c => c.Text)];
+    }
+
+    [Fact]
     public async Task PicturesComeWithAProjectOpenedFromTheFolder()
     {
         var bytes = System.Text.Encoding.UTF8.GetBytes("pretend this is a jpeg");

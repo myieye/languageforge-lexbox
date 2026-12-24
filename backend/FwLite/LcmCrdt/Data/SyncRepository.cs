@@ -2,6 +2,7 @@ using System.Diagnostics;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SIL.Harmony.Db;
 
 namespace LcmCrdt.Data;
 
@@ -28,6 +29,12 @@ public class SyncRepository(IDbContextFactory<LcmCrdtDbContext> dbContextFactory
         {
             logger.LogError(e, "Failed to update sync date");
         }
+    }
+
+    public async Task<int> CountCommits()
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        return await ((ICrdtDbContext)dbContext).Commits.CountAsync();
     }
 
     public async Task<int?> CountPendingCommits()

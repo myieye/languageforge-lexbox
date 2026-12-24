@@ -89,11 +89,12 @@ export class AppNotification {
     return toast.promise(promise, { duration: pickDuration(timeout), ...rest });
   }
 
-  public static displayAction(message: string, action: NotificationAction, options?: Omit<ToastOptions, 'timeout'> | NotificationType): void {
+  /** Returns a function that takes it away */
+  public static displayAction(message: string, action: NotificationAction, options?: Omit<ToastOptions, 'timeout'> | NotificationType): () => void {
     const optionsObj = typeof options === 'string' ? {type: options} : options ?? {};
     const { type = 'plain', ...rest } = optionsObj;
     const toaster = getToaster(type);
-    toaster(message, {
+    const id = toaster(message, {
       duration: INFINITY,
       action: {
         label: action.label,
@@ -107,6 +108,7 @@ export class AppNotification {
       },
       ...rest,
     });
+    return () => toast.dismiss(id);
   }
 
   public static clear(): void {

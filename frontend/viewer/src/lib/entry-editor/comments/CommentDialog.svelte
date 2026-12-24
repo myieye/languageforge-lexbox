@@ -146,9 +146,9 @@
 
   // Live updates: a comment arriving via sync (or any comment change) while the panel is open should
   // refresh the visible threads and unread markers, the same way the entry list reacts to entry changes.
-  projectEventBus.onCommentsChanged(() => {
+  projectEventBus.onCommentsChanged(({readStatusOnly}) => {
     if (!open) return;
-    void threadsResource.refetch();
+    if (!readStatusOnly) void threadsResource.refetch();
     void refetchUnreadIfNeeded();
   });
 

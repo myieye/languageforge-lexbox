@@ -20,6 +20,7 @@ public class SyncResultsProcessor(
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
     LocalCommentReadStatusService commentReadStatusService,
+    SyncRepository syncRepository,
     ILogger<SyncResultsProcessor> logger)
 {
     /// <summary>
@@ -92,13 +93,24 @@ public class SyncResultsProcessor(
     public async Task ApplyCommentReadStatus(SyncResults syncResults)
     {
         var currentUserId = currentAuthorService.GetCurrentAuthor().Id;
-        await commentReadStatusService.MarkCommentsUnread(GetUnreadCommentsFromSyncResults(syncResults, currentUserId));
+        var unreadComments = GetUnreadCommentsFromSyncResults(syncResults, currentUserId).ToArray();
+        if (unreadComments.Length > 0 && !await WasDownload(syncResults))
+            await commentReadStatusService.MarkCommentsUnread(unreadComments);
         var (deletedCommentIds, deletedThreadIds) = GetDeletedCommentsFromSyncResults(syncResults);
         await commentReadStatusService.RemoveUnreadComments(deletedCommentIds);
         foreach (var threadId in deletedThreadIds)
         {
             await commentReadStatusService.MarkThreadRead(threadId);
         }
+    }
+
+    /// <summary>
+    /// True if this sync brought everything the project has. Comments from before that aren't news. Asked afterwards
+    /// rather than told by the caller, because a download that failed is completed by an ordinary sync.
+    /// </summary>
+    private async Task<bool> WasDownload(SyncResults syncResults)
+    {
+        return await syncRepository.CountCommits() == syncResults.MissingFromLocal.Length;
     }
 
     public static IEnumerable<(Guid CommentId, Guid CommentThreadId)> GetUnreadCommentsFromSyncResults(SyncResults syncResults, string? currentUserId)

@@ -103,6 +103,7 @@ _Avoid_: Assuming FwData parity, LF import as sync
 
 **Read status**:
 Per-device, non-synced seen-comment records keyed by `CommentId`. Account switching on the same OS user is out of scope; project data is already per OS user.
+Comments that come with a download start read; ones that arrive in later syncs start unread.
 _Avoid_: Per-user read sync, cross-device read continuity
 
 **Open thread (read side effect)**:

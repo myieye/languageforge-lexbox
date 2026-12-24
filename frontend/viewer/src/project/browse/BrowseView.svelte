@@ -23,6 +23,9 @@
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import ViewErrorBoundary from '$lib/layout/ViewErrorBoundary.svelte';
   import UnreadCommentBadge from '$project/browse/filter/UnreadCommentBadge.svelte';
+  import UnreadCommentBar from '$project/browse/filter/UnreadCommentBar.svelte';
+  import {useUnreadCommentCount} from '$project/browse/filter/unread-comment-count.svelte';
+  import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {QueryParamStateBool} from '$lib/utils/url.svelte';
   import {watch} from 'runed';
   import {useWritingSystemService} from '$project/data';
@@ -47,6 +50,9 @@
   let semanticDomain = $state<ISemanticDomain>();
   let partOfSpeech = $state<IPartOfSpeech>();
   let unreadComments = $state(false);
+  const unreadCommentCount = useUnreadCommentCount();
+  const platform = usePlatformFeaturesService();
+  let listHeader = $state<HTMLElement>();
   // Same history strategy as the master-detail open state: on mobile the comments take
   // half the screen, so back should close them rather than leave the view. Nothing else
   // pushes for them now that the panel is a pane rather than a drawer.
@@ -84,6 +90,11 @@
     selectedId = entry.id;
   }
 
+  // The button that had the focus is gone. Not on touch, where focusing the search opens the keyboard.
+  function focusSearch() {
+    if (platform.features.hasHardwareKeyboard) listHeader?.querySelector('input')?.focus();
+  }
+
   let entriesList: EntriesList | undefined = $state();
 
   async function onClose() {
@@ -106,19 +117,22 @@
   >
     {#snippet master({selectedId: masterSelectedId, select})}
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
-        <div class="md:mr-3">
+        <div class="md:mr-3" bind:this={listHeader}>
           <SearchFilter bind:search bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:gridifyFilter bind:publication bind:semanticDomain bind:partOfSpeech bind:unreadComments />
           <div class="my-2 flex items-center gap-2">
             <SortMenu bind:value={sort}
               autoSelector={() => search ? SortField.SearchRelevance : SortField.Headword} />
             <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => sortWs = v} />
             {#if features.comments}
-              <UnreadCommentBadge bind:unreadComments/>
+              <UnreadCommentBadge count={unreadCommentCount.current} bind:unreadComments/>
             {/if}
             <div class="ms-auto">
               <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
             </div>
           </div>
+          {#if features.comments}
+            <UnreadCommentBar count={unreadCommentCount.current} bind:unreadComments onMarkedRead={focusSearch} />
+          {/if}
         </div>
         <EntriesList bind:this={entriesList}
                      {search}

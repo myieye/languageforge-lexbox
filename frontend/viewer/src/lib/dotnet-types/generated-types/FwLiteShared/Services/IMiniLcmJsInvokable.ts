@@ -90,7 +90,8 @@ export interface IMiniLcmJsInvokable
 	markCommentRead(commentId: string) : Promise<void>;
 	markCommentThreadUnread(threadId: string) : Promise<void>;
 	markCommentThreadRead(threadId: string) : Promise<void>;
-	markAllCommentsRead() : Promise<void>;
+	markAllCommentsRead() : Promise<string[]>;
+	markCommentsUnread(commentIds: string[]) : Promise<void>;
 	createEntry(entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;
 	updateEntry(before: IEntry, after: IEntry) : Promise<IEntry>;
 	deleteEntry(id: string) : Promise<void>;

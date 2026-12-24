@@ -245,7 +245,15 @@ public interface IMiniLcmWriteApi
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
-    Task MarkAllCommentsRead()
+    /// <returns>The ids of the comments that were unread, for <see cref="MarkCommentsUnread"/>.</returns>
+    Task<Guid[]> MarkAllCommentsRead()
+    {
+        throw new NotSupportedException("Comments are only supported by CRDT projects");
+    }
+    /// <summary>
+    /// Undoes <see cref="MarkAllCommentsRead"/>. Comments deleted meanwhile are skipped.
+    /// </summary>
+    Task MarkCommentsUnread(Guid[] commentIds)
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }

@@ -134,6 +134,10 @@ export class ProjectEventBus {
     this.notifyProjectEvent({changedEntryIds: [entry.id], deletedEntryIds: [], type: FwEventType.EntriesChanged, isGlobal: false} satisfies IEntriesChangedEvent);
   }
 
+  public notifyCommentsChanged(readStatusOnly = false) {
+    this.notifyProjectEvent({readStatusOnly, type: FwEventType.CommentsChanged, isGlobal: false} satisfies ICommentsChangedEvent);
+  }
+
   private notifyProjectEvent<T extends IFwEvent>(event: T) {
     this.eventBus.notifyEvent({
       type: FwEventType.ProjectEvent,

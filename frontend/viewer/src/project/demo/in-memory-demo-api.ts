@@ -364,16 +364,26 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(comment ? {...comment} : undefined);
   }
 
-  getUnreadComments(_threadId?: string): Promise<IUserComment[]> {
-    return Promise.resolve([]);
+  #unreadCommentIds = new Set<string>();
+
+  getUnreadComments(threadId?: string): Promise<IUserComment[]> {
+    return Promise.resolve(this._userComments
+      .filter(comment => !comment.deletedAt && this.#unreadCommentIds.has(comment.id) && (!threadId || comment.commentThreadId === threadId))
+      .map(comment => ({...comment})));
   }
 
-  getUnreadCommentsForSubject(_subjectType: SubjectType, _subjectId: string): Promise<IUserComment[]> {
-    return Promise.resolve([]);
+  async getUnreadCommentsForSubject(subjectType: SubjectType, subjectId: string): Promise<IUserComment[]> {
+    const threadIds = (await this.getCommentThreads(subjectType, subjectId)).map(thread => thread.id);
+    return (await this.getUnreadComments()).filter(comment => threadIds.includes(comment.commentThreadId));
   }
 
-  countUnreadComments(_threadId?: string): Promise<number> {
-    return Promise.resolve(0);
+  async countUnreadComments(threadId?: string): Promise<number> {
+    return (await this.getUnreadComments(threadId)).length;
+  }
+
+  #hasUnreadComments(entry: IEntry): boolean {
+    return this._userComments.some(comment => this.#unreadCommentIds.has(comment.id)
+      && this._commentThreads.some(thread => thread.id === comment.commentThreadId && thread.subjectId === entry.id));
   }
 
   createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
@@ -451,19 +461,32 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve();
   }
 
-  markCommentRead(_commentId: string): Promise<void> {
+  markCommentRead(commentId: string): Promise<void> {
+    this.#unreadCommentIds.delete(commentId);
+    this.#projectEventBus.notifyCommentsChanged(true);
     return Promise.resolve();
   }
 
-  markCommentThreadRead(_threadId: string): Promise<void> {
-    return Promise.resolve();
+  async markCommentThreadRead(threadId: string): Promise<void> {
+    for (const comment of await this.getUserComments(threadId)) this.#unreadCommentIds.delete(comment.id);
+    this.#projectEventBus.notifyCommentsChanged(true);
   }
 
-  markCommentThreadUnread(_threadId: string): Promise<void> {
-    return Promise.resolve();
+  async markCommentThreadUnread(threadId: string): Promise<void> {
+    for (const comment of await this.getUserComments(threadId)) this.#unreadCommentIds.add(comment.id);
+    this.#projectEventBus.notifyCommentsChanged(true);
   }
 
-  markAllCommentsRead(): Promise<void> {
+  async markAllCommentsRead(): Promise<string[]> {
+    const commentIds = (await this.getUnreadComments()).map(comment => comment.id);
+    this.#unreadCommentIds.clear();
+    this.#projectEventBus.notifyCommentsChanged();
+    return commentIds;
+  }
+
+  markCommentsUnread(commentIds: string[]): Promise<void> {
+    for (const id of commentIds) this.#unreadCommentIds.add(id);
+    this.#projectEventBus.notifyCommentsChanged();
     return Promise.resolve();
   }
 
@@ -598,9 +621,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     }
     const gridifyFilter = options.filter?.gridifyFilter;
     if (gridifyFilter) {
-      // Only the "Missing ..." clauses are emulated; other clauses are ignored.
+      // Only these clauses are emulated; others are ignored.
       for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
-        const matches = missingFilters[clause];
+        const matches = clause === 'UnreadComments!=null' ? (entry: IEntry) => this.#hasUnreadComments(entry) : missingFilters[clause];
         if (matches) entries = entries.filter(matches);
       }
     }

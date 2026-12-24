@@ -38,7 +38,6 @@ public class MiniLcmJsInvokable(
     private bool CanComment => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanComment;
     private bool CanSyncFieldWorks => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanSyncFieldWorks;
 
-    //todo move info notify wrapper factory
     /// <param name="OwnIds">Every author id whose comments the current user may edit, see <see cref="CurrentAuthorService.IsCurrentAuthor"/>.</param>
     public record CommentAuthor(string? Id, string? Name, string[] OwnIds);
 
@@ -50,6 +49,7 @@ public class MiniLcmJsInvokable(
         return new(author.Id, author.Name, currentAuthorService.CurrentAuthorIds());
     }
 
+    //todo move info notify wrapper factory
     private void OnDataChanged()
     {
         // Do *not* check wrappedApi here
@@ -438,9 +438,15 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public Task MarkAllCommentsRead()
+    public Task<Guid[]> MarkAllCommentsRead()
     {
         return _wrappedApi.MarkAllCommentsRead();
+    }
+
+    [JSInvokable]
+    public Task MarkCommentsUnread(Guid[] commentIds)
+    {
+        return _wrappedApi.MarkCommentsUnread(commentIds);
     }
 
     [JSInvokable]
