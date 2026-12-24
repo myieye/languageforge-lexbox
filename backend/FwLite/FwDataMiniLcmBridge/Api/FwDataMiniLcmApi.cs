@@ -1930,7 +1930,13 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        lexEntry.SensesOS.Add(lexSense);
+        AddOrMoveToEnd(lexEntry.SensesOS, lexSense);
+    }
+
+    /// <summary>Liblcm moves an item that is already in the sequence, except the last one: that one is then in it twice</summary>
+    private static void AddOrMoveToEnd<T>(ILcmOwningSequence<T> sequence, T item) where T : class, ICmObject
+    {
+        if (sequence.LastOrDefault() != item) sequence.Add(item);
     }
 
     // inserting/adding also re-parents an example currently owned by a different sense (LCM owning sequences move on insert)
@@ -1957,7 +1963,7 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        lexSense.ExamplesOS.Add(lexExample);
+        AddOrMoveToEnd(lexSense.ExamplesOS, lexExample);
     }
 
     private void ApplySenseToLexSense(Sense sense, ILexSense lexSense)
@@ -2349,7 +2355,7 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        lexSense.PicturesOS.Add(lcmPicture);
+        AddOrMoveToEnd(lexSense.PicturesOS, lcmPicture);
     }
 
     public Task<Picture?> GetPicture(Guid entryId, Guid senseId, Guid id)
