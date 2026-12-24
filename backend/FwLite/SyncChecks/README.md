@@ -28,7 +28,7 @@ For each pair of neighbouring commits, A and B:
 
 What sync reports is never the evidence. The checks look at the files, at the changes stored in the FW Lite database, and at both projects read again after closing them. The number of changes sync reports is only compared with those facts.
 
-Each object and its owner must also still agree on who owns what. New objects that sync creates under another id are matched by owner, property and content. What FW Lite doesn't support may be missing from a new object, but it may not be wrong, and sync may not create objects that FLEx didn't.
+Each object and its owner must also still agree on who owns what, and the grammatical info of a sense must be in its own entry. New objects that sync creates under another id are matched by owner, property and content. What FW Lite doesn't support may be missing from a new object, but it may not be wrong, and sync may not create objects that FLEx didn't.
 
 A normal run replays 25 of the commits in `Replay/elawa-dev-flex.tsv`. `ReplayPairs` picks them so that together they cover as many kinds of change as possible, rarest first.
 

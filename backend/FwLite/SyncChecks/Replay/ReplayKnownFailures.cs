@@ -86,6 +86,10 @@ public static class ReplayKnownFailures
             (WrongValue, "LexSense.(owner)", [("46de7b5cf060", 10), ("594857a4001e", 3)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
+            "FLEx moved a sense, and sync finds no neighbour for it in its new entry. InsertSense then calls Add, which leaves the sense's grammatical info in the old entry, where Insert would take it along. The next merge in FLEx Bridge deletes the info as unused, and the sense loses its part of speech.",
+            (BrokenOwnership, "LexSense.MorphoSyntaxAnalysis (of another entry)", [("46de7b5cf060", 5), ("594857a4001e", 2), ("e3a3f92e7352", 1)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
             "FLEx pointed a word analysis at another allomorph and deleted the old one. When sync deletes it, liblcm puts its text into the analysis instead.",
             (Damaged, "WfiMorphBundle.Form", [("46de7b5cf060", 1)])),
 
