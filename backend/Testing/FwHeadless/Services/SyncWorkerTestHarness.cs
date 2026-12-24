@@ -335,7 +335,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         pendingMergeService
             .Setup(s => s.MarkSent(It.IsAny<FwDataProject>(), It.IsAny<PendingMerge>()))
             .Callback(() => Steps.Add(MarkSent))
-            .ReturnsAsync((FwDataProject _, PendingMerge pendingMerge) => pendingMerge with { Sent = true });
+            .Returns(Task.CompletedTask);
         pendingMergeService
             .Setup(s => s.Finish(It.IsAny<FwDataProject>()))
             .Callback(() => Steps.Add(FinishPendingMerge));

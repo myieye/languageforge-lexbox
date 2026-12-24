@@ -453,7 +453,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             return pendingMerge;
         }
 
-        public override Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
+        public override Task MarkSent(FwDataProject project, PendingMerge pendingMerge)
         {
             simulation.CrashAt(CrashPoint.AfterSendReceive);
             return base.MarkSent(project, pendingMerge);

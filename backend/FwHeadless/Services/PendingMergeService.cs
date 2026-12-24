@@ -91,12 +91,7 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
     }
 
     /// <summary>FieldWorks has the merge, or the merge has nothing for it</summary>
-    public virtual async Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
-    {
-        pendingMerge = pendingMerge with { Sent = true };
-        await WriteState(project, pendingMerge);
-        return pendingMerge;
-    }
+    public virtual Task MarkSent(FwDataProject project, PendingMerge pendingMerge) => WriteState(project, pendingMerge with { Sent = true });
 
     private static Task WriteState(FwDataProject project, PendingMerge pendingMerge) =>
         AtomicFile.Write(StatePath(project), stream => JsonSerializer.SerializeAsync(stream, pendingMerge));
