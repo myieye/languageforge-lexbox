@@ -9,6 +9,12 @@
     [SortField.Headword]: {asc: msg`Headword A-Z`, desc: msg`Headword Z-A`},
   } as const;
 
+  // On the button the icon shows the direction, and a narrow list has no room for more.
+  const shortLabels = {
+    [SortField.SearchRelevance]: msg`Best match`,
+    [SortField.Headword]: msg`Headword`,
+  } as const;
+
   const sortIcons: Partial<Record<SortField, Record<SortDirection, IconClass>>> = {
     [SortField.Headword]: {
       asc: 'i-mdi-sort-alphabetical-ascending',
@@ -45,9 +51,10 @@
     {#snippet child({props})}
       <Button {...props}
         data-testid="sort-menu-trigger"
+        aria-label={$t(sortLabels[shown.field][shown.dir])}
         icon={sortIcons[shown.field]?.[shown.dir] ?? 'i-mdi-arrow-down'}
         iconProps={{ class: 'size-4' }}>
-        {$t(sortLabels[shown.field][shown.dir])}
+        {$t(shortLabels[shown.field])}
       </Button>
     {/snippet}
   </ResponsiveMenu.Trigger>

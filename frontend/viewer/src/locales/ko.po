@@ -884,6 +884,7 @@ msgstr "{0} 기준"
 #. Sort option
 #: src/project/browse/sort/SortMenu.svelte
 #: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
 msgid "Best match"
 msgstr "베스트 매치"
 
@@ -2458,6 +2459,7 @@ msgstr ""
 #. Sort option
 #. Sort results by headword/main entry form (alphabetically)
 #. Related: "Auto" (default smart sort), "Best match" (relevance)
+#: src/project/browse/sort/SortMenu.svelte
 #: src/project/tasks/tasks-service.ts
 msgid "Headword"
 msgstr "헤드워드"

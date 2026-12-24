@@ -879,6 +879,7 @@ msgstr "Based on {0}"
 #. Sort option
 #: src/project/browse/sort/SortMenu.svelte
 #: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
 msgid "Best match"
 msgstr "Best match"
 
@@ -2453,6 +2454,7 @@ msgstr "Hasn't asked to join"
 #. Sort option
 #. Sort results by headword/main entry form (alphabetically)
 #. Related: "Auto" (default smart sort), "Best match" (relevance)
+#: src/project/browse/sort/SortMenu.svelte
 #: src/project/tasks/tasks-service.ts
 msgid "Headword"
 msgstr "Headword"

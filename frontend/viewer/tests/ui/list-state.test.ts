@@ -134,7 +134,7 @@ test.describe('The list is as it was left', () => {
 
   async function expectKept(): Promise<void> {
     await expect(listSearch()).toHaveValue('qkept');
-    await expect(page.getByTestId('sort-menu-trigger')).toHaveText('Headword Z-A');
+    await expect(page.getByTestId('sort-menu-trigger')).toHaveAccessibleName('Headword Z-A');
     await expect(page.getByRole('button', {name: 'Toggle filters'}).locator('.i-mdi-filter')).toBeVisible();
   }
 
