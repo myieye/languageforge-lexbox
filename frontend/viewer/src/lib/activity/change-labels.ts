@@ -29,7 +29,6 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   'delete:Variant': msg`Remove variant`,
   AddVariantTypeChange: msg`Add variant type`,
   RemoveVariantTypeChange: msg`Remove variant type`,
-  ReorderVariantTypeChange: msg`Reorder variant types`,
 
   CreateSenseChange: vt(msg`Add sense`, msg`Add meaning`),
   'jsonPatch:Sense': vt(msg`Edit sense`, msg`Edit meaning`),

@@ -431,11 +431,10 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
                 .For(e => e.Components).Exclude(c => c.ComplexFormHeadword)
                 .For(e => e.ComplexForms).Exclude(c => c.ComponentHeadword)
                 .WithoutStrictOrderingFor(e => e.VariantOf) // sorted by key
+                .WithoutStrictOrderingFor(info => info.Path.EndsWith($".{nameof(Variant.Types)}")) // a set
                 .WithoutStrictOrderingFor(e => e.Variants)
                 .For(e => e.VariantOf).Exclude(v => v.VariantHeadword)
-                .For(e => e.Variants).Exclude(v => v.MainHeadword)
-                .For(e => e.VariantOf).For(v => v.Types).Exclude(t => t.Order)
-                .For(e => e.Variants).For(v => v.Types).Exclude(t => t.Order);
+                .For(e => e.Variants).Exclude(v => v.MainHeadword);
             if (currentApiType == ApiType.FwData)
             {
                 // FwData re-renumbers via ILexEntryRepository.CorrectHomographNumbers, so a randomly

@@ -53,7 +53,6 @@ const TYPED_SECTIONS: Record<string, ChangeTypeSection> = {
   MoveVariantWithSenseChange: 'entry',
   AddVariantTypeChange: 'entry',
   RemoveVariantTypeChange: 'entry',
-  ReorderVariantTypeChange: 'entry',
 
   CreateSenseChange: 'sense',
   MoveSenseToEntryChange: 'sense',

@@ -917,7 +917,7 @@ public class FwDataMiniLcmApi(
                 // A type from another list isn't one of ours, so a sync must not see it and take it off
                 .Where(t => t.OwningList == VariantTypes)
                 .DistinctBy(t => t.Guid)
-                .Select((t, i) => new VariantTypeRef { Id = t.Guid, Order = i + 1 })],
+                .Select(t => new VariantTypeRef { Id = t.Guid })],
             HideMinorEntry = variantRef.HideMinorEntry != 0,
             Comment = FromLcmMultiString(variantRef.Summary),
         };
@@ -1797,12 +1797,12 @@ public class FwDataMiniLcmApi(
         return newRef;
     }
 
-    public Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null)
+    public Task AddVariantType(Variant variant, Guid variantTypeId)
     {
         // The type may have been deleted
         if (FindVariantType(variantTypeId) is not { } type) return Task.CompletedTask;
         EditVariantRef("Add Variant Type", variant,
-            entryRef => InsertVariantType(entryRef.VariantEntryTypesRS, type, position),
+            entryRef => entryRef.VariantEntryTypesRS.Add(type),
             entryRef => !entryRef.VariantEntryTypesRS.Contains(type));
         return Task.CompletedTask;
     }
@@ -1814,26 +1814,6 @@ public class FwDataMiniLcmApi(
             entryRef => RemoveAll(entryRef.VariantEntryTypesRS, type),
             entryRef => entryRef.VariantEntryTypesRS.Contains(type));
         return Task.CompletedTask;
-    }
-
-    public Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
-    {
-        if (FindVariantType(variantTypeId) is not { } type) return Task.CompletedTask;
-        EditVariantRef("Move Variant Type", variant,
-            entryRef =>
-            {
-                RemoveAll(entryRef.VariantEntryTypesRS, type);
-                InsertVariantType(entryRef.VariantEntryTypesRS, type, position);
-            },
-            entryRef => entryRef.VariantEntryTypesRS.Contains(type));
-        return Task.CompletedTask;
-    }
-
-    private static void InsertVariantType(IList<ILexEntryType> types, ILexEntryType type, BetweenPosition? position)
-    {
-        if (types.FirstOrDefault(t => t.Guid == position?.Previous) is { } previous) types.Insert(types.IndexOf(previous) + 1, type);
-        else if (types.FirstOrDefault(t => t.Guid == position?.Next) is { } next) types.Insert(types.IndexOf(next), type);
-        else types.Add(type);
     }
 
     internal void AddComplexFormType(ILexEntry lexEntry, Guid complexFormTypeId)

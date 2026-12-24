@@ -1,6 +1,7 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- see `entries` and `newestLoad` */
 import type {IEntry} from '$lib/dotnet-types';
 import {useProjectEventBus} from '$lib/services/event-bus';
+import {onConnectionRestored} from '$lib/services/backend-connection';
 import {useMiniLcmApi} from '$lib/services/service-provider';
 import {untrack} from 'svelte';
 
@@ -53,6 +54,9 @@ export function useLinkedEntries(getIds: () => string[]): {get(id: string): IEnt
     replace(deleted);
     void load(event.changedEntryIds.filter(id => newestLoad.has(id)));
   });
+
+  // Changes made meanwhile sent no events
+  onConnectionRestored(() => void load([...newestLoad.keys()]));
 
   return {get: id => entries.get(id)};
 }

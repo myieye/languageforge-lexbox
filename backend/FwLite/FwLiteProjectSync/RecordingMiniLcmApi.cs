@@ -439,22 +439,16 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         await _api.DeleteVariant(variant);
     }
 
-    public async Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null)
+    public async Task AddVariantType(Variant variant, Guid variantTypeId)
     {
-        RunRecords.Add(new RunRecord(nameof(AddVariantType), $"Add variant type {variantTypeId} to variant {VariantLink(variant)} {Position(position)}"));
-        await _api.AddVariantType(variant, variantTypeId, position);
+        RunRecords.Add(new RunRecord(nameof(AddVariantType), $"Add variant type {variantTypeId} to variant {VariantLink(variant)}"));
+        await _api.AddVariantType(variant, variantTypeId);
     }
 
     public async Task RemoveVariantType(Variant variant, Guid variantTypeId)
     {
         RunRecords.Add(new RunRecord(nameof(RemoveVariantType), $"Remove variant type {variantTypeId} from variant {VariantLink(variant)}"));
         await _api.RemoveVariantType(variant, variantTypeId);
-    }
-
-    public async Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position)
-    {
-        RunRecords.Add(new RunRecord(nameof(MoveVariantType), $"Move variant type {variantTypeId} of variant {VariantLink(variant)} {Position(position)}"));
-        await _api.MoveVariantType(variant, variantTypeId, position);
     }
 
     public async Task SubmitCreateVariant(Variant variant)

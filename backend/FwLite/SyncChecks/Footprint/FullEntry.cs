@@ -55,7 +55,7 @@ public class FullEntry(RawProject files)
             Id = Guid.NewGuid(),
             VariantEntryId = variantId,
             MainEntryId = mainId,
-            Types = [.. variantTypes.Select((t, i) => t.ToRef(i + 1))],
+            Types = [.. variantTypes.Select(t => t.ToRef())],
             HideMinorEntry = true,
             Comment = RichTexts(_analysis, "comment"),
         };

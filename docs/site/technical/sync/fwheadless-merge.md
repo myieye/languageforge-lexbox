@@ -103,6 +103,8 @@ choice and comment. So:
 - When several references name the same main entry, only the first of them is read and edited. All of them go when the link is
   deleted.
 - When both sides added the same link, it keeps the types and comments of both. FieldWorks wins where they differ.
+- FieldWorks keeps the variant types of a link in an order. FieldWorks Lite has them without one, so the merge only adds and
+  removes types and leaves that order alone. A type added in Lite goes last.
 - When FieldWorks refuses a link because it would make a loop, the merge leaves it out and the next merge removes it from
   FieldWorks Lite too.
 - When a type is deleted in FieldWorks Lite, its sub-types stay. A type FieldWorks protects comes back with the next merge.

@@ -95,9 +95,8 @@ public interface IMiniLcmWriteApi
     /// <summary>Changes the types, comment and hidden flag. A different key is a different link.</summary>
     Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null);
     Task DeleteVariant(Variant variant);
-    Task AddVariantType(Variant variant, Guid variantTypeId, BetweenPosition? position = null);
+    Task AddVariantType(Variant variant, Guid variantTypeId);
     Task RemoveVariantType(Variant variant, Guid variantTypeId);
-    Task MoveVariantType(Variant variant, Guid variantTypeId, BetweenPosition position);
     #endregion
 
     #region Sense

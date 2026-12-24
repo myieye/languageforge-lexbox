@@ -168,7 +168,7 @@ public class EntryRestoreTests : IAsyncLifetime
             VariantEntryId = variantId,
             MainEntryId = mainId,
             MainSenseId = mainSenseId,
-            Types = [variantTypes[1].ToRef(1), variantTypes[0].ToRef(2)],
+            Types = [variantTypes[1].ToRef(), variantTypes[0].ToRef()],
             HideMinorEntry = true,
             Comment = Rich("comment"),
         };

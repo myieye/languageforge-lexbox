@@ -5009,11 +5009,6 @@ msgstr "Reordered {0}"
 msgid "Reordered pictures"
 msgstr "Reordered pictures"
 
-#. Activity-log line, followed by the name of the type, e.g. "Plural"
-#: src/lib/activity/ChangeSummary.svelte
-msgid "Reordered variant type"
-msgstr "Reordered variant type"
-
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Repair current project"
 msgstr "Repair current project"

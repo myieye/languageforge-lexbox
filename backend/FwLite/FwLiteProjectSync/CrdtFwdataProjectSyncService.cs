@@ -114,7 +114,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, await crdt.GetSenseEntryIds());
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot);
         syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + repairedLinks };
 
         if (!dryRun)
@@ -136,8 +136,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return new SyncResult(entryCount, 0);
     }
 
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot,
-        Dictionary<Guid, Guid> crdtSenseEntryIds)
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
@@ -179,8 +178,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var snapshotEntries = await WithVariantsAddedOnBothSides(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
-        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(snapshotEntries, knownVariantTypes), currentFwDataEntries, crdtApi,
-            SensesOnlyMovedInCrdt(projectSnapshot.Entries, currentFwDataEntries, crdtSenseEntryIds));
+        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(snapshotEntries, knownVariantTypes), currentFwDataEntries, crdtApi);
         var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
         await RemoveDeletedReferences(crdtEntries, crdtApi);
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
@@ -204,18 +202,6 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             entry.ComplexFormTypes.RemoveAll(t => !complexFormTypeIds.Contains(t.Id));
             entry.PublishIn.RemoveAll(p => !publicationIds.Contains(p.Id));
         }
-    }
-
-    /// <summary>The CRDT has the links to these senses under another entry than the snapshot and FieldWorks</summary>
-    private static Dictionary<Guid, Guid> SensesOnlyMovedInCrdt(Entry[] snapshot, Entry[] fwData, Dictionary<Guid, Guid> crdtSenseEntryIds)
-    {
-        var synced = snapshot.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToHashSet();
-        return (from entry in fwData
-                from sense in entry.Senses
-                where synced.Contains((sense.Id, entry.Id))
-                let crdtEntryId = crdtSenseEntryIds.GetValueOrDefault(sense.Id, entry.Id)
-                where crdtEntryId != entry.Id
-                select (sense.Id, crdtEntryId)).ToDictionary(s => s.Id, s => s.crdtEntryId);
     }
 
     /// <summary>

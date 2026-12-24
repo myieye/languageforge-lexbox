@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
+import type {IEntry} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 type Options = {headword: string; gloss: string; partOfSpeech: string};
@@ -99,6 +100,29 @@ test.describe('Link labels', () => {
       await new Promise(resolve => setTimeout(resolve, 100));
     });
     await expect(badges(page).first()).toHaveText('qbank (1 · Noun · shore)');
+  });
+
+  test('links are read again after a lost connection, whose events are gone', async ({page}) => {
+    const {componentId} = await seed(page);
+    await projectPage.selectEntryByFilter('qriverbank');
+    await expect(badges(page).first()).toHaveText('qbank (2 · Noun · river edge)');
+
+    // Changes the project without an event
+    async function changeWhileLost(change: 'drop first sense' | 'delete') {
+      await page.evaluate(({id, change}) => {
+        window.dispatchEvent(new Event('fwlite-connection-lost'));
+        const {_entries} = window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]};
+        const index = _entries.findIndex(e => e.id === id);
+        if (change === 'delete') _entries.splice(index, 1);
+        else _entries[index] = {..._entries[index], senses: _entries[index].senses.slice(1), lexemeForm: {seh: 'qshore'}};
+        window.dispatchEvent(new Event('fwlite-connection-restored'));
+      }, {id: componentId, change});
+    }
+    await changeWhileLost('drop first sense');
+    await expect(badges(page)).toHaveText(['qshore (Noun · river edge)', 'qshore', 'qother']);
+    // Only the headword saved on the link is left
+    await changeWhileLost('delete');
+    await expect(badges(page)).toHaveText(['qbank', 'qbank', 'qother']);
   });
 
   test('saving the entry leaves the links as they were', async ({page}) => {

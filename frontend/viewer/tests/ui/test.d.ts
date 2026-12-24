@@ -21,7 +21,7 @@ declare global {
       /** Change a custom view, as another device syncing an edit of it would. */
       updateCustomView: (customView: ICustomView) => Promise<ICustomView>;
       /** Gives the demo project data with this role (by default it has none, which counts as a manager). */
-      setProjectRole: (role: UserProjectRole, originDomain?: string) => void;
+      setProjectRole: (role: UserProjectRole) => void;
       /** The demo has no history until a test sets one. */
       setHistoryService: (historyService: IHistoryServiceJsInvokable) => void;
       /** Connects the demo project to a server and reports this sync state. */

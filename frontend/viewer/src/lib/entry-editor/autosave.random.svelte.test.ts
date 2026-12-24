@@ -81,7 +81,6 @@ class Backend {
       if (old.hideMinorEntry !== link.hideMinorEntry) current.hideMinorEntry = link.hideMinorEntry;
       writeTexts(old.comment, link.comment, current.comment);
       writeList(old.types, link.types, current.types, type => type.id, () => {});
-      current.types.forEach((type, i) => (type.order = i + 1));
     }, link => this.#withId(link));
     stored.variants.sort((a, b) => a.variantEntryId < b.variantEntryId ? -1 : 1);
     return stored;
@@ -130,10 +129,10 @@ function edit(entry: Entry, {pick}: Random, who: readonly string[], count: numbe
     case 'gloss': pick(senses).gloss[ws] = pick([text, '']); break;
     case 'sense': edited.senses = toggle(edited.senses, s => s.id === name, () => ({id: name, gloss: {[ws]: text}})); break;
     case 'component': edited.components = toggle(edited.components, c => c.componentEntryId === name, () => ({id: 'made up here', complexFormEntryId: 'e', componentEntryId: name})); break;
-    case 'link': edited.variants = toggle(edited.variants, v => v.variantEntryId === name, () => variant(name, [{id: type, order: 1}])); break;
+    case 'link': edited.variants = toggle(edited.variants, v => v.variantEntryId === name, () => variant(name, [{id: type}])); break;
     case 'types': {
       const link = pick(links);
-      link.types = toggle(link.types, t => t.id === type, () => ({id: type, order: Math.max(0, ...link.types.map(t => t.order)) + 1}));
+      link.types = toggle(link.types, t => t.id === type, () => ({id: type}));
       break;
     }
     case 'comment': pick(links).comment[ws] = {spans: [{text, ws}]}; break;

@@ -413,29 +413,9 @@ public abstract class VariantTestsBase : MiniLcmTestBase
         await Api.DeleteVariant(variant);
         await Api.SubmitUpdateVariant(variant, new UpdateObjectInput<Variant>().Set(v => v.HideMinorEntry, true));
         await Api.AddVariantType(variant, type.Id);
-        await Api.MoveVariantType(variant, type.Id, new BetweenPosition(null, null));
         await Api.RemoveVariantType(variant, type.Id);
 
         (await Api.GetEntry(_variantEntryId))!.VariantOf.Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    public async Task MoveVariantType_ToEachPosition(int position)
-    {
-        Guid[] types = [(await CreateVariantType("a")).Id, (await CreateVariantType("b")).Id, (await CreateVariantType("c")).Id];
-        var moved = types[position == 1 ? 0 : 1];
-        var variant = await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry) with { Types = [..types.Select(t => new VariantTypeRef { Id = t })] });
-        var expected = types.Where(t => t != moved).ToList();
-        expected.Insert(position, moved);
-
-        await Api.MoveVariantType(variant, moved, new BetweenPosition(
-            position == 0 ? null : expected[position - 1],
-            position == 2 ? null : expected[position + 1]));
-
-        (await Api.GetEntry(_variantEntryId))!.VariantOf.Single().Types.Select(t => t.Id).Should().Equal(expected);
     }
 
     [Fact]
@@ -561,47 +541,18 @@ public abstract class VariantTestsBase : MiniLcmTestBase
         link.Types.Select(t => t.Id).Should().Equal(typeB.Id, typeA.Id);
     }
 
+    /// <summary>The types are a set. FieldWorks keeps an order, so it must not be touched</summary>
     [Fact]
-    public async Task MoveVariantType_UnknownTypeIsANoOp()
+    public async Task UpdateVariant_AddsAndRemovesTypesWithoutReordering()
     {
-        var typeA = await CreateVariantType("type a");
-        var typeB = await CreateVariantType("type b");
-        var variant = await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry) with { Types = [typeA.ToRef(), typeB.ToRef()] });
+        var (a, b, c, d) = (await CreateVariantType("a"), await CreateVariantType("b"), await CreateVariantType("c"), await CreateVariantType("d"));
+        var created = await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry) with { Types = [a.ToRef(), b.ToRef(), c.ToRef()] });
 
-        await Api.MoveVariantType(variant, Guid.NewGuid(), new BetweenPosition(null, typeA.Id));
+        var reordered = await Api.UpdateVariant(created, created with { Types = [c.ToRef(), b.ToRef(), a.ToRef()] });
+        reordered.Types.Select(t => t.Id).Should().Equal(a.Id, b.Id, c.Id);
 
-        var link = (await Api.GetEntry(_variantEntryId))!.VariantOf.Should().ContainSingle().Subject;
-        link.Types.Select(t => t.Id).Should().Equal(typeA.Id, typeB.Id);
-    }
-
-    [Fact]
-    public async Task UpdateVariant_ReordersTypes()
-    {
-        var typeA = await CreateVariantType("type a");
-        var typeB = await CreateVariantType("type b");
-        var created = await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry) with { Types = [typeA.ToRef(), typeB.ToRef()] });
-
-        var after = created.Copy();
-        after.Types = [typeB.ToRef(), typeA.ToRef()];
-        await Api.UpdateVariant(created, after);
-
-        var link = (await Api.GetEntry(_variantEntryId))!.VariantOf.Should().ContainSingle().Subject;
-        link.Types.Select(t => t.Id).Should().Equal(typeB.Id, typeA.Id);
-    }
-
-    [Fact]
-    public async Task UpdateVariant_AddsTypeAtTheRequestedPosition()
-    {
-        var typeA = await CreateVariantType("type a");
-        var typeB = await CreateVariantType("type b");
-        var created = await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry) with { Types = [typeB.ToRef()] });
-
-        var after = created.Copy();
-        after.Types = [typeA.ToRef(), typeB.ToRef()];
-        await Api.UpdateVariant(created, after);
-
-        var link = (await Api.GetEntry(_variantEntryId))!.VariantOf.Should().ContainSingle().Subject;
-        link.Types.Select(t => t.Id).Should().Equal(typeA.Id, typeB.Id);
+        var changed = await Api.UpdateVariant(reordered, reordered with { Types = [d.ToRef(), c.ToRef(), a.ToRef()] });
+        changed.Types.Select(t => t.Id).Should().Equal(a.Id, c.Id, d.Id);
     }
 
     [Fact]

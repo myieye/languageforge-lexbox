@@ -21,8 +21,8 @@ public record VariantType : IPossibility, IObjectWithId<VariantType>
         return new VariantType { Id = Id, Name = Name.Copy(), DeletedAt = DeletedAt };
     }
 
-    public VariantTypeRef ToRef(double order = 0)
+    public VariantTypeRef ToRef()
     {
-        return new VariantTypeRef { Id = Id, Order = order };
+        return new VariantTypeRef { Id = Id };
     }
 }

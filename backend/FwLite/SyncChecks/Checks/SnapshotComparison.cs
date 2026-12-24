@@ -20,7 +20,6 @@ public static class SnapshotComparison
         [(typeof(ExampleSentence), nameof(ExampleSentence.Order))] = OrderReason,
         [(typeof(Picture), nameof(Picture.Order))] = OrderReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.Order))] = OrderReason,
-        [(typeof(VariantTypeRef), nameof(VariantTypeRef.Order))] = OrderReason,
         [(typeof(WritingSystem), nameof(WritingSystem.Order))] = OrderReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.Id))] = IdReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.MaybeId))] = IdReason,
@@ -33,8 +32,16 @@ public static class SnapshotComparison
     private const string OrderReason = "Only the order it results in matters, and lists are compared in order";
     private const string IdReason = "FLEx has no id for it, so each FwLite project makes up its own";
 
-    /// <summary>FLEx stores the publications an entry is not in, as a collection without an order.</summary>
-    private const string UnorderedList = $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.PublishIn)}";
+    /// <summary>
+    /// FLEx stores the publications an entry is not in, as a collection without an order.
+    /// It keeps an order of a variant link's types, but FwLite takes them as a set.
+    /// </summary>
+    private static readonly string[] UnorderedLists =
+    [
+        $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.PublishIn)}",
+        $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.VariantOf)}.{nameof(Variant.Types)}",
+        $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.Variants)}.{nameof(Variant.Types)}",
+    ];
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -91,7 +98,7 @@ public static class SnapshotComparison
             differences.AddRange(yIds.Keys.Except(xIds.Keys).Select(_ => $"{path} (extra)"));
             var shared = xIds.Keys.Intersect(yIds.Keys).ToArray();
             // The lists directly in the snapshot have no order of their own: each side sorts them its own way
-            if (path.Contains('.') && path != UnorderedList && !shared.SequenceEqual(yIds.Keys.Where(xIds.ContainsKey))) differences.Add($"{path} (order)");
+            if (path.Contains('.') && !UnorderedLists.Contains(path) && !shared.SequenceEqual(yIds.Keys.Where(xIds.ContainsKey))) differences.Add($"{path} (order)");
             foreach (var id in shared) CompareValues(path, xIds[id], yIds[id]);
         }
     }

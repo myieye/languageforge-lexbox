@@ -43,7 +43,7 @@ public class SnapshotAtCommitService(
             var dbPath = currentProjectService.Project.DbPath;
             await ForkDatabase(dbPath, forkDbPath);
 
-            var project = new CrdtProject(currentProjectService.Project.Name, forkDbPath);
+            var project = new CrdtProject(currentProjectService.Project.Name, forkDbPath) { IsCopy = true };
             await using var serviceScope = serviceProvider.CreateAsyncScope();
             var scopedCurrentProjectService = serviceScope.ServiceProvider.GetRequiredService<CurrentProjectService>();
             var projectData = await scopedCurrentProjectService.SetupProjectContext(project);

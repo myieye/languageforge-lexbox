@@ -95,7 +95,7 @@ public class EveryEdit
                 VariantEntryId = variant.Id,
                 MainEntryId = entries[i].Id,
                 MainSenseId = i % 2 == 0 ? null : entries[i].Senses[0].Id,
-                Types = [.. variantTypes.Take(i).Select((t, order) => t.ToRef(order + 1))],
+                Types = [.. variantTypes.Take(i).Select(t => t.ToRef())],
                 HideMinorEntry = i % 2 == 0,
                 Comment = { [_analysis] = Text("new") },
             });
@@ -220,8 +220,6 @@ public class EveryEdit
 
         var complexForm = (await Entries()).First(e => e.Components.Count > 2);
         await _api.MoveComplexFormComponent(complexForm.Components[0], new BetweenPosition<ComplexFormComponent>(complexForm.Components[^1], null));
-        var variant = (await Entries()).SelectMany(e => e.VariantOf).First(v => v.Types.Count > 1);
-        await _api.MoveVariantType(variant, variant.Types[0].Id, new BetweenPosition(variant.Types[^1].Id, null));
         var writingSystems = (await _api.GetWritingSystems()).Analysis;
         if (writingSystems.Length > 2) await _api.MoveWritingSystem(writingSystems[2].WsId, WritingSystemType.Analysis, new(writingSystems[0].WsId, writingSystems[1].WsId));
     }

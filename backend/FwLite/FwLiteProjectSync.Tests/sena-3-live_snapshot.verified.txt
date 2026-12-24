@@ -1255,8 +1255,7 @@
           "MainHeadword": "ande",
           "Types": [
             {
-              "Id": "bbd4adb3-9af5-4542-94e8-b0932124108b",
-              "Order": 1
+              "Id": "bbd4adb3-9af5-4542-94e8-b0932124108b"
             }
           ],
           "HideMinorEntry": false,
@@ -24324,8 +24323,7 @@
           "MainHeadword": "enda",
           "Types": [
             {
-              "Id": "bbd4adb3-9af5-4542-94e8-b0932124108b",
-              "Order": 1
+              "Id": "bbd4adb3-9af5-4542-94e8-b0932124108b"
             }
           ],
           "HideMinorEntry": false,
@@ -31006,8 +31004,7 @@
           "MainHeadword": "ande",
           "Types": [
             {
-              "Id": "bbd4adb3-9af5-4542-94e8-b0932124108b",
-              "Order": 1
+              "Id": "bbd4adb3-9af5-4542-94e8-b0932124108b"
             }
           ],
           "HideMinorEntry": false,
@@ -99908,8 +99905,7 @@
           "MainHeadword": "siya",
           "Types": [
             {
-              "Id": "0c4663b3-4d9a-47af-b9a1-c8565d8112ed",
-              "Order": 1
+              "Id": "0c4663b3-4d9a-47af-b9a1-c8565d8112ed"
             }
           ],
           "HideMinorEntry": false,
@@ -100646,8 +100642,7 @@
           "MainHeadword": "siya",
           "Types": [
             {
-              "Id": "0c4663b3-4d9a-47af-b9a1-c8565d8112ed",
-              "Order": 1
+              "Id": "0c4663b3-4d9a-47af-b9a1-c8565d8112ed"
             }
           ],
           "HideMinorEntry": false,
@@ -116069,8 +116064,7 @@
           "MainHeadword": "enda",
           "Types": [
             {
-              "Id": "bbd4adb3-9af5-4542-94e8-b0932124108b",
-              "Order": 1
+              "Id": "bbd4adb3-9af5-4542-94e8-b0932124108b"
             }
           ],
           "HideMinorEntry": false,

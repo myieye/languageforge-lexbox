@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SIL.Harmony;
+using SIL.Harmony.Config;
 
 namespace LcmCrdt;
 
@@ -126,6 +127,12 @@ public class CurrentProjectService(
                 await LeftoverMigrationLock.Remove(dbContext, logger);
                 await dbContext.Database.MigrateAsync();
                 await ReconcileModelVersions();
+                if (!Project.IsCopy)
+                {
+                    await StandardVariantTypes.AddIfNeverThere(dbContext,
+                        services.GetRequiredService<DataModel>(),
+                        services.GetRequiredService<IOptions<HarmonyConfig>>().Value.JsonSerializerOptions);
+                }
 
                 if (EntrySearchServiceFactory is not null)
                 {

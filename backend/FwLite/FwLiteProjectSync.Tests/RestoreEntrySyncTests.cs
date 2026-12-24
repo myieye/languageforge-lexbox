@@ -53,7 +53,7 @@ public class RestoreEntrySyncTests : IAsyncLifetime
             VariantEntryId = variantId,
             MainEntryId = mainId,
             MainSenseId = mainSenseId,
-            Types = [type.ToRef(1)],
+            Types = [type.ToRef()],
             HideMinorEntry = true,
             Comment = { ["en"] = new RichString("comment", "en") },
         };

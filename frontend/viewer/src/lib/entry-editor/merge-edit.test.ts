@@ -89,7 +89,7 @@ describe('mergeEdit', () => {
   });
 
   it('recognises a variant by what it links, and merges its types', () => {
-    const link = {variantEntryId: 'v', mainEntryId: 'e', hideMinorEntry: false, comment: {}, types: [{id: 'unspecified', order: 1}]};
+    const link = {variantEntryId: 'v', mainEntryId: 'e', hideMinorEntry: false, comment: {}, types: [{id: 'unspecified'}]};
     const other = {...link, variantEntryId: 'w'};
     // FieldWorks gives every link the same empty id
     const [mine, stored] = [{...link, id: 'made up'}, {...link, id: '0', variantHeadword: 'v'}];
@@ -101,31 +101,31 @@ describe('mergeEdit', () => {
     const added = mergeEdit<object>(entryWith(otherStored), entryWith(otherStored, mine), entryWith(otherStored, stored));
     expect(added).toEqual({merged: entryWith(otherStored, stored), conflicts: []});
 
-    const typed = {...mine, types: [{id: 'plural', order: 1}]};
+    const typed = {...mine, types: [{id: 'plural'}]};
     const changed = mergeEdit<object>(entryWith(otherStored, mine), entryWith(otherStored, typed), entryWith(otherStored, {...stored, hideMinorEntry: true}));
-    expect(changed).toEqual({merged: entryWith(otherStored, {...stored, hideMinorEntry: true, types: [{id: 'plural', order: 1}]}), conflicts: []});
+    expect(changed).toEqual({merged: entryWith(otherStored, {...stored, hideMinorEntry: true, types: [{id: 'plural'}]}), conflicts: []});
 
     const removed = mergeEdit<object>(entryWith(otherStored, mine), entryWith(otherStored), entryWith(otherStored, stored));
     expect(removed).toEqual({merged: entryWith(otherStored), conflicts: []});
   });
 
-  it('unticks a type and removes a link though the backend numbered the types anew', () => {
+  it('unticks a type and removes a link though the backend lists the types in another order', () => {
     function entryWith(...types: object[]) {
       return {id: 'e', variants: [{id: 'l', variantEntryId: 'v', mainEntryId: 'e', hideMinorEntry: false, comment: {}, types}]};
     }
-    const before = entryWith({id: 'plural', order: 2}, {id: 'free', order: 3});
-    const stored = entryWith({id: 'plural', order: 1}, {id: 'free', order: 2});
-    for (const after of [entryWith({id: 'plural', order: 2}), {id: 'e', variants: []}])
+    const before = entryWith({id: 'plural'}, {id: 'free'});
+    const stored = entryWith({id: 'free'}, {id: 'plural'});
+    for (const after of [entryWith({id: 'plural'}), {id: 'e', variants: []}])
       expect(mergeEdit<object>(before, after, stored)).toEqual({merged: after, conflicts: []});
   });
 
   it('follows a variant whose sense moved to another entry', () => {
-    const link = {id: 'l', variantEntryId: 'e', mainEntryId: 'old', mainSenseId: 's', hideMinorEntry: false, comment: {}, types: [{id: 'plural', order: 1}]};
+    const link = {id: 'l', variantEntryId: 'e', mainEntryId: 'old', mainSenseId: 's', hideMinorEntry: false, comment: {}, types: [{id: 'plural'}]};
     function entryWith(...variantOf: object[]) {
       return {id: 'e', variantOf};
     }
     const moved = {...link, mainEntryId: 'new'};
-    const types = [{id: 'free', order: 1}];
+    const types = [{id: 'free'}];
     expect(mergeEdit<object>(entryWith(link), entryWith({...link, types}), entryWith(moved)))
       .toEqual({merged: entryWith({...moved, types}), conflicts: []});
     expect(mergeEdit<object>(entryWith(link), entryWith(), entryWith(moved)))
@@ -141,7 +141,7 @@ describe('mergeEdit', () => {
 it('changedTexts finds typed texts, without ids, linked items or cleared fields', () => {
   const before = {...entry('a', 'b'), publishIn: []};
   const after = {
-    ...entry('a', ''), note: {en: rich('note')}, publishIn: [{id: 'p', name: {en: 'Main'}}], variants: [{id: 'l', variantEntryId: 'v', mainEntryId: 'a', variantHeadword: 'linked'}],
+    ...entry('a', ''), note: {en: rich('note')}, publishIn: [{id: 'p', name: {en: 'Main'}}], variants: [{id: 'l', variantEntryId: 'v', mainEntryId: 'a', types: [], variantHeadword: 'linked'}],
     senses: [{id: 'a', gloss: {en: ''}}, {id: 'c', gloss: {en: 'c'}, exampleSentences: [{id: 'x', sentence: {en: rich('example')}}]}],
   };
   expect(changedTexts(before, after).sort()).toEqual(['c', 'example', 'note']);
