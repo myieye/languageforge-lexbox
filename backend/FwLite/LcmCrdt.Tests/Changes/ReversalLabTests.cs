@@ -284,6 +284,41 @@ public class ReversalLabTests(MiniLcmApiFixture fixture, ITestOutputHelper outpu
             .Should().HaveCount(6).And.AllSatisfy(r => r.Should().EndWith(": r[s2]"));
     }
 
+    /// <summary>
+    /// The entry's delete arrives before the move that saves the sense from it. The replay doesn't touch the link then,
+    /// so Harmony has to put its table row back from the snapshot that is current again.
+    /// </summary>
+    [Theory, MemberData(nameof(Models))]
+    public async Task Case7_NothingElseIsLinked(string name)
+    {
+        var m = ReversalModel.Get(name);
+        (await Run(m, id => [m.Create(id("r"), "r"), m.Link(id("L1"), id("r"), id("s1"))],
+                new Op("move", "A", id => [new MoveSenseToEntryChange(id("s1"), id("e2"), 1)]),
+                new Op("delete e1", "B", id => [new DeleteChange<Entry>(id("e1"))])))
+            .Should().BeEquivalentTo("move < delete e1: r[s1]", "delete e1 < move: r[]");
+    }
+
+    /// <summary>The same without reversals: an example sentence that exists today.</summary>
+    [Fact]
+    public async Task ExampleOfAMovedSense_DeleteOfTheOldEntryArrivesFirst()
+    {
+        var (e1, e2, s, x) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await Receive(NewCommit("base", [
+            new CreateEntryChange(new Entry { Id = e1, LexemeForm = { { "en", "one" } } }),
+            new CreateEntryChange(new Entry { Id = e2, LexemeForm = { { "en", "two" } } }),
+            new CreateSenseChange(new Sense { Id = s, EntryId = e1 }, e1),
+            new CreateExampleSentenceChange(new ExampleSentence { Id = x, SenseId = s }, s)]));
+        var move = NewCommit("A", [new MoveSenseToEntryChange(s, e2, 1)]);
+        var delete = NewCommit("B", [new DeleteChange<Entry>(e1)]);
+
+        await Receive(delete);
+        await Receive(move);
+
+        (await fixture.DataModel.GetLatest<ExampleSentence>(x))!.DeletedAt.Should().BeNull("the snapshot is right");
+        (await fixture.DbContext.Senses.AnyAsync(o => o.Id == s)).Should().BeTrue();
+        (await fixture.DbContext.Set<ExampleSentence>().AnyAsync(o => o.Id == x)).Should().BeTrue("the table must match the snapshot");
+    }
+
     /// <summary>Three devices do random things offline; five random arrival orders and a rebuild must agree.</summary>
     [Theory, MemberData(nameof(Models))]
     public async Task RandomOfflineEdits_EndTheSameEverywhere(string name)
