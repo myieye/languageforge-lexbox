@@ -132,12 +132,13 @@ test.describe('Text typed in a task', () => {
     const dialog = page.getByRole('dialog');
     const field = await open(page, '!!one');
     await field.pressSequentially('not sure');
-    // clicked in the same moment, so the next word isn't there yet
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const buttons = [...document.querySelectorAll<HTMLElement>('[role=dialog] button')];
       buttons.find((b) => b.textContent?.trim() === 'Skip')!.click();
+      // right after it is kept, so that the next word isn't there yet
+      while (!JSON.stringify({...sessionStorage}).includes('not sure')) await Promise.resolve();
+      window.dispatchEvent(new Event('pagehide'));
     });
-    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     await expect(dialog.getByText('!!two')).toBeVisible();
     expect(await definition(page, 0)).toBeUndefined();
   });
@@ -152,7 +153,7 @@ test.describe('Text typed in a task', () => {
       await api.updateEntry(entry, {...entry, senses: [{
         id: '11111111-1111-4111-8111-111111111111', entryId: id, gloss: {en: 'added elsewhere'}, definition: {},
         semanticDomains: [], exampleSentences: [], pictures: [],
-      }]} as never);
+      }]});
     }, id);
     async function skipAndClose() {
       await dialog.getByRole('button', {name: 'Skip'}).click();
