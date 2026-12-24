@@ -40,7 +40,7 @@ export function useRefuseLink() {
       api.getEntriesByIds([picked.id]),
       closesLoop(fromId, toId, ids => api.getEntriesByIds(ids)),
     ]);
-    if (!current || current.deletedAt || (sense && !current.senses.some(s => s.id === sense.id))) {
+    if (!current || (sense && !current.senses.some(s => s.id === sense.id))) {
       const deleted = linkLabel(headword, senseLabelInEntry(writingSystemService, view, picked, sense?.id)) ?? headword;
       return gt`Can't link ${deleted}, because it was deleted.`;
     }
