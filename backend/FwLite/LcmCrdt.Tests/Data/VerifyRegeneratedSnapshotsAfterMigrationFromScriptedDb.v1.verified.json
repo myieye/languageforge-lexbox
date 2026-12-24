@@ -329,13 +329,146 @@
   },
   {
     "Id": "Guid_31",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_32",
+        "Name": {
+          "en": "Irregularly Inflected Form"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_32",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_33",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_34",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_35",
+        "Name": {
+          "en": "Dialectal Variant"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_35",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_33",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_36",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_37",
+        "Name": {
+          "en": "Spelling Variant"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_37",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_33",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_38",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_39",
+        "Name": {
+          "en": "Unspecified Variant"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_39",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_33",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_40",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_41",
+        "Name": {
+          "en": "Free Variant"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_41",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_33",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_42",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_43",
+        "Name": {
+          "en": "Past"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_43",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_33",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_44",
+    "TypeName": "VariantType",
+    "Entity": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "VariantType",
+        "Id": "Guid_45",
+        "Name": {
+          "en": "Plural"
+        }
+      }
+    },
+    "References": [],
+    "EntityId": "Guid_45",
+    "EntityIsDeleted": false,
+    "CommitId": "Guid_33",
+    "IsRoot": true
+  },
+  {
+    "Id": "Guid_46",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "WritingSystem",
-        "Id": "Guid_32",
-        "MaybeId": "Guid_32",
+        "Id": "Guid_47",
+        "MaybeId": "Guid_47",
         "WsId": "en",
         "IsAudio": false,
         "Name": "English",
@@ -374,20 +507,20 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_32",
+    "EntityId": "Guid_47",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_33",
+    "CommitId": "Guid_48",
     "IsRoot": true
   },
   {
-    "Id": "Guid_34",
+    "Id": "Guid_49",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "WritingSystem",
-        "Id": "Guid_35",
-        "MaybeId": "Guid_35",
+        "Id": "Guid_50",
+        "MaybeId": "Guid_50",
         "WsId": "en",
         "IsAudio": false,
         "Name": "English",
@@ -426,9 +559,9 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_35",
+    "EntityId": "Guid_50",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_36",
+    "CommitId": "Guid_51",
     "IsRoot": true
   }
 ]

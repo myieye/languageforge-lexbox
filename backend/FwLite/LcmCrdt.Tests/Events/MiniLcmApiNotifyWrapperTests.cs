@@ -161,7 +161,6 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
     [InlineData("update")]
     [InlineData("submit update")]
     [InlineData("add type")]
-    [InlineData("move type")]
     [InlineData("remove type")]
     [InlineData("delete")]
     [InlineData("delete sense")]
@@ -182,7 +181,6 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
             "update" => _api.UpdateVariant(variant, variant with { HideMinorEntry = true, Types = [type.ToRef()] }),
             "submit update" => _api.SubmitUpdateVariant(variant, new UpdateObjectInput<Variant>().Set(v => v.HideMinorEntry, true)),
             "add type" => _api.AddVariantType(variant, type.Id),
-            "move type" => _api.MoveVariantType(variant, type.Id, new BetweenPosition(null, null)),
             "remove type" => _api.RemoveVariantType(variant, type.Id),
             "delete" => _api.DeleteVariant(variant),
             _ => _api.DeleteSense(main.Id, sense.Id)

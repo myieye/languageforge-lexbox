@@ -34,23 +34,19 @@ describe('variant links', () => {
 
 describe('toggling types', () => {
   it('replaces "Unspecified" with the first real type', () => {
-    expect(toggleTypes([{id: unspecifiedVariantTypeId, order: 1}], [{id: 'a', on: true}, {id: 'b', on: true}]))
-      .toEqual([{id: 'a', order: 1}, {id: 'b', order: 2}]);
+    expect(toggleTypes([{id: unspecifiedVariantTypeId}], [{id: 'a', on: true}, {id: 'b', on: true}]))
+      .toEqual([{id: 'a'}, {id: 'b'}]);
   });
   it('brings "Unspecified" back when the real type is unticked again, unless it was unticked itself', () => {
-    const types = [{id: unspecifiedVariantTypeId, order: 1}];
+    const types = [{id: unspecifiedVariantTypeId}];
     expect(toggleTypes(types, [{id: 'a', on: true}, {id: 'a', on: false}])).toEqual(types);
     expect(toggleTypes(types, [{id: unspecifiedVariantTypeId, on: false}])).toEqual([]);
   });
-  it('takes a tick back, and leaves the other types and their order alone', () => {
-    const types = [{id: 'x', order: 1.5}, {id: 'y', order: 4}];
+  it('takes a tick back, and leaves the other types alone', () => {
+    const types = [{id: 'x'}, {id: 'y'}];
     expect(toggleTypes(types, [{id: 'a', on: true}, {id: 'a', on: false}])).toEqual(types);
-    expect(toggleTypes(types, [{id: 'a', on: true}])).toEqual([...types, {id: 'a', order: 5}]);
-  });
-  it('puts a type back in its place when it was unticked by mistake', () => {
-    const types = [{id: 'x', order: 1}, {id: 'y', order: 2}];
+    expect(toggleTypes(types, [{id: 'a', on: true}])).toEqual([...types, {id: 'a'}]);
     expect(toggleTypes(types, [{id: 'x', on: false}, {id: 'x', on: true}])).toEqual(types);
-    expect(toggleTypes(types, [{id: 'x', on: false}, {id: 'a', on: true}, {id: 'x', on: true}])).toEqual([...types, {id: 'a', order: 3}]);
   });
 });
 

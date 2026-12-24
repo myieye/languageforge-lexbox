@@ -57,7 +57,7 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         var main = await CreateEntry(fixture, "color");
         var type = await CreateType(fixture, "spelling");
         var change = new AddVariantChange(Guid.NewGuid(), variant.EntryId, main.EntryId, main.SenseId,
-            [new VariantTypeRef { Id = type, Order = 3 }], true, new() { { "en", new RichString("British") } });
+            [new VariantTypeRef { Id = type }], true, new() { { "en", new RichString("British") } });
 
         await Apply(change);
 
@@ -69,7 +69,7 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
             MainEntryId = main.EntryId,
             MainSenseId = main.SenseId,
             MainHeadword = "color",
-            Types = [new VariantTypeRef { Id = type, Order = 3 }],
+            Types = [new VariantTypeRef { Id = type }],
             HideMinorEntry = true,
             Comment = new() { { "en", new RichString("British", "en") } }
         });
@@ -89,7 +89,7 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
     }
 
     [Fact]
-    public async Task AddVariant_WithoutOrders_KeepsTheOrderOfTheList()
+    public async Task AddVariant_KeepsTheTypesAsListed_EachOnce()
     {
         var variant = await CreateEntry(fixture, "variant");
         var main = await CreateEntry(fixture, "main");
@@ -98,7 +98,7 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
 
         await Apply(link);
 
-        (await Get(link.EntityId)).Types.Select(t => (t.Id, t.Order)).Should().Equal((types[0], 1), (types[1], 2), (types[2], 3));
+        (await Get(link.EntityId)).Types.Select(t => t.Id).Should().Equal(types);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
     }
 
     [Fact]
-    public async Task ChangeTypes_AddBetweenReorderAndRemove()
+    public async Task ChangeTypes_AddAndRemove()
     {
         var variant = await CreateEntry(fixture, "variant");
         var main = await CreateEntry(fixture, "main");
@@ -127,14 +127,11 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         var link = Link(variant.EntryId, main.EntryId, null, a, b);
         await Apply(link);
 
-        await Apply(new AddVariantTypeChange(link.EntityId, c, new BetweenPosition(a, b)), new AddVariantTypeChange(link.EntityId, c));
-        (await Get(link.EntityId)).Types.Select(t => t.Id).Should().Equal(a, c, b);
+        await Apply(new AddVariantTypeChange(link.EntityId, c), new AddVariantTypeChange(link.EntityId, a));
+        (await Get(link.EntityId)).Types.Select(t => t.Id).Should().Equal(a, b, c);
 
-        await Apply(new ReorderVariantTypeChange(link.EntityId, a, 5));
-        (await Get(link.EntityId)).Types.Select(t => t.Id).Should().Equal(c, b, a);
-
-        await Apply(new RemoveVariantTypeChange(link.EntityId, b), new ReorderVariantTypeChange(link.EntityId, b, 9));
-        (await Get(link.EntityId)).Types.Select(t => t.Id).Should().Equal(c, a);
+        await Apply(new RemoveVariantTypeChange(link.EntityId, a), new RemoveVariantTypeChange(link.EntityId, a));
+        (await Get(link.EntityId)).Types.Select(t => t.Id).Should().Equal(b, c);
     }
 
     [Fact]
@@ -266,51 +263,18 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TypesAddedOnTwoDevices_BothStay(bool firstDeviceSyncsFirst)
+    public async Task TypesAddedOnTwoDevices_AllStayInTheOrderOfTheChanges(bool firstDeviceSyncsFirst)
     {
         await using var devices = await TwoDevices.Create();
         var (link, types) = await LinkWithTypes(devices, 1);
-        var (type1, type2) = (await CreateType(devices.First, "1"), await CreateType(devices.First, "2"));
+        var (type1, type2, both) = (await CreateType(devices.First, "1"), await CreateType(devices.First, "2"), await CreateType(devices.First, "both"));
         await devices.Sync();
 
-        await Apply(devices.First, new AddVariantTypeChange(link, type1, new BetweenPosition(null, types[0])));
-        await Apply(devices.Second, new AddVariantTypeChange(link, type2, new BetweenPosition(types[0], null)));
+        await Apply(devices.First, new AddVariantTypeChange(link, type1), new AddVariantTypeChange(link, both));
+        await Apply(devices.Second, new AddVariantTypeChange(link, type2), new AddVariantTypeChange(link, both));
         await devices.Sync(firstDeviceSyncsFirst);
 
-        await devices.ShouldBothHave(TypesOf(link), $"{type1},{types[0]},{type2}");
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TypesReorderedOnTwoDevices_EndInTheSameOrder(bool firstDeviceSyncsFirst)
-    {
-        await using var devices = await TwoDevices.Create();
-        var (link, types) = await LinkWithTypes(devices, 3);
-
-        await Apply(devices.First, new ReorderVariantTypeChange(link, types[2], 0));
-        await Apply(devices.Second, new ReorderVariantTypeChange(link, types[1], 0));
-        await devices.Sync(firstDeviceSyncsFirst);
-
-        var sameOrder = new[] { types[1], types[2] }.Order();
-        await devices.ShouldBothHave(TypesOf(link), $"{string.Join(',', sameOrder)},{types[0]}");
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ATypeRemovedOnOneDeviceAndReorderedOnTheOther_IsRemoved(bool removeFirst)
-    {
-        await using var devices = await TwoDevices.Create();
-        var (link, types) = await LinkWithTypes(devices, 2);
-        IChange remove = new RemoveVariantTypeChange(link, types[1]);
-        IChange reorder = new ReorderVariantTypeChange(link, types[1], 0);
-
-        await Apply(devices.First, removeFirst ? remove : reorder);
-        await Apply(devices.Second, removeFirst ? reorder : remove);
-        await devices.Sync();
-
-        await devices.ShouldBothHave(TypesOf(link), $"{types[0]}");
+        await devices.ShouldBothHave(TypesOf(link), $"{types[0]},{type1},{both},{type2}");
     }
 
     [Theory]
@@ -445,8 +409,7 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
             {
                 < 6 => Link(Pick(entries), Pick(entries), MaybeSense(), [Pick(types), Pick(types)]),
                 < 9 => Component(Pick(entries), Pick(entries), MaybeSense()),
-                < 13 => new AddVariantTypeChange(Pick(links), Pick(types), new BetweenPosition(Pick(types), Pick(types))),
-                < 16 => new ReorderVariantTypeChange(Pick(links), Pick(types), random.Next(4)),
+                < 14 => new AddVariantTypeChange(Pick(links), Pick(types)),
                 < 18 => new RemoveVariantTypeChange(Pick(links), Pick(types)),
                 18 => new MoveSenseToEntryChange(Pick(senses), Pick(entries), random.Next(4)),
                 19 => new DeleteChange<Variant>(Pick(links)),
@@ -488,7 +451,7 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         var components = await device.DbContext.ComplexFormComponents.ToArrayAsync();
         return
         [
-            ..variants.Select(v => $"{v.Id} {v} {v.HideMinorEntry} {string.Join(',', v.Types.Select(t => t.Order))}").Order(),
+            ..variants.Select(v => $"{v.Id} {v} {v.HideMinorEntry}").Order(),
             ..components.Select(c => $"{c.Id} {c}").Order(),
         ];
     }

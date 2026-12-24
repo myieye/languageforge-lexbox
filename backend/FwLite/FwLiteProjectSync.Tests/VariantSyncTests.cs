@@ -20,6 +20,7 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
     private static readonly Guid Free = LexEntryTypeTags.kguidLexTypFreeVar;
     private static readonly Guid Dialectal = LexEntryTypeTags.kguidLexTypDialectalVar;
     private static readonly Guid Spelling = LexEntryTypeTags.kguidLexTypSpellingVar;
+    private static readonly Guid Plural = LexEntryTypeTags.kguidLexTypPluralVar;
 
     private FwDataMiniLcmApi FwData => fixture.FwDataApi;
     private CrdtMiniLcmApi Crdt => fixture.CrdtApi;
@@ -207,20 +208,85 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
-    [Theory]
-    [InlineData(Side.FwData)]
-    [InlineData(Side.Crdt)]
-    public async Task ReorderedTypes_Sync(Side side)
+    private ILexEntryRef ReorderInFwData(params Guid[] types)
+    {
+        var entryRef = LexVariant.VariantEntryRefs.Single();
+        InFwData(() =>
+        {
+            entryRef.VariantEntryTypesRS.Clear();
+            foreach (var type in types) entryRef.VariantEntryTypesRS.Add((ILexEntryType)FwData.Cache.ServiceLocator.GetObject(type));
+        });
+        return entryRef;
+    }
+
+    /// <summary>In Lite the types are a set. FieldWorks keeps an order, which users can change there</summary>
+    [Fact]
+    public async Task TheOrderOfTypesInFieldWorks_IsNeverChanged()
     {
         await FwData.CreateVariant(Link(null, Free, Dialectal, Spelling));
         await Import();
-        var link = (await VariantOf(Api(side), _variant)).Single();
-        await Api(side).MoveVariantType(link, Spelling, new BetweenPosition(null, Free));
+        ReorderInFwData(Spelling, Free, Dialectal);
+        await ShouldBeInSync();
+        (await TypesOf(FwData, _variant)).Should().Equal(Spelling, Free, Dialectal);
+        (await TypesOf(Crdt, _variant)).Should().Equal(Free, Dialectal, Spelling);
+
+        var link = (await VariantOf(Crdt, _variant)).Single();
+        await Crdt.UpdateVariant(link, link with { Types = [new() { Id = Plural }, .. link.Types.Where(t => t.Id != Free)] });
+        await Sync();
+        (await TypesOf(FwData, _variant)).Should().Equal(Spelling, Dialectal, Plural);
+
+        // Removed and added again between two syncs: nothing to sync, so it keeps its place
+        await Crdt.RemoveVariantType(link, Spelling);
+        await Crdt.AddVariantType(link, Spelling);
+        (await TypesOf(Crdt, _variant)).Should().Equal(Dialectal, Plural, Spelling);
+        await ShouldBeInSync();
+        (await TypesOf(FwData, _variant)).Should().Equal(Spelling, Dialectal, Plural);
+    }
+
+    [Fact]
+    public async Task ALinkThatGetsARefOfItsOwn_KeepsTheOrderOfTypesInFieldWorks()
+    {
+        var sharedRef = AddRef([Free, Dialectal], _main.Id, SenseId);
+        await Import();
+        ReorderInFwData(Dialectal, Free);
+
+        await Crdt.AddVariantType((await VariantOf(Crdt, _variant)).Single(v => v.MainSenseId == SenseId), Spelling);
+        await Sync();
+
+        sharedRef.VariantEntryTypesRS.Select(t => t.Guid).Should().Equal(Dialectal, Free);
+        LexVariant.VariantEntryRefs.Single(r => r != sharedRef).VariantEntryTypesRS.Select(t => t.Guid).Should().Equal(Dialectal, Free, Spelling);
+        await ShouldBeInSync();
+    }
+
+    /// <summary>Another main entry is another link, so FieldWorks gets a new ref, with the order Lite knows</summary>
+    [Fact]
+    public async Task ALinkMovedToAnotherMainEntryInLite_TakesItsTypesAlong()
+    {
+        var other = await CreateEntry("other");
+        await FwData.CreateVariant(Link(null, Spelling, Free, Dialectal));
+        await Import();
+
+        var link = (await VariantOf(Crdt, _variant)).Single();
+        await Crdt.DeleteVariant(link);
+        await Crdt.CreateVariant(link with { MainEntryId = other.Id });
+        await Sync();
+
+        (await VariantOf(FwData, _variant)).Single().MainEntryId.Should().Be(other.Id);
+        (await TypesOf(FwData, _variant)).Should().Equal(Spelling, Free, Dialectal);
+        await ShouldBeInSync();
+    }
+
+    [Fact]
+    public async Task TheSameTypeAddedOnBothSides_IsThereOnce()
+    {
+        await FwData.CreateVariant(Link(null, Free));
+        await Import();
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt }) await api.AddVariantType((await VariantOf(api, _variant)).Single(), Spelling);
 
         await Sync();
 
-        (await TypesOf(FwData, _variant)).Should().Equal(Spelling, Free, Dialectal);
-        (await TypesOf(Crdt, _variant)).Should().Equal(Spelling, Free, Dialectal);
+        LexVariant.VariantEntryRefs.Single().VariantEntryTypesRS.Select(t => t.Guid).Should().Equal(Free, Spelling);
+        (await TypesOf(Crdt, _variant)).Should().Equal(Free, Spelling);
         await ShouldBeInSync();
     }
 
@@ -488,7 +554,7 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await Import();
         var unknown = Guid.NewGuid();
         await fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(),
-            new AddVariantChange(Guid.NewGuid(), _variant.Id, _main.Id, types: [new() { Id = unknown, Order = 1 }, new() { Id = Free, Order = 2 }]));
+            new AddVariantChange(Guid.NewGuid(), _variant.Id, _main.Id, types: [new() { Id = unknown }, new() { Id = Free }]));
 
         await Sync();
 
@@ -573,7 +639,7 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         (await TypesOf(FwData, _variant)).Should().Equal(Free, Spelling, Dialectal);
         await Sync();
 
-        (await TypesOf(Crdt, _variant)).Should().Equal(Free, Spelling, Dialectal);
+        (await TypesOf(Crdt, _variant)).Should().Equal(Free, Dialectal, Spelling);
         await ShouldBeInSync();
     }
 
@@ -929,6 +995,37 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>
+    /// An older app added a link again after its sense had moved. Its sync saved both, and FieldWorks has only one
+    /// </summary>
+    [Fact]
+    public async Task ASnapshotWithTheSameLinkUnderTheOldEntry_ChangesNothing()
+    {
+        await FwData.CreateVariant(Link(SenseId, Free));
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_variant, _main, SenseId));
+        var oldOwner = await CreateEntry("old owner");
+        await Import();
+        await Sync(); // FieldWorks gave the new complex form a type
+        var snapshot = await SavedSnapshot();
+        var both = snapshot.Entries.Select(e => e.Id == _variant.Id
+            ? e with
+            {
+                Components = [e.Components.Single() with { ComponentEntryId = oldOwner.Id }, .. e.Components],
+                VariantOf = [e.VariantOf.Single() with { MainEntryId = oldOwner.Id }, .. e.VariantOf],
+            }
+            : e).ToArray();
+
+        var result = await fixture.SyncService.Sync(Crdt, FwData, snapshot with { Entries = both });
+
+        result.Should().Be(new SyncResult(0, 0));
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            (await VariantOf(api, _variant)).Should().ContainSingle();
+            (await api.GetEntry(_variant.Id))!.Components.Should().ContainSingle();
+        }
+        await ShouldBeInSync();
+    }
+
     /// <summary>The device that moved the sense didn't know the links, and the one that added them didn't know the move</summary>
     [Fact]
     public async Task LinksAddedWhileTheSenseMovedElsewhere_FollowItInTheNextSync()
@@ -1047,7 +1144,7 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         foreach (var device in devices)
         {
             var deviceLinks = await device.Api.GetAllEntries().SelectMany(e => e.VariantOf).ToArrayAsync();
-            deviceLinks.Should().BeEquivalentTo(crdtLinks, options => options.For(l => l.Types).Exclude(t => t.Order));
+            deviceLinks.Should().BeEquivalentTo(crdtLinks);
         }
         await SyncShouldChangeNothing();
 

@@ -1,5 +1,4 @@
 import {type IEntry, type IMorphType, type IVariantType, type IWritingSystems, MorphTypeKind, WritingSystemType} from '$lib/dotnet-types';
-import {standardVariantTypes} from '../data/variant-types';
 
 export const projectName = 'Sena 3';
 
@@ -414,4 +413,13 @@ for (const entry of entries) {
 }
 
 /** The ids FieldWorks uses */
-export const variantTypes: IVariantType[] = [...standardVariantTypes];
+// As in CanonicalVariantTypes.cs
+export const variantTypes: IVariantType[] = [
+  {id: '3942addb-99fd-43e9-ab7d-99025ceb0d4e', name: {en: 'Unspecified Variant'}},
+  {id: '024b62c9-93b3-41a0-ab19-587a0030219a', name: {en: 'Dialectal Variant'}},
+  {id: '4343b1ef-b54f-4fa4-9998-271319a6d74c', name: {en: 'Free Variant'}},
+  {id: '01d4fbc1-3b0c-4f52-9163-7ab0d4f4711c', name: {en: 'Irregularly Inflected Form'}},
+  {id: 'a32f1d1c-4832-46a2-9732-c2276d6547e8', name: {en: 'Plural'}},
+  {id: '837ebe72-8c1d-4864-95d9-fa313c499d78', name: {en: 'Past'}},
+  {id: '0c4663b3-4d9a-47af-b9a1-c8565d8112ed', name: {en: 'Spelling Variant'}},
+];

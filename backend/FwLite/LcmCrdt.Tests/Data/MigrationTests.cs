@@ -207,7 +207,9 @@ public partial class MigrationTests : IAsyncLifetime
         var result = await _helper.Services.GetRequiredService<DataModel>().ReconcileModelVersions();
 
         result.FullRegeneration.Should().Be(damageExample is not null);
-        (await TakeProjectSnapshot(api)).Should().BeEquivalentTo(before);
+        // The downgrade dropped the table with the variant types, and only a rebuild fills it again
+        var expected = damageExample is null ? before with { VariantTypes = [] } : before;
+        (await TakeProjectSnapshot(api)).Should().BeEquivalentTo(expected);
     }
 
     private Task<LcmCrdtDbContext> CreateDbContext()

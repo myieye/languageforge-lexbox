@@ -256,6 +256,97 @@
     "AuthoredModelVersion": 0
   },
   {
+    "Index": 3,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "EntityId": "01d4fbc1-3b0c-4f52-9163-7ab0d4f4711c",
+    "Change": {
+      "$type": "CreateVariantTypeChange",
+      "Name": {
+        "en": "Irregularly Inflected Form"
+      },
+      "EntityId": "01d4fbc1-3b0c-4f52-9163-7ab0d4f4711c"
+    },
+    "AuthoredModelVersion": 4
+  },
+  {
+    "Index": 1,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "EntityId": "024b62c9-93b3-41a0-ab19-587a0030219a",
+    "Change": {
+      "$type": "CreateVariantTypeChange",
+      "Name": {
+        "en": "Dialectal Variant"
+      },
+      "EntityId": "024b62c9-93b3-41a0-ab19-587a0030219a"
+    },
+    "AuthoredModelVersion": 4
+  },
+  {
+    "Index": 6,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "EntityId": "0c4663b3-4d9a-47af-b9a1-c8565d8112ed",
+    "Change": {
+      "$type": "CreateVariantTypeChange",
+      "Name": {
+        "en": "Spelling Variant"
+      },
+      "EntityId": "0c4663b3-4d9a-47af-b9a1-c8565d8112ed"
+    },
+    "AuthoredModelVersion": 4
+  },
+  {
+    "Index": 0,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "EntityId": "3942addb-99fd-43e9-ab7d-99025ceb0d4e",
+    "Change": {
+      "$type": "CreateVariantTypeChange",
+      "Name": {
+        "en": "Unspecified Variant"
+      },
+      "EntityId": "3942addb-99fd-43e9-ab7d-99025ceb0d4e"
+    },
+    "AuthoredModelVersion": 4
+  },
+  {
+    "Index": 2,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "EntityId": "4343b1ef-b54f-4fa4-9998-271319a6d74c",
+    "Change": {
+      "$type": "CreateVariantTypeChange",
+      "Name": {
+        "en": "Free Variant"
+      },
+      "EntityId": "4343b1ef-b54f-4fa4-9998-271319a6d74c"
+    },
+    "AuthoredModelVersion": 4
+  },
+  {
+    "Index": 5,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "EntityId": "837ebe72-8c1d-4864-95d9-fa313c499d78",
+    "Change": {
+      "$type": "CreateVariantTypeChange",
+      "Name": {
+        "en": "Past"
+      },
+      "EntityId": "837ebe72-8c1d-4864-95d9-fa313c499d78"
+    },
+    "AuthoredModelVersion": 4
+  },
+  {
+    "Index": 4,
+    "CommitId": "7358e3a3-d3bf-5d73-b987-6957c4cc76b8",
+    "EntityId": "a32f1d1c-4832-46a2-9732-c2276d6547e8",
+    "Change": {
+      "$type": "CreateVariantTypeChange",
+      "Name": {
+        "en": "Plural"
+      },
+      "EntityId": "a32f1d1c-4832-46a2-9732-c2276d6547e8"
+    },
+    "AuthoredModelVersion": 4
+  },
+  {
     "Index": 0,
     "CommitId": "edf0c210-1d19-49aa-977c-1c2b99c05a05",
     "EntityId": "1d6f788d-b5a7-4dd8-bdbc-e10b6ac78ef7",

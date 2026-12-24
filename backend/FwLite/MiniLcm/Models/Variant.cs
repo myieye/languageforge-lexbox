@@ -48,6 +48,7 @@ public record Variant : IObjectWithId<Variant>
     public virtual required Guid MainEntryId { get; set; }
     public virtual Guid? MainSenseId { get; set; }
     public string? MainHeadword { get; set; }
+    /// <summary>A set: the order means nothing here. FieldWorks has an order, which the sync neither reads nor changes</summary>
     public virtual List<VariantTypeRef> Types { get; set; } = [];
     /// <summary>Same name and meaning as in FieldWorks: true leaves the variant's own entry out of the dictionary</summary>
     public virtual bool HideMinorEntry { get; set; }

@@ -34,7 +34,11 @@ public static class ProjectTemplate
             ?? throw new InvalidOperationException("Project template snapshot deserialized to null.");
         // Merge the requested writing systems into the snapshot so they're created with everything else
         // in dependency order, rather than tacked on after the import.
-        return snapshot with { WritingSystems = WithRequestedWritingSystems(snapshot.WritingSystems, vernacularWs, analysisWs, configureVernacular) };
+        return snapshot with
+        {
+            WritingSystems = WithRequestedWritingSystems(snapshot.WritingSystems, vernacularWs, analysisWs, configureVernacular),
+            VariantTypes = [.. CanonicalVariantTypes.All.Select(t => t.Copy())]
+        };
     }
 
     private static WritingSystems WithRequestedWritingSystems(

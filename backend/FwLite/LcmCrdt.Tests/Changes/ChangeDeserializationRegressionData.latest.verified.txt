@@ -2467,8 +2467,7 @@
     "MainSenseId": "1e17bde9-44fb-34a1-8758-bec817a7290e",
     "Types": [
       {
-        "Id": "28e4aa26-f0c8-e311-a154-3f66b0e589a1",
-        "Order": 0
+        "Id": "28e4aa26-f0c8-e311-a154-3f66b0e589a1"
       }
     ],
     "HideMinorEntry": true,
@@ -2543,22 +2542,12 @@
   {
     "$type": "AddVariantTypeChange",
     "VariantTypeId": "4a11b01b-c898-fb71-571b-a9ddebd01025",
-    "Between": {
-      "Previous": "95746a38-42cb-e383-1e31-b64fdad54b62",
-      "Next": "46fedcb4-9390-552e-f599-5bb835f05522"
-    },
     "EntityId": "8c7fbcb2-79fb-f2a9-10c9-f7e9fe658c09"
   },
   {
     "$type": "RemoveVariantTypeChange",
     "VariantTypeId": "1d571585-c8b0-6f03-2f42-f61666b9e935",
     "EntityId": "e163dad1-88ae-711f-6863-95e74d11f681"
-  },
-  {
-    "$type": "ReorderVariantTypeChange",
-    "VariantTypeId": "90bc2437-5c5c-1bae-9aba-a23877702fac",
-    "Order": 0.0009112016882012464,
-    "EntityId": "8cf63d83-c849-2cb0-3257-73d7e2d67374"
   },
   {
     "$type": "MoveVariantWithSenseChange",

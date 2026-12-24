@@ -39,8 +39,8 @@ async function seed(page: Page): Promise<SeededEntries> {
       };
     }
     const links = [
-      {...link(plural, senseIds[1]), types: [{id: pluralType, order: 1}], hideMinorEntry: false, comment: {} as IRichMultiString},
-      {...link(dialect), types: [{id: dialectalType, order: 1}, {id: unknownType, order: 2}], hideMinorEntry: true,
+      {...link(plural, senseIds[1]), types: [{id: pluralType}], hideMinorEntry: false, comment: {} as IRichMultiString},
+      {...link(dialect), types: [{id: dialectalType}, {id: unknownType}], hideMinorEntry: true,
         comment: {en: {spans: [{text: 'only in the north', ws: 'en'}]}} as IRichMultiString},
     ];
     await api.createEntry({...main, senses}, options);
@@ -175,13 +175,13 @@ test.describe('Variants', () => {
     await page.evaluate(async ({id, variantId, type}) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       const entry = (await api.getEntry(id))!;
-      const variants = entry.variants.map(link => link.variantEntryId === variantId ? {...link, hideMinorEntry: true, types: [...link.types, {id: type, order: 2}]} : link);
+      const variants = entry.variants.map(link => link.variantEntryId === variantId ? {...link, hideMinorEntry: true, types: [...link.types, {id: type}]} : link);
       await api.updateEntry(entry, {...entry, variants});
     }, {id: seeded.main.id, variantId: seeded.plural.id, type: spelling});
     await expect(chip).toContainText('Plural, Spelling Variant, Free Variant');
     await page.keyboard.press('Escape');
     await expect.poll(async () => (await storedLinks(page, seeded.plural.id, 'variantOf'))[0])
-      .toMatchObject({hideMinorEntry: true, types: [{id: pluralType, order: 1}, {id: spelling, order: 2}, {id: freeType, order: 3}]});
+      .toMatchObject({hideMinorEntry: true, types: [{id: pluralType}, {id: spelling}, {id: freeType}]});
   });
 
   test('a type that arrives with a sync gets its name on the links that use it', async ({page}) => {
@@ -192,7 +192,7 @@ test.describe('Variants', () => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       await api.createVariantType({id: type, name: {en: 'Whispered'}});
       const entry = (await api.getEntry(id))!;
-      await api.updateEntry(entry, {...entry, variantOf: entry.variantOf.map(link => ({...link, types: [{id: type, order: 1}]}))});
+      await api.updateEntry(entry, {...entry, variantOf: entry.variantOf.map(link => ({...link, types: [{id: type}]}))});
     }, {id: seeded.plural.id, type: newType});
     await expect(field(page, 'variantOf')).toContainText('Whispered');
   });
@@ -214,7 +214,7 @@ test.describe('Variants', () => {
     const stored = await storedLinks(page, seeded.main.id, 'variants');
     // The links that were there are untouched, whatever order they are shown in
     expect(stored.slice(0, 2)).toEqual(before);
-    expect(stored[2]).toMatchObject({variantEntryId: seeded.free.id, mainEntryId: seeded.main.id, types: [{id: unspecified, order: 1}]});
+    expect(stored[2]).toMatchObject({variantEntryId: seeded.free.id, mainEntryId: seeded.main.id, types: [{id: unspecified}]});
     expect(stored[2].mainSenseId).toBeUndefined();
 
     // The menu stays open while types are ticked, and each save arrives
@@ -227,45 +227,14 @@ test.describe('Variants', () => {
     await expect(page.getByRole('menuitemcheckbox', {name: 'Plural'})).toBeChecked();
     await page.keyboard.press('Escape');
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variantOf'))[0].types)
-      .toEqual([{id: pluralType, order: 1}, {id: spelling, order: 2}]);
+      .toEqual([{id: pluralType}, {id: spelling}]);
   });
 
-  test('a project without variant types gets the standard ones with its first variant, once, also when adding them stops halfway', async ({page}) => {
+  test('in a project without variant types, a new link has none', async ({page}) => {
     const {projectPage, seeded} = await open(page);
     await page.evaluate(() => {
-      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-      (api as unknown as {_variantTypes: unknown[]})._variantTypes = [];
-      const original = api.createVariantType.bind(api);
-      let calls = 0;
-      api.createVariantType = type => ++calls === 4 ? Promise.reject(new Error('stopped halfway')) : original(type);
+      (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_variantTypes: unknown[]})._variantTypes = [];
     });
-    function typeNames() {
-      return page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getVariantTypes()).map(type => type.name.en).sort());
-    }
-    await projectPage.selectEntryByFilter(seeded.free.headword);
-    expect(await typeNames()).toEqual([]);
-    const variants = field(page, 'variants');
-    await variants.getByRole('button', {name: 'Variant', exact: true}).click();
-    const dialog = page.getByRole('dialog', {name: 'Add variant'});
-    await pick(dialog, seeded.dialect.headword);
-    await expect.poll(typeNames).toHaveLength(3);
-    await page.getByRole('button', {name: 'Close toast'}).click({timeout: 5000});
-    await dialog.getByRole('button', {name: 'Cancel'}).click({timeout: 5000});
-    for (const headword of [seeded.dialect.headword, seeded.plural.headword]) {
-      await variants.getByRole('button', {name: 'Variant', exact: true}).click();
-      await pick(page.getByRole('dialog', {name: 'Add variant'}), headword);
-      await expect(variants.getByRole('button', {name: headword})).toContainText('Unspecified Variant');
-      expect(await typeNames()).toEqual(['Dialectal Variant', 'Free Variant', 'Irregularly Inflected Form', 'Past', 'Plural', 'Spelling Variant', 'Unspecified Variant']);
-    }
-  });
-
-  test('a project that syncs waits for its types instead of getting ones its team may have deleted', async ({page}) => {
-    const {projectPage, seeded} = await open(page);
-    await page.evaluate((role) => {
-      const {demoApi, setProjectRole} = window.__PLAYWRIGHT_UTILS__;
-      setProjectRole(role, 'https://lexbox.org');
-      (demoApi as unknown as {_variantTypes: unknown[]})._variantTypes = [];
-    }, UserProjectRole.Editor);
     await projectPage.selectEntryByFilter(seeded.free.headword);
     await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
     await pick(page.getByRole('dialog', {name: 'Add variant'}), seeded.dialect.headword);
@@ -308,7 +277,7 @@ test.describe('Variants', () => {
     await page.getByRole('menuitemcheckbox', {name: 'Free Variant'}).click();
     await page.keyboard.press('Escape');
     await expect.poll(async () => (await storedLinks(page, seeded.dialect.id, 'variantOf'))[0])
-      .toEqual({...before, types: [{id: unknownType, order: 2}, {id: freeType, order: 3}]});
+      .toEqual({...before, types: [{id: unknownType}, {id: freeType}]});
     expect(before.hideMinorEntry).toBe(true);
     expect(before.comment).toHaveProperty('en');
   });
@@ -476,7 +445,7 @@ test.describe('Variants', () => {
     await expect.poll(() => page.evaluate(() => window.name)).toBe('2');
     await page.evaluate(() => (window as unknown as {release: () => void}).release());
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variants'))[0]?.types)
-      .toEqual([{id: pluralType, order: 1}]);
+      .toEqual([{id: pluralType}]);
     await expect(variants.getByRole('button', {name: seeded.dialect.headword})).toContainText('Plural');
     await expect(page.locator('[data-field-id="citationForm"]').getByRole('textbox').first()).toHaveValue('by someone else');
   });
@@ -503,7 +472,7 @@ test.describe('Variants', () => {
         await expect(field(page, 'variantOf')).toContainText(seeded.main.headword);
       }
       await expect.poll(async () => (await storedLinks(page, seeded.plural.id, 'variantOf'))[0].types)
-        .toEqual([{id: pluralType, order: 1}, {id: freeType, order: 2}]);
+        .toEqual([{id: pluralType}, {id: freeType}]);
     });
   }
 

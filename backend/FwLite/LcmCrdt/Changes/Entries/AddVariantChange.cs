@@ -80,13 +80,6 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
         {
             if (await context.GetSnapshot(type.Id) is not { EntityIsDeleted: true }) types.Add(type.Copy());
         }
-
-        if (types.All(t => t.Order == 0))
-        {
-            for (var i = 0; i < types.Count; i++) types[i].Order = i + 1;
-        }
-
-        types.Sort(VariantTypeRef.ByOrder);
         return types;
     }
 

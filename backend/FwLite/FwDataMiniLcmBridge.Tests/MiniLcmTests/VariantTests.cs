@@ -342,7 +342,7 @@ public class VariantTestsSharedRef(ProjectLoaderFixture fixture) : MiniLcmTestBa
     {
         var (main, senseBefore) = await GetLinks();
         var after = main.Copy();
-        if (edit == "add") after.Types.Insert(0, new() { Id = Spelling });
+        if (edit == "add") after.Types.Add(new() { Id = Spelling });
         if (edit == "remove") after.Types.Clear();
         if (edit == "flag") after.HideMinorEntry = false;
         if (edit == "comment") after.Comment["en"] = new RichString("own comment", "en");
@@ -367,7 +367,6 @@ public class VariantTestsSharedRef(ProjectLoaderFixture fixture) : MiniLcmTestBa
 
         await Api.AddVariantType(main, Dialectal);
         await Api.RemoveVariantType(main, Spelling);
-        await Api.MoveVariantType(main, Spelling, new BetweenPosition(null, Dialectal));
 
         _sharedRef.ComponentLexemesRS.Should().HaveCount(2);
     }
