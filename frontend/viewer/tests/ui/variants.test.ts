@@ -331,12 +331,16 @@ test.describe('Variants', () => {
       await dialog.getByRole('button', {name: 'Cancel'}).click();
     }
     await projectPage.selectEntryByFilter(seeded.main.headword);
-    // Neither the shorter circle nor a second link to the same word can even be picked
+    // A second link to the same word can't be picked
     await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
     const variantDialog = page.getByRole('dialog', {name: 'Add variant'});
     await variantDialog.getByPlaceholder('Find word...').fill(seeded.dialect.headword);
-    await expect(variantDialog.getByRole('row', {name: seeded.dialect.headword}).first()).toBeDisabled();
+    const linkedRow = variantDialog.getByRole('row', {name: seeded.dialect.headword}).first();
+    await expect(linkedRow).toContainText('Already linked');
+    await linkedRow.click();
+    await expect(variantDialog.getByRole('button', {name: /^Select/})).toBeDisabled();
     await variantDialog.getByRole('button', {name: 'Cancel'}).click();
+    // Nor can the shorter circle
     await field(page, 'variantOf').getByRole('button', {name: 'Variant of', exact: true}).click();
     const dialog = page.getByRole('dialog', {name: 'Add variant of'});
     await dialog.getByPlaceholder('Find word...').fill(seeded.dialect.headword);
