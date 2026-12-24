@@ -23,6 +23,7 @@
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import ViewErrorBoundary from '$lib/layout/ViewErrorBoundary.svelte';
   import UnreadCommentBadge from '$project/browse/filter/UnreadCommentBadge.svelte';
+  import MarkAllCommentsRead from '$project/browse/filter/MarkAllCommentsRead.svelte';
   import {QueryParamStateBool} from '$lib/utils/url.svelte';
   import {watch} from 'runed';
   import {useWritingSystemService} from '$project/data';
@@ -119,6 +120,9 @@
               <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
             </div>
           </div>
+          {#if projectContext.maybeApi && features.comments && unreadComments}
+            <MarkAllCommentsRead onDone={() => unreadComments = false} />
+          {/if}
         </div>
         <EntriesList bind:this={entriesList}
                      {search}

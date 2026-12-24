@@ -252,7 +252,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         {
             if (await oAuthClientFactory.GetClient(server).GetCachedUser() is { } user) return (server, user, true);
         }
-        // only projects that sync with a server: the example project has a made-up user
+        // only projects that sync with a server: older example projects have a made-up user
         foreach (var data in crdtProjectsService.ListProjects().Select(p => p.Data))
         {
             if (data?.OriginDomain is null || string.IsNullOrEmpty(data.LastUserId) || string.IsNullOrEmpty(data.LastUserName)) continue;

@@ -227,6 +227,11 @@ msgstr "{num, plural, one {# word to go} other {# words to go}}"
 msgid "{num, plural, one {Show # more...} other {Show # more...}}"
 msgstr "{num, plural, one {Show # more...} other {Show # more...}}"
 
+#. Question before all unread comments on dictionary words are marked as read. Title: "Mark all comments as read?"
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
+msgid "{num, plural, one {This marks # unread comment in the whole project as read, on this device only. You can't undo this.} other {This marks # unread comments in the whole project as read, on this device only. You can't undo this.}}"
+msgstr "{num, plural, one {This marks # unread comment in the whole project as read, on this device only. You can't undo this.} other {This marks # unread comments in the whole project as read, on this device only. You can't undo this.}}"
+
 #. Relevant view: Classic
 #. Lite view equivalent: "You filled in # word"
 #. Summary on the task-done screen. # is how many entries the user completed.
@@ -611,6 +616,10 @@ msgstr "All activity types"
 msgid "All authors"
 msgstr "All authors"
 
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
+msgid "All comments marked as read"
+msgstr "All comments marked as read"
+
 #. Option in the morph type filter list that selects or clears every morph type at once.
 #: src/project/browse/filter/MorphTypeSelect.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -915,6 +924,7 @@ msgstr "Can't reach the other device. Check that you're on its Wi-Fi network. Re
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
 #: src/project/sync/FolderPicker.svelte
 msgid "Cancel"
 msgstr "Cancel"
@@ -2793,6 +2803,16 @@ msgstr "Manager"
 msgid "Manual update is required. Please follow the instructions provided."
 msgstr "Manual update is required. Please follow the instructions provided."
 
+#. Button above the word list, shown while only words with unread comments are listed. Also the button that confirms it.
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
+msgid "Mark all as read"
+msgstr "Mark all as read"
+
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
+msgid "Mark all comments as read?"
+msgstr "Mark all comments as read?"
+
 #. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
 #: src/project/browse/SearchFilter.svelte
 msgid "Match diacritics exactly"
@@ -4449,10 +4469,6 @@ msgstr "Show selected"
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
 msgid "Show unchanged fields"
 msgstr "Show unchanged fields"
-
-#: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Sign in to add comments."
-msgstr "Sign in to add comments."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Similar words already exist"

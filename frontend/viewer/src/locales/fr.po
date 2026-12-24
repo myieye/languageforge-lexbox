@@ -232,6 +232,11 @@ msgstr "{num, plural, one {# mot restant} other {# mots restants}}"
 msgid "{num, plural, one {Show # more...} other {Show # more...}}"
 msgstr "{num, plural, one {Montrez # de plus} other {Montrez # de plus}}"
 
+#. Question before all unread comments on dictionary words are marked as read. Title: "Mark all comments as read?"
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
+msgid "{num, plural, one {This marks # unread comment in the whole project as read, on this device only. You can't undo this.} other {This marks # unread comments in the whole project as read, on this device only. You can't undo this.}}"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "You filled in # word"
 #. Summary on the task-done screen. # is how many entries the user completed.
@@ -616,6 +621,10 @@ msgstr "Tous les types d'activité"
 msgid "All authors"
 msgstr "Tous les auteurs"
 
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
+msgid "All comments marked as read"
+msgstr ""
+
 #. Option in the morph type filter list that selects or clears every morph type at once.
 #: src/project/browse/filter/MorphTypeSelect.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -920,6 +929,7 @@ msgstr ""
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
 #: src/project/sync/FolderPicker.svelte
 msgid "Cancel"
 msgstr "Annuler"
@@ -2798,6 +2808,16 @@ msgstr "Gestionnaire"
 msgid "Manual update is required. Please follow the instructions provided."
 msgstr "Une mise à jour manuelle est requise. Veuillez suivre les instructions fournies."
 
+#. Button above the word list, shown while only words with unread comments are listed. Also the button that confirms it.
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
+msgid "Mark all as read"
+msgstr ""
+
+#: src/project/browse/filter/MarkAllCommentsRead.svelte
+msgid "Mark all comments as read?"
+msgstr ""
+
 #. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
 #: src/project/browse/SearchFilter.svelte
 msgid "Match diacritics exactly"
@@ -4454,10 +4474,6 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
 msgid "Show unchanged fields"
 msgstr ""
-
-#: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Sign in to add comments."
-msgstr "Connectez-vous pour ajouter des commentaires."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Similar words already exist"

@@ -8,5 +8,6 @@ export interface ICommentAuthor
 	id?: string;
 	name?: string;
 	ownIds: string[];
+	needsName: boolean;
 }
 /* eslint-enable */

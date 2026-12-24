@@ -62,6 +62,7 @@ import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Mod
 import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
 import type {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
 import type {ThreadStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ThreadStatus';
+import {setupDemoComments} from './demo-comments';
 
 function pickWs(ws: string, defaultWs: string): string {
   return ws === 'default' ? defaultWs : ws;
@@ -154,6 +155,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const customViewService = useCustomViewService();
     window.__PLAYWRIGHT_UTILS__ = {
       demoApi: inMemoryLexboxApi,
+      async setupComments(unreadOnEntries: string[] = []) {
+        await setupDemoComments(inMemoryLexboxApi, inMemoryLexboxApi.#projectEventBus, unreadOnEntries);
+        await projectContext.refetchFeatures();
+      },
       async setWrite(write: boolean) {
         inMemoryLexboxApi.setWrite(write);
         await projectContext.refetchFeatures();

@@ -3,10 +3,12 @@ using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Db;
 
 namespace FwLiteShared.Sync;
 
@@ -20,6 +22,7 @@ public class SyncResultsProcessor(
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
     LocalCommentReadStatusService commentReadStatusService,
+    IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
     ILogger<SyncResultsProcessor> logger)
 {
     /// <summary>
@@ -91,6 +94,8 @@ public class SyncResultsProcessor(
 
     public async Task ApplyCommentReadStatus(SyncResults syncResults)
     {
+        // Everything is old news to someone who just got the project
+        if (await IsFirstDownload(syncResults)) return;
         var currentUserId = currentAuthorService.GetCurrentAuthor().Id;
         await commentReadStatusService.MarkCommentsUnread(GetUnreadCommentsFromSyncResults(syncResults, currentUserId));
         var (deletedCommentIds, deletedThreadIds) = GetDeletedCommentsFromSyncResults(syncResults);
@@ -99,6 +104,15 @@ public class SyncResultsProcessor(
         {
             await commentReadStatusService.MarkThreadRead(threadId);
         }
+    }
+
+    /// <summary>
+    /// True if the project had no commits before this sync. That also covers a download that failed and was finished by a later sync.
+    /// </summary>
+    private async Task<bool> IsFirstDownload(SyncResults syncResults)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        return await ((ICrdtDbContext)dbContext).Commits.CountAsync() == syncResults.MissingFromLocal.Length;
     }
 
     public static IEnumerable<(Guid CommentId, Guid CommentThreadId)> GetUnreadCommentsFromSyncResults(SyncResults syncResults, string? currentUserId)

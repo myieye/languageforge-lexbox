@@ -4,6 +4,7 @@
   import {useCommentAuthor} from '$project/data';
   import {t} from 'svelte-i18n-lingui';
   import CommentAuthorAvatar from './CommentAuthorAvatar.svelte';
+  import {useEnsureName} from './comment-name';
 
   let {
     value = $bindable(''),
@@ -22,6 +23,7 @@
   } = $props();
 
   const commentAuthor = useCommentAuthor();
+  const ensureName = useEnsureName();
   const authorId = $derived(commentAuthor.current?.id);
   const authorName = $derived(commentAuthor.current?.name);
 
@@ -36,6 +38,7 @@
     if (!canSend) return;
     const text = value.trim();
     if (!text) return;
+    if (!await ensureName()) return;
     await onSubmit(text);
     value = '';
     focused = false;

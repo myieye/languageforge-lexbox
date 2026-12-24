@@ -55,6 +55,17 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MarkAllCommentsRead_ReportsThatCommentsChanged()
+    {
+        var changes = 0;
+        using (_bus.OnCommentsChanged(_project).Subscribe(_ => changes++))
+        {
+            await _api.MarkAllCommentsRead();
+        }
+        changes.Should().Be(1);
+    }
+
+    [Fact]
     public async Task CreateEntry_WithAComponent_ReportsBothEntries()
     {
         var component = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coat" } } });

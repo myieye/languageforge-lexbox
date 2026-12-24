@@ -10,6 +10,8 @@
   import {ThreadStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ThreadStatus';
   import type {ClassValue} from 'clsx';
   import {resource, watch} from 'runed';
+  import NameDialog from '$lib/author/NameDialog.svelte';
+  import {provideEnsureName} from './comment-name';
   import CommentPanel from './CommentPanel.svelte';
   import type {ThreadView} from './types';
   import {SvelteSet} from 'svelte/reactivity';
@@ -38,6 +40,23 @@
   // a sync can switch the author to the Lexbox user, and the user can rename their local author
   watch(() => open, isOpen => { if (isOpen) void commentAuthor.refetch(); });
   projectEventBus.onSync(() => { if (open) void commentAuthor.refetch(); });
+
+  let nameDialog = $state<NameDialog>();
+  let ensuringName = false;
+  provideEnsureName(async () => {
+    if (ensuringName) return false; // a double click must not send twice
+    ensuringName = true;
+    try {
+      const author = await api.getCommentAuthor();
+      if (!author?.needsName) return true;
+      if (!await nameDialog!.ask()) return false;
+      await commentAuthor.refetch();
+      return true;
+    } finally {
+      ensuringName = false;
+    }
+  });
+
   // Commenters can comment but not edit the project, so resolving/reopening threads needs write access
   const canComment = $derived(!!projectContext.features.commentWrite);
   const canResolve = $derived(canComment && !!projectContext.features.write);
@@ -287,4 +306,5 @@
     onMarkUnread={markThreadUnread}
   />
   </aside>
+  <NameDialog bind:this={nameDialog} />
 {/if}

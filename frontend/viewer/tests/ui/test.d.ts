@@ -9,6 +9,8 @@ declare global {
     // eslint-disable-next-line @typescript-eslint/naming-convention
     __PLAYWRIGHT_UTILS__: {
       demoApi: IMiniLcmJsInvokable;
+      /** Turns on comments (off by default) for someone without a Lexbox account, with an unread one on each of these words. */
+      setupComments: (unreadOnEntries?: string[]) => Promise<void>;
       /** Toggle demo write feature and refetch project features. */
       setWrite: (write: boolean) => Promise<void>;
       setHasHardwareKeyboard: (value: boolean) => void;

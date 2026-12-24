@@ -81,6 +81,35 @@ public class OpenFromFolderTests : IAsyncLifetime
         (await GetEntryOnOtherDevice("sena-3", apple.Id)).Should().NotBeNull();
     }
 
+    private async Task CommentOnSource(string text)
+    {
+        await _source.Api.CreateCommentThread(
+            new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = Guid.NewGuid() },
+            new UserComment { Id = Guid.NewGuid(), Text = text });
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+    }
+
+    private async Task<string[]> UnreadCommentsOnOtherDevice()
+    {
+        var project = _otherDevice.GetService<CrdtProjectsService>().GetProject("sena-3")!;
+        await using var scope = _otherDevice.GetService<IServiceProvider>().CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(project);
+        return await scope.ServiceProvider.GetRequiredService<IMiniLcmApi>().GetUnreadComments().Select(c => c.Text).ToArrayAsync();
+    }
+
+    [Fact]
+    public async Task OnlyCommentsAfterTheFirstDownload_AreUnread()
+    {
+        await CommentOnSource("before the download");
+        (await OpenOnOtherDevice()).Outcome.Should().Be(OpenFromFolderOutcome.Downloaded);
+        (await UnreadCommentsOnOtherDevice()).Should().BeEmpty();
+
+        await CommentOnSource("after the download");
+        await _otherDevice.GetService<FolderProjectOpener>().SyncWithFolder("sena-3", Path.Combine(_folder.Path, "sena-3"));
+
+        (await UnreadCommentsOnOtherDevice()).Should().Equal("after the download");
+    }
+
     [Fact]
     public async Task PicturesComeWithAProjectOpenedFromTheFolder()
     {

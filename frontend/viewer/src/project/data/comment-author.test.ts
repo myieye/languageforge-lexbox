@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {isOwnComment} from './comment-author';
 
 describe('isOwnComment', () => {
-  const author = {id: 'lexbox-user', ownIds: ['lexbox-user', 'anonymous:device']};
+  const author = {id: 'lexbox-user', ownIds: ['lexbox-user', 'anonymous:device'], needsName: false};
 
   it('is true for any of the author ids', () => {
     expect(isOwnComment(author, 'lexbox-user')).toBe(true);

@@ -12,6 +12,7 @@
   import CommentAuthorAvatar from './CommentAuthorAvatar.svelte';
   import CommentItem from './CommentItem.svelte';
   import CommentReplyInput from './CommentReplyInput.svelte';
+  import {useEnsureName} from './comment-name';
   import CommentThread from './CommentThread.svelte';
   import type {ThreadView} from './types';
   import {slide} from 'svelte/transition';
@@ -65,6 +66,7 @@
   } = $props();
 
   const commentAuthor = useCommentAuthor();
+  const ensureName = useEnsureName();
 
   const openThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Open));
   const resolvedThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Closed));
@@ -99,8 +101,9 @@
     newThreadText = '';
   }
 
-  function submitNewThread(): void {
+  async function submitNewThread(): Promise<void> {
     if (!newThreadText.trim()) return;
+    if (!await ensureName()) return;
     onStartThread();
   }
 
@@ -143,7 +146,7 @@
                 onkeydown={(e) => {
                   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                     e.preventDefault();
-                    submitNewThread();
+                    void submitNewThread();
                   }
                 }}
               />
@@ -157,10 +160,6 @@
               </div>
             </div>
           </div>
-        {:else}
-          <p class="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-            {$t`Sign in to add comments.`}
-          </p>
         {/if}
       </div>
     {/if}

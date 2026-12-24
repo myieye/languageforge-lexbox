@@ -38,14 +38,16 @@ public class MiniLcmJsInvokable(
     private bool CanSyncFieldWorks => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanSyncFieldWorks;
 
     /// <param name="OwnIds">Every author id whose comments the current user may edit, see <see cref="CurrentAuthorService.IsCurrentAuthor"/>.</param>
-    public record CommentAuthor(string? Id, string? Name, string[] OwnIds);
+    /// <param name="NeedsName">True if comments are signed on this device, without a Lexbox user, and nobody has entered a name yet.</param>
+    public record CommentAuthor(string? Id, string? Name, string[] OwnIds, bool NeedsName);
 
     [JSInvokable]
     public CommentAuthor? GetCommentAuthor()
     {
-        if (api is not CrdtMiniLcmApi) return null;
+        if (api is not CrdtMiniLcmApi crdtApi) return null;
         var author = currentAuthorService.GetCurrentAuthor();
-        return new(author.Id, author.Name, currentAuthorService.CurrentAuthorIds());
+        return new(author.Id, author.Name, currentAuthorService.CurrentAuthorIds(),
+            NeedsName: string.IsNullOrEmpty(crdtApi.ProjectData.LastUserId) && string.IsNullOrEmpty(author.Name));
     }
 
     //todo move info notify wrapper factory

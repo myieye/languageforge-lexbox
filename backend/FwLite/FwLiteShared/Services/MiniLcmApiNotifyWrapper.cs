@@ -261,11 +261,16 @@ public partial class MiniLcmApiNotifyWrapper(
         NotifyCommentsChanged();
     }
 
-    // Read-status writes stay silent on purpose: marking a thread read shouldn't refresh the entry list.
+    // Read-status writes for one comment or thread stay silent on purpose: marking a thread read shouldn't refresh the entry list.
     Task IMiniLcmWriteApi.MarkCommentRead(Guid commentId) => _api.MarkCommentRead(commentId);
     Task IMiniLcmWriteApi.MarkCommentThreadUnread(Guid threadId) => _api.MarkCommentThreadUnread(threadId);
     Task IMiniLcmWriteApi.MarkCommentThreadRead(Guid threadId) => _api.MarkCommentThreadRead(threadId);
-    Task IMiniLcmWriteApi.MarkAllCommentsRead() => _api.MarkAllCommentsRead();
+
+    async Task IMiniLcmWriteApi.MarkAllCommentsRead()
+    {
+        await _api.MarkAllCommentsRead();
+        NotifyCommentsChanged();
+    }
 
     void IDisposable.Dispose()
     {
