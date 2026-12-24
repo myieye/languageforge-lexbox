@@ -16,7 +16,9 @@ vi.mock('$lib/services/save-event-service.svelte', () => ({useSaveHandler: () =>
 function entry(id: string, note: string): IEntry {
   return {id, note} as unknown as IEntry;
 }
-const settle = () => new Promise(resolve => setTimeout(resolve));
+async function settle(): Promise<void> {
+  await new Promise(resolve => setTimeout(resolve));
+}
 
 describe('EntryPersistence', () => {
   let loaded = $state.raw<IEntry>();
