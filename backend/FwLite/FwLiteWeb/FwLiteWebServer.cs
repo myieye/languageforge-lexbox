@@ -80,6 +80,7 @@ public static class FwLiteWebServer
         IcuInit.TryInitialize(app.Logger);
         EnsureDataDirectoriesExist(app);
 // Configure the HTTP request pipeline.
+        app.UseOtherSiteGuard();
         if (app.Environment.IsDevelopment())
         {
             app.UseDirectoryBrowser();

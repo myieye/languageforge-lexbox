@@ -25,7 +25,7 @@ Nothing is ever overwritten in the log: a sync only adds commits the other side 
 
 | Trigger | Notes |
 |---|---|
-| A local edit | Every write queues a sync, which runs about 100 ms later. |
+| A local edit | Every write in the app or through the local web API queues a sync, which runs about 100 ms later. |
 | Opening a project | Queues a sync; the push listener starts when that sync completes. |
 | A push from the server | After a client uploads commits, the server tells everyone else subscribed to the project. The uploading client ignores its own push. |
 | Push listener (re)connects | A reconnect moves no data by itself (the server only pushes changes made after subscribing), so it triggers a catch-up sync for every open project. |
@@ -33,8 +33,8 @@ Nothing is ever overwritten in the log: a sync only adds commits the other side 
 | Every 5 minutes | A backstop that revives a push listener the other paths missed. Does nothing if the connection is healthy. |
 
 Syncs run [one at a time](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteShared/Sync/BackgroundSyncService.cs).
-There is no deduplication: a burst of edits queues a sync each, run back to back. The later ones just find
-nothing new to exchange.
+A project that is already waiting for its sync isn't queued again, so a burst of edits needs only a few syncs. An edit
+made while a sync runs queues one more.
 
 ## When a sync does nothing
 

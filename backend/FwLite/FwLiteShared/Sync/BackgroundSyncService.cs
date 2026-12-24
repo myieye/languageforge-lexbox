@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
 using Humanizer;
@@ -19,6 +20,8 @@ public class BackgroundSyncService(
 {
     private readonly Channel<CrdtProject> _syncResultsChannel = Channel.CreateUnbounded<CrdtProject>();
     private readonly SemaphoreSlim _syncing = new(1, 1);
+    // By file, because every caller has its own CrdtProject object
+    private readonly ConcurrentDictionary<string, bool> _waiting = new();
     private bool _running;
 
     public void TriggerSync(Guid projectId, Guid? ignoredClientId = null)
@@ -53,7 +56,8 @@ public class BackgroundSyncService(
     public void TriggerSync(CrdtProject crdtProject)
     {
         if (!_running) throw new InvalidOperationException("Background sync service is not running");
-        _syncResultsChannel.Writer.TryWrite(crdtProject);
+        // A sync that hasn't started yet will take this change along. Without this, adding 1000 entries through the web API queues 1000 syncs.
+        if (_waiting.TryAdd(crdtProject.DbPath, true)) _syncResultsChannel.Writer.TryWrite(crdtProject);
     }
 
     /// <summary>
@@ -96,6 +100,8 @@ public class BackgroundSyncService(
                 await _syncing.WaitAsync(stoppingToken);
                 try
                 {
+                    // Before the sync reads anything, so that a change made from here on starts another one
+                    _waiting.TryRemove(project.DbPath, out _);
                     if (File.Exists(project.DbPath)) await SyncProject(project, stoppingToken);
                 }
                 finally
