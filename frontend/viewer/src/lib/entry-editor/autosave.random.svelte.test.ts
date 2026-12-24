@@ -177,7 +177,7 @@ class Screen {
           await settle(); // so that edits can be made meanwhile
           return clone(this.backend.stored);
         },
-        save: (before, after) => this.backend.update(before, after),
+        save: (before, after) => isOpen ? this.backend.update(before, after) : new Promise(() => {}), // a closed page sends nothing
         onNotSaved: this.notSaved,
       });
     });
