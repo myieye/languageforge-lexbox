@@ -105,8 +105,10 @@
         pages > 1 && current.data?.queryKey === key
           ? current.data.items
           : [];
+      // Commits that arrived since the last page push known ones into this page, and a repeated key breaks the list
+      const known = new Set(prev.map((a) => a.commitId));
       return {
-        items: [...prev, ...data],
+        items: [...prev, ...data.filter((a) => !known.has(a.commitId))],
         hasMorePages: data.length >= BATCH_SIZE,
         queryKey: key,
       };

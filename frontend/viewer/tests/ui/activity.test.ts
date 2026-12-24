@@ -30,7 +30,7 @@ async function openDemoWithHistory(page: Page) {
       return {commitId, timestamp: new Date(Date.UTC(2026, 0, 1) - i * 60_000).toISOString(), metadata, change, info, type};
     });
     const queries: {skip: number, types?: string[]}[] = [];
-    Object.assign(window, {activityQueries: queries});
+    Object.assign(window, {activityQueries: queries, activityCommits: commits});
     setHistoryService({
       listActivityAuthors: () => Promise.resolve([{commitCount: 200, firstCommitDate: commits[0].timestamp}]),
       listActivityChangeTypes: () => Promise.resolve(
@@ -106,6 +106,23 @@ test('the filter narrows the list by group or type, and pages within it', async 
   await expect(trigger(page)).toBeFocused();
   await expect(rows(page).first()).toContainText('Created word');
   expect((await queries(page)).at(-1)).toEqual({skip: 0, types: undefined});
+});
+
+test('changes that arrive while scrolling do not repeat rows', async ({page}) => {
+  await openActivity(page);
+  // Three new commits push the ones already shown down, into the next page
+  await page.evaluate(() => {
+    const {activityCommits: commits} = window as unknown as {activityCommits: {commitId: string}[]};
+    commits.unshift(...[1, 2, 3].map((i) => ({...commits[0], commitId: `new-${i}`})));
+  });
+  await rows(page).first().hover();
+  await expect(async () => {
+    await page.mouse.wheel(0, 4000);
+    expect((await queries(page)).at(-1)?.skip).toBeGreaterThanOrEqual(160);
+  }).toPass();
+  await page.mouse.wheel(0, 20000);
+
+  await expect(rows(page).last()).toContainText('Change from a newer version');
 });
 
 test('ticking every group shows everything again', async ({page}) => {
