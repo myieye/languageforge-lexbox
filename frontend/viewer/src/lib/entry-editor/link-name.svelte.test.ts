@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {linkText} from './link-name';
+import {linkText} from './link-name.svelte';
 
 describe('linkText', () => {
   const entry = {headword: 'nyumba', homograph: '₂'};

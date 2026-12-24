@@ -96,6 +96,15 @@ test.describe('Link details', () => {
     await change(page, partId, 'drop first', true);
     await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
     await expect(labels(page, 'variantOf')).toHaveText([`${part}₂ (1 · Verb · to dance)`]);
+
+    await page.evaluate(id => {
+      window.dispatchEvent(new Event('fwlite-connection-lost'));
+      const {_entries} = window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]};
+      _entries.splice(_entries.findIndex(e => e.id === id), 1);
+      window.dispatchEvent(new Event('fwlite-connection-restored'));
+    }, partId);
+    // Deleted: only what the link itself says is left
+    await expect(labels(page, 'variantOf')).toHaveText(['stale']);
   });
 
   test('a variant of a meaning says which one on the main word, also right after a reorder there', async ({page}) => {

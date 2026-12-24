@@ -33,7 +33,7 @@
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
   import LinkLabel from './LinkLabel.svelte';
-  import {useLinkNames} from './link-name';
+  import {useLinkNames} from './link-name.svelte';
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();

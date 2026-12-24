@@ -23,7 +23,7 @@ export function senseInEntry<S extends {id: string}>(
 }
 
 /**
- * How a sense is named, except on links (link-name.ts, which adds the part of speech): "2 · house", just "house" for an entry's only sense, just "2" without text.
+ * How a sense is named, except on links (link-name.svelte.ts, which adds the part of speech): "2 · house", just "house" for an entry's only sense, just "2" without text.
  * The dot keeps the number apart from a gloss that starts with a digit ("2 · 2SG").
  */
 export function formatSenseLabel(number: number | undefined, text: string | undefined): string | undefined {

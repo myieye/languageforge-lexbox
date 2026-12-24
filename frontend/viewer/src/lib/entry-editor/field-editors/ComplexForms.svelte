@@ -12,7 +12,7 @@
   import {senseDialogDescription} from '../sense-ref';
   import {useLinkedEntries} from '../linked-entries.svelte';
   import {useRefuseLink} from '../link-loops';
-  import {useLinkNames, type LinkName} from '../link-name';
+  import {useLinkNames, type LinkName} from '../link-name.svelte';
 
   type Props = {
     /** All of the entry's complex forms; only the ones linked to `sense` (or, without it, to the whole entry) are shown */

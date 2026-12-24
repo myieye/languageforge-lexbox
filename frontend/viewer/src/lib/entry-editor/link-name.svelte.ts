@@ -20,19 +20,17 @@ export type LinkName = {
 export type LinkSegment = {text: string; kind: 'headword' | 'partOfSpeech' | 'gloss' | 'fixed'};
 
 /** "nyumba₂ (2 · Noun · house)", or whichever parts exist, cut into pieces that LinkLabel.svelte styles */
-export function linkSegments(name: LinkName): LinkSegment[] {
-  const {headword, homograph, senseNumber, partOfSpeech, gloss} = name;
-  const sense: LinkSegment[] = [
-    {text: senseNumber?.toString() ?? '', kind: 'fixed' as const},
-    {text: partOfSpeech ?? '', kind: 'partOfSpeech' as const},
-    {text: gloss ?? '', kind: 'gloss' as const},
-  ].filter(({text}) => text).flatMap((part, i) => i ? [{text: ' · ', kind: 'fixed'}, part] : [part]);
-  if (!headword) return sense;
-  return [
-    {text: headword, kind: 'headword'},
-    ...(homograph ? [{text: homograph, kind: 'fixed' as const}] : []),
-    ...(sense.length ? [{text: ' (', kind: 'fixed' as const}, ...sense, {text: ')', kind: 'fixed' as const}] : []),
+export function linkSegments({headword, homograph, senseNumber, partOfSpeech, gloss}: LinkName): LinkSegment[] {
+  const hasSense = !!(senseNumber || partOfSpeech || gloss);
+  const segments: LinkSegment[] = [
+    {text: headword ?? '', kind: 'headword'},
+    {text: (headword && homograph ? homograph : '') + (headword && hasSense ? ' (' : '') + (senseNumber ?? '') + (senseNumber && (partOfSpeech || gloss) ? ' · ' : ''), kind: 'fixed'},
+    {text: partOfSpeech ?? '', kind: 'partOfSpeech'},
+    {text: partOfSpeech && gloss ? ' · ' : '', kind: 'fixed'},
+    {text: gloss ?? '', kind: 'gloss'},
+    {text: headword && hasSense ? ')' : '', kind: 'fixed'},
   ];
+  return segments.filter(({text}) => text);
 }
 
 export function linkText(name: LinkName): string {
@@ -45,11 +43,15 @@ export function useLinkNames() {
   const viewService = useViewService();
   const partsOfSpeech = usePartsOfSpeech();
 
+  // An entry can have thousands of links, so what they share is worked out once
+  const showsPartOfSpeech = $derived(showsField(viewService.currentView, 'partOfSpeechId'));
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never changed
+  const partOfSpeechLabels = $derived(new Map(partsOfSpeech.current.map(({id, label}) => [id, label])));
+
   function partOfSpeech({partOfSpeechId, partOfSpeech}: ReadonlyDeep<ISense>): string | undefined {
-    if (!partOfSpeechId || !showsField(viewService.currentView, 'partOfSpeechId')) return undefined;
+    if (!partOfSpeechId || !showsPartOfSpeech) return undefined;
     // The sense's own copy covers one that a sync brought after the list was loaded
-    return partsOfSpeech.current.find(({id}) => id === partOfSpeechId)?.label
-      ?? (partOfSpeech && partsOfSpeech.getLabel(partOfSpeech));
+    return partOfSpeechLabels.get(partOfSpeechId) ?? (partOfSpeech && partsOfSpeech.getLabel(partOfSpeech));
   }
 
   function senseName(entry: ReadonlyDeep<IEntry>, senseId: string | undefined): LinkName {

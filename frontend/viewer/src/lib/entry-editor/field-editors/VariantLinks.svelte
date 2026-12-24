@@ -14,7 +14,7 @@
   import type {ReadonlyDeep} from 'type-fest';
   import {useLinkedEntries} from '../linked-entries.svelte';
   import {useRefuseLink} from '../link-loops';
-  import {linkText, useLinkNames, type LinkName} from '../link-name';
+  import {linkText, useLinkNames, type LinkName} from '../link-name.svelte';
   import {toggleTypes, variantKey, type TypeToggle} from '../variant-links';
 
   type Props = {

@@ -1,14 +1,13 @@
 <script lang="ts" module>
   import {type Snippet} from 'svelte';
+  import type {LinkName} from './link-name.svelte';
 
   export type ItemListItemProps<T> = {
     item: T;
     items: T[];
     readonly: boolean;
     orderable?: boolean;
-    getDisplayName: (item: T) => string | undefined;
-    /** Shows the display name in the button; must read the same */
-    name?: Snippet<[T]>;
+    getLinkName: (item: T) => LinkName;
     /** Shown less prominently after the name */
     getDetail?: (item: T) => string | undefined;
     onchange?: (value: T[]) => void;
@@ -23,21 +22,23 @@
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import {badgeVariants} from '$lib/components/ui/badge';
   import * as Reorderer from '$lib/components/reorderer';
+  import LinkLabel from './LinkLabel.svelte';
+  import {linkText} from './link-name.svelte';
 
   let {
     item,
     items = $bindable(),
     readonly,
     orderable = false,
-    getDisplayName,
-    name,
+    getLinkName,
     getDetail,
     onchange,
     menuItems,
     onMenuClose,
   } : ItemListItemProps<T> = $props();
 
-  const displayName = $derived(getDisplayName(item) || '–');
+  const linkName = $derived(getLinkName(item));
+  const displayName = $derived(linkText(linkName) || '–');
   const detail = $derived(getDetail?.(item));
 
   function remove(item: T): void {
@@ -49,7 +50,7 @@
 <DropdownMenu.Root onOpenChange={(open) => open || onMenuClose?.()}>
   <DropdownMenu.Trigger class={badgeVariants({ class: 'max-w-full space-x-2 pr-1 text-sm' })}>
     <span class="flex min-w-0 truncate" title={displayName}>
-      {#if name}{@render name(item)}{:else}{displayName}{/if}
+      <LinkLabel name={linkName} />
     </span>
     {#if detail}
       <!-- Gives way before the name does -->
@@ -70,7 +71,7 @@
         <DropdownMenu.Group>
           {#if orderable}
           <DropdownMenu.Sub>
-            <Reorderer.Root {item} bind:items {getDisplayName} {onchange}>
+            <Reorderer.Root {item} bind:items getDisplayName={(item) => linkText(getLinkName(item))} {onchange}>
               <Reorderer.Trigger>
                 {#snippet child({arrowIcon, props})}
                   <DropdownMenu.SubTrigger {...props}>

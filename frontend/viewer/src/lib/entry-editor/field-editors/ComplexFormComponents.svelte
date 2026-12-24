@@ -11,7 +11,7 @@
   import type {ReadonlyDeep} from 'type-fest';
   import {useLinkedEntries} from '../linked-entries.svelte';
   import {useRefuseLink} from '../link-loops';
-  import {useLinkNames, type LinkName} from '../link-name';
+  import {useLinkNames, type LinkName} from '../link-name.svelte';
 
   type Props = {
     value: IComplexFormComponent[];

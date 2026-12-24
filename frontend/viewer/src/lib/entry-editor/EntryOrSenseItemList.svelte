@@ -4,8 +4,6 @@
   import { Icon } from '$lib/components/ui/icon';
   import {t} from 'svelte-i18n-lingui';
   import ItemList, { type ItemListProps } from './ItemList.svelte';
-  import LinkLabel from './LinkLabel.svelte';
-  import {linkText, type LinkName} from './link-name';
 
   import { Link } from 'svelte-routing';
   import {pt} from '$lib/views/view-text';
@@ -16,23 +14,18 @@
   const viewService = useViewService();
   const multiWindowService = useMultiWindowService();
 
-  interface Props extends Omit<ItemListProps<T>, 'getDisplayName' | 'name' | 'menuItems'> {
+  interface Props extends Omit<ItemListProps<T>, 'menuItems'> {
     getEntryId: (item: T) => string;
-    getLinkName: (item: T) => LinkName;
     /** More menu items, after the ones that open the entry */
     extraMenuItems?: Snippet<[T]>;
   }
 
-  let { items = $bindable(), getEntryId, getLinkName, extraMenuItems, ...rest }: Props = $props();
+  let { items = $bindable(), getEntryId, extraMenuItems, ...rest }: Props = $props();
 </script>
 
 <ItemList
   bind:items
-  {...rest}
-  getDisplayName={(item) => linkText(getLinkName(item))}>
-  {#snippet name(item)}
-    <LinkLabel name={getLinkName(item)} />
-  {/snippet}
+  {...rest}>
   {#snippet menuItems(entry)}
     {@const entryId = getEntryId(entry)}
     <DropdownMenu.Item class="cursor-pointer">

@@ -4,7 +4,7 @@ import {pt} from '$lib/views/view-text';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {useWritingSystemService} from '$project/data';
 import {gt} from 'svelte-i18n-lingui';
-import {linkText, useLinkNames} from './link-name';
+import {linkText, useLinkNames} from './link-name.svelte';
 
 /**
  * Whether `toId` already leads to `fromId`, over components and "variant of" links alike. Links to a sense count as
