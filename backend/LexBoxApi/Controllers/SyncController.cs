@@ -80,16 +80,20 @@ public class SyncController(
     /// This makes sense, because any FieldWorks commits that have made it into the FWLite project have clearly been successfully synced,
     /// which is what the snapshot is intended to represent.
     /// </param>
+    /// <param name="discardPendingMerge">
+    /// Optional. Normally this is refused while the project's last merge waits for its Send/Receive, because the next sync finishes that merge
+    /// and replaces the snapshot. If true, the merge is forgotten: the next sync compares both sides with the snapshot generated here.
+    /// </param>
     [HttpPost("regenerate-snapshot/{projectId}")]
     [AdminRequired]
     [RequireScope(LexboxAuthScope.SendAndReceive, exclusive: false)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> RegenerateProjectSnapshot(Guid projectId, [FromQuery, BindRequired] Guid commitId, [FromQuery] bool preserveAllFieldWorksCommits = false)
+    public async Task<IActionResult> RegenerateProjectSnapshot(Guid projectId, [FromQuery, BindRequired] Guid commitId, [FromQuery] bool preserveAllFieldWorksCommits = false, [FromQuery] bool discardPendingMerge = false)
     {
         await permissionService.AssertCanSyncProject(projectId);
-        await fwHeadlessClient.RegenerateProjectSnapshot(projectId, commitId, preserveAllFieldWorksCommits);
+        await fwHeadlessClient.RegenerateProjectSnapshot(projectId, commitId, preserveAllFieldWorksCommits, discardPendingMerge);
         return Ok();
     }
 

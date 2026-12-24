@@ -9,6 +9,11 @@ public interface ISendReceiveService
     Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode);
     Task<int> PendingCommitCountOutgoing(FwDataProject project, string? projectCode);
     Task<int> PendingCommitCountBothWays(FwDataProject project, string? projectCode);
+    /// <summary>
+    /// Whether the project has a commit with this text in its message, and that commit wasn't undone again.
+    /// Only about the local copy, so do a Send/Receive or a clone first.
+    /// </summary>
+    Task<bool> ContainsCommit(FwDataProject project, string commitMessage);
     Task CommitFile(string filePath, string commitMessage);
     Task InitRepo(string folder);
     Task SwitchBranch(string folder, string branchName, bool createBranch = true, string commitMessage = "");

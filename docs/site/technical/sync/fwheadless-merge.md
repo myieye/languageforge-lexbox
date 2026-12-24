@@ -33,19 +33,21 @@ flowchart TD
     B -- yes --> C{FwData copy exists?}
     C -- no --> D[hg clone<br/>first sync only]
     C -- yes --> E{Pending hg commits?}
-    E -- yes --> F[Send/Receive]
+    E -- "yes, or a pending merge" --> F[Send/Receive]
     E -- no --> G
-    D --> G[Open FwData + Harmony copies]
-    F --> G
+    D --> Q[Finish or drop a pending merge]
+    F --> Q
+    Q --> G[Open FwData + Harmony copies]
     G --> I{Snapshot file exists?}
     I -- no --> J[Import: whole FwData project into Harmony]
     I -- yes --> H[Harmony sync with Lexbox<br/>pull Lite changes down]
     H --> K[Merge: two directional diffs]
-    K --> P[Close FwData<br/>waits until it's written]
+    K --> R[Record a pending merge<br/>if FwData changed]
+    R --> P[Close FwData<br/>waits until it's written]
     P --> L{FwData changed?}
     L -- yes --> M[Send/Receive<br/>retry once on HTTP 500]
     J --> P
-    L -- no --> N[Save fresh snapshot<br/>from Harmony]
+    L -- no --> N[Snapshot of the merge<br/>becomes the project's]
     M --> N
     N --> O[Harmony sync with Lexbox<br/>push FieldWorks-origin changes]
 
@@ -63,7 +65,7 @@ depend on it:
   lost snapshot) means FwHeadless *imports* the whole FwData project into the Harmony database instead of
   merging, and skips pulling FieldWorks Lite changes from Lexbox first.
 
-It's rewritten only **after** the post-merge Send/Receive succeeds, and from the Harmony data, not from FwData.
+It's replaced only **after** the post-merge Send/Receive succeeds, and from the Harmony data, not from FwData.
 The new one is written beside the old one and then moved into place, so a crash can't leave half a file.
 The [sync worker](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwHeadless/Services/SyncHostedService.cs) explains why both details matter.
 
@@ -97,10 +99,33 @@ waiting on a job can also time out while the job keeps running.
 If FwData can't be written after the merge, the job fails before the Send/Receive: nothing is sent, and the
 snapshot stays as it was. The status is then the general "unknown error", with the reason in the message.
 
+**A pending merge.** Between saving FwData and the end of the Send/Receive, FwData already has FW Lite's values and
+the snapshot doesn't. A sync that started from there would take those values for edits made in FieldWorks, and write
+them over newer edits in FW Lite. So [each merge that changes FwData](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwHeadless/Services/PendingMergeService.cs)
+is recorded in `pending_merge/`, with its own snapshot and an id, before FwData is saved. The id goes into the hg
+message, so FieldWorks users see `FieldWorks Lite sync 0a1b2c3d` in the project's history. If the job fails or
+stops, the next one begins with that merge:
+
+| What the next job finds | What it does |
+|---|---|
+| FwData wasn't written since | Drops the merge and starts over |
+| The Send/Receive (or a new clone, if the repo was deleted) fails again | Fails and keeps the merge, as often as it takes |
+| hg has the commit with the id | Uses the snapshot of the merge, then goes on with a normal sync |
+| hg doesn't have it, or Chorus undid it because it wasn't valid | Drops the merge and starts over |
+
+"Starts over" isn't perfect: a FieldWorks edit that was already merged into Harmony is merged again, and wins over a
+newer FW Lite edit of the same field. The same goes for a job that stops in the middle of the merge.
+
+The admin routes `sync-harmony` and `regenerate-snapshot` answer `409` while a sync is queued or running, and no sync can
+start while they work. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
+
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and
 checked again when its queued job starts. Only an admin can unblock it (or block a project by hand); there's no
 button for it.
 
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
-Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data.
+Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data. When FieldWorks users have upgraded
+the project to a newer data model than FwHeadless has, every Send/Receive fails until FwHeadless is updated too, or
+someone sends an edit from the old model.
+Otherwise it would commit to the branch those users have left.

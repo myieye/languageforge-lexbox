@@ -39,7 +39,48 @@ public class SyncWorkerTests
     }
 
     [Fact]
-    public async Task ExecuteSync_SuccessWithCrdtAndFwChanges_RegeneratesSnapshotAfterSendReceive()
+    public async Task SyncHarmonyRoute_MergeQueued_Returns409()
+    {
+        using var h = new SyncWorkerTestHarness();
+        h.SyncHostedService.QueueJob(h.ProjectId).Should().Be(QueueJobResult.Queued);
+
+        var result = await h.RunHarmonyRouteWithPrePopulatedContextAsync();
+
+        result.Result.Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        h.Steps.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SyncHarmonyRoute_KeepsSyncsOutUntilItIsDone()
+    {
+        using var h = new SyncWorkerTestHarness();
+        QueueJobResult? whileSyncing = null;
+        h.SyncJobStatusMock.Setup(s => s.StartSyncing(h.ProjectId))
+            .Callback(() => whileSyncing = h.SyncHostedService.QueueJob(h.ProjectId));
+
+        await h.RunHarmonyRouteWithPrePopulatedContextAsync();
+
+        whileSyncing.Should().Be(QueueJobResult.SyncAlreadyRunning);
+        h.SyncHostedService.QueueJob(h.ProjectId).Should().Be(QueueJobResult.Queued);
+    }
+
+    [Fact]
+    public async Task ExecuteSync_BridgeStopsWithoutReportingAnError_IsAFailure()
+    {
+        const string output = "Sync failure: pulled a higher model '7500002.7000099' than LF asked for '7500002.7000072': Sync stopped before local commit.";
+        using var h = new SyncWorkerTestHarness();
+        h.SetSendReceiveResults(
+            new SendReceiveHelpers.LfMergeBridgeResult("success"),
+            new SendReceiveHelpers.LfMergeBridgeResult(output, new SIL.Progress.NullProgress()));
+
+        var result = await h.RunAsync(new SyncResult(CrdtChanges: 0, FwdataChanges: 1));
+
+        result.Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        h.Steps.Should().NotContain(FinishPendingMerge);
+    }
+
+    [Fact]
+    public async Task ExecuteSync_SuccessWithCrdtAndFwChanges_FinishesPendingMergeAfterSendReceive()
     {
         using var h = new SyncWorkerTestHarness();
         var syncResult = new SyncResult(CrdtChanges: 5, FwdataChanges: 3);
@@ -55,8 +96,9 @@ public class SyncWorkerTests
             MediaSyncCrdt,
             GetSnapshot,
             Sync,
+            StartPendingMerge,
             PostSendReceive,
-            RegenerateSnapshot,
+            FinishPendingMerge,
             HarmonySync);
     }
 
@@ -126,14 +168,17 @@ public class SyncWorkerTests
         var act = () => h.RunAsync(new SyncResult(CrdtChanges: 5, FwdataChanges: fwdataChanges), snapshotExists: snapshotExists);
 
         (await act.Should().ThrowAsync<FwDataSaveException>()).WithMessage("*disk full*");
-        h.Steps.Should().Equal(
+        // a started merge is only recognised as never saved by the next sync
+        SyncStep[] pendingSteps = fwdataChanges > 0 ? [StartPendingMerge] : [];
+        h.Steps.Should().Equal([
             TestAuth,
             CheckBlocked,
             PreSendReceive,
             MediaSyncFwData,
             MediaSyncCrdt,
             GetSnapshot,
-            (SyncStep)mergeStep);
+            (SyncStep)mergeStep,
+            .. pendingSteps]);
     }
 
     [Theory]
@@ -171,6 +216,7 @@ public class SyncWorkerTests
             MediaSyncCrdt,
             GetSnapshot,
             Sync,
+            StartPendingMerge,
             PostSendReceive);
     }
 
@@ -195,6 +241,10 @@ public class SyncWorkerTests
         var result = await h.RunAsync(syncResult);
 
         result.Status.Should().Be(expectedStatus);
+        var messages = h.SendReceiveMock.Invocations.Where(i => i.Method.Name == nameof(ISendReceiveService.SendReceive)).Select(i => i.Arguments[2]).ToArray();
+        messages.Should().HaveCount(3);
+        messages[1].Should().BeOfType<string>().Which.Should().StartWith("FieldWorks Lite sync ");
+        messages[2].Should().Be(messages[1], "the first try may not have committed anything");
         var expectedSteps = new List<SyncStep>([
             TestAuth,
             CheckBlocked,
@@ -203,12 +253,13 @@ public class SyncWorkerTests
             MediaSyncCrdt,
             GetSnapshot,
             Sync,
+            StartPendingMerge,
             PostSendReceive,
             PostSendReceive
         ]);
         if (retrySucceeds)
         {
-            expectedSteps.Add(RegenerateSnapshot);
+            expectedSteps.Add(FinishPendingMerge);
             expectedSteps.Add(HarmonySync);
         }
         h.Steps.Should().Equal(expectedSteps);

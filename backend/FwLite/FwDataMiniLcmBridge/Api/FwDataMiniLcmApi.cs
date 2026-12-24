@@ -98,6 +98,9 @@ public class FwDataMiniLcmApi(
         Cache.ActionHandlerAccessor.Commit();
     }
 
+    /// <summary>From now on, only <see cref="Save"/> writes the project, until it's loaded again</summary>
+    public void StopAutoSave() => Cache.ServiceLocator.GetInstance<IUndoStackManager>().StopSaveTimer();
+
     public int EntryCount => EntriesRepository.Count;
 
     internal WritingSystemId GetWritingSystemId(int ws)

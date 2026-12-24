@@ -94,6 +94,7 @@ public static class MergeRoutes
     internal static async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> SyncHarmonyProject(
         Guid projectId,
         IProjectLookupService projectLookupService,
+        SyncHostedService syncHostedService,
         IServiceProvider services,
         CancellationToken stoppingToken
     )
@@ -106,6 +107,9 @@ public static class MergeRoutes
             activity?.SetStatus(ActivityStatusCode.Error, "Project not found");
             return TypedResults.NotFound("Project not found");
         }
+
+        using var reservation = syncHostedService.TryReserve(projectId);
+        if (reservation is null) return SyncInProgress(activity);
 
         // Fresh scope so the worker's CurrentProjectService isn't the one the request-pipeline
         // middleware already set the project context on (which would trip SetupProjectContext).
@@ -124,17 +128,28 @@ public static class MergeRoutes
     }
 
 
-    static async Task<Results<Ok, NotFound<string>>> RegenerateProjectSnapshot(
+    private static ProblemHttpResult SyncInProgress(Activity? activity)
+    {
+        activity?.SetStatus(ActivityStatusCode.Ok, "A sync is queued or running");
+        return TypedResults.Problem("A sync is queued or running for this project, try again once it has finished",
+            statusCode: StatusCodes.Status409Conflict);
+    }
+
+    internal static async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateProjectSnapshot(
         Guid projectId,
         CurrentProjectService projectContext,
         IProjectLookupService projectLookupService,
         ProjectSnapshotService projectSnapshotService,
+        PendingMergeService pendingMergeService,
+        SyncHostedService syncHostedService,
         SnapshotAtCommitService snapshotAtCommitService,
         IOptions<FwHeadlessConfig> config,
         // required: the snapshot is the merge base, so it must come from a fixed commit, not the live CRDT copy,
         // which harmony syncs and lexicon API writes change at any time
         Guid commitId,
-        bool preserveAllFieldWorksCommits = false
+        bool preserveAllFieldWorksCommits = false,
+        // a pending merge has a snapshot of its own, which would replace this one when the next sync finishes it
+        bool discardPendingMerge = false
     )
     {
         using var activity = FwHeadlessActivitySource.Value.StartActivity();
@@ -153,11 +168,24 @@ public static class MergeRoutes
             return TypedResults.NotFound("Project not found");
         }
 
+        // Until the end, or a sync could leave another pending merge behind, which would be discarded without anyone having asked for it
+        using var reservation = syncHostedService.TryReserve(projectId);
+        if (reservation is null) return SyncInProgress(activity);
+
         var fwDataProject = config.Value.GetFwDataProject(projectId);
+        var hasPendingMerge = PendingMergeService.Exists(fwDataProject);
+        if (hasPendingMerge && !discardPendingMerge)
+        {
+            activity?.SetStatus(ActivityStatusCode.Ok, "A merge is pending");
+            return TypedResults.Problem(
+                "The last merge hasn't reached FieldWorks yet. Sync again to finish it, or set discardPendingMerge to replace its snapshot too",
+                statusCode: StatusCodes.Status409Conflict);
+        }
         if (!await projectSnapshotService.RegenerateProjectSnapshotAtCommit(snapshotAtCommitService, fwDataProject, commitId, preserveAllFieldWorksCommits))
         {
             return TypedResults.NotFound($"Commit {commitId} not found");
         }
+        if (hasPendingMerge) pendingMergeService.Abandon(fwDataProject);
         return TypedResults.Ok();
     }
 
