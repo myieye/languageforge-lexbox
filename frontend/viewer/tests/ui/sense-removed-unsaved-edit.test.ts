@@ -136,8 +136,58 @@ test('a sense deleted while its gloss is typed leaves the text to copy', async (
     await api.deleteSense(entryId, (await api.getEntry(entryId))!.senses[1].id);
   }, entryId);
 
-  const toast = page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'});
+  const toast = page.locator('[data-sonner-toast]').filter({hasText: 'was removed or moved while you were changing it'});
   await expect(toast).toContainText('typed-gloss');
   await expect(toast).not.toContainText('definition-2');
   expect(JSON.stringify(await projectPage.api.getEntry(entryId))).not.toContain('typed-gloss');
+});
+
+test('text typed in a removed sense is reported once, also when the backend refuses it', async ({page}) => {
+  const {entryId} = await openEntryWithTwoSenses(page);
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    api.updateEntry = () => {
+      sessionStorage.setItem('test-refused', 'yes');
+      return Promise.reject(new Error('Simulated refusal')); // like a FieldWorks project
+    };
+  });
+  const definition = await typeUnsaved(page, 'definition', 'definition-2');
+  await page.evaluate(async (entryId) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    await api.deleteSense(entryId, (await api.getEntry(entryId))!.senses[1].id);
+  }, entryId);
+  await expectRemoved(definition);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test-refused'))).toBe('yes');
+  await page.waitForTimeout(300); // for a second message
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toHaveCount(1);
+  await expect(toast).toContainText('was removed or moved while you were changing it');
+  await expect(toast).toContainText('definition-2-unsaved');
+});
+
+test('text saved and text typed in a sense while it is deleted are each reported once', async ({page}) => {
+  const {entryId} = await openEntryWithTwoSenses(page);
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const updateEntry = api.updateEntry.bind(api);
+    // like the backend: a deleted sense stays deleted
+    api.updateEntry = async (before, after) => {
+      await new Promise<void>((resolve) => window.addEventListener('test-save', () => resolve(), {once: true}));
+      const {senses} = (await api.getEntry(after.id))!;
+      return updateEntry(before, {...after, senses: after.senses.filter(({id}) => senses.some((s) => s.id === id))});
+    };
+  });
+  await typeUnsaved(page, 'definition', 'definition-2');
+  await page.locator('[data-field-id="gloss"]').nth(1).locator('input').first().fill('typed-gloss');
+  await page.evaluate(async (entryId) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    await api.deleteSense(entryId, (await api.getEntry(entryId))!.senses[1].id);
+    window.dispatchEvent(new Event('test-save'));
+  }, entryId);
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast.filter({hasText: 'typed-gloss'})).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('test-save'))); // the removed field saves too
+  await page.waitForTimeout(600);
+  await expect(toast.filter({hasText: 'definition-2-unsaved'})).toHaveCount(1);
+  await expect(toast).toHaveCount(2);
 });

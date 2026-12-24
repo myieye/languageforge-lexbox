@@ -57,6 +57,10 @@ msgstr ""
 msgid "\"{0}\" was added for everyone on this project."
 msgstr ""
 
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "\"{0}\" was deleted while you were changing it"
+msgstr ""
+
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "“{0}” will ask before making changes again."
@@ -1366,6 +1370,10 @@ msgstr "Percakapan"
 #: src/lib/components/ui/button/copy-button.svelte
 msgid "Copied to clipboard"
 msgstr "Disalin ke papan klip"
+
+#: src/lib/components/stomp/replaced-text-note.svelte
+msgid "Copy"
+msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
@@ -3900,6 +3908,10 @@ msgstr "Bagian"
 msgid "Part of"
 msgstr "Bagian dari"
 
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Part of \"{0}\" was removed or moved while you were changing it"
+msgstr ""
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Added part of speech", "Changed part of speech to"). Refers to the grammatical category of a word (noun, verb, adjective, etc.). Classic view calls this "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
 msgid "part of speech"
@@ -5581,6 +5593,14 @@ msgstr ""
 #. Hint under the morph type filter in the entry-list filter popover; a "Show all" button follows it.
 #: src/project/browse/SearchFilter.svelte
 msgid "This view shows only whole words and phrases."
+msgstr ""
+
+#: src/lib/components/stomp/replaced-text-note.svelte
+msgid "This was also changed somewhere else. Your text replaces \"{0}\""
+msgstr ""
+
+#: src/lib/components/stomp/replaced-text-note.svelte
+msgid "This was cleared somewhere else. Your text is kept."
 msgstr ""
 
 #. Description of sync operation

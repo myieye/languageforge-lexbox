@@ -202,7 +202,8 @@ test.describe('Edits that could not be saved', () => {
       window.__PLAYWRIGHT_UTILS__.demoApi.getEntry = () => Promise.resolve(undefined as unknown as IEntry);
     });
     await connection(page, 'restored');
-    await expect(notSavedMessage(page)).toContainText('typed-offline');
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: /".+" was deleted while you were changing it/}))
+      .toContainText('typed-offline');
     await expect(unsavedAlert(page, DISCONNECTED)).toBeHidden();
   });
 

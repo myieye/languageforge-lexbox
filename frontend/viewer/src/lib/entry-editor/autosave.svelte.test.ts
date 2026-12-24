@@ -3,7 +3,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {Autosave} from './autosave.svelte';
 
-type Word = {id: string; lexeme: string; gloss: string};
+type Word = {id: string; lexeme: string; gloss: string; senses?: {id: string; definition: string}[]};
 
 const original: Word = {id: 'word', lexeme: 'lexeme', gloss: 'gloss'};
 
@@ -12,7 +12,8 @@ function connection(state: 'lost' | 'restored') {
 }
 
 describe('Autosave', () => {
-  let saved: Word;
+  let saved: Word | undefined;
+  let refuse: boolean;
   let autosave: Autosave<Word>;
   let stop: () => void;
   const onNotSaved = vi.fn();
@@ -21,12 +22,13 @@ describe('Autosave', () => {
     stop = $effect.root(() => {
       autosave = new Autosave<Word>({
         storageKey: () => 'word:test',
-        load: () => Promise.resolve({...saved}),
+        load: () => Promise.resolve(saved && {...saved}),
         // like the backend, only what differs
         save: (before, after) => {
+          if (refuse || !saved) return Promise.reject(new Error('Simulated refusal'));
           const changed = Object.entries(after).filter(([key, value]) => before[key as keyof Word] !== value);
           saved = {...saved, ...Object.fromEntries(changed)};
-          return Promise.resolve();
+          return Promise.resolve(saved);
         },
         onNotSaved,
       });
@@ -36,6 +38,7 @@ describe('Autosave', () => {
 
   beforeEach(() => {
     saved = {...original};
+    refuse = false;
     sessionStorage.clear();
     onNotSaved.mockReset();
     start();
@@ -60,15 +63,65 @@ describe('Autosave', () => {
     connection('lost');
     autosave.save(original, {...original, gloss: 'typed before the reload'});
     stop();
-    saved.gloss = 'newer elsewhere';
+    saved!.gloss = 'newer elsewhere';
     start();
     autosave.start();
     // the screen already shows the newer text
-    autosave.save({...saved}, {...saved, lexeme: 'typed after it'});
+    autosave.save({...saved!}, {...saved!, lexeme: 'typed after it'});
     connection('restored');
     await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
     expect(saved).toEqual({id: 'word', lexeme: 'typed after it', gloss: 'newer elsewhere'});
-    expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['typed before the reload']);
+    expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['typed before the reload'], undefined);
+  });
+
+  it('reports a text in a part that was deleted before the save, though the backend accepts it', async () => {
+    const before = {...original, senses: [{id: 'sense', definition: 'definition'}]};
+    stop();
+    stop = $effect.root(() => {
+      autosave = new Autosave<Word>({
+        storageKey: () => 'word:test',
+        load: () => Promise.resolve(original),
+        save: () => Promise.resolve({...original, senses: []}),
+        onNotSaved,
+      });
+    });
+    autosave.save(before, {...before, senses: [{id: 'sense', definition: 'typed'}]});
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed'], 'part');
+  });
+
+  it('reports nothing when the save comes back with changes from elsewhere', async () => {
+    const senses = [{id: 'sense', definition: 'definition'}];
+    stop();
+    stop = $effect.root(() => {
+      autosave = new Autosave<Word>({
+        storageKey: () => 'word:test',
+        load: () => Promise.resolve(original),
+        save: () => Promise.resolve({...original, gloss: 'newer elsewhere', senses: [{id: 'other', definition: ''}, ...senses]}),
+        onNotSaved,
+      });
+    });
+    autosave.save({...original, senses}, {...original, senses, gloss: 'typed'});
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onNotSaved).not.toHaveBeenCalled();
+  });
+
+  it('says whether a refused edit was to something deleted', async () => {
+    refuse = true;
+    autosave.save(original, {...original, gloss: 'refused'});
+    await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['refused'], undefined));
+    saved = undefined;
+    autosave.save(original, {...original, gloss: 'deleted'});
+    await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['deleted'], 'all'));
+    expect(autosave.hasUnsaved('word')).toBe(false);
+  });
+
+  it("doesn't name a deleted part as the reason when another text wasn't saved either", async () => {
+    refuse = true;
+    const senses = [{id: 'sense', definition: 'definition'}];
+    saved = {...original, gloss: 'newer elsewhere', senses: []};
+    autosave.save({...original, senses}, {...original, gloss: 'typed', senses: [{id: 'sense', definition: 'typed too'}]});
+    await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['typed', 'typed too'], undefined));
   });
 
   describe('while a save is still running', () => {

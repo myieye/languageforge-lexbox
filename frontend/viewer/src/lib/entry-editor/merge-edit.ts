@@ -149,6 +149,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value) && !isRichString(value);
 }
 
-function isRichString(value: unknown): value is IRichString {
+export function isRichString(value: unknown): value is IRichString {
   return !!value && typeof value === 'object' && 'spans' in value;
 }

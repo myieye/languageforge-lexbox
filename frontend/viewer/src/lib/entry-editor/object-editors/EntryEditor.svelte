@@ -37,6 +37,7 @@
   import AddObjectDialog from './AddObjectDialog.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
   import {useDrafts} from '../drafts.svelte';
+  import {useNotifyNotSaved} from '../entry-autosave.svelte';
   import {changedTexts} from '../merge-edit';
   import {deleteWarning} from '../variant-links';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
@@ -69,6 +70,8 @@
   export function commitFields() {
     editor?.commitFields();
   }
+
+  const notifyNotSaved = useNotifyNotSaved();
 
   // New senses and examples are drafted in a dialog and only join the entry when the user confirms.
   // A draft object outlives its dialog's close (the next open replaces it): the fields stay mounted through the
@@ -114,7 +117,10 @@
     if (!draftExample) return;
     const example = $state.snapshot(draftExample);
     const sense = entry.senses.find(s => s.id === example.senseId);
-    if (!sense) throw new Error(`Sense ${example.senseId} not found`);
+    if (!sense) { // deleted elsewhere meanwhile
+      notifyNotSaved(entry, changedTexts(undefined, example), 'part');
+      return;
+    }
     sense.exampleSentences = [...sense.exampleSentences, example];
     drafts.delete(sense.id);
     entry = entry; // examples counts are not updated without this
@@ -328,7 +334,8 @@
   </Editor.Root>
 </div>
 
-{#if !readonly && canAddSense}
+<!-- An open dialog stays when the entry is deleted elsewhere (readonly), so that what is typed in it isn't lost -->
+{#if (!readonly || senseDialogOpen) && canAddSense}
   <AddObjectDialog
     bind:open={senseDialogOpen}
     title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
@@ -346,7 +353,7 @@
   </AddObjectDialog>
 {/if}
 
-{#if !readonly && canAddExample}
+{#if (!readonly || exampleDialogOpen) && canAddExample}
   <AddObjectDialog
     bind:open={exampleDialogOpen}
     title={$t`Add Example`}
