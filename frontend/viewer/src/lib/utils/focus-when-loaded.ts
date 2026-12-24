@@ -9,8 +9,10 @@ export function focusWhenLoaded(find: () => HTMLElement | null | undefined): voi
     const focused = document.activeElement;
     if (focused && focused !== document.body && focused !== focusedBefore) return;
     const elem = find();
-    if (elem) elem.focus({preventScroll: true});
-    else if (performance.now() < deadline) requestAnimationFrame(tryFocus);
+    elem?.focus({preventScroll: true});
+    // A list row is hidden until it's measured, and a hidden element can't take the focus yet
+    if (elem && document.activeElement === elem) return;
+    if (performance.now() < deadline) requestAnimationFrame(tryFocus);
   }
   requestAnimationFrame(tryFocus);
 }
