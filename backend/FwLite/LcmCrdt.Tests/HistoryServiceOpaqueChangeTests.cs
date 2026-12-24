@@ -66,4 +66,22 @@ public class HistoryServiceOpaqueChangeTests : HistoryServiceActivityTestsBase
         context.Snapshot.Should().BeNull();
         context.AffectedEntries.Should().BeEmpty();
     }
+
+    // The subject of these comments was created by a change this client doesn't know, so it isn't here.
+    [Theory]
+    [InlineData(SubjectType.Entry)]
+    [InlineData(SubjectType.Sense)]
+    [InlineData(SubjectType.ExampleSentence)]
+    public async Task LoadChangeContext_ToleratesACommentOnAnObjectThatIsNotHere(SubjectType subjectType)
+    {
+        var subjectId = Guid.NewGuid();
+        await SyncUnknownChange(subjectId);
+        var threadId = await AddCommentThread(subjectId, subjectType);
+        var activity = (await Service.ProjectActivity()).Single(a => a.Changes.Any(c => c.Entity.EntityId == threadId));
+
+        var context = await Service.LoadChangeContext(activity.CommitId, 0);
+
+        context.Snapshot.Should().BeOfType<CommentThread>();
+        context.AffectedEntries.Should().BeEmpty();
+    }
 }

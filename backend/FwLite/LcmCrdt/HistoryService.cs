@@ -344,6 +344,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         var currentSnapshotTask = ResolveSnapshot(async () => await dataModel.GetLatest<object>(change.EntityId));
         var affectedEntriesTask = GetAffectedEntryIds(change)
             .Select(async (Guid entryId, CancellationToken _) => await GetCurrentOrLatestEntry(entryId))
+            .OfType<Entry>()
             .ToArrayAsync()
             .AsTask();
 
@@ -371,7 +372,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         }
     }
 
-    private async Task<Entry> GetCurrentOrLatestEntry(Guid entryId)
+    // null when this client never got the entry, e.g. because a newer client created it with a change this one doesn't know
+    private async Task<Entry?> GetCurrentOrLatestEntry(Guid entryId)
     {
         var entry = await miniLcmApi.GetEntry(entryId);
         if (entry is not null)
@@ -381,8 +383,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
         // it was presumably deleted, so we'll fall back to the latest snapshot
         // (which does not include senses or any other references)
-        return await dataModel.GetLatest<Entry>(entryId)
-            ?? throw NotFoundException.ForType<Entry>(entryId);
+        return await dataModel.GetLatest<Entry>(entryId);
     }
 
     private async IAsyncEnumerable<Guid> GetAffectedEntryIds(ChangeEntity<IChange> changeEntity)
@@ -406,13 +407,13 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         if (entityType == typeof(Entry)) return entityId;
         if (entityType == typeof(Sense))
         {
-            var sense = await dataModel.GetLatest<Sense>(entityId) ?? throw NotFoundException.ForType<Sense>(entityId);
-            return sense.EntryId;
+            var sense = await dataModel.GetLatest<Sense>(entityId);
+            return sense?.EntryId;
         }
         if (entityType == typeof(ExampleSentence))
         {
-            var example = await dataModel.GetLatest<ExampleSentence>(entityId) ?? throw NotFoundException.ForType<ExampleSentence>(entityId);
-            return await OwningEntryId(typeof(Sense), example.SenseId);
+            var example = await dataModel.GetLatest<ExampleSentence>(entityId);
+            return example is null ? null : await OwningEntryId(typeof(Sense), example.SenseId);
         }
         if (entityType == typeof(CommentThread))
         {
