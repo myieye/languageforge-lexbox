@@ -34,7 +34,9 @@
   const projectContext = useProjectContext();
   // Entries take the names of their parts of speech from this list, and others may have renamed some
   const partsOfSpeech = usePartsOfSpeech();
-  useProjectEventBus().onSync(() => void partsOfSpeech.refetch());
+  const projectEventBus = useProjectEventBus();
+  projectEventBus.onSync(() => void partsOfSpeech.refetch());
+  projectEventBus.onPartsOfSpeechChanged(() => void partsOfSpeech.refetch());
 
   // Load idle service into component context for inputs to use
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

@@ -219,6 +219,40 @@ public partial class MiniLcmApiNotifyWrapper(
         NotifyEntryChanged(entryId);
     }
 
+    private void NotifyPartsOfSpeechChanged() => bus.PublishPartsOfSpeechChanged(project);
+
+    async Task<PartOfSpeech> IMiniLcmWriteApi.CreatePartOfSpeech(PartOfSpeech partOfSpeech)
+    {
+        var result = await _api.CreatePartOfSpeech(partOfSpeech);
+        NotifyPartsOfSpeechChanged();
+        return result;
+    }
+
+    async Task<PartOfSpeech> IMiniLcmWriteApi.UpdatePartOfSpeech(Guid id, UpdateObjectInput<PartOfSpeech> update)
+    {
+        var result = await _api.UpdatePartOfSpeech(id, update);
+        NotifyPartsOfSpeechChanged();
+        return result;
+    }
+
+    async Task IMiniLcmWriteApi.SubmitUpdatePartOfSpeech(Guid id, UpdateObjectInput<PartOfSpeech> update)
+    {
+        await _api.SubmitUpdatePartOfSpeech(id, update);
+        NotifyPartsOfSpeechChanged();
+    }
+
+    // Notifies through SubmitUpdatePartOfSpeech, which it calls on this wrapper when something changed.
+    Task<PartOfSpeech> IMiniLcmWriteApi.UpdatePartOfSpeech(PartOfSpeech before, PartOfSpeech after, IMiniLcmApi? api)
+    {
+        return _api.UpdatePartOfSpeech(before, after, api ?? this);
+    }
+
+    async Task IMiniLcmWriteApi.DeletePartOfSpeech(Guid id)
+    {
+        await _api.DeletePartOfSpeech(id);
+        NotifyPartsOfSpeechChanged();
+    }
+
     private void NotifyCommentsChanged() => bus.PublishCommentsChanged(project);
 
     async Task<CommentThread> IMiniLcmWriteApi.CreateCommentThread(CommentThread thread, UserComment firstComment)

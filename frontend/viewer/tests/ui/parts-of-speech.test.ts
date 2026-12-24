@@ -194,26 +194,28 @@ test.describe('Parts of speech', () => {
     await expect(page.getByRole('combobox').filter({hasText: 'Renamed'}).first()).toBeVisible();
   });
 
-  test('shows a name that another device changed after the sync', async ({page}) => {
-    await openFirstEntry(page);
-    const before = (await picker(page).innerText()).trim();
-    await page.evaluate(
-      async ({before, projectName, projectEvent, syncEvent}) => {
-        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-        const pos = (await api.getPartsOfSpeech()).find((p) => p.name.en === before)!;
-        await api.updatePartOfSpeech(pos, {...pos, name: {en: 'From afar'}});
-        window.lexbox.EventBus!.notifyEvent({
-          type: projectEvent,
-          isGlobal: true,
-          project: {name: projectName},
-          event: {type: syncEvent, isGlobal: false, status: 'Success'},
-        } as never);
-      },
-      {before, projectName, projectEvent: FwEventType.ProjectEvent, syncEvent: FwEventType.Sync},
-    );
-    await expect(picker(page)).toHaveText(/From afar/);
-    await expect(page.getByRole('row').getByText(before, {exact: true})).toHaveCount(0);
-  });
+  for (const eventType of [FwEventType.Sync, FwEventType.PartsOfSpeechChanged]) {
+    test(`shows a name that changed elsewhere after ${eventType}`, async ({page}) => {
+      await openFirstEntry(page);
+      const before = (await picker(page).innerText()).trim();
+      await page.evaluate(
+        async ({before, projectName, projectEvent, eventType}) => {
+          const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+          const pos = (await api.getPartsOfSpeech()).find((p) => p.name.en === before)!;
+          await api.updatePartOfSpeech(pos, {...pos, name: {en: 'From afar'}});
+          window.lexbox.EventBus!.notifyEvent({
+            type: projectEvent,
+            isGlobal: true,
+            project: {name: projectName},
+            event: {type: eventType, isGlobal: false},
+          } as never);
+        },
+        {before, projectName, projectEvent: FwEventType.ProjectEvent, eventType},
+      );
+      await expect(picker(page)).toHaveText(/From afar/);
+      await expect(page.getByRole('row').getByText(before, {exact: true})).toHaveCount(0);
+    });
+  }
 
   test('leaves the chosen value visible above the last row', async ({page}) => {
     await openFirstEntry(page);
