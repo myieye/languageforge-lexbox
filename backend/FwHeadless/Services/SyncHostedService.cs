@@ -38,7 +38,7 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
     private readonly ConcurrentDictionary<Guid, ProjectJob> _projectJobs = new();
 
     /// <summary>
-    /// Exactly one of <see cref="Sync"/> or <see cref="Creation"/> is set. The TaskCompletionSource carries the
+    /// Exactly one of <see cref="Sync"/> or <see cref="Creation"/> is set, or neither for <see cref="TryReserve"/>. The TaskCompletionSource carries the
     /// outcome to anyone long-polling AwaitSyncFinished or AwaitCreationFinished.
     /// <see cref="SyncStarted"/> distinguishes a queued sync (which will pick up any changes made before it starts)
     /// from a running one (which might not).
@@ -55,6 +55,9 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
 
         public static ProjectJob ForCreation() =>
             new(null, new TaskCompletionSource<ProjectCreationStatus>(TaskCreationOptions.RunContinuationsAsynchronously));
+
+        // To someone who wants to sync, it's the same as a running sync
+        public static ProjectJob ForReservation() => new(null, null, SyncStarted: true);
     }
 
     private TaskCompletionSource<SyncJobResult>? GetSyncJob(Guid projectId) =>
@@ -133,6 +136,16 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
         CacheRecentCreationResult(projectId, result);
         if (_projectJobs.TryGetValue(projectId, out var job) && job.Creation is { } tcs && TryRemoveJob(projectId, job))
             tcs.TrySetResult(result);
+    }
+
+    /// <summary>
+    /// Keeps the project from being synced or created until the result is disposed.
+    /// Returns null if a sync is queued or running, or if something else has reserved the project.
+    /// </summary>
+    public IDisposable? TryReserve(Guid projectId)
+    {
+        var reservation = ProjectJob.ForReservation();
+        return _projectJobs.TryAdd(projectId, reservation) ? Defer.Action(() => TryRemoveJob(projectId, reservation)) : null;
     }
 
     public bool IsProjectBeingCreated(Guid projectId) => GetCreationJob(projectId) is not null;
@@ -224,6 +237,7 @@ public class SyncWorker(
     ISyncJobStatusService syncStatusService,
     CrdtFwdataProjectSyncService syncService,
     ProjectSnapshotService projectSnapshotService,
+    PendingMergeService pendingMergeService,
     CrdtHttpSyncService crdtHttpSyncService,
     IHttpClientFactory httpClientFactory,
     MediaFileService mediaFileService,
@@ -281,7 +295,7 @@ public class SyncWorker(
         FwDataMiniLcmApi? fwdataApi;
         try
         {
-            fwdataApi = await SetupFwData(fwDataProject, projectCode);
+            fwdataApi = await SetupFwData(fwDataProject, projectCode, onlyHarmony);
         }
         catch (SendReceiveException e)
         {
@@ -328,26 +342,50 @@ public class SyncWorker(
         }
 
         var projectSnapshot = await projectSnapshotService.GetProjectSnapshot(fwdataApi.Project);
+        PendingMerge? pendingMerge = null;
         var result = projectSnapshot is null
             ? await syncService.Import(miniLcmApi, fwdataApi)
-            : await syncService.Sync(miniLcmApi, fwdataApi, projectSnapshot);
+            : await syncService.Sync(miniLcmApi, fwdataApi, projectSnapshot, beforeSave: async merged =>
+            {
+                if (merged.FwdataChanges > 0) pendingMerge = await pendingMergeService.Start(miniLcmApi, fwDataProject);
+            });
 
         logger.LogInformation("{ImportOrSync} result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}",
             projectSnapshot is null ? "Import" : "Sync",
             result.CrdtChanges,
             result.FwdataChanges);
 
-        if (result.FwdataChanges == 0)
+        // Save only queues the write. Closing waits for it, so that Send/Receive doesn't read or replace a file that is still being written.
+        // Throws if saving failed: then nothing may be sent, and the snapshot must stay as it was.
+        await fwDataFactory.CloseSavedProjectAsync(fwDataProject);
+
+        /*
+        Notes:
+        1) If the merge changed fwdata, the project only gets its new snapshot once we know that the changes were successfully pushed.
+        Otherwise, the changes might have been rolled back. In that case, the next sync could overwrite CRDT data with old/rolled back FW data.
+        The new snapshot is taken before that, though: until then it waits in the pending merge.
+        2) We are intentionaly using the crdt API. This avoids issues when new data/fields don't yet get synced.
+        When we start syncing that data/those fields we need the snapshot to reflect the CRDT state, rather than the FW project,
+        otherwise existing FW data will never be synced to CRDT. Related to https://github.com/sillsdev/languageforge-lexbox/issues/1912
+        3) We should ALWAYS regenerate the snapshot even if no crdt or fwdata changes were detected.
+        If no crdt changes were detected we still might have pulled in crdt commits that were applied to fw.
+        If none of the changes needed to be applied to fw (i.e. also no fw changes), those same changes were maybe/presumably already made in fw as well.
+        If the same change was made in both fwdata and crdt, no changes would be detected, but we still need that change to get into the snapshot
+        */
+        if (pendingMerge is null)
         {
             logger.LogInformation("No Send/Receive needed after CRDT sync as no FW changes were made by the sync");
+            logger.LogInformation("Regenerating project snapshot");
+            await projectSnapshotService.RegenerateProjectSnapshot(miniLcmApi, fwdataApi.Project, keepBackup: false);
         }
         else
         {
-            var srResult2 = await srService.SendReceive(fwDataProject, projectCode);
+            // If it fails from here on, the merge stays pending, and the next sync finishes it (see SetupFwData)
+            var srResult2 = await srService.SendReceive(fwDataProject, projectCode, pendingMerge.CommitMessage);
             // HTTP 500 errors should be retried once before checking for success
             if (srResult2.InternalServerError)
             {
-                srResult2 = await srService.SendReceive(fwDataProject, projectCode);
+                srResult2 = await srService.SendReceive(fwDataProject, projectCode, pendingMerge.CommitMessage);
             }
             if (!srResult2.Success)
             {
@@ -363,27 +401,13 @@ public class SyncWorker(
             else
             {
                 logger.LogInformation("Send/Receive result after CRDT sync: {Output}", srResult2.Output);
+                pendingMergeService.Finish(fwDataProject);
             }
         }
 
         /*
-        Notes:
-        1) We defer regenerating the snapshot until we know the changes applied to fwdata were successfully pushed.
-        Otherwise, the changes might have been rolled back. In that case, the next sync could overwrite CRDT data with old/rolled back FW data.
-        2) We are intentionaly using the crdt API. This avoids issues when new data/fields don't yet get synced.
-        When we start syncing that data/those fields we need the snapshot to reflect the CRDT state, rather than the FW project,
-        otherwise existing FW data will never be synced to CRDT. Related to https://github.com/sillsdev/languageforge-lexbox/issues/1912
-        3) We should ALWAYS regenerate the snapshot even if no crdt or fwdata changes were detected.
-        If no crdt changes were detected we still might have pulled in crdt commits that were applied to fw.
-        If none of the changes needed to be applied to fw (i.e. also no fw changes), those same changes were maybe/presumably already made in fw as well.
-        If the same change was made in both fwdata and crdt, no changes would be detected, but we still need that change to get into the snapshot
-        */
-        logger.LogInformation("Regenerating project snapshot");
-        await projectSnapshotService.RegenerateProjectSnapshot(miniLcmApi, fwdataApi.Project, keepBackup: false);
-
-        /*
         Push new changes to Harmony (changes that came from FW)
-        Important: we only sync the Harmony project AFTER regenerating the snapshot.
+        Important: we only sync the Harmony project AFTER taking the snapshot.
         Otherwise, the sync could pull changes into the snapshot that were not respected during the sync.
         Could presumably be skipped if 0 CrdtChanges, but it's cheap.
         */
@@ -393,20 +417,38 @@ public class SyncWorker(
         return new SyncJobResult(result);
     }
 
-    protected virtual async Task<FwDataMiniLcmApi> SetupFwData(FwDataProject fwDataProject, string projectCode)
+    protected virtual async Task<FwDataMiniLcmApi> SetupFwData(FwDataProject fwDataProject, string projectCode, bool onlyHarmony)
     {
+        FinishInterruptedSave(fwDataProject);
+        var pendingMerge = await pendingMergeService.Get(fwDataProject);
+        // A Harmony sync leaves it to the next full sync, so that it works even if the merge can't be sent
+        var leavePendingMerge = onlyHarmony && pendingMerge is not null;
+        if (!leavePendingMerge && pendingMerge?.MayBeSaved(fwDataProject) is false)
+        {
+            // Must happen before a Send/Receive: that could commit something else with the id of this merge
+            logger.LogWarning("The merge {MergeId} from {StartedAt} was never saved to FwData, starting over", pendingMerge.Id, pendingMerge.StartedAt);
+            pendingMergeService.Abandon(fwDataProject);
+            pendingMerge = null;
+        }
+
         if (File.Exists(fwDataProject.FilePath))
         {
-            var pendingHgCommits = await srService.PendingCommitCountBothWays(fwDataProject, projectCode);
-            if (pendingHgCommits == 0)
+            if (leavePendingMerge)
+            {
+                logger.LogInformation("No Send/Receive before the Harmony sync, because the merge {MergeId} is pending", pendingMerge!.Id);
+            }
+            // A pending merge may not be committed yet, which isn't counted
+            else if (pendingMerge is null && await srService.PendingCommitCountBothWays(fwDataProject, projectCode) == 0)
             {
                 logger.LogInformation("No Send/Receive needed before CRDT sync as there are no pending commits");
             }
             else
             {
-                var srResult = await srService.SendReceive(fwDataProject, projectCode);
+                var srResult = await srService.SendReceive(fwDataProject, projectCode, pendingMerge?.CommitMessage);
                 if (!srResult.Success)
                 {
+                    if (pendingMerge is not null)
+                        logger.LogError("The merge {MergeId} from {StartedAt} still can't be sent, the next sync tries again", pendingMerge.Id, pendingMerge.StartedAt);
                     logger.LogError("Send/Receive before CRDT sync failed: {Output}", srResult.Output);
                     throw new SendReceiveException("Send/Receive before CRDT sync failed", srResult);
                 }
@@ -461,8 +503,36 @@ public class SyncWorker(
             }
         }
 
+        if (pendingMerge is not null && !leavePendingMerge) await FinishOrAbandon(pendingMerge, fwDataProject);
+
         var fwdataApi = fwDataFactory.GetFwDataMiniLcmApi(fwDataProject, true);
         return fwdataApi;
+    }
+
+    /// <summary>
+    /// liblcm writes a new file, renames the old one, and then renames the new one. If it was stopped before the last step,
+    /// there is no project file, which would look as if the project was never cloned.
+    /// </summary>
+    private void FinishInterruptedSave(FwDataProject fwDataProject)
+    {
+        var newFile = Path.ChangeExtension(fwDataProject.FilePath, "tmp");
+        if (File.Exists(fwDataProject.FilePath) || !File.Exists(newFile)) return;
+        logger.LogWarning("Finishing an interrupted save of {FwDataFile}", fwDataProject.FilePath);
+        File.Move(newFile, fwDataProject.FilePath);
+    }
+
+    private async Task FinishOrAbandon(PendingMerge pendingMerge, FwDataProject fwDataProject)
+    {
+        if (await srService.ContainsCommit(fwDataProject, pendingMerge.CommitMessage))
+        {
+            logger.LogInformation("The merge {MergeId} from {StartedAt} reached the repository, finishing it", pendingMerge.Id, pendingMerge.StartedAt);
+            pendingMergeService.Finish(fwDataProject);
+        }
+        else
+        {
+            logger.LogWarning("The merge {MergeId} from {StartedAt} isn't in the repository, starting over", pendingMerge.Id, pendingMerge.StartedAt);
+            pendingMergeService.Abandon(fwDataProject);
+        }
     }
 
     protected virtual async Task<CrdtProject> SetupCrdtProject(string crdtFile,

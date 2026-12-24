@@ -1,0 +1,351 @@
+using System.Xml.Linq;
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.LcmUtils;
+using FwDataMiniLcmBridge.Tests.Fixtures;
+using FwHeadless;
+using FwHeadless.Routes;
+using FwHeadless.Services;
+using FwLiteProjectSync;
+using LcmCrdt;
+using LexCore.Sync;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using MiniLcm;
+using MiniLcm.Models;
+using Moq;
+using SIL.Harmony;
+using SIL.Harmony.Core;
+
+namespace Testing.FwHeadless.Services;
+
+[CollectionDefinition(nameof(SyncSimulationTemplate))]
+public class SyncSimulationCollection : ICollectionFixture<SyncSimulationTemplate>;
+
+/// <summary>A project after its first sync, that every <see cref="SyncSimulation"/> starts from a copy of. Creating it takes seconds.</summary>
+public sealed class SyncSimulationTemplate : IAsyncLifetime
+{
+    internal DirectoryInfo Folder { get; } = Directory.CreateTempSubdirectory("sync-simulation-template-");
+    internal Guid ProjectId { get; } = Guid.NewGuid();
+    internal string InitialFwData { get; private set; } = "";
+    internal SyncSimulation.Word LiteWord { get; private set; } = null!;
+    internal SyncSimulation.Word FieldWorksWord { get; private set; } = null!;
+
+    public async Task InitializeAsync()
+    {
+        await using (var services = new ServiceCollection().AddTestFwDataBridge(mockProjectLoader: false).BuildServiceProvider())
+        {
+            var project = new FwDataProject("fw", Folder.CreateSubdirectory("original").FullName);
+            services.GetRequiredService<IProjectLoader>().NewProject(project, "en", "en").Dispose();
+            var factory = services.GetRequiredService<FwDataFactory>();
+            var api = factory.GetFwDataMiniLcmApi(project, false);
+            LiteWord = await CreateWord(api);
+            FieldWorksWord = await CreateWord(api);
+            api.Save();
+            await factory.CloseSavedProjectAsync(project);
+            InitialFwData = await File.ReadAllTextAsync(project.FilePath);
+        }
+
+        await using var simulation = new SyncSimulation(this, Folder.CreateSubdirectory("synced"));
+        await simulation.CreateLexboxProject();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+    }
+
+    private static async Task<SyncSimulation.Word> CreateWord(IMiniLcmApi api)
+    {
+        var entry = await api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "word" } },
+            Senses = [new Sense { Gloss = { { "en", SyncSimulation.InitialGloss } } }]
+        });
+        return new(entry.Id, entry.Senses.Single().Id);
+    }
+
+    public Task DisposeAsync()
+    {
+        Folder.Delete(recursive: true);
+        return Task.CompletedTask;
+    }
+
+    internal async Task<SyncSimulation> StartSimulation()
+    {
+        var folder = Directory.CreateTempSubdirectory("sync-simulation-");
+        var synced = Path.Combine(Folder.FullName, "synced");
+        foreach (var directory in Directory.GetDirectories(synced, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(folder.FullName, Path.GetRelativePath(synced, directory)));
+        foreach (var file in Directory.GetFiles(synced, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(folder.FullName, Path.GetRelativePath(synced, file)));
+        var simulation = new SyncSimulation(this, folder);
+        // the copied folder belongs to a repository that this simulation's hub doesn't know yet
+        simulation.Hub.CheckOut(simulation.FwDataProject);
+        return simulation;
+    }
+}
+
+/// <summary>Where FwHeadless can be killed outside of a Send/Receive, in the order of a sync</summary>
+public enum CrashPoint
+{
+    /// <summary>Everything is merged into the CRDT, and nothing is recorded or saved to FwData</summary>
+    BeforeRecordingTheMerge,
+    BeforeSavingFwData,
+    /// <summary>liblcm has renamed the old project file, but not the new one</summary>
+    WhileReplacingFwData,
+    AfterSendReceive,
+    AfterReplacingTheSnapshot,
+    BeforeUpload,
+    AfterUpload,
+}
+
+/// <summary>
+/// Runs the real <see cref="SyncWorker"/> with a real merge on real files: a sqlite database, a fwdata file and a snapshot.
+/// Fake are the Send/Receive (<see cref="FakeHgHub"/>), Lexbox and FW Lite (together one more database), and media.
+/// FW Lite users and FieldWorks users each have a word whose gloss they edit.
+/// </summary>
+internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryInfo folder) : IAsyncDisposable
+{
+    internal sealed record Word(Guid EntryId, Guid SenseId);
+
+    /// <summary>The glosses of the two words at one place</summary>
+    internal sealed record Glosses(string LiteWord, string FieldWorksWord);
+
+    public const string InitialGloss = "zero";
+    private const string ProjectCode = "test-project";
+
+    private readonly CrdtProject _lexboxProject = new("lexbox", Path.Combine(folder.FullName, "lexbox.sqlite"));
+    private ServiceProvider? _lexboxServices;
+
+    public FakeHgHub Hub { get; } = new(template.InitialFwData);
+    public Guid ProjectId => template.ProjectId;
+    public Word LiteWord => template.LiteWord;
+    public Word FieldWorksWord => template.FieldWorksWord;
+    public FwDataProject FwDataProject => Config.GetFwDataProject(ProjectCode, ProjectId);
+    public FwHeadlessConfig Config { get; } = new()
+    {
+        LexboxUrl = "https://test.lexbox.com/",
+        LexboxUsername = "test",
+        LexboxPassword = "test",
+        ProjectStorageRoot = folder.FullName,
+        MediaFileAuthority = "media.test"
+    };
+
+    /// <summary>Where the next sync that gets there is killed</summary>
+    public CrashPoint? NextCrash { get; set; }
+
+    public SyncHostedService SyncHostedService { get; } =
+        new(null!, NullLogger<SyncHostedService>.Instance, new MemoryCache(new MemoryCacheOptions()));
+
+    /// <summary>Runs when a pending merge is finished or given up</summary>
+    public Action? BeforeRemovingPendingMerge { get; set; }
+
+    private void CrashAt(CrashPoint point)
+    {
+        if (NextCrash != point) return;
+        NextCrash = null;
+        throw new SimulatedCrashException();
+    }
+
+    private ServiceProvider LexboxServices => _lexboxServices ??= BuildServices();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_lexboxServices is not null) await _lexboxServices.DisposeAsync();
+        // Pooled connections keep the files open. Release just those, because ClearAllPools breaks tests that run in parallel.
+        foreach (var file in folder.EnumerateFiles("*.sqlite", SearchOption.AllDirectories))
+        {
+            await using var connection = new SqliteConnection($"Data Source={file.FullName}");
+            SqliteConnection.ClearPool(connection);
+        }
+        // the template needs its files
+        if (folder.Parent?.FullName != template.Folder.FullName) folder.Delete(recursive: true);
+    }
+
+    public async Task CreateLexboxProject()
+    {
+        await LexboxServices.GetRequiredService<CrdtProjectsService>()
+            .CreateProject(new("lexbox", "lexbox", Id: ProjectId, DbPath: _lexboxProject.DbPath));
+    }
+
+    /// <summary>Every sync gets its own services, as if FwHeadless had been restarted</summary>
+    public async Task<SyncJobResult> Sync(bool onlyHarmony = false)
+    {
+        if (NextCrash == CrashPoint.WhileReplacingFwData)
+        {
+            Hub.BeforeNextSend += () =>
+            {
+                File.Move(FwDataProject.FilePath, Path.ChangeExtension(FwDataProject.FilePath, "tmp"));
+                CrashAt(CrashPoint.WhileReplacingFwData);
+            };
+        }
+        await using var services = BuildServices();
+        await using var scope = services.CreateAsyncScope();
+        return await ActivatorUtilities.CreateInstance<SyncWorker>(scope.ServiceProvider, ProjectId).ExecuteSync(CancellationToken.None, onlyHarmony);
+    }
+
+    /// <summary>Returns null if the sync was killed</summary>
+    public async Task<SyncJobResult?> SyncUnlessKilled()
+    {
+        try
+        {
+            return await Sync();
+        }
+        catch (SimulatedCrashException)
+        {
+            return null;
+        }
+    }
+
+    public async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateSnapshot(bool discardPendingMerge = false, bool whileSyncing = false)
+    {
+        await using var services = BuildServices();
+        await using var scope = services.CreateAsyncScope();
+        var projectContext = scope.ServiceProvider.GetRequiredService<CurrentProjectService>();
+        await projectContext.SetupProjectContext(new CrdtProject("crdt", Config.GetCrdtFile(ProjectCode, ProjectId)));
+        await using var dbContext = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var lastCommit = (await dbContext.Set<Commit>().ToArrayAsync()).DefaultOrder().Last();
+        if (whileSyncing) SyncHostedService.QueueJob(ProjectId);
+        return await MergeRoutes.RegenerateProjectSnapshot(ProjectId,
+            projectContext,
+            scope.ServiceProvider.GetRequiredService<IProjectLookupService>(),
+            scope.ServiceProvider.GetRequiredService<ProjectSnapshotService>(),
+            scope.ServiceProvider.GetRequiredService<PendingMergeService>(),
+            SyncHostedService,
+            scope.ServiceProvider.GetRequiredService<SnapshotAtCommitService>(),
+            Options.Create(Config),
+            lastCommit.Id,
+            discardPendingMerge: discardPendingMerge);
+    }
+
+    /// <summary>What an admin does to a broken repository</summary>
+    public void DeleteRepo() => Directory.Delete(FwDataProject.ProjectFolder, recursive: true);
+
+    public Task EditInLite(string gloss) => EditInLite(LiteWord, gloss);
+
+    public async Task EditInLite(Word word, string gloss)
+    {
+        await InLexbox(async (api, _) => await api.UpdateSense(word.EntryId, word.SenseId,
+            new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], gloss)));
+    }
+
+    /// <summary>An edit that reaches FwHeadless' own Harmony database at any time, e.g. through the lexicon API or a Harmony sync</summary>
+    public async Task EditOnServer(string gloss)
+    {
+        await using var services = BuildServices();
+        await using var scope = services.CreateAsyncScope();
+        var api = await scope.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", Config.GetCrdtFile(ProjectCode, ProjectId)));
+        await api.UpdateSense(LiteWord.EntryId, LiteWord.SenseId, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], gloss));
+    }
+
+    public void EditInFieldWorks(string gloss) => EditInFieldWorks(FieldWorksWord, gloss);
+
+    public void EditInFieldWorks(Word word, string gloss) => Hub.EditInFieldWorks(fwdata =>
+    {
+        var document = XDocument.Parse(fwdata, LoadOptions.PreserveWhitespace);
+        GlossElement(document, word).Value = gloss;
+        return document.Declaration + Environment.NewLine + document;
+    });
+
+    public Glosses GlossesInFieldWorks() => ReadFwData(Hub.ServerFwData);
+    public Glosses GlossesInFwDataFile() => ReadFwData(File.ReadAllText(FwDataProject.FilePath));
+
+    public async Task<Glosses> GlossesInLite()
+    {
+        var glosses = new Glosses("", "");
+        await InLexbox(async (api, _) => glosses = new Glosses(
+            (await api.GetSense(LiteWord.EntryId, LiteWord.SenseId))!.Gloss["en"],
+            (await api.GetSense(FieldWorksWord.EntryId, FieldWorksWord.SenseId))!.Gloss["en"]));
+        return glosses;
+    }
+
+    public async Task<Glosses> GlossesInSnapshot()
+    {
+        await using var scope = LexboxServices.CreateAsyncScope();
+        var snapshot = await scope.ServiceProvider.GetRequiredService<ProjectSnapshotService>().GetProjectSnapshot(FwDataProject);
+        string Gloss(Word word) => snapshot!.Entries.Single(e => e.Id == word.EntryId).Senses.Single().Gloss["en"];
+        return new(Gloss(LiteWord), Gloss(FieldWorksWord));
+    }
+
+    /// <summary>All the places a finished sync should leave the same</summary>
+    public async Task<Glosses[]> GlossesEverywhere() =>
+        [await GlossesInLite(), GlossesInFieldWorks(), GlossesInFwDataFile(), await GlossesInSnapshot()];
+
+    private Glosses ReadFwData(string fwdata)
+    {
+        var document = XDocument.Parse(fwdata);
+        return new(GlossElement(document, LiteWord).Value, GlossElement(document, FieldWorksWord).Value);
+    }
+
+    private static XElement GlossElement(XDocument fwdata, Word word) => fwdata.Root!.Elements("rt")
+        .Single(rt => rt.Attribute("guid")!.Value == word.SenseId.ToString())
+        .Element("Gloss")!.Elements("AUni").Single(uni => uni.Attribute("ws")!.Value == "en");
+
+    private async Task InLexbox(Func<IMiniLcmApi, DataModel, Task> action)
+    {
+        await using var scope = LexboxServices.CreateAsyncScope();
+        var api = await scope.ServiceProvider.OpenCrdtProject(_lexboxProject);
+        await action(api, scope.ServiceProvider.GetRequiredService<DataModel>());
+    }
+
+    private ServiceProvider BuildServices()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(Options.Create(Config));
+        services.AddTestFwDataBridge(mockProjectLoader: false);
+        services.AddLcmCrdtClientCore();
+        services.Configure<LcmCrdtConfig>(c => c.ProjectPath = folder.FullName);
+        services.AddFwLiteProjectSync();
+        services.AddScoped<PendingMergeService>(sp => new KillablePendingMerges(this, sp.GetRequiredService<ProjectSnapshotService>()));
+        services.AddSingleton<ISendReceiveService>(Hub);
+        services.AddSingleton(Mock.Of<ISyncJobStatusService>());
+        services.AddSingleton(Mock.Of<IProjectMetadataService>());
+        services.AddSingleton(Mock.Of<IProjectLookupService>(s => s.GetProjectCode(ProjectId) == ValueTask.FromResult<string?>(ProjectCode)));
+        SyncWorkerTestHarness.AddFakeLexboxConnection(services, Config);
+        SyncWorkerTestHarness.AddFakeMedia(services, Config, Hub);
+        services.AddScoped<CrdtSyncService>(sp => new FakeLexboxSync(this, sp.GetRequiredService<DataModel>()));
+        return services.BuildServiceProvider(validateScopes: true);
+    }
+
+    private sealed class FakeLexboxSync(SyncSimulation simulation, DataModel dataModel)
+        : CrdtSyncService(null!, null!, null!, null!, NullLogger<CrdtSyncService>.Instance)
+    {
+        public override async Task SyncHarmonyProject()
+        {
+            // the first Harmony sync of a run is before the merge
+            var isUpload = _syncs++ > 0;
+            if (isUpload) simulation.CrashAt(CrashPoint.BeforeUpload);
+            await simulation.InLexbox(async (_, lexbox) => (await dataModel.SyncWith(lexbox)).IsSynced.Should().BeTrue());
+            if (isUpload) simulation.CrashAt(CrashPoint.AfterUpload);
+        }
+
+        private int _syncs;
+    }
+
+    private sealed class KillablePendingMerges(SyncSimulation simulation, ProjectSnapshotService snapshots) : PendingMergeService(snapshots)
+    {
+        public override async Task<PendingMerge> Start(IMiniLcmReadApi crdtApi, FwDataProject project)
+        {
+            simulation.CrashAt(CrashPoint.BeforeRecordingTheMerge);
+            var pendingMerge = await base.Start(crdtApi, project);
+            simulation.CrashAt(CrashPoint.BeforeSavingFwData);
+            return pendingMerge;
+        }
+
+        public override void Finish(FwDataProject project)
+        {
+            simulation.CrashAt(CrashPoint.AfterSendReceive);
+            base.Finish(project);
+        }
+
+        protected override void Remove(FwDataProject project)
+        {
+            simulation.BeforeRemovingPendingMerge?.Invoke();
+            simulation.CrashAt(CrashPoint.AfterReplacingTheSnapshot);
+            base.Remove(project);
+        }
+    }
+}
