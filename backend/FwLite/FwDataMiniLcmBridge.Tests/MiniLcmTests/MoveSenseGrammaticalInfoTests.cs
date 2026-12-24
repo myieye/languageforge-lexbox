@@ -177,6 +177,49 @@ public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisp
     }
 
     [Fact]
+    public async Task MovedSubsenseUsesTheEqualMsaOfItsNewEntry()
+    {
+        var noun = await CreatePartOfSpeech("noun");
+        var newEntry = await CreateEntry(noun);
+        var subsense = AddSubsense((await CreateEntry(noun)).SensesOS[0]);
+
+        await _api.MoveSense(newEntry.Guid, subsense.Guid, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        newEntry.MorphoSyntaxAnalysesOC.Should().ContainSingle().Which.Should().Be(subsense.MorphoSyntaxAnalysisRA);
+    }
+
+    [Fact]
+    public async Task MsaThatTheOldEntryStillUsesIsLeftAlone()
+    {
+        var oldEntry = await CreateEntry(await CreatePartOfSpeech("noun"));
+        var newEntry = await CreateEntry(await CreatePartOfSpeech("verb"));
+        var staying = oldEntry.SensesOS[0];
+        var msa = staying.MorphoSyntaxAnalysisRA;
+        var subsense = AddSubsense(staying);
+        var bundle = AddTextAnalysis(staying);
+        Edit(() => bundle.SenseRA = null);
+
+        await _api.MoveSense(newEntry.Guid, subsense.Guid, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        staying.MorphoSyntaxAnalysisRA.Should().Be(msa);
+        bundle.MsaRA.Should().Be(msa);
+    }
+
+    [Fact]
+    public async Task ReorderedSenseKeepsItsMsa()
+    {
+        var entry = await CreateEntry(await CreatePartOfSpeech("noun"));
+        var sense = entry.SensesOS[0];
+        var msa = sense.MorphoSyntaxAnalysisRA;
+        await _api.CreateSense(entry.Guid, new Sense { Gloss = { { "en", "second" } } });
+
+        await _api.MoveSense(entry.Guid, sense.Guid, new BetweenPosition(entry.SensesOS[1].Guid, null));
+
+        entry.SensesOS[1].Should().Be(sense);
+        sense.MorphoSyntaxAnalysisRA.Should().Be(msa);
+    }
+
+    [Fact]
     public async Task SenseWithAnMsaOfAThirdEntryCanBeMoved()
     {
         var noun = await CreatePartOfSpeech("noun");
