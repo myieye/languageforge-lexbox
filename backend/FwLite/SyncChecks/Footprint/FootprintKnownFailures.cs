@@ -136,7 +136,6 @@ public static class FootprintKnownFailures
             "Sync creates a private writing system in FLEx without the language name it has in FwLite. Every later sync then fails, because WritingSystemValidator requires a name. The font isn't copied either, on purpose.",
             "WritingSystemTests.PrivateWritingSystem_AddedInFwLite",
         [
-            new(Damaged, "LangProject.VernWss"),
             new(SidesDiffer, "WritingSystems.Vernacular.Name"),
             new(SidesDiffer, "WritingSystems.Vernacular.Font"),
             new(Crash, "Second sync: ValidationException in MiniLcmValidators.ValidateAndThrow"),

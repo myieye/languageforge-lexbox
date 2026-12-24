@@ -44,8 +44,9 @@ public abstract class FlexJudgeTests(ITestOutputHelper output)
                 await edit(fwLite.UserApi);
                 var sync = await SyncStep.Run(fwLite, flex);
                 changed.UnionWith(RawChanges.Between(sync.FlexBefore, sync.FlexAfter, new HashSet<string>()).Select(c => c.SubjectWithoutWritingSystem.Split(" (")[0]));
-                // Judging takes longest, so what is created and changed is judged together, and what is moved and deleted
-                after = step is "Change" or "Delete" ? await FlexJudges.Judge(workspace, flex, fwLite) : null;
+                // Judging takes longest, so what is moved is judged together with what is deleted.
+                // What is created can't wait: the next sync corrects some of it.
+                after = step == "Move" ? null : await FlexJudges.Judge(workspace, flex, fwLite);
             }
             catch (Exception e)
             {
