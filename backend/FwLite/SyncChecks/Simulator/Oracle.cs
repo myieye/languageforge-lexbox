@@ -55,6 +55,8 @@ public class Oracle(EditLog log, PlaceState start, Func<ValueEdit, IReadOnlyList
         else if (candidates.FirstOrDefault(edit => edit.Value == found) is not { } winner)
         {
             var kind = edits.Any(edit => edit.Value == found) ? FindingKind.Reverted : found == original ? FindingKind.LostEdit : FindingKind.UnexplainedValue;
+            // Only what a conflict takes away may be excused, so a value that nobody entered is never
+            if (kind != FindingKind.UnexplainedValue && candidates.All(LostToADeleteThatFlexUndid)) kind = FindingKind.OverwrittenByDelete;
             yield return new Finding(kind, field.Subject);
         }
         else
@@ -66,12 +68,21 @@ public class Oracle(EditLog log, PlaceState start, Func<ValueEdit, IReadOnlyList
         }
     }
 
+    /// <summary>
+    /// An FwLite edit is gone when a delete wins over it. If a FLEx user who knew of neither then sends an edit of the same object,
+    /// FLEx brings it back the way they have it, so without the edit from FwLite.
+    /// </summary>
+    private bool LostToADeleteThatFlexUndid(ValueEdit edit) => edit.App == App.FwLite && log.Edits.OfType<Deletion>().Any(deletion =>
+        !deletion.Known.Contains(edit.Number) && !edit.Known.Contains(deletion.Number) && DeletedWith(deletion) is var deleted && deleted.Contains(edit.Field.Object)
+        && log.Edits.OfType<ValueEdit>().Any(other => other.App == App.Flex && deleted.Contains(other.Field.Object)
+            && !other.Known.Contains(deletion.Number) && !deletion.Known.Contains(other.Number) && !other.Known.Contains(edit.Number)));
+
     private IEnumerable<Finding> JudgeObject(string name, PlaceState place)
     {
         var subject = Field.ClassOf(name);
         var exists = place.Objects.Contains(name);
-        var deletions = log.Edits.OfType<Deletion>().Where(deletion => deletion.Object == name || deletion.Contents.Contains(name)).ToArray();
-        var deleted = deletions.SelectMany(deletion => deletion.Contents.Append(deletion.Object)).ToHashSet();
+        var deletions = log.Edits.OfType<Deletion>().Where(deletion => DeletedWith(deletion).Contains(name)).ToArray();
+        var deleted = deletions.SelectMany(DeletedWith).ToHashSet();
         // Nobody who deleted it knew of these, so FLEx may bring the object back for them, with everything that was in it
         var unknownEdits = log.Edits.OfType<ValueEdit>()
             .Where(edit => deleted.Contains(edit.Field.Object) && !deletions.Any(deletion => deletion.Known.Contains(edit.Number))).ToArray();
@@ -88,6 +99,18 @@ public class Oracle(EditLog log, PlaceState start, Func<ValueEdit, IReadOnlyList
             // Said once, for the object that was deleted
             else if (deletions.Any(deletion => deletion.Object == name) && lostEdits > 0) yield return new Finding(FindingKind.OverwrittenByDelete, subject, lostEdits);
         }
+    }
+
+    /// <summary>What goes with a deleted object: what its author saw in it, and what others put there without knowing that it was deleted.</summary>
+    private HashSet<string> DeletedWith(Deletion deletion)
+    {
+        HashSet<string> deleted = [.. deletion.Contents, deletion.Object];
+        // An object is created before anything is put in it, so one pass finds what is nested too
+        foreach (var put in log.Edits.OfType<ValueEdit>().Where(edit => edit.Field.Name == Field.Owner && !deletion.Known.Contains(edit.Number) && !edit.Known.Contains(deletion.Number)))
+        {
+            if (put.Value is not null && deleted.Contains(put.Value)) deleted.Add(put.Field.Object);
+        }
+        return deleted;
     }
 
     // Where a moved item belongs depends on the other moves. That the rest keeps its order doesn't.

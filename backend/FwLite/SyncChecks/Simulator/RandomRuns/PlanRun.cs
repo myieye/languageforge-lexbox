@@ -210,6 +210,18 @@ public sealed partial class PlanRun : IAsyncDisposable
         var state = device.State;
         switch (words)
         {
+            // An app has one version of the entry from when the user opened it, and must not take what has arrived since for something they changed
+            case ["edits", var fieldName, "of", var target, "opened", "before", "a", "sync"] when Has(target.TrimEnd(',')):
+            {
+                target = target.TrimEnd(',');
+                var opened = device.EntryWith(target);
+                await Sync(device, "syncs");
+                await device.Look();
+                // Whoever finds the entry deleted has nowhere to save it
+                if (device.Shown.Entries.Any(entry => entry.Id == opened.Id) && device.State.Objects.Contains(LogName(target)) && device.EntryWith(target).Id == opened.Id)
+                    await SetText(target, fieldName, _log.NextText(device.Name), opened);
+                return true;
+            }
             case ["edits", var fieldName, "of", var target] when Has(target):
             {
                 var text = _log.NextText(device.Name);
@@ -282,10 +294,10 @@ public sealed partial class PlanRun : IAsyncDisposable
 
         void Created(string name) => _log.Create(device.Name, App.FwLite, name);
 
-        async Task<bool> SetText(string target, string fieldName, string? text)
+        async Task<bool> SetText(string target, string fieldName, string? text, Entry? opened = null)
         {
             var field = TextField(target, fieldName);
-            return await Log(() => device.SetText(target, field, text), () => SetValue(field, text));
+            return await Log(() => device.SetText(target, field, text, opened), () => SetValue(field, text));
         }
 
         // Between the neighbours that the user sees, as the app does it
@@ -481,9 +493,11 @@ public sealed partial class PlanRun : IAsyncDisposable
             await device.User.Restart();
             await Check(device, atEverything: true);
             if (_findings.Count > 0) return;
+            _findings.AddRange(await SearchIndex.FindDifferences(device.User.Database, device.Shown));
             shown.Add(device.ShownAsText());
             await CheckReplay(device);
         }
+        _findings.AddRange(CommitAuthors.Check(_lexbox.Commits.Skip(_template!.Value.Commits.Count), _devices.Values.ToDictionary(device => device.User.ClientId, device => device.Name[..1])));
         // Also what plans don't edit, and the log knows nothing of
         if (shown.Count > 1) _findings.Add(new Finding(FindingKind.DevicesDiffer, "(project)"));
     }

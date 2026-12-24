@@ -71,7 +71,7 @@ public class PlanGenerator(int seed, bool withOpenBugs = false)
             < 0.65 => PickOf('s') is { } sense ? $"sets {FinalState.PartOfSpeech} of {sense} to {(Chance(0.15) ? "none" : PickOf('p') ?? "none")}" : null,
             < 0.71 => PickOf('s') is { } sense ? ToggleDomain(sense, Pick("d1", "d2")) : null,
             < 0.75 => PickFilledText(),
-            _ => PickOf('e', 's', 's', 's', 'x') is { } target ? $"edits {TextOf(target)} of {target}" : null,
+            _ => PickOf('e', 's', 's', 's', 'x') is { } target ? $"edits {TextOf(target)} of {target}{(Chance(0.3) ? ", opened before a sync" : "")}" : null,
         };
 
         string? PickOf(params char[] letters)

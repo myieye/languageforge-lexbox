@@ -26,6 +26,9 @@ public static class UntouchedData
         var created = log.Edits.OfType<Creation>().Select(creation => creation.Object).ToHashSet();
         var added = result.Objects.Values.Where(obj => created.Contains(NameOf(obj))).ToArray();
         var withAddedSense = added.Select(obj => obj.OwnerId!).ToHashSet();
+        // Nor does a list have what was deleted from it
+        withAddedSense.UnionWith(before.Objects.Values.Where(obj => obj.OwnerId is not null && deleted.Contains(NameOf(obj))).Select(obj => obj.OwnerId!));
+        var reordered = log.Edits.OfType<Reorder>().Select(reorder => reorder.List).ToHashSet();
         skipped.UnionWith(added.SelectMany(result.WithOwned).Select(obj => obj.Id));
         // The same goes for a sense that was moved, but not for what is in it
         var moved = edited.Where(field => field.Name == Field.Owner).Select(field => field.Object).Except(created).ToHashSet();
@@ -40,14 +43,18 @@ public static class UntouchedData
             {
                 OwnerId = moved.Contains(NameOf(obj)) ? null : obj.OwnerId,
                 Parts = obj.Parts.Where(part => !IsEdited(obj, part.Key)).ToDictionary(),
-                OwnedObjects = obj.OwnedObjects.Where(owned => !(owned.Key == "Senses" && withAddedSense.Contains(obj.Id)) && !(owned.Key == GrammaticalInfo && withNewGrammaticalInfo.Contains(obj.Id))).ToDictionary(),
+                OwnedObjects = obj.OwnedObjects.Where(owned => !(owned.Key is "Senses" or "Examples" && MayDiffer(obj)) && !(owned.Key == GrammaticalInfo && withNewGrammaticalInfo.Contains(obj.Id))).ToDictionary(),
             }));
+
+        // The oracle judges the order of these too
+        bool MayDiffer(RawObject owner) => withAddedSense.Contains(owner.Id) || reordered.Contains(NameOf(owner));
 
         bool IsEdited(RawObject obj, PropertyPart part) => part.Property switch
         {
             DateModified => true,
             GrammaticalInfo => withNewGrammaticalInfo.Contains(obj.Id),
-            "Senses" when withAddedSense.Contains(obj.Id) => true,
+            "Senses" or "Examples" when MayDiffer(obj) => true,
+            FinalState.SemanticDomains => edited.Any(field => field.Object == NameOf(obj) && field.Name == FinalState.SemanticDomains),
             "MorphoSyntaxAnalysis" when moved.Contains(NameOf(obj)) => true,
             "MorphoSyntaxAnalysis" or "(part of speech)" => edited.Contains(new(NameOf(obj), FinalState.PartOfSpeech)),
             _ => edited.Contains(new(NameOf(obj), part.Property, part.WritingSystem)),

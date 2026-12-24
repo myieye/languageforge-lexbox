@@ -74,6 +74,8 @@ public enum FindingKind
     NeverSettles,
     /// <summary>FwHeadless can't sync the project any more, whatever the users do.</summary>
     Stuck,
+    /// <summary>The history names somebody else as the author of an edit, or nobody.</summary>
+    WrongAuthor,
     /// <summary>What FwHeadless reports about a sync isn't what happened.</summary>
     WrongReport,
 }
