@@ -187,6 +187,45 @@ public class CurrentProjectServiceTests : IAsyncLifetime
         service.ProjectData.Name.Should().Be("test-data-setup-works-in-new-instance");
     }
 
+    // A queued sync still has a project the user deleted in the meantime. An empty file left at its path would count
+    // as a local project and stop the user from downloading it again.
+    [Fact]
+    public async Task OpeningADeletedProjectDoesNotCreateItsFile()
+    {
+        var project = await CreateProject("deleted-before-open");
+        await _serviceScope.ServiceProvider.GetRequiredService<CrdtProjectsService>().DeleteProject(project.Name);
+
+        var open = async () => await _service.SetupProjectContext(project);
+
+        await open.Should().ThrowAsync<SqliteException>();
+        File.Exists(project.DbPath).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task UsingAProjectDeletedWhileItWasOpenDoesNotCreateItsFile()
+    {
+        var project = await CreateProject("deleted-while-open");
+        await _service.SetupProjectContext(project);
+        await _serviceScope.ServiceProvider.GetRequiredService<CrdtProjectsService>().DeleteProject(project.Name);
+
+        var use = async () => await _service.RefreshProjectData();
+
+        await use.Should().ThrowAsync<SqliteException>();
+        File.Exists(project.DbPath).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ANewProjectUsesWriteAheadLogging()
+    {
+        // Without it, a sync and the UI block each other
+        var project = await CreateProject("journal-mode");
+        await using var connection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(project.DbPath));
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA journal_mode";
+        (await command.ExecuteScalarAsync()).Should().Be("wal");
+    }
+
     private async Task<LcmCrdtDbContext> NewDbContext(CrdtProject project)
     {
         var (_, scope, service) = NewInstance();
