@@ -1,9 +1,12 @@
-using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Media;
+using FwDataMiniLcmBridge;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SIL.IO;
+using SIL.LCModel;
 using SyncChecks.Checks;
 
 namespace SyncChecks.Projects;
@@ -14,7 +17,7 @@ namespace SyncChecks.Projects;
 /// </summary>
 public sealed class Workspace : IAsyncDisposable
 {
-    private readonly string _folder = Path.Combine(TestData.WorkspacesFolder, Guid.NewGuid().ToString("N"));
+    public string Folder { get; } = Path.Combine(TestData.WorkspacesFolder, Guid.NewGuid().ToString("N"));
     private readonly ServiceProvider _services;
     private readonly List<AsyncServiceScope> _scopes = [];
 
@@ -41,8 +44,8 @@ public sealed class Workspace : IAsyncDisposable
             .BuildServiceProvider();
     }
 
-    private string FlexFolder => Path.Combine(_folder, "flex");
-    private string FwLiteFolder => Path.Combine(_folder, "fwlite");
+    private string FlexFolder => Path.Combine(Folder, "flex");
+    private string FwLiteFolder => Path.Combine(Folder, "fwlite");
 
     /// <param name="createFiles">Puts the project's files in place</param>
     public async Task<FlexProject> AddFlexProject(string name, Action<FwDataProject> createFiles)
@@ -56,26 +59,63 @@ public sealed class Workspace : IAsyncDisposable
         return flex;
     }
 
+    /// <param name="fill">Adds content to the new project</param>
+    public async Task<FlexProject> AddGeneratedProject(string name, string[] analysisWritingSystems, string[] vernacularWritingSystems, Action<LcmCache> fill)
+    {
+        var project = new FwDataProject(name, FlexFolder);
+        lock (ProcessHome.WritingSystemsLock)
+        {
+            // Disposing it waits until liblcm has written the file
+            using var cache = _services.GetRequiredService<IProjectLoader>().NewProject(project, analysisWritingSystems, vernacularWritingSystems);
+            fill(cache);
+        }
+        return new FlexProject(project, _services.GetRequiredService<FwDataFactory>());
+    }
+
+    /// <summary>Opens a project without FwLite code around it.</summary>
+    public LcmCache OpenCache(FlexProject flex) => _services.GetRequiredService<IProjectLoader>().LoadCache(flex.Project);
+
+    /// <summary>Copies a FLEx project from another workspace, with its synced state.</summary>
+    public FlexProject AddCopy(FlexProject original)
+    {
+        var copy = new FlexProject(new FwDataProject(original.Project.Name, FlexFolder), _services.GetRequiredService<FwDataFactory>(), original);
+        DirectoryHelper.Copy(original.Project.ProjectFolder, copy.Project.ProjectFolder);
+        File.Copy(original.SyncedStatePath, copy.SyncedStatePath);
+        return copy;
+    }
+
+    /// <summary>Copies an FwLite project from another workspace.</summary>
+    public async Task<FwLiteProject> AddCopy(FwLiteProject original)
+    {
+        var path = Path.Combine(FwLiteFolder, Path.GetFileName(original.Api.Project.DbPath));
+        await original.CopyTo(path);
+        return await Open(new CrdtProject(original.Api.Project.Name, path));
+    }
+
     /// <summary>Creates an FwLite project from a FLEx project that hasn't been synced before.</summary>
     public async Task<FwLiteProject> Import(FlexProject flex, string code)
     {
-        // A scope can only hold one open FwLite project
-        var scope = _services.CreateAsyncScope();
-        _scopes.Add(scope);
         using var flexApi = flex.Open();
-        var project = await scope.ServiceProvider.GetRequiredService<CrdtProjectsService>()
-            .CreateProject(new(code, code, FwProjectId: flexApi.ProjectId));
-        var fwLite = new FwLiteProject((CrdtMiniLcmApi)await scope.ServiceProvider.OpenCrdtProject(project), scope.ServiceProvider);
+        var fwLite = await Open(await _services.GetRequiredService<CrdtProjectsService>()
+            .CreateProject(new(code, code, FwProjectId: flexApi.ProjectId)));
         await fwLite.Sync(flexApi);
         await fwLite.SaveSyncedState(flex);
         await flex.CloseAndWaitUntilWritten();
         return fwLite;
     }
 
+    private async Task<FwLiteProject> Open(CrdtProject project)
+    {
+        // A scope can only hold one open FwLite project
+        var scope = _services.CreateAsyncScope();
+        _scopes.Add(scope);
+        return new((CrdtMiniLcmApi)await scope.ServiceProvider.OpenCrdtProject(project), scope.ServiceProvider);
+    }
+
     public async ValueTask DisposeAsync()
     {
         foreach (var scope in _scopes) await scope.DisposeAsync();
         await _services.DisposeAsync();
-        if (Environment.GetEnvironmentVariable(TestData.KeepWorkspacesVariable) != "1") Directory.Delete(_folder, true);
+        if (Environment.GetEnvironmentVariable(TestData.KeepWorkspacesVariable) != "1") Directory.Delete(Folder, true);
     }
 }

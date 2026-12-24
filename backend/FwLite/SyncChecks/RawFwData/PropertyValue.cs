@@ -60,11 +60,14 @@ public static class PropertyValue
             : x.Value == y.Value);
 
     private static bool IsEmpty(XElement? value) =>
-        value is null || (value.Value == "" && value.Attributes().All(a => a.Name == "ws") && value.Descendants().All(d => d.Name.LocalName is "Run" or "Str" or "Uni"));
+        value is null || (value.Value == "" && value.DescendantsAndSelf().SelectMany(MeaningfulAttributes).All(a => a.Name == "ws") && value.Descendants().All(d => d.Name.LocalName is "Run" or "Str" or "Uni"));
 
     // xml:space only says how to read the file. Some old merges left it without its prefix.
+    private static IEnumerable<XAttribute> MeaningfulAttributes(XElement element) =>
+        element.Attributes().Where(a => !a.IsNamespaceDeclaration && a.Name.LocalName != "space");
+
     private static string Attributes(XElement element) =>
-        string.Join('\n', element.Attributes().Where(a => !a.IsNamespaceDeclaration && a.Name.LocalName != "space").OrderBy(a => a.Name.ToString()).Select(a => $"{a.Name}={a.Value}"));
+        string.Join('\n', MeaningfulAttributes(element).OrderBy(a => a.Name.ToString()).Select(a => $"{a.Name}={a.Value}"));
 
     // Null for anything that isn't text. Plain text counts as a single run.
     private static List<(string Format, string Text)>? Runs(XElement value) => value.Name.LocalName switch
@@ -75,10 +78,13 @@ public static class PropertyValue
         _ => null,
     };
 
+    // An embedded object or link is a run without text that has its id as an attribute, so only a run without other attributes is really empty
+    private static bool IsEmptyRun((string Format, string Text) run) => run.Text == "" && (run.Format == "" || run.Format.StartsWith("ws=") && !run.Format.Contains('\n'));
+
     private static List<(string Format, string Text)> MergeEqualNeighbours(List<(string Format, string Text)> runs)
     {
         var merged = new List<(string Format, string Text)>();
-        foreach (var run in runs.Where(r => r.Text != ""))
+        foreach (var run in runs.Where(r => !IsEmptyRun(r)))
         {
             if (merged.Count > 0 && merged[^1].Format == run.Format) merged[^1] = (run.Format, merged[^1].Text + run.Text);
             else merged.Add(run);

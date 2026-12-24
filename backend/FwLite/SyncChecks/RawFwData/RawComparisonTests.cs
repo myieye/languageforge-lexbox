@@ -218,6 +218,14 @@ public class RawComparisonTests
     }
 
     [Theory]
+    [InlineData("""<Run ws="en">a</Run><Run ws="en" moveableObj="1" />""", """<Run ws="en">a</Run><Run ws="en" moveableObj="2" />""")]
+    [InlineData("""<Run ws="en">a</Run><Run ws="en" moveableObj="1" />""", """<Run ws="en">a</Run>""")]
+    [InlineData("""<Run ws="en" moveableObj="1" />""", """<Run ws="en" />""")]
+    public void ObjectEmbeddedInText_IsNotAnEmptyRun(string before, string after) =>
+        Compare(Sense(Definition(before)), Sense(Definition(before)), Sense(Definition(after))).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.Definition (StyleOnly)"));
+
+    [Theory]
     [InlineData("""<Run ws="en">ab</Run>""", """<Run ws="en">a</Run><Run ws="en">b</Run>""")]
     [InlineData("""<Run ws="en">ab</Run>""", """<Run ws="en">ab</Run><Run ws="fr" />""")]
     public void TextSplitIntoOtherRuns_IsIgnoredOnlyWhereListed(string before, string after)
@@ -234,6 +242,15 @@ public class RawComparisonTests
         Compare(Sense(""), Sense(""), Sense(Gloss(""))).Findings
             .Should().Equal(new Finding(FindingKind.Damaged, "LexSense.Gloss (EmptyVsMissing)"));
     }
+
+    [Theory]
+    [InlineData("""<Run ws="en" />""", "LexSense.Definition (EmptyVsMissing)")]
+    [InlineData("""<Run space="preserve" ws="en" />""", "LexSense.Definition (EmptyVsMissing)")]
+    [InlineData("""<Run xml:space="preserve" ws="en"></Run>""", "LexSense.Definition (EmptyVsMissing)")]
+    [InlineData("""<Run ws="en" moveableObj="1" />""", "LexSense.Definition")]
+    public void TextWithoutCharactersRemoved_IsEmptyUnlessItHasAnObject(string run, string expected) =>
+        Compare(Sense(Definition(run)), Sense(Definition(run)), Sense("")).Findings
+            .Should().Equal(new Finding(FindingKind.Damaged, expected));
 
     [Fact]
     public void DateInAnotherFormat_IsTheSame()
