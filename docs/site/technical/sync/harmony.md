@@ -22,8 +22,9 @@ document. Every edit becomes a *change* inside a *commit*; syncing is just excha
 Nothing is ever overwritten in the log: a sync only adds commits the other side is missing, in both directions.
 
 To find those, each side reports per client id how many commits it has, a hash of their ids and the time of the newest.
-Normally only commits after that time are sent. When the count or hash shows that an older one is missing, that
-client's whole history is sent and the receiver skips what it has.
+Normally only commits after that time are sent. When the count or hash shows that older ones are missing, the hash
+usually tells which, and those are sent too. When it doesn't, that client's whole history is sent and the receiver skips
+what it has.
 
 ## What triggers a client sync
 

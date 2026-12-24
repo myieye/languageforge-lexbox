@@ -11,8 +11,8 @@ namespace Testing.LexCore.Services;
 
 /// <summary>
 /// Phones update late, so clients with the released Harmony sync through a server that has the new one and the other
-/// way round. A gap (a commit written at or before a head that was already sent) must reach everyone, and its repair,
-/// sending the client's whole history, must stop once it is done.
+/// way round. A gap (a commit written at or before a head that was already sent) must reach everyone, and its repair
+/// must stay small and stop once it is done.
 /// </summary>
 [Collection(nameof(TestingServicesFixture))]
 [Trait("Category", "RequiresDb")]
@@ -167,7 +167,7 @@ public class HarmonyMixedVersionTests
 
     [Theory]
     [MemberData(nameof(AllVersions))]
-    public async Task WhileTheWriterKeepsWriting_TheWholeHistoryIsSentOnceAtMost(bool writerUpdated, bool serverUpdated, bool readerUpdated)
+    public async Task WhileTheWriterKeepsWriting_OnlyTheMissingCommitIsSentAgain(bool writerUpdated, bool serverUpdated, bool readerUpdated)
     {
         var clientId = Guid.NewGuid();
         var writer = new InMemoryPeer(writerUpdated);
@@ -187,9 +187,9 @@ public class HarmonyMixedVersionTests
             down.Add((await Sync(reader, server)).Down);
         }
 
-        //11 commits, the one in the gap and the new one
-        up.Should().Equal(writerUpdated ? [13, 1, 1, 1] : [1, 1, 1, 1]);
-        down.Should().Equal(writerUpdated && serverUpdated ? [13, 1, 1, 1] : [1, 1, 1, 1]);
+        //the one in the gap and the new one
+        up.Should().Equal(writerUpdated ? [2, 1, 1, 1] : [1, 1, 1, 1]);
+        down.Should().Equal(writerUpdated && serverUpdated ? [2, 1, 1, 1] : [1, 1, 1, 1]);
     }
 
     /// <summary>a client restored from a backup lacks commits it once sent, so both sides hold some that the other lacks</summary>
@@ -222,26 +222,45 @@ public class HarmonyMixedVersionTests
 
     /// <summary>
     /// Some projects hold one commit id under a different client id on each side. The server skips ids it has, so the two
-    /// never agree and the history is sent on every sync. That was already so for syncs without new commits.
-    /// This only checks that nothing is stored or announced for it.
+    /// never agree. An updated side sends that one commit on every sync, a released one the whole history on syncs without
+    /// new commits. Nothing is stored or announced for it.
     /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AnIdUnderTwoClientIds_IsResentButNeverCountsAsNew(bool clientUpdated)
+    public async Task AnIdUnderTwoClientIds_CostsOneCommitAndNeverCountsAsNew(bool clientUpdated)
     {
         var clientId = Guid.NewGuid();
         var sharedId = Guid.NewGuid();
         var server = await CreateServer(updated: true);
         var client = new InMemoryPeer(clientUpdated);
-        await server.Add([NewCommit(Guid.NewGuid(), Start, sharedId)]);
-        await client.Add([NewCommit(clientId, Start, sharedId), NewCommit(clientId, Start.AddSeconds(1))]);
+        var otherClientId = Guid.NewGuid();
+        await server.Add([NewCommit(otherClientId, Start, sharedId),
+            .. Enumerable.Range(1, 20).Select(i => NewCommit(otherClientId, Start.AddSeconds(i)))]);
+        await client.Add([NewCommit(clientId, Start, sharedId),
+            .. Enumerable.Range(1, 20).Select(i => NewCommit(clientId, Start.AddSeconds(i)))]);
         await Sync(client, server);
 
-        (await Sync(client, server)).Should().Be(new Sent(Down: 1, Up: 2, NewOnServer: 0));
+        (await Sync(client, server)).Should().Be(new Sent(Down: 1, Up: clientUpdated ? 1 : 21, NewOnServer: 0));
 
-        await client.Add([NewCommit(clientId, Start.AddSeconds(2))]);
-        (await Sync(client, server)).Should().Be(new Sent(Down: 1, Up: clientUpdated ? 3 : 1, NewOnServer: 1));
+        await client.Add([NewCommit(clientId, Start.AddMinutes(1))]);
+        (await Sync(client, server)).Should().Be(new Sent(Down: 1, Up: clientUpdated ? 2 : 1, NewOnServer: 1));
+    }
+
+    /// <summary>more ids than one query asks for, in the order the client applies them</summary>
+    [Fact]
+    public async Task ALongRunOfMissingCommits_IsSentInOrderWithoutTheRest()
+    {
+        var clientId = Guid.NewGuid();
+        var server = await CreateServer(updated: true);
+        ServerCommit[] commits = [.. Enumerable.Range(0, 3000).Select(i => NewCommit(clientId, Start.AddSeconds(i)))];
+        await server.Add(commits);
+        var reader = new InMemoryPeer(updated: true);
+        await reader.Add([.. commits[..700], .. commits[1901..2900]]);
+
+        var sent = await server.GetMissing(await server.GetState(), await reader.GetState());
+
+        sent.Select(c => c.Id).Should().Equal([.. commits[700..1901].Select(c => c.Id), .. commits[2900..].Select(c => c.Id)]);
     }
 
     /// <summary>clients that aren't updated give commits tenths of a microsecond, which Postgres cuts off</summary>
