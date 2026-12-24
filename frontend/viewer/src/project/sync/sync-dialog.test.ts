@@ -246,6 +246,17 @@ describe('SyncDialog', () => {
     display.mockRestore();
   }, 60_000);
 
+  it('says that changes aren\'t uploaded when Lexbox refuses them', async () => {
+    const syncService = fakeSyncService();
+    syncService.executeSync.mockImplementation(() => Promise.reject(new Error('refused')));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been uploaded to Lexbox`));
+    await vi.waitFor(() => expect(syncService.getSyncStatus).toHaveBeenCalled());
+    logged.mockRestore();
+  }, 60_000);
+
   it('reuses the upload from opening the FieldWorks Classic view when syncing', async () => {
     const syncService = fakeSyncService();
     syncService.getSyncStatus.mockImplementation(() => Promise.resolve({

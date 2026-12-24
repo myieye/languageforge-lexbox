@@ -54,13 +54,15 @@
   });
 
   async function uploadDeviceChanges(): Promise<boolean> {
-    const result = await service.triggerCrdtSync();
-    if (result.isSynced) {
-      hasUnsentChanges = false;
-      return true;
+    try {
+      const result = await service.triggerCrdtSync();
+      // An unknown count could hide unsent changes
+      hasUnsentChanges = !result.isSynced && (await service.getLocalStatus())?.local !== 0;
+    } catch (error) {
+      // e.g. Lexbox refused the changes
+      console.error('Failed to upload changes to Lexbox', error);
+      hasUnsentChanges = true;
     }
-    // An unknown count could hide unsent changes
-    hasUnsentChanges = (await service.getLocalStatus())?.local !== 0;
     return !hasUnsentChanges;
   }
   let upload = startUpload();
@@ -104,7 +106,7 @@
   async function sync() {
     // Otherwise the merge would run without this device's changes. The dialog blocks editing and local syncs upload
     // again, so a successful upload still covers them; a failed one is retried in case the device is back online.
-    if (!await upload.catch(() => false)) upload = uploadDeviceChanges();
+    if (!await upload) upload = uploadDeviceChanges();
     if (!await upload) {
       AppNotification.display(notUploadedMessage, {type: 'warning'});
       return;
