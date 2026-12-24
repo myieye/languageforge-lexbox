@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 
 namespace FwLiteShared.Sync;
 
@@ -20,8 +21,70 @@ public class SyncResultsProcessor(
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
     LocalCommentReadStatusService commentReadStatusService,
+    SyncRepository syncRepository,
     ILogger<SyncResultsProcessor> logger)
 {
+    /// <summary>
+    /// Syncs, and leaves the results of a successful sync to the caller. If only sending our commits fails, Harmony has
+    /// already stored the ones it received but throws, and no later sync brings them again. So they're processed here
+    /// before the error goes on to the caller.
+    /// </summary>
+    public async Task<SyncResults> SyncWith(ISyncable remote, bool skipNotifications = false)
+    {
+        var recorder = new SyncRecorder(remote, syncRepository);
+        try
+        {
+            return await dataModel.SyncWith(recorder);
+        }
+        // An AggregateException or any other error means that receiving failed too
+        catch (Exception e) when (ReferenceEquals(e, recorder.SendError))
+        {
+            var received = new SyncResults(recorder.Received, [], false);
+            try
+            {
+                await ApplyCommentReadStatus(received);
+            }
+            catch (Exception readStatusError)
+            {
+                logger.LogError(readStatusError, "Failed to mark received comments unread after a sync that couldn't send");
+            }
+            if (!skipNotifications) await SendNotifications(received);
+            throw;
+        }
+    }
+
+    private class SyncRecorder(ISyncable remote, SyncRepository syncRepository) : ISyncable
+    {
+        public Commit[] Received { get; private set; } = [];
+        public Exception? SendError { get; private set; }
+
+        public async Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads)
+        {
+            var changes = await remote.GetChanges(otherHeads);
+            // Processing a commit again would mark a comment that has been read as unread
+            Received = await syncRepository.WithoutKnownCommits(changes.MissingFromClient);
+            return changes;
+        }
+
+        public async Task<Commit[]> AddRangeFromSync(IEnumerable<Commit> commits)
+        {
+            try
+            {
+                return await remote.AddRangeFromSync(commits);
+            }
+            catch (Exception e)
+            {
+                SendError = e;
+                throw;
+            }
+        }
+
+        public Task<SyncState> GetSyncState() => remote.GetSyncState();
+        public Task<SyncResults> SyncWith(ISyncable remoteModel) => throw new NotSupportedException();
+        public Task SyncMany(ISyncable[] remotes) => throw new NotSupportedException();
+        public ValueTask<bool> ShouldSync() => remote.ShouldSync();
+    }
+
     /// <summary>
     /// Tells the UI which entries changed, and whether any user comments or comment threads did.
     /// </summary>
