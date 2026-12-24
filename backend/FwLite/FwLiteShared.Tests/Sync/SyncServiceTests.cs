@@ -138,6 +138,38 @@ public class SyncServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ARefusedFirstUpload_LeavesALocalProjectEditable()
+    {
+        var local = await CreateDevice("local-only", server: null);
+        await using var _ = local.Scope;
+        await local.Edit();
+        _lexbox.Role = ProjectRole.Observer;
+        _lexbox.UploadResponse = HttpStatusCode.Unauthorized;
+        var announcedRoles = new List<UserProjectRole>();
+        using var __ = local.OnRoleChange(announcedRoles.Add);
+
+        await local.Sync.Invoking(s => s.UploadProject(ProjectId, Server)).Should().ThrowAsync<ApiException>();
+
+        local.Role.Should().Be(UserProjectRole.Editor, "the project still has no server, so nothing could change the role back");
+        announcedRoles.LastOrDefault(UserProjectRole.Editor).Should().Be(UserProjectRole.Editor, "an open project follows the events");
+        await local.Edit();
+        (await local.Sync.CountUnsentChanges()).Should().BeNull("there is still no server");
+    }
+
+    [Fact]
+    public async Task ARefusal_KeepsTheRole_WhenTheUserIsNoLongerAMember()
+    {
+        await _device.Edit();
+        _lexbox.Role = null;
+        _lexbox.UploadResponse = HttpStatusCode.Unauthorized;
+
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<ApiException>();
+
+        _device.Role.Should().Be(UserProjectRole.Editor);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
+    }
+
+    [Fact]
     public async Task ARefusedUpload_IsReportedAsFailed_AndStaysUnsent()
     {
         await _device.Edit();
@@ -416,10 +448,14 @@ public class SyncServiceTests : IAsyncLifetime
         public async Task<int> CountCommits() =>
             (await Data.GetSyncState()).ClientStates.Sum(c => c.CommitCount);
 
-        public IDisposable OnSyncStatus(Action<SyncStatus> onStatus) => Scope.ServiceProvider.GetRequiredService<GlobalEventBus>()
+        public IDisposable OnSyncStatus(Action<SyncStatus> onStatus) => OnEvent<SyncEvent>(e => onStatus(e.Status));
+
+        public IDisposable OnRoleChange(Action<UserProjectRole> onRole) => OnEvent<ProjectRoleChangedEvent>(e => onRole(e.Role));
+
+        private IDisposable OnEvent<T>(Action<T> onEvent) where T : IFwEvent => Scope.ServiceProvider.GetRequiredService<GlobalEventBus>()
             .OnGlobalEvent.Subscribe(e =>
             {
-                if (e is ProjectEvent { Event: SyncEvent sync } projectEvent && projectEvent.MatchesProject(_project)) onStatus(sync.Status);
+                if (e is ProjectEvent { Event: T projectEvent } wrapper && wrapper.MatchesProject(_project)) onEvent(projectEvent);
             });
     }
 

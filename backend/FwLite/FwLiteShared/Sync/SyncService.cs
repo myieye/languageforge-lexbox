@@ -47,7 +47,8 @@ public class SyncService(
     }
 
     /// <param name="refreshServerProjects">Bypass the cached server project list, so a sync the user asked for picks up a role change right away.</param>
-    public async Task<SyncResults> ExecuteSync(bool skipNotifications = false, bool refreshServerProjects = false)
+    /// <param name="isFirstUpload">If it fails, the project goes back to having no server, so it mustn't get the user's role on this one.</param>
+    public async Task<SyncResults> ExecuteSync(bool skipNotifications = false, bool refreshServerProjects = false, bool isFirstUpload = false)
     {
         var project = await currentProjectService.GetProjectData();
         if (string.IsNullOrEmpty(project.OriginDomain))
@@ -141,7 +142,7 @@ public class SyncService(
         {
             UpdateSyncStatus(SyncStatus.UnknownError);
             // Most likely the user may no longer edit. Then the app has to stop taking edits that it can't send.
-            if (IsRefusal(e)) await TryRefreshUserRole(server, project, refreshServerProjects: true);
+            if (IsRefusal(e) && !isFirstUpload) await TryRefreshUserRole(server, project, refreshServerProjects: true);
             throw;
         }
     }
@@ -323,7 +324,7 @@ public class SyncService(
             // ExecuteSync reports an offline/connectivity failure as an unsynced result rather than throwing,
             // so an unsynced result here means the initial upload never reached the server — fall through to
             // the rollback below instead of leaving the project bound to a server it never uploaded to.
-            var result = await ExecuteSync(true);
+            var result = await ExecuteSync(true, isFirstUpload: true);
             if (!result.IsSynced)
                 throw new InvalidOperationException("Initial project upload did not sync with the server");
         }
