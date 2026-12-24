@@ -16,10 +16,7 @@ public static class FootprintKnownFailures
         "The headwords in links between entries come from the default vernacular writing system, and FwLite's differ from FLEx's when that isn't the first one any more.";
 
     private const string CreatedWritingSystem =
-        "Sync leaves the font of a new writing system to FLEx on purpose, and FwLite gets it only with the next sync. If Send/Receive failed after that, every later sync fails.";
-
-    private const string RetryAddsWritingSystemAgain =
-        "Send/Receive failed after a sync that added a writing system to FwLite. Every later sync fails, because the old synced state doesn't have it and FwLite does.";
+        "Sync leaves the font of a new writing system to FLEx on purpose, and FwLite gets it only with the next sync.";
 
     private const string PublicationCopies = "FwLite keeps a copy of a publication in each entry that is in it, and the copies keep the old name.";
 
@@ -44,13 +41,6 @@ public static class FootprintKnownFailures
         .. Bug(KnownFailure.NoIssueFound, "An entry has two complex form references. FwLite shows a new component last. FLEx adds it to the first reference, but sync to the second, because the last component is in that one.",
             "HiddenNeighbourTests.ComponentAddedBesideTwoComplexFormReferences",
             [new(Damaged, "LexEntryRef.ComponentLexemes"), new(NotApplied, "LexEntryRef.ComponentLexemes")]),
-        .. Bug("#3246", "UpdateEntryProxy has no way to set a morph type. It only prints that, and the next sync undoes the edit in FwLite.", "EntryTests.MorphType_EditedInFwLite",
-        [
-            new(CountMismatch, "FLEx (reported changes, made none)"),
-            new(NotApplied, "MoStemAllomorph.MorphType"),
-            new(SidesDiffer, "Entries.MorphType"),
-            new(SecondSyncNotEmpty, "jsonPatch:Entry"),
-        ]),
         .. Bug("#3224", "FLEx also stores the two parts of a circumfix as allomorphs.", "EntryTests.Entry_CreatedInFwLite(Circumfix)",
         [
             new(NotApplied, "LexEntry.AlternateForms"),
@@ -74,36 +64,22 @@ public static class FootprintKnownFailures
         .. Bug("#2770", "A writing system that is in both lists is one object in FLEx and two in FwLite. The other one gets the change with the next sync.",
             "WritingSystemTests.WritingSystemInBothLists_EditedInFwLite",
             [new(SidesDiffer, "WritingSystems.Analysis.Abbreviation"), new(SecondSyncNotEmpty, "jsonPatch:WritingSystem")]),
-        .. Bug(KnownFailure.NoIssueFound, RetryAddsWritingSystemAgain, "WritingSystemTests.WritingSystem_AddedInFlex",
-            [new(Crash, "Retry: DuplicateObjectException in CrdtWritingSystemApi.CreateWritingSystem")]),
-        .. Bug(KnownFailure.NoIssueFound, RetryAddsWritingSystemAgain, "WritingSystemTests.WritingSystem_AddedInTheMiddleInFlex",
-            [new(Crash, "Retry: DuplicateObjectException in CrdtWritingSystemApi.CreateWritingSystem")]),
         .. Bug(KnownFailure.NoIssueFound, CreatedWritingSystem, "WritingSystemTests.WritingSystem_CreatedInFwLite(Vernacular)", CreatedWritingSystemDiffers("Vernacular")),
         .. Bug(KnownFailure.NoIssueFound, CreatedWritingSystem, "WritingSystemTests.WritingSystem_CreatedInFwLite(Analysis)", CreatedWritingSystemDiffers("Analysis")),
         .. Bug(KnownFailure.NoIssueFound, "An edit in FwLite after sync read the entries and before it saved the synced state. The next sync takes it for undone in FLEx.",
             "InterruptedSyncTests.EditBetweenTheSyncAndSavingItsState",
             [new(NotApplied, "LexSense.Gloss"), new(Damaged, "FwLite Sense.Gloss")]),
-        .. Bug(KnownFailure.NoIssueFound,
-            "Sync creates a private writing system in FLEx without the language name it has in FwLite. Every later sync then fails, because WritingSystemValidator requires a name. The font isn't copied either, on purpose.",
-            "WritingSystemTests.PrivateWritingSystem_AddedInFwLite",
-        [
-            new(SidesDiffer, "WritingSystems.Vernacular.Name"),
-            new(SidesDiffer, "WritingSystems.Vernacular.Font"),
-            new(Crash, "Second sync: ValidationException in MiniLcmValidators.ValidateAndThrow"),
-        ]),
+        .. Bug(KnownFailure.NoIssueFound, CreatedWritingSystem, "WritingSystemTests.PrivateWritingSystem_AddedInFwLite", CreatedWritingSystemDiffers("Vernacular")),
         .. Bug(KnownFailure.NoIssueFound, PublicationCopies, "ListTests.PublicationName_EditedInFwLite", [new(SidesDiffer, "Entries.PublishIn.Name", 53)]),
         .. Bug(KnownFailure.NoIssueFound, PublicationCopies, "ListTests.PublicationName_EditedInFlex", [new(SidesDiffer, "Entries.PublishIn.Name", 53)]),
         .. Bug(KnownFailure.NoIssueFound, "Sync refuses to move a translation to another example sentence, and stops without syncing anything.",
             "ExampleTests.Translation_MovedToAnotherExampleInFlex", [new(Crash, "Sync: MoveNotSupportedException in SyncContext")]),
-        .. Bug(KnownFailure.NoIssueFound, RetryAddsWritingSystemAgain, "NoEditTests.Oddity_AddedAfterTheImport(writing system without a name)",
-            [new(Crash, "Retry: DuplicateObjectException in CrdtWritingSystemApi.CreateWritingSystem")]),
     ];
 
     private static Finding[] CreatedWritingSystemDiffers(string list) =>
     [
         new(SidesDiffer, $"WritingSystems.{list}.Font"),
         new(SecondSyncNotEmpty, "jsonPatch:WritingSystem"),
-        new(Crash, "Retry: DuplicateObjectException in CrdtWritingSystemApi.CreateWritingSystem"),
     ];
 
     private static Finding[] DeletedWritingSystemIsBack =>

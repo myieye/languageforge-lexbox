@@ -27,12 +27,12 @@ public static class ReplayKnownFailures
             "Homograph numbers drift: FLEx numbers homographs itself, so the number FwLite syncs is overwritten or was already different",
             (Damaged, "LexEntry.HomographNumber", [("2612c66affb0", 1), ("46de7b5cf060", 1)]),
             (DiffersFromImport, "Entries.HomographNumber", [("2612c66affb0", 1), ("46de7b5cf060", 4), ("cf1566a28cb7", 1), ("594857a4001e", 2), ("73f56f17d9d2", 1)]),
-            (NotApplied, "LexEntry.HomographNumber", [("2612c66affb0", 4), ("cdaa868cb260", 13), ("46de7b5cf060", 1), ("935e6a9e7834", 2), ("73f56f17d9d2", 1)]),
+            (NotApplied, "LexEntry.HomographNumber", [("2612c66affb0", 4), ("46de7b5cf060", 1), ("935e6a9e7834", 2), ("73f56f17d9d2", 1)]),
             (WrongValue, "LexEntry.HomographNumber", [("2612c66affb0", 12), ("46de7b5cf060", 3), ("a57a55e0f7d1", 2), ("594857a4001e", 4)])),
 
         .. SameBug("#3246",
             "The second sync takes back what the first could not write to FLEx: homograph numbers",
-            (SecondSyncNotEmpty, "Backward again, jsonPatch:Entry", [("2612c66affb0", 17), ("cdaa868cb260", 6), ("46de7b5cf060", 5), ("935e6a9e7834", 2), ("a57a55e0f7d1", 2), ("594857a4001e", 4), ("73f56f17d9d2", 1)]),
+            (SecondSyncNotEmpty, "Backward again, jsonPatch:Entry", [("2612c66affb0", 17), ("46de7b5cf060", 5), ("935e6a9e7834", 2), ("a57a55e0f7d1", 2), ("594857a4001e", 4), ("73f56f17d9d2", 1)]),
             (SecondSyncNotEmpty, "Forward again, jsonPatch:Entry", [("2612c66affb0", 1), ("46de7b5cf060", 4), ("cf1566a28cb7", 1), ("594857a4001e", 2), ("73f56f17d9d2", 1)])),
 
         .. SameBug("#3246",
@@ -58,10 +58,6 @@ public static class ReplayKnownFailures
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx chose another default font for a writing system. Sync adds the new one to the file, but the old one is still marked as the default there. FwLite users can't choose a font yet.",
             (WrongValue, "(writing system file).special/external-resources", [("594857a4001e", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
-            "Sync creates a writing system in FLEx, and liblcm fills in its fonts from the folder that all projects share. Another scenario of the same test run put fonts from a later commit there, so this isn't found when the scenario runs alone.",
-            (WrongValue, "(writing system file).special/external-resources", [("cf1566a28cb7", 1)])),
 
         .. SameBug("#3204",
             "FLEx replaced a writing system with another. Sync adds the old one back to FLEx, doesn't find it there by its code, and crashes. That ended the scenario in its first sync.",

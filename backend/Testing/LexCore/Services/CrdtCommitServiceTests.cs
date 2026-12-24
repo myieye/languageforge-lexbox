@@ -317,17 +317,18 @@ public class CrdtCommitServiceTests
         //only this client's commits, other tests share the project
         var serverState = new SyncState([(await _crdtCommitService.GetSyncState(projectId)).GetClientState(clientId)!]);
 
-        await ShouldSendAndCount(commits[..2], 1);
-        await ShouldSendAndCount(commits[..1], 3);
+        await ShouldSendAndCount(commits[..2], commits[2..]);
+        //the gap in the head's millisecond is found, so the head isn't sent again
+        await ShouldSendAndCount(commits[..1], commits[1..]);
 
-        async Task ShouldSendAndCount(ServerCommit[] remoteCommits, int expected)
+        async Task ShouldSendAndCount(ServerCommit[] remoteCommits, ServerCommit[] expected)
         {
             var remoteState = new SyncState(await QueryHelpers.BuildSyncState(
                 remoteCommits.Select(c => new SimpleCommit(c.ClientId, c.Id, c.HybridDateTime.DateTime)).ToAsyncEnumerable()));
             var missing = await _crdtCommitService.GetMissingCommits(projectId, serverState, remoteState).ToArrayAsync();
-            missing.Should().HaveCount(expected);
+            missing.Select(c => c.Id).Should().Equal(expected.Select(c => c.Id));
             var count = await _crdtCommitService.ApproximatelyCountMissingCommits(projectId, serverState, remoteState);
-            count.Should().Be(expected);
+            count.Should().Be(expected.Length);
         }
     }
 
