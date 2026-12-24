@@ -2,12 +2,17 @@
   import * as Dialog from '$lib/components/ui/dialog';
   import {t} from 'svelte-i18n-lingui';
   import {useHistoryService} from '../services/history-service';
-  import type {IHistoryLineItem} from '$lib/dotnet-types';
+  import type {IActivityChangeInfo, IHistoryLineItem} from '$lib/dotnet-types';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import ListItem from '$lib/components/ListItem.svelte';
   import {VList} from 'virtua/svelte';
   import {FormatRelativeDate} from '$lib/components/ui/format';
   import ActivityItem from '$lib/activity/ActivityItem.svelte';
+  import ChangeSummary from '$lib/activity/ChangeSummary.svelte';
+  import {changeType, describeChange} from '$lib/activity/change-summary';
+  import {changeTypeLabel} from '$lib/activity/change-labels';
+  import {pt, tvt} from '$lib/views/view-text';
+  import {useViewService} from '$lib/views/view-service.svelte';
   import AuthorLabel from '$lib/activity/AuthorLabel.svelte';
 
   interface Props {
@@ -32,6 +37,7 @@
 
   let loading = $state(false);
   const historyService = useHistoryService();
+  const viewService = useViewService();
   let history: IHistoryLineItem[] = $state([]);
 
 
@@ -44,6 +50,15 @@
     } finally {
       loading = false;
     }
+  }
+
+  // The dialog is about one object, so its own rows don't repeat its name. A link seen from its component does say
+  // which complex form it belongs to.
+  function own(row: IHistoryLineItem): boolean {
+    return row.entityId === id || row.info.entry?.id === id;
+  }
+  function rowInfo(row: IHistoryLineItem): IActivityChangeInfo {
+    return row.entityId === id ? {...row.info, sense: undefined} : row.info;
   }
 
   function reset() {
@@ -67,8 +82,8 @@
       <Dialog.DialogTitle>{$t`History`}</Dialog.DialogTitle>
     </Dialog.DialogHeader>
     {#if !loading}
-      <div class="grid gap-x-6 gap-y-1 grow overflow-hidden"
-           style="grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 2fr);">
+      <!-- On a phone the list sits above the change: beside it, a row has no room to say what changed -->
+      <div class="grid gap-x-6 gap-y-3 grow overflow-hidden max-sm:grid-rows-[minmax(0,2fr)_minmax(0,3fr)] sm:grid-cols-[minmax(min-content,1fr)_minmax(min-content,2fr)]">
         <div class="h-full overflow-hidden rounded-md">
           {#if !history || history.length === 0}
             <div class="p-4 text-center opacity-75">{$t`No history found`}</div>
@@ -81,7 +96,11 @@
                   onclick={() => selected = row}
                   class="mb-2"
                   selected={record === row}>
-                  <span>{row.changeName}</span>
+                  {#each describeChange(row.change) as fact, i (i)}
+                    <span class="line-clamp-2"><ChangeSummary {fact} info={rowInfo(row)} grouped={own(row)} /></span>
+                  {:else}
+                    <span>{pt($tvt(changeTypeLabel(changeType(row.change.change))), viewService.currentView)}</span>
+                  {/each}
                   <div class="text-sm text-muted-foreground flex flex-wrap gap-x-2 justify-between">
                     <span>
                       <FormatRelativeDate date={row.timestamp}
@@ -94,7 +113,7 @@
             </VList>
           {/if}
         </div>
-        <div class="w-full">
+        <div class="w-full min-h-0">
           {#if record}
             <ActivityItem activity={{...record, changes: [{entity: record.change, info: {}}]}} {hideEntryActions}/>
           {/if}
