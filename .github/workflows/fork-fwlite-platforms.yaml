@@ -1,0 +1,51 @@
+name: Fork FwLite platforms
+# Fork-only workflow (this file doesn't exist upstream): builds and launches FW Lite on Windows, Mac, iOS
+# (simulator), Android (emulator) and Linux, for a pull request labelled `ci:fw-lite`, and again on each push while
+# the label stays. It calls upstream's fw-lite.yaml, so there is nothing to keep in sync. The fork has no signing
+# secrets, so everything stays unsigned and nothing is published. See FORK.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+# As in upstream's fw-lite-label.yaml: a new push cancels the run it supersedes, but adding another label doesn't.
+# The group must differ from fw-lite.yaml's own `github.workflow`-`github.ref` group, or the two deadlock.
+concurrency:
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.action == 'labeled' && github.event.label.name == 'ci:fw-lite') || (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ci:fw-lite'))) && format('fork-platforms-{0}', github.ref) || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fw-lite:
+    name: FW Lite
+    if: github.event_name == 'workflow_dispatch' || (github.event.action == 'labeled' && github.event.label.name == 'ci:fw-lite') || (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ci:fw-lite'))
+    uses: ./.github/workflows/fw-lite.yaml
+    # The caller caps the called workflow's token, and GitHub checks every job's permissions up front:
+    # create-release asks for contents: write even though `release: false` skips it.
+    permissions:
+      contents: write
+      checks: write
+    with:
+      release: false
+
+  # fw-lite.yaml only launches the signed Mac app, which the fork can't build.
+  launch-mac-unsigned:
+    name: Launch the unsigned Mac app
+    needs: fw-lite
+    timeout-minutes: 15
+    runs-on: macos-latest
+    steps:
+      - name: Checkout smoke scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          path: repo
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fw-lite-apple
+      - name: Unzip the app
+        run: ditto -x -k fw-lite-maccatalyst.zip mac
+      - name: Launch the app and wait for the viewer to load
+        run: bash repo/.github/scripts/smoke-mac.sh "mac/FieldWorks Lite.app"

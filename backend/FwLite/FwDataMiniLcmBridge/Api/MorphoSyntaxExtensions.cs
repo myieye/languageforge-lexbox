@@ -25,14 +25,11 @@ public static class MorphoSyntaxExtensions
         if (msa.GetPartOfSpeech() == pos) return;
 
         var entry = sense.Entry;
-        var otherSenses = msa.ReferringObjects.OfType<ILexSense>().Where(other => other != sense).ToArray();
-        // When a subsense moves to another entry, liblcm leaves its MSA in the old one. liblcm deletes an MSA
-        // that no sense of its owner uses, so it must be owned by an entry that will still use it.
-        ILexSense[] remainingSenses = otherSenses is [] ? [sense] : otherSenses;
-        if (remainingSenses.All(user => user.Entry != msa.Owner))
-            remainingSenses[0].Entry.MorphoSyntaxAnalysesOC.Add(msa);
+        foreach (var user in msa.ReferringObjects.OfType<ILexSense>().ToArray())
+            UseMsaOfOwnEntry(user);
+        msa = sense.MorphoSyntaxAnalysisRA;
 
-        if (otherSenses is not [])
+        if (entry.AllSenses.Any(other => other != sense && other.MorphoSyntaxAnalysisRA == msa))
         {
             msa = CopyMsa(msa, entry);
             // the setter moves the text analyses of this sense to the copy
@@ -43,6 +40,26 @@ public static class MorphoSyntaxExtensions
         RemoveInvalidGrammaticalInfo(msa, pos);
 
         MergeIntoEqualMsa(sense);
+    }
+
+    /// <summary>
+    /// When a subsense moves to another entry, liblcm leaves its MSA in the old one.
+    /// liblcm doesn't expect that: it deletes an MSA as soon as no sense of the owning entry uses it.
+    /// </summary>
+    private static void UseMsaOfOwnEntry(ILexSense sense)
+    {
+        var msa = sense.MorphoSyntaxAnalysisRA;
+        if (msa.Owner == sense.Entry) return;
+        if (msa.CanDelete)
+        {
+            // Nothing in the old entry needs it. Setting a copy would make liblcm delete it
+            // through the wrong entry, which leaves a deleted object in the old one.
+            sense.Entry.MorphoSyntaxAnalysesOC.Add(msa);
+        }
+        else
+        {
+            sense.MorphoSyntaxAnalysisRA = CopyMsa(msa, sense.Entry);
+        }
     }
 
     private static IMoMorphSynAnalysis CopyMsa(IMoMorphSynAnalysis source, ILexEntry entry)
