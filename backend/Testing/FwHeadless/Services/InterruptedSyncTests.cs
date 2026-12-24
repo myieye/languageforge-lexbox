@@ -112,6 +112,36 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
     }
 
     [Fact]
+    public async Task AskingHgForTheMergeFails()
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.PullFails);
+        simulation.Hub.NextContainsCommitFails = true;
+
+        await simulation.Invoking(s => s.Sync()).Should().ThrowAsync<InvalidOperationException>().WithMessage("hg failed");
+
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeTrue("the merge may be in the repository");
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    /// <summary>The merge didn't see that edit, so its snapshot may not have it either</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(SendReceiveFault.PushFails)]
+    public async Task AnEditReachesTheServerDuringTheSendReceive(SendReceiveFault? fault)
+    {
+        await using var simulation = await template.StartSimulation();
+        await simulation.EditInLite("one");
+        simulation.Hub.NextFault = fault;
+        simulation.Hub.BeforeNextSend = () => simulation.EditOnServer("two").GetAwaiter().GetResult();
+        await simulation.Sync();
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", SyncSimulation.InitialGloss));
+    }
+
+    [Fact]
     public async Task AFailedSync_IsFinishedWithTheSameMessage()
     {
         await using var simulation = await template.StartSimulation();

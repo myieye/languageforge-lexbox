@@ -51,6 +51,9 @@ internal sealed class FakeHgHub : ISendReceiveService
     /// <summary>Happens in the next Send/Receive that has something to commit or an own commit to push</summary>
     public SendReceiveFault? NextFault { get; set; }
 
+    /// <summary>The next question to hg about a commit gets no answer</summary>
+    public bool NextContainsCommitFails { get; set; }
+
     /// <summary>Runs right before the next Send/Receive that has something to send</summary>
     public Action? BeforeNextSend { get; set; }
 
@@ -148,6 +151,11 @@ internal sealed class FakeHgHub : ISendReceiveService
     // The same rule as SendReceiveHelpers.ContainsCommit, which has its own tests with a real repository
     public Task<bool> ContainsCommit(FwDataProject project, string commitMessage)
     {
+        if (NextContainsCommitFails)
+        {
+            NextContainsCommitFails = false;
+            return Task.FromException<bool>(new InvalidOperationException("hg failed"));
+        }
         var ancestors = Ancestors(_workingCopy!);
         var undone = ancestors.Where(revision => revision.Message == BackoutMessage).SelectMany(revision => revision.Parents);
         return Task.FromResult(ancestors.Except(undone).Any(revision => revision.Message == commitMessage));

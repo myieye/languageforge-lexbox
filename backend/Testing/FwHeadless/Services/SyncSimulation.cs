@@ -154,7 +154,12 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     public async ValueTask DisposeAsync()
     {
         if (_lexboxServices is not null) await _lexboxServices.DisposeAsync();
-        SqliteConnection.ClearAllPools();
+        // Pooled connections keep the files open. Release just those, because ClearAllPools breaks tests that run in parallel.
+        foreach (var file in folder.EnumerateFiles("*.sqlite", SearchOption.AllDirectories))
+        {
+            await using var connection = new SqliteConnection($"Data Source={file.FullName}");
+            SqliteConnection.ClearPool(connection);
+        }
         // the template needs its files
         if (folder.Parent?.FullName != template.Folder.FullName) folder.Delete(recursive: true);
     }
@@ -224,6 +229,15 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     {
         await InLexbox(async (api, _) => await api.UpdateSense(word.EntryId, word.SenseId,
             new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], gloss)));
+    }
+
+    /// <summary>An edit that reaches FwHeadless' own Harmony database at any time, e.g. through the lexicon API or a Harmony sync</summary>
+    public async Task EditOnServer(string gloss)
+    {
+        await using var services = BuildServices();
+        await using var scope = services.CreateAsyncScope();
+        var api = await scope.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", Config.GetCrdtFile(ProjectCode, ProjectId)));
+        await api.UpdateSense(LiteWord.EntryId, LiteWord.SenseId, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], gloss));
     }
 
     public void EditInFieldWorks(string gloss) => EditInFieldWorks(FieldWorksWord, gloss);

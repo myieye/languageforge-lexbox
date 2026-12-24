@@ -241,6 +241,10 @@ public class SyncWorkerTests
         var result = await h.RunAsync(syncResult);
 
         result.Status.Should().Be(expectedStatus);
+        var messages = h.SendReceiveMock.Invocations.Where(i => i.Method.Name == nameof(ISendReceiveService.SendReceive)).Select(i => i.Arguments[2]).ToArray();
+        messages.Should().HaveCount(3);
+        messages[1].Should().BeOfType<string>().Which.Should().StartWith("FieldWorks Lite sync ");
+        messages[2].Should().Be(messages[1], "the first try may not have committed anything");
         var expectedSteps = new List<SyncStep>([
             TestAuth,
             CheckBlocked,
