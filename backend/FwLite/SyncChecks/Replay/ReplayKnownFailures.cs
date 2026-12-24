@@ -64,6 +64,18 @@ public static class ReplayKnownFailures
             (WrongValue, "(writing system file).special/external-resources", [("594857a4001e", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
+            "Sync creates a writing system in FLEx, and liblcm fills in its fonts from the folder that all projects share. Another scenario of the same test run put fonts from a later commit there, so this isn't found when the scenario runs alone.",
+            (WrongValue, "(writing system file).special/external-resources", [("cf1566a28cb7", 1)])),
+
+        .. SameBug("#3204",
+            "FLEx replaced a writing system with another. Sync adds the old one back to FLEx, doesn't find it there by its code, and crashes. That ended the scenario in its first sync.",
+            (Crash, "Forward: NullReferenceException in FwDataMiniLcmApi.MoveWritingSystem", [("547cdc6ee4d9", 1)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
+            "FLEx added a part of speech. FwLite doesn't sync its abbreviation, and sync fills it in from the name.",
+            (WrongValue, "PartOfSpeech.Abbreviation", [("2612c66affb0", 1), ("e1173e162cf7", 1)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
             "FLEx merged an entry into another. Sync deletes the merged entry with everything in it that FwLite does not know, where FLEx moved those objects to the other entry.",
             (Damaged, "CmMedia.(deleted)", [("f84968209677", 3)]),
             (Damaged, "LexPronunciation.(deleted)", [("f84968209677", 1)]),
