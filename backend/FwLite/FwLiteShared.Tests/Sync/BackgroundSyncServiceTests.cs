@@ -5,8 +5,9 @@ using Microsoft.Extensions.Logging;
 
 namespace FwLiteShared.Tests.Sync;
 
-public class BackgroundSyncServiceTests
+public class BackgroundSyncServiceTests : IDisposable
 {
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("background-sync-tests");
     private readonly SyncLog _syncs = new();
     private Action _duringSync = () => { };
 
@@ -24,7 +25,7 @@ public class BackgroundSyncServiceTests
     }
 
     // The service refuses triggers until it runs, which is a moment after StartAsync returns
-    private static async Task StartWith(BackgroundSyncService service, string code)
+    private async Task StartWith(BackgroundSyncService service, string code)
     {
         await service.StartAsync(default);
         for (var i = 0; ; i++)
@@ -42,7 +43,15 @@ public class BackgroundSyncServiceTests
     }
 
     // A new object each time, as every request to the web API looks up its project
-    private static CrdtProject Project(string code) => new(code, $"{code}.sqlite");
+    private CrdtProject Project(string code)
+    {
+        // The service skips a project whose file is gone
+        var path = Path.Combine(_folder.FullName, $"{code}.sqlite");
+        if (!File.Exists(path)) File.WriteAllText(path, "");
+        return new(code, path);
+    }
+
+    public void Dispose() => _folder.Delete(true);
 
     [Fact]
     public async Task ManyTriggersBeforeASyncStartsNeedOneSync()
@@ -77,6 +86,28 @@ public class BackgroundSyncServiceTests
 
         await _syncs.WaitFor("last");
         _syncs.Projects.Should().Equal("edited", "edited", "last");
+        await service.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task AProjectDeletedWhileItWaitsIsSkippedAndCanSyncAgainLater()
+    {
+        using var service = CreateService();
+        _duringSync = () =>
+        {
+            _duringSync = () => { };
+            var deleted = Project("deleted");
+            service.TriggerSync(deleted);
+            File.Delete(deleted.DbPath);
+            service.TriggerSync(Project("other"));
+        };
+        await StartWith(service, "first");
+        await _syncs.WaitFor("other");
+        _syncs.Projects.Should().Equal("first", "other");
+
+        service.TriggerSync(Project("deleted"));
+
+        await _syncs.WaitFor("deleted");
         await service.StopAsync(default);
     }
 
