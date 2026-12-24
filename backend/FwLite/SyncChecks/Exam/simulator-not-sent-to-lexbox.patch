@@ -1,0 +1,17 @@
+FwHeadless didn't send what came from FLEx to Lexbox after a merge, only at the start of the next one. The first import still does, or no scenario could start.
+Test: DisplayName~ThreePeopleEditOneEntry_InDifferentFields&DisplayName~"x", sendsDuringTheMerge
+Finding: LostEdit: LexSense.Gloss (right after a merge)
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/FwHeadless/Services/SyncHostedService.cs b/backend/FwHeadless/Services/SyncHostedService.cs
+index e07a8162e..4e8900d7e 100644
+--- a/backend/FwHeadless/Services/SyncHostedService.cs
++++ b/backend/FwHeadless/Services/SyncHostedService.cs
+@@ -387,7 +387,7 @@ public class SyncWorker(
+         Otherwise, the sync could pull changes into the snapshot that were not respected during the sync.
+         Could presumably be skipped if 0 CrdtChanges, but it's cheap.
+         */
+-        await crdtSyncService.SyncHarmonyProject();
++        if (projectSnapshot is null) await crdtSyncService.SyncHarmonyProject();
+ 
+         activity?.SetStatus(ActivityStatusCode.Ok, "Sync finished");
+         return new SyncJobResult(result);

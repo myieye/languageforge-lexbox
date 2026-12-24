@@ -1,0 +1,17 @@
+Made up: FwLite only sends what it hasn't noted as synced. An edit made just before that note is never sent.
+Test: FullyQualifiedName~AnEditIsMadeDuringASync_WhenEverythingElseIsSent
+Finding: LostEdit: LexSense.Gloss (before a merge)
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/FwLite/LcmCrdt/RemoteSync/CrdtHttpSyncService.cs b/backend/FwLite/LcmCrdt/RemoteSync/CrdtHttpSyncService.cs
+index 06cbe39b8..8c8cf6998 100644
+--- a/backend/FwLite/LcmCrdt/RemoteSync/CrdtHttpSyncService.cs
++++ b/backend/FwLite/LcmCrdt/RemoteSync/CrdtHttpSyncService.cs
+@@ -98,7 +98,7 @@ internal class CrdtProjectSync(ISyncHttp restSyncClient, Guid projectId, Guid cl
+     //the server reports nothing back, so all of them count as added
+     async Task<Commit[]> ISyncable.AddRangeFromSync(IEnumerable<Commit> commitsEnumerable)
+     {
+-        var commits = commitsEnumerable.ToArray();
++        var commits = commitsEnumerable.Where(commit => commit.SyncDate() is null).ToArray();
+         await restSyncClient.AddRange(projectId, commits, clientId);
+         return commits;
+     }

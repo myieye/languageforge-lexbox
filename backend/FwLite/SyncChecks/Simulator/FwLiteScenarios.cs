@@ -198,11 +198,12 @@ public class FwLiteScenarios : IAsyncLifetime
         await _world.Sync(B);
         var stored = _world.Simulation.Lexbox.Commits.Count;
         await _world.Sync(A);
-        _world.Simulation.Lexbox.Commits.Should().HaveCount(stored + 1, "the rest is there already");
+        var sentAgain = _world.Simulation.Lexbox.Commits.Count - stored;
         await _world.CheckPendingCommits(A, 0);
 
         await _world.Merge();
         await _world.SettleAndJudge(nameof(LexboxStoresAnUpload_AndTheAnswerGetsLost));
+        sentAgain.Should().Be(1, "Lexbox has all but the last edit already");
     }
 
     [Fact]
@@ -218,9 +219,10 @@ public class FwLiteScenarios : IAsyncLifetime
         await _world.CheckPendingCommits(A, 1);
 
         await _world.Sync(A);
-        _world.Simulation.Lexbox.Commits.Should().HaveCount(stored + 1, "the edit can't have been sent before");
+        var sentLater = _world.Simulation.Lexbox.Commits.Count - stored;
         await _world.Merge();
         await _world.SettleAndJudge(nameof(AnEditIsMadeDuringASync_WhenEverythingElseIsSent));
+        sentLater.Should().Be(1, "the edit can't have been sent with the others");
     }
 
     private static string? Gloss(PlaceState state, int entry) => state.Values[new(World.SenseName(entry, 0), FinalState.Gloss, "en")];
