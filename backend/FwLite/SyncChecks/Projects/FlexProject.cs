@@ -11,9 +11,6 @@ namespace SyncChecks.Projects;
 /// <param name="original">The project this one is a copy of. While the copy is unchanged, its files needn't be parsed again.</param>
 public class FlexProject(FwDataProject project, FwDataFactory factory, FlexProject? original = null)
 {
-    // Closing a project adds its writing systems to the files all projects share, and liblcm throws when another one just added the same
-    private static readonly SemaphoreSlim CloseLock = new(1);
-
     private (string Hash, RawProject Files)? _lastRead = original?.ReadLast();
 
     public FwDataProject Project => project;
@@ -31,7 +28,7 @@ public class FlexProject(FwDataProject project, FwDataFactory factory, FlexProje
             // Edits that users can undo also date the entry
             UndoableUnitOfWorkHelper.Do("Undo", "Redo", api.Cache.ActionHandlerAccessor, () => edit(new ProjectEditor(api.Cache, "edited")));
             // Writing systems are saved only if something says so
-            lock (ProcessHome.WritingSystemsLock) api.Cache.ServiceLocator.WritingSystemManager.Save();
+            api.Cache.ServiceLocator.WritingSystemManager.Save();
             api.Save();
         }
         await CloseAndWaitUntilWritten();
@@ -41,18 +38,7 @@ public class FlexProject(FwDataProject project, FwDataFactory factory, FlexProje
     /// liblcm writes the .fwdata file on another thread and writing systems only on closing, so files are complete only after this.
     /// The product doesn't wait like this. Use it to read files, never to prove that the product saves in time.
     /// </summary>
-    public async Task CloseAndWaitUntilWritten()
-    {
-        await CloseLock.WaitAsync();
-        try
-        {
-            await factory.CloseProjectAsync(project);
-        }
-        finally
-        {
-            CloseLock.Release();
-        }
-    }
+    public Task CloseAndWaitUntilWritten() => factory.CloseProjectAsync(project);
 
     /// <summary>What the files hold now. Returns the same object as last time if no file has changed since.</summary>
     public RawProject ReadFiles()

@@ -31,7 +31,7 @@ For each pair of neighbouring commits, A and B:
 
 What sync reports is never the evidence. The checks look at the files, at the changes stored in the FW Lite database, and at both projects read again after closing them. The number of changes sync reports is only compared with those facts.
 
-Each object and its owner must also still agree on who owns what. New objects that sync creates under another id are matched by owner, property and content. What FW Lite doesn't support may be missing from a new object, but it may not be wrong, and sync may not create objects that FLEx didn't.
+Each object and its owner must also still agree on who owns what, and the grammatical info of a sense must be in its own entry. New objects that sync creates under another id are matched by owner, property and content. What FW Lite doesn't support may be missing from a new object, but it may not be wrong, and sync may not create objects that FLEx didn't.
 
 A normal run replays 25 of the commits in `Replay/elawa-dev-flex.tsv`. `ReplayPairs` picks them so that together they cover as many kinds of change as possible, rarest first.
 
@@ -97,4 +97,4 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it:
 - Fonts of writing systems: a change that stays behind counts as backlog
 - Whether results change without a network connection. liblcm looks up new writing systems online.
 - Commits without a known failure list: only the 25 of a normal run and 7 that used to be in it have been through it, so a full run will report bugs that are known under other commits
-- Isolation from the machine's shared writing systems on Windows, where a process can't choose that folder
+- Full isolation from the user's shared writing systems on Windows. Each workspace has its own, but liblcm still looks at the user's while it opens a project, and only on Linux and macOS can a process choose that folder.
