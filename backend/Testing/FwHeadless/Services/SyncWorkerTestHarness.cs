@@ -37,6 +37,7 @@ internal enum SyncStep
     Import,
     RegenerateSnapshot,
     StartPendingMerge,
+    MarkSent,
     FinishPendingMerge,
     HarmonySync
 }
@@ -323,10 +324,16 @@ internal sealed class SyncWorkerTestHarness : IDisposable
 
         var pendingMergeService = new Mock<PendingMergeService>(MockBehavior.Strict, snapshotService.Object);
         pendingMergeService.Setup(s => s.Get(It.IsAny<FwDataProject>())).ReturnsAsync((PendingMerge?)null);
+        pendingMergeService.Setup(s => s.NewForkPath(It.IsAny<FwDataProject>())).CallBase();
         pendingMergeService
-            .Setup(s => s.Start(It.IsAny<IMiniLcmReadApi>(), It.IsAny<FwDataProject>()))
+            .Setup(s => s.Start(It.IsAny<CrdtMiniLcmApi>(), It.IsAny<FwDataProject>(), It.IsAny<bool>()))
             .Callback(() => Steps.Add(StartPendingMerge))
-            .ReturnsAsync(new PendingMerge("0a1b2c3d", DateTimeOffset.UtcNow, DateTime.UtcNow));
+            .ReturnsAsync((CrdtMiniLcmApi fork, FwDataProject _, bool nothingToSend) =>
+                new PendingMerge("0a1b2c3d", DateTimeOffset.UtcNow, DateTime.UtcNow, Path.GetFileName(fork.Project.DbPath), nothingToSend));
+        pendingMergeService
+            .Setup(s => s.MarkSent(It.IsAny<FwDataProject>(), It.IsAny<PendingMerge>()))
+            .Callback(() => Steps.Add(MarkSent))
+            .ReturnsAsync((FwDataProject _, PendingMerge pendingMerge) => pendingMerge with { Sent = true });
         pendingMergeService
             .Setup(s => s.Finish(It.IsAny<FwDataProject>()))
             .Callback(() => Steps.Add(FinishPendingMerge));

@@ -178,7 +178,7 @@ public static class MergeRoutes
         {
             activity?.SetStatus(ActivityStatusCode.Ok, "A merge is pending");
             return TypedResults.Problem(
-                "The last merge hasn't reached FieldWorks yet. Sync again to finish it, or set discardPendingMerge to replace its snapshot too",
+                "The last merge isn't finished yet. Sync again to finish it, or set discardPendingMerge to replace its snapshot too",
                 statusCode: StatusCodes.Status409Conflict);
         }
         if (!await projectSnapshotService.RegenerateProjectSnapshotAtCommit(snapshotAtCommitService, fwDataProject, commitId, preserveAllFieldWorksCommits))
