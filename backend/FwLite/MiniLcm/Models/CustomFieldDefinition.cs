@@ -19,7 +19,7 @@ public record CustomFieldDefinition : IObjectWithId<CustomFieldDefinition>
     public DateTimeOffset? DeletedAt { get; set; }
     /// <summary>One of <see cref="CustomFieldClass"/></summary>
     public required string Class { get; set; }
-    /// <summary>The name in liblcm's CellarPropertyType, see <see cref="CustomFieldType"/> for the text types</summary>
+    /// <summary>As in the .fwdata file, for example GenDate or RC. See <see cref="CustomFieldType"/> for the text types</summary>
     public required string Type { get; set; }
     /// <summary>FieldWorks's internal name. A rename there only changes the label</summary>
     public required string Name { get; set; }
