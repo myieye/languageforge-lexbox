@@ -4,6 +4,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
+  import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -207,6 +208,7 @@
   const sticky = $derived(dictionaryPreview === 'sticky');
 
   let deleted = $state(false);
+  const commentDrafts = new SvelteMap<string, string>();
   const showCommentDialog = $derived(showComments && features.comments);
 
   const entryUnreadResource = resource(
@@ -378,14 +380,19 @@
           minSize={20}
           class="flex min-h-0 min-w-0 flex-col"
         >
-          <CommentDialog
-            bind:open={() => showCommentDialog, (v) => showComments = v}
-            subjectType={SubjectType.Entry}
-            subjectId={entry.id}
-            unreadComments={entryUnreadResource.current}
-            onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
-            class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
-          />
+          <!-- Another word, another panel: a comment started for one word must not end up on the next. -->
+          {#key entry.id}
+            {@const draftId = entry.id}
+            <CommentDialog
+              bind:open={() => showCommentDialog, (v) => showComments = v}
+              subjectType={SubjectType.Entry}
+              subjectId={entry.id}
+              unreadComments={entryUnreadResource.current}
+              bind:newThreadText={() => commentDrafts.get(draftId) ?? '', (text) => commentDrafts.set(draftId, text)}
+              onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
+              class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
+            />
+          {/key}
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>

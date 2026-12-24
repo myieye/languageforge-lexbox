@@ -15,6 +15,53 @@ test.beforeEach(async ({page: testPage}) => {
   await projectPage.goto();
 });
 
+/** The demo has no comments. The unread count is what makes the toolbar offer its filter. */
+async function enableComments(): Promise<void> {
+  await page.evaluate(async () => {
+    const utils = window.__PLAYWRIGHT_UTILS__;
+    const supportedFeatures = utils.demoApi.supportedFeatures.bind(utils.demoApi);
+    Object.assign(utils.demoApi, {
+      supportedFeatures: async () => ({...await supportedFeatures(), comments: true, commentWrite: true}),
+      countUnreadComments: () => Promise.resolve(3),
+    });
+    await utils.setWrite(true);
+  });
+}
+
+/**
+ * Leaves the demo page for the one the app uses, which is on screen before its project is open.
+ * The demo's data stands in for the backend. Opening it again reads the saved state, as a reload does.
+ */
+async function openLikeTheApp(type: 'project' | 'fwdata' = 'project'): Promise<void> {
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi as unknown as Record<string, (...args: unknown[]) => unknown>;
+    class FakeDotNetObject {
+      invokeMethodAsync(method: string, ...args: unknown[]) {
+        return api[method[0].toLowerCase() + method.slice(1)](...args);
+      }
+    }
+    const open = async (code: string) => {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      return {miniLcm: new FakeDotNetObject(), projectData: {name: code, code, id: code, clientId: code, role: 'Editor', lastUserId: 'me'}};
+    };
+    window.lexbox.ServiceProvider.setService('ProjectServicesProvider' as never, {
+      tryGetCrdtProjectName: (code: string) => Promise.resolve(code), openCrdtProject: open, openFwDataProject: open,
+    } as never);
+  });
+  await goTo('/project/another/nowhere');
+  await expect(projectPage.entriesList.table).toHaveCount(0);
+  await goTo(`/${type}/stand-in/browse`);
+  await expect(headwords().first()).toBeVisible();
+}
+
+/** A page load would lose the demo's data. */
+async function goTo(url: string): Promise<void> {
+  await page.evaluate(target => {
+    history.pushState({}, '', target);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, url);
+}
+
 /** The demo ignores the morph type filter, which the backends apply. */
 async function applyMorphTypeFilter(): Promise<void> {
   await page.evaluate(() => {
@@ -113,6 +160,24 @@ test.describe('Words hidden by a filter', () => {
     await expect(headwords()).toHaveCount(2);
   });
 
+  test('another sort order leaves the line in place', async () => {
+    await applyMorphTypeFilter();
+    await createWords('qsort', 2);
+    await projectPage.api.createEntryWithForms({seh: 'qsort3'}, MorphTypeKind.Suffix);
+    await listSearch().fill('qsort');
+    await expect(resultsLine()).toContainText('hidden by this view.');
+    await resultsLine().evaluate(line => {
+      const changes = window as unknown as {lineTexts: string[]};
+      changes.lineTexts = [];
+      new MutationObserver(() => changes.lineTexts.push(line.textContent ?? '')).observe(line, {childList: true, subtree: true, characterData: true});
+    });
+    await page.getByTestId('sort-menu-trigger').click();
+    await page.getByText('Headword Z-A').click();
+    await expect(headwords()).toHaveText(['qsort2', 'qsort1']);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as unknown as {lineTexts: string[]}).lineTexts)).toEqual([]);
+  });
+
   test('Pictures is one of the things a word can miss', async () => {
     await filterMissing('Pictures');
     await page.getByRole('button', {name: 'Toggle filters'}).click();
@@ -164,6 +229,22 @@ test.describe('The list is as it was left', () => {
     await page.reload();
     await expect(listSearch()).toBeVisible();
     await expectKept();
+  });
+
+  test('when the project opens only after the list is on screen', async () => {
+    await openLikeTheApp();
+    await setUp();
+    await openLikeTheApp();
+    await expectKept();
+    await expect(headwords()).toHaveText(['qkept3', 'qkept2', 'qkept1']);
+    await expect(openHeadword('qkept2')).toBeVisible();
+    await page.waitForTimeout(500); // the check for a deleted word is in by now
+    await expect(projectPage.entriesList.selectedEntry).toContainText('qkept2');
+
+    await test.step('a FieldWorks project of the same name has its own', async () => {
+      await openLikeTheApp('fwdata');
+      await expect(listSearch()).toHaveValue('');
+    });
   });
 
   test('on a phone it comes back as the list, not the open word', async () => {
@@ -250,6 +331,70 @@ test.describe('Next and previous word', () => {
     await expect(openHeadword('qleave1')).toBeVisible();
   });
 
+  test('go through the results from definitions too', async () => {
+    await createWords('qextra', 1);
+    for (const id of await createWords('zz', 3)) {
+      await page.evaluate(entryId => window.__PLAYWRIGHT_UTILS__.demoApi.createSense(entryId, {
+        id: crypto.randomUUID(), entryId, gloss: {}, definition: {en: {spans: [{text: 'qextra', ws: 'en'}]}},
+        semanticDomains: [], exampleSentences: [], pictures: [],
+      }), id);
+    }
+    await listSearch().fill('qextra');
+    await page.getByRole('button', {name: '3 more results'}).click();
+    await expect(headwords()).toHaveText(['qextra1', 'zz1', 'zz2', 'zz3']);
+    await headwords().nth(2).click();
+    await expect(openHeadword('zz2')).toBeVisible();
+    await nextWord().click();
+    await expect(openHeadword('zz3')).toBeVisible();
+    await expect(nextWord()).toHaveAttribute('aria-disabled', 'true');
+    for (const headword of ['zz2', 'zz1', 'qextra1']) {
+      await previousWord().click();
+      await expect(openHeadword(headword)).toBeVisible();
+    }
+  });
+
+  test('save the text being typed in the word they leave', async () => {
+    const [first, second] = await createWords('qtyped', 2);
+    await listSearch().fill('qtyped');
+    await expect(headwords()).toHaveCount(2);
+    await headwords().first().click();
+    await expect(openHeadword('qtyped1')).toBeVisible();
+    await (await projectPage.entryView.getLexemeInput()).fill('qtyped1b');
+    await page.keyboard.press('Alt+PageDown');
+    await expect(openHeadword('qtyped2')).toBeVisible();
+    await expect.poll(() => projectPage.api.getEntryLexeme(first)).toBe('qtyped1b');
+    expect(await projectPage.api.getEntryLexeme(second)).toBe('qtyped2');
+  });
+
+  for (const device of ['desktop', 'phone']) {
+    test(`keep a comment being typed with its word, on a ${device}`, async () => {
+      if (device === 'phone') await page.setViewportSize(PHONE);
+      await enableComments();
+      await createWords('qdraft', 2);
+      await openLikeTheApp();
+      await listSearch().fill('qdraft');
+      await expect(headwords()).toHaveCount(2);
+      await headwords().first().click();
+      await expect(openHeadword('qdraft1')).toBeVisible();
+      const comments = page.locator('header').getByRole('button', {name: 'Comments', exact: true});
+      const draft = page.getByPlaceholder('Start a conversation');
+      await comments.click();
+      await page.getByRole('button', {name: 'Start a conversation'}).click();
+      await draft.fill('about the first');
+
+      await nextWord().click();
+      await expect(openHeadword('qdraft2')).toBeVisible();
+      if (device === 'phone') await comments.click();
+      await expect(page.getByText('No open conversations')).toBeVisible();
+      await expect(draft).toHaveCount(0);
+
+      await previousWord().click();
+      await expect(openHeadword('qdraft1')).toBeVisible();
+      if (device === 'phone') await comments.click();
+      await expect(draft).toHaveValue('about the first');
+    });
+  }
+
   test('do nothing for a word the search does not list', async () => {
     await createWords('qgone', 2);
     await listSearch().fill('qgone');
@@ -314,6 +459,19 @@ test.describe('Next and previous word', () => {
     await expect(openHeadword(otherText)).toBeVisible();
   });
 
+  test('on a phone, the X returns to the list at the word stepped to', async () => {
+    await openOnPhone();
+    await createWords('qclose', 3);
+    await listSearch().fill('qclose');
+    await expect(headwords()).toHaveCount(3);
+    await headwords().first().click();
+    await nextWord().click();
+    await expect(openHeadword('qclose2')).toBeVisible();
+    await page.locator('header').getByRole('button', {name: 'Close'}).click();
+    await page.waitForTimeout(500); // the URL from before the step comes back first
+    await expect(projectPage.entriesList.selectedEntry).toContainText('qclose2');
+  });
+
   test('on a phone, Back after the X goes to the page before the list', async () => {
     await page.setViewportSize(PHONE);
     await page.goto('/testing/project-view/dashboard');
@@ -329,6 +487,22 @@ test.describe('Next and previous word', () => {
     await expect(projectPage.entriesList.selectedEntry).toContainText(second);
     await page.goBack();
     await expect(projectPage.entriesList.table).toHaveCount(0);
+  });
+
+  test('on a phone, the unread filter still opens the comments with the first word', async () => {
+    await openOnPhone();
+    await enableComments();
+    await createWords('qunread', 2);
+    await listSearch().fill('qunread');
+    await expect(headwords()).toHaveCount(2);
+    await page.getByRole('button', {name: '3 unread comments'}).click();
+    await expect(page).toHaveURL(/commentsOpen=true/);
+    await headwords().first().click();
+    await expect(openHeadword('qunread1')).toBeVisible();
+    await expect(page.getByText('No open conversations')).toBeVisible();
+    await nextWord().click();
+    await expect(openHeadword('qunread2')).toBeVisible();
+    await expect(page.getByText('No open conversations')).toHaveCount(0);
   });
 
   test('on a phone, and Back returns to the list at that word', async () => {

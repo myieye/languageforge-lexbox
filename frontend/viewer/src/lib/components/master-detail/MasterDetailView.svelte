@@ -49,12 +49,21 @@
     },
   );
 
-  // On mobile, Back closes the detail and brings back the URL from when it was opened, with the item selected then.
-  // The list has to show the one that was open last.
+  // On mobile, closing the detail brings back the URL from when it was opened, with the item selected then.
+  // The list has to show the one that was open last. With the X, the URL follows a moment after the detail closes.
+  let lastOpenId = '';
   watch(
-    () => ({open: urlState.detailOpen.current, id: urlState.selectedId.current}),
-    (now, before) => {
-      if (IsMobile.value && before?.open && !now.open && before.id && now.id !== before.id) urlState.restore(before.id);
+    () => [urlState.detailOpen.current, urlState.selectedId.current] as const,
+    ([open, id]) => {
+      if (!IsMobile.value) return;
+      if (open) {
+        lastOpenId = id;
+      } else if (lastOpenId && id !== lastOpenId) {
+        const restoreId = lastOpenId;
+        lastOpenId = '';
+        // without an id, it was cleared or this is another page
+        if (id) urlState.restore(restoreId);
+      }
     },
   );
 
