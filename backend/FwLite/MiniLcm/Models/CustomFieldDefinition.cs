@@ -61,6 +61,8 @@ public static class CustomFieldClass
 
     public static string Of<T>() where T : IHasCustomFields => Of(typeof(T));
 
+    public static string Of(IHasCustomFields obj) => Of(obj.GetType());
+
     private static string Of(Type type)
     {
         if (type == typeof(Entry)) return Entry;

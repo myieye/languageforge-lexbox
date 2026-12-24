@@ -249,7 +249,7 @@ public partial class MiniLcmApiValidationWrapper(
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         await validators.ValidateAndThrow(entry);
-        await ValidateNewCustomFieldTexts(entry);
+        entry = await ValidateNewCustomFieldTexts(entry);
         return await _api.CreateEntry(entry, options);
     }
 
@@ -339,14 +339,14 @@ public partial class MiniLcmApiValidationWrapper(
     public async Task<Sense> CreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
     {
         await validators.ValidateAndThrow(sense);
-        await ValidateNewCustomFieldTexts(sense);
+        sense = await ValidateNewCustomFieldTexts(sense);
         return await _api.CreateSense(entryId, sense, between);
     }
 
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null)
     {
         await validators.ValidateAndThrow(sense);
-        await ValidateNewCustomFieldTexts(sense);
+        sense = await ValidateNewCustomFieldTexts(sense);
         await _api.SubmitCreateSense(entryId, sense, position);
     }
 
@@ -405,14 +405,14 @@ public partial class MiniLcmApiValidationWrapper(
         BetweenPosition? between = null)
     {
         await validators.ValidateAndThrow(exampleSentence);
-        await ValidateNewCustomFieldTexts(exampleSentence);
+        exampleSentence = await ValidateNewCustomFieldTexts(exampleSentence);
         return await _api.CreateExampleSentence(entryId, senseId, exampleSentence, between);
     }
 
     public async Task SubmitCreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence, BetweenPosition? position = null)
     {
         await validators.ValidateAndThrow(exampleSentence);
-        await ValidateNewCustomFieldTexts(exampleSentence);
+        exampleSentence = await ValidateNewCustomFieldTexts(exampleSentence);
         await _api.SubmitCreateExampleSentence(entryId, senseId, exampleSentence, position);
     }
 

@@ -38,27 +38,61 @@ public partial class MiniLcmApiValidationWrapper
     private async Task ValidateCustomFieldTexts(IEnumerable<(string Class, IReadOnlyList<CustomFieldText> Texts)> changes)
     {
         // Clearing is always fine: the field may have been deleted in the meantime
-        var texts = changes.SelectMany(c => c.Texts.Where(t => t.Text is { IsEmpty: false }).Select(t => (c.Class, Text: t))).ToArray();
-        if (texts.Length == 0) return;
-        var fields = await ReadApi.GetCustomFieldDefinitions().ToDictionaryAsync(f => f.Id);
-        foreach (var (@class, text) in texts)
+        var changesWithText = changes.Where(c => c.Texts.Any(HasText)).ToArray();
+        if (changesWithText.Length == 0) return;
+        ValidateCustomFieldTexts(changesWithText, await ReadApi.GetCustomFieldDefinitions().ToDictionaryAsync(f => f.Id));
+    }
+
+    private static void ValidateCustomFieldTexts(IEnumerable<(string Class, IReadOnlyList<CustomFieldText> Texts)> changes, Dictionary<Guid, CustomFieldDefinition> fields)
+    {
+        foreach (var (@class, texts) in changes)
+        foreach (var fieldTexts in texts.Where(HasText).GroupBy(t => t.FieldId))
         {
-            if (!fields.TryGetValue(text.FieldId, out var field) || field.Class != @class)
-                throw new ValidationException($"There is no custom field {text.FieldId} of {@class}. It may have been deleted in FieldWorks.");
+            var fieldId = fieldTexts.Key;
+            if (!fields.TryGetValue(fieldId, out var field) || field.Class != @class)
+                throw new ValidationException($"There is no custom field {fieldId} of {@class}. It may have been deleted in FieldWorks.");
             if (!field.IsText)
-                throw new ValidationException($"The custom field {text.FieldId} doesn't hold text, but {field.Type}. It can only be changed in FieldWorks.");
+                throw new ValidationException($"The custom field {fieldId} doesn't hold text, but {field.Type}. It can only be changed in FieldWorks.");
+            if (field.Type != CustomFieldType.SingleText) continue;
+            if (fieldTexts.Count() > 1)
+                throw new ValidationException($"The custom field {fieldId} holds only one text, but there are texts for {string.Join(", ", fieldTexts.Select(t => $"'{t.Ws}'"))}.");
             // FieldWorks stores no language beside the text, so the next sync would move it to that of its first run
-            if (field.Type == CustomFieldType.SingleText && text.Text!.Spans[0].Ws != text.Ws)
-                throw new ValidationException($"The text of the custom field {text.FieldId} starts in '{text.Text.Spans[0].Ws}', so it can't be set for '{text.Ws}'.");
+            var text = fieldTexts.Single();
+            if (text.Text!.Spans[0].Ws != text.Ws)
+                throw new ValidationException($"The text of the custom field {fieldId} starts in '{text.Text.Spans[0].Ws}', so it can't be set for '{text.Ws}'.");
         }
     }
 
-    private Task ValidateNewCustomFieldTexts(Entry entry) => ValidateCustomFieldTexts(
-        [(CustomFieldClass.Entry, CustomFieldValues.All(entry.CustomFields)), .. entry.Senses.SelectMany(NewTexts)]);
+    private static bool HasText(CustomFieldText text) => text.Text is { IsEmpty: false };
 
-    private Task ValidateNewCustomFieldTexts(Sense sense) => ValidateCustomFieldTexts(NewTexts(sense));
+    /// <returns>
+    /// The object to create, without texts of fields that no longer exist: a word that is restored may have some, and they must not prevent it.
+    /// The sync may not leave them out, or it would later take them for deleted.
+    /// </returns>
+    private async Task<T> ValidateNewCustomFieldTexts<T>(T obj) where T : class, IObjectWithId<T>, IHasCustomFields
+    {
+        if (!NewTexts(obj).Any(o => o.Texts.Any(HasText))) return obj;
+        var fields = await ReadApi.GetCustomFieldDefinitions().ToDictionaryAsync(f => f.Id);
+        if (!isSync && NewTexts(obj).Any(o => o.Texts.Any(t => !fields.ContainsKey(t.FieldId))))
+        {
+            obj = obj.Copy();
+            foreach (var part in WithChildren(obj))
+            foreach (var fieldId in part.CustomFields?.Texts.Keys.Except(fields.Keys).ToArray() ?? [])
+                part.CustomFields!.RemoveReference(fieldId);
+        }
+        ValidateCustomFieldTexts(NewTexts(obj), fields);
+        return obj;
+    }
 
-    private Task ValidateNewCustomFieldTexts(ExampleSentence example) => ValidateCustomFieldTexts([NewTexts(example)]);
+    private static IEnumerable<IHasCustomFields> WithChildren(IHasCustomFields obj) => obj switch
+    {
+        Entry entry => [entry, .. entry.Senses.SelectMany(WithChildren)],
+        Sense sense => [sense, .. sense.ExampleSentences],
+        _ => [obj]
+    };
+
+    private static IEnumerable<(string Class, IReadOnlyList<CustomFieldText> Texts)> NewTexts(IHasCustomFields obj) =>
+        WithChildren(obj).Select(o => (CustomFieldClass.Of(o), (IReadOnlyList<CustomFieldText>)CustomFieldValues.All(o.CustomFields)));
 
     private Task ValidateCustomFieldTextChanges(Entry before, Entry after) => ValidateCustomFieldTexts(
         [ChangedTexts(before, after), .. ChangedTexts(before.Senses, after.Senses)]);
@@ -66,12 +100,6 @@ public partial class MiniLcmApiValidationWrapper
     private Task ValidateCustomFieldTextChanges(Sense before, Sense after) => ValidateCustomFieldTexts(ChangedTexts([before], [after]));
 
     private Task ValidateCustomFieldTextChanges(ExampleSentence before, ExampleSentence after) => ValidateCustomFieldTexts([ChangedTexts(before, after)]);
-
-    private static IEnumerable<(string, IReadOnlyList<CustomFieldText>)> NewTexts(Sense sense) =>
-        [(CustomFieldClass.Sense, CustomFieldValues.All(sense.CustomFields)), .. sense.ExampleSentences.Select(NewTexts)];
-
-    private static (string, IReadOnlyList<CustomFieldText>) NewTexts(ExampleSentence example) =>
-        (CustomFieldClass.ExampleSentence, CustomFieldValues.All(example.CustomFields));
 
     private static IEnumerable<(string, IReadOnlyList<CustomFieldText>)> ChangedTexts(IEnumerable<Sense> before, IEnumerable<Sense> after)
     {
@@ -83,7 +111,7 @@ public partial class MiniLcmApiValidationWrapper
                 ? ChangedTexts(beforeSense, sense)
                 : (CustomFieldClass.Sense, CustomFieldValues.All(sense.CustomFields));
             foreach (var example in sense.ExampleSentences)
-                yield return examplesBefore.TryGetValue(example.Id, out var beforeExample) ? ChangedTexts(beforeExample, example) : NewTexts(example);
+                yield return examplesBefore.TryGetValue(example.Id, out var beforeExample) ? ChangedTexts(beforeExample, example) : NewTexts(example).Single();
         }
     }
 
@@ -92,7 +120,9 @@ public partial class MiniLcmApiValidationWrapper
         // Nothing would be written, because nobody knows what was there
         if (before.CustomFields is null && after.CustomFields is not null)
             throw new ValidationException("The custom fields are only in the new version. Send them in the old one too, or leave them out of both.");
-        return (CustomFieldClass.Of<T>(), CustomFieldValues.Diff(before.CustomFields, after.CustomFields));
+        var changedFields = CustomFieldValues.Diff(before.CustomFields, after.CustomFields).Where(HasText).Select(t => t.FieldId).ToHashSet();
+        // Also the other languages of a changed field: a single text can't have a second one
+        return (CustomFieldClass.Of<T>(), [.. CustomFieldValues.All(after.CustomFields).Where(t => changedFields.Contains(t.FieldId))]);
     }
 
     private static void ThrowIfPatchesCustomFields<T>(UpdateObjectInput<T> update) where T : class, IHasCustomFields

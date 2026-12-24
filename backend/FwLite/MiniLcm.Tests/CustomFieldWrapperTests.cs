@@ -110,6 +110,64 @@ public class CustomFieldWrapperTests
         await WriteToSense(way, Values(_plain, "en", "fr"));
     }
 
+    [Theory]
+    [MemberData(nameof(WaysToWrite))]
+    public async Task ASecondLanguageInASingleText_IsRefused(string way)
+    {
+        CustomFieldValues TwoLanguages(CustomFieldDefinition field) =>
+            new() { Texts = { [field.Id] = new() { ["en"] = new RichString("one", "en"), ["fr"] = new RichString("un", "fr") } } };
+        await FluentActions.Awaiting(() => WriteToSense(way, TwoLanguages(_single))).Should().ThrowAsync<ValidationException>().WithMessage("*only one text*");
+        await WriteToSense(way, TwoLanguages(_plain));
+    }
+
+    [Fact]
+    public async Task UpdateSense_AddingALanguageToASingleText_IsRefusedAndChangingItsLanguageIsNot()
+    {
+        var before = new Sense { Id = Guid.NewGuid(), CustomFields = Values(_single, "en", "en") };
+        var after = before.Copy();
+        after.CustomFields!.Texts[_single.Id]["fr"] = new RichString("un", "fr");
+        await FluentActions.Awaiting(() => _api.UpdateSense(Guid.NewGuid(), before, after)).Should().ThrowAsync<ValidationException>().WithMessage("*only one text*");
+
+        after.CustomFields = Values(_single, "fr", "fr");
+        await _api.UpdateSense(Guid.NewGuid(), before, after);
+    }
+
+    /// <summary>A deleted word is restored by creating it again as it was last seen</summary>
+    [Theory, InlineData("entry"), InlineData("sense"), InlineData("example")]
+    public async Task ARestoredWord_LosesOnlyTheTextsOfFieldsDeletedSince(string what)
+    {
+        var deletedField = Guid.NewGuid();
+        CustomFieldValues WithDeleted(CustomFieldValues? values) => new() { Texts = new(values?.Texts ?? []) { [deletedField] = new() { ["en"] = new RichString("gone", "en") } } };
+        var example = new ExampleSentence { Id = Guid.NewGuid(), CustomFields = WithDeleted(null) };
+        var sense = new Sense { Id = Guid.NewGuid(), CustomFields = WithDeleted(Values(_plain)), ExampleSentences = [example] };
+        var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "test" }, CustomFields = WithDeleted(Values(_onEntry)), Senses = [sense] };
+        await Create(_api);
+
+        var created = _inner.Invocations.SelectMany(i => i.Arguments).OfType<IHasCustomFields>().Single();
+        if (created is Entry createdEntry)
+        {
+            createdEntry.CustomFields!.Texts.Keys.Should().Equal(_onEntry.Id);
+            created = createdEntry.Senses.Single();
+        }
+        if (created is Sense createdSense)
+        {
+            createdSense.CustomFields!.Texts.Keys.Should().Equal(_plain.Id);
+            created = createdSense.ExampleSentences.Single();
+        }
+        created.CustomFields!.Texts.Should().BeEmpty();
+        entry.CustomFields!.Texts.Should().ContainKey(deletedField, "the caller's object isn't changed");
+
+        // The sync would take a text it left out for a deleted one later
+        await FluentActions.Awaiting(() => Create(TestMiniLcmWrappers.CreateValidationFactory().CreateForSync(_inner.Object))).Should().ThrowAsync<ValidationException>().WithMessage("*no custom field*");
+
+        Task Create(IMiniLcmApi api) => what switch
+        {
+            "entry" => api.CreateEntry(entry),
+            "sense" => api.CreateSense(entry.Id, sense),
+            _ => api.CreateExampleSentence(entry.Id, sense.Id, example)
+        };
+    }
+
     [Fact]
     public async Task UpdateEntry_WithMissingValuesOnlyInTheOldVersion_Throws()
     {
