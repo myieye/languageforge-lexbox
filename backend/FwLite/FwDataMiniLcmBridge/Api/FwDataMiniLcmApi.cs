@@ -1562,7 +1562,7 @@ public class FwDataMiniLcmApi(
 
         foreach (var entryRef in lexEntry.ComplexFormEntryRefs)
         {
-            entryRef.ComponentLexemesRS.Remove(lexComponent);
+            RemoveAll(entryRef.ComponentLexemesRS, lexComponent);
         }
         //not throwing to match CRDT behavior
     }
