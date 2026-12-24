@@ -67,7 +67,7 @@ public class OrderPickerTests : IAsyncLifetime
         // 7. previous > next (shifted past each other) → revert to previous + 1
         yield return new("inverted previous > next", [20, 10], Between(previous: 0, next: 1), 21);
         // 8. previous == next order (distinct items, equal order) → previous + 1 (not strictly <)
-        yield return new("equal orders", [10, 10], Between(previous: 0, next: 1), 11);
+        yield return new("equal orders", [10, 10], Between(previous: 0, next: 1), 11, ExpectedPlace: 10.25);
         // 9. deleted references
         yield return new("both refs deleted → append", [1, 2, 3], Between(previous: Missing, next: Missing), 4);
         yield return new("previous deleted, next present", [10, 20], Between(previous: Missing, next: 1), 19, ExpectedPlace: 15);
@@ -155,14 +155,15 @@ public class OrderPickerTests : IAsyncLifetime
 
     [Theory]
     // orders of the siblings, previous, next, then the siblings' orders after making room, with the new item's in brackets
-    [InlineData("1,2,2,3", 1, 2, "1,2,[2.3333],2.6667,3")]
-    [InlineData("1,2,2", 1, 2, "1,2,[3],4")]
-    [InlineData("1,2,2,2", 1, 2, "1,2,[3],4,5")]
-    [InlineData("1,2,2,2", 2, 3, "1,2,2,[3],4")]
+    [InlineData("1,2,2,3", 1, 2, "1,2,[2.25],2.5,3")]
+    [InlineData("1,2,2", 1, 2, "1,2,[2.25],2.5")]
+    [InlineData("1,2,2,2", 1, 2, "1,2,[2.1667],2.3333,2.6667")]
+    [InlineData("1,2,2,2", 2, 3, "1,2,2.3333,[2.5],2.6667")]
+    [InlineData("1,1,5", 0, 1, "1,[1.25],1.5,5")] // below 2, which is where another device puts an item after them
     [InlineData("2,2", null, 0, "[1],2,2")]
     [InlineData("1,2,3", 0, 2, "1,[1.5],2,3")] // someone else added the middle one
     [InlineData("1,2,3", 0, null, "1,[1.5],2,3")]
-    [InlineData("1,1.0000000000000002,2", 0, 1, "1,[1.3333],1.6667,2")] // no number in between
+    [InlineData("1,1.0000000000000002,2", 0, 1, "1,[1.25],1.5,2")] // no number in between
     public void Place_MakesRoom(string siblings, int? previous, int? next, string expected)
     {
         var pictures = siblings.Split(',').Select((order, i) => new Picture { Id = ItemId(i), Order = double.Parse(order) }).ToList();
@@ -193,22 +194,25 @@ public class OrderPickerTests : IAsyncLifetime
     {
         var pictures = new List<Picture> { new() { Id = ItemId(0), Order = 1 }, new() { Id = ItemId(1), Order = 2 } };
         List<Guid> expected = [ItemId(0), ItemId(1)];
+        var moved = 0;
         for (var i = 2; i < 300; i++)
         {
-            Place(pictures, ItemId(i), new BetweenPosition(expected[0], expected[1]));
+            moved += Place(pictures, ItemId(i), new BetweenPosition(expected[0], expected[1]));
             expected.Insert(1, ItemId(i));
         }
 
         pictures.Select(p => p.Id).Should().Equal(expected);
         pictures.Select(p => p.Order).Should().OnlyHaveUniqueItems();
+        moved.Should().BeLessThan(2000, "making room leaves enough of it for the next items");
     }
 
-    private static void Place(List<Picture> pictures, Guid id, BetweenPosition between)
+    private static int Place(List<Picture> pictures, Guid id, BetweenPosition between)
     {
         var placement = OrderPicker.Place(pictures, id, between);
         foreach (var (movedId, order) in placement.Moved) pictures.Single(p => p.Id == movedId).Order = order;
         pictures.Add(new Picture { Id = id, Order = placement.Order });
         pictures.Sort(Picture.ComparePictures);
+        return placement.Moved.Length;
     }
 
     private static List<Sense> BuildList(double[] orders) =>

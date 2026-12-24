@@ -14,59 +14,81 @@ public static class OrderPicker
             Moved.Select(m => new SetOrderChange<T>(m.Id, m.Order));
     }
 
-    /// <inheritdoc cref="Place(List{ValueTuple{Guid, double}}, BetweenPosition)"/>
+    /// <inheritdoc cref="Place(List{ValueTuple{Guid, double}}, Guid, BetweenPosition)"/>
     public static async Task<Placement> Place<T>(IQueryable<T> siblings, Guid itemId, BetweenPosition? between = null)
         where T : class, IOrderableNoId, IObjectWithId//this is weird, but WritingSystems should not be IOrderable, because that won't work with FW data, but they have Ids when working with CRDTs
     {
-        // an item isn't its own neighbour
-        siblings = siblings.Where(s => s.Id != itemId);
-
         // a common case that we can optimize by not querying every sibling
         if (between is null or { Previous: null, Next: null })
         {
-            var currMaxOrder = await siblings.Select(s => s.Order).DefaultIfEmpty().MaxAsync();
+            var currMaxOrder = await siblings.Where(s => s.Id != itemId).Select(s => s.Order).DefaultIfEmpty().MaxAsync();
             return new(currMaxOrder + 1, []);
         }
 
         var items = await siblings.Select(s => new { s.Id, s.Order }).ToListAsync();
-        return Place([.. items.Select(s => (s.Id, s.Order))], between);
+        return Place([.. items.Select(s => (s.Id, s.Order))], itemId, between);
     }
 
     public static Placement Place(IEnumerable<Picture> siblings, Guid itemId, BetweenPosition? between = null) =>
-        Place([.. siblings.Where(s => s.Id != itemId).Select(s => (s.Id, s.Order))], between);
+        Place([.. siblings.Select(s => (s.Id, s.Order))], itemId, between);
 
     /// <summary>
     /// Finds an order that no sibling has. Siblings can already share an order (two people who each append an item
     /// while offline pick the same one, and so did older versions), and halving a gap often enough also leaves no number in it.
-    /// Then the next siblings move up as far as needed.
+    /// Then all siblings in that group but the first move up, to below the order that an appended item would get.
+    /// Where they move doesn't depend on which item goes where, so devices that do this at the same time agree on it,
+    /// and don't change the sequence of siblings that nobody touched.
     /// </summary>
-    private static Placement Place(List<(Guid Id, double Order)> siblings, BetweenPosition? between)
+    private static Placement Place(List<(Guid Id, double Order)> siblings, Guid itemId, BetweenPosition? between)
     {
         // the order they are shown in
         siblings.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Id.CompareTo(b.Id));
 
-        var previous = siblings.FindIndex(s => s.Id == between?.Previous);
-        var next = siblings.FindIndex(s => s.Id == between?.Next);
+        // an item isn't its own neighbour
+        var others = siblings.Where(s => s.Id != itemId).ToList();
+        if (others.Count == 0) return new(1, []);
+        var previous = others.FindIndex(s => s.Id == between?.Previous);
+        var next = others.FindIndex(s => s.Id == between?.Next);
         // If next was moved before previous, then between is likely not the actual intent, so previous wins.
         // If both are gone, append.
         var index = previous >= 0 ? previous + 1
             : next >= 0 ? next
-            : siblings.Count;
+            : others.Count;
 
-        var lower = index > 0 ? siblings[index - 1].Order
-            : siblings.Count > 0 ? siblings[0].Order - 2
-            : 0;
-        for (var end = index; ; end++)
+        if (index == 0) return new(others[0].Order - 1, []);
+        if (index == others.Count) return new(others[^1].Order + 1, []);
+        var (lower, upper) = (others[index - 1], others[index]);
+        if (HasRoom(lower.Order, upper.Order)) return new(Middle(lower.Order, upper.Order), []);
+
+        var newOrders = SpreadGroup(siblings, siblings.IndexOf(lower), siblings.IndexOf(upper));
+        return new(Middle(newOrders[lower.Id], newOrders[upper.Id]),
+            [.. siblings.Where(s => s.Id != itemId && newOrders.TryGetValue(s.Id, out var order) && order != s.Order)
+                .Select(s => (s.Id, newOrders[s.Id]))]);
+    }
+
+    /// <summary>New orders for the siblings from start to end, and for the ones next to them that have no room in between either.</summary>
+    private static Dictionary<Guid, double> SpreadGroup(List<(Guid Id, double Order)> siblings, int start, int end)
+    {
+        while (start > 0 && !HasRoom(siblings[start - 1].Order, siblings[start].Order)) start--;
+
+        var first = siblings[start].Order;
+        while (true)
         {
-            var count = 1 + end - index;
-            var upper = end < siblings.Count ? siblings[end].Order : lower + count + 1;
-            double[] orders = [.. Enumerable.Range(1, count).Select(i => lower + (upper - lower) * i / (count + 1))];
-            if (end < siblings.Count && !IsIncreasing([lower, .. orders, upper])) continue;
-            return new(orders[0], [.. siblings[index..end].Zip(orders[1..], (s, order) => (s.Id, order))]);
+            var isLast = end + 1 == siblings.Count;
+            var limit = isLast ? first + 1 : Math.Min(first + 1, siblings[end + 1].Order);
+            var step = (limit - first) / (end + 1 - start);
+            if (isLast || step >= MinStep)
+                return Enumerable.Range(0, end + 1 - start).ToDictionary(i => siblings[start + i].Id, i => first + step * i);
+            end++;
         }
     }
 
-    private static bool IsIncreasing(double[] values) => values.Zip(values.Skip(1)).All(pair => pair.First < pair.Second);
+    /// <summary>Leaves room to halve a gap about 30 more times, so that the next items usually don't have to move siblings again.</summary>
+    private const double MinStep = 1e-6;
+
+    private static bool HasRoom(double lower, double upper) => lower < Middle(lower, upper) && Middle(lower, upper) < upper;
+
+    private static double Middle(double lower, double upper) => (lower + upper) / 2;
 
     /// <summary>
     /// For changes that pick their order while they are applied. Every version has to pick the same one for the same history,

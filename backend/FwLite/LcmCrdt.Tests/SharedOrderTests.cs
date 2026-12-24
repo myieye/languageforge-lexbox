@@ -44,6 +44,50 @@ public class SharedOrderTests : IAsyncLifetime
         (await other.Api.GetEntry(_entryId))!.Senses.Select(s => s.Id).Should().Equal(expected);
     }
 
+    // All senses start with one order. '+' marks a new sense, without one d is dragged there
+    [Theory]
+    [InlineData("a+xbcd", "abc+yd", "axbcyd")]
+    [InlineData("a+xbcd", "abcd+y", "axbcdy")]
+    [InlineData("a+xbcdef", "abcde+yf", "axbcdeyf")]
+    [InlineData("abc+xd", "a+ybcd", "aybcxd")]
+    [InlineData("adbc", "a+ybcd", "adybc")]
+    [InlineData("adbc", "abc+yd", "adbcy")]
+    public async Task TwoOfflineDevicesMakeRoomInOneGroup_AndNothingElseMoves(string first, string second, string expected)
+    {
+        await using var other = MiniLcmApiFixture.Create(seedWs: false, _projectId);
+        await other.InitializeAsync("other-device", _projectId);
+        var entryId = (await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "pear" } })).Id;
+        foreach (var letter in first.Replace("+x", "").Order())
+        {
+            await _fixture.DataModel.AddChange(Guid.NewGuid(), new CreateSenseChange(new Sense { Id = SenseId(letter), Order = 1 }, entryId));
+        }
+        await _fixture.DataModel.SyncWith(other.DataModel);
+
+        // if both give d an order, the later one wins
+        await Edit(other.Api, second);
+        await Edit(_fixture.Api, first);
+        await _fixture.DataModel.SyncWith(other.DataModel);
+
+        (await Letters(_fixture.Api)).Should().Be(expected);
+        (await Letters(other.Api)).Should().Be(expected);
+
+        async Task Edit(IMiniLcmApi api, string result)
+        {
+            var isNew = result.Contains('+');
+            var sequence = result.Replace("+", "");
+            var index = isNew ? result.IndexOf('+') : sequence.IndexOf('d');
+            Guid? Neighbour(int i) => i >= 0 && i < sequence.Length ? SenseId(sequence[i]) : null;
+            var between = new BetweenPosition(Neighbour(index - 1), Neighbour(index + 1));
+            if (isNew) await api.CreateSense(entryId, new Sense { Id = SenseId(sequence[index]) }, between);
+            else await api.MoveSense(entryId, SenseId(sequence[index]), between);
+        }
+
+        async Task<string> Letters(IMiniLcmApi api) =>
+            string.Concat((await api.GetEntry(entryId))!.Senses.Select(s => (char)s.Id.ToByteArray()[^1]));
+
+        static Guid SenseId(char letter) => new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte)letter);
+    }
+
     public enum Ordered { Sense, SenseFromOtherEntry, ExampleSentence, ExampleSentenceFromOtherSense, Component, WritingSystem, Picture }
 
     [Theory]
