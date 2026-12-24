@@ -112,6 +112,13 @@ test.describe('Results from definitions and examples', () => {
     });
   });
 
+  test('three letters are enough', async ({page}) => {
+    const {list, button} = parts(page);
+    await createEntry(page, 'word', 'a qzy thing');
+    await list.searchInput.fill('qzy');
+    await expect(button).toContainText('1 more result');
+  });
+
   test('a search with nothing in definitions or examples offers no button', async ({page}) => {
     const {list, label} = parts(page);
     await list.searchInput.fill('zzqx-no-such-word');

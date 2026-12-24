@@ -7,6 +7,7 @@ import {SvelteMap} from 'svelte/reactivity';
 import {watch} from 'runed';
 
 import type {IEntry, IEntryLetter} from '$lib/dotnet-types';
+import type {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
 import type {IFilterQueryOptions} from '$lib/dotnet-types/generated-types/MiniLcm/IFilterQueryOptions';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {IQueryOptions} from '$lib/dotnet-types/generated-types/MiniLcm/IQueryOptions';
@@ -18,8 +19,8 @@ export interface EntryQuery {
   sort: SortConfig | undefined;
   gridifyFilter: string | undefined;
   matchDiacritics: boolean;
-  /** MiniLcm `ExtraSearchFields` flags. Left out, the search covers the core fields only. */
-  searchFields?: number;
+  /** Left out, the search covers the core fields only. */
+  searchFields?: ExtraSearchFields;
 }
 
 /** What one query returned: its count, plus the entries loaded so far by row index. */
