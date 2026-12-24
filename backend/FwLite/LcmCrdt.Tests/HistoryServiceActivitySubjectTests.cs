@@ -658,6 +658,25 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
             && a.Changes[0].Info.TargetText() == "looks wrong");
     }
 
+    // On a page with older changes too, those would already load the sense and entry
+    [Fact]
+    public async Task ProjectActivity_ChangeInfo_UserComment_NamesCommentedExample_WhenAloneOnAPage()
+    {
+        var entryId = await CreateEntry("run");
+        var senseId = await CreateSense(entryId, gloss: "to run", order: 1.0);
+        var exampleId = Guid.NewGuid();
+        await DataModel.AddChange(ClientId, new CreateExampleSentenceChange(new ExampleSentence { Id = exampleId, Order = 1 }, senseId), Meta());
+        var threadId = await AddCommentThread(exampleId, SubjectType.ExampleSentence);
+        await AddComment(threadId, "looks wrong");
+
+        var activity = (await Service.ProjectActivity(0, 1, new ActivityQuery())).Should().ContainSingle().Subject;
+
+        activity.Changes[0].Entity.Change.Should().BeOfType<CreateUserCommentChange>();
+        activity.Changes[0].Info.EntryId().Should().Be(entryId);
+        activity.Changes[0].Info.EntryHeadword().Should().Be("run");
+        activity.Changes[0].Info.SenseLabel().Should().Be("to run");
+    }
+
     [Fact]
     public async Task ProjectActivity_ChangeInfo_UserComment_TruncatesLongText()
     {
