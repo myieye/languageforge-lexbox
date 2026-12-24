@@ -83,6 +83,19 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateEntry_ReportsTheHomographItRenumbers()
+    {
+        var first = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "bank" } } });
+        await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "river" } } });
+        var second = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "bank" } } };
+
+        var changes = await PublishedBy(() => _api.CreateEntry(second));
+
+        (await _fixture.Api.GetEntry(first.Id))!.HomographNumber.Should().Be(1, "it was 0 as long as it was the only one");
+        changes.Should().ContainSingle().Which.ChangedEntryIds.Should().BeEquivalentTo([first.Id, second.Id]);
+    }
+
+    [Fact]
     public async Task UpdateEntry_AddingAComponent_ReportsBothEntries()
     {
         var (complexForm, _, _) = await CreateLinkedEntries();
