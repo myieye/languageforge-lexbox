@@ -78,7 +78,7 @@ public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisp
         var oldEntry = await CreateEntry(noun);
         var newEntry = await CreateEntry(verb);
         var moved = isSubsense ? AddSubsense(oldEntry.SensesOS[0]) : oldEntry.SensesOS[0];
-        ILexSense[] senses = hasSubsense ? [moved, AddSubsense(moved)] : [moved];
+        var subsense = hasSubsense ? AddSubsense(moved) : null;
         var after = newEntry.SensesOS[0];
         // a sense that is put after one with subsenses becomes its first subsense
         if (becomesSubsense) AddSubsense(after);
@@ -87,15 +87,19 @@ public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisp
 
         if (becomesSubsense) after.SensesOS[0].Should().Be(moved);
         else newEntry.SensesOS.Should().Equal(after, moved);
-        senses.Should().AllSatisfy(sense =>
+        moved.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
+        moved.MorphoSyntaxAnalysisRA.Owner.Should().Be(newEntry);
+        if (subsense is not null)
         {
-            sense.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
-            sense.MorphoSyntaxAnalysisRA.Owner.Should().Be(newEntry);
-        });
+            // FW Lite shows a flat list, so only the moved sense goes
+            subsense.Entry.Should().Be(oldEntry);
+            subsense.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
+            subsense.MorphoSyntaxAnalysisRA.Owner.Should().Be(oldEntry);
+        }
 
         await _api.DeleteEntry(oldEntry.Guid);
 
-        senses.Should().AllSatisfy(sense => sense.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id));
+        moved.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
     }
 
     [Theory]
