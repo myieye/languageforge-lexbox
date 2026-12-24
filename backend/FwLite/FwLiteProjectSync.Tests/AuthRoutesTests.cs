@@ -9,6 +9,7 @@ public class AuthRoutesTests
     [InlineData("/project/abc/browse?entryId=1&search=a%26b")]
     [InlineData("/project/abc/tasks?next=https://example.test")]
     [InlineData("/project/abc/browse?search=%C3%A9")]
+    [InlineData("/project/abc/browse?search=/../api/auth/logout/lexbox.org")]
     public void SafeReturnUrl_KeepsPagesOfTheApp(string returnUrl)
     {
         AuthRoutes.SafeReturnUrl(returnUrl).Should().Be(returnUrl);
@@ -30,6 +31,13 @@ public class AuthRoutesTests
     [InlineData("/project/abc/browse?search=é")]
     [InlineData("/api/auth/login/lexbox.org")]
     [InlineData("/API/auth/logout/lexbox.org")]
+    [InlineData("~/api/auth/logout/lexbox.org")]
+    [InlineData("~/project/abc")]
+    [InlineData("/%61pi/auth/logout/lexbox.org")]
+    [InlineData("/project/../api/auth/logout/lexbox.org")]
+    [InlineData("/project/%2e%2E/api/auth/logout/lexbox.org")]
+    [InlineData("/project\\..\\api/auth/logout/lexbox.org")]
+    [InlineData("/./api/auth/logout/lexbox.org")]
     public void SafeReturnUrl_GoesHomeForAnythingElse(string? returnUrl)
     {
         AuthRoutes.SafeReturnUrl(returnUrl).Should().Be("/");

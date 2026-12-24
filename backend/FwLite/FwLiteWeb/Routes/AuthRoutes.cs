@@ -67,8 +67,15 @@ public static class AuthRoutes
     //ASCII, because the redirect after the login would fail otherwise; a browser's own addresses are
     public static string SafeReturnUrl(string? returnUrl)
     {
-        return RedirectHttpResult.IsLocalUrl(returnUrl) && Ascii.IsValid(returnUrl) && !returnUrl.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
+        return RedirectHttpResult.IsLocalUrl(returnUrl) && Ascii.IsValid(returnUrl) && returnUrl.StartsWith('/') && !IsApiUrl(returnUrl)
             ? returnUrl
             : "/";
+    }
+
+    //compares the path that the request will really have: browsers resolve "/x/../api" and "/x\..\api", the server decodes "/%61pi"
+    private static bool IsApiUrl(string localUrl)
+    {
+        return !Uri.TryCreate("http://localhost" + localUrl, UriKind.Absolute, out var uri)
+            || Uri.UnescapeDataString(uri.AbsolutePath).StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
     }
 }
