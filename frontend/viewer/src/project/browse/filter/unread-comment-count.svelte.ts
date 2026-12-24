@@ -1,0 +1,17 @@
+import {resource} from 'runed';
+import {useProjectContext} from '$project/project-context.svelte';
+import {onConnectionRestored} from '$lib/services/backend-connection';
+import {useProjectEventBus} from '$lib/services/event-bus';
+
+/** Of the whole project, whatever the list shows. */
+export function useUnreadCommentCount(): {readonly current: number} {
+  const projectContext = useProjectContext();
+  const count = resource(
+    () => (projectContext.features.comments ? projectContext.maybeApi : undefined),
+    async (api) => await api?.countUnreadComments(undefined) ?? 0,
+    {initialValue: 0, debounce: 500},
+  );
+  useProjectEventBus().onCommentsChanged(() => void count.refetch());
+  onConnectionRestored(() => void count.refetch());
+  return count;
+}

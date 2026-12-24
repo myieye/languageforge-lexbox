@@ -23,6 +23,9 @@
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import ViewErrorBoundary from '$lib/layout/ViewErrorBoundary.svelte';
   import UnreadCommentBadge from '$project/browse/filter/UnreadCommentBadge.svelte';
+  import UnreadCommentBar from '$project/browse/filter/UnreadCommentBar.svelte';
+  import {useUnreadCommentCount} from '$project/browse/filter/unread-comment-count.svelte';
+  import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {QueryParamStateBool} from '$lib/utils/url.svelte';
   import {watch} from 'runed';
   import {untrack} from 'svelte';
@@ -66,6 +69,9 @@
     query.filters.morphTypes = {base: viewService.currentView.base, filter: 'all'};
   }
 
+  const unreadCommentCount = useUnreadCommentCount();
+  const platform = usePlatformFeaturesService();
+  let listHeader = $state<HTMLElement>();
   // Same history strategy as the master-detail open state: on mobile the comments take
   // half the screen, so back should close them rather than leave the view. Nothing else
   // pushes for them now that the panel is a pane rather than a drawer.
@@ -90,6 +96,9 @@
   // Turning the filter on means the comments are what the user came for, so open the
   // sidebar once. Deliberately only on the transition, so closing it stays closed.
   const unreadComments = $derived(query.filters.comments === 'unread');
+  function setUnreadComments(on: boolean) {
+    query.filters.comments = on ? 'unread' : undefined;
+  }
   watch(() => unreadComments, filterOn => {
     if (filterOn) commentsOpen.current = true;
   }, {lazy: true});
@@ -104,6 +113,12 @@
     });
     if (!entry) return;
     browseState.selectedId = entry.id;
+  }
+
+  // The button that had the focus is gone, unless the user moved on. Not on touch, where focusing the search opens the keyboard.
+  function focusSearch() {
+    if (document.activeElement !== document.body) return;
+    if (platform.features.hasHardwareKeyboard) listHeader?.querySelector('input')?.focus();
   }
 
   let entriesList: EntriesList | undefined = $state();
@@ -151,18 +166,21 @@
   >
     {#snippet master({selectedId: masterSelectedId, select})}
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
-        <div class="md:mr-3">
+        <div class="md:mr-3" bind:this={listHeader}>
           <SearchFilter {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
           <div class="my-2 flex items-center gap-2">
             <SortMenu bind:choice={query.sort} autoField={autoSortField} />
             <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
             {#if features.comments}
-              <UnreadCommentBadge bind:unreadComments={() => unreadComments, (on) => query.filters.comments = on ? 'unread' : undefined}/>
+              <UnreadCommentBadge count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments}/>
             {/if}
             <div class="ms-auto">
               <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
             </div>
           </div>
+          {#if features.comments}
+            <UnreadCommentBar count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments} onMarkedRead={focusSearch} />
+          {/if}
         </div>
         <EntriesList bind:this={entriesList}
                      search={query.search}

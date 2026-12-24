@@ -47,9 +47,9 @@ public class ProjectEventBus : IDisposable
         PublishEntriesChanged(project, [], [entryId]);
     }
 
-    public void PublishCommentsChanged(IProjectIdentifier project)
+    public void PublishCommentsChanged(IProjectIdentifier project, bool readStatusOnly = false)
     {
-        PublishEvent(project, new CommentsChangedEvent());
+        PublishEvent(project, new CommentsChangedEvent(readStatusOnly));
     }
 
     public void PublishPartsOfSpeechChanged(IProjectIdentifier project)

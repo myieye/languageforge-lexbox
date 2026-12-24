@@ -233,6 +233,10 @@ msgstr ""
 msgid "{num, plural, one {# change} other {# changes}}"
 msgstr "{num, plural, other {#개 변경}}"
 
+#: src/project/browse/filter/UnreadCommentBar.svelte
+msgid "{num, plural, one {# comment marked as read} other {# comments marked as read}}"
+msgstr ""
+
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
@@ -269,6 +273,7 @@ msgid "{num, plural, one {# result} other {# results}}"
 msgstr ""
 
 #: src/project/browse/filter/UnreadCommentBadge.svelte
+#: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# 읽지 않은 댓글} other {# 읽지 않은 댓글들}}"
 
@@ -3141,6 +3146,10 @@ msgstr "관리자"
 msgid "Manual update is required. Please follow the instructions provided."
 msgstr "수동 업데이트가 필요합니다. 제공된 지침을 따르세요."
 
+#: src/project/browse/filter/UnreadCommentBar.svelte
+msgid "Mark all as read"
+msgstr ""
+
 #. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
 #: src/project/browse/SearchFilter.svelte
 msgid "Match diacritics exactly"
@@ -5793,6 +5802,10 @@ msgstr "FieldWorks에서 열 수 없음"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to upload the picture"
 msgstr "사진을 업로드할 수 없습니다."
+
+#: src/project/browse/filter/UnreadCommentBar.svelte
+msgid "Undo"
+msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Unfinished entry: {0}"

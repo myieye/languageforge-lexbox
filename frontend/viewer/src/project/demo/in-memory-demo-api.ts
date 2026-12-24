@@ -7,6 +7,7 @@ import {
   type ICreateEntryOptions,
   type IEntry,
   type IExampleSentence,
+  type ICommentAuthor,
   type IFilterQueryOptions,
   type IIndexQueryOptions,
   type IEntryLetter,
@@ -62,6 +63,7 @@ import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models
 import {demoSyncService, type DemoSyncState} from './demo-sync-state';
 import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
+import {PreferenceKey} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/PreferenceKey';
 import {findTextMatches} from '$lib/utils/text-match';
 import {useCustomViewService} from '$project/data/custom-view-service.svelte';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
@@ -183,7 +185,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
         });
       },
       async enableComments(userId = DEMO_USER.authorId) {
-        inMemoryLexboxApi.enableComments();
+        inMemoryLexboxApi.enableComments(userId);
+        const isLocalAuthor = userId.startsWith('anonymous:');
         projectContext.setup({
           api: inMemoryLexboxApi,
           projectName: inMemoryLexboxApi.projectName,
@@ -195,8 +198,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
             id: 'demo',
             clientId: 'demo',
             role: UserProjectRole.Editor,
-            lastUserId: userId,
-            lastUserName: DEMO_USER.authorName,
+            lastUserId: isLocalAuthor ? undefined : userId,
+            lastUserName: isLocalAuthor ? undefined : DEMO_USER.authorName,
           },
         });
         await projectContext.refetchFeatures();
@@ -331,9 +334,20 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   /** Test-only: see setSyncState */
   #sync = false;
   #comments = false;
+  #commentAuthor = DEMO_USER;
 
-  enableComments() {
+  enableComments(authorId: string) {
     this.#comments = true;
+    this.#commentAuthor = {...DEMO_USER, authorId};
+  }
+
+  async getCommentAuthor(): Promise<ICommentAuthor | undefined> {
+    const {authorId} = this.#commentAuthor;
+    if (authorId.startsWith('anonymous:')) {
+      const localName = await window.lexbox.ServiceProvider.getService(DotnetService.PreferencesService).get(PreferenceKey.LocalAuthorName);
+      this.#commentAuthor = {authorId, authorName: localName ?? ''};
+    }
+    return {id: authorId, name: this.#commentAuthor.authorName, ownIds: [authorId]};
   }
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
@@ -386,29 +400,40 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(comment ? {...comment} : undefined);
   }
 
-  getUnreadComments(_threadId?: string): Promise<IUserComment[]> {
-    return Promise.resolve([]);
+  #unreadCommentIds = new Set<string>();
+
+  getUnreadComments(threadId?: string): Promise<IUserComment[]> {
+    return Promise.resolve(this._userComments
+      .filter(comment => !comment.deletedAt && this.#unreadCommentIds.has(comment.id) && (!threadId || comment.commentThreadId === threadId))
+      .map(comment => ({...comment})));
   }
 
-  getUnreadCommentsForSubject(_subjectType: SubjectType, _subjectId: string): Promise<IUserComment[]> {
-    return Promise.resolve([]);
+  async getUnreadCommentsForSubject(subjectType: SubjectType, subjectId: string): Promise<IUserComment[]> {
+    const threadIds = (await this.getCommentThreads(subjectType, subjectId)).map(thread => thread.id);
+    return (await this.getUnreadComments()).filter(comment => threadIds.includes(comment.commentThreadId));
   }
 
-  countUnreadComments(_threadId?: string): Promise<number> {
-    return Promise.resolve(0);
+  async countUnreadComments(threadId?: string): Promise<number> {
+    return (await this.getUnreadComments(threadId)).length;
   }
 
-  createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
+  #hasUnreadComments(entry: IEntry): boolean {
+    return this._userComments.some(comment => this.#unreadCommentIds.has(comment.id)
+      && this._commentThreads.some(thread => thread.id === comment.commentThreadId && thread.subjectId === entry.id));
+  }
+
+  async createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
+    await this.getCommentAuthor(); // the name may have just been entered
     const now = new Date().toISOString();
     const createdThread = {
       ...thread,
-      authorId: thread.authorId ?? firstComment.authorId ?? DEMO_USER.authorId,
-      authorName: thread.authorName ?? firstComment.authorName ?? DEMO_USER.authorName,
+      authorId: thread.authorId ?? firstComment.authorId ?? this.#commentAuthor.authorId,
+      authorName: thread.authorName ?? firstComment.authorName ?? this.#commentAuthor.authorName,
       createdAt: thread.createdAt || now,
       updatedAt: thread.updatedAt || now,
     };
     const createdComment = {
-      ...DEMO_USER,
+      ...this.#commentAuthor,
       ...firstComment,
       commentThreadId: createdThread.id,
       createdAt: firstComment.createdAt || now,
@@ -419,10 +444,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve({...createdThread});
   }
 
-  addUserComment(threadId: string, comment: IUserComment): Promise<IUserComment> {
+  async addUserComment(threadId: string, comment: IUserComment): Promise<IUserComment> {
+    await this.getCommentAuthor();
     const now = new Date().toISOString();
     const createdComment = {
-      ...DEMO_USER,
+      ...this.#commentAuthor,
       ...comment,
       commentThreadId: threadId,
       createdAt: comment.createdAt || now,
@@ -473,19 +499,32 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve();
   }
 
-  markCommentRead(_commentId: string): Promise<void> {
+  markCommentRead(commentId: string): Promise<void> {
+    this.#unreadCommentIds.delete(commentId);
+    this.#projectEventBus.notifyCommentsChanged(true);
     return Promise.resolve();
   }
 
-  markCommentThreadRead(_threadId: string): Promise<void> {
-    return Promise.resolve();
+  async markCommentThreadRead(threadId: string): Promise<void> {
+    for (const comment of await this.getUserComments(threadId)) this.#unreadCommentIds.delete(comment.id);
+    this.#projectEventBus.notifyCommentsChanged(true);
   }
 
-  markCommentThreadUnread(_threadId: string): Promise<void> {
-    return Promise.resolve();
+  async markCommentThreadUnread(threadId: string): Promise<void> {
+    for (const comment of await this.getUserComments(threadId)) this.#unreadCommentIds.add(comment.id);
+    this.#projectEventBus.notifyCommentsChanged(true);
   }
 
-  markAllCommentsRead(): Promise<void> {
+  async markAllCommentsRead(): Promise<string[]> {
+    const commentIds = (await this.getUnreadComments()).map(comment => comment.id);
+    this.#unreadCommentIds.clear();
+    this.#projectEventBus.notifyCommentsChanged();
+    return commentIds;
+  }
+
+  markCommentsUnread(commentIds: string[]): Promise<void> {
+    for (const id of commentIds) this.#unreadCommentIds.add(id);
+    this.#projectEventBus.notifyCommentsChanged();
     return Promise.resolve();
   }
 
@@ -650,9 +689,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     }
     const gridifyFilter = options.filter?.gridifyFilter;
     if (gridifyFilter) {
-      // Only the "Missing ..." clauses are emulated; other clauses are ignored.
+      // Only these clauses are emulated; others are ignored.
       for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
-        const matches = missingFilters[clause];
+        const matches = clause === 'UnreadComments!=null' ? (entry: IEntry) => this.#hasUnreadComments(entry) : missingFilters[clause];
         if (matches) entries = entries.filter(matches);
       }
     }

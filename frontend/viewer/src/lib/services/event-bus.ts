@@ -169,6 +169,10 @@ export class ProjectEventBus {
     this.notifyProjectEvent({status, type: FwEventType.Sync, isGlobal: false} satisfies ISyncEvent);
   }
 
+  public notifyCommentsChanged(readStatusOnly = false) {
+    this.notifyProjectEvent({readStatusOnly, type: FwEventType.CommentsChanged, isGlobal: false} satisfies ICommentsChangedEvent);
+  }
+
   private notifyProjectEvent<T extends IFwEvent>(event: T) {
     this.eventBus.notifyEvent({
       type: FwEventType.ProjectEvent,

@@ -32,6 +32,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
 - [Find a semantic domain](/fw-lite/semantic-domains): search by meaning, name or number.
 - [Link variants of a word](/fw-lite/variants): other spellings, dialect forms and irregular
   forms.
+- [Discuss words with comments](/fw-lite/comments): ask your team about a word, and keep
+  track of what you haven't read.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

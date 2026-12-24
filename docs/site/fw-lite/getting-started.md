@@ -118,6 +118,11 @@ its own place if your project sorts it as one. **#** stands for words that start
 such as a digit or a stress mark. The bar shows when the list has 30 words or more and is sorted by headword; a search
 sorts by best match unless you choose another order.
 
+## Comment on a word
+
+Open a word and choose **Comments** to ask a question about it or answer someone else's. See
+[Discuss words with comments](/fw-lite/comments).
+
 ## Your changes sync on their own
 
 You don't have to save your work to the server by hand. While the app is open and online,

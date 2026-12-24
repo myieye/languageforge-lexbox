@@ -40,6 +40,27 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         return changes;
     }
 
+    [Fact]
+    public async Task ReadStatusChanges_AreReported_AndReadingAThreadSaysItIsOnlyThat()
+    {
+        await _fixture.GetService<CurrentProjectService>().UpdateLastUser("author", "author");
+        await _fixture.GetService<CurrentProjectService>().UpdateUserRole(UserProjectRole.Editor);
+        var comment = new UserComment { Id = Guid.NewGuid(), Text = "Comment" };
+        var thread = await _fixture.Api.CreateCommentThread(
+            new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = Guid.NewGuid() }, comment);
+
+        var events = new List<bool>();
+        using (_bus.OnCommentsChanged(_project).Subscribe(e => events.Add(e.ReadStatusOnly)))
+        {
+            await _api.MarkCommentsUnread([comment.Id]);
+            await _api.MarkCommentThreadRead(thread.Id);
+            await _api.MarkCommentRead(comment.Id);
+            await _api.MarkAllCommentsRead();
+        }
+
+        events.Should().Equal(false, true, true, false);
+    }
+
     private async Task<(Entry ComplexForm, Entry Component, Entry Other)> CreateLinkedEntries(bool toSense = false)
     {
         var component = await _fixture.Api.CreateEntry(new()

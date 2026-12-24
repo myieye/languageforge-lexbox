@@ -771,9 +771,14 @@ public partial class MiniLcmApiValidationWrapper(
         return _api.MarkCommentThreadRead(threadId);
     }
 
-    public Task MarkAllCommentsRead()
+    public Task<Guid[]> MarkAllCommentsRead()
     {
         return _api.MarkAllCommentsRead();
+    }
+
+    public Task MarkCommentsUnread(Guid[] commentIds)
+    {
+        return _api.MarkCommentsUnread(commentIds);
     }
 
     #endregion

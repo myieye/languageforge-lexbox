@@ -7,3 +7,4 @@ export * from './variant-types';
 export * from './project-stats';
 export * from './semantic-domains';
 export * from './semantic-domain-search.svelte';
+export * from './comment-author';

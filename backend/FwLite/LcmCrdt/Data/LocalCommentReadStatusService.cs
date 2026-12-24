@@ -63,10 +63,24 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
             .ExecuteDeleteAsync();
     }
 
-    public async Task MarkAllRead()
+    /// <returns>The ids of the comments that were unread.</returns>
+    public async Task<Guid[]> MarkAllRead()
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
-        await dbContext.UnreadComments.ExecuteDeleteAsync();
+        // Not one delete of everything: it may have to wait for a sync, and would then also take the comments that one brought
+        var commentIds = await UnreadComments(dbContext).Select(c => c.Id).ToArrayAsync();
+        await RemoveUnreadComments(commentIds);
+        return commentIds;
+    }
+
+    public async Task MarkCommentsUnread(Guid[] commentIds)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        var comments = await dbContext.UserComments
+            .Where(c => commentIds.Contains(c.Id))
+            .Select(c => new { c.Id, c.CommentThreadId })
+            .ToArrayAsync();
+        await MarkCommentsUnread(comments.Select(c => (c.Id, c.CommentThreadId)));
     }
 
     public async Task RemoveUnreadComments(IEnumerable<Guid> commentIds)
