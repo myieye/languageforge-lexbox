@@ -7,6 +7,7 @@ using LcmCrdt;
 using LcmCrdt.Project;
 using LcmCrdt.RemoteSync;
 using LexCore.Sync;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MiniLcm;
@@ -26,10 +27,12 @@ public enum MergeStep
     Synced,
     /// <summary>FLEx users can get everything, and the server hasn't noted that yet.</summary>
     Sent,
-    /// <summary>FwLite users can get everything too, and the server's own FwLite project doesn't have it yet.</summary>
-    Published,
+    /// <summary>The server's own FwLite project has everything too, so any sync with Lexbox gives it to FwLite users.</summary>
+    Taken,
     /// <summary>The server has noted what is synced.</summary>
     Noted,
+    /// <summary>FwLite users can get everything too.</summary>
+    Uploaded,
 }
 
 /// <summary>Lets a test act in the middle of a merge. Each action runs once.</summary>
@@ -80,10 +83,10 @@ public class ObservedSync(MergeSteps steps, MiniLcmImport import, ILogger<CrdtFw
 /// <summary>How the server notes a merge</summary>
 public class ObservedPendingMerges(MergeSteps steps, ProjectSnapshotService snapshots) : PendingMergeService(snapshots)
 {
-    public override async Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
+    public override async Task MarkSent(FwDataProject project, PendingMerge pendingMerge)
     {
         await steps.Reach(MergeStep.Sent);
-        return await base.MarkSent(project, pendingMerge);
+        await base.MarkSent(project, pendingMerge);
     }
 
     public override void Finish(FwDataProject project)
@@ -93,15 +96,24 @@ public class ObservedPendingMerges(MergeSteps steps, ProjectSnapshotService snap
     }
 }
 
-/// <summary>The server's syncs with Lexbox</summary>
-public class ObservedLexboxSync(MergeSteps steps, CrdtHttpSyncService http, IHttpClientFactory clients, CurrentProjectService project, DataModel dataModel, ILogger<CrdtSyncService> logger)
-    : CrdtSyncService(http, clients, project, dataModel, logger)
+/// <summary>How the server's own FwLite project gets a merge, and Lexbox after it</summary>
+public class ObservedPublishing(MergeSteps steps, CrdtHttpSyncService http, IHttpClientFactory clients, CurrentProjectService project, DataModel dataModel,
+    IDbContextFactory<LcmCrdtDbContext> dbContextFactory, ILogger<CrdtSyncService> logger)
+    : CrdtSyncService(http, clients, project, dataModel, dbContextFactory, logger)
 {
+    private bool _taken;
+
     public override async Task SyncHarmonyProject()
     {
         await base.SyncHarmonyProject();
-        // Only a merge has a database of its own
-        if (Path.GetFileName(Path.GetDirectoryName(project.Project.DbPath)) == "pending_merge") await steps.Reach(MergeStep.Published);
+        if (_taken) await steps.Reach(MergeStep.Uploaded);
+    }
+
+    public override async Task TakeMerge(IServiceProvider forkServices)
+    {
+        await base.TakeMerge(forkServices);
+        _taken = true;
+        await steps.Reach(MergeStep.Taken);
     }
 }
 

@@ -278,8 +278,16 @@ public sealed class World : IAsyncDisposable
         LogPulledAndSynced();
         await Simulation.CrashDuringMerge(point);
         if (point >= CrashPoint.Sent) Log.Synced(ServerFlex, HgHub);
-        if (point is CrashPoint.HalfNoted or CrashPoint.Published or CrashPoint.Noted) Log.Synced(ServerFwLite, Lexbox);
+        if (point == CrashPoint.Uploaded) Log.Synced(ServerFwLite, Lexbox);
         await CheckHubs(" (after a crash)");
+    }
+
+    /// <summary>The server syncs with Lexbox on its own, and has a merge that Lexbox doesn't have.</summary>
+    public async Task UploadMerge()
+    {
+        await Simulation.Server.SyncWithLexboxOnly();
+        Log.Synced(ServerFwLite, Lexbox);
+        await CheckHubs(" (after an upload)");
     }
 
     /// <summary>

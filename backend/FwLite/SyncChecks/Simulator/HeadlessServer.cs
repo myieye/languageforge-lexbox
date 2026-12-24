@@ -69,7 +69,7 @@ public sealed class HeadlessServer : IAsyncDisposable
             .AddScoped<CrdtFwdataProjectSyncService, ObservedSync>()
             .AddScoped<ProjectSnapshotService, ObservedSnapshots>()
             .AddScoped<PendingMergeService, ObservedPendingMerges>()
-            .AddScoped<CrdtSyncService, ObservedLexboxSync>()
+            .AddScoped<CrdtSyncService, ObservedPublishing>()
             .BuildServiceProvider();
         var server = new HeadlessServer(services);
         // The scheduler for syncs with Lexbox alone isn't started, so that nothing happens unless a test asks for it

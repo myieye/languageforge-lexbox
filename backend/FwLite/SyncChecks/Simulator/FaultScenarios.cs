@@ -127,7 +127,7 @@ public class FaultScenarios : IAsyncLifetime
     [InlineData(CrashPoint.SyncedButNotWritten)]
     [InlineData(CrashPoint.Synced)]
     [InlineData(CrashPoint.Sent)]
-    [InlineData(CrashPoint.Published)]
+    [InlineData(CrashPoint.Taken)]
     public async Task TheServerIsKilled_AndTheSameWordIsEditedAgain(CrashPoint point)
     {
         await EditOnBothSides();
@@ -146,7 +146,9 @@ public class FaultScenarios : IAsyncLifetime
     [InlineData(CrashPoint.SyncedButNotWritten)]
     [InlineData(CrashPoint.Synced)]
     [InlineData(CrashPoint.Sent)]
-    [InlineData(CrashPoint.Published)]
+    [InlineData(CrashPoint.Taken)]
+    [InlineData(CrashPoint.Noted)]
+    [InlineData(CrashPoint.Uploaded)]
     public async Task TheServerIsKilled_AndWhatFlexSentIsEditedInFwLite(CrashPoint point)
     {
         await EditOnBothSides();
@@ -154,9 +156,10 @@ public class FaultScenarios : IAsyncLifetime
         await _world.Sync(X);
         await _world.CrashDuringMerge(point);
         // The server does this by itself
-        await _world.Simulation.Server.SyncWithLexboxOnly();
+        if (point >= CrashPoint.Taken) await _world.UploadMerge();
+        else await _world.Simulation.Server.SyncWithLexboxOnly();
         await _world.Sync(FwLite);
-        if (point == CrashPoint.Published)
+        if (point >= CrashPoint.Taken)
         {
             await _world.EditGloss(FwLite, 3, 0);
             await _world.Sync(FwLite);
@@ -202,8 +205,9 @@ public class FaultScenarios : IAsyncLifetime
     [InlineData(CrashPoint.Synced)]
     [InlineData(CrashPoint.Sent)]
     [InlineData(CrashPoint.HalfNoted)]
-    [InlineData(CrashPoint.Published)]
+    [InlineData(CrashPoint.Taken)]
     [InlineData(CrashPoint.Noted)]
+    [InlineData(CrashPoint.Uploaded)]
     public async Task TheServerIsKilled(CrashPoint point)
     {
         await EditOnBothSides();

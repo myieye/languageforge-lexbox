@@ -18,10 +18,12 @@ public enum CrashPoint
     Sent,
     /// <summary>It is writing down what is synced, and has got halfway.</summary>
     HalfNoted,
-    /// <summary>FwLite users can get everything too, and it has noted nothing of that.</summary>
-    Published,
-    /// <summary>It has noted what is synced.</summary>
+    /// <summary>Its own FwLite project has taken the merge from the fork, and it has noted nothing of that.</summary>
+    Taken,
+    /// <summary>It has noted what is synced, and Lexbox doesn't have it yet.</summary>
     Noted,
+    /// <summary>FwLite users can get everything too.</summary>
+    Uploaded,
 }
 
 /// <summary>
@@ -48,8 +50,9 @@ public class CrashImage(string storage)
             case CrashPoint.Synced: server.Steps.At(MergeStep.Synced, Crash); break;
             case CrashPoint.Sent: server.Steps.At(MergeStep.Sent, Crash); break;
             case CrashPoint.HalfNoted: server.Steps.At(MergeStep.Noted, () => CrashWith(CutNoteShort)); break;
-            case CrashPoint.Published: server.Steps.At(MergeStep.Published, Crash); break;
+            case CrashPoint.Taken: server.Steps.At(MergeStep.Taken, Crash); break;
             case CrashPoint.Noted: server.Steps.At(MergeStep.Noted, Crash); break;
+            case CrashPoint.Uploaded: server.Steps.At(MergeStep.Uploaded, Crash); break;
             default: throw new ArgumentOutOfRangeException(nameof(point));
         }
     }
