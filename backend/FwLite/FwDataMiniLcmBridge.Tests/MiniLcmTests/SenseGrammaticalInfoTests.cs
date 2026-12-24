@@ -1,6 +1,8 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 
@@ -406,16 +408,14 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
         Msa<IMoStemMsa>(entry, 1).StratumRA.Should().BeNull();
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TextAnalysesAndAdhocRulesFollowTheOnlySenseOfAnMsa(bool equalMsaExists)
+    [Fact]
+    public async Task TextAnalysesAndAdhocRulesFollowTheOnlySenseOfAnMsa()
     {
         var noun = CreatePartOfSpeech("noun");
         var verb = CreatePartOfSpeech("verb");
         var entry = await CreateEntry(MorphTypeKind.Stem, 2);
         var nounMsa = SetMsa<IMoStemMsa>(entry, msa => msa.PartOfSpeechRA = noun, 0);
-        var otherMsa = SetMsa<IMoStemMsa>(entry, msa => msa.PartOfSpeechRA = equalMsaExists ? verb : null, 1);
+        var otherMsa = SetMsa<IMoStemMsa>(entry, _ => { }, 1);
         var bundle = CreateMorphBundle(nounMsa, entry.SensesOS[0]);
         var bundleWithoutSense = CreateMorphBundle(nounMsa, null);
         var firstInRule = CreateAdhocRule(nounMsa, otherMsa);
@@ -430,7 +430,33 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
         bundleWithoutSense.MsaRA.Should().Be(msa);
         firstInRule.FirstMorphemeRA.Should().Be(msa);
         restOfRule.RestOfMorphsRS.Should().Equal(msa);
-        entry.MorphoSyntaxAnalysesOC.Should().BeEquivalentTo(equalMsaExists ? [msa] : new[] { msa, otherMsa });
+        entry.MorphoSyntaxAnalysesOC.Should().BeEquivalentTo([msa, otherMsa]);
+    }
+
+    /// <summary>A rule names specific MSAs: merging would make it apply to more senses, or to one MSA twice</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task EqualMsasInAnAdhocRuleAreNotMerged(bool changedMsaInRule, bool equalMsaInRule)
+    {
+        var noun = CreatePartOfSpeech("noun");
+        var verb = CreatePartOfSpeech("verb");
+        var entry = await CreateEntry(MorphTypeKind.Stem, 3);
+        var nounMsa = SetMsa<IMoStemMsa>(entry, msa => msa.PartOfSpeechRA = noun, 0);
+        var verbMsa = SetMsa<IMoStemMsa>(entry, msa => msa.PartOfSpeechRA = verb, 1);
+        var otherMsa = SetMsa<IMoStemMsa>(entry, _ => { }, 2);
+        var first = changedMsaInRule ? nounMsa : otherMsa;
+        var second = equalMsaInRule ? verbMsa : otherMsa;
+        var rule = CreateAdhocRule(first, second);
+
+        await SetPartOfSpeech(entry, 0, verb);
+
+        Msa<IMoStemMsa>(entry, 0).Should().Be(nounMsa);
+        Msa<IMoStemMsa>(entry, 1).Should().Be(verbMsa);
+        nounMsa.PartOfSpeechRA.Should().Be(verb);
+        rule.FirstMorphemeRA.Should().Be(first);
+        rule.RestOfMorphsRS.Should().Equal(second);
     }
 
     [Fact]
@@ -496,5 +522,104 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
         Msa<IMoStemMsa>(entry, 0).PartOfSpeechRA.Should().Be(verb);
         subsense.MorphoSyntaxAnalysisRA.Should().Be(nounMsa);
         nounMsa.PartOfSpeechRA.Should().Be(noun);
+    }
+
+    /// <summary>liblcm only gives a moved sense an MSA of its new entry if it was, and still is, a top level sense</summary>
+    private async Task<ILexSense> MoveSubsenseSharingTheMsa(ILexEntry oldEntry, ILexEntry newEntry)
+    {
+        var msa = oldEntry.SensesOS[0].MorphoSyntaxAnalysisRA;
+        var subsense = Edit(() =>
+        {
+            var created = Create<ILexSense>(oldEntry.SensesOS[0].SensesOS.Add);
+            created.MorphoSyntaxAnalysisRA = msa;
+            return created;
+        });
+        await _api.MoveSense(newEntry.Guid, subsense.Guid, new BetweenPosition(newEntry.SensesOS[0].Guid, null), MoveKind.Reparent);
+        subsense.Entry.Should().Be(newEntry);
+        subsense.MorphoSyntaxAnalysisRA.Should().Be(msa);
+        msa.Owner.Should().Be(oldEntry);
+        return subsense;
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task SensesOfDifferentEntriesSharingAnMsaDoNotAffectEachOther(bool changeMovedSense, bool clear)
+    {
+        var noun = CreatePartOfSpeech("noun");
+        var verb = CreatePartOfSpeech("verb");
+        var oldEntry = await CreateEntry(MorphTypeKind.Stem, 1);
+        var newEntry = await CreateEntry(MorphTypeKind.Stem, 1);
+        var nounMsa = SetMsa<IMoStemMsa>(oldEntry, msa => msa.PartOfSpeechRA = noun, 0);
+        var subsense = await MoveSubsenseSharingTheMsa(oldEntry, newEntry);
+        var (changed, other) = changeMovedSense ? (subsense, oldEntry.SensesOS[0]) : (oldEntry.SensesOS[0], subsense);
+
+        await _api.SetSensePartOfSpeech(changed.Guid, clear ? null : verb.Guid);
+
+        changed.MorphoSyntaxAnalysisRA.GetPartOfSpeech().Should().Be(clear ? null : verb);
+        changed.MorphoSyntaxAnalysisRA.Owner.Should().Be(changed.Entry);
+        other.MorphoSyntaxAnalysisRA.Should().Be(nounMsa);
+        nounMsa.PartOfSpeechRA.Should().Be(noun);
+        nounMsa.Owner.Should().Be(other.Entry);
+    }
+
+    [Fact]
+    public async Task OnlySenseOfAnotherEntrysMsaTakesItAlong()
+    {
+        var noun = CreatePartOfSpeech("noun");
+        var verb = CreatePartOfSpeech("verb");
+        var stratum = CreateStratum();
+        var oldEntry = await CreateEntry(MorphTypeKind.Stem, 1);
+        var newEntry = await CreateEntry(MorphTypeKind.Stem, 1);
+        var nounMsa = SetMsa<IMoStemMsa>(oldEntry, msa =>
+        {
+            msa.PartOfSpeechRA = noun;
+            msa.StratumRA = stratum;
+        });
+        var sense = newEntry.SensesOS[0];
+        Edit(() => sense.MorphoSyntaxAnalysisRA = nounMsa);
+        var bundle = CreateMorphBundle(nounMsa, null);
+        var rule = CreateAdhocRule(nounMsa);
+
+        await SetPartOfSpeech(newEntry, 0, verb);
+
+        var msa = Msa<IMoStemMsa>(newEntry, 0);
+        msa.Owner.Should().Be(newEntry);
+        msa.PartOfSpeechRA.Should().Be(verb);
+        msa.StratumRA.Should().Be(stratum);
+        bundle.MsaRA.Should().Be(msa);
+        rule.FirstMorphemeRA.Should().Be(msa);
+        oldEntry.MorphoSyntaxAnalysesOC.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("import residue")]
+    [InlineData("component order")]
+    [InlineData("gloss string")]
+    public async Task MsasWithADifferenceAreNotMerged(string difference)
+    {
+        var noun = CreatePartOfSpeech("noun");
+        var verb = CreatePartOfSpeech("verb");
+        var entry = await CreateEntry(MorphTypeKind.Stem, 2);
+        var a = SetMsa<IMoStemMsa>(entry, _ => { });
+        var b = SetMsa<IMoStemMsa>(entry, msa => msa.GlossString = "b");
+        IMoStemMsa CreateMsa(IPartOfSpeech pos, bool first, int sense) => SetMsa<IMoStemMsa>(entry, msa =>
+        {
+            msa.PartOfSpeechRA = pos;
+            if (difference == "import residue") msa.LiftResidue = $"residue {sense}";
+            if (difference == "gloss string") msa.GlossString = $"gloss {sense}";
+            if (difference == "component order")
+                foreach (var component in first ? [a, b] : new[] { b, a }) msa.ComponentsRS.Add(component);
+        }, sense);
+        var nounMsa = CreateMsa(noun, true, 0);
+        var verbMsa = CreateMsa(verb, false, 1);
+
+        await SetPartOfSpeech(entry, 0, verb);
+
+        Msa<IMoStemMsa>(entry, 0).Should().Be(nounMsa);
+        Msa<IMoStemMsa>(entry, 1).Should().Be(verbMsa);
+        nounMsa.PartOfSpeechRA.Should().Be(verb);
     }
 }
