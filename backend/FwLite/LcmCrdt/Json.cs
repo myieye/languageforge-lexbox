@@ -231,6 +231,12 @@ public static class Json
         throw new NotImplementedException("only supported server side");
     }
 
+    [Sql.Expression("exists (select 1 from json_each({0}) as ms, json_each(ms.value->'Spans') as sp where sp.value->>'Text' <> '')", ServerSideOnly = true, IsPredicate = true)]
+    public static bool HasPlainText(RichMultiString value)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
     //Json.Value's path walker can't handle a key captured from an outer json_each row; use At for that.
     [Sql.Expression("{0}->>{1}", ServerSideOnly = true)]
     public static string? At(MultiString value, string key)

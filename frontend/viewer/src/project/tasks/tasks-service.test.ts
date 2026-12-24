@@ -61,7 +61,7 @@ const analysisWs = ws(WritingSystemType.Analysis);
 
 //find tasks by id rather than positional index so the fixtures survive reordering of the generators
 const exampleTask = [...TasksService.makeExampleSentenceTasks([vernacularWs])].find(t => t.id === 'example-sentence-en')!;
-const translationTask = [...TasksService.makeTranslationTasks([analysisWs], [vernacularWs])].find(t => t.id === 'example-translation-en')!;
+const translationTask = [...TasksService.makeTranslationTasks([analysisWs])].find(t => t.id === 'example-translation-en')!;
 const senseTask = [...TasksService.makeSenseTasks([analysisWs])].find(t => t.id === 'sense-no-gloss-en')!;
 const semanticDomainTask = [...TasksService.makeSenseTasks([analysisWs])].find(t => t.id === 'missing-semantic-domain')!;
 const headwordTask = [...TasksService.makeEntryTasks([vernacularWs])].find(t => t.id === 'entry-no-headword-en')!;
@@ -199,9 +199,8 @@ describe('tasks service', () => {
         expect(fields.map(f => [f.fieldId, f.writingSystems.map(ws => ws.wsId)])).toStrictEqual([['sentence', ['fr']]]);
       });
 
-      it('filters on the translation text of examples with a sentence', () => {
-        expect(translationTask.gridifyFilter)
-          .toBe('(Senses.ExampleSentences.Sentence[en]!=), Senses.ExampleSentences.Translations.Text[en]=');
+      it('filters on examples with a sentence', () => {
+        expect(translationTask.gridifyFilter).toBe('Senses.ExampleSentences.SentenceTranslation[en]=');
       });
     });
 
@@ -378,7 +377,7 @@ describe('tasks service', () => {
       });
 
       it('translation task says "Record" for an audio analysis writing system', () => {
-        const [task] = [...TasksService.makeTranslationTasks([{...analysisWs, isAudio: true}], [vernacularWs])];
+        const [task] = [...TasksService.makeTranslationTasks([{...analysisWs, isAudio: true}])];
         expect(task.prompt).toStrictEqual('Record a Translation of the Example sentence');
       });
     });

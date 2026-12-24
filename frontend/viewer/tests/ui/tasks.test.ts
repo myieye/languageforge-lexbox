@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test, type Locator, type Page} from '@playwright/test';
 
 const tasksUrl = '/testing/project-view/tasks';
 
@@ -264,4 +264,76 @@ test('task drawer: a tall entry on a short screen keeps Next on screen', async (
   await expect(next).toBeInViewport({ratio: 1});
   await next.click();
   await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '1 of 10 done');
+});
+
+/** Leaves these words, with this many meanings each, as the only ones that lack a part of speech. */
+async function leaveWithoutPartOfSpeech(page: Page, words: Record<string, number>) {
+  await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+  await page.evaluate(async (words) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const [noun] = await api.getPartsOfSpeech();
+    const entries = await api.getEntries({offset: 0, count: 5000, filter: {gridifyFilter: 'Senses.PartOfSpeechId='}} as Parameters<typeof api.getEntries>[0]);
+    for (const entry of entries) {
+      await api.updateEntry(entry, {...entry, senses: entry.senses.map(s => ({...s, partOfSpeechId: noun.id, partOfSpeech: noun}))});
+    }
+    for (const [headword, senseCount] of Object.entries(words)) {
+      const id = crypto.randomUUID();
+      function sense() {
+        return {id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []};
+      }
+      await api.createEntry({
+        id, lexemeForm: {seh: headword}, citationForm: {}, note: {}, literalMeaning: {},
+        senses: Array.from({length: senseCount}, sense),
+        components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+      } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    }
+  }, words);
+  await expect(page.getByRole('row')).toHaveCount(Object.keys(words).length);
+}
+
+async function pickPartOfSpeechAndGoOn(dialog: Locator) {
+  await dialog.getByRole('combobox').first().click();
+  await dialog.page().getByRole('option', {checked: false}).first().click();
+  await dialog.getByRole('button', {name: 'Next'}).click();
+}
+
+test('task drawer: the total is what is left to fill in, not always 10', async ({page}) => {
+  await page.goto(`${tasksUrl}?taskId=missing-part-of-speech`);
+  await leaveWithoutPartOfSpeech(page, {'!!one': 1, '!!two': 2});
+  const dialog = page.getByRole('dialog');
+  const progress = dialog.getByRole('progressbar', {name: 'Progress'});
+
+  await test.step('from the last word only that word counts', async () => {
+    await page.getByRole('row', {name: /!!two/}).click();
+    await expect(progress).toHaveAttribute('aria-valuetext', '0 of 2 done');
+    await dialog.getByRole('button', {name: 'Close'}).last().click();
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step('from the first word it counts every meaning, and saving does not change it', async () => {
+    await page.getByRole('row', {name: /!!one/}).click();
+    await expect(progress).toHaveAttribute('aria-valuetext', '0 of 3 done');
+    await pickPartOfSpeechAndGoOn(dialog);
+    await expect(dialog.getByText('!!two')).toBeVisible();
+    await expect(progress).toHaveAttribute('aria-valuetext', '1 of 3 done');
+  });
+
+  await test.step('closing and going on keeps what was done', async () => {
+    await dialog.getByRole('button', {name: 'Close'}).last().click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('row')).toHaveCount(1);
+    await page.getByRole('row', {name: /!!two/}).click();
+    await expect(progress).toHaveAttribute('aria-valuetext', '1 of 3 done');
+    await pickPartOfSpeechAndGoOn(dialog);
+    await expect(progress).toHaveAttribute('aria-valuetext', '2 of 3 done');
+    await pickPartOfSpeechAndGoOn(dialog);
+    await expect(page.getByRole('heading', {name: 'This task is complete'})).toBeVisible();
+  });
+});
+
+test('task drawer: says which language to fill in, by name', async ({page}) => {
+  await page.goto(`${tasksUrl}?taskId=entry-no-headword-seh-fonipa-x-etic`);
+  await expect(page.getByRole('heading', {level: 1, name: 'Word or Display as'})).toBeVisible();
+  await page.getByRole('row').first().click();
+  await expect(page.getByRole('dialog').getByText('Sena seh', {exact: true})).toBeVisible();
 });

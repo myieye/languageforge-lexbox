@@ -233,6 +233,13 @@ internal static class LcmHelpers
         return multiString.get_String(wsHandle)?.Text ?? string.Empty;
     }
 
+    /// <summary>Has text in any writing system.</summary>
+    internal static bool HasText(ITsMultiString multiString)
+    {
+        return Enumerable.Range(0, multiString.StringCount)
+            .Any(i => !string.IsNullOrEmpty(multiString.GetStringFromIndex(i, out _)?.Text));
+    }
+
     internal static IMoForm CreateLexemeForm(this LcmCache cache, MorphTypeKind morphType)
     {
         return
