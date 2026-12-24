@@ -89,7 +89,8 @@ never resolves those itself.
 
 A job ends in success (with counts of the changes made on each side) or a failure that names the step: the
 project is unknown, FwHeadless can't authenticate to Lexbox (checked first, so the job fails fast), the project
-is blocked, the repo isn't a FieldWorks project, Send/Receive failed, or the Harmony sync failed. A caller
+is blocked, the repo isn't a FieldWorks project, a writing system's code is spelled differently in FieldWorks and
+FieldWorks Lite (`pt-BR` and `pt-br`; the merge then changes nothing), Send/Receive failed, or the Harmony sync failed. A caller
 waiting on a job can also time out while the job keeps running.
 
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing

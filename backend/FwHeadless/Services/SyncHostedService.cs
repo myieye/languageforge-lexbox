@@ -328,9 +328,18 @@ public class SyncWorker(
         }
 
         var projectSnapshot = await projectSnapshotService.GetProjectSnapshot(fwdataApi.Project);
-        var result = projectSnapshot is null
-            ? await syncService.Import(miniLcmApi, fwdataApi)
-            : await syncService.Sync(miniLcmApi, fwdataApi, projectSnapshot);
+        SyncResult result;
+        try
+        {
+            result = projectSnapshot is null
+                ? await syncService.Import(miniLcmApi, fwdataApi)
+                : await syncService.Sync(miniLcmApi, fwdataApi, projectSnapshot);
+        }
+        catch (WritingSystemCodeException e)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, e.Message);
+            return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
+        }
 
         logger.LogInformation("{ImportOrSync} result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}",
             projectSnapshot is null ? "Import" : "Sync",
