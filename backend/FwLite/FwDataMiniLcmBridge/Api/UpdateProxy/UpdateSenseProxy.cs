@@ -7,6 +7,12 @@ namespace FwDataMiniLcmBridge.Api.UpdateProxy;
 
 public class UpdateSenseProxy(ILexSense sense, FwDataMiniLcmApi lexboxLcmApi) : Sense
 {
+    public override CustomFieldValues? CustomFields
+    {
+        get => throw new NotImplementedException();
+        set => throw new NotImplementedException();
+    }
+
     public override Guid Id
     {
         get => sense.Guid;
