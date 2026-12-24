@@ -2353,6 +2353,7 @@ msgstr ""
 
 #. Button under "Project not found" that returns to the list of projects.
 #: src/DotnetProjectView.svelte
+#: src/project/sync/NotOnLexbox.svelte
 msgid "Go to home page"
 msgstr ""
 
@@ -4985,6 +4986,10 @@ msgstr ""
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 msgstr "이제 이 프로젝트가 FieldWorks에서 열렸습니다. FieldWorks Lite에서 계속 작업하려면 FieldWorks에서 프로젝트를 닫고 다시 열기를 클릭합니다."
 
+#: src/project/sync/NotOnLexbox.svelte
+msgid "This project isn't on Lexbox"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."
 msgstr ""
@@ -5025,6 +5030,10 @@ msgstr "이렇게 하면 렉스박스에서 프로젝트의 FieldWorks Lite 및 
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "이 단어는 이미 존재할 수도 있습니다"
+
+#: src/project/sync/NotOnLexbox.svelte
+msgid "To work with others, download a project from Lexbox on the home page. What you did in this project won't be copied to it."
+msgstr ""
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
@@ -5688,6 +5697,10 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "You've passed every milestone. What an achievement!"
 msgstr "모든 이정표를 하나하나 달성하셨군요. 정말 대단한 성과입니다!"
+
+#: src/project/sync/NotOnLexbox.svelte
+msgid "Your changes are saved on this device, but they can't be synced through Lexbox."
+msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."

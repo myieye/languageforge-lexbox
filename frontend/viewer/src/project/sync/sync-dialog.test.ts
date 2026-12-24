@@ -4,6 +4,8 @@ import {flushSync, mount, unmount} from 'svelte';
 import type {ISyncServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
 import {DotnetService, SyncJobStatusEnum} from '$lib/dotnet-types';
 import type {IProjectSyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/IProjectSyncStatus';
+import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
+import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {ProjectSyncStatusEnum} from '$lib/dotnet-types/generated-types/LexCore/Sync/ProjectSyncStatusEnum';
 import {FolderSyncStatus} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/FolderSyncStatus';
 
@@ -48,13 +50,13 @@ describe('SyncDialog', () => {
     (await import('$lib/feature-flags/feature-flags.svelte')).featureFlags.channel = '';
   });
 
-  async function openDialog(syncService: ISyncServiceJsInvokable, fieldWorksSync = true) {
+  async function openDialog(syncService: ISyncServiceJsInvokable, fieldWorksSync = true, projectData?: IProjectData, inParatext = false) {
     const supportedFeatures = vi.fn(() => Promise.resolve({sync: true, write: true, fieldWorksSync}));
     // Imported after the stubs above: the dialog reads matchMedia when its module loads
     const syncDialogHost = (await import('./test/SyncDialogHost.svelte')).default;
     const target = document.createElement('div');
     document.body.appendChild(target);
-    app = mount(syncDialogHost, {target, props: {syncService, supportedFeatures}});
+    app = mount(syncDialogHost, {target, props: {syncService, supportedFeatures, projectData, inParatext}});
     flushSync();
     (app as {open: () => void}).open();
     flushSync();
@@ -334,6 +336,48 @@ describe('SyncDialog', () => {
     await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
     await vi.waitFor(() => expect(getButton(/Sync with a folder\.\.\./).disabled).toBe(false));
     expect(syncService.syncWithFolder).not.toHaveBeenCalled();
+  }, 60_000);
+
+  const projectData: IProjectData = {name: 'test-project', code: 'test-project', id: 'test-id', clientId: 'test-client', role: UserProjectRole.Editor};
+  const notOnLexbox = `This project isn't on Lexbox`;
+
+  it('says what to do when the project is not on Lexbox, and leads home', async () => {
+    window.history.replaceState({}, '', '/project/test-project/browse');
+    const syncService = fakeSyncService();
+    await openDialog({...syncService, getCurrentServer: () => Promise.resolve(undefined)}, true, projectData);
+    await vi.waitFor(() => expect(document.body.textContent).toContain(notOnLexbox));
+    expect(document.body.textContent).not.toMatch(/unknown|\?|Last sync/);
+    expect(document.querySelector('a[href*="/project/"]')).toBeNull();
+
+    getButton(/Go to home page/).click();
+    await vi.waitFor(() => expect(location.pathname).toBe('/'));
+  }, 60_000);
+
+  it('does not send people to the home page in Paratext, where the project is chosen in Paratext', async () => {
+    const syncService = {...fakeSyncService(), getCurrentServer: () => Promise.resolve(undefined)} as unknown as ISyncServiceJsInvokable;
+    await openDialog(syncService, true, projectData, true);
+    await vi.waitFor(() => expect(document.body.textContent).toContain(notOnLexbox));
+    expect(document.body.textContent).not.toContain('home page');
+  }, 60_000);
+
+  it('still offers the other ways to sync when the project is not on Lexbox', async () => {
+    await setFolderSyncSupport(() => Promise.resolve(undefined));
+    const syncService = {...fakeSyncService(), getCurrentServer: () => Promise.resolve(undefined)} as unknown as ISyncServiceJsInvokable;
+    await openDialog(syncService, true, projectData);
+    await vi.waitFor(() => expect(methodButtons()).toHaveLength(2));
+    await chooseMethod('USB Drive / Folder');
+    back();
+    await chooseMethod('Other FieldWorks Lite users');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(notOnLexbox));
+  }, 60_000);
+
+  it('never says so for a project that has a server, even before the server is loaded', async () => {
+    const syncService = {...fakeSyncService(), getCurrentServer: () => Promise.resolve(undefined)} as unknown as ISyncServiceJsInvokable;
+    await openDialog(syncService, false, {...projectData, serverId: 'unknown-server.com'});
+    await new Promise(resolve => setTimeout(resolve, 50));
+    flushSync();
+    expect(document.body.textContent).toContain('Last sync');
+    expect(document.body.textContent).not.toContain(notOnLexbox);
   }, 60_000);
 
   it('shows only the FW Lite sync without FieldWorks sync', async () => {
