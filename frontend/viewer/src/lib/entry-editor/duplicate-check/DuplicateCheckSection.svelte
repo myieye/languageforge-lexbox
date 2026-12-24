@@ -27,7 +27,7 @@
   async function jumpToDuplicates(): Promise<void> {
     duplicateCheck?.expand();
     await tick();
-    const scroller = duplicateWidgetEl?.closest('[data-slot="dialog-content"]');
+    const scroller = duplicateWidgetEl?.closest('.overflow-y-auto');
     if (scroller) await settledScrollHeight(scroller);
     duplicateWidgetEl?.scrollIntoView({behavior: 'smooth', block: 'start'});
   }

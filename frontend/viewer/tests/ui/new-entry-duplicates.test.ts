@@ -187,7 +187,7 @@ test.describe('New entry possible duplicates', () => {
     await expect(duplicateRows(dialog).first()).not.toBeInViewport();
     await pill.click();
     // names the fault if the scroll never starts, as it once didn't in WebKit
-    await expect.poll(() => dialog.evaluate((el) => el.scrollTop), 'the dialog should scroll').toBeGreaterThan(0);
+    await expect.poll(() => dialog.evaluate((el) => el.querySelector('.overflow-y-auto')!.scrollTop), 'the dialog should scroll').toBeGreaterThan(0);
 
     // jumping scrolls the strip into view, which dismisses the pill and shows the match rows
     await expect(duplicateRows(dialog).first()).toBeInViewport();
