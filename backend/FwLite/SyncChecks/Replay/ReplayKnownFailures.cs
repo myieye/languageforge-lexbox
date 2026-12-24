@@ -9,8 +9,7 @@ public static class ReplayKnownFailures
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
         .. SameBug("#3204",
-            "FLEx hid or removed writing systems. Sync adds them back to FLEx, and the next sync crashes. That ended the scenario, so the backward sync was not checked.",
-            (Crash, "Forward again: ValidationException in MiniLcmValidators.ValidateAndThrow", [("cf1566a28cb7", 1)]),
+            "FLEx hid or removed writing systems. Sync adds them back to FLEx, but without their language name. The next sync takes the name liblcm knows, or the code if it knows none, for an edit in FLEx, and FwLite loses its own.",
             (Damaged, "(shared settings).(created)", [("cf1566a28cb7", 2)]),
             (Damaged, "(shared settings).Abbreviation", [("cf1566a28cb7", 3)]),
             (Damaged, "LangProject.AnalysisWss", [("cf1566a28cb7", 1)]),
@@ -19,7 +18,10 @@ public static class ReplayKnownFailures
             (Damaged, "LangProject.VernWss", [("cf1566a28cb7", 1)]),
             (DiffersFromImport, "WritingSystems.Analysis (count)", [("cf1566a28cb7", 1)]),
             (DiffersFromImport, "WritingSystems.Vernacular (count)", [("cf1566a28cb7", 1)]),
-            (Echo, "Forward, FLEx files", [("cf1566a28cb7", 1)])),
+            (Echo, "Forward, FLEx files", [("cf1566a28cb7", 1)]),
+            (SecondSyncNotEmpty, "Backward again, jsonPatch:WritingSystem", [("cf1566a28cb7", 3)]),
+            (SecondSyncNotEmpty, "Forward again, jsonPatch:WritingSystem", [("cf1566a28cb7", 2)]),
+            (WrongValue, "(shared settings).LanguageName", [("cf1566a28cb7", 1)])),
 
         .. SameBug("#3246",
             "FLEx changed the morph type of an existing entry",
@@ -35,7 +37,7 @@ public static class ReplayKnownFailures
         .. SameBug("#3246",
             "The second sync takes back what the first could not write to FLEx: homograph numbers and morph types",
             (SecondSyncNotEmpty, "Backward again, jsonPatch:Entry", [("2612c66affb0", 17), ("cdaa868cb260", 73), ("46de7b5cf060", 127), ("935e6a9e7834", 2), ("a57a55e0f7d1", 2), ("6ec6a25d6087", 7), ("fc2da7ec3853", 2)]),
-            (SecondSyncNotEmpty, "Forward again, jsonPatch:Entry", [("2612c66affb0", 1), ("46de7b5cf060", 4)])),
+            (SecondSyncNotEmpty, "Forward again, jsonPatch:Entry", [("2612c66affb0", 1), ("46de7b5cf060", 4), ("cf1566a28cb7", 1)])),
 
         .. SameBug("#3246",
             "Writing back homograph numbers, see above, changes only dates in FLEx",
@@ -78,13 +80,14 @@ public static class ReplayKnownFailures
             (WrongValue, "WfiMorphBundle.Morph", [("46de7b5cf060", 3)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "A sense got a part of speech, and FLEx used its old, empty grammatical info object for a new sense. Sync deletes that object as unused and leaves the new sense without one. Neither has a part of speech.",
-            (Damaged, "MoStemMsa.(deleted)", [("46de7b5cf060", 3), ("6ec6a25d6087", 1)])),
+            "A sense got a part of speech, and FLEx used its old, empty grammatical info object for a new sense. Sync puts the part of speech in that object, or deletes it if another one already has the same. The new sense gets no grammatical info. Every sense has the right part of speech.",
+            (Damaged, "MoStemMsa.(deleted)", [("46de7b5cf060", 1)]),
+            (Damaged, "MoStemMsa.PartOfSpeech", [("46de7b5cf060", 2), ("6ec6a25d6087", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "Senses got another part of speech and their old one was deleted before the next sync. Sync deletes it in FLEx first, which clears it on those senses, and then takes that for an edit in FLEx. The new part of speech is lost on both sides.",
-            (Echo, "Backward, SetPartOfSpeechChange", [("67c805c09eeb", 3)]),
-            (WrongValue, "LexSense.(part of speech)", [("67c805c09eeb", 3)])),
+            "liblcm leaves out an empty list of pronunciations when it saves an entry. Nothing is lost. The wrong value is such an entry, in which FLEx added a pronunciation that FwLite doesn't support.",
+            (Damaged, "LexEntry.Pronunciations (EmptyVsMissing)", [("cf1566a28cb7", 941)]),
+            (WrongValue, "LexEntry.Pronunciations", [("cf1566a28cb7", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives an object a new modified date though nothing in it changed, after a change to other entries",
