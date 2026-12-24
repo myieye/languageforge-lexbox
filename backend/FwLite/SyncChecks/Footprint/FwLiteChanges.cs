@@ -15,6 +15,9 @@ public static partial class FwLiteChanges
 
     private static readonly HashSet<string> OwnedLists = [nameof(Entry.Senses), nameof(Sense.ExampleSentences), nameof(Sense.Pictures), nameof(ExampleSentence.Translations)];
     private static readonly HashSet<string> OwnerIds = [nameof(Sense.EntryId), nameof(ExampleSentence.SenseId)];
+    // They are in the id of a link already
+    private static readonly HashSet<string> LinkedEntries =
+        [nameof(Variant.VariantEntryId), nameof(Variant.VariantHeadword), nameof(Variant.MainEntryId), nameof(Variant.MainSenseId), nameof(Variant.MainHeadword)];
 
     private record FwLiteObject(string Class, string? OwnerId, IReadOnlyDictionary<string, string> Values);
 
@@ -54,6 +57,7 @@ public static partial class FwLiteChanges
         AddAll(nameof(Publication), snapshot.Publications);
         AddAll(nameof(SemanticDomain), snapshot.SemanticDomains);
         AddAll(nameof(ComplexFormType), snapshot.ComplexFormTypes);
+        AddAll(nameof(VariantType), snapshot.VariantTypes);
         AddAll(nameof(MorphType), snapshot.MorphTypes);
         AddWritingSystems(nameof(WritingSystems.Vernacular), snapshot.WritingSystems.Vernacular);
         AddWritingSystems(nameof(WritingSystems.Analysis), snapshot.WritingSystems.Analysis);
@@ -78,6 +82,8 @@ public static partial class FwLiteChanges
             objects.Add(id, new(className, ownerId, ReadValues(item)));
             foreach (var (list, owned) in item.Where(p => OwnedLists.Contains(p.Key)))
                 foreach (var child in owned!.AsArray()) Add(list.TrimEnd('s'), child!.AsObject(), id);
+            // Unlike a component, a link to a main entry has values of its own. The main entry lists the same link.
+            foreach (var link in item[nameof(Entry.VariantOf)]?.AsArray() ?? []) Add(nameof(Variant), link!.AsObject(), id);
         }
     }
 
@@ -86,7 +92,7 @@ public static partial class FwLiteChanges
         var values = new Dictionary<string, string>();
         foreach (var (name, value) in item)
         {
-            if (name == nameof(Entry.Id) || OwnerIds.Contains(name) || name.StartsWith('$') || value is null) continue;
+            if (name == nameof(Entry.Id) || OwnerIds.Contains(name) || LinkedEntries.Contains(name) || name.StartsWith('$') || value is null) continue;
             if (value is JsonObject text && SnapshotComparison.IsText(text))
                 foreach (var (ws, alternative) in text) values.Add($"{name}[{ws}]", Text(alternative, ws));
             else values.Add(name, value switch
@@ -110,5 +116,8 @@ public static partial class FwLiteChanges
     private static string IdOf(JsonObject item) => item.ContainsKey(nameof(ComplexFormComponent.ComponentEntryId))
         ? $"{item[nameof(ComplexFormComponent.ComplexFormEntryId)]}={item[nameof(ComplexFormComponent.ComponentEntryId)]}"
             + (item[nameof(ComplexFormComponent.ComponentSenseId)] is { } sense ? $"/{sense}" : "")
+        : item.ContainsKey(nameof(Variant.VariantEntryId))
+        ? $"{item[nameof(Variant.VariantEntryId)]}~{item[nameof(Variant.MainEntryId)]}"
+            + (item[nameof(Variant.MainSenseId)] is { } mainSense ? $"/{mainSense}" : "")
         : item[nameof(Entry.Id)]!.ToString();
 }

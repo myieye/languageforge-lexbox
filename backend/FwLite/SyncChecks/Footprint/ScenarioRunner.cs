@@ -81,7 +81,8 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         Log("Sync changed FLEx", flexChanges);
         Log("Sync changed FwLite", fwLiteChanges);
         log($"Sync stored: {string.Join(", ", sync.StoredChanges)}");
-        await JudgeFlex(scenario, chosenIds, [.. flexChanges.Where(c => !FollowsRemovedComponent(c, sync.FlexBefore, sync.FlexAfter))]);
+        await JudgeFlex(scenario, chosenIds, [.. flexChanges.Where(c => !FollowsRemovedComponent(c, sync.FlexBefore, sync.FlexAfter)
+            && (scenario.Expected is not null || !FollowsCreatedOrDeletedReference(c, sync.FlexBefore, sync.FlexAfter)))]);
         JudgeFwLite(scenario, fwLiteChanges, sync.StoredChanges);
         _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter)
             .Select(id => new Finding(FindingKind.BrokenOwnership, sync.FlexAfter.Objects.GetValueOrDefault(id)?.Class ?? "(missing object)")));
@@ -136,6 +137,15 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         if (change.Subject != $"LexEntryRef.{shown}" || !before.Objects.TryGetValue(change.Id, out var old) || !after.Objects.TryGetValue(change.Id, out var current)) return false;
         var removed = old.References(components).Except(current.References(components)).ToHashSet();
         return removed.Count > 0 && current.References(shown).SequenceEqual(old.References(shown).Where(id => !removed.Contains(id)));
+    }
+
+    // A link that is created or deleted in FwLite creates or deletes a reference, also in the other entry when that is the variant.
+    // Whether it's the right one is for comparing the two sides to find.
+    private static bool FollowsCreatedOrDeletedReference(ObjectChange change, RawProject before, RawProject after)
+    {
+        const string references = "EntryRefs";
+        if (change.Subject != $"LexEntry.{references}" || !before.Objects.TryGetValue(change.Id, out var old) || !after.Objects.TryGetValue(change.Id, out var current)) return false;
+        return old.References(references).Where(after.Objects.ContainsKey).SequenceEqual(current.References(references).Where(before.Objects.ContainsKey));
     }
 
     // If FwLite supports it, comparing the two sides finds the damage. A new object needs more than FwLite knows of.

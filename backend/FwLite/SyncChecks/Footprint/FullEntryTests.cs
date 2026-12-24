@@ -55,6 +55,9 @@ public class FullEntryInFwLiteTests(ITestOutputHelper output) : FootprintTests(o
         entry.Components.RemoveAt(1);
         entry.ComplexFormTypes.RemoveAt(0);
         entry.PublishIn.RemoveAt(1);
+        entry.VariantOf.RemoveAt(0);
+        entry.VariantOf[0].Types.RemoveAt(0);
+        entry.Variants.RemoveAt(0);
         var sense = entry.Senses[0];
         sense.ExampleSentences.RemoveAt(1);
         sense.ExampleSentences[0].Translations.RemoveAt(0);
@@ -131,6 +134,10 @@ public class FullEntryInFlexTests(ITestOutputHelper output) : FootprintTests(out
         var reference = entry.ComplexFormEntryRefs.Single();
         reference.ComponentLexemesRS.RemoveAt(1);
         reference.ComplexEntryTypesRS.RemoveAt(0);
+        var variantReferences = entry.VariantEntryRefs.ToArray();
+        variantReferences[0].Delete();
+        variantReferences[1].VariantEntryTypesRS.RemoveAt(0);
+        entry.VariantFormEntryBackRefs.First().Delete();
         entry.DoNotPublishInRC.Add(entry.PublishIn.Last());
         var sense = entry.SensesOS[0];
         sense.ExamplesOS[1].Delete();

@@ -20,9 +20,12 @@ public static class SnapshotComparison
         [(typeof(ExampleSentence), nameof(ExampleSentence.Order))] = OrderReason,
         [(typeof(Picture), nameof(Picture.Order))] = OrderReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.Order))] = OrderReason,
+        [(typeof(VariantTypeRef), nameof(VariantTypeRef.Order))] = OrderReason,
         [(typeof(WritingSystem), nameof(WritingSystem.Order))] = OrderReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.Id))] = IdReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.MaybeId))] = IdReason,
+        [(typeof(Variant), nameof(Variant.Id))] = IdReason,
+        [(typeof(Variant), nameof(Variant.MaybeId))] = IdReason,
         [(typeof(WritingSystem), nameof(WritingSystem.Id))] = IdReason,
         [(typeof(WritingSystem), nameof(WritingSystem.MaybeId))] = IdReason,
     };
