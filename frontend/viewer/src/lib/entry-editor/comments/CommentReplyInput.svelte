@@ -36,9 +36,10 @@
 
   async function submit(): Promise<void> {
     if (!canSend) return;
+    if (!await ensureName()) return;
+    // read after the wait, so that text cancelled meanwhile isn't sent
     const text = value.trim();
     if (!text) return;
-    if (!await ensureName()) return;
     await onSubmit(text);
     value = '';
     focused = false;

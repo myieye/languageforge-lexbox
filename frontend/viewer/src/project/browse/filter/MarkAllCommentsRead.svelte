@@ -25,6 +25,8 @@
   async function ask() {
     // opening a conversation marks it read without an event, so the count can be too high
     await unreadCount.refetch();
+    // refetch() doesn't throw, and the old number may say that nothing is left
+    if (unreadCount.error) throw unreadCount.error;
     if (unreadCount.current) {
       open = true;
       return;

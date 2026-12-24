@@ -92,6 +92,22 @@ test.describe('Mark all as read', () => {
     await expect(badge(page)).toBeHidden();
     await expect(page.getByText('must not be called')).toBeHidden();
   });
+
+  test('shows an error and keeps the filter when counting fails', async ({page}) => {
+    await openDemo(page, 1);
+    await badge(page).click();
+    await expect(markAll(page)).toBeVisible();
+    // The count has to be 0 before it fails: then the button could take the old number for "nothing left"
+    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.markCommentThreadRead('thread-0'));
+    await markAll(page).evaluate((button) => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      demoApi.countUnreadComments = () => Promise.reject(new Error('count failed'));
+      (button as HTMLElement).click();
+    });
+    await expect(page.getByText('count failed')).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+    await expect(badge(page)).toHaveAttribute('aria-pressed', 'true');
+  });
 });
 
 test.describe('Without a Lexbox account', () => {
@@ -148,5 +164,30 @@ test.describe('Without a Lexbox account', () => {
     await expect(nameDialog(page)).toBeHidden();
     await expect(page.getByPlaceholder('Reply…')).toHaveValue('a reply');
     await expect(page.getByRole('button', {name: 'Edit'})).toHaveCount(0);
+  });
+
+  test('does not send a reply that is cancelled while the name is looked up', async ({page}) => {
+    await openComments(page, 1);
+    await page.getByRole('button', {name: 'Is this right? (0)'}).click();
+    await page.evaluate(() => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const getCommentAuthor = demoApi.getCommentAuthor.bind(demoApi);
+      demoApi.getCommentAuthor = async () => {
+        await new Promise((resolve) => window.addEventListener('lookup-done', resolve, {once: true}));
+        return {...(await getCommentAuthor())!, needsName: false};
+      };
+    });
+    const reply = page.getByPlaceholder('Reply…');
+    await reply.fill('cancelled');
+    await reply.press('Control+Enter');
+    await page.getByRole('button', {name: 'Cancel'}).click();
+    await expect(reply).toHaveValue('');
+    await page.evaluate(() => window.dispatchEvent(new Event('lookup-done')));
+    // sending works again afterwards, and only sends the new text
+    await reply.fill('sent');
+    await reply.press('Control+Enter');
+    await page.evaluate(() => window.dispatchEvent(new Event('lookup-done')));
+    await expect(page.getByText('sent', {exact: true})).toBeVisible();
+    await expect(page.getByText('cancelled')).toBeHidden();
   });
 });
