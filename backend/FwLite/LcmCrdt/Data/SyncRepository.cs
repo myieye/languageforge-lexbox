@@ -3,6 +3,7 @@ using System.Text.Json;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SIL.Harmony;
 
 namespace LcmCrdt.Data;
 
@@ -22,11 +23,12 @@ public class SyncRepository(IDbContextFactory<LcmCrdtDbContext> dbContextFactory
             // Assert sync date prop for same reason as in UpdateSyncDate
             Debug.Assert(CommitHelpers.SyncDateProp == "SyncDate");
             await using var dbContext = await dbContextFactory.CreateDbContextAsync();
-            return await dbContext.Database.SqlQuery<UnsyncedCommit>(
+            // not SqlQuery<UnsyncedCommit>, that would add the type to the db model
+            return await dbContext.Set<Commit>().FromSql(
                 $"""
-                 SELECT Id, ClientId FROM Commits
+                 SELECT * FROM Commits
                  WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL
-                 """).ToArrayAsync();
+                 """).Select(c => new UnsyncedCommit(c.Id, c.ClientId)).ToArrayAsync();
         }
         catch (Exception e)
         {
