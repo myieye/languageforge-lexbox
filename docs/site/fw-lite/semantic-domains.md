@@ -13,12 +13,15 @@ Open **Semantic domains** on a meaning, or the semantic domain list in the filte
 one of these:
 
 - **An ordinary word**, like _choir_. FieldWorks Lite knows example words for each domain, so it
-  finds _4.2.3.3 Sing_ and shows the word it matched under the name.
+  finds _4.2.3.3 Sing_ and shows the word it matched under the name. Other forms of an English
+  word work too, like _goats_, and so do several words, like _cooking pot_.
 - **Part of the domain's name**, like _anim_.
 - **The domain's number**, like _4.2_, to see that domain and the ones below it.
 
 Domains with your word in their name come first. Then come domains with your word among
 their example words.
+
+If nothing useful comes up, try a more general word, or another word with the same meaning.
 
 ## Which languages does it work in?
 

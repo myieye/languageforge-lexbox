@@ -5,5 +5,7 @@
 </script>
 
 {#if reason}
-  <span class="block text-xs text-muted-foreground" {@attach highlightSearchMatches(filter)}>{reason}</span>
+  <span class="block text-xs text-muted-foreground" {@attach highlightSearchMatches(filter)}>
+    <bdi>{reason}</bdi>
+  </span>
 {/if}
