@@ -8,6 +8,7 @@ internal class VariantTypeValidator : AbstractValidator<VariantType>
     public VariantTypeValidator()
     {
         RuleFor(t => t.DeletedAt).Null();
-        RuleFor(t => t.Name).Required(t => t.Id.ToString("D")).NoEmptyValues(t => t.Id.ToString("D"));
+        // Not required: a type without a name in FieldWorks must not stop the sync
+        RuleFor(t => t.Name).NoEmptyValues(t => t.Id.ToString("D"));
     }
 }

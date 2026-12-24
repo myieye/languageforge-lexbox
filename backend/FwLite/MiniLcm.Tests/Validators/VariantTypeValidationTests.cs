@@ -8,10 +8,10 @@ public class VariantTypeValidationTests
     private readonly VariantTypeValidator _validator = new();
 
     [Fact]
-    public void FailsForEmptyName()
+    public void SucceedsWithoutAName()
     {
         var variantType = new VariantType() { Name = new MultiString() };
-        _validator.TestValidate(variantType).ShouldHaveValidationErrorFor(c => c.Name);
+        _validator.TestValidate(variantType).ShouldNotHaveAnyValidationErrors();
     }
 
     [Fact]

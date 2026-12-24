@@ -9,7 +9,11 @@ public record ProjectSnapshot(
     SemanticDomain[] SemanticDomains,
     ComplexFormType[] ComplexFormTypes,
     MorphType[] MorphTypes,
-    WritingSystems WritingSystems)
+    WritingSystems WritingSystems,
+    VariantType[] VariantTypes)
 {
-    public static ProjectSnapshot Empty { get; } = new([], [], [], [], [], [], new WritingSystems());
+    // Snapshots from before variants have none
+    public VariantType[] VariantTypes { get; init; } = VariantTypes ?? [];
+
+    public static ProjectSnapshot Empty { get; } = new([], [], [], [], [], [], new WritingSystems(), []);
 }

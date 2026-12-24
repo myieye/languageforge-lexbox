@@ -5,6 +5,7 @@ using LcmCrdt;
 using LexCore.Sync;
 using Microsoft.Extensions.Logging;
 using MiniLcm;
+using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Validators;
 
@@ -146,15 +147,34 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         crdtChanges += await ComplexFormTypeSync.Sync(projectSnapshot.ComplexFormTypes, currentFwDataComplexFormTypes, crdtApi);
         fwdataChanges += await ComplexFormTypeSync.Sync(currentFwDataComplexFormTypes, await crdtApi.GetComplexFormTypes().ToArrayAsync(), fwdataApi);
 
+        var currentFwDataVariantTypes = await fwdataApi.GetVariantTypes().ToArrayAsync();
+        crdtChanges += await VariantTypeSync.Sync(projectSnapshot.VariantTypes, currentFwDataVariantTypes, crdtApi);
+        var currentCrdtVariantTypes = await crdtApi.GetVariantTypes().ToArrayAsync();
+        fwdataChanges += await VariantTypeSync.Sync(currentFwDataVariantTypes, currentCrdtVariantTypes, fwdataApi);
+
         var currentFwDataMorphTypes = await fwdataApi.GetMorphTypes().ToArrayAsync();
         crdtChanges += await MorphTypeSync.Sync(projectSnapshot.MorphTypes, currentFwDataMorphTypes, crdtApi);
         fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync(), fwdataApi);
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
-        crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
+        // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
+        var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
+        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(projectSnapshot.Entries, knownVariantTypes), currentFwDataEntries, crdtApi);
+        // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
+        var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
+        fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(currentFwDataEntries, crdtVariantTypes),
+            WithoutOtherVariantTypes(await crdtApi.GetAllEntries().ToArrayAsync(), crdtVariantTypes), fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
+    }
+
+    private static Entry[] WithoutOtherVariantTypes(Entry[] entries, HashSet<Guid> types)
+    {
+        return [.. entries.Select(e => e.VariantOf.Concat(e.Variants).All(v => v.Types.All(t => types.Contains(t.Id)))
+            ? e
+            : e with { VariantOf = [.. e.VariantOf.Select(Filtered)], Variants = [.. e.Variants.Select(Filtered)] })];
+
+        Variant Filtered(Variant variant) => variant with { Types = [.. variant.Types.Where(t => types.Contains(t.Id))] };
     }
 
     private void LogRecordedRun(IMiniLcmApi api, string type)

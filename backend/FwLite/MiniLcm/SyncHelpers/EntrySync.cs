@@ -28,33 +28,46 @@ public static class EntrySync
     }
 
     /// <summary>
-    /// Syncs only the complex forms and components of the before and after entries.
+    /// Syncs only the complex forms, components and variants of the before and after entries.
     /// <exception cref="InvalidOperationException">When the before and after entries do not match.</exception>
     /// </summary>
     public static async Task<int> SyncComplexFormsAndComponents(Entry[] beforeEntries,
         Entry[] afterEntries,
         IMiniLcmApi api)
     {
+        // A variant link is on both entries. When both are here, the variant entry's side is enough
+        var entryIds = afterEntries.Select(e => e.Id).ToHashSet();
+        beforeEntries = [.. beforeEntries.Select(WithoutRepeatedVariants)];
+        afterEntries = [.. afterEntries.Select(WithoutRepeatedVariants)];
+
         // Every removed link goes before any is added: until then a new link can seem to close a loop, and would be dropped for good
         var (changes, remainingEntries) = await RemoveComplexFormsAndComponents(beforeEntries, afterEntries, api);
         return changes + await DiffCollection.Diff(remainingEntries, afterEntries,
             new ObjectWithIdCollectionReplaceDiffApi<Entry>(
                 (before, after) => SyncComplexFormsAndComponents(before, after, api)));
+
+        Entry WithoutRepeatedVariants(Entry entry) => entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId))
+            ? entry with { Variants = [.. entry.Variants.Where(v => !entryIds.Contains(v.VariantEntryId))] }
+            : entry;
     }
 
     private static async Task<(int Changes, Entry[] Remaining)> RemoveComplexFormsAndComponents(Entry[] beforeEntries, Entry[] afterEntries, IMiniLcmApi api)
     {
         var changes = 0;
         var afterLinks = afterEntries.SelectMany(e => e.Components.Concat(e.ComplexForms)).Select(ComponentKey).ToHashSet();
+        var afterVariants = afterEntries.SelectMany(e => e.VariantOf.Concat(e.Variants)).Select(v => v.Key()).ToHashSet();
         var remaining = beforeEntries.ToArray();
         for (var i = 0; i < remaining.Length; i++)
         {
             var before = remaining[i];
-            if (before.Components.Concat(before.ComplexForms).All(c => afterLinks.Contains(ComponentKey(c)))) continue;
+            if (before.Components.Concat(before.ComplexForms).All(c => afterLinks.Contains(ComponentKey(c)))
+                && before.VariantOf.Concat(before.Variants).All(v => afterVariants.Contains(v.Key()))) continue;
             remaining[i] = before with
             {
                 Components = [.. before.Components.Where(c => afterLinks.Contains(ComponentKey(c)))],
                 ComplexForms = [.. before.ComplexForms.Where(c => afterLinks.Contains(ComponentKey(c)))],
+                VariantOf = [.. before.VariantOf.Where(v => afterVariants.Contains(v.Key()))],
+                Variants = [.. before.Variants.Where(v => afterVariants.Contains(v.Key()))],
             };
             changes += await SyncComplexFormsAndComponents(before, remaining[i], api);
         }
@@ -102,11 +115,13 @@ public static class EntrySync
             var changes = 0;
             changes += await SyncComplexFormComponents(beforeEntry.Components, afterEntry.Components, api);
             changes += await SyncComplexForms(beforeEntry.ComplexForms, afterEntry.ComplexForms, api);
+            changes += await DiffCollection.Diff(beforeEntry.VariantOf, afterEntry.VariantOf, new VariantsDiffApi(api));
+            changes += await DiffCollection.Diff(beforeEntry.Variants, afterEntry.Variants, new VariantsDiffApi(api));
             return changes;
         }
         catch (Exception e)
         {
-            throw new SyncObjectException($"Failed to sync complex forms and components of entry {afterEntry.Id}", e);
+            throw new SyncObjectException($"Failed to sync complex forms, components and variants of entry {afterEntry.Id}", e);
         }
     }
 
@@ -310,6 +325,25 @@ public static class EntrySync
             }
             throw new InvalidOperationException($"changing complex form components is not supported, they should just be deleted and recreated");
         }
+    }
+
+    private class VariantsDiffApi(IMiniLcmApi api) : CollectionDiffApi<Variant, (Guid, Guid, Guid?)>
+    {
+        public override (Guid, Guid, Guid?) GetId(Variant variant) => variant.Key();
+
+        public override async Task<int> Add(Variant after)
+        {
+            await api.SubmitCreateVariant(after);
+            return 1;
+        }
+
+        public override async Task<int> Remove(Variant before)
+        {
+            await api.DeleteVariant(before);
+            return 1;
+        }
+
+        public override Task<int> Replace(Variant before, Variant after) => VariantSync.Sync(before, after, api);
     }
 
     internal class SensesDiffApi(IMiniLcmApi api, Guid entryId, SyncContext context) : IOrderableCollectionDiffApi<Sense, Guid>

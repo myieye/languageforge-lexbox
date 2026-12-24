@@ -106,14 +106,18 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
             .For(e => e.Components).Exclude(c => c.Id)
             .For(e => e.Components).Exclude(c => c.Order)
             .For(e => e.ComplexForms).Exclude(c => c.Id)
-            .For(e => e.ComplexForms).Exclude(c => c.Order);
+            .For(e => e.ComplexForms).Exclude(c => c.Order)
+            .For(e => e.VariantOf).Exclude(v => v.Id)
+            .For(e => e.VariantOf).For(v => v.Types).Exclude(t => t.Order)
+            .For(e => e.Variants).Exclude(v => v.Id)
+            .For(e => e.Variants).For(v => v.Types).Exclude(t => t.Order);
         return options;
     }
 
     internal static void AssertSnapshotsAreEquivalent(ProjectSnapshot expected, ProjectSnapshot actual)
     {
-        var excludeOrderTypes = new[] { typeof(Sense), typeof(ExampleSentence), typeof(Picture), typeof(ComplexFormComponent), typeof(WritingSystem) };
-        var excludeIds = new[] { typeof(ComplexFormComponent), typeof(WritingSystem) };
+        var excludeOrderTypes = new[] { typeof(Sense), typeof(ExampleSentence), typeof(Picture), typeof(ComplexFormComponent), typeof(VariantTypeRef), typeof(WritingSystem) };
+        var excludeIds = new[] { typeof(ComplexFormComponent), typeof(Variant), typeof(WritingSystem) };
         actual.Should().BeEquivalentTo(expected,
             options =>
                 options
@@ -123,6 +127,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
                     .WithoutStrictOrderingFor(x => x.SemanticDomains)
                     .WithoutStrictOrderingFor(x => x.ComplexFormTypes)
                     .WithoutStrictOrderingFor(x => x.MorphTypes)
+                    .WithoutStrictOrderingFor(x => x.VariantTypes)
                     //when excluding properties consider https://github.com/sillsdev/languageforge-lexbox/issues/1912
                     .Using<double>(Exclude)
                     .When(info => info.RuntimeType == typeof(double) && info.Path.EndsWith(".Order") && excludeOrderTypes.Contains(info.ParentType))
@@ -859,7 +864,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
     [Trait("Category", "Integration")]
     public async Task AComponentLiblcmRefuses_IsRemovedFromTheCrdtByTheNextSync()
     {
-        // The CRDT doesn't know about variants, so it can't see that this component closes a loop
+        // Two people offline: the CRDT accepts this loop because it goes through a sense
         var variant = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "variant" } } });
         var main = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "main" } } });
         await _fixture.FwDataApi.Cache.DoUsingNewOrCurrentUOW("Add variant", "Remove variant", () =>
