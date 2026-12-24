@@ -702,8 +702,7 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
     {
         await Import();
         var unknown = Guid.NewGuid();
-        await fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(),
-            new AddVariantChange(Guid.NewGuid(), _variant.Id, _main.Id, types: [new() { Id = unknown }, new() { Id = Free }]));
+        await fixture.Services.GetRequiredService<DataModel>().AddChanges(Guid.NewGuid(), AddVariantChange.CreateChanges(Link(null, unknown, Free)));
 
         await Sync();
 
@@ -1160,7 +1159,6 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
             ? e with
             {
                 Components = [e.Components.Single() with { ComponentEntryId = oldOwner.Id }, .. e.Components],
-                VariantOf = [e.VariantOf.Single() with { MainEntryId = oldOwner.Id }, .. e.VariantOf],
             }
             : e).ToArray();
 
@@ -1190,7 +1188,6 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
             ? e with
             {
                 Components = [e.Components.Single(c => c.ComponentSenseId == SenseId) with { ComponentEntryId = oldOwner.Id, Order = 0.5 }, .. e.Components],
-                VariantOf = [e.VariantOf.Single() with { MainEntryId = oldOwner.Id, Types = [new() { Id = Dialectal }] }, .. e.VariantOf],
             }
             : e).ToArray();
         await FwData.MoveComplexFormComponent(component, new BetweenPosition<ComplexFormComponent>(null, otherComponent));
@@ -1222,7 +1219,7 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await Crdt.MoveSense(newOwner.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
         await Crdt.MoveSense(newOwner.Id, OtherSenseId, new BetweenPosition(null, null), MoveKind.Reparent);
         await device.DataModel.SyncWith(dataModel);
-        (await VariantOf(Crdt, _variant)).Single().MainEntryId.Should().Be(_main.Id, "otherwise this tests nothing");
+        (await VariantOf(Crdt, _variant)).Single().MainEntryId.Should().Be(newOwner.Id, "only the component waits for the sync");
 
         await Sync();
         await Sync(); // FieldWorks gave the new complex form a type
@@ -1235,6 +1232,85 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
             (await VariantOf(api, _variant)).Should().ContainSingle().Which.Key().Should().Be((_variant.Id, newOwner.Id, SenseId));
             (await api.GetEntry(_variant.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(newOwner.Id);
         }
+        await ShouldBeInSync();
+    }
+
+    /// <summary>Lab test 3: both sides move the sense, to different entries</summary>
+    [Fact]
+    public async Task ASenseMovedOnBothSides_KeepsOneLink()
+    {
+        await FwData.CreateVariant(LinkWithEverything(SenseId));
+        var (inFwData, inLite) = (await CreateEntry("moved in FieldWorks"), await CreateEntry("moved in Lite"));
+        await Import();
+        var refId = LexVariant.VariantEntryRefs.Single().Guid;
+        await FwData.MoveSense(inFwData.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Crdt.MoveSense(inLite.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await Sync();
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var link = (await VariantOf(api, _variant)).Should().ContainSingle().Subject;
+            link.MainSenseId.Should().Be(SenseId);
+            link.MainEntryId.Should().Be((await api.GetSense(link.MainEntryId, SenseId))!.EntryId);
+            link.Types.Should().HaveCount(2);
+        }
+        LexVariant.VariantEntryRefs.Single().Guid.Should().Be(refId);
+        await ShouldBeInSync();
+    }
+
+    /// <summary>Lab test 4: the link is made offline, FieldWorks merges the sense's entry away, and only then does the link arrive</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALinkMadeOfflineWhileFieldWorksMergesItsEntry_Survives(bool fieldWorksHasItToo)
+    {
+        var survivor = await CreateEntry("survivor");
+        await Import();
+        var dataModel = fixture.Services.GetRequiredService<DataModel>();
+        await using var device = LcmCrdt.Tests.MiniLcmApiFixture.Create(seedWs: false);
+        await device.InitializeAsync();
+        await device.DataModel.SyncWith(dataModel);
+        await device.Api.CreateVariant(LinkWithEverything(SenseId));
+        if (fieldWorksHasItToo) await FwData.CreateVariant(Link(SenseId, Spelling));
+        InFwData(() => FwData.EntriesRepository.GetObject(survivor.Id).MergeObject(FwData.EntriesRepository.GetObject(_main.Id), true));
+        await Sync();
+        await device.DataModel.SyncWith(dataModel);
+
+        await Sync();
+        await device.DataModel.SyncWith(dataModel);
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt, device.Api })
+        {
+            var link = (await VariantOf(api, _variant)).Should().ContainSingle().Subject;
+            link.Key().Should().Be((_variant.Id, survivor.Id, SenseId));
+            link.Types.Select(t => t.Id).Should().Contain(fieldWorksHasItToo ? [Spelling] : [Free, Dialectal]);
+        }
+        await ShouldBeInSync();
+    }
+
+    /// <summary>Lab test 8: into the variant and out again, moved on either side</summary>
+    [Theory]
+    [InlineData(Side.FwData, Side.FwData)]
+    [InlineData(Side.FwData, Side.Crdt)]
+    [InlineData(Side.Crdt, Side.FwData)]
+    [InlineData(Side.Crdt, Side.Crdt)]
+    public async Task ASenseThatMovesIntoTheVariantAndOutAgain_KeepsTheLink(Side into, Side outOf)
+    {
+        await FwData.CreateVariant(LinkWithEverything(SenseId));
+        await Import();
+        var refId = LexVariant.VariantEntryRefs.Single().Guid;
+        await Api(into).MoveSense(_variant.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Sync();
+        await ShouldBeInSync();
+        await Api(outOf).MoveSense(_main.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+            (await VariantOf(api, _variant)).Should().ContainSingle().Which.Types.Should().HaveCount(2);
+        LexVariant.VariantEntryRefs.Single().Guid.Should().Be(refId);
         await ShouldBeInSync();
     }
 

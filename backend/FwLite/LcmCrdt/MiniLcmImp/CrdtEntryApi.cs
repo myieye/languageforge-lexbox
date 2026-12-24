@@ -137,7 +137,7 @@ public class CrdtEntryApi(
         foreach (var variant in entry.VariantOf.Where(v => createdEntryIds.Contains(v.MainEntryId))
                      .Concat(entry.Variants.Where(v => createdEntryIds.Contains(v.VariantEntryId))))
         {
-            yield return new AddVariantChange(variant);
+            foreach (var change in AddVariantChange.CreateChanges(variant)) yield return change;
         }
     }
 
@@ -240,10 +240,9 @@ public class CrdtEntryApi(
             }
         }
 
-        IEnumerable<AddVariantChange> ToVariants() => entry.VariantOf.Concat(entry.Variants)
-            .Select(v => new AddVariantChange(v with
+        IEnumerable<IChange> ToVariants() => entry.VariantOf.Concat(entry.Variants)
+            .SelectMany(v => AddVariantChange.CreateChanges(v with
             {
-                Id = Guid.NewGuid(),
                 VariantEntryId = v.VariantEntryId == default ? entry.Id : v.VariantEntryId,
                 MainEntryId = v.MainEntryId == default ? entry.Id : v.MainEntryId
             }));

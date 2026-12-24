@@ -19,7 +19,7 @@ public partial class _20261223231539_AddVariants : Migration
                 DeletedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
                 VariantEntryId = table.Column<Guid>(type: "TEXT", nullable: false),
                 VariantHeadword = table.Column<string>(type: "TEXT", nullable: true),
-                MainEntryId = table.Column<Guid>(type: "TEXT", nullable: false),
+                LinkedEntryId = table.Column<Guid>(type: "TEXT", nullable: true),
                 MainSenseId = table.Column<Guid>(type: "TEXT", nullable: true),
                 MainHeadword = table.Column<string>(type: "TEXT", nullable: true),
                 Types = table.Column<string>(type: "jsonb", nullable: false),
@@ -31,8 +31,8 @@ public partial class _20261223231539_AddVariants : Migration
             {
                 table.PrimaryKey("PK_Variants", x => x.Id);
                 table.ForeignKey(
-                    name: "FK_Variants_Entry_MainEntryId",
-                    column: x => x.MainEntryId,
+                    name: "FK_Variants_Entry_LinkedEntryId",
+                    column: x => x.LinkedEntryId,
                     principalTable: "Entry",
                     principalColumn: "Id");
                 table.ForeignKey(
@@ -74,9 +74,9 @@ public partial class _20261223231539_AddVariants : Migration
             });
 
         migrationBuilder.CreateIndex(
-            name: "IX_Variants_MainEntryId",
+            name: "IX_Variants_LinkedEntryId",
             table: "Variants",
-            column: "MainEntryId");
+            column: "LinkedEntryId");
 
         migrationBuilder.CreateIndex(
             name: "IX_Variants_MainSenseId",
@@ -90,18 +90,9 @@ public partial class _20261223231539_AddVariants : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
-            name: "IX_Variants_VariantEntryId_MainEntryId",
+            name: "IX_Variants_VariantEntryId",
             table: "Variants",
-            columns: new[] { "VariantEntryId", "MainEntryId" },
-            unique: true,
-            filter: "MainSenseId IS NULL");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_Variants_VariantEntryId_MainEntryId_MainSenseId",
-            table: "Variants",
-            columns: new[] { "VariantEntryId", "MainEntryId", "MainSenseId" },
-            unique: true,
-            filter: "MainSenseId IS NOT NULL");
+            column: "VariantEntryId");
 
         migrationBuilder.CreateIndex(
             name: "IX_VariantType_SnapshotId",

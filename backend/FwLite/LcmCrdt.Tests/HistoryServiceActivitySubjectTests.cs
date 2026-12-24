@@ -587,9 +587,9 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
     {
         var variantId = await CreateEntry("colour");
         var mainId = await CreateEntry("color");
-        var (linkId, typeId) = (Guid.NewGuid(), Guid.NewGuid());
+        var (linkId, typeId) = (AddVariantChange.LinkId(variantId, mainId), Guid.NewGuid());
         await DataModel.AddChange(ClientId, new CreateVariantTypeChange(typeId, new() { ["en"] = "Spelling" }), Meta());
-        await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, mainId), Meta());
+        await DataModel.AddChange(ClientId, new AddVariantChange(variantId, mainId), Meta());
         await DataModel.AddChange(ClientId, new AddVariantTypeChange(linkId, typeId), Meta());
         // Both are only left in snapshots then
         await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<Variant>(linkId), Meta());
@@ -604,6 +604,21 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
         InfoOf<AddVariantTypeChange>().EntryHeadword().Should().Be("colour");
         InfoOf<AddVariantTypeChange>().TargetText().Should().Be("Spelling");
         InfoOf<SIL.Harmony.Changes.DeleteChange<Variant>>().TargetText().Should().Be("color");
+    }
+
+    [Fact]
+    public async Task ProjectActivity_ChangeInfo_NamesTheEntryTheSenseIsInNow_AlsoForADeletedLink()
+    {
+        var (variantId, oldId, newId) = (await CreateEntry("colour"), await CreateEntry("old"), await CreateEntry("color"));
+        var senseId = await CreateSense(oldId, gloss: "s", order: 1.0);
+        await DataModel.AddChange(ClientId, new AddVariantChange(variantId, null, senseId), Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, newId, 1), Meta());
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<Variant>(AddVariantChange.LinkId(variantId, senseId)), Meta());
+
+        var changes = (await Service.ProjectActivity(0, 100, new ActivityQuery())).SelectMany(a => a.Changes).ToArray();
+
+        changes.Single(c => c.Entity.Change is AddVariantChange).Info.TargetText().Should().Be("color");
+        changes.Single(c => c.Entity.Change is SIL.Harmony.Changes.DeleteChange<Variant>).Info.TargetText().Should().Be("color");
     }
 
     [Fact]

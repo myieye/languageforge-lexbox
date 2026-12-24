@@ -161,7 +161,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
     {
         var a = await CreateEntry("a");
         var b = await CreateEntry("b");
-        await Apply(new AddVariantChange(Guid.NewGuid(), a.Id, b.Id, throughSense ? b.Senses[0].Id : null));
+        await Apply(new AddVariantChange(a.Id, b.Id, throughSense ? b.Senses[0].Id : null));
         await AddLink(b, a);
 
         (await VisibleLinksWhenWrittenByVersion2()).Should().HaveCount(throughSense ? 1 : 0);
@@ -176,7 +176,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             entries[name] = await CreateEntry(name);
         var (variant, main) = (entries["variant"], entries["main"]);
         var (type, deletedType) = (Guid.NewGuid(), Guid.NewGuid());
-        var link = Guid.NewGuid();
+        var link = AddVariantChange.LinkId(variant.Id, main.Senses[0].Id);
         await Apply(new AddEntryComponentChange(Guid.NewGuid(), 1, main.Id, entries["x"].Id));
         await Apply(new DeleteChange<Entry>(entries["deleted before"].Id));
         var entriesBefore = await EntrySnapshots();
@@ -184,14 +184,15 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             new CreateVariantTypeChange(type, new() { { "en", "spelling" } }),
             new CreateVariantTypeChange(deletedType, new() { { "en", "deleted" } }),
             new JsonPatchChange<VariantType>(type, new JsonPatchDocument<VariantType>().Replace(t => t.Name["en"], "Spelling")),
-            new AddVariantChange(link, variant.Id, main.Id, main.Senses[0].Id, [new VariantTypeRef { Id = deletedType }]),
+            new AddVariantChange(variant.Id, null, main.Senses[0].Id),
+            new AddVariantTypeChange(link, deletedType),
             new AddVariantTypeChange(link, type),
             new RemoveVariantTypeChange(link, deletedType),
             new DeleteChange<VariantType>(deletedType),
             new JsonPatchChange<Variant>(link, new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true)),
-            new AddVariantChange(Guid.NewGuid(), variant.Id, entries["deleted before"].Id),
-            new AddVariantChange(Guid.NewGuid(), variant.Id, entries["deleted after"].Id),
-            new AddVariantChange(Guid.NewGuid(), entries["x"].Id, entries["y"].Id));
+            new AddVariantChange(variant.Id, entries["deleted before"].Id),
+            new AddVariantChange(variant.Id, entries["deleted after"].Id),
+            new AddVariantChange(entries["x"].Id, entries["y"].Id));
         // An old app doesn't know that these change variants, or that the component closes a loop with one
         var closesLoop = Guid.NewGuid();
         await Apply(new DeleteChange<Entry>(entries["deleted after"].Id));
@@ -207,7 +208,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
 
         result.StoredVersion.Should().Be(3);
         result.FullRegeneration.Should().BeFalse();
-        var links = await _fixture.DbContext.Variants.ToArrayAsync();
+        var links = await LinqToDB.Async.AsyncExtensions.ToArrayAsync(LinqToDB.EntityFrameworkCore.LinqToDBForEFTools.ToLinqToDB(_fixture.DbContext.Variants));
         links.Select(v => v.Key()).Should().BeEquivalentTo([
             (variant.Id, main.Id, (Guid?)main.Senses[0].Id),
             (entries["x"].Id, entries["y"].Id, null)

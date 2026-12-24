@@ -19,14 +19,17 @@ public class VariantTests : VariantTestsBase
     }
 
     [Fact]
-    public async Task CreateVariant_AgainAfterDelete_GetsANewId()
+    public async Task CreateVariant_AgainAfterDelete_IsTheSameLinkWithoutItsOldTypes()
     {
-        var first = await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry));
+        var link = Variant.FromEntries(_variantEntry, _mainEntry);
+        var type = await Api.CreateVariantType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "type" } } });
+        var first = await Api.CreateVariant(link with { Types = [type.ToRef()], HideMinorEntry = true });
         await Api.DeleteVariant(first);
 
-        var second = await Api.CreateVariant(first);
+        var second = await Api.CreateVariant(link);
 
-        second.Id.Should().NotBe(first.Id);
+        second.Id.Should().Be(first.Id);
+        second.HideMinorEntry.Should().BeFalse();
         second.Types.Should().BeEmpty();
     }
 
@@ -45,7 +48,7 @@ public class VariantTests : VariantTestsBase
     [Fact]
     public async Task AddVariantChange_ToAnUnknownSense_IsDropped()
     {
-        await _fixture.DataModel.AddChange(Guid.NewGuid(), new AddVariantChange(Guid.NewGuid(), _variantEntryId, _mainEntryId, Guid.NewGuid()));
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new AddVariantChange(_variantEntryId, _mainEntryId, Guid.NewGuid()));
 
         (await Api.GetEntry(_variantEntryId))!.VariantOf.Should().BeEmpty();
     }

@@ -276,7 +276,8 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
             HideMinorEntry = true,
             Comment = new() { { "en", new RichString("test comment") } }
         };
-        var addVariantChange = new AddVariantChange(variant);
+        variant.Id = AddVariantChange.LinkId(variantEntry.Id, sense.Id);
+        var addVariantChange = new AddVariantChange(variantEntry.Id, null, sense.Id);
         yield return new ChangeWithDependencies(addVariantChange, [createVariantEntryChange, createEntryChange, createSenseChange, createVariantTypeChange]);
 
         var addVariantTypeChange = new AddVariantTypeChange(variant.Id, variantType2.Id);
@@ -285,7 +286,6 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         var removeVariantTypeChange = new RemoveVariantTypeChange(variant.Id, variantType2.Id);
         yield return new ChangeWithDependencies(removeVariantTypeChange, [addVariantTypeChange]);
 
-        yield return new ChangeWithDependencies(new MoveVariantWithSenseChange(variant.Id), [addVariantChange, setSenseEntryChange]);
         yield return new ChangeWithDependencies(new MoveComponentWithSenseChange(complexFormComponent.Id), [createComplexFormComponentChange, setSenseEntryChange]);
 
         var setSenseOrderChange = new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 10);
