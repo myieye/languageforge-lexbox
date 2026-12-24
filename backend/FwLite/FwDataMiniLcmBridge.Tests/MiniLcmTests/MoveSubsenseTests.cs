@@ -74,6 +74,10 @@ public class MoveSubsenseTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
     [InlineData("p(a,b)", "t", "p>t b>p a>b", "", "t,p(b,a)")]
     [InlineData("p(a,b)", "t,u", "p>t a>u", "b", "t,p,u,a")]
     [InlineData("p(a)", "t", "a>t p>a", "", "t,a,p")]
+    // once a subsense was put somewhere else, it doesn't go back under its old parent
+    [InlineData("p(a)", "t", "p>t a>t a>p", "", "t,p,a")]
+    // a subsense of a subsense was never right under it
+    [InlineData("p(a(b))", "t", "p>t b>p", "a", "t,p,b")]
     public async Task MoveSense_ToAnotherEntry_LeavesSubsensesBehind(string source, string target, string moves, string expectedSource, string expectedTarget)
     {
         var sourceEntry = await CreateEntry(source);
