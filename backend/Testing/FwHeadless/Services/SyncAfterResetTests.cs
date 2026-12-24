@@ -64,6 +64,22 @@ public class SyncAfterResetTests(SyncSimulationTemplate template)
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(Synced);
     }
 
+    [Fact]
+    public async Task ALaterReset_NeedsEverythingFromTheSyncsSinceTheFirstOne()
+    {
+        var (simulation, _, firstBackup) = await StartWithBackups();
+        await using var _s = simulation;
+        await simulation.ResetProject();
+        await simulation.EditInLite("newer");
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        await simulation.ResetProject();
+        simulation.Hub.Restore(firstBackup);
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        (await simulation.GlossesInLite()).LiteWord.Should().Be("newer");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
