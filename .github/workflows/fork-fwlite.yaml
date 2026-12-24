@@ -6,8 +6,12 @@ on:
   pull_request:
     paths:
       - 'backend/FwLite/**'
+      # The sync simulator runs all of FwHeadless
+      - 'backend/FwHeadless/**'
+      - 'backend/FixFwData/**'
       - 'backend/Directory.Packages.props'
       - 'backend/Harmony*.props'
+      - 'backend/harmony/**'
       - 'frontend/viewer/**'
       - '.github/workflows/fork-fwlite.yaml'
       - 'FwLiteCore.slnf'
@@ -26,7 +30,7 @@ permissions:
 jobs:
   dotnet:
     name: Build FW Lite and run tests
-    timeout-minutes: 30
+    timeout-minutes: 45
     runs-on: ubuntu-24.04 # hg 6.5.1 in SIL.Chorus.Mercurial crashes on 26.04's Python 3.14
     steps:
       - name: Checkout
@@ -55,11 +59,21 @@ jobs:
       - name: Check for stale generated TypeScript types
         run: task fw-lite:has-stale-generated-types -- --no-build
 
+      - name: Cache the sync checks' test project
+        # Without it, SyncChecks downloads 750 MB to keep about 20 MB
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/sync-checks
+          key: sync-checks-${{ hashFiles('backend/FwLite/SyncChecks/Projects/**', 'backend/FwLite/SyncChecks/Replay/**') }}
+          restore-keys: |
+            sync-checks-
+
       - name: Dotnet test
         # TZ makes date bugs observable (#2092); hosted runners deny timedatectl, and .NET
         # honours TZ for TimeZoneInfo.Local on Linux. Same reasoning as fw-lite.yaml.
         env:
           TZ: America/New_York
+          SYNC_CHECKS_CACHE: ${{ runner.temp }}/sync-checks
         run: dotnet test FwLiteCore.slnf --logger GitHubActions --no-build -p:BuildAndroid=false --filter "Category!=Benchmark"
 
   viewer-ui-tests:
