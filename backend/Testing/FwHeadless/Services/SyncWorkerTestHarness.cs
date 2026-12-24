@@ -285,7 +285,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
 
         // Register after AddLcmCrdtClientCore so our mocks win over any defaults.
         AddFakeLexboxConnection(services, Config, authSuccess, Steps.Add);
-        AddFakeMedia(services, Config, SendReceiveMock.Object, Steps.Add);
+        AddFakeMedia(services, Config, ProjectId, SendReceiveMock.Object, Steps.Add);
 
         var syncService = new Mock<CrdtFwdataProjectSyncService>(
             MockBehavior.Strict,
@@ -366,7 +366,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
     }
 
     /// <summary>The real media sync pulls in extra infrastructure we don't want in unit tests</summary>
-    internal static void AddFakeMedia(IServiceCollection services, FwHeadlessConfig config, ISendReceiveService sendReceiveService, Action<SyncStep>? onStep = null)
+    internal static void AddFakeMedia(IServiceCollection services, FwHeadlessConfig config, Guid projectId, ISendReceiveService sendReceiveService, Action<SyncStep>? onStep = null)
     {
         var mediaFileService = new Mock<MediaFileService>(MockBehavior.Strict, null!, Options.Create(config), sendReceiveService);
         mediaFileService
@@ -374,7 +374,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Callback(() => onStep?.Invoke(MediaSyncFwData))
             .ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
         mediaFileService
-            .Setup(s => s.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmCrdt.MediaServer.LcmMediaService>()))
+            .Setup(s => s.SyncMediaFiles(projectId, It.IsAny<LcmCrdt.MediaServer.LcmMediaService>()))
             .Callback(() => onStep?.Invoke(MediaSyncCrdt))
             .Returns(Task.CompletedTask);
         services.AddSingleton(mediaFileService.Object);

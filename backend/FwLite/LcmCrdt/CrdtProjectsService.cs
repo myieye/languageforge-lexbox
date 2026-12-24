@@ -393,11 +393,16 @@ public partial class CrdtProjectsService(
     /// <summary>
     /// Opens a fork in its own scope. The file stays when the fork is closed.
     /// </summary>
-    public Task<CrdtProjectCopy> OpenFork(CrdtProject fork) => OpenCopy(fork, () =>
+    public Task<CrdtProjectCopy> OpenFork(CrdtProject fork)
     {
-        ReleaseDb(fork.DbPath);
-        return Task.CompletedTask;
-    });
+        // Opening would create an empty database
+        if (!File.Exists(fork.DbPath)) throw new FileNotFoundException("The fork is missing", fork.DbPath);
+        return OpenCopy(fork, () =>
+        {
+            ReleaseDb(fork.DbPath);
+            return Task.CompletedTask;
+        });
+    }
 
     // The backup API, because the file alone may lack what is still in the -wal file
     private static async Task CopyDb(CrdtProject source, string path)

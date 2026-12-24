@@ -118,7 +118,8 @@ stops, the next one begins with that merge:
 | hg doesn't have it, or Chorus undid it because it wasn't valid | Deletes the fork and starts over |
 
 Whether there is something to send depends on whether the FwData file was written, not on the number of changes that the
-merge reports. That number is counted by hand for each kind of change, and a missed one would never be sent.
+merge reports. That number is counted by hand for each kind of change, and a missed one would never be sent. FwHeadless tells by the
+file's time, so a merge waits 2 seconds if the file was written just before.
 
 Starting over costs nobody an edit, because nothing of the merge had left the fork. Once a merge is sent to FieldWorks, it's never
 started over: FW Lite users may already have it, and may have edited it again.
@@ -128,8 +129,11 @@ database takes it straight from the fork, and FwHeadless keeps trying to sync th
 then again once a day.
 
 The admin routes `sync-harmony` and `regenerate-snapshot` answer `409` while a sync is queued or running, and no sync can
-start while they work. `regenerate-snapshot` also refuses while a merge is pending, unless `discardPendingMerge=true`; what FieldWorks
-already has of that merge is kept. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
+start while they work. `regenerate-snapshot` also refuses while a merge is pending, unless `discardPendingMerge=true`. That only drops
+a merge that wasn't sent, and what FieldWorks has of it is taken for FieldWorks' edits by the next sync. A merge that was sent is finished instead,
+and only together with `preserveAllFieldWorksCommits=true`, because the new snapshot has to include it. If the fork of a sent merge is lost, syncs
+fail and the route says what to do: delete `pending_merge/` by hand, at the cost of what FW Lite users changed since in the fields that FieldWorks
+changed in that merge. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
 
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and

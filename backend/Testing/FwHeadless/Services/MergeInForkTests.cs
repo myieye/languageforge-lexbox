@@ -1,6 +1,7 @@
 using FwHeadless.Services;
 using LcmCrdt.Utils;
 using LexCore.Sync;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Testing.FwHeadless.Services;
@@ -228,9 +229,14 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(liteWord, "changed again"));
     }
 
-    /// <summary>FwHeadless is killed when Lexbox has the merge and FwHeadless' own database, which the new snapshot is made from, doesn't.</summary>
-    [Fact]
-    public async Task DiscardingAPublishedMerge_KeepsWhatFwLiteChangedSince()
+    /// <summary>
+    /// FwHeadless is killed when Lexbox has the merge and FwHeadless' own database, which the new snapshot is made from, doesn't.
+    /// A snapshot without the merge would make the next sync write FieldWorks' values again.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASentMerge_IsNeverDropped_SoWhatFwLiteChangedSinceStays(bool preserveAllFieldWorksCommits)
     {
         await using var simulation = await template.StartSimulation();
         simulation.EditInFieldWorks("fieldworks");
@@ -238,12 +244,45 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.SyncUnlessKilled()).Should().BeNull();
         await simulation.EditInLite(simulation.FieldWorksWord, "changed again");
 
-        var result = await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true);
+        var result = await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: preserveAllFieldWorksCommits);
 
-        result.Result.Should().BeOfType<Ok>();
-        PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+        if (preserveAllFieldWorksCommits)
+        {
+            result.Result.Should().BeOfType<Ok>();
+            PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+        }
+        else
+        {
+            result.Result.Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+            PendingMergeService.Exists(simulation.FwDataProject).Should().BeTrue();
+        }
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "changed again"));
+    }
+
+    /// <summary>Nothing can finish such a merge. An admin has to be told so, and what giving it up costs.</summary>
+    [Fact]
+    public async Task ASentMergeWhoseForkIsLost_SaysSo_AndCanBeGivenUpByHand()
+    {
+        await using var simulation = await template.StartSimulation();
+        await simulation.EditInLite("one");
+        simulation.NextCrash = CrashPoint.BeforeUpload;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        var fork = PendingMergeService.ForkPath(simulation.FwDataProject);
+        File.Delete(fork);
+
+        await FluentActions.Awaiting(() => simulation.Sync()).Should().ThrowAsync<FileNotFoundException>();
+        var refused = await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true);
+
+        var problem = refused.Result.Should().BeOfType<ProblemHttpResult>().Subject;
+        problem.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        problem.ProblemDetails.Detail.Should().Contain("pending_merge");
+        File.Exists(fork).Should().BeFalse();
+
+        Directory.Delete(Path.GetDirectoryName(fork)!, recursive: true);
+        (await simulation.RegenerateSnapshot(discardPendingMerge: true)).Result.Should().BeOfType<Ok>();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("one", Initial));
     }
 
     /// <summary>FwHeadless runs for a long time, and several parts of it never forget the path of a database.</summary>
