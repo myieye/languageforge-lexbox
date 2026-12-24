@@ -18,6 +18,8 @@
   import {useProjectContext} from '$project/project-context.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
+  import LabBar from '$project/review-lab/LabBar.svelte';
+  import {reviewLab} from '$project/review-lab/review-lab.svelte';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
 
   const {
@@ -62,8 +64,12 @@
   <Sidebar.Provider bind:open>
     <ProjectSidebar/>
     <Sidebar.Inset class="flex-1 relative">
+      {#if reviewLab.on}<LabBar />{/if}
       <Route path="/browse">
-        <BrowseView/>
+        <!-- the experiment's role and visibility decide what the demo api returns, so start over when they change -->
+        {#key `${reviewLab.role}${reviewLab.everyoneSees}`}
+          <BrowseView/>
+        {/key}
       </Route>
       <Route path="/tasks">
         {#if features.write}
