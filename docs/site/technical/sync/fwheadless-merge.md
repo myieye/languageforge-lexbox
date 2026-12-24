@@ -137,6 +137,10 @@ is blocked, the repo isn't a FieldWorks project, a writing system's code is spel
 FieldWorks Lite (`pt-BR` and `pt-br`; the merge then changes nothing), Send/Receive failed, or the Harmony sync failed. A caller
 waiting on a job can also time out while the job keeps running.
 
+Old projects can have codes that FieldWorks no longer makes, such as `en-Latn`, which it now shortens to `en`. If such a
+writing system is removed or replaced in FieldWorks, the merge doesn't add it back there. It stays in the FieldWorks Lite project,
+and the merge fails if someone still types text in it.
+
 If FwData can't be written after the merge, the job fails before the Send/Receive: nothing is sent, and the
 snapshot stays as it was. The status is then the general "unknown error", with the reason in the message.
 
