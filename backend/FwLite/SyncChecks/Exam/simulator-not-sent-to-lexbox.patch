@@ -1,5 +1,5 @@
 FwHeadless didn't send what came from FLEx to Lexbox after a merge, only at the start of the next one. The first import still does, or no scenario could start.
-Test: DisplayName~ThreePeopleEditOneEntry_InDifferentFields&DisplayName~"x", sendsDuringTheMerge
+Test: DisplayName~ThreePeopleEditOneEntry_InDifferentFields
 Finding: LostEdit: LexSense.Gloss (right after a merge)
 Project: Simulator/SyncChecks.Simulator.csproj
 diff --git a/backend/FwHeadless/Services/SyncHostedService.cs b/backend/FwHeadless/Services/SyncHostedService.cs

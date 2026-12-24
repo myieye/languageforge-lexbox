@@ -1,5 +1,5 @@
 Sync took a sense that was moved to another entry for a new one, and created it again there.
-Test: DisplayName~ASenseIsMoved_WhileItsOldEntryIsDeleted&DisplayName~"a", "b", "c"
+Test: DisplayName~ASenseIsMoved_WhileItsOldEntryIsDeleted
 Finding: LostEdit: LexSense.(owner)
 Project: Simulator/SyncChecks.Simulator.csproj
 diff --git a/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs b/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
