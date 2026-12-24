@@ -18,10 +18,10 @@ public class OrderPickerTests : IAsyncLifetime
 
     public enum Variant
     {
-        // OrderPicker.PickOrder(List<T>, ...) — synchronous, in-memory
-        List,
-        // OrderPicker.PickOrder(IQueryable<T>, ...) — async, against real SQLite
-        Async
+        // OrderPicker.PickOrder — picks while a change is replayed, so its results may never change
+        Replay,
+        // OrderPicker.Place — against real SQLite
+        Place
     }
 
     // Sentinel for a between reference whose id is not present among the siblings
@@ -31,6 +31,7 @@ public class OrderPickerTests : IAsyncLifetime
     // Offset by 1 so index 0 does not map to Guid.Empty (which EF will not round-trip as a key).
     private static Guid ItemId(int index) => Guid.Parse($"00000000-0000-0000-0000-{index + 1:D12}");
     private static readonly Guid MissingId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+    private static readonly Guid NewItemId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
 
     private static Guid? Ref(int? r) => r switch
     {
@@ -44,7 +45,7 @@ public class OrderPickerTests : IAsyncLifetime
     private static BetweenPosition Between(int? previous = null, int? next = null) =>
         new(Ref(previous), Ref(next));
 
-    public record OrderScenario(string Name, double[] ExistingOrders, BetweenPosition? Between, double Expected)
+    public record OrderScenario(string Name, double[] ExistingOrders, BetweenPosition? Between, double Expected, double? ExpectedPlace = null)
     {
         public override string ToString() => Name;
     }
@@ -57,10 +58,10 @@ public class OrderPickerTests : IAsyncLifetime
         yield return new("no between → append", [1, 2, 3], null, 4);
         // 3. between {null,null} → append after max (async ToListAsync path, distinct from #2)
         yield return new("between {null,null} → append", [1, 2, 3], Between(), 4);
-        // 4. previous only → just after previous
-        yield return new("previous only", [10, 20], Between(previous: 0), 11);
-        // 5. next only → just before next
-        yield return new("next only", [10, 20], Between(next: 1), 19);
+        // 4. previous only → just after previous (Place: before the next one)
+        yield return new("previous only", [10, 20], Between(previous: 0), 11, ExpectedPlace: 15);
+        // 5. next only → just before next (Place: after the one before it)
+        yield return new("next only", [10, 20], Between(next: 1), 19, ExpectedPlace: 15);
         // 6. previous < next → midpoint
         yield return new("previous < next → midpoint", [10, 20], Between(previous: 0, next: 1), 15);
         // 7. previous > next (shifted past each other) → revert to previous + 1
@@ -69,8 +70,8 @@ public class OrderPickerTests : IAsyncLifetime
         yield return new("equal orders", [10, 10], Between(previous: 0, next: 1), 11);
         // 9. deleted references
         yield return new("both refs deleted → append", [1, 2, 3], Between(previous: Missing, next: Missing), 4);
-        yield return new("previous deleted, next present", [10, 20], Between(previous: Missing, next: 1), 19);
-        yield return new("next deleted, previous present", [10, 20], Between(previous: 0, next: Missing), 11);
+        yield return new("previous deleted, next present", [10, 20], Between(previous: Missing, next: 1), 19, ExpectedPlace: 15);
+        yield return new("next deleted, previous present", [10, 20], Between(previous: 0, next: Missing), 11, ExpectedPlace: 15);
         // 10. siblings supplied out of Order sequence → result unaffected by list ordering
         yield return new("unordered siblings → midpoint", [30, 10, 20], Between(previous: 1, next: 2), 15);
     }
@@ -79,8 +80,8 @@ public class OrderPickerTests : IAsyncLifetime
     {
         foreach (var scenario in AllScenarios())
         {
-            yield return [Variant.List, scenario];
-            yield return [Variant.Async, scenario];
+            yield return [Variant.Replay, scenario];
+            yield return [Variant.Place, scenario];
         }
     }
 
@@ -90,17 +91,17 @@ public class OrderPickerTests : IAsyncLifetime
     {
         var result = variant switch
         {
-            Variant.List => OrderPicker.PickOrder(BuildList(scenario.ExistingOrders), scenario.Between),
-            Variant.Async => await OrderPicker.PickOrder(await SeedAndQuery(scenario.ExistingOrders), scenario.Between),
+            Variant.Replay => OrderPicker.PickOrder(BuildList(scenario.ExistingOrders), scenario.Between),
+            Variant.Place => (await OrderPicker.Place(await SeedAndQuery(scenario.ExistingOrders), NewItemId, scenario.Between)).Order,
             _ => throw new ArgumentOutOfRangeException(nameof(variant))
         };
 
-        result.Should().Be(scenario.Expected);
+        result.Should().Be(variant == Variant.Place ? scenario.ExpectedPlace ?? scenario.Expected : scenario.Expected);
     }
 
     [Theory]
-    [InlineData(Variant.List)]
-    [InlineData(Variant.Async)]
+    [InlineData(Variant.Replay)]
+    [InlineData(Variant.Place)]
     public async Task RepeatedInsertionIntoSameGap_StaysBetweenNeighborsAndDistinct(Variant variant)
     {
         // Two fixed neighbors at orders 0 and 1. We repeatedly insert between the lower
@@ -112,7 +113,7 @@ public class OrderPickerTests : IAsyncLifetime
             new() { Id = lowerId, EntryId = _entryId, Order = 0 },
             new() { Id = ItemId(1), EntryId = _entryId, Order = 1 },
         };
-        if (variant == Variant.Async)
+        if (variant == Variant.Place)
         {
             _fixture.DbContext.AddRange(items);
             await _fixture.DbContext.SaveChangesAsync();
@@ -126,16 +127,16 @@ public class OrderPickerTests : IAsyncLifetime
             var between = new BetweenPosition(lowerId, upperId);
             var order = variant switch
             {
-                Variant.List => OrderPicker.PickOrder(items, between),
-                Variant.Async => await OrderPicker.PickOrder(
-                    _fixture.DbContext.Senses.Where(s => s.EntryId == _entryId), between),
+                Variant.Replay => OrderPicker.PickOrder(items, between),
+                Variant.Place => (await OrderPicker.Place(
+                    _fixture.DbContext.Senses.Where(s => s.EntryId == _entryId), NewItemId, between)).Order,
                 _ => throw new ArgumentOutOfRangeException(nameof(variant))
             };
             results.Add(order);
 
             var newId = ItemId(i);
             var sense = new Sense { Id = newId, EntryId = _entryId, Order = order };
-            if (variant == Variant.Async)
+            if (variant == Variant.Place)
             {
                 _fixture.DbContext.Add(sense);
                 await _fixture.DbContext.SaveChangesAsync();
@@ -150,6 +151,64 @@ public class OrderPickerTests : IAsyncLifetime
         results.Should().OnlyContain(o => o > 0 && o < 1, "every insertion lands strictly between the two neighbors");
         results.Should().BeInDescendingOrder("each insertion bisects the shrinking gap above the lower neighbor");
         results.Distinct().Should().HaveCount(results.Count, "no two insertions collapse to the same order");
+    }
+
+    [Theory]
+    // orders of the siblings, previous, next, then the siblings' orders after making room, with the new item's in brackets
+    [InlineData("1,2,2,3", 1, 2, "1,2,[2.3333],2.6667,3")]
+    [InlineData("1,2,2", 1, 2, "1,2,[3],4")]
+    [InlineData("1,2,2,2", 1, 2, "1,2,[3],4,5")]
+    [InlineData("1,2,2,2", 2, 3, "1,2,2,[3],4")]
+    [InlineData("2,2", null, 0, "[1],2,2")]
+    [InlineData("1,2,3", 0, 2, "1,[1.5],2,3")] // someone else added the middle one
+    [InlineData("1,2,3", 0, null, "1,[1.5],2,3")]
+    [InlineData("1,1.0000000000000002,2", 0, 1, "1,[1.3333],1.6667,2")] // no number in between
+    public void Place_MakesRoom(string siblings, int? previous, int? next, string expected)
+    {
+        var pictures = siblings.Split(',').Select((order, i) => new Picture { Id = ItemId(i), Order = double.Parse(order) }).ToList();
+
+        Place(pictures, NewItemId, Between(previous, next));
+
+        string.Join(",", pictures.Select(p => p.Id == NewItemId ? $"[{Math.Round(p.Order, 4)}]" : $"{Math.Round(p.Order, 4)}"))
+            .Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(1, 0, 2)]
+    [InlineData(2, 1, null)]
+    [InlineData(0, null, 1)]
+    [InlineData(2, null, null)]
+    public void Place_WhereTheItemAlreadyIs_KeepsItsOrder(int item, int? previous, int? next)
+    {
+        var pictures = Enumerable.Range(0, 3).Select(i => new Picture { Id = ItemId(i), Order = i + 1 }).ToList();
+
+        var placement = OrderPicker.Place(pictures, ItemId(item), Between(previous, next));
+
+        placement.Order.Should().Be(item + 1);
+        placement.Moved.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Place_InTheSameGapForever_NeverSharesAnOrder()
+    {
+        var pictures = new List<Picture> { new() { Id = ItemId(0), Order = 1 }, new() { Id = ItemId(1), Order = 2 } };
+        List<Guid> expected = [ItemId(0), ItemId(1)];
+        for (var i = 2; i < 300; i++)
+        {
+            Place(pictures, ItemId(i), new BetweenPosition(expected[0], expected[1]));
+            expected.Insert(1, ItemId(i));
+        }
+
+        pictures.Select(p => p.Id).Should().Equal(expected);
+        pictures.Select(p => p.Order).Should().OnlyHaveUniqueItems();
+    }
+
+    private static void Place(List<Picture> pictures, Guid id, BetweenPosition between)
+    {
+        var placement = OrderPicker.Place(pictures, id, between);
+        foreach (var (movedId, order) in placement.Moved) pictures.Single(p => p.Id == movedId).Order = order;
+        pictures.Add(new Picture { Id = id, Order = placement.Order });
+        pictures.Sort(Picture.ComparePictures);
     }
 
     private static List<Sense> BuildList(double[] orders) =>
