@@ -147,6 +147,14 @@ describe('describeChange', () => {
       .toEqual([{kind: 'addItem', entity: 'entry', fieldId: 'complexFormTypes', label: 'Compound'}]);
   });
 
+  it('describes a text in a custom field, named by the resolved target', () => {
+    const text = {Spans: [{Text: 'x', Ws: 'en'}]};
+    for (const type of ['SetCustomFieldText:Entry', 'SetCustomFieldText:Sense', 'SetCustomFieldText:ExampleSentence']) {
+      expect(describeChange(changeEntity({'$type': type, FieldId: 'f', Ws: 'en', Text: text}))).toEqual([{kind: 'customFieldText', action: 'set', ws: 'en'}]);
+      expect(describeChange(changeEntity({'$type': type, FieldId: 'f', Ws: 'en', Text: null}))).toEqual([{kind: 'customFieldText', action: 'clear', ws: 'en'}]);
+    }
+  });
+
   it('describes what happened to a variant link', () => {
     const facts = ['AddVariantChange', 'delete:Variant', 'jsonPatch:Variant', 'AddVariantTypeChange', 'RemoveVariantTypeChange', 'ReorderVariantTypeChange']
       .map(type => describeChange(changeEntity({'$type': type, EntityId: 'v'})));
