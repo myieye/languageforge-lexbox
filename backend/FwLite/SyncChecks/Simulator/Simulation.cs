@@ -9,6 +9,8 @@ namespace SyncChecks.Simulator;
 public sealed class Simulation : IAsyncDisposable
 {
     private static readonly Dictionary<StartProject, SyncedState> Synced = [];
+    /// <summary>What a FLEx user gets when they clone the project, by the commit</summary>
+    private static readonly Dictionary<string, string> Clones = [];
 
     private readonly string _folder;
     private readonly DeviceClock _serverClock;
@@ -85,8 +87,19 @@ public sealed class Simulation : IAsyncDisposable
 
     public async Task<FlexUser> AddFlexUser(string name)
     {
-        var user = new FlexUser(name, Path.Combine(_folder, name), HgHub, _flexServices.GetRequiredService<IProjectLoader>());
+        var folder = Path.Combine(_folder, name);
+        var user = new FlexUser(name, folder, HgHub, _flexServices.GetRequiredService<IProjectLoader>());
+        // Another clone of the same commit would be the same
+        var head = HgHub.Heads(SimulatedProject.Code).Single();
+        if (Clones.TryGetValue(head, out var clone))
+        {
+            ProjectFiles.Copy(clone, folder);
+            return user;
+        }
         await user.Clone();
+        Clones[head] = clone = Path.Combine(TestData.WorkspacesFolder, $"clone-{Guid.NewGuid():N}");
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Directory.Delete(clone, true);
+        ProjectFiles.Copy(folder, clone);
         return user;
     }
 

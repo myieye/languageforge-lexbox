@@ -16,7 +16,7 @@ Only the full run has these, and nothing starts it by itself:
 - `TheServerSendsWhileALargeProjectIsStillBeingWritten`, on sena-3. The small project is usually written before anyone can read it.
 - Four of the six orders in which three people can send a move, a delete and an edit
 
-Tests run one after another, because Chorus and FLEx Bridge keep static state. Nearly all the time went into starting Python: one Send/Receive runs `hg` about 25 times. So `PrivateRuntime` runs those commands through `chg`, which comes with Mercurial and hands them to an `hg` that is already running. The hub itself is a plain `hg serve`.
+Tests run one after another, because Chorus and FLEx Bridge keep static state. The project, its first merge and the FLEx users' clones are made once, and each test gets copies. Nearly all the time went into starting Python: one Send/Receive runs `hg` about 25 times. So `PrivateRuntime` runs those commands through `chg`, which comes with Mercurial and hands them to an `hg` that is already running. The hub itself is a plain `hg serve`.
 
 ## Who takes part
 
