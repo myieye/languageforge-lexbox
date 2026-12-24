@@ -171,4 +171,40 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.ServerClientId()).Should().Be(serverClientId);
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("lite", "last"));
     }
+
+    /// <summary>Harmony decides by the time of the last commit what to send, so commits can be left out without an error</summary>
+    [Fact]
+    public async Task AMergeThatDoesNotArrive_IsSentAgain()
+    {
+        await using var simulation = await template.StartSimulation();
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.LoseNextUpload = true;
+
+        await simulation.Invoking(s => s.Sync()).Should().ThrowAsync<InvalidOperationException>().WithMessage("*didn't arrive*");
+
+        (await simulation.GlossesInSnapshot()).FieldWorksWord.Should().Be(Initial, "the next merge would undo the edit in FieldWorks");
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "fieldworks"));
+    }
+
+    /// <summary>FwHeadless is updated while a merge of the version before is pending</summary>
+    [Theory]
+    [InlineData(SendReceiveFault.PullFails)]
+    [InlineData(SendReceiveFault.PushFails)]
+    [InlineData(SendReceiveFault.AnswerLost)]
+    public async Task APendingMergeWithoutAFork_IsFinished(SendReceiveFault fault)
+    {
+        await using var simulation = await template.StartSimulation();
+        await simulation.EditInLite("one");
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.Hub.NextFault = fault;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        await simulation.MakePendingMergeOlder();
+        await simulation.EditInLite("two");
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "fieldworks"));
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+    }
 }

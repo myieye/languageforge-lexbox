@@ -179,6 +179,10 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
     public async Task RandomSequence(int seed)
     {
         var random = new Random(seed);
@@ -187,12 +191,23 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         var log = new List<string>();
         for (var i = 0; i < 12; i++)
         {
-            switch (random.Next(7))
+            var edit = $"lite{i}";
+            switch (random.Next(8))
             {
                 case 0 or 1:
-                    await simulation.EditInLite($"lite{i}");
-                    expected = expected with { LiteWord = $"lite{i}" };
-                    log.Add($"lite{i}");
+                    await simulation.EditInLite(edit);
+                    expected = expected with { LiteWord = edit };
+                    log.Add(edit);
+                    break;
+                case 7:
+                    var onServer = random.Next(2) == 0;
+                    log.Add($"{edit} {(onServer ? "on server " : "")}when merging");
+                    simulation.DuringNextMerge = async () =>
+                    {
+                        await (onServer ? simulation.EditOnServer(edit) : simulation.EditInLite(edit));
+                        expected = expected with { LiteWord = edit };
+                        log.Add($"({edit})");
+                    };
                     break;
                 case 2:
                     simulation.EditInFieldWorks($"fieldworks{i}");
@@ -213,7 +228,7 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         }
         simulation.Hub.NextFault = null;
         simulation.NextCrash = null;
-        simulation.Hub.BeforeNextSend = null;
+        simulation.DuringNextMerge = null;
 
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
@@ -294,6 +309,8 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         { null, CrashPoint.BeforeSavingFwData, true },
         { null, CrashPoint.WhileReplacingFwData, false },
         { null, CrashPoint.AfterSendReceive, true },
+        { null, CrashPoint.BeforeUpload, false },
+        { null, CrashPoint.AfterUpload, true },
     };
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
@@ -146,6 +147,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     /// <summary>Runs once, when a merge has compared everything and has written nothing down yet</summary>
     public Func<Task>? DuringNextMerge { get; set; }
 
+    /// <summary>The next merge isn't sent to Lexbox, and nobody notices</summary>
+    public bool LoseNextUpload { get; set; }
+
     /// <summary>Runs when a pending merge is finished or given up</summary>
     public Action? BeforeRemovingPendingMerge { get; set; }
 
@@ -225,6 +229,27 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             Options.Create(Config),
             lastCommit.Id,
             discardPendingMerge: discardPendingMerge);
+    }
+
+    /// <summary>Turns the pending merge into one of the FwHeadless before this one, which merged in its own database and noted less</summary>
+    public async Task MakePendingMergeOlder()
+    {
+        var folder = Path.Join(FwDataProject.ProjectsPath, "pending_merge");
+        var fork = Directory.GetFiles(folder, "*.sqlite").Single();
+        await using (var services = BuildServices())
+        await using (var forkScope = services.CreateAsyncScope())
+        await using (var serverScope = services.CreateAsyncScope())
+        {
+            await forkScope.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", fork));
+            await serverScope.ServiceProvider.OpenCrdtProject(ServerProject);
+            await serverScope.ServiceProvider.GetRequiredService<DataModel>().SyncWith(forkScope.ServiceProvider.GetRequiredService<DataModel>());
+        }
+        foreach (var file in Directory.GetFiles(folder, "*.sqlite*")) File.Delete(file);
+        var statePath = Path.Join(folder, "state.json");
+        var state = JsonNode.Parse(await File.ReadAllTextAsync(statePath))!.AsObject();
+        state.Remove("Fork").Should().BeTrue();
+        state.Remove("Sent").Should().BeTrue();
+        await File.WriteAllTextAsync(statePath, state.ToJsonString());
     }
 
     /// <summary>What an admin does to a broken repository</summary>
@@ -357,6 +382,11 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         public override async Task SyncHarmonyProject()
         {
             if (isUpload) simulation.CrashAt(CrashPoint.BeforeUpload);
+            if (isUpload && simulation.LoseNextUpload)
+            {
+                simulation.LoseNextUpload = false;
+                return;
+            }
             await simulation.InLexbox(async (_, lexbox) => (await dataModel.SyncWith(lexbox)).IsSynced.Should().BeTrue());
             if (isUpload) simulation.CrashAt(CrashPoint.AfterUpload);
         }

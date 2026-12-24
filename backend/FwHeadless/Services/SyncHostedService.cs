@@ -458,17 +458,17 @@ public class SyncWorker(
             await fork.Services.GetRequiredService<CrdtSyncService>().SyncHarmonyProject();
             await services.GetRequiredService<CrdtSyncService>().SyncHarmonyProject();
             // Harmony decides by time and client which commits to send, so it could leave some out without saying so
-            var missing = (await GetCommitIds(fork.Services)).Except(await GetCommitIds(services)).Count();
+            var missing = (await GetMergeCommits(fork.Services)).Except(await GetMergeCommits(services)).Count();
             if (missing > 0) throw new InvalidOperationException($"{missing} commits of the merge {pendingMerge.Id} didn't arrive");
         }
         // Otherwise the merge is in our own database, which has just been synced
         pendingMergeService.Finish(fwDataProject);
     }
 
-    private static async Task<HashSet<Guid>> GetCommitIds(IServiceProvider projectServices)
+    private static async Task<HashSet<Guid>> GetMergeCommits(IServiceProvider projectServices)
     {
         await using var dbContext = await projectServices.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
-        return await dbContext.Set<Commit>().Select(c => c.Id).ToHashSetAsync();
+        return await dbContext.Set<Commit>().Where(c => c.ClientId == FieldWorksClientId).Select(c => c.Id).ToHashSetAsync();
     }
 
     private static IDisposable StampFieldWorks(IServiceProvider projectServices) => projectServices.GetRequiredService<CommitMetadataInterceptor>()
