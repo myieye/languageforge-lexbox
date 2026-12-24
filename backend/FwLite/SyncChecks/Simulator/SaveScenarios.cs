@@ -12,16 +12,16 @@ public class SaveScenarios : IAsyncLifetime
 
     public async Task DisposeAsync() => await _world.DisposeAsync();
 
-    /// <summary>In a large project the file is written long after the server starts sending. Nothing here may wait for it.</summary>
+    /// <summary>In a large project liblcm needs long to write the file, and the server has to wait for it. Nothing here may do that instead.</summary>
     [FullRunFact]
-    public async Task TheServerSendsWhileALargeProjectIsStillBeingWritten()
+    public async Task TheServerSendsALargeProjectOnlyWhenItIsWritten()
     {
         await StartWithEditsOnBothSides(StartProject.Sena3);
 
         await _world.Merge();
-        _world.Simulation.Server.SendReceives.Reports[^1].FlexFileWasWritten.Should().BeFalse("the scenario needs a file that isn't written in time");
+        _world.Simulation.Server.SendReceives.Reports[^1].FlexFileWasWritten.Should().BeTrue();
 
-        await _world.SettleAndJudge(nameof(TheServerSendsWhileALargeProjectIsStillBeingWritten));
+        await _world.SettleAndJudge(nameof(TheServerSendsALargeProjectOnlyWhenItIsWritten));
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class SaveScenarios : IAsyncLifetime
     {
         await StartWithEditsOnBothSides();
 
-        await _world.MergeAfterChangingFlexFile();
+        await _world.FailToSaveBecauseTheFlexFileChanged();
 
         await _world.Merge();
         await _world.SettleAndJudge(nameof(SomethingElseChangesTheServersFlexFileDuringTheSync));

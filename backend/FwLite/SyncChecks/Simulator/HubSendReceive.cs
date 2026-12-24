@@ -10,6 +10,9 @@ public class SendReceiveObserver(MergeSteps steps)
 {
     private readonly Queue<Func<Task>> _interruptions = [];
 
+    /// <summary>The next Send/Receive works, but the server is told that it failed.</summary>
+    public bool LoseNextAnswer { get; set; }
+
     public bool HubIsUnreachable { get; private set; }
 
     /// <summary>The server can't reach the Mercurial hub until the result is disposed.</summary>
@@ -30,6 +33,11 @@ public class SendReceiveObserver(MergeSteps steps)
         var written = File.GetLastWriteTimeUtc(project.FilePath) != steps.FlexFileBeforeSync;
         var chorusLog = new StringBuilderProgress();
         var result = await sendReceive(new CombiningProgress(progress, chorusLog));
+        if (LoseNextAnswer)
+        {
+            LoseNextAnswer = false;
+            result = new SendReceiveHelpers.LfMergeBridgeResult("Sync failure: no answer");
+        }
         Reports.Add(new SendReceiveReport(result, chorusLog.Text, written));
         return result;
     }
@@ -49,8 +57,15 @@ public record SendReceiveReport(SendReceiveHelpers.LfMergeBridgeResult Result, s
 /// </summary>
 public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLoggingProgress progress) : ISendReceiveService
 {
-    public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(FwDataProject project, string? projectCode, string? commitMessage = null) =>
-        observer.Observe(project, progress, observed => SendReceiveHelpers.SendReceive(project, projectCode, HubUrl, FlexUser.HubLogin, commitMessage: commitMessage, progress: observed));
+    public async Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(FwDataProject project, string? projectCode, string? commitMessage = null)
+    {
+        // The same check as in the product
+        if (await SendReceiveHelpers.HasMovedToNewerModel(project.ProjectFolder, Branch, progress) && await PendingCommitCountIncoming(project, projectCode) == 0)
+            return new SendReceiveHelpers.LfMergeBridgeResult("Sync failure: FieldWorks users have upgraded the project");
+        return await observer.Observe(project, progress, observed => SendReceiveHelpers.SendReceive(project, projectCode, HubUrl, FlexUser.HubLogin, commitMessage: commitMessage, progress: observed));
+    }
+
+    public const string Branch = "7500002.7000072";
 
     // Nothing listens on port 1
     private string HubUrl => observer.HubIsUnreachable ? "http://127.0.0.1:1/" : hub.Url;
@@ -71,6 +86,9 @@ public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLogging
         // Negative means that there is no local clone
         return incoming < 0 ? incoming : outgoing < 0 ? outgoing : incoming + outgoing;
     }
+
+    public Task<bool> ContainsCommit(FwDataProject project, string commitMessage) =>
+        SendReceiveHelpers.ContainsCommit(project.ProjectFolder, commitMessage, progress);
 
     public Task CommitFile(string filePath, string commitMessage) => SendReceiveHelpers.CommitFile(filePath, commitMessage, progress);
 

@@ -34,9 +34,6 @@ public static class SimulatorKnownFailures
         {
             Scenarios = new Dictionary<string, int> { [nameof(HeadlessServerTests.BothMoveTheSameSense_AndTheServerMerges)] = 1 },
         },
-        LateEdit(FindingKind.LostEdit, World.RightAfterMerge),
-        LateEdit(FindingKind.LostEdit, ""),
-        .. LeftOnServer,
         KilledWhileNoting(FindingKind.ErrorLogged, "FwHeadless.Services.SyncHostedService: JsonException", 3),
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss" + World.RightAfterMerge, 1),
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss", 1),
@@ -44,10 +41,6 @@ public static class SimulatorKnownFailures
         SlowClock(FindingKind.Reverted, World.RightAfterMerge),
         SlowClock(FindingKind.Reverted, ""),
         SlowClock(FindingKind.Diverged, ""),
-        NotWritten("LexSense.Gloss", World.RightAfterMerge),
-        NotWritten("LexSense", World.RightAfterMerge),
-        NotWritten("LexSense.Gloss", ""),
-        NotWritten("LexSense", ""),
         new(FindingKind.WrongReport, World.PendingCommitsSubject + " (too few)", KnownFailure.NoIssueFound,
             """
             Someone edits after their app has sent its commits and before SyncRepository.UpdateSyncDate runs, which marks every commit without a date as synced.
@@ -69,16 +62,6 @@ public static class SimulatorKnownFailures
         LostPartOfSpeech(FindingKind.Diverged, ""),
     ];
 
-    private static KnownFailure LateEdit(FindingKind kind, string when) => new(kind, "LexSense.Gloss" + when, KnownFailure.NoIssueFound,
-        """
-        An FwLite edit reaches the server's project after the sync and before RegenerateProjectSnapshot, which saves the state that both sides are said to have.
-        The route sync-harmony can do that, because it doesn't wait for a running merge. The next merge finds the edit in the snapshot and not in FLEx,
-        takes that for an edit in FLEx, and undoes it in FwLite as well. The edit is gone everywhere.
-        """)
-    {
-        Scenarios = new Dictionary<string, int> { [nameof(FaultScenarios.AnFwLiteEditArrives_BeforeTheServerNotesWhatIsSynced)] = 1 },
-    };
-
     private static KnownFailure KilledWhileNoting(FindingKind kind, string subject, int count) => new(kind, subject, KnownFailure.NoIssueFound,
         """
         The server is killed while ProjectSnapshotService writes the snapshot file, which it does directly in the old one's place.
@@ -87,21 +70,6 @@ public static class SimulatorKnownFailures
     {
         Scenarios = new Dictionary<string, int> { [$"{nameof(FaultScenarios.TheServerIsKilled)} {CrashPoint.HalfNoted}"] = count },
     };
-
-    private const string NeverSent =
-        """
-        The server is killed after it has saved the FwLite edits in its FLEx project and before it sends them, or can't reach the Mercurial hub then. The next merge finds them in both projects,
-        so FwdataChanges is 0 and it sends nothing. It counts commits that wait, and nothing has been committed. The edits stay on the server until another
-        edit in FwLite makes it send. Until then FLEx users don't get them, and the merge reports success.
-        """;
-
-    private static KnownFailure[] LeftOnServer => [.. new[]
-    {
-        (FindingKind.LostEdit, "LexSense.Gloss", 1), (FindingKind.CameBack, "LexEntry", 1), (FindingKind.CameBack, "LexSense", 3), (FindingKind.LostEdit, "LexSense", 1),
-    }.Select(finding => new KnownFailure(finding.Item1, finding.Item2 + World.RightAfterMerge, KnownFailure.NoIssueFound, NeverSent)
-    {
-        Scenarios = new Dictionary<string, int> { [$"{nameof(FaultScenarios.TheServerIsKilled)} {CrashPoint.Synced}"] = finding.Item3, [nameof(FaultScenarios.TheHubIsUnreachableAfterTheSync_AndIsBackTheNextTime)] = finding.Item3 },
-    })];
 
     private static KnownFailure SlowClock(FindingKind kind, string when) => new(kind, "LexSense.Gloss" + when, KnownFailure.NoIssueFound,
         """
@@ -112,16 +80,6 @@ public static class SimulatorKnownFailures
         """)
     {
         Scenarios = new Dictionary<string, int> { [nameof(FwLiteScenarios.SomeoneWithASlowClock_CorrectsWhatCameFromFlex)] = 1 },
-    };
-
-    private static KnownFailure NotWritten(string subject, string when) => new(FindingKind.LostEdit, subject + when, KnownFailure.NoIssueFound,
-        """
-        Something else writes the server's .fwdata file while the server has the project open. liblcm then refuses to write it, on its own thread, and only says so
-        through LfLcmUi.DisplayMessage, which prints it. The server goes on, sends the old file and notes everything as synced.
-        The next merge takes the old values for edits in FLEx, and undoes the FwLite edits everywhere.
-        """)
-    {
-        Scenarios = new Dictionary<string, int> { [nameof(SaveScenarios.SomethingElseChangesTheServersFlexFileDuringTheSync)] = 1 },
     };
 
     private static KnownFailure LostPartOfSpeech(FindingKind kind, string when) => new(kind, "LexSense.PartOfSpeech" + when, KnownFailure.NoIssueFound,

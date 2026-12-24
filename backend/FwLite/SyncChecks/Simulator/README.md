@@ -13,7 +13,7 @@ It needs Linux and Python 3.12 or older as `python3`. No Docker, no Postgres. `S
 
 Only the full run has these, and nothing starts it by itself:
 
-- `TheServerSendsWhileALargeProjectIsStillBeingWritten`, on sena-3. The small project is usually written before anyone can read it.
+- `TheServerSendsALargeProjectOnlyWhenItIsWritten`, on sena-3. The small project is usually written before anyone can read it.
 - Four of the six orders in which three people can send a move, a delete and an edit
 
 Tests run one after another, because Chorus and FLEx Bridge keep static state. The project, its first merge and the FLEx users' clones are made once, and each test gets copies. Nearly all the time went into starting Python: one Send/Receive runs `hg` about 25 times. So `PrivateRuntime` runs those commands through `chg`, which comes with Mercurial and hands them to an `hg` that is already running. The hub itself is a plain `hg serve`.
@@ -86,7 +86,6 @@ A failed Send/Receive leaves the server's FLEx project in one of two states:
 ## Not covered yet
 
 - Requests that never reach Lexbox, and answers to FwHeadless that get lost
-- Whether the sena-3 scenario would lose the race on a slower disk. It proves that sending starts before the file is written, and the edits arrived each time.
 - What the operating system hadn't written yet when the server was killed. A crash copy only has a half-written note of what is synced.
 - Random histories
 - Old versions of the app, media files and comments

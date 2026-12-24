@@ -1,6 +1,7 @@
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
+using FwHeadless.Services;
 using FwLiteProjectSync;
 using LcmCrdt;
 using LcmCrdt.Project;
@@ -51,11 +52,12 @@ public class MergeSteps
 public class ObservedSync(MergeSteps steps, MiniLcmImport import, ILogger<CrdtFwdataProjectSyncService> logger, MiniLcmApiValidationWrapperFactory validation,
     CrdtProjectsService projects, FwDataFactory factory) : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory)
 {
-    public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false)
+    public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
+        Func<SyncResult, Task>? beforeSave = null)
     {
         await steps.Reach(MergeStep.Pulled);
         steps.FlexFileBeforeSync = File.GetLastWriteTimeUtc(fwdataApi.Project.FilePath);
-        var result = await base.Sync(crdtApi, fwdataApi, projectSnapshot, dryRun);
+        var result = await base.Sync(crdtApi, fwdataApi, projectSnapshot, dryRun, beforeSave);
         if (steps.IsWatched(MergeStep.Synced)) WaitUntilWritten(fwdataApi);
         await steps.Reach(MergeStep.Synced);
         return result;
@@ -71,6 +73,18 @@ public class ObservedSync(MergeSteps steps, MiniLcmImport import, ILogger<CrdtFw
     }
 }
 
+/// <summary>How the server notes a merge that it had to send</summary>
+public class ObservedPendingMerges(MergeSteps steps, ProjectSnapshotService snapshots) : PendingMergeService(snapshots)
+{
+    public override void Finish(FwDataProject project)
+    {
+        steps.Reach(MergeStep.Sent).GetAwaiter().GetResult();
+        base.Finish(project);
+        steps.Reach(MergeStep.Noted).GetAwaiter().GetResult();
+    }
+}
+
+/// <summary>How the server notes a merge that it had nothing to send for</summary>
 public class ObservedSnapshots(MergeSteps steps, IOptions<HarmonyConfig> config) : ProjectSnapshotService(config)
 {
     public override async Task RegenerateProjectSnapshot(IMiniLcmReadApi crdtApi, FwDataProject project, bool keepBackup)
