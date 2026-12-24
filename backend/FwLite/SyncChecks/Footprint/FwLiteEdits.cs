@@ -32,8 +32,9 @@ public static class FwLiteEdits
     private static async Task ThrowIfNotSaved(IMiniLcmApi api, Entry edited)
     {
         var saved = await api.GetEntry(edited.Id);
+        var project = ProjectSnapshot.Empty with { SemanticDomains = await api.GetSemanticDomains().ToArrayAsync() };
         var lost = SnapshotComparison.Compare(FindingKind.EditNotSaved,
-            ProjectSnapshot.Empty with { Entries = [Normalized(edited)] }, ProjectSnapshot.Empty with { Entries = saved is null ? [] : [saved] })
+            project with { Entries = [Normalized(edited)] }, project with { Entries = saved is null ? [] : [saved] })
             // FwLite fills in headwords and the ids of owners itself
             .Where(f => !f.Subject.EndsWith("Headword") && !f.Subject.EndsWith(".SenseId") && !f.Subject.EndsWith("Senses.EntryId")).ToArray();
         if (lost.Length > 0) throw new EditNotSavedException(lost);

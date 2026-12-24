@@ -38,7 +38,6 @@ public static class UpgradeKnownFailures
     [
         Known(SidesDiffer, "Entries.PublishIn.IsMain", MainPublication, BeforeSemanticDomainDetails, 32, afterEdits: 31, afterOtherEdits: 31),
         Known(SidesDiffer, "Entries.Senses.SemanticDomains.Abbreviation", SemanticDomainDetails, BeforeSemanticDomainDetails, 5, afterEdits: 4),
-        Known(SidesDiffer, "Entries.Senses.SemanticDomains.Description", SemanticDomainDetails, BeforeSemanticDomainDetails, 5, afterEdits: 4),
         Known(SidesDiffer, "Entries.Senses.SemanticDomains.OcmCodes", SemanticDomainDetails, BeforeSemanticDomainDetails, 1),
         Known(SidesDiffer, "Entries.Senses.SemanticDomains.LouwNidaCodes", SemanticDomainDetails, BeforeSemanticDomainDetails, 1),
         Known(SidesDiffer, "WritingSystems.Vernacular.Exemplars (count)", Exemplars, WithExemplars, 2),

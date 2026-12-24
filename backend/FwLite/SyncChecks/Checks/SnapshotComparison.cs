@@ -51,7 +51,34 @@ public static class SnapshotComparison
     public static IReadOnlyList<Finding> Compare(FindingKind kind, ProjectSnapshot expected, ProjectSnapshot actual)
     {
         var members = typeof(ProjectSnapshot).GetProperties(BindingFlags.Public | BindingFlags.Instance);
-        return Compare(kind, members.Select(m => (m.Name, ToJson(m.GetValue(expected)), ToJson(m.GetValue(actual)))), allowNewProperties: false);
+        var (x, y) = (ToComparable(expected), ToComparable(actual));
+        return Compare(kind, members.Select(m => (m.Name, x[m.Name], y[m.Name])), allowNewProperties: false);
+
+        Dictionary<string, JsonNode?> ToComparable(ProjectSnapshot snapshot)
+        {
+            var json = members.ToDictionary(m => m.Name, m => ToJson(m.GetValue(snapshot)));
+            LeaveOutCopiedDescriptions(json);
+            return json;
+        }
+    }
+
+    /// <summary>
+    /// A sense only refers to a semantic domain, so it holds no description. Older versions copied it onto the sense, and those copies stay.
+    /// Only an exact copy of what the domain itself has is left out. Any other description on a sense still counts.
+    /// </summary>
+    private static void LeaveOutCopiedDescriptions(Dictionary<string, JsonNode?> snapshot)
+    {
+        const string description = nameof(SemanticDomain.Description);
+        var descriptions = Objects(snapshot[nameof(ProjectSnapshot.SemanticDomains)])
+            .DistinctBy(domain => domain["Id"]!.ToString()).ToDictionary(domain => domain["Id"]!.ToString(), domain => domain[description]);
+        var held = Objects(snapshot[nameof(ProjectSnapshot.Entries)])
+            .SelectMany(entry => Objects(entry[nameof(Entry.Senses)])).SelectMany(sense => Objects(sense[nameof(Sense.SemanticDomains)]));
+        foreach (var domain in held)
+        {
+            if (descriptions.TryGetValue(domain["Id"]!.ToString(), out var own) && JsonNode.DeepEquals(own, domain[description])) domain[description] = new JsonObject();
+        }
+
+        static IEnumerable<JsonObject> Objects(JsonNode? list) => (list as JsonArray)?.OfType<JsonObject>() ?? [];
     }
 
     /// <summary>

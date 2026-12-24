@@ -50,6 +50,56 @@ public class SnapshotComparisonTests
         Compare(WithEntry(entry), WithEntry(reordered)).Should().Equal(new Finding(FindingKind.DiffersFromImport, "Entries.PublishIn (missing)"));
     }
 
+    private static ProjectSnapshot WithDomain(SemanticDomain domain, SemanticDomain heldBySense)
+    {
+        var entry = Entry.Copy();
+        entry.Senses[0].SemanticDomains = [heldBySense];
+        return WithEntry(entry) with { SemanticDomains = [domain] };
+    }
+
+    private static readonly SemanticDomain Domain = new()
+    {
+        Id = Guid.NewGuid(), Name = { ["en"] = "Sky" }, Abbreviation = { ["en"] = "1.1" }, Code = "1.1", Description = { ["en"] = new RichString("described", "en") },
+    };
+
+    private static SemanticDomain Changed(SemanticDomain domain, Action<SemanticDomain> change)
+    {
+        var changed = domain.Copy();
+        change(changed);
+        return changed;
+    }
+
+    [Fact]
+    public void ADescriptionThatAnOlderVersionCopiedOntoASense_IsNoDifference()
+    {
+        Compare(WithDomain(Domain, Domain), WithDomain(Domain, Domain.ToReference())).Should().BeEmpty();
+        Compare(WithDomain(Domain, Domain.ToReference()), WithDomain(Domain, Domain)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AnyOtherDifferenceInASemanticDomainOfASense_IsFound()
+    {
+        var expected = WithDomain(Domain, Domain.ToReference());
+        Finds(d => d.Description["en"] = new RichString("something else", "en"), "Description");
+        Finds(d => d.Description["en"] = new RichString("described", "fr"), "Description");
+        Finds(d => d.Name["en"] = "Sea", "Name");
+        Finds(d => d.Abbreviation["en"] = "1.2", "Abbreviation");
+        Finds(d => d.Code = "1.2", "Code");
+        Compare(expected, WithDomain(Domain, Changed(Domain, d => d.Id = Guid.NewGuid()))).Select(f => f.Subject)
+            .Should().Equal("Entries.Senses.SemanticDomains (missing)", "Entries.Senses.SemanticDomains (extra)");
+
+        void Finds(Action<SemanticDomain> change, string property) =>
+            Compare(expected, WithDomain(Domain, Changed(Domain, change))).Should().Equal(new Finding(FindingKind.DiffersFromImport, $"Entries.Senses.SemanticDomains.{property}"));
+    }
+
+    [Fact]
+    public void ALostOrChangedDescriptionOfTheSemanticDomainItself_IsFound()
+    {
+        foreach (var other in new[] { Domain.ToReference(), Changed(Domain, d => d.Description["en"] = new RichString("changed", "en")) })
+            Compare(WithDomain(Domain, Domain.ToReference()), WithDomain(other, other.ToReference()))
+                .Should().Equal(new Finding(FindingKind.DiffersFromImport, "SemanticDomains.Description"));
+    }
+
     public static TheoryData<string> SnapshotMembers => [.. typeof(ProjectSnapshot).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name)];
 
     [Theory]
