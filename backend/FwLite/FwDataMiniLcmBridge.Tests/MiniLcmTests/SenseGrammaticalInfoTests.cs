@@ -609,11 +609,15 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
     [InlineData("import residue")]
     [InlineData("component order")]
     [InlineData("gloss string")]
+    [InlineData("exception feature")]
+    [InlineData("inflection feature")]
     public async Task MsasWithADifferenceAreNotMerged(string difference)
     {
         var noun = CreatePartOfSpeech("noun");
         var verb = CreatePartOfSpeech("verb");
         var entry = await CreateEntry(MorphTypeKind.Stem, 2);
+        var exceptions = new[] { CreateExceptionFeature(), CreateExceptionFeature() };
+        var feature = CreateFeature(verb);
         var a = SetMsa<IMoStemMsa>(entry, _ => { });
         var b = SetMsa<IMoStemMsa>(entry, msa => msa.GlossString = "b");
         IMoStemMsa CreateMsa(IPartOfSpeech pos, bool first, int sense) => SetMsa<IMoStemMsa>(entry, msa =>
@@ -621,6 +625,8 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
             msa.PartOfSpeechRA = pos;
             if (difference == "import residue") msa.LiftResidue = $"residue {sense}";
             if (difference == "gloss string") msa.GlossString = $"gloss {sense}";
+            if (difference == "exception feature") msa.ProdRestrictRC.Add(exceptions[sense]);
+            if (difference == "inflection feature" && sense == 1) AddFeature(f => msa.MsFeaturesOA = f, feature);
             if (difference == "component order")
                 foreach (var component in first ? [a, b] : new[] { b, a }) msa.ComponentsRS.Add(component);
         }, sense);
@@ -632,5 +638,54 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
         Msa<IMoStemMsa>(entry, 0).Should().Be(nounMsa);
         Msa<IMoStemMsa>(entry, 1).Should().Be(verbMsa);
         nounMsa.PartOfSpeechRA.Should().Be(verb);
+    }
+
+    [Fact]
+    public async Task MsasOfDifferentTypesAreNotMerged()
+    {
+        var noun = CreatePartOfSpeech("noun");
+        var verb = CreatePartOfSpeech("verb");
+        var entry = await CreateEntry(MorphTypeKind.Suffix, 2);
+        var unclassified = SetMsa<IMoUnclassifiedAffixMsa>(entry, msa => msa.PartOfSpeechRA = noun, 0);
+        var inflectional = SetMsa<IMoInflAffMsa>(entry, msa => msa.PartOfSpeechRA = verb, 1);
+
+        await SetPartOfSpeech(entry, 0, verb);
+
+        Msa<IMoUnclassifiedAffixMsa>(entry, 0).Should().Be(unclassified);
+        Msa<IMoInflAffMsa>(entry, 1).Should().Be(inflectional);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AffixFeaturesAreCheckedOnceThereIsAPartOfSpeechAgain(bool derivational)
+    {
+        var noun = CreatePartOfSpeech("noun");
+        var verb = CreatePartOfSpeech("verb");
+        var nounFeature = CreateFeature(noun);
+        var entry = await CreateEntry(MorphTypeKind.Suffix, 1);
+        if (derivational)
+        {
+            SetMsa<IMoDerivAffMsa>(entry, msa =>
+            {
+                msa.FromPartOfSpeechRA = noun;
+                AddFeature(f => msa.FromMsFeaturesOA = f, nounFeature);
+            }, 0);
+        }
+        else
+        {
+            SetMsa<IMoInflAffMsa>(entry, msa =>
+            {
+                msa.PartOfSpeechRA = noun;
+                AddFeature(f => msa.InflFeatsOA = f, nounFeature);
+            }, 0);
+        }
+        IFsFeatStruc? Features() => derivational ? Msa<IMoDerivAffMsa>(entry, 0).FromMsFeaturesOA : Msa<IMoInflAffMsa>(entry, 0).InflFeatsOA;
+
+        await SetPartOfSpeech(entry, 0, null);
+        Features()!.FeatureSpecsOC.Should().ContainSingle("without a part of speech there is nothing to check them against");
+
+        await SetPartOfSpeech(entry, 0, verb);
+        Features().Should().BeNull();
     }
 }

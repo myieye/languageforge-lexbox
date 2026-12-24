@@ -60,7 +60,6 @@ public static class MorphoSyntaxExtensions
         {
             sense.MorphoSyntaxAnalysisRA = CopyMsa(msa, sense.Entry);
         }
-        MergeIntoEqualMsa(sense);
     }
 
     private static IMoMorphSynAnalysis CopyMsa(IMoMorphSynAnalysis source, ILexEntry entry)
