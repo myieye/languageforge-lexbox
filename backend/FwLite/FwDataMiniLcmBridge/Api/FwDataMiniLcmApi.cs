@@ -1793,7 +1793,8 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                InsertSense(lexEntry, lexSense, between);
+                if (lexSense.Entry == lexEntry) InsertSense(lexEntry, lexSense, between);
+                else lexSense.MoveToEntry(lexEntry, () => InsertSense(lexEntry, lexSense, between));
             });
         return Task.CompletedTask;
     }
