@@ -682,4 +682,71 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         (await Sync()).FwdataChanges.Should().Be(0);
         await ShouldBeInSync();
     }
+
+    /// <summary>FieldWorks moved the sense and edited the link, Lite edited the link: nothing of either is lost</summary>
+    [Fact]
+    public async Task ALinkToASenseThatMovedInFieldWorks_KeepsTheEditsOfBothSides()
+    {
+        await FwData.CreateVariant(Link(SenseId, Free));
+        var newOwner = await CreateEntry("new owner");
+        await Import();
+        var link = (await VariantOf(Crdt, _variant)).Single();
+        await Crdt.AddVariantType(link, Spelling);
+        await Crdt.UpdateVariant(link, link with { Comment = new() { { "en", new RichString("from Lite", "en") } } });
+        await FwData.AddVariantType(link, Dialectal);
+        await FwData.MoveSense(newOwner.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var synced = (await VariantOf(api, _variant)).Should().ContainSingle().Subject;
+            synced.Key().Should().Be((_variant.Id, newOwner.Id, SenseId));
+            synced.Types.Select(t => t.Id).Should().BeEquivalentTo([Free, Spelling, Dialectal]);
+            synced.Comment["en"].GetPlainText().Should().Be("from Lite");
+        }
+        await ShouldBeInSync();
+    }
+
+    /// <summary>What "Merge entries" does in FLEx: the senses move to the entry that stays, the other entry goes</summary>
+    [Theory]
+    [InlineData(Side.FwData, false)]
+    [InlineData(Side.FwData, true)]
+    [InlineData(Side.Crdt, false)]
+    public async Task ASenseThatMovesOutOfAnEntryThatIsThenDeleted_KeepsItsLinks(Side side, bool mergeWithLiblcm)
+    {
+        await FwData.CreateVariant(LinkWithEverything(SenseId));
+        var complexForm = await FwData.CreateEntry(new() { LexemeForm = { { "en", "complex form" } } });
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, _main, OtherSenseId));
+        var survivor = await CreateEntry("survivor");
+        await Import();
+        var refId = LexVariant.VariantEntryRefs.Single().Guid;
+
+        if (mergeWithLiblcm)
+        {
+            InFwData(() => FwData.EntriesRepository.GetObject(survivor.Id).MergeObject(FwData.EntriesRepository.GetObject(_main.Id), true));
+        }
+        else
+        {
+            await Api(side).MoveSense(survivor.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+            await Api(side).MoveSense(survivor.Id, OtherSenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+            await Api(side).DeleteEntry(_main.Id);
+        }
+
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            (await api.GetEntry(_main.Id)).Should().BeNull();
+            var link = (await VariantOf(api, _variant)).Should().ContainSingle().Subject;
+            link.Key().Should().Be((_variant.Id, survivor.Id, SenseId));
+            link.Types.Select(t => t.Id).Should().Equal(Free, Dialectal);
+            link.Comment["en"].GetPlainText().Should().Be("a comment");
+            var component = (await api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+            (component.ComponentEntryId, component.ComponentSenseId).Should().Be((survivor.Id, OtherSenseId));
+        }
+        // the ref was never taken away, so what Lite doesn't know of it is still there
+        LexVariant.VariantEntryRefs.Single().Guid.Should().Be(refId);
+        await ShouldBeInSync();
+    }
 }

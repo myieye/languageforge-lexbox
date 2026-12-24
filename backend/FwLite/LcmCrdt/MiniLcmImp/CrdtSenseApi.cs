@@ -1,4 +1,5 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Objects;
@@ -116,7 +117,7 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             return;
         }
         if (!await repo.Entries.AnyAsyncEF(e => e.Id == entryId)) throw NotFoundException.ForType<Entry>(entryId);
-        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, between)));
+        await MoveSenseWithItsLinks(repo, senseId, entryId, between);
     }
 
     public async Task SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind = MoveKind.Reorder)
@@ -131,7 +132,28 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             return;
         }
         // no target check: a deleted target entry is fine, the move change then deletes the sense (delete wins)
-        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, position)));
+        await MoveSenseWithItsLinks(repo, senseId, entryId, position);
+    }
+
+    /// <summary>
+    /// A link holds the entry of its sense, and a change can't edit other objects. So each link to the sense is made again,
+    /// in the same commit: otherwise it keeps the old entry, and goes when that entry is deleted.
+    /// Not when the sense moves into the linked entry itself: that link is left for the sync to take away.
+    /// </summary>
+    private async Task MoveSenseWithItsLinks(MiniLcmRepository repo, Guid senseId, Guid entryId, BetweenPosition between)
+    {
+        List<IChange> changes = [new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, between))];
+        await foreach (var variant in repo.Variants.Where(v => v.MainSenseId == senseId && v.MainEntryId != entryId && v.VariantEntryId != entryId).AsAsyncEnumerable())
+        {
+            changes.Add(new DeleteChange<Variant>(variant.Id));
+            changes.Add(new AddVariantChange(variant with { Id = Guid.NewGuid(), MainEntryId = entryId }));
+        }
+        await foreach (var component in repo.ComplexFormComponents.Where(c => c.ComponentSenseId == senseId && c.ComponentEntryId != entryId && c.ComplexFormEntryId != entryId).AsAsyncEnumerable())
+        {
+            changes.Add(new DeleteChange<ComplexFormComponent>(component.Id));
+            changes.Add(new AddEntryComponentChange(Guid.NewGuid(), component.Order, component.ComplexFormEntryId, entryId, senseId));
+        }
+        await harmonyChangeWriter.AddChanges(changes);
     }
 
     private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)
