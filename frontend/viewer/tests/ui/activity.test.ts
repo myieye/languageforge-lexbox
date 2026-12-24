@@ -126,5 +126,26 @@ for (const [device, viewport] of [['desktop', {width: 1280, height: 800}], ['pho
     await expect(dialog.getByRole('row')).toHaveCount(2);
     await expect(dialog.getByRole('row').filter({hasText: /blackbird\s*Added component\s*bird/})).toBeVisible();
     await expect(dialog.getByRole('row').filter({hasText: 'Created word'})).toBeVisible();
+    // Beside the details, a phone has no room for the names
+    expect((await dialog.getByRole('row').first().boundingBox())!.width).toBeGreaterThan(250);
   });
 }
+
+test.describe('on a phone', () => {
+  test.use({viewport: {width: 390, height: 844}});
+
+  test('a long name in the filter leaves its clear button on the screen', async ({page}) => {
+    await openDemoWithHistory(page);
+    await page.getByRole('button', {name: /sidebar/i}).first().click();
+    await page.getByRole('button', {name: 'Activity', exact: true}).click();
+    await trigger(page).click();
+    await page.getByRole('button', {name: 'Show Words types'}).click();
+    await page.getByRole('checkbox', {name: 'Add component', exact: true}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'Done'}).click();
+
+    const clear = page.getByRole('button', {name: 'Clear activity type filter'});
+    await expect(clear).toBeInViewport({ratio: 1});
+    await clear.click();
+    await expect(trigger(page)).toHaveAccessibleName('Activity type');
+  });
+});

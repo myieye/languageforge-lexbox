@@ -82,8 +82,8 @@
       <Dialog.DialogTitle>{$t`History`}</Dialog.DialogTitle>
     </Dialog.DialogHeader>
     {#if !loading}
-      <div class="grid gap-x-6 gap-y-1 grow overflow-hidden"
-           style="grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 2fr);">
+      <!-- On a phone the list sits above the change: beside it, a row has no room to say what changed -->
+      <div class="grid gap-x-6 gap-y-3 grow overflow-hidden max-sm:grid-rows-[minmax(0,2fr)_minmax(0,3fr)] sm:grid-cols-[minmax(min-content,1fr)_minmax(min-content,2fr)]">
         <div class="h-full overflow-hidden rounded-md">
           {#if !history || history.length === 0}
             <div class="p-4 text-center opacity-75">{$t`No history found`}</div>
@@ -113,7 +113,7 @@
             </VList>
           {/if}
         </div>
-        <div class="w-full">
+        <div class="w-full min-h-0">
           {#if record}
             <ActivityItem activity={{...record, changes: [{entity: record.change, info: {}}]}} {hideEntryActions}/>
           {/if}

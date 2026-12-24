@@ -174,7 +174,7 @@
     {#snippet trigger({props})}
       <Button {...props} bind:ref={triggerRef} variant="outline"
         aria-label={active ? $t`Activity type: ${triggerLabel}` : undefined}
-        class={cn('group min-w-0 grow justify-between font-normal', OPEN_TRIGGER, OPEN_MULTI_TRIGGER,
+        class={cn('group min-w-0 shrink grow justify-between font-normal', OPEN_TRIGGER, OPEN_MULTI_TRIGGER,
           active && 'rounded-e-none border-e-0 border-primary/50 font-medium')}>
         <span class="truncate">{triggerLabel}</span>
         <span aria-hidden="true" class={cn('hidden text-sm group-aria-expanded:flex', DONE_LABEL)}>
