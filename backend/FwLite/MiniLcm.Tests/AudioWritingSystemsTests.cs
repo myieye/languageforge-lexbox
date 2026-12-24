@@ -50,15 +50,18 @@ public class AudioWritingSystemsTests
         audio.IcuCollationRules.Should().BeNull();
     }
 
-    [Fact]
-    public void FindMissing_NamesANamelessLanguageByItsCode()
+    [Theory]
+    [InlineData("")]
+    [InlineData("qaa-x-abc")]
+    // FwData leaves out a name only if it is the writing system's own code
+    public void FindMissing_NamesANamelessLanguageByItsOwnCode(string name)
     {
-        var nameless = Ws("qaa-x-abc", name: "");
+        var nameless = Ws("qaa-x-abc", name: name);
         nameless.Abbreviation = "";
 
         var audio = AudioWritingSystems.FindMissing(new WritingSystems { Vernacular = [nameless] }).Should().ContainSingle().Subject;
 
-        (audio.Name, audio.Abbreviation).Should().Be(("qaa-x-abc", "qaa-x-abc"));
+        (audio.Name, audio.Abbreviation).Should().Be(("qaa-Zxxx-x-abc-audio", "qaa-x-abc"));
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using LcmCrdt;
 using LexCore.Sync;
 using Microsoft.Extensions.Logging;
 using MiniLcm;
+using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Validators;
 
@@ -128,7 +129,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
-        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems, await crdtApi.GetWritingSystems(), fwdataApi);
+        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems,
+            KeepFwDataDefaults(currentFwDataWritingSystems, await crdtApi.GetWritingSystems()), fwdataApi);
 
         var currentFwDataPublications = await fwdataApi.GetPublications().ToArrayAsync();
         crdtChanges += await PublicationSync.Sync(projectSnapshot.Publications, currentFwDataPublications, crdtApi);
@@ -155,6 +157,24 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
+    }
+
+    /// <summary>
+    /// The first writing system is FieldWorks' default. One that FieldWorks doesn't show (hidden or removed there)
+    /// is shown again, but must not become the default, so it goes behind the first one that is shown.
+    /// </summary>
+    private static WritingSystems KeepFwDataDefaults(WritingSystems fwData, WritingSystems crdt)
+    {
+        return new WritingSystems { Vernacular = Keep(fwData.Vernacular, crdt.Vernacular), Analysis = Keep(fwData.Analysis, crdt.Analysis) };
+
+        static WritingSystem[] Keep(WritingSystem[] shown, WritingSystem[] all)
+        {
+            var first = all.FirstOrDefault(ws => shown.Any(other => other.WsId == ws.WsId));
+            if (first is null || first == all[0]) return all;
+            first = first.Copy();
+            first.Order = all[0].Order - 1;
+            return [first, .. all.Where(ws => ws.WsId != first.WsId)];
+        }
     }
 
     private void LogRecordedRun(IMiniLcmApi api, string type)
