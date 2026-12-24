@@ -9,7 +9,7 @@ using Xunit.Abstractions;
 namespace FwDataMiniLcmBridge.Tests;
 
 // Lab only (claude/lab-reversal-indexes): pins down what LibLCM does by itself with reversal indexes,
-// as input for the FW Lite design. Not meant to be merged as is.
+// as input for the FW Lite design. Not meant to be merged as is. All 14 passed on SIL.LCModel 11.0.0-beta0184.
 [Collection(ProjectLoaderFixture.Name)]
 public class ReversalIndexLcmBehaviourTests(ProjectLoaderFixture fixture, ITestOutputHelper output)
 {
