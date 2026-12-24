@@ -73,11 +73,12 @@ public class CrdtVariantApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
             new ReorderVariantTypeChange(existing.Id, variantTypeId, OrderPicker.PickOrder(existing.Types, position)));
     }
 
-    /// <summary>A link that someone else deleted stays deleted</summary>
+    /// <summary>A link that someone else deleted stays deleted. FieldWorks can still have the sense in the entry it was in before</summary>
     private async Task ChangeExisting(Variant variant, Func<Variant, IChange> change)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        if (await repo.FindVariant(variant) is not { } existing) return;
+        var existing = await repo.FindVariant(variant) ?? await repo.FindVariant(await WithEntryOfSense(repo, variant));
+        if (existing is null) return;
         await harmonyChangeWriter.AddChange(change(existing));
     }
 }

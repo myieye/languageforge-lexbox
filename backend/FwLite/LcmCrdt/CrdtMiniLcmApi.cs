@@ -507,9 +507,6 @@ public class CrdtMiniLcmApi(
     /// <inheritdoc cref="CrdtSenseApi.MoveLinksToTheirSensesEntry"/>
     public Task<int> MoveLinksToTheirSensesEntry() => senseApi.MoveLinksToTheirSensesEntry();
 
-    /// <returns>the entry of each sense, by sense id</returns>
-    public Task<Dictionary<Guid, Guid>> GetSenseEntryIds() => senseApi.GetSenseEntryIds();
-
     public async Task DeleteSense(Guid entryId, Guid senseId)
     {
         await senseApi.DeleteSense(entryId, senseId);

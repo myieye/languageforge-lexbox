@@ -929,6 +929,37 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>
+    /// An older app added a link again after its sense had moved. Its sync saved both, and FieldWorks has only one
+    /// </summary>
+    [Fact]
+    public async Task ASnapshotWithTheSameLinkUnderTheOldEntry_ChangesNothing()
+    {
+        await FwData.CreateVariant(Link(SenseId, Free));
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_variant, _main, SenseId));
+        var oldOwner = await CreateEntry("old owner");
+        await Import();
+        await Sync(); // FieldWorks gave the new complex form a type
+        var snapshot = await SavedSnapshot();
+        var both = snapshot.Entries.Select(e => e.Id == _variant.Id
+            ? e with
+            {
+                Components = [e.Components.Single() with { ComponentEntryId = oldOwner.Id }, .. e.Components],
+                VariantOf = [e.VariantOf.Single() with { MainEntryId = oldOwner.Id }, .. e.VariantOf],
+            }
+            : e).ToArray();
+
+        var result = await fixture.SyncService.Sync(Crdt, FwData, snapshot with { Entries = both });
+
+        result.Should().Be(new SyncResult(0, 0));
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            (await VariantOf(api, _variant)).Should().ContainSingle();
+            (await api.GetEntry(_variant.Id))!.Components.Should().ContainSingle();
+        }
+        await ShouldBeInSync();
+    }
+
     /// <summary>The device that moved the sense didn't know the links, and the one that added them didn't know the move</summary>
     [Fact]
     public async Task LinksAddedWhileTheSenseMovedElsewhere_FollowItInTheNextSync()
