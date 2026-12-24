@@ -78,8 +78,10 @@ public class LocalSyncJoiner(
             new JoinerProject(identity.ProjectId, identity.RootCommitId, [.. identity.WritingSystemIds]));
         using var client = CreateClient(host, token: null);
 
+        cancellationToken.ThrowIfCancellationRequested();
         JoinResponse join;
-        using (var requestTimeout = TimeoutAfter(RequestTimeout, cancellationToken))
+        // Leaving doesn't cancel this request: the host may already list it, and withdrawing it takes the id in the answer
+        using (var requestTimeout = TimeoutAfter(RequestTimeout))
         {
             using var response = await client.PostAsJsonAsync(LocalSyncProtocol.JoinPath, request, ProtocolJson, requestTimeout.Token);
             response.EnsureSuccessStatusCode();
@@ -99,22 +101,29 @@ public class LocalSyncJoiner(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await Withdraw(client, join);
+            await Withdraw(host, client, join);
             throw;
         }
     }
 
     /// <summary>Tells the host to drop a request this device stopped waiting on, so it's no longer listed. Best effort.</summary>
-    private async Task Withdraw(HttpClient client, JoinResponse join)
+    private async Task Withdraw(Uri host, HttpClient client, JoinResponse join)
     {
         using var requestTimeout = TimeoutAfter(CourtesyTimeout);
+        JoinStatus? status;
         try
         {
             using var _ = await client.PostAsJsonAsync(LocalSyncProtocol.WithdrawPath, join, ProtocolJson, requestTimeout.Token);
+            // The host may have approved it in the meantime. That can't be withdrawn, only left with its token.
+            using var response = await client.GetAsync($"{LocalSyncProtocol.JoinPath}/{join.RequestId}", requestTimeout.Token);
+            if (!response.IsSuccessStatusCode) return;
+            status = await response.Content.ReadFromJsonAsync<JoinStatus>(ProtocolJson, requestTimeout.Token);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
         {
+            return;
         }
+        if (status is { State: JoinState.Approved }) await Leave(host, status);
     }
 
     /// <summary>
