@@ -83,9 +83,15 @@ test.describe('Pasting into a rich-text field', () => {
       'a spreadsheet cell with a break and quotes',
       {
         'text/plain': '"one ""two""\nthree"\tfour\r\n"five"\r\n',
-        'text/html': '<table><tr><td>one "two"<br>three</td><td>four</td></tr><tr><td>"five"</td></tr></table>',
+        'text/html': 
+          '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><table><tr><td>one "two"<br>three</td><td>four</td></tr><tr><td>"five"</td></tr></table></html>',
       },
       `one "two"${lineBreak}three four${lineBreak}"five"`,
+    ],
+    [
+      'a quotation in a web table',
+      {'text/plain': '"one\ntwo"', 'text/html': '<table><tr><td>"one<br>two"</td></tr></table>'},
+      `"one${lineBreak}two"`,
     ],
     ['quoted plain text', {'text/plain': '"one\ntwo"'}, `"one${lineBreak}two"`],
     ['Word with a page break', {'text/plain': 'one two\fthree\r\n'}, `one two${lineBreak}three`],

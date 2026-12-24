@@ -301,8 +301,8 @@
     let text = (data?.getData('text/plain') || content.textBetween(0, content.size)).replace(/\r\n?/g, newLine);
     // other programs end the last line or spreadsheet row too. Text of an editor like this one has only its own breaks
     if (!html.includes('data-pm-slice')) text = text.replace(/\n+$/, '');
-    // spreadsheets put quotes around a cell with several lines
-    if (html.includes('<table')) {
+    // spreadsheets put quotes around a cell with several lines. In other tables quotes belong to the text
+    if (/office:excel|google-sheets|LibreOffice/.test(html)) {
       text = text.replace(/(?<=^|[\t\n])"((?:[^"]|"")*)"(?=[\t\n]|$)/g, (quoted, cell: string) =>
         cell.includes(newLine) ? cell.replaceAll('""', '"') : quoted,
       );
