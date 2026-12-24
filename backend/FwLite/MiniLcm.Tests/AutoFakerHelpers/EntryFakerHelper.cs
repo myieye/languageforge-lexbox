@@ -56,6 +56,8 @@ public static class EntryFakerHelper
                 senseSemanticDomain.Predefined = false;
                 await api.CreateSemanticDomain(senseSemanticDomain);
             }
+            // what the api returns, the full domains are in the project's list
+            sense.SemanticDomains = [..sense.SemanticDomains.Select(sd => sd.ToReference())];
             foreach (var exampleSentence in sense.ExampleSentences)
             {
                 exampleSentence.SenseId = sense.Id;
