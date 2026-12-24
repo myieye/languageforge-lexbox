@@ -80,7 +80,10 @@ export async function openHome(page: Page, options: Partial<FakeHome> = {}): Pro
         supportsFwData: () => answer('supportsFwData', () => true),
         localProjects: () => answer('localProjects', () => fake.local),
         remoteProjects: () => answer('remoteProjects', () => fake.servers.map(s => serverProjects(s.server.id))),
-        serverProjects: (id: string) => answer(`serverProjects:${id}`, () => serverProjects(id)),
+        serverProjects: (id: string, forceRefresh: boolean) => {
+          if (forceRefresh) fake.calls.push(`forceRefresh:${id}`);
+          return answer(`serverProjects:${id}`, () => serverProjects(id));
+        },
         downloadProject: (project: FakeProject) => answer(`downloadProject:${project.code}`, () => { fake.local.push(project); }),
         createDemoProject: (name: string) => answer('createDemoProject', () => {
           fake.local.push({name, code: name, id: name, crdt: true, fwdata: false, lexbox: false, role: 'Manager'});

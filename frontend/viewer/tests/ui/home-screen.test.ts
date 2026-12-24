@@ -108,6 +108,34 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await expect(row).toHaveCount(0);
     });
 
+    test('a request that breaks after a good one can be tried again, past the cache', async ({page}) => {
+      await openHome(page, {remote});
+      const row = downloadRow(page, 'Example Dictionary');
+      await expect(row).toBeVisible();
+      const forced = () => page.evaluate(() => window.fakeHome.calls.filter(c => c === 'forceRefresh:lexbox').length);
+      expect(await forced()).toBe(0);
+
+      await change(page, {fail: ['serverProjects']});
+      await lexboxSection(page).getByRole('button', {name: 'Refresh Projects'}).click();
+      await expect(lexboxSection(page).getByRole('status')).toContainText('Can\'t reach Lexbox');
+      await expect(row).toHaveCount(0);
+      expect(await forced()).toBe(1);
+
+      await change(page, {fail: []});
+      await lexboxSection(page).getByRole('button', {name: 'Try again'}).click();
+      await expect(row).toBeVisible();
+      expect(await forced()).toBe(2);
+    });
+
+    test('a project from one server doesn\'t count as downloaded from another', async ({page}) => {
+      await openHome(page, {
+        local: [sena], remote: {lexbox: [sena], other: [{...sena, server: otherServer}]},
+        servers: [loggedIn, {...loggedIn, server: otherServer, displayName: 'Other'}],
+      });
+      await expect(lexboxSection(page)).toContainText('All your projects from Lexbox are on this device.');
+      await expect(page.locator('#other').getByRole('button', {name: 'Sena 3'})).toBeVisible();
+    });
+
     test('offers to log in when the login turns out to have expired', async ({page}) => {
       await openHome(page, {remote, unreachable: ['lexbox']});
       await expect(lexboxSection(page).getByRole('status')).toContainText('Can\'t reach Lexbox');
