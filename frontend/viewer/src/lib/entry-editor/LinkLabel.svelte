@@ -8,8 +8,8 @@
   // Far apart, so that each gives way completely before the next one loses a pixel
   const senseParts = $derived([
     {text: parts.number?.toString(), class: 'shrink-0'},
-    {text: parts.partOfSpeech, class: `truncate italic font-normal shrink-[99999999] ${minWidth(parts.partOfSpeech)}`},
-    {text: parts.text, class: `truncate shrink-[9999] ${minWidth(parts.text)}`},
+    {text: parts.partOfSpeech, class: `italic font-normal ${isShort(parts.partOfSpeech) ? 'shrink-0' : 'truncate min-w-12 shrink-[99999999]'}`},
+    {text: parts.text, class: isShort(parts.text) ? 'shrink-0' : 'truncate min-w-12 shrink-[9999]'},
   ].filter(part => part.text));
 
   const segments = $derived([
@@ -22,9 +22,9 @@
     return {text, class: 'shrink-0 whitespace-pre'};
   }
 
-  // Leaves enough of a cut text to recognise it, but no gap after a short one
-  function minWidth(text = ''): string {
-    return text.length > 6 ? 'min-w-12' : '';
+  // Cutting it would leave nothing to recognise
+  function isShort(text = ''): boolean {
+    return text.length <= 6;
   }
 </script>
 
