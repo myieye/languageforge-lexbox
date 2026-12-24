@@ -13,6 +13,7 @@
   import {computeCommandScore} from 'bits-ui';
   import CommandSeparator from '../ui/command/command-separator.svelte';
   import ReadonlyField from './readonly-field.svelte';
+  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
   import {
@@ -25,6 +26,8 @@
   } from '../ui/select/select-list';
 
   type Value = ReadonlyDeep<MutableValue>;
+
+  const labelId = tryUseFieldBody()?.labelId;
 
   let {
     value = $bindable(),
@@ -193,6 +196,7 @@
 {/snippet}
 
 {#snippet trigger({props}: {props: Record<string, unknown>})}
+  <!-- Labelled by the field's label plus itself, so the chosen value stays part of the name -->
   <!-- Pressed here, not on the Button, so the chevron overlay moves with it. -->
   <div class="relative w-full transition-transform has-[>[role=combobox]:active]:press-wide">
     <Button
@@ -200,6 +204,7 @@
       variant="outline"
       {...props}
       role="combobox"
+      aria-labelledby={labelId && `${labelId} ${String(props.id)}`}
       aria-expanded={open}
       class={cn('w-full h-auto min-h-10 px-3 justify-between active:scale-100', OPEN_TRIGGER, className)}
     >

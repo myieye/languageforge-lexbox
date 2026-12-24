@@ -21,6 +21,7 @@
   import {computeCommandScore} from 'bits-ui';
   import BadgeList from './badge-list.svelte';
   import ReadonlyField from './readonly-field.svelte';
+  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
   import {
@@ -38,6 +39,8 @@
   import {onEditorCommit} from '../editor/editor-root.svelte';
 
   type Value = ReadonlyDeep<MutableValue>;
+
+  const labelId = tryUseFieldBody()?.labelId;
 
   let {
     values = $bindable(),
@@ -268,11 +271,13 @@
 {/snippet}
 
 {#snippet trigger({props}: {props: Record<string, unknown>})}
+  <!-- Labelled by the field's label plus itself, so the chosen value stays part of the name -->
   <Button
     bind:ref={triggerRef}
     variant="outline"
     {...props}
     role="combobox"
+    aria-labelledby={labelId && `${labelId} ${String(props.id)}`}
     aria-expanded={open}
     class={cn(
       'group w-full h-auto min-h-10 px-3 justify-between active:press-wide',
