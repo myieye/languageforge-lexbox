@@ -15,15 +15,26 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await projectPage.selectEntryByFilter(headword);
   });
 
-  function changeElsewhere(page: Page, change: {gloss?: string; lexeme?: string}) {
+  function changeElsewhere(page: Page, change: {gloss?: string; definition?: string; lexeme?: string}) {
     return page.evaluate(async ({id, change}) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       const before = (await api.getEntry(id))!;
       const after: IEntry = structuredClone(before);
       if (change.gloss !== undefined) after.senses[0].gloss.en = change.gloss;
+      if (change.definition !== undefined) after.senses[0].definition.en = {spans: [{text: change.definition, ws: 'en'}]};
       if (change.lexeme !== undefined) after.lexemeForm.seh = change.lexeme;
       await api.updateEntry(before, after);
     }, {id: entryId, change});
+  }
+
+  function deleteElsewhere(page: Page) {
+    return page.evaluate((id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      // The demo doesn't answer like the backend here
+      api.getEntry = () => Promise.resolve(undefined as unknown as IEntry);
+      api.updateEntry = () => Promise.reject(new Error('Simulated not found'));
+      return api.deleteEntry(id);
+    }, entryId);
   }
 
   test('the typed text stays, and the replaced one is shown to copy below the field', async ({page, context, browserName}) => {
@@ -31,10 +42,13 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
     await gloss.click();
     await gloss.fill('mine');
+    // Screen readers announce a change in a status, but often not a new one
+    const statuses = await page.locator('[role="status"]').count();
     await changeElsewhere(page, {gloss: 'theirs'});
 
     const note = page.getByRole('status').filter({hasText: 'Your text replaces "theirs"'});
     await expect(note).toBeVisible();
+    await expect(page.locator('[role="status"]')).toHaveCount(statuses);
     await expect(gloss).toBeFocused();
     await page.keyboard.type('!');
     await expect(gloss).toHaveValue('mine!');
@@ -46,6 +60,13 @@ test.describe('An entry changed elsewhere while typing in it', () => {
 
     await gloss.fill('theirs');
     await expect(note).toBeHidden();
+  });
+
+  test('the note is there for formatted text too', async ({page}) => {
+    await page.locator('[data-field-id="definition"] [contenteditable="true"]').first().click();
+    await page.keyboard.type('mine');
+    await changeElsewhere(page, {definition: 'their definition'});
+    await expect(page.getByRole('status')).toContainText('Your text replaces "their definition"');
   });
 
   test('nothing is shown when another field changed', async ({page}) => {
@@ -60,13 +81,7 @@ test.describe('An entry changed elsewhere while typing in it', () => {
   test('when it is deleted, the typed text can be copied and comes back with Restore', async ({page}) => {
     const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
     await gloss.fill('mine');
-    await page.evaluate((id) => {
-      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-      // The demo doesn't answer like the backend here
-      api.getEntry = () => Promise.resolve(undefined as unknown as IEntry);
-      api.updateEntry = () => Promise.reject(new Error('Simulated not found'));
-      return api.deleteEntry(id);
-    }, entryId);
+    await deleteElsewhere(page);
     await expect(page.getByRole('alert').filter({hasText: 'This word was deleted'})).toBeVisible();
     await expect(gloss).toHaveValue('mine');
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
@@ -87,6 +102,30 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     expect(await projectPage.api.getEntryGloss(entryId, 'en')).toBe('mine');
   });
 
+  for (const {what, field} of [
+    {what: 'Add Meaning', field: '[data-field-id="definition"]'},
+    {what: 'Add Example', field: '[data-field-id="sentence"]'},
+  ]) {
+    test(`when it is deleted, the text in the ${what} dialog stays, and can be copied`, async ({page}) => {
+      await page.getByRole('button', {name: what}).first().click();
+      const dialog = page.getByRole('dialog');
+      const input = dialog.locator(`${field} [contenteditable="true"]`).first();
+      await input.click();
+      await page.keyboard.type('my text');
+      await deleteElsewhere(page);
+      await expect(page.getByText('This word was deleted')).toBeVisible();
+      await expect(input).toHaveText('my text');
+      await expect(input).toBeFocused();
+
+      await dialog.getByRole('button', {name: what}).click();
+      const toast = page.locator('[data-sonner-toast]');
+      await expect(toast).toContainText('was deleted while you were changing it');
+      await expect(toast).toContainText('my text');
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole('button', {name: what})).toHaveCount(0);
+    });
+  }
+
   test('an example for a meaning that is deleted meanwhile is shown to copy', async ({page}) => {
     await page.getByRole('button', {name: 'Add Example'}).first().click();
     const dialog = page.getByRole('dialog');
@@ -99,7 +138,7 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await expect(page.locator('[data-field-id="gloss"]').filter({visible: true})).toHaveCount(0);
     await dialog.getByRole('button', {name: 'Add Example'}).click();
     const toast = page.locator('[data-sonner-toast]');
-    await expect(toast).toContainText('was removed while you were changing it');
+    await expect(toast).toContainText('was removed or moved while you were changing it');
     await expect(toast).toContainText('my example');
     await expect(dialog).toBeHidden();
   });

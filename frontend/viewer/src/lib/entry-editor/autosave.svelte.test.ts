@@ -90,6 +90,22 @@ describe('Autosave', () => {
     expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed'], 'part');
   });
 
+  it('reports nothing when the save comes back with changes from elsewhere', async () => {
+    const senses = [{id: 'sense', definition: 'definition'}];
+    stop();
+    stop = $effect.root(() => {
+      autosave = new Autosave<Word>({
+        storageKey: () => 'word:test',
+        load: () => Promise.resolve(original),
+        save: () => Promise.resolve({...original, gloss: 'newer elsewhere', senses: [{id: 'other', definition: ''}, ...senses]}),
+        onNotSaved,
+      });
+    });
+    autosave.save({...original, senses}, {...original, senses, gloss: 'typed'});
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onNotSaved).not.toHaveBeenCalled();
+  });
+
   it('says whether a refused edit was to something deleted', async () => {
     refuse = true;
     autosave.save(original, {...original, gloss: 'refused'});
@@ -98,5 +114,13 @@ describe('Autosave', () => {
     autosave.save(original, {...original, gloss: 'deleted'});
     await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['deleted'], 'all'));
     expect(autosave.hasUnsaved('word')).toBe(false);
+  });
+
+  it("doesn't name a deleted part as the reason when another text wasn't saved either", async () => {
+    refuse = true;
+    const senses = [{id: 'sense', definition: 'definition'}];
+    saved = {...original, gloss: 'newer elsewhere', senses: []};
+    autosave.save({...original, senses}, {...original, gloss: 'typed', senses: [{id: 'sense', definition: 'typed too'}]});
+    await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['typed', 'typed too'], undefined));
   });
 });

@@ -54,7 +54,7 @@ export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: 
     const text = typedTexts.join('\n');
     const title =
       removed === 'all' ? gt`"${headword}" was deleted while you were changing it`
-      : removed === 'part' ? gt`Part of "${headword}" was removed while you were changing it`
+      : removed === 'part' ? gt`Part of "${headword}" was removed or moved while you were changing it`
       : gt`Some of your last changes to "${headword}" were not saved`;
     // A field that is removed is reported at once, and again when its text is saved.
     AppNotification.error(title, text, text, `not-saved-${edited.id}-${text}`);

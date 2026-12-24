@@ -163,6 +163,16 @@ describe('StompGuard', () => {
       expect(guard.replacedText).toBeUndefined();
     });
 
+    it('goes when the change elsewhere is undone', async () => {
+      guard.value = 'mine';
+      await arrives('theirs');
+      await arrives('theirs'); // another field changed
+      expect(guard.replacedText).toBe('theirs');
+      await arrives('old');
+      expect(guard.value).toBe('mine');
+      expect(guard.replacedText).toBeUndefined();
+    });
+
     it('goes when a newer text is accepted', async () => {
       guard.value = 'mine';
       await arrives('theirs');

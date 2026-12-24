@@ -328,7 +328,8 @@
   </Editor.Root>
 </div>
 
-{#if !readonly && canAddSense}
+<!-- An open dialog stays when the entry is deleted elsewhere (readonly), so that what is typed in it isn't lost -->
+{#if (!readonly || senseDialogOpen) && canAddSense}
   <AddObjectDialog
     bind:open={senseDialogOpen}
     title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
@@ -346,7 +347,7 @@
   </AddObjectDialog>
 {/if}
 
-{#if !readonly && canAddExample}
+{#if (!readonly || exampleDialogOpen) && canAddExample}
   <AddObjectDialog
     bind:open={exampleDialogOpen}
     title={$t`Add Example`}

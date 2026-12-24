@@ -136,7 +136,7 @@ test('a sense deleted while its gloss is typed leaves the text to copy', async (
     await api.deleteSense(entryId, (await api.getEntry(entryId))!.senses[1].id);
   }, entryId);
 
-  const toast = page.locator('[data-sonner-toast]').filter({hasText: 'was removed while you were changing it'});
+  const toast = page.locator('[data-sonner-toast]').filter({hasText: 'was removed or moved while you were changing it'});
   await expect(toast).toContainText('typed-gloss');
   await expect(toast).not.toContainText('definition-2');
   expect(JSON.stringify(await projectPage.api.getEntry(entryId))).not.toContain('typed-gloss');
@@ -161,7 +161,7 @@ test('text typed in a removed sense is reported once, also when the backend refu
   await page.waitForTimeout(300); // for a second message
   const toast = page.locator('[data-sonner-toast]');
   await expect(toast).toHaveCount(1);
-  await expect(toast).toContainText('was removed while you were changing it');
+  await expect(toast).toContainText('was removed or moved while you were changing it');
   await expect(toast).toContainText('definition-2-unsaved');
 });
 

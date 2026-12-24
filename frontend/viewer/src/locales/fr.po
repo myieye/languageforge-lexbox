@@ -3512,7 +3512,7 @@ msgid "Part of"
 msgstr "Une partie de"
 
 #: src/lib/entry-editor/entry-autosave.svelte.ts
-msgid "Part of \"{0}\" was removed while you were changing it"
+msgid "Part of \"{0}\" was removed or moved while you were changing it"
 msgstr ""
 
 #. Standalone noun used as {0} in activity-log strings (e.g. "Added part of speech", "Changed part of speech to"). Refers to the grammatical category of a word (noun, verb, adjective, etc.). Classic view calls this "Grammatical info."

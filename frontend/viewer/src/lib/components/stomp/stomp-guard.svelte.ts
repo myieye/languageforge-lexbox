@@ -8,8 +8,8 @@ export class StompGuard<T> {
   private _dirty = $state(false);
   private _value: T = $state<T>()!;
   /**
-   * The last text from the parent and those committed since: getting one of them back is no change from elsewhere,
-   * as a save can be answered late or refused.
+   * The last accepted text from the parent and those committed since: getting one of them back is no change from
+   * elsewhere, as a save can be answered late or refused, or the change elsewhere was undone.
    */
   #knownTexts: (string | undefined)[];
   #replacedText = $state<string>();
@@ -69,9 +69,8 @@ export class StompGuard<T> {
   }
 
   #noteReplaced(incoming: string | undefined): void {
-    if ([textOf(this._value), ...this.#knownTexts].some((text) => same(text, incoming))) return;
-    this.#replacedText = incoming ?? '';
-    this.#knownTexts = [incoming];
+    const isKnown = [textOf(this._value), ...this.#knownTexts].some((text) => same(text, incoming));
+    this.#replacedText = isKnown ? undefined : (incoming ?? '');
   }
 
   private assertMatchesParent(): void {
