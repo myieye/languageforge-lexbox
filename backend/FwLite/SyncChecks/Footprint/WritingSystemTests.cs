@@ -68,6 +68,48 @@ public class WritingSystemTests(ITestOutputHelper output) : FootprintTests(outpu
         Expected = null,
     });
 
+    /// <summary>It goes between two others, not to the end.</summary>
+    [Fact]
+    public Task WritingSystem_AddedInTheMiddleInFlex() => Check(SyncedProject.Untidy, files =>
+    {
+        string[] order = [files.Analysis[0], "pt", .. files.Analysis[1..]];
+        return new()
+        {
+            InFlex = flex =>
+            {
+                flex.Cache.ServiceLocator.WritingSystemManager.GetOrSet("pt", out var added);
+                flex.Cache.LangProject.AddToCurrentAnalysisWritingSystems(added);
+                var current = flex.Cache.LangProject.CurrentAnalysisWritingSystems;
+                current.Remove(added);
+                current.Insert(1, added);
+            },
+            Edited = new(files.LangProject.Id, "LangProject.CurAnalysisWss", string.Join(' ', order)),
+            Expected = null,
+        };
+    });
+
+    [Theory]
+    [InlineData(WritingSystemType.Vernacular)]
+    [InlineData(WritingSystemType.Analysis)]
+    public Task WritingSystem_CreatedInFwLite(WritingSystemType type) => Check(SyncedProject.Untidy, files =>
+    {
+        var isVernacular = type == WritingSystemType.Vernacular;
+        var current = string.Join(' ', (isVernacular ? files.Vernacular : files.Analysis).Append("pt"));
+        // FLEx sorts the list of all of them
+        var all = files.LangProject.Value(isVernacular ? "VernWss" : "AnalysisWss").Split(' ').Append("pt").Order(StringComparer.Ordinal);
+        return new()
+        {
+            InFwLite = api => api.CreateWritingSystem(new() { Id = Guid.NewGuid(), WsId = "pt", Type = type, Name = "Portuguese", Abbreviation = "Ptg", Font = "Arial" }),
+            Edited = new($"{type}", $"WritingSystems.{type}", current),
+            Expected =
+            [
+                new(files.LangProject.Id, isVernacular ? "LangProject.CurVernWss" : "LangProject.CurAnalysisWss", current),
+                new(files.LangProject.Id, isVernacular ? "LangProject.VernWss" : "LangProject.AnalysisWss", string.Join(' ', all)),
+                new("SharedSettings/LexiconSettings.plsx pt", "(shared settings).Abbreviation", "<Values><Abbreviation>Ptg</Abbreviation></Values>"),
+            ],
+        };
+    }, $"WritingSystem_CreatedInFwLite({type})");
+
     [Fact]
     public Task WritingSystem_HiddenInFlex() => Check(SyncedProject.Untidy, files => new()
     {
