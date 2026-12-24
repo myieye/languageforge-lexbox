@@ -4,6 +4,7 @@
 //     the code is regenerated.
 
 import type {IHarmonyResource} from '../../SIL/Harmony/Resource/IHarmonyResource';
+import type {ConnectionStatus} from '../../MiniLcm/Project/ConnectionStatus';
 import type {ILcmFileMetadata} from '../../MiniLcm/Media/ILcmFileMetadata';
 import type {IReadFileResponseJs} from './IReadFileResponseJs';
 
@@ -11,7 +12,7 @@ export interface IMediaFilesServiceJsInvokable
 {
 	allResources() : Promise<IHarmonyResource[]>;
 	downloadResources(resourceIds: string[]) : Promise<void>;
-	uploadPendingResources() : Promise<void>;
+	uploadPendingResources() : Promise<ConnectionStatus>;
 	getFileMetadata(fileId: string) : Promise<ILcmFileMetadata>;
 	getFileStream(fileId: string, downloadIfMissing: boolean) : Promise<IReadFileResponseJs>;
 }
