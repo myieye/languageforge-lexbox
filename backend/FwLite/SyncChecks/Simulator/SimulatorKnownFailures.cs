@@ -1,4 +1,5 @@
 using SyncChecks.Checks;
+using SyncChecks.Simulator.RandomRuns;
 
 namespace SyncChecks.Simulator;
 
@@ -64,6 +65,7 @@ public static class SimulatorKnownFailures
         {
             Scenarios = new Dictionary<string, int> { [nameof(FwLiteScenarios.LexboxStoresAnUpload_AndTheAnswerGetsLost)] = 1 },
         },
+        .. FoundByRandomPlans,
         LostPartOfSpeech(FindingKind.LostEdit, World.RightAfterMerge),
         LostPartOfSpeech(FindingKind.LostEdit, ""),
         LostPartOfSpeech(FindingKind.Diverged, ""),
@@ -123,6 +125,70 @@ public static class SimulatorKnownFailures
     {
         Scenarios = new Dictionary<string, int> { [nameof(SaveScenarios.SomethingElseChangesTheServersFlexFileDuringTheSync)] = 1 },
     };
+
+    private const string ExamplesNotShown =
+        """
+        A sense moves to another entry, and its old entry is deleted after that. Its example sentences are gone from the app, although the commits and snapshots
+        still have them. There are two causes, with the same result.
+        Move and delete arrive together: the foreign keys of the tables are ON DELETE CASCADE, and Harmony writes deletes first. So the examples' rows go
+        with the old entry, and only the sense is written again. Fixed by fork PR 123.
+        The delete is already there, and the older move arrives: Harmony goes back to before the delete, but only writes the rows of objects that
+        change after that. The examples don't. Fixed by Harmony fork PR 4.
+        """;
+
+    // A random plan is here with its seed, as long as it runs into one of these before anything else. The list changes whenever PlanGenerator does.
+    private static KnownFailure[] FoundByRandomPlans =>
+    [
+        new(FindingKind.LostEdit, "LexExampleSentence" + PlanRun.OnlyInTables, "fork PR 123 and Harmony fork PR 4", ExamplesNotShown)
+        {
+            Scenarios = new Dictionary<string, int>
+            {
+                [nameof(PlanScenarios.ASenseMovesOut_BeforeItsOldEntryIsDeleted_AndBothArriveTogether)] = 2,
+                [nameof(PlanScenarios.ASenseMovesOut_AndSomeoneHasAlreadyDeletedItsOldEntry)] = 2,
+            },
+        },
+        .. new[] { (Class: "LexEntry", Count: 1), (Class: "LexSense", Count: 2), (Class: "LexExampleSentence", Count: 2) }.Select(lost => new KnownFailure(FindingKind.CameBack, lost.Class, "Harmony fork PR 2",
+            """
+            Someone makes an edit in the same millisecond as the last one that Lexbox has from them, and then another a little later. Harmony only sends what is
+            later than Lexbox's last one, in whole milliseconds, so Lexbox never gets the first. It can also happen without haste: a device whose clock is behind gives
+            all its commits the time of the newest one it has received.
+            """)
+        {
+            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.ADeleteInTheSameMillisecondAsASentEdit)] = lost.Count },
+        }),
+        new(FindingKind.SortedTooEarly, "(commit)", "Harmony fork PR 3", AfterBackgroundSync + "The edit then loses to the value that it replaced.")
+        {
+            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.AnEditAfterABackgroundSync_WithASlowClock)] = 1 },
+        },
+        new(FindingKind.Crash, "edits: NotSupportedException in HarmonyChangeWriter.AddChanges", "Harmony fork PR 3",
+            AfterBackgroundSync + "Here the edit is older than the sense it is made in, so it can't be saved.")
+        {
+            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.AnEditOfANewSenseAfterABackgroundSync_WithASlowClock)] = 1 },
+        },
+        new(FindingKind.WrongOrder, "LexSense.(order)" + PlanRun.JustPlaced, KnownFailure.NoIssueFound,
+            """
+            Two people add a sense to the same entry at the same time, and both senses get the same position. Whoever then puts another sense between them finds it
+            behind both, because OrderPicker has no number between two equal ones and takes the next higher one. Example sentences do the same.
+            """)
+        {
+            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.AnItemIsPutBetweenTwoThatWereAddedAtTheSameTime)] = 1 },
+        },
+        new(FindingKind.ErrorLogged, "LinqToDB.Data.DataConnection", KnownFailure.NoIssueFound,
+            """
+            An entry is a component of another, and one of the links has no headword, because its entry has no lexeme form. LinqToDB chooses how to read a column by the first row,
+            where it is null, logs an error at the next row, and reads the rest in a slower way. What it reads is right.
+            """)
+        {
+            Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.AnEntryWithoutALexemeForm_IsPartOfAnother)] = 2 },
+        },
+    ];
+
+    private const string AfterBackgroundSync =
+        """
+        A project that is open has its own Harmony clock, and a background sync has another. So the open project doesn't notice that commits with a later time have arrived,
+        and gives the next edit the device's time. With a clock that is behind that of the other device, that is before what the user has just seen.
+
+        """;
 
     private static KnownFailure LostPartOfSpeech(FindingKind kind, string when) => new(kind, "LexSense.PartOfSpeech" + when, KnownFailure.NoIssueFound,
         """

@@ -62,6 +62,42 @@ public sealed class FwLiteUser : IAsyncDisposable
         return user;
     }
 
+    /// <summary>Opens a copy of a project that was downloaded before, as if it had been downloaded to this device. That takes a fraction of the time.</summary>
+    public static async Task<FwLiteUser> OpenCopy(string database, string folder, LexboxHub lexbox, DeviceClock clock, string userName)
+    {
+        Directory.CreateDirectory(folder);
+        var copy = Path.Combine(folder, Path.GetFileName(database));
+        File.Copy(database, copy);
+        await using (var connection = new SqliteConnection($"Data Source={copy};Pooling=False"))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE ProjectData SET ClientId = $client, LastUserName = $user, LastUserId = $user";
+            command.Parameters.AddWithValue("$client", Guid.NewGuid());
+            command.Parameters.AddWithValue("$user", userName);
+            await command.ExecuteNonQueryAsync();
+        }
+        var user = new FwLiteUser(folder, lexbox, clock);
+        user._project = user._app.ServiceProvider.GetRequiredService<CrdtProjectsService>().GetProject(SimulatedProject.Code)!;
+        await user.OpenProject();
+        return user;
+    }
+
+    /// <summary>Makes a project that has never been in FLEx, and uploads it.</summary>
+    public static async Task<FwLiteUser> CreateProject(string folder, LexboxHub lexbox, DeviceClock clock, Func<IMiniLcmApi, Task> addContents)
+    {
+        Directory.CreateDirectory(folder);
+        var user = new FwLiteUser(folder, lexbox, clock);
+        user._project = await user._app.ServiceProvider.GetRequiredService<CrdtProjectsService>().CreateProject(new(
+            SimulatedProject.Code, SimulatedProject.Code, SimulatedProject.Id, lexbox.Url,
+            AfterCreate: (services, _) => addContents(services.GetRequiredService<IMiniLcmApi>())));
+        await user.OpenProject();
+        await user.Sync();
+        return user;
+    }
+
+    public string Database => _project.DbPath;
+
     private async Task OpenProject() => Api = (CrdtMiniLcmApi)await _app.ServiceProvider.OpenCrdtProject(_project);
 
     /// <summary>Closes the app and opens it again, so that only what was stored is left.</summary>
@@ -74,6 +110,14 @@ public sealed class FwLiteUser : IAsyncDisposable
     }
 
     public Task Sync() => Sync(_app.ServiceProvider);
+
+    /// <summary>Syncs the way BackgroundSyncService does, while the project stays open: with services of its own.</summary>
+    public async Task SyncInBackground()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(_project);
+        await Sync(scope.ServiceProvider);
+    }
 
     // The steps of FwLiteShared's SyncService.ExecuteSync, which can't be used because it needs a login
     private async Task Sync(IServiceProvider services)

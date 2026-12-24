@@ -31,19 +31,31 @@ public sealed class LexboxHub : IAsyncDisposable
         _app.MapPost("/api/crdt/{projectId}/changes", GetChanges);
         _app.MapPost("/api/crdt/{projectId}/add", (Guid projectId, ServerCommit[] added, HttpContext context) =>
         {
-            Add(projectId, added);
-            if (!_losesNextAnswer) return;
-            _losesNextAnswer = false;
-            context.Abort();
+            var fault = TakeFault();
+            if (fault != Fault.UploadLost) Add(projectId, added);
+            if (fault != Fault.None) context.Abort();
         });
     }
 
-    private bool _losesNextAnswer;
+    public enum Fault { None, UploadLost, AnswerLost }
+
+    private Fault _nextFault;
 
     public Uri Url { get; private set; } = null!;
 
     /// <summary>Stores the next commits it gets, and then loses the connection before it can say so.</summary>
-    public void LoseNextAnswer() => _losesNextAnswer = true;
+    public void LoseNextAnswer() => _nextFault = Fault.AnswerLost;
+
+    /// <summary>Loses the connection before it has stored anything of the next upload.</summary>
+    public void LoseNextUpload() => _nextFault = Fault.UploadLost;
+
+    /// <summary>What the next upload should run into, which won't happen any more.</summary>
+    public Fault TakeFault()
+    {
+        var fault = _nextFault;
+        _nextFault = Fault.None;
+        return fault;
+    }
 
     /// <summary>All commits so far, in the order that decides which of two edits wins.</summary>
     public IReadOnlyList<ServerCommit> Commits

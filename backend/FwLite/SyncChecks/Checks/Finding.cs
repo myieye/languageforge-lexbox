@@ -60,6 +60,8 @@ public enum FindingKind
     CameBack,
     /// <summary>One of two edits made at the same time won, but not the one that should have.</summary>
     WrongWinner,
+    /// <summary>An edit counts as older than one that its author had already seen, so it can lose to the value that it replaced.</summary>
+    SortedTooEarly,
     /// <summary>Items of a list that nobody moved have changed places, or the only item that was moved isn't where it was put.</summary>
     WrongOrder,
     /// <summary>One of two edits made at the same time had to lose. It isn't a bug by itself, but each scenario says how often it happens.</summary>

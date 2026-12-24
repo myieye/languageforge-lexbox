@@ -11,7 +11,7 @@ dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --fi
 
 It needs Linux and Python 3.12 or older as `python3`. No Docker, no Postgres. `SYNC_CHECKS_KEEP_WORKSPACES=1` keeps the files, as for the other sync checks.
 
-Only the full run has these, and nothing starts it by itself:
+Only the full run has these, and nothing starts it by itself. [Random plans](#random-plans) have a longer run of their own.
 
 - `TheServerSendsWhileALargeProjectIsStillBeingWritten`, on sena-3. The small project is usually written before anyone can read it.
 - Four of the six orders in which three people can send a move, a delete and an edit
@@ -83,11 +83,44 @@ A failed Send/Receive leaves the server's FLEx project in one of two states:
 | Chorus's check of the files it has just committed | Goes back to the commit before, without the FW Lite edits |
 | The merge with someone else's work | Keeps the FW Lite edits, because they are committed by then |
 
+## Random plans
+
+`RandomRuns` lets two to four devices edit one small project at random and sync with Lexbox: people who are offline for a while, wrong clocks, lost answers, two devices of one person, and few objects, so that the edits collide. FLEx, Mercurial and FwHeadless have no part in it, so a plan takes a second or two instead of a minute.
+
+```sh
+dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~RandomRuns"        # 30 fixed seeds, about a minute
+SYNC_CHECKS_SEEDS=1000-1999 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~ManyRandomPlans" --logger "console;verbosity=detailed"
+```
+
+The second one tries every seed in the range and prints each kind of failure once, with all its seeds. `SYNC_CHECKS_SEEDS_WITH_OPEN_BUGS=1` adds steps that are known to go wrong, which plans avoid otherwise: syncs in the background, clocks that are more exact than Lexbox stores, entries without a lexeme form, and places between two items with the same position. Drop these exceptions from `PlanGenerator` when the bugs are fixed.
+
+**How a plan is judged.** Here the order of the commits decides everything, so `ExpectedProject` works out the one right result from the log and the commits' times, without the product. A device must show that after each of its steps, with what has reached it so far. At the end everybody syncs until nothing changes. Then all devices and a new download must show the same and have every commit, and replaying the whole history (`DataModel.RegenerateSnapshots`) must change neither what they show nor their snapshots.
+
+**When one fails.** The test shortens the plan as long as it fails in the same way, and prints it:
+
+```
+a joins
+b joins
+a moves s1 to e3
+b deletes e1
+a syncs
+b syncs
+```
+
+- A step is `<device> <what it does>`. `PlanRun` has all of them. `a2` is the second device of `a`.
+- `e` is an entry, `s` a sense, `x` an example sentence, `p` a part of speech and `d` a semantic domain. A project starts with three entries: `e1` has `s1` and `s2`, and `s1` has `x1` and `x2`, and so on.
+- `(only in the tables)` after a finding means that the snapshots are right and the tables made from them are not. `(until a replay)` means that both were wrong, and that a replay corrects them.
+
+**To keep it,** copy the lines into a new test in `PlanScenarios`. If it is an open bug, list it in `SimulatorKnownFailures` under that name.
+
+`SimulatorKnownFailures` also lists the fixed seeds that run into an open bug. When you change `PlanGenerator` or `CreateStart`, every seed does something else, so correct that list. It may only name bugs that have a scenario of their own.
+
 ## Not covered yet
 
-- Requests that never reach Lexbox, and answers to FwHeadless that get lost
+- Requests of FwHeadless that never reach Lexbox, and answers to it that get lost
 - Whether the sena-3 scenario would lose the race on a slower disk. It proves that sending starts before the file is written, and the edits arrived each time.
 - What the operating system hadn't written yet when the server was killed. A crash copy only has a half-written note of what is synced.
-- Random histories
+- Random plans with FLEx users and the server
+- In random plans: pictures, translations, comments, publications, complex form types, writing systems, formatting, syncing without Lexbox, and an app that is killed while it saves
 - Old versions of the app, media files and comments
 - Two threads at once: steps run one after another, and overlap only where a test asks for it

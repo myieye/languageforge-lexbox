@@ -67,6 +67,9 @@ public class EditLog
     /// <summary>Two places have completely synced, so each now has what either had. Only call it when they really have.</summary>
     public void Synced(string place, string otherPlace) => _reached[place] = _reached[otherPlace] = Reached(place).Union(Reached(otherPlace));
 
+    /// <summary>One place has completely received what another has, but not the other way round.</summary>
+    public void Received(string place, string from) => _reached[place] = Reached(place).Union(Reached(from));
+
     public ImmutableHashSet<int> Reached(string place) => _reached.GetValueOrDefault(place, []);
 
     /// <summary>The history as one place knows it. That is what has to be there now, whatever is still on its way.</summary>
