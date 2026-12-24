@@ -1,3 +1,4 @@
+using MiniLcm;
 using MiniLcm.Models;
 using SIL.LCModel;
 using SIL.LCModel.DomainServices;
@@ -23,7 +24,7 @@ public class ComplexFormTests(ITestOutputHelper output) : FootprintTests(output)
         };
     });
 
-    /// <summary>The link has to follow the sense. FwLite refuses a new link that names another entry than the sense's own.</summary>
+    /// <summary>FwLite leaves the link with the old entry, and sync has to repair it. A new link like that is refused.</summary>
     [Fact]
     public Task ComponentSense_MovedToAnotherEntryInFwLite() => Check(SyncedProject.Untidy, files =>
     {
@@ -33,7 +34,7 @@ public class ComplexFormTests(ITestOutputHelper output) : FootprintTests(output)
         {
             FirstInFwLite = api => api.CreateComplexFormComponent(Link(complexForm.Guid, component.Guid, sense.Guid)),
             InFwLite = api => api.MoveSense(target.Guid, sense.Guid, new(null, null), MoveKind.Reparent),
-            Edited = new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={target.Id}/{sense.Id}"),
+            Edited = new(sense.Id, "Sense.(owner)", target.Id),
             Expected = null,
         };
     });
