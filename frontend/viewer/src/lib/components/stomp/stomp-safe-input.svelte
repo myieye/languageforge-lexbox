@@ -3,6 +3,7 @@
   import {Input} from '../ui/input';
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
+  import {onEditorCommit} from '../editor/editor-root.svelte';
   import {useIdleService} from '$lib/services/idle-service.svelte';
 
   type Props = ComponentProps<typeof Input> & {onchange: () => void};
@@ -22,6 +23,7 @@
   }
 
   useIdleService().onLeaving(commitAnyChanges);
+  onEditorCommit(commitAnyChanges);
 
   let ref = $state<HTMLInputElement | null>(null);
 

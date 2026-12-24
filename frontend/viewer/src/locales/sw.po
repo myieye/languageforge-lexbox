@@ -1268,7 +1268,16 @@ msgid "Contexts"
 msgstr ""
 
 #: src/lib/author/NameDialog.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Continue"
+msgstr ""
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Continuing your unfinished entry."
+msgstr ""
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Continuing your unfinished word."
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -1743,6 +1752,10 @@ msgstr "Inapakua sasisho..."
 #: src/home/Server.svelte
 msgid "Downloading..."
 msgstr "Inapakua..."
+
+#: src/lib/entry-editor/comments/CommentThread.svelte
+msgid "Draft"
+msgstr ""
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Draft, only you can see it"
@@ -3404,7 +3417,7 @@ msgstr ""
 msgid "Not logged in, unable to open file"
 msgstr ""
 
-#: src/project/browse/EntryView.svelte
+#: src/lib/entry-editor/UnsavedAlert.svelte
 msgid "Not saved yet: your last changes will be saved when the connection is back."
 msgstr ""
 
@@ -4783,6 +4796,10 @@ msgstr "Anza mazungumzo"
 msgid "Start a conversation…"
 msgstr "Anza mazungumzo…"
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Start new"
+msgstr ""
+
 #. Screen-reader-only hint on Tasks list rows that open a task straight away (instead of showing a language list).
 #: src/project/tasks/TaskList.svelte
 msgid "Starts the task"
@@ -4983,6 +5000,10 @@ msgstr ""
 msgid "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 msgstr ""
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "The entry may not have been added. Try again when the connection is back."
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "The word's main form, for words that have none yet"
 #. Short description under the field name in the Tasks list.
@@ -5077,6 +5098,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
+msgstr ""
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "The word may not have been added. Try again when the connection is back."
 msgstr ""
 
 #. Relevant view: Lite
@@ -5421,6 +5446,14 @@ msgstr "Haiwezi kufungua katika FieldWorks"
 msgid "Unable to upload the picture"
 msgstr "Hakuwezi kupakia picha"
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Unfinished entry: {0}"
+msgstr ""
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Unfinished word: {0}"
+msgstr ""
+
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
 #: src/lib/activity/utils.ts
@@ -5495,6 +5528,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 #: src/lib/restore/use-restore-entry.ts
 #: src/project/browse/EntryMenu.svelte
@@ -5939,11 +5973,15 @@ msgstr ""
 msgid "Your changes will show the name #."
 msgstr ""
 
+#: src/lib/entry-editor/comments/CommentDialog.svelte
+msgid "Your comment may not have been sent. Try again when the connection is back."
+msgstr ""
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "Kamusi yako inaanza hapa"
 
-#: src/project/browse/EntryView.svelte
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
 msgstr ""
 

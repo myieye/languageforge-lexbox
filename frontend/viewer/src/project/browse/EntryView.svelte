@@ -1,10 +1,8 @@
 <script lang="ts">
   import {onDestroy, tick} from 'svelte';
-  import * as Alert from '$lib/components/ui/alert';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
-  import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -15,10 +13,10 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
-  import {useEntryAutosave, useNotifyNotSaved} from '$lib/entry-editor/entry-autosave.svelte';
-  import {copy} from '$lib/entry-editor/entry-persistence.svelte';
+  import {useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
+  import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
+  import {copy} from '$lib/entry-editor/copy';
   import {mergeEdit} from '$lib/entry-editor/merge-edit';
-  import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
@@ -118,17 +116,15 @@
     },
   );
 
+  const warnIfUnsaved = useWarnIfUnsaved();
   onDestroy(() => {
-    const [id, title] = [entryId, headwordTitle];
+    const left = entry && $state.snapshot(entry);
     // Later, because the fields save when they are removed
-    void tick().then(() => {
-      if (!autosave.interrupted || !autosave.hasUnsaved(id)) return;
-      AppNotification.display($t`Your last changes to "${title}" are not saved yet. They will be saved when the connection is back.`, {type: 'warning', timeout: 'long'});
-    });
+    if (left) void tick().then(() => warnIfUnsaved(left));
   });
 
   function snapshotEntry(entry: IEntry | undefined): IEntry | undefined {
-    // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before EntryPersistence gets it.
+    // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before it is compared.
     // (dirty fields immediately push their current dirty value into the entry object, which can corrupt the update diff.)
     shownSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
     deleted = !!entry?.deletedAt;
@@ -208,7 +204,6 @@
   const sticky = $derived(dictionaryPreview === 'sticky');
 
   let deleted = $state(false);
-  const commentDrafts = new SvelteMap<string, string>();
   const showCommentDialog = $derived(showComments && features.comments);
 
   const entryUnreadResource = resource(
@@ -320,16 +315,7 @@
           <DeletedEntryAlert deletionSynced={deletedEntry.current?.deletionSynced} {restore} />
         </div>
       {/if}
-      {#if autosave.interrupted}
-        <div class="mb-2 px-2">
-          <Alert.Root variant="destructive">
-            <Icon icon="i-mdi-alert-circle" />
-            <Alert.Description>
-              {$t`Not saved yet: your last changes will be saved when the connection is back.`}
-            </Alert.Description>
-          </Alert.Root>
-        </div>
-      {/if}
+      <UnsavedAlert />
     </header>
     <!-- The entry pane always renders; only the comments pane comes and goes, so opening or
          closing comments never re-creates the editor (same reason MasterDetailView keeps its
@@ -381,18 +367,14 @@
           class="flex min-h-0 min-w-0 flex-col"
         >
           <!-- Another word, another panel: a comment started for one word must not end up on the next. -->
-          {#key entry.id}
-            {@const draftId = entry.id}
-            <CommentDialog
-              bind:open={() => showCommentDialog, (v) => showComments = v}
-              subjectType={SubjectType.Entry}
-              subjectId={entry.id}
-              unreadComments={entryUnreadResource.current}
-              bind:newThreadText={() => commentDrafts.get(draftId) ?? '', (text) => commentDrafts.set(draftId, text)}
-              onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
-              class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
-            />
-          {/key}
+          <CommentDialog
+            bind:open={() => showCommentDialog, (v) => showComments = v}
+            subjectType={SubjectType.Entry}
+            subjectId={entry.id}
+            unreadComments={entryUnreadResource.current}
+            onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
+            class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
+          />
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>

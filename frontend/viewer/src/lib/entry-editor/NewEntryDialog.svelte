@@ -14,7 +14,7 @@
   import * as Dialog from '$lib/components/ui/dialog';
   import {useSaveHandler} from '../services/save-event-service.svelte';
   import {useMiniLcmApi} from '$lib/services/service-provider';
-  import {defaultEntry, defaultSense} from '../utils';
+  import {defaultEntry, defaultSense, randomId} from '../utils';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
   import {useWritingSystemService, usePublications} from '$project/data';
   import {useDialogsService} from '$lib/services/dialogs-service.js';
@@ -30,14 +30,33 @@
   import AddSenseButton from './object-editors/AddSenseButton.svelte';
   import type {WsInputNote} from '$lib/components/field-editors';
   import {entityConfig, findField, type EntryFieldId} from '$lib/views/entity-config';
-  import {showsField} from '$lib/views/view-data';
+  import {showsField, type View} from '$lib/views/view-data';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import type {LexemeFormProblem} from '$project/data/morph-type-markers';
   import {newEntryFields} from './new-entry-fields';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
+  import {useDrafts} from './drafts.svelte';
+  import {useEntryAutosave} from './entry-autosave.svelte';
+  import {changedTexts, same} from './merge-edit';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
+  import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
+
+  type Request = {entry: Partial<IEntry>, sense?: Partial<Omit<ISense, 'partOfSpeechId'>>};
+  type Draft = {
+    entry: IEntry,
+    sense?: ISense,
+    /** What the dialog was opened with */
+    request: Request,
+    /** The view it was typed in, so that no field with text is hidden */
+    view: View,
+    pickedMorphType?: MorphTypeKind,
+    hasMainPublication: boolean,
+    /** What was sent to be added, if there was no answer yet: it may have been added. */
+    sent?: IEntry,
+  };
 
   let open = $state(false);
-  useBackHandler({addToStack: () => open, onBack: () => open = false, key: 'new-entry-dialog'});
+  useBackHandler({addToStack: () => open, onBack: close, key: 'new-entry-dialog'});
   let loading = $state(false);
 
   let entry = $state(defaultEntry());
@@ -53,9 +72,12 @@
   dialogsService.invokeNewEntryDialog = openWithValue;
   const api = useMiniLcmApi();
   const saveHandler = useSaveHandler();
+  const autosave = useEntryAutosave();
+  const drafts = useDrafts<Draft>('new-entry');
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
+  let hasMainPublication = false;
   let addMainPublicationPromise: Promise<void> | undefined;
 
   // Watch for changes in the open state to detect when the dialog is closed
@@ -121,6 +143,7 @@
     // we might already be creating something
     if (loading) return;
     if (!requester) throw new Error('No requester');
+    const {resolve} = requester;
 
     loading = true;
     try {
@@ -138,14 +161,34 @@
 
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
-      await saveHandler.handleSave(() => api.createEntry(entrySnapshot, createEntryOptions.asIs));
-      requester.resolve(entrySnapshot);
+      creatingId = entrySnapshot.id;
+      await saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(entrySnapshot)));
+      drafts.delete(entrySnapshot.id);
+      if (entry.id !== entrySnapshot.id) return; // closed meanwhile
+      resolve(entrySnapshot);
       requester = undefined;
       open = false;
+    } catch (error) {
+      if (!(error instanceof ConnectionLostError)) throw error;
+      errors = [pt($t`The entry may not have been added. Try again when the connection is back.`, $t`The word may not have been added. Try again when the connection is back.`, viewService.currentView)];
     } finally {
+      creatingId = undefined;
       loading = false;
     }
   }
+
+  async function createOrUpdate(newEntry: IEntry): Promise<void> {
+    const sent = drafts.get(newEntry.id)?.sent;
+    if (sent && (await api.getEntriesByIds([newEntry.id])).length) {
+      if (!same(sent, newEntry)) autosave.save(sent, newEntry);
+      return;
+    }
+    storeDraft(newEntry);
+    await api.createEntry(newEntry, createEntryOptions.asIs);
+  }
+
+  /** The word that is being added, also after the dialog closed */
+  let creatingId: string | undefined;
 
   let errors: string[] = $state([]);
   function validateEntry(): boolean {
@@ -162,13 +205,18 @@
     return errors.length === 0;
   }
 
-  let entryTemplate = $state<Partial<IEntry>>();
-  let senseTemplate = $state<Partial<Omit<ISense, 'partOfSpeechId'>>>();
+  let request = $state.raw<Request>({entry: {}});
+  const entryTemplate = $derived(request.entry);
+  const senseTemplate = $derived(request.sense);
   const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
   const showSense = $derived(fields.some(id => findField('sense', id)));
   // The searched text's writing system shows too, even if the view hides it
   const lexemeFormWs = $derived(writingSystemService.filterWs(writingSystemService.vernacular, view.vernacular
     && [...view.vernacular, ...Object.keys(entryTemplate?.lexemeForm ?? {}).map(wsId => ({wsId}))]));
+  /** The dialog shows an unfinished word from before */
+  let continuing = $state(false);
+  /** An unfinished word from before that isn't what the user asked for now */
+  let offered = $state.raw<Draft>();
   let publishInIsFromTemplate = $state<boolean>();
   $effect(() => {
     if (publishInIsFromTemplate !== false) { // never overwrite once set to false
@@ -190,26 +238,98 @@
     }
   });
 
-  function openWithValue(newEntry: Partial<IEntry>, newSense?: Partial<Omit<ISense, 'partOfSpeechId'>>): Promise<IEntry | undefined> {
+  function openWithValue(newEntry: Partial<IEntry>, newSense?: Request['sense']): Promise<IEntry | undefined> {
     return new Promise<IEntry | undefined>((resolve) => {
       if (requester) requester.resolve(undefined);
       requester = { resolve };
 
-      view = viewService.currentView;
-      entryTemplate = newEntry;
-      senseTemplate = newSense;
-
-      const tmpEntry = defaultEntry();
-      publishInIsFromTemplate = undefined;
-      entry = {...tmpEntry, ...newEntry, senses: [], id: tmpEntry.id};
-      morphType.reset();
-      addMainPublicationPromise = addMainPublication(entry.id);
-      if (showSense) addSense();
-      else sense = undefined;
-
-      errors = [];
+      const unfinished = drafts.newestFirst.filter(draft => draft.entry.id !== creatingId);
+      const {lexemeForm} = newEntry;
+      const wanted = lexemeForm
+        ? unfinished.find(({entry, request}) => same(lexemeForm, request.entry.lexemeForm) || same(lexemeForm, entry.lexemeForm))
+        : unfinished[0];
+      requested = {entry: newEntry, sense: newSense};
+      if (wanted) continueDraft(wanted);
+      else startNew(unfinished[0]);
       open = true;
     });
+  }
+
+  let requested: Request = {entry: {}};
+
+  function startNew(otherDraft?: Draft) {
+    view = viewService.currentView;
+    request = requested;
+    offered = otherDraft;
+    continuing = false;
+    const tmpEntry = defaultEntry();
+    publishInIsFromTemplate = undefined;
+    entry = {...tmpEntry, ...request.entry, senses: [], id: tmpEntry.id};
+    morphType.reset();
+    hasMainPublication = false;
+    addMainPublicationPromise = addMainPublication(entry.id);
+    if (showSense) addSense();
+    else sense = undefined;
+    errors = [];
+  }
+
+  function continueDraft(draft: Draft) {
+    view = draft.view;
+    request = draft.request;
+    offered = undefined;
+    continuing = true;
+    publishInIsFromTemplate = partOfSpeechIsFromTemplate = semanticDomainIsFromTemplate = false;
+    // Another id until it was sent: a window opened from this one has a copy, and may have added that
+    const id = draft.sent ? draft.entry.id : randomId();
+    entry = {...structuredClone(draft.entry), id};
+    sense = draft.sense && {...structuredClone(draft.sense), id: draft.sent ? draft.sense.id : randomId(), entryId: id};
+    hasMainPublication = draft.hasMainPublication;
+    addMainPublicationPromise = hasMainPublication ? undefined : addMainPublication(entry.id);
+    morphType.reset(draft.pickedMorphType);
+    errors = [];
+    drafts.delete(draft.entry.id);
+    storeDraft(draft.sent);
+  }
+
+  /** Not the notice above it: Enter there would throw the draft away. */
+  function focusFirstField(event?: Event) {
+    // the view's hidden fields are in the page too
+    const field = [...dialogContent?.querySelectorAll<HTMLElement>('[data-field-id] input') ?? []].find(input => input.checkVisibility());
+    if (!field) return;
+    event?.preventDefault();
+    field.focus();
+  }
+
+  function keepDraft() {
+    if (!open) return;
+    editor?.commitFields();
+    const typed = {...$state.snapshot(entry), senses: sense ? [$state.snapshot(sense)] : []};
+    const sent = drafts.get(entry.id)?.sent;
+    if (sent || changedTexts({...defaultEntry(), ...request.entry, morphType: entry.morphType}, typed).length) storeDraft(sent);
+    else drafts.delete(entry.id);
+  }
+
+  function storeDraft(sent?: IEntry) {
+    drafts.set(entry.id, {
+      entry: {...$state.snapshot(entry), senses: []},
+      sense: $state.snapshot(sense),
+      request: $state.snapshot(request),
+      view,
+      pickedMorphType: morphType.picked,
+      hasMainPublication,
+      sent,
+    });
+  }
+  useIdleService().onLeaving(keepDraft);
+
+  function close() {
+    keepDraft();
+    open = false;
+  }
+
+  function discard() {
+    drafts.delete(entry.id);
+    open = false;
   }
 
   // Add the project's main publication to a new entry; the user can remove it when the publish-in field is shown.
@@ -218,7 +338,9 @@
   async function addMainPublication(entryId: string) {
     if (!publicationService.loaded) await publicationService.refetch();
     const main = publicationService.mainPublication;
-    if (!main || entry.id !== entryId) return; // dialog moved on while we awaited
+    if (entry.id !== entryId) return; // dialog moved on while we awaited
+    hasMainPublication = true;
+    if (!main) return;
     if (!entry.publishIn.some(p => p.id === main.id)) {
       entry.publishIn = [...entry.publishIn, main];
     }
@@ -259,10 +381,10 @@
   {#if publishInIsFromTemplate}{@render fromActiveFilter()}{/if}
 {/snippet}
 
-<Dialog.Root bind:open={open}>
+<Dialog.Root bind:open={() => open, (value) => { if (!value) close(); }}>
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
-  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown}
+  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onOpenAutoFocus={focusFirstField}
     class="grid-rows-[auto_1fr] sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
@@ -271,6 +393,19 @@
       headword lists widen the dialog instead of truncating.
       Only this div scrolls, so the buttons stay in reach; -m-1 p-1 keeps it from clipping focus rings -->
     <div class="min-w-0 min-h-0 overflow-y-auto -m-1 p-1">
+      {#if continuing}
+        <div role="status" class="mb-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
+          {pt($t`Continuing your unfinished entry.`, $t`Continuing your unfinished word.`, viewService.currentView)}
+          <Button variant="outline" size="xs" onclick={() => { drafts.delete(entry.id); startNew(); focusFirstField(); }}>{$t`Start new`}</Button>
+        </div>
+      {:else if offered}
+        {@const draft = offered}
+        {@const headword = writingSystemService.viewBestHeadword(draft.entry, viewService.currentView)}
+        <div role="status" class="mb-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
+          <span class="truncate">{pt($t`Unfinished entry: ${headword}`, $t`Unfinished word: ${headword}`, viewService.currentView)}</span>
+          <Button variant="outline" size="xs" onclick={() => { keepDraft(); continueDraft(draft); focusFirstField(); }}>{$t`Continue`}</Button>
+        </div>
+      {/if}
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
       <OverrideFields shownFields={[...fields, ...(morphType.showPicker ? ['morphType'] as const : [])]}
         overrides={{vernacular: view.vernacular, analysis: view.analysis}}>
@@ -297,7 +432,7 @@
         </Editor.Root>
       </OverrideFields>
       <DuplicateCheckSection entry={storedEntry} {sense}
-        onNavigateToEntry={() => open = false} />
+        onNavigateToEntry={close} />
     </div>
     {#if errors.length}
       <div class="text-end space-y-2">
@@ -307,7 +442,7 @@
       </div>
     {/if}
     <Dialog.DialogFooter>
-      <Button onclick={() => open = false} variant="secondary">{$t`Cancel`}</Button>
+      <Button onclick={discard} variant="secondary">{$t`Cancel`}</Button>
       <Button onclick={e => createEntry(e)} {loading}>
         {pt($t`Create Entry`, $t`Add Word`, viewService.currentView)}
       </Button>

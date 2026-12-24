@@ -12,6 +12,7 @@
   import {t} from 'svelte-i18n-lingui';
   import LocalizationPicker from '$lib/i18n/LocalizationPicker.svelte';
   import type {IProjectModel} from '$lib/dotnet-types';
+  import {forgetProject} from '$lib/utils/try-storage';
   import ThemePicker from '$lib/components/ThemePicker.svelte';
   import {Button} from '$lib/components/ui/button';
   import FwLiteLogo from '$lib/components/FwLiteLogo.svelte';
@@ -71,6 +72,7 @@
       })) return;
       deletingProject = project.code;
       await projectsService.deleteProject(project.code);
+      forgetProject('crdt', project.code);
       await refreshProjects();
     } finally {
       deletingProject = undefined;

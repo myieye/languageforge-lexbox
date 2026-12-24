@@ -69,6 +69,20 @@ test.describe('New entry fields', () => {
     await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'gloss']);
   });
 
+  test('an unfinished word keeps the fields it was typed in', async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    const dialog = await openNewEntryDialog(page);
+    await dialog.locator('[data-field-id="citationForm"] input').first().fill('typed-citation');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    await useCustomView(page, {entry: ['lexemeForm'], sense: ['gloss']});
+    await openNewEntryDialog(page);
+    await expect(dialog.locator('[data-field-id="citationForm"] input').first()).toHaveValue('typed-citation');
+    await dialog.getByRole('button', {name: 'Start new'}).click();
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'gloss']);
+  });
+
   test('the morph type follows the view, not its base', async ({page}) => {
     await new DemoProjectPage(page).goto();
     await useCustomView(page, {entry: ['lexemeForm', 'morphType'], base: ViewBase.FwLite, name: 'Lite with morph type'});

@@ -122,5 +122,9 @@ you're typing. If the connection is lost, a red message above the word says so, 
 changes are saved when it is back. If a change can't be saved, a message shows the text you
 typed, so you can copy it.
 
+Closing a task saves what you typed too. If you choose **Skip**, your text is kept until that word
+comes up again. A new word, meaning, example or comment that you didn't finish is also kept until
+you add it, choose **Cancel** or close the app.
+
 See [How sync works](/fw-lite/how-sync-works) for what happens to your changes, what to do
 if someone doesn't see them, and how FieldWorks Classic fits in.

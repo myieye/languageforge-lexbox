@@ -56,7 +56,7 @@ import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteSha
 import {initProjectStorage} from '$lib/storage';
 import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
 import {demoSyncService, type DemoSyncState} from './demo-sync-state';
-import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
 import {findTextMatches} from '$lib/utils/text-match';
 import {useCustomViewService} from '$project/data/custom-view-service.svelte';
@@ -123,6 +123,8 @@ const mockJsEventListener: IJsEventListener = {
   lastEvent: () => Promise.resolve(undefined)
 };
 
+const DEMO_USER = {authorId: 'demo-user', authorName: 'Demo user'};
+
 export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   #morphTypesService: MorphTypesService;
   #writingSystemService: WritingSystemService;
@@ -175,6 +177,25 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           projectCode: inMemoryLexboxApi.projectName,
           projectType: 'crdt',
         });
+      },
+      async enableComments(userId = DEMO_USER.authorId) {
+        inMemoryLexboxApi.enableComments();
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+          projectData: {
+            name: inMemoryLexboxApi.projectName,
+            code: inMemoryLexboxApi.projectName,
+            id: 'demo',
+            clientId: 'demo',
+            role: UserProjectRole.Editor,
+            lastUserId: userId,
+            lastUserName: DEMO_USER.authorName,
+          },
+        });
+        await projectContext.refetchFeatures();
       },
       setProjectRole(role: UserProjectRole) {
         // The demo has no project data (so it counts as local and manageable) until a test sets a role.
@@ -305,6 +326,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   #write = true;
   /** Test-only: see setSyncState */
   #sync = false;
+  #comments = false;
+
+  enableComments() {
+    this.#comments = true;
+  }
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   setWrite(write: boolean) {
@@ -319,6 +345,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       audio: true,
       customViews: true,
       plugins: true,
+      comments: this.#comments,
+      commentWrite: this.#comments,
     } satisfies IMiniLcmFeatures);
   }
 
@@ -370,12 +398,13 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const now = new Date().toISOString();
     const createdThread = {
       ...thread,
-      authorId: thread.authorId ?? firstComment.authorId,
-      authorName: thread.authorName ?? firstComment.authorName,
+      authorId: thread.authorId ?? firstComment.authorId ?? DEMO_USER.authorId,
+      authorName: thread.authorName ?? firstComment.authorName ?? DEMO_USER.authorName,
       createdAt: thread.createdAt || now,
       updatedAt: thread.updatedAt || now,
     };
     const createdComment = {
+      ...DEMO_USER,
       ...firstComment,
       commentThreadId: createdThread.id,
       createdAt: firstComment.createdAt || now,
@@ -389,6 +418,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   addUserComment(threadId: string, comment: IUserComment): Promise<IUserComment> {
     const now = new Date().toISOString();
     const createdComment = {
+      ...DEMO_USER,
       ...comment,
       commentThreadId: threadId,
       createdAt: comment.createdAt || now,

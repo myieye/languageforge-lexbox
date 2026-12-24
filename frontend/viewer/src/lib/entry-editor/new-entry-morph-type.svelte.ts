@@ -123,9 +123,13 @@ export class NewEntryMorphType {
     return this.showPicker !== before.showPicker || Object.keys(this.shownProblems).some(wsId => !before.problems.includes(wsId));
   }
 
-  reset(): void {
+  get picked(): MorphTypeKind | undefined {
+    return this.#picked;
+  }
+
+  reset(picked?: MorphTypeKind): void {
     this.#unusual = false;
-    this.#picked = undefined;
+    this.#picked = picked;
     this.announced = undefined;
     this.#settledKind.setImmediately(undefined);
     this.#settledProblems.setImmediately({});

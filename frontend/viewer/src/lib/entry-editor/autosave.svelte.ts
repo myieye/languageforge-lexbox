@@ -1,6 +1,7 @@
 import {onDestroy} from 'svelte';
 
 import {ConnectionLostError, isConnectionLost, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
+import {tryStorage} from '$lib/utils/try-storage';
 import {logError} from '$lib/errors/global-errors';
 import {changedTexts, mergeEdits, same, type Edit} from './merge-edit';
 
@@ -146,12 +147,4 @@ export class Autosave<T extends {id: string}> {
 /** Edits after an interrupted one can't be sent, because it isn't known what they are based on. */
 function isInterrupted<T>(edits: UnsavedEdit<T>[]): boolean {
   return edits.length > 0 && edits[0].status !== 'sent';
-}
-
-function tryStorage<R>(action: (storage: Storage) => R): R | undefined {
-  try {
-    return action(sessionStorage);
-  } catch (error) {
-    console.warn('Session storage is full or blocked', error);
-  }
 }
