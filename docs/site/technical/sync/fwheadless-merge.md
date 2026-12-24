@@ -85,6 +85,21 @@ morph types are synced before entries, because entries reference them. Complex f
 reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
+## Resetting the hg repo
+
+An admin's project reset deletes FwHeadless's Mercurial working copy, but not its Harmony database or the snapshot.
+The next merge clones whatever is in the repo by then and compares it with that snapshot. An older backup therefore
+looks like a FieldWorks project in which everything since then was deleted or changed back, and the merge does the
+same in Harmony, for everyone. Backups with everything from the last merge are fine.
+
+Deleting the snapshot doesn't help. The next job imports, which adds nothing to a Harmony database that already has
+the entries, and then saves a snapshot of it. The merge after that deletes the newer entries.
+
+What does work is a snapshot from the time of the backup: sync Harmony only (`POST /api/fw-lite/sync/sync-harmony/{projectId}`),
+and then regenerate the snapshot at the last Harmony commit from before the backup
+(`POST /api/fw-lite/sync/regenerate-snapshot/{projectId}?commitId=...`, admins only). The merge then sees the newer
+entries as FieldWorks Lite's, and adds them to FwData.
+
 ## Failure modes
 
 A job ends in success (with counts of the changes made on each side) or a failure that names the step: the
