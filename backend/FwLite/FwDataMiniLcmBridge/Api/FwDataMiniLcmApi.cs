@@ -194,8 +194,14 @@ public class FwDataMiniLcmApi(
             "Remove writing system",
             async () =>
             {
+                // Asking the manager isn't enough: it also finds definitions that are left over in the project folder
+                var isNew = !WritingSystemContainer.VernacularWritingSystems.Concat(WritingSystemContainer.AnalysisWritingSystems)
+                    .Any(existing => existing.Id == writingSystem.WsId);
                 Cache.ServiceLocator.WritingSystemManager.GetOrSet(writingSystem.WsId.Code, out ws);
                 ws.Abbreviation = writingSystem.Abbreviation;
+                // FieldWorks only knows the names of registered languages, not of private-use ones.
+                // The code stands in for a missing name, so it isn't one.
+                if (isNew && !string.IsNullOrEmpty(writingSystem.Name) && writingSystem.Name != writingSystem.WsId.Code) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
                 // writingSystem.Font is intentionally not applied: we want to default to liblcm's per-language default.
                 // If FwLite ever lets users pick fonts, revisit this and UpdateWritingSystemProxy.Font (which already applies changes)
                 switch (type)
