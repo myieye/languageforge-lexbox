@@ -109,7 +109,9 @@
   let entriesList: EntriesList | undefined = $state();
 
   // The word may have been deleted while another page was open. Read before MasterDetailView changes it.
-  const restoredId = untrack(() => browseState.selectedId);
+  // One that the URL asks for stays selected: EntryView offers to restore it.
+  const idInUrl = new URLSearchParams(location.search).get(BrowseParam.EntryId);
+  const restoredId = untrack(() => browseState.selectedId === idInUrl ? '' : browseState.selectedId);
   onMount(async () => {
     if (!restoredId || await projectContext.maybeApi?.getEntry(restoredId)) return;
     if (browseState.selectedId === restoredId) browseState.selectedId = '';
