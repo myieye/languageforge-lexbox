@@ -12,6 +12,7 @@ describe('changeKind', () => {
     expect(changeKind('Sense')).toBe('sense');
     expect(changeKind('ExampleSentence')).toBe('example');
     expect(changeKind('ComplexFormComponent')).toBe('complexFormComponent');
+    expect(changeKind('Variant')).toBe('variant');
     expect(changeKind('PartOfSpeech')).toBe('object');
     expect(changeKind('WritingSystem')).toBe('object');
     expect(changeKind('Unknown')).toBe('unknown');
@@ -41,6 +42,10 @@ describe('changeBadge', () => {
   it('calls a deleted component link removed', () => {
     expect(changeBadge('complexFormComponent', {before: x, reorder: false})).toBe('removed');
     expect(changeBadge('complexFormComponent', {after: x, reorder: false})).toBe('added');
+  });
+
+  it('calls a deleted variant link removed', () => {
+    expect(changeBadge('variant', {before: x, reorder: false})).toBe('removed');
   });
 
   it('marks a reorder as moved', () => {

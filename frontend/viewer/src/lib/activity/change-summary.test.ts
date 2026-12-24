@@ -147,6 +147,20 @@ describe('describeChange', () => {
       .toEqual([{kind: 'addItem', entity: 'entry', fieldId: 'complexFormTypes', label: 'Compound'}]);
   });
 
+  it('describes what happened to a variant link', () => {
+    const facts = ['AddVariantChange', 'delete:Variant', 'jsonPatch:Variant', 'AddVariantTypeChange', 'RemoveVariantTypeChange', 'ReorderVariantTypeChange']
+      .map(type => describeChange(changeEntity({'$type': type, EntityId: 'v'})));
+    expect(facts).toEqual([
+      [{kind: 'variantLink', action: 'add'}],
+      [{kind: 'variantLink', action: 'remove'}],
+      [{kind: 'variantLink', action: 'change'}],
+      [{kind: 'variantType', action: 'add'}],
+      [{kind: 'variantType', action: 'remove'}],
+      [{kind: 'variantType', action: 'reorder'}],
+    ]);
+    expect(facts.map(([fact]) => factCategory(fact))).toEqual(['added', 'removed', 'changed', 'added', 'removed', 'reordered']);
+  });
+
   it('describes removing a publication without a label (id only)', () => {
     expect(describeChange(changeEntity({'$type': 'RemovePublicationChange', PublicationId: 'p', EntityId: 'e'})))
       .toEqual([{kind: 'removeItem', entity: 'entry', fieldId: 'publishIn'}]);
@@ -270,13 +284,6 @@ describe('describeChange', () => {
   const INTENTIONALLY_GENERIC = new Set<string>([
     'create:pendingUpload',
     'set:remote-resource-metadata',
-    // Variant links aren't shown in the app yet
-    'AddVariantChange',
-    'jsonPatch:Variant',
-    'delete:Variant',
-    'AddVariantTypeChange',
-    'RemoveVariantTypeChange',
-    'ReorderVariantTypeChange',
   ]);
 
   it('handles every backend change type (generated list) or allows it as intentionally generic', () => {
