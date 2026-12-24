@@ -37,4 +37,21 @@ describe('useSemanticDomainSearch', () => {
     expect(search('choir')).toEqual([]);
     expect(search('chanter')).toHaveLength(1);
   });
+
+  it('tries again when the English words fail to load', async () => {
+    const load = vi.fn<() => Promise<Record<string, string>>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({[SING.id]: 'choir'});
+    const errors: unknown[] = [];
+    const onError = (error: unknown) => errors.push(error);
+    process.on('unhandledRejection', onError);
+    try {
+      const {search} = useSemanticDomainSearch(load);
+      expect(search('sing')).toHaveLength(1);
+      await vi.waitFor(() => expect(errors).toHaveLength(1)); // reported like any other error
+      search('choir');
+      await vi.waitFor(() => expect(search('choir')).toHaveLength(1));
+      expect(load).toHaveBeenCalledTimes(2);
+    } finally {
+      process.off('unhandledRejection', onError);
+    }
+  });
 });

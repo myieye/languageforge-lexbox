@@ -14,13 +14,22 @@ async function importExampleWords(): Promise<Record<string, string>> {
  * Finds semantic domains by code, name and, in projects that use English for analysis,
  * by the example words of the standard domains.
  */
-export function useSemanticDomainSearch() {
+export function useSemanticDomainSearch(importWords = importExampleWords) {
   const semanticDomains = useSemanticDomains();
   const writingSystemService = useWritingSystemService();
   const usesEnglish = $derived(writingSystemService.analysisNoAudio.some(({wsId}) => /^en(-|$)/i.test(wsId)));
 
   let exampleWords = $state.raw<Record<string, string>>({});
   let loading: Promise<void> | undefined;
+
+  async function loadExampleWords() {
+    try {
+      exampleWords = await importWords();
+    } catch (error) {
+      loading = undefined; // so the next search tries again
+      throw error;
+    }
+  }
 
   function name(domain: Domain) {
     return writingSystemService.pickBestAlternative(domain.name, 'analysis');
@@ -39,7 +48,7 @@ export function useSemanticDomainSearch() {
 
   function search(filter: string) {
     // Half a megabyte, so only once somebody searches; the results refresh when it's there.
-    if (usesEnglish) loading ??= importExampleWords().then((words) => void (exampleWords = words));
+    if (usesEnglish) loading ??= loadExampleWords();
     return index.search(filter);
   }
 
