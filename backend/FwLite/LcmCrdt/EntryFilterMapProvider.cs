@@ -26,6 +26,8 @@ public class EntryFilterMapProvider : EntryFilterMapProvider<Entry>
         e => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations)));
     public override Func<string, object>? EntrySensesExampleSentencesTranslationsConverter =>
         EntryFilter.NormalizeEmptyToEmptyList<Translation>;
+    public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesSentenceTranslation =>
+        (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Where(example => Json.HasPlainText(example.Sentence)).Select(example => Json.TranslationsPlainText(Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations)), ws));
     public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesTranslationsText =>
         (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Json.TranslationsPlainText(Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations)), ws));
     //Sql.Property reaches the raw jsonb column (like SemanticDomains) so the empty-list check compares the column (= '[]').

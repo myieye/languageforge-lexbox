@@ -3,7 +3,7 @@
   import * as Drawer from '$lib/components/ui/drawer';
   import * as Editor from '$lib/components/editor';
   import {Button, XButton} from '$lib/components/ui/button';
-  import {type Task, TasksService} from './tasks-service';
+  import {type Task, TasksService, useTasksService} from './tasks-service';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
   import RootFields from '$lib/views/RootFields.svelte';
   import SenseEditorPrimitive from '$lib/entry-editor/object-editors/SenseEditorPrimitive.svelte';
@@ -21,6 +21,10 @@
   import {findObject, objectOf, withSubject, type SubjectObject} from './task-edit.svelte';
   import type {Overrides} from '$lib/views/view-data';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
+  import WritingSystemName from './WritingSystemName.svelte';
+  import {subjectsFrom} from './round-total';
+  import {useProjectContext} from '$project/project-context.svelte';
+  import {watch} from 'runed';
   import {pt} from '$lib/views/view-text';
   import {onDestroy, untrack} from 'svelte';
   import type {ReadonlyDeep} from 'type-fest';
@@ -218,14 +222,37 @@
       target?.scrollIntoView({block: 'nearest'});
     });
   });
+
+  const tasksService = useTasksService();
+  const taskWs = $derived(tasksService.writingSystemOf(task));
+
+  const projectContext = useProjectContext();
+  // Counted when the drawer opens and then kept, so that saving doesn't move the goal.
+  let countedTotal = $state<number>();
+  let latestCount = 0;
+  // derived, or watch would count again for every next word
+  const isOpen = $derived(!!entry);
+  const taskId = $derived(task.id);
+  watch([() => isOpen, () => taskId], () => {
+    countedTotal = undefined;
+    const thisCount = ++latestCount;
+    if (!entry) return;
+    const alreadyDone = completed;
+    void subjectsFrom(projectContext.api, task, entry, total - alreadyDone).then(count => {
+      if (thisCount === latestCount) countedTotal = alreadyDone + count;
+    });
+  });
+  // More than counted when a sync adds something to fill in meanwhile.
+  const shownTotal = $derived(countedTotal && Math.max(countedTotal, completed));
+  const progressText = $derived(shownTotal ? $t`${completed} of ${shownTotal} done` : undefined);
 </script>
 
 <Drawer.Root bind:open={() => !!entry, open => {if (!open) close();}}>
   <Drawer.Content class="mx-auto max-w-4xl">
     <XButton onclick={close} class="absolute right-2 top-2 z-10" />
     <Drawer.Header class="flex-row flex-nowrap items-center gap-3 pe-10">
-      <Progress value={completed} max={total} class="h-3 flex-1" aria-label={$t`Progress`} aria-valuetext={$t`${completed} of ${total} done`} />
-      <span class="text-sm text-muted-foreground tabular-nums whitespace-nowrap" aria-hidden="true">{$t`${completed} of ${total} done`}</span>
+      <Progress value={completed} max={shownTotal ?? total} class="h-3 flex-1" aria-label={$t`Progress`} aria-valuetext={progressText} />
+      <span class="text-sm text-muted-foreground tabular-nums whitespace-nowrap" aria-hidden="true">{progressText}</span>
 <!--      <Drawer.Title class="text-3xl text-center">{entry ? writingSystemService.headword(entry) : ''}</Drawer.Title>-->
     </Drawer.Header>
     <UnsavedAlert />
@@ -241,6 +268,7 @@
       </div>
       <div class="flex flex-col gap-4 p-4 pb-0">
         <Separator/>
+        {#if taskWs}<p class="-mb-3"><WritingSystemName ws={taskWs} /></p>{/if}
         <p class="text-lg">
           {pt(currentTask.prompt, viewService.currentView)}
         </p>

@@ -13,6 +13,9 @@ public abstract class EntryFilterMapProvider<T>
     public abstract Expression<Func<T, string, object>> EntrySensesExampleSentencesSentence { get; }
     public abstract Expression<Func<T, object?>> EntrySensesExampleSentencesTranslations { get; }
     public virtual Func<string, object>? EntrySensesExampleSentencesTranslationsConverter { get; } = null;
+    //EntrySensesExampleSentencesTranslationsText, but only for examples that have a sentence in some writing system,
+    //so "=" means there is a sentence left to translate
+    public abstract Expression<Func<T, string, object>> EntrySensesExampleSentencesSentenceTranslation { get; }
     //one value per example sentence: its non-empty translations in the writing system, joined with TranslationSeparator,
     //so "=" means none has text and "contains" can't match across two translations
     public const string TranslationSeparator = "";

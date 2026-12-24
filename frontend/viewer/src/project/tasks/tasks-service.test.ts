@@ -199,9 +199,9 @@ describe('tasks service', () => {
         expect(fields.map(f => [f.fieldId, f.writingSystems.map(ws => ws.wsId)])).toStrictEqual([['sentence', ['fr']]]);
       });
 
-      it('filters on the translation text of examples with a sentence', () => {
+      it('filters on examples with a sentence', () => {
         expect(translationTask.gridifyFilter)
-          .toBe('(Senses.ExampleSentences.Sentence[en]!=), Senses.ExampleSentences.Translations.Text[en]=');
+          .toBe('(Senses.ExampleSentences.Sentence[en]!=), Senses.ExampleSentences.SentenceTranslation[en]=');
       });
     });
 

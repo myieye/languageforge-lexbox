@@ -190,7 +190,6 @@ msgstr "{0} MB"
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #: src/project/tasks/SubjectPopup.svelte
-#: src/project/tasks/SubjectPopup.svelte
 msgid "{0} of {1} done"
 msgstr "{0} of {1} done"
 
@@ -854,8 +853,8 @@ msgstr "audio"
 #. Also in the Tasks list: group heading and screen-reader label (on a microphone icon) for tasks on recorded audio languages. Opposite of "Written".
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/tasks/TaskList.svelte
-#: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
+#: src/project/tasks/WritingSystemName.svelte
 msgid "Audio"
 msgstr "Audio"
 
@@ -2484,9 +2483,23 @@ msgstr "Font"
 msgid "For any other inquiries, feel free to send us an email."
 msgstr "For any other inquiries, feel free to send us an email."
 
+#. Relevant view: Classic
+#. Lite view equivalent: "For words that have neither yet"
+#. Short description under a field name in the Tasks list. Neither = neither of the two fields the task is named after.
+#: src/project/tasks/tasks-service.ts
+msgid "For entries that have neither yet"
+msgstr "For entries that have neither yet"
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "For morph type {0}, type \"{1}\"."
 msgstr "For morph type {0}, type \"{1}\"."
+
+#. Relevant view: Lite
+#. Classic view equivalent: "For entries that have neither yet"
+#. Short description under a field name in the Tasks list. Neither = neither of the two fields the task is named after.
+#: src/project/tasks/tasks-service.ts
+msgid "For words that have neither yet"
+msgstr "For words that have neither yet"
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "From a USB drive or shared folder"
@@ -2638,7 +2651,6 @@ msgstr "Hasn't asked to join"
 #. Sort results by headword/main entry form (alphabetically)
 #. Related: "Auto" (default smart sort), "Best match" (relevance)
 #: src/project/browse/sort/SortMenu.svelte
-#: src/project/tasks/tasks-service.ts
 msgid "Headword"
 msgstr "Headword"
 
@@ -2903,6 +2915,13 @@ msgstr "Let this version use the internet?"
 #: src/project/dashboard/DashboardView.svelte
 msgid "Lexeme form"
 msgstr "Lexeme form"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Word or Display as"
+#. Name of the task that fills in entries where both fields are empty; filling in either one is enough. Use the same terms as for the two field labels.
+#: src/project/tasks/tasks-service.ts
+msgid "Lexeme form or Citation form"
+msgstr "Lexeme form or Citation form"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or Display as is required"
@@ -5302,13 +5321,6 @@ msgstr "The entry may not have been added. Try again when the connection is back
 msgid "The entry you select becomes a variant of {0}."
 msgstr "The entry you select becomes a variant of {0}."
 
-#. Relevant view: Classic
-#. Lite view equivalent: "The word's main form, for words that have none yet"
-#. Short description under the field name in the Tasks list.
-#: src/project/tasks/tasks-service.ts
-msgid "The entry's main form, for entries that have none yet"
-msgstr "The entry's main form, for entries that have none yet"
-
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
 msgstr "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
@@ -5408,13 +5420,6 @@ msgstr "The word may not have been added. Try again when the connection is back.
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "The word you select becomes a variant of {0}."
 msgstr "The word you select becomes a variant of {0}."
-
-#. Relevant view: Lite
-#. Classic view equivalent: "The entry's main form, for entries that have none yet"
-#. Short description under the field name in the Tasks list.
-#: src/project/tasks/tasks-service.ts
-msgid "The word's main form, for words that have none yet"
-msgstr "The word's main form, for words that have none yet"
 
 #. Error message when changes are pending upload
 #: src/lib/activity/ActivityItem.svelte
@@ -6193,6 +6198,13 @@ msgstr "Word not found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word only"
 msgstr "Word only"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Lexeme form or Citation form"
+#. Name of the task that fills in entries where both fields are empty; filling in either one is enough. Use the same terms as for the two field labels.
+#: src/project/tasks/tasks-service.ts
+msgid "Word or Display as"
+msgstr "Word or Display as"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Lexeme form or Citation form is required"
