@@ -4,7 +4,7 @@ async function openEntryMenu(app: Page | Frame) {
   await app.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
   await app.evaluate(() => window.__PLAYWRIGHT_UTILS__.setOpenWithFlex(true));
   await app.getByRole('table').getByRole('row').filter({hasText: /\w/}).first().click({button: 'right'});
-  await expect(app.getByRole('menuitem', {name: 'History'})).toBeVisible();
+  await expect(app.getByRole('menuitem', {name: /^Delete/})).toBeVisible();
 }
 
 test('the entry menu offers Open in FieldWorks', async ({page}) => {
