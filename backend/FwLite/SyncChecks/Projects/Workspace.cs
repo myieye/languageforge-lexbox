@@ -73,7 +73,9 @@ public sealed class Workspace : IAsyncDisposable
     }
 
     /// <summary>Opens a project without FwLite code around it.</summary>
-    public LcmCache OpenCache(FlexProject flex) => _services.GetRequiredService<IProjectLoader>().LoadCache(flex.Project);
+    public LcmCache OpenCache(FlexProject flex) => OpenCache(flex.Project);
+
+    public LcmCache OpenCache(FwDataProject project) => _services.GetRequiredService<IProjectLoader>().LoadCache(project);
 
     /// <summary>Copies a FLEx project from another workspace, with its synced state.</summary>
     public FlexProject AddCopy(FlexProject original)

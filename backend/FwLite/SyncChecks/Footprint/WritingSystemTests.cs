@@ -69,6 +69,14 @@ public class WritingSystemTests(ITestOutputHelper output) : FootprintTests(outpu
     });
 
     [Fact]
+    public Task PrivateWritingSystem_AddedInFwLite() => Check(SyncedProject.Untidy, files => new()
+    {
+        InFwLite = api => api.CreateWritingSystem(new() { Id = Guid.NewGuid(), WsId = "qaa-x-new", Name = "New", Abbreviation = "New", Font = "Arial", Type = WritingSystemType.Vernacular }),
+        Edited = null,
+        Expected = null,
+    });
+
+    [Fact]
     public Task WritingSystem_HiddenInFlex() => Check(SyncedProject.Untidy, files => new()
     {
         InFlex = Hide(files.Vernacular[1]),

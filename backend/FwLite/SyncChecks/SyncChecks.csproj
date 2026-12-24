@@ -20,6 +20,8 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="SIL.ChorusPlugin.LfMergeBridge" />
+    <!-- FLEx's repair tool, one of the judges -->
+    <PackageReference Include="SIL.LCModel.FixData" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
