@@ -49,9 +49,8 @@ flowchart TD
     P --> L{FwData file written?}
     L -- yes --> M[Send/Receive<br/>retry once on HTTP 500]
     L -- no --> O
-    M --> O[FwHeadless's own database<br/>takes the merge from the fork]
+    M --> O[Harmony sync: fork → Lexbox<br/>→ FwHeadless's own database]
     O --> N[Snapshot of the merge<br/>becomes the project's, fork is deleted]
-    N --> U[Harmony sync with Lexbox]
     J --> T[Save the snapshot,<br/>then Harmony sync with Lexbox]
 
     style K fill:#f99,stroke:#333
@@ -69,7 +68,7 @@ depend on it:
   merging, and skips pulling FieldWorks Lite changes from Lexbox first.
 
 It's replaced only **after** the post-merge Send/Receive succeeded and FwHeadless's own database has the merge, and from the
-Harmony data, not from FwData. That data comes from the fork, before the fork gets anything else. So an edit that
+Harmony data, not from FwData. That data comes from the fork, before the fork gets anything else from Lexbox. So an edit that
 arrives during a merge isn't in the snapshot, and the next merge brings it to FieldWorks.
 The new one is written beside the old one and then moved into place, so a crash can't leave half a file.
 The [sync worker](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwHeadless/Services/SyncHostedService.cs) explains why both details matter.
@@ -115,7 +114,7 @@ stops, the next one begins with that merge:
 |---|---|
 | Nothing recorded, or FwData wasn't written since | Deletes the fork and starts over |
 | The Send/Receive (or a new clone, if the repo was deleted) fails again | Fails and keeps the merge, as often as it takes |
-| hg has the commit with the id | Takes the merge from the fork, uses the snapshot of the merge, then goes on with a normal sync |
+| hg has the commit with the id | Sends the fork to Lexbox, uses the snapshot of the merge, then goes on with a normal sync |
 | hg doesn't have it, or Chorus undid it because it wasn't valid | Deletes the fork and starts over |
 
 Whether there is something to send depends on whether the FwData file was written, not on the number of changes that the
@@ -125,14 +124,14 @@ file's time, so a merge waits 2 seconds if the file was written just before.
 Starting over costs nobody an edit, because nothing of the merge had left the fork. Once a merge is sent to FieldWorks, it's never
 started over: FW Lite users may already have it, and may have edited it again.
 
-The fork itself never syncs with Lexbox. If Lexbox can't be reached after the Send/Receive, the job fails with `CrdtSyncFailed`, but the merge
-is finished: FwHeadless's own database has it, and FwHeadless keeps trying to sync that with Lexbox for about 25 minutes, and
+If Lexbox can't be reached after the Send/Receive, the job fails with `CrdtSyncFailed`, but the merge is finished: FwHeadless's own
+database takes it straight from the fork, and FwHeadless keeps trying to sync that with Lexbox for about 25 minutes, and
 then again once a day.
 
 The admin routes `sync-harmony` and `regenerate-snapshot` answer `409` while a sync is queued or running, and no sync can
 start while they work. `regenerate-snapshot` also refuses while a merge is pending, unless `discardPendingMerge=true`. That only drops
 a merge that wasn't sent, and what FieldWorks has of it is taken for FieldWorks' edits by the next sync. A merge that was sent is finished instead,
-and only together with `preserveAllFieldWorksCommits=true`, because the new snapshot has to include it. If the fork of a sent merge is missing or damaged, syncs
+and only together with `preserveAllFieldWorksCommits=true`, because the new snapshot has to include it. If the fork of a sent merge is lost, syncs
 fail and the route says what to do: delete `pending_merge/` by hand, at the cost of what FW Lite users changed since in the fields that FieldWorks
 changed in that merge. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
 

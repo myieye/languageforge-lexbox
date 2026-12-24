@@ -341,8 +341,8 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         { null, CrashPoint.BeforeSavingFwData, true },
         { null, CrashPoint.WhileReplacingFwData, false },
         { null, CrashPoint.AfterSendReceive, true },
-        { null, CrashPoint.BeforeTakingTheMerge, false },
-        { null, CrashPoint.BeforeReplacingTheSnapshot, true },
+        { null, CrashPoint.BeforeUpload, false },
+        { null, CrashPoint.AfterUpload, true },
     };
 
     [Fact]

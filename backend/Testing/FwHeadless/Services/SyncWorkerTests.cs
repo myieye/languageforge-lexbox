@@ -99,9 +99,9 @@ public class SyncWorkerTests
             StartPendingMerge,
             PostSendReceive,
             MarkSent,
-            TakeMerge,
-            FinishPendingMerge,
-            HarmonySync);
+            HarmonySync,
+            HarmonySync,
+            FinishPendingMerge);
     }
 
     [Fact]
@@ -123,9 +123,9 @@ public class SyncWorkerTests
             Sync,
             StartPendingMerge,
             MarkSent,
-            TakeMerge,
-            FinishPendingMerge,
-            HarmonySync);
+            HarmonySync,
+            HarmonySync,
+            FinishPendingMerge);
     }
 
     [Fact]
@@ -147,9 +147,9 @@ public class SyncWorkerTests
             Sync,
             StartPendingMerge,
             MarkSent,
-            TakeMerge,
-            FinishPendingMerge,
-            HarmonySync);
+            HarmonySync,
+            HarmonySync,
+            FinishPendingMerge);
     }
 
     [Fact]
@@ -267,7 +267,7 @@ public class SyncWorkerTests
         ]);
         if (retrySucceeds)
         {
-            expectedSteps.AddRange([MarkSent, TakeMerge, FinishPendingMerge, HarmonySync]);
+            expectedSteps.AddRange([MarkSent, HarmonySync, HarmonySync, FinishPendingMerge]);
         }
         h.Steps.Should().Equal(expectedSteps);
     }
@@ -429,9 +429,9 @@ public class SyncWorkerTests
             Sync,
             StartPendingMerge,
             MarkSent,
-            TakeMerge,
-            FinishPendingMerge,
-            HarmonySync);
+            HarmonySync,
+            HarmonySync,
+            FinishPendingMerge);
     }
 
     [Fact]
