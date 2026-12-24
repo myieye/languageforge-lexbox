@@ -29,7 +29,7 @@
   import SenseEditorPrimitive from './object-editors/SenseEditorPrimitive.svelte';
   import AddSenseButton from './object-editors/AddSenseButton.svelte';
   import type {WsInputNote} from '$lib/components/field-editors';
-  import type {EntryFieldId} from '$lib/views/entity-config';
+  import {newEntryFieldIds, type EntryFieldId} from '$lib/views/entity-config';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import type {LexemeFormProblem} from '$project/data/morph-type-markers';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
@@ -256,9 +256,8 @@
     <div class="min-w-0">
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
       <OverrideFields shownFields={[
-        'lexemeForm', 'citationForm',
+        ...newEntryFieldIds(),
         ...(morphType.showPicker ? ['morphType'] as const : []),
-        'gloss', 'definition', 'partOfSpeechId',
         /* only show semantic domains and publications if the "template" set it */
         ...(entryTemplate?.publishIn?.length ? ['publishIn'] as const : []),
         ...(senseTemplate?.semanticDomains?.length ? ['semanticDomains'] as const : [])
