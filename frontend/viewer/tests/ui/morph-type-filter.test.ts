@@ -26,6 +26,8 @@ test('Lite morph type preset follows the view and Reset', async ({page}) => {
     await expect(hint).toBeHidden();
     await expect(morphTypeTrigger('Any morph type')).toBeFocused();
     await expect(resetButton).toBeEnabled();
+    // showing everything narrows nothing, so there is no filter to clear
+    await expect(page.getByRole('button', {name: 'Toggle filters'}).locator('.i-mdi-filter-outline')).toBeAttached();
 
     await resetButton.click();
     await expect(morphTypeTrigger('Words and phrases')).toBeVisible();
