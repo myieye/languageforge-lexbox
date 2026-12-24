@@ -84,6 +84,7 @@ test.describe('Mark all as read', () => {
     await markAll(page).click();
     await expect(markAll(page)).toBeHidden();
     await expect(page.getByRole('alertdialog')).toBeHidden();
+    await expect(badge(page)).toBeHidden();
   });
 });
 

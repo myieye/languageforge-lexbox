@@ -25,7 +25,7 @@
     // opening a conversation marks it read without an event, so the count can be too high
     await unreadCount.refetch();
     if (unreadCount.current) open = true;
-    else await finish();
+    else await markAllRead(); // nothing to lose, and it refreshes the count above the list
   }
 
   async function markAllRead() {
