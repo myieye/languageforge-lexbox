@@ -14,6 +14,8 @@ public class EntryFilterMapProvider : EntryFilterMapProvider<Entry>
         e => e.Senses.Select(s => Sql.Property<IList<SemanticDomain>>(s, nameof(Sense.SemanticDomains)));
     public override Expression<Func<Entry, object?>> EntrySensesSemanticDomainsCode =>
         e => e.Senses.SelectMany(s => s.SemanticDomains).Select(sd => Json.Value(sd, sd => sd.Code));
+    public override Expression<Func<Entry, object?>> EntrySensesSemanticDomainsId =>
+        e => e.Senses.SelectMany(s => s.SemanticDomains).Select(sd => Json.Value(sd, sd => sd.Id.ToString()));
     public override Func<string, object>? EntrySensesSemanticDomainsConverter =>
         EntryFilter.NormalizeEmptyToEmptyList<SemanticDomain>;
     public override Expression<Func<Entry, object?>> EntrySensesExampleSentences => e => e.Senses.Select(s => s.ExampleSentences);

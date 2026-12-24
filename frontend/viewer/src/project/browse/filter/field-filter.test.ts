@@ -1,5 +1,16 @@
 import {describe, expect, it} from 'vitest';
-import {escapeGridifyValue, fieldFilterClause} from './field-filter';
+import {escapeGridifyValue, fieldFilterClause, semanticDomainFilterClause} from './field-filter';
+
+describe('semanticDomainFilterClause', () => {
+  it.each([
+    ['5.2', false, 'Senses.SemanticDomains.Code=5.2'],
+    ['5.2', true, 'Senses.SemanticDomains.Code^5.2'],
+    ['', false, 'Senses.SemanticDomains.Id=some-id'],
+    ['', true, 'Senses.SemanticDomains.Id=some-id'],
+  ])('code "%s" with subdomains %s', (code, includeSubDomains, expected) => {
+    expect(semanticDomainFilterClause({id: 'some-id', code}, includeSubDomains)).toBe(expected);
+  });
+});
 
 describe('fieldFilterClause', () => {
   it.each([
