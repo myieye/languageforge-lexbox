@@ -2863,7 +2863,6 @@ msgstr "Masuk dibatalkan."
 
 #. Default button label on the login button when not yet authenticated. Clicking opens the login flow for a server.
 #: src/lib/auth/LoginButton.svelte
-#: src/lib/auth/LoginButton.svelte
 msgid "Login to see projects"
 msgstr "Login untuk melihat proyek"
 
