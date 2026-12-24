@@ -32,7 +32,7 @@
     onLoginStatusChange = () => {},
     onSyncedAndUpToDate = () => {},
   }: {
-    syncStatus: SyncStatus;
+    syncStatus?: SyncStatus;
     server?: ILexboxServer;
     /** Which sync is running, shared across the dialog so only one runs at a time */
     syncing?: SyncTarget;
@@ -49,7 +49,7 @@
   // The status only counts commits that are already on Lexbox, so this device's go up first
   let uploading = $state(true);
   let hasUnsentChanges = $state(false);
-  // Any successful Lexbox sync uploaded them. Not on syncCount: folder and Wi-Fi syncs bump it too.
+  // Any successful Lexbox sync uploaded them. Not on syncCount: folder, Wi-Fi and failed syncs bump it too.
   useProjectEventBus().onSync(e => {
     if (e.status === SyncStatus.Success) hasUnsentChanges = false;
   });
@@ -69,7 +69,7 @@
   // undefined = unknown, which could hide unsent changes
   async function countUnsentChanges(): Promise<number | undefined> {
     try {
-      return (await service.getLocalStatus())?.local;
+      return await service.countUnsentChanges();
     } catch (error) {
       console.error('Failed to count unsent changes', error);
       return undefined;

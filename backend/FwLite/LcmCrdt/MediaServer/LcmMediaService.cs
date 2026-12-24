@@ -337,6 +337,8 @@ public class LcmMediaService(
         if (path is not null && File.Exists(path)) File.Delete(path);
     }
 
+    public async Task<int> CountPendingUploads() => (await resourceService.ListResourcesPendingUpload()).Length;
+
     public async Task<bool> UploadPendingResources()
     {
         if (await httpClientProvider.ConnectionStatus() != ConnectionStatus.Online) return false;

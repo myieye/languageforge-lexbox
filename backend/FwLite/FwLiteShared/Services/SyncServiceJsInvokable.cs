@@ -5,7 +5,6 @@ using FwLiteShared.LocalSync;
 using FwLiteShared.LocalSync.Hosting;
 using LcmCrdt;
 using FwLiteShared.Sync;
-using LcmCrdt.Data;
 using LexCore.Sync;
 using Microsoft.Extensions.Logging;
 using SIL.Harmony;
@@ -15,7 +14,6 @@ namespace FwLiteShared.Services;
 
 public class SyncServiceJsInvokable(
     SyncService syncService,
-    SyncRepository syncRepository,
     FolderSyncService folderSyncService,
     IKeepAwake keepAwake,
     CurrentProjectService currentProjectService,
@@ -88,9 +86,15 @@ public class SyncServiceJsInvokable(
     }
 
     [JSInvokable]
+    public Task<int?> CountUnsentChanges()
+    {
+        return Task.Run(async () => await syncService.CountUnsentChanges());
+    }
+
+    [JSInvokable]
     public Task<DateTimeOffset?> GetLatestSyncedCommitDate()
     {
-        return syncRepository.GetLatestSyncedCommitDate();
+        return syncService.GetLastSyncDate();
     }
 
     [JSInvokable]

@@ -186,6 +186,10 @@ msgstr "Máy chủ {0}"
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr ""
 
+#: src/project/sync/UnsentChanges.svelte
+msgid "{num, plural, one {# change on this device hasn't been sent yet.} other {# changes on this device haven't been sent yet.}}"
+msgstr ""
+
 #. Number of changes in sync operation
 #: src/lib/plugins/PluginSandbox.svelte
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
@@ -615,6 +619,10 @@ msgstr "Tất cả các loại hoạt động"
 #: src/lib/activity/ActivityFilter.svelte
 msgid "All authors"
 msgstr "Tất cả các tác giả"
+
+#: src/project/sync/UnsentChanges.svelte
+msgid "All changes on this device have been sent."
+msgstr ""
 
 #. Option in the morph type filter list that selects or clears every morph type at once.
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -1899,14 +1907,8 @@ msgstr "Kiểm tra lỗi khi cập nhật: {0}"
 
 #. Error notification
 #: src/project/ProjectSidebar.svelte
-#: src/project/sync/SyncMethodList.svelte
 msgid "Error getting sync status"
 msgstr "Lỗi khi lấy trạng thái đồng bộ"
-
-#. Error notification
-#: src/project/sync/FwLiteSyncView.svelte
-msgid "Error getting sync status."
-msgstr "Lỗi khi lấy trạng thái đồng bộ."
 
 #: src/project/tasks/TaskView.svelte
 msgid "Every entry already has this field filled in."
@@ -2581,6 +2583,7 @@ msgstr "Thay đổi cuối: #"
 
 #. Label showing the timestamp of the last local sync in the sync panel. # is replaced by a formatted relative date component (e.g., "5 minutes ago").
 #: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncMethodList.svelte
 msgid "Last sync: #"
 msgstr "Lần đồng bộ cuối: #"
 
@@ -3012,6 +3015,7 @@ msgstr ""
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncMethodList.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Never"
 msgstr "Không bao giờ"
@@ -4626,6 +4630,11 @@ msgstr "Đồng bộ các thay đổi"
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "Đồng bộ hoàn tất. {0} được áp dụng cho FieldWorks Classic. {1} được áp dụng cho FieldWorks Lite."
 
+#: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncMethodList.svelte
+msgid "Sync failed"
+msgstr ""
+
 #. Section title
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Sync FieldWorks Lite and FieldWorks Classic"
@@ -4678,11 +4687,6 @@ msgstr "Đã đồng bộ hóa phiên bản mới nhất"
 msgid "Synced oldest"
 msgstr "Đã đồng bộ hóa bản cũ nhất"
 
-#. Status showing sync source server
-#: src/home/HomeView.svelte
-msgid "Synced with {0}"
-msgstr "Đã đồng bộ với {0}"
-
 #: src/project/sync/folder-sync-messages.ts
 msgid "Synced with the folder. You can remove the drive."
 msgstr ""
@@ -4707,6 +4711,10 @@ msgstr ""
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Syncing..."
 msgstr "Đang đồng bộ..."
+
+#: src/home/HomeView.svelte
+msgid "Syncs with {0}"
+msgstr ""
 
 #. Theme option
 #: src/lib/activity/utils.ts
@@ -5104,6 +5112,7 @@ msgstr ""
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/sync/FwLiteSyncView.svelte
 msgid "Try again"
 msgstr "Hãy thử lại"
 

@@ -186,6 +186,10 @@ msgstr "{0} 서버"
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr ""
 
+#: src/project/sync/UnsentChanges.svelte
+msgid "{num, plural, one {# change on this device hasn't been sent yet.} other {# changes on this device haven't been sent yet.}}"
+msgstr ""
+
 #. Number of changes in sync operation
 #: src/lib/plugins/PluginSandbox.svelte
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
@@ -615,6 +619,10 @@ msgstr "모든 활동 유형"
 #: src/lib/activity/ActivityFilter.svelte
 msgid "All authors"
 msgstr "모든 저자"
+
+#: src/project/sync/UnsentChanges.svelte
+msgid "All changes on this device have been sent."
+msgstr ""
 
 #. Option in the morph type filter list that selects or clears every morph type at once.
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -1899,14 +1907,8 @@ msgstr "업데이트 확인 중 오류가 발생했습니다: {0}"
 
 #. Error notification
 #: src/project/ProjectSidebar.svelte
-#: src/project/sync/SyncMethodList.svelte
 msgid "Error getting sync status"
 msgstr "동기화 상태 가져오기 오류"
-
-#. Error notification
-#: src/project/sync/FwLiteSyncView.svelte
-msgid "Error getting sync status."
-msgstr "동기화 상태를 가져오는 중 오류가 발생했습니다."
 
 #: src/project/tasks/TaskView.svelte
 msgid "Every entry already has this field filled in."
@@ -2581,6 +2583,7 @@ msgstr "마지막 변경 사항: #"
 
 #. Label showing the timestamp of the last local sync in the sync panel. # is replaced by a formatted relative date component (e.g., "5 minutes ago").
 #: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncMethodList.svelte
 msgid "Last sync: #"
 msgstr "마지막 동기화: #"
 
@@ -3012,6 +3015,7 @@ msgstr ""
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncMethodList.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Never"
 msgstr "절대로"
@@ -4626,6 +4630,11 @@ msgstr "동기화 변경 사항"
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "동기화 완료. {0} 는 FieldWorks Classic에 적용되었습니다. {1} 는 FieldWorks Lite에 적용되었습니다."
 
+#: src/project/sync/FwLiteSyncView.svelte
+#: src/project/sync/SyncMethodList.svelte
+msgid "Sync failed"
+msgstr ""
+
 #. Section title
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Sync FieldWorks Lite and FieldWorks Classic"
@@ -4678,11 +4687,6 @@ msgstr "최신 버전과 동기화됨"
 msgid "Synced oldest"
 msgstr "동기화된 가장 오래된 항목"
 
-#. Status showing sync source server
-#: src/home/HomeView.svelte
-msgid "Synced with {0}"
-msgstr "{0}으로 동기화"
-
 #: src/project/sync/folder-sync-messages.ts
 msgid "Synced with the folder. You can remove the drive."
 msgstr ""
@@ -4707,6 +4711,10 @@ msgstr ""
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Syncing..."
 msgstr "동기화..."
+
+#: src/home/HomeView.svelte
+msgid "Syncs with {0}"
+msgstr ""
 
 #. Theme option
 #: src/lib/activity/utils.ts
@@ -5104,6 +5112,7 @@ msgstr ""
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/sync/FwLiteSyncView.svelte
 msgid "Try again"
 msgstr "다시 시도"
 
