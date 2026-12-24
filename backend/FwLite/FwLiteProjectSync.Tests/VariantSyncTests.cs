@@ -521,6 +521,47 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    [Theory]
+    [InlineData(Side.FwData)]
+    [InlineData(Side.Crdt)]
+    public async Task ATypeDeletedOnOneSide_WhileTheOtherRenamesAndUsesIt_IsGone(Side side)
+    {
+        var type = await FwData.CreateVariantType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "type" } } });
+        await FwData.CreateVariant(Link(null, type.Id, Free));
+        await Import();
+
+        await Api(side).DeleteVariantType(type.Id);
+        await Api(Other(side)).UpdateVariantType(type, type with { Name = new() { { "en", "renamed" } } });
+        await Api(Other(side)).CreateVariant(Link(SenseId, type.Id, Dialectal));
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            (await api.GetVariantType(type.Id)).Should().BeNull();
+            (await VariantOf(api, _variant)).Select(v => (v.MainSenseId, v.Types.Single().Id)).Should()
+                .BeEquivalentTo(new (Guid?, Guid)[] { (null, Free), (SenseId, Dialectal) });
+        }
+        await ShouldBeInSync();
+    }
+
+    [Theory]
+    [InlineData(Side.FwData)]
+    [InlineData(Side.Crdt)]
+    public async Task ARenamedType_Syncs(Side side)
+    {
+        await Import();
+        var type = (await Api(side).GetVariantType(Dialectal))!;
+        await Api(side).UpdateVariantType(type, type with { Name = new() { { "en", "renamed" } } });
+
+        await Sync();
+
+        (await Api(Other(side)).GetVariantType(Dialectal))!.Name["en"].Should().Be("renamed");
+        await ShouldBeInSync();
+        // the types of the project are shared by all tests
+        await FwData.UpdateVariantType((await FwData.GetVariantType(Dialectal))!, type);
+        await Sync();
+    }
+
     [Fact]
     public async Task AProtectedTypeDeletedInTheCrdt_ComesBackOnItsLinks()
     {
