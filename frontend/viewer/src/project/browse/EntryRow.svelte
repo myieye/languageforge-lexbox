@@ -10,6 +10,9 @@
   import {t} from 'svelte-i18n-lingui';
   import {useViewService} from '$lib/views/view-service.svelte';
 
+  import ItemLine from '$project/review-lab/ItemLine.svelte';
+  import {reviewLab} from '$project/review-lab/review-lab.svelte';
+
   interface Props extends WithoutChildrenOrChild<ListItemProps> {
     entry?: IEntry;
     badge?: Snippet;
@@ -86,6 +89,12 @@
           </Badge>
         {/if}
       </div>
+    {/if}
+    {#if reviewLab.on}
+      {@const waiting = reviewLab.waitingOn(entry.id)}
+      {@const answered = waiting.some((i) => i.author === reviewLab.me) ? undefined : reviewLab.mine.find((i) => i.entryId === entry.id)}
+      {#each waiting as item (item.id)}<div class="mt-1"><ItemLine {item} showStatus={item.author === reviewLab.me} /></div>{/each}
+      {#if answered}<div class="mt-1"><ItemLine item={answered} showStatus /></div>{/if}
     {/if}
   {/if}
 </ListItem>

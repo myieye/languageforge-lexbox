@@ -27,6 +27,10 @@
   import {watch} from 'runed';
   import {useWritingSystemService} from '$project/data';
 
+  import DecisionStrip from '$project/review-lab/DecisionStrip.svelte';
+  import ReviewPill from '$project/review-lab/ReviewPill.svelte';
+  import {reviewLab} from '$project/review-lab/review-lab.svelte';
+
   const projectContext = useProjectContext();
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
@@ -84,6 +88,20 @@
     selectedId = entry.id;
   }
 
+  /** Undefined: all words. Empty: everything to review. Otherwise one author. */
+  let reviewFilter = $state<string>();
+  const reviewClause = $derived(reviewFilter === undefined ? undefined : reviewLab.isManager ? `LabReview=${reviewFilter}` : 'LabReview=mine');
+  const listFilter = $derived([gridifyFilter, reviewClause].filter(Boolean).join(',') || undefined);
+
+  function showNextToReview() {
+    if (reviewFilter === undefined) return;
+    const queue = reviewLab.waiting.filter((i) => !reviewFilter || i.author === reviewFilter);
+    const decided = reviewLab.lastDecision?.item.date.getTime() ?? 0;
+    const next = queue.find((i) => i.date.getTime() > decided) ?? queue[0];
+    // after the last one, stay on it: its Undo is there
+    if (queue.length) selectedId = next.entryId;
+  }
+
   let entriesList: EntriesList | undefined = $state();
 
   async function onClose() {
@@ -120,11 +138,15 @@
             </div>
           </div>
         </div>
+        {#if reviewLab.on}
+          <div class="mb-2 flex items-center gap-2"><ReviewPill bind:filter={reviewFilter} /></div>
+        {/if}
+        {#if reviewLab.on && (IsMobile.value || !masterSelectedId || !reviewLab.waiting.length)}<DecisionStrip />{/if}
         <EntriesList bind:this={entriesList}
                      {search}
                      selectedEntryId={masterSelectedId}
                      sort={sortWithWs}
-                     {gridifyFilter}
+                     gridifyFilter={listFilter}
                      bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
                      {publication}
                      {partOfSpeech}
@@ -135,13 +157,17 @@
     {/snippet}
     {#snippet detail({selectedId: detailSelectedId, close, showClose})}
       {#if projectContext.maybeApi}
-        <div class="md:p-4 md:pl-4 h-full">
+        <div class="md:p-4 md:pl-4 h-full flex flex-col">
+          {#if reviewLab.on}<DecisionStrip />{/if}
+          <div class="min-h-0 grow">
           <EntryView
             entryId={detailSelectedId}
             onClose={close}
             {showClose}
             bind:showComments={() => commentsOpen.current, (v) => commentsOpen.current = v}
+            onReviewed={showNextToReview}
           />
+          </div>
         </div>
       {/if}
     {/snippet}

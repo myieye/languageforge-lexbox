@@ -62,6 +62,8 @@ import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Model
 import type {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
 import type {ThreadStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ThreadStatus';
 
+import {reviewLab} from '$project/review-lab/review-lab.svelte';
+
 function pickWs(ws: string, defaultWs: string): string {
   return ws === 'default' ? defaultWs : ws;
 }
@@ -76,6 +78,14 @@ const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex => !ex.translations?.length)),
   'PublishIn=null': e => !e.publishIn?.length,
 };
+
+/** Experiment: the words with something waiting, for everyone or for one person. */
+function labFilter(clause: string): ((entry: IEntry) => boolean) | undefined {
+  if (!reviewLab.on || !clause.startsWith('LabReview=')) return undefined;
+  const author = clause.slice('LabReview='.length);
+  if (author === 'mine') return entry => reviewLab.mine.some(i => i.entryId === entry.id);
+  return entry => reviewLab.waitingOn(entry.id).some(i => !author || i.author === author);
+}
 
 /** The demo plays the role of the server; it mirrors the backend's 10 MB upload limit. */
 const DEMO_FILE_SIZE_LIMIT = 10 * 1024 * 1024;
@@ -134,6 +144,21 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     // We're just doing it here for convenience and it's biting us a tad.
     void this.#morphTypesService.refetch();
     this.#writingSystemService.allWritingSystems();
+
+    // experiment: see review-lab
+    reviewLab.setup({
+      entries: () => this._entries,
+      put: entry => {
+        const index = this._entries.findIndex(e => e.id === entry.id);
+        this._entries.splice(index < 0 ? this._entries.length : index, index < 0 ? 0 : 1, entry);
+      },
+      remove: entryId => { this._entries = this._entries.filter(e => e.id !== entryId); },
+      changed: entryId => {
+        const entry = reviewLab.view(entryId);
+        if (entry) this.#projectEventBus.notifyEntryUpdated(entry);
+        else this.#projectEventBus.notifyEntryDeleted(entryId);
+      },
+    });
   }
 
   public static setup(): InMemoryDemoApi {
@@ -462,7 +487,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   private _entries = entries;
 
   private _Entries(): IEntry[] {
-    return JSON.parse(JSON.stringify(this._entries)) as IEntry[];
+    const entries = JSON.parse(JSON.stringify(this._entries)) as IEntry[];
+    return reviewLab.on ? entries.map(e => reviewLab.waitingOn(e.id).length ? reviewLab.view(e.id)! : e).concat(reviewLab.suggestedWords()) : entries;
   }
 
   async getEntries(options: IQueryOptions | undefined): Promise<IEntry[]> {
@@ -525,6 +551,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const sortWs = pickWs(options?.order?.writingSystem ?? defaultWs, defaultWs);
     const ascending = options?.order?.ascending ?? true;
     const stem = morphTypes.find(m => m.kind === MorphTypeKind.Stem)!;
+    if (options?.filter?.gridifyFilter?.includes('LabReview=')) {
+      const age = (e: IEntry) => (reviewLab.waitingOn(e.id)[0] ?? reviewLab.mine.find(i => i.entryId === e.id)).date.getTime();
+      return entries.sort((e1, e2) => age(e1) - age(e2));
+    }
     return entries
       .sort((e1, e2) => {
         // morph-tokens should not be included when sorting
@@ -561,7 +591,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     if (gridifyFilter) {
       // Only the "Missing ..." clauses are emulated; other clauses are ignored.
       for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
-        const matches = missingFilters[clause];
+        const matches = missingFilters[clause] ?? labFilter(clause);
         if (matches) entries = entries.filter(matches);
       }
     }
@@ -575,7 +605,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   async getEntry(guid: string) {
-    const entry = this._entries.find(e => e.id === guid);
+    const entry = reviewLab.on ? reviewLab.view(guid) : this._entries.find(e => e.id === guid);
     await delay(300);
     if (!entry) throw new Error(`Entry ${guid} not found`);
     return JSON.parse(JSON.stringify(entry)) as IEntry;
@@ -586,12 +616,20 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       const main = (await this.getPublications()).find(p => p.isMain);
       if (main && !entry.publishIn.some(p => p.id === main.id)) entry.publishIn.push(main);
     }
+    if (reviewLab.needsApproval) {
+      reviewLab.suggest(entry.id, entry);
+      return entry;
+    }
     this._entries.push(entry);
     this.#projectEventBus.notifyEntryUpdated(entry);
     return entry;
   }
 
   updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
+    if (reviewLab.needsApproval) {
+      reviewLab.suggest(after.id, after);
+      return Promise.resolve(after);
+    }
     this._entries.splice(this._entries.findIndex(e => e.id === after.id), 1, after);
     this.#projectEventBus.notifyEntryUpdated(after);
     return Promise.resolve(after);
@@ -616,6 +654,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   deleteEntry(guid: string): Promise<void> {
+    if (reviewLab.needsApproval) {
+      reviewLab.suggest(guid, undefined);
+      return Promise.resolve();
+    }
     const entryIndex = this._entries.findIndex(e => e.id === guid);
     if (entryIndex >= 0) {
       this._entries.splice(entryIndex, 1);
@@ -625,6 +667,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   deleteSense(entryGuid: string, senseGuid: string): Promise<void> {
+    if (reviewLab.needsApproval) {
+      const own = reviewLab.view(entryGuid)!;
+      reviewLab.suggest(entryGuid, {...own, senses: own.senses.filter(s => s.id !== senseGuid)});
+      return Promise.resolve();
+    }
     const entry = this._entries.find(e => e.id === entryGuid)!;
     entry.senses.splice(entry.senses.findIndex(s => s.id === senseGuid), 1);
     this.#projectEventBus.notifyEntryUpdated(entry);
