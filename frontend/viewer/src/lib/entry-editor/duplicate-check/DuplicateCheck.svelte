@@ -159,10 +159,22 @@
   // header, preview headwords and jump pill carry the warning.
   let expanded = $state(false);
 
-  /** Opens the match list (the host's jump-pill calls this). */
-  export function expand(): void {
+  let fullyExpanded = false;
+  let resolveExpand: (() => void) | undefined;
+
+  /** Opens the match list (the host's jump-pill calls this). Resolves once it has reached its full height. */
+  export function expand(): Promise<void> {
     expanded = true;
+    if (fullyExpanded) return Promise.resolve();
+    return new Promise((resolve) => (resolveExpand = resolve));
   }
+
+  function onExpandedChangeComplete(open: boolean): void {
+    fullyExpanded = open;
+    if (open) resolveExpand?.();
+    resolveExpand = undefined;
+  }
+
   let displayCount = $state(INITIAL_DISPLAY_COUNT);
   const displayedMatches = $derived(matches?.slice(0, displayCount) ?? []);
   let expandedEntryId = $derived(matches?.[0]?.entry.id);
@@ -173,6 +185,7 @@
     (current) => {
       if (!current?.length) {
         expanded = false;
+        onExpandedChangeComplete(false); // the list is gone, so it won't say so itself
         displayCount = INITIAL_DISPLAY_COUNT;
         expandedEntryId = undefined;
       }
@@ -230,6 +243,7 @@
     <div class="col-start-1 row-start-1" transition:slide={{duration: 150}}>
       <Collapsible.Root
         bind:open={expanded}
+        onOpenChangeComplete={onExpandedChangeComplete}
         class={cn('rounded-md border', duplicateResultContainerClass(hasExactWordMatch))}>
         <Collapsible.Trigger
           class="w-full flex items-center gap-2 px-3 py-2 text-sm cursor-pointer"

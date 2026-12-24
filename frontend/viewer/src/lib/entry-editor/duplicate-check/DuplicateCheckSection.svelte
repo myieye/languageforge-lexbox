@@ -3,7 +3,6 @@
   component at the call site — would collapse its travel room and the pill would stop floating. -->
 <script lang="ts">
   import type {IEntry, ISense} from '$lib/dotnet-types';
-  import {tick} from 'svelte';
   import DuplicateCheck, {type DuplicateSummary} from './DuplicateCheck.svelte';
   import DuplicateSummaryPill from './DuplicateSummaryPill.svelte';
   import {fly} from 'svelte/transition';
@@ -23,9 +22,9 @@
 
   // Expand first: the widget sits near the end of the scrollable content, so without the
   // expanded list below it there isn't enough scroll room to bring its top up the dialog.
+  // WebKit doesn't scroll at all if the list is still opening.
   async function jumpToDuplicates(): Promise<void> {
-    duplicateCheck?.expand();
-    await tick();
+    await duplicateCheck?.expand();
     duplicateWidgetEl?.scrollIntoView({behavior: 'smooth', block: 'start'});
   }
 
