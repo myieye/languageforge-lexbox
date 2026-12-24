@@ -129,8 +129,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
-        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems,
-            KeepFwDataDefaults(currentFwDataWritingSystems, await crdtApi.GetWritingSystems()), fwdataApi);
+        crdtChanges += await KeepFwDataDefaults(currentFwDataWritingSystems, crdtApi);
+        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems, await crdtApi.GetWritingSystems(), fwdataApi);
 
         var currentFwDataPublications = await fwdataApi.GetPublications().ToArrayAsync();
         crdtChanges += await PublicationSync.Sync(projectSnapshot.Publications, currentFwDataPublications, crdtApi);
@@ -163,17 +163,17 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// The first writing system is FieldWorks' default. One that FieldWorks doesn't show (hidden or removed there)
     /// is shown again, but must not become the default, so it goes behind the first one that is shown.
     /// </summary>
-    private static WritingSystems KeepFwDataDefaults(WritingSystems fwData, WritingSystems crdt)
+    private static async Task<int> KeepFwDataDefaults(WritingSystems fwData, IMiniLcmApi crdtApi)
     {
-        return new WritingSystems { Vernacular = Keep(fwData.Vernacular, crdt.Vernacular), Analysis = Keep(fwData.Analysis, crdt.Analysis) };
+        var crdt = await crdtApi.GetWritingSystems();
+        return await Keep(fwData.Vernacular, crdt.Vernacular) + await Keep(fwData.Analysis, crdt.Analysis);
 
-        static WritingSystem[] Keep(WritingSystem[] shown, WritingSystem[] all)
+        async Task<int> Keep(WritingSystem[] shown, WritingSystem[] all)
         {
             var first = all.FirstOrDefault(ws => shown.Any(other => other.WsId == ws.WsId));
-            if (first is null || first == all[0]) return all;
-            first = first.Copy();
-            first.Order = all[0].Order - 1;
-            return [first, .. all.Where(ws => ws.WsId != first.WsId)];
+            if (first is null || first == all[0]) return 0;
+            await crdtApi.MoveWritingSystem(first.WsId, first.Type, new BetweenPosition<WritingSystemId?>(null, all[0].WsId));
+            return 1;
         }
     }
 

@@ -168,8 +168,6 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
 
         await Sync();
         cache.LangProject.CurVernWss.Should().Be("qaa-x-abc en");
-        await Sync();
-        cache.LangProject.CurVernWss.Should().Be("qaa-x-abc en");
         (await _fixture.CrdtApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("qaa-x-abc", "en");
         (await Sync()).Should().Be((0, 0));
     }
