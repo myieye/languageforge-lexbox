@@ -37,8 +37,8 @@ public static class SyncStep
         using (var flexApi = flex.Open())
         {
             reported = await fwLite.Sync(flexApi);
-            var synced = await fwLite.SaveSyncedState(flex);
-            findings.AddRange(SnapshotComparison.Compare(FindingKind.SyncedStateNotRestored, synced, await fwLite.ReadSyncedState(flex)));
+            await fwLite.SaveSyncedState(flex);
+            findings.AddRange(SnapshotComparison.Compare(FindingKind.SyncedStateNotRestored, await fwLite.Read(), await fwLite.ReadSyncedState(flex)));
             flexInMemory = await flexApi.TakeProjectSnapshot();
         }
         // FwHeadless doesn't wait: its Send/Receive can start while liblcm is still writing. The simulator has to cover that.

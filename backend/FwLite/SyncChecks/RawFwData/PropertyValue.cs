@@ -39,7 +39,8 @@ public static class PropertyValue
 
     public static Difference Compare(XElement? x, XElement? y)
     {
-        if (x is null || y is null) return IsEmpty(x) && IsEmpty(y) ? ReferenceEquals(x, y) ? Difference.None : Difference.EmptyVsMissing : Difference.Value;
+        if (ReferenceEquals(x, y)) return Difference.None;
+        if (x is null || y is null) return IsEmpty(x) && IsEmpty(y) ? Difference.EmptyVsMissing : Difference.Value;
         if (AreEqual(x, y)) return Difference.None;
 
         var (xRuns, yRuns) = (Runs(x), Runs(y));
@@ -54,13 +55,17 @@ public static class PropertyValue
 
     public static bool AreEqual(XElement x, XElement y) =>
         x.Name == y.Name
-        && Attributes(x) == Attributes(y)
+        && HaveSameAttributes(x, y)
         && (x.HasElements || y.HasElements
             ? x.Elements().Count() == y.Elements().Count() && x.Elements().Zip(y.Elements()).All(e => AreEqual(e.First, e.Second))
             : x.Value == y.Value);
 
     private static bool IsEmpty(XElement? value) =>
         value is null || (value.Value == "" && value.Attributes().All(a => a.Name == "ws") && value.Descendants().All(d => d.Name.LocalName is "Run" or "Str" or "Uni"));
+
+    // Sorting them takes long, and nearly all are in the same order already
+    private static bool HaveSameAttributes(XElement x, XElement y) =>
+        x.Attributes().Select(a => (a.Name, a.Value)).SequenceEqual(y.Attributes().Select(a => (a.Name, a.Value))) || Attributes(x) == Attributes(y);
 
     // xml:space only says how to read the file. Some old merges left it without its prefix.
     private static string Attributes(XElement element) =>
