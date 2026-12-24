@@ -60,13 +60,13 @@ Add a test to one of the `Footprint/*Tests.cs` classes. xunit runs classes in pa
 
 The other checks compare with rules and values that we wrote. Here code from FieldWorks decides, in two ways.
 
-**`FlexJudgeTests`** make every kind of edit in FwLite, in four syncs, and then ask the judges. A complaint counts only if it wasn't there before.
+**`FlexJudgeTests`** make every kind of edit in FwLite, in four syncs, and then ask the judges. A complaint counts only if it wasn't there before. Sena-3 is judged only before the first and after the last sync, because that takes minutes.
 
 | Judge | If it complains, users get |
 |---|---|
 | The repair tool, which FLEx Bridge runs after every merge | Data that is removed or changed without asking |
 | FLEx Bridge: splits the project, validates each file like Send/Receive does, and builds it again | A Send/Receive that is taken back each time, or data that nobody else receives |
-| liblcm's rules: which objects need an owner, what FLEx offers for a reference, homograph numbers, headwords | Wrong or empty fields in FLEx, wrong numbers and headwords in the dictionary |
+| liblcm's rules: which objects need an owner, what FLEx offers for a reference, forms without a morph type, homograph numbers, headwords | Wrong or empty fields in FLEx, wrong numbers and headwords in the dictionary |
 
 `EveryEdit` holds the edits. If FwLite starts to support another property, the test on the untidy project fails until it is edited there. `JudgesTests` damage a project file by hand, to show that each judge does complain.
 

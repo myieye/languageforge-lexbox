@@ -51,6 +51,8 @@ public class LiblcmRules(LcmCache cache)
             var targets = _project.TypeOf(property) == CellarPropertyType.ReferenceAtomic
                 ? _project.Data.get_ObjectProp(obj.Hvo, property) is var target and not 0 ? [target] : []
                 : _project.Data.VecProp(obj.Hvo, property);
+            // FLEx never makes such a form, and much of its code reads the type without checking
+            if (targets.Length == 0 && property == MoFormTags.kflidMorphType) Add($"{obj.ClassName} without a morph type", obj);
             if (targets.Length == 0) continue;
             // For these two, belonging to the right list or class isn't enough
             var isAllowed = property is MoFormTags.kflidMorphType or LexSenseTags.kflidMorphoSyntaxAnalysis

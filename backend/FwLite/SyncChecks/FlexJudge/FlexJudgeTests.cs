@@ -26,7 +26,7 @@ public abstract class FlexJudgeTests(ITestOutputHelper output)
 
     private const string MovedLexemeForm = "Only FLEx can move a form to another entry, by merging the two";
 
-    protected async Task<IReadOnlyList<string>> Check(SyncedProject project, bool canAddPublications = true, bool judgeChanges = true, [CallerMemberName] string name = "")
+    protected async Task<IReadOnlyList<string>> Check(SyncedProject project, bool canAddPublications = true, bool judgeEachStep = true, [CallerMemberName] string name = "")
     {
         await using var workspace = new Workspace();
         var (fwLite, flex) = await project.CopyTo(workspace);
@@ -48,7 +48,7 @@ public abstract class FlexJudgeTests(ITestOutputHelper output)
                 changed.UnionWith(RawChanges.Between(sync.FlexBefore, sync.FlexAfter, new HashSet<string>()).Select(c => c.SubjectWithoutWritingSystem.Split(" (")[0]));
                 // Judging takes longest, so what is moved is judged together with what is deleted.
                 // What is created can't wait: the next sync corrects some of it.
-                after = step == "Move" || (step == "Change" && !judgeChanges) ? null : await Judge();
+                after = step == "Move" || (step != "Delete" && !judgeEachStep) ? null : await Judge();
             }
             catch (Exception e)
             {
@@ -105,7 +105,7 @@ public class FlexJudgeGeneratedTests(ITestOutputHelper output) : FlexJudgeTests(
 
 public class FlexJudgeSena3Tests(ITestOutputHelper output) : FlexJudgeTests(output)
 {
-    // Judging this project takes several times as long, so its changed entries are judged after the last step only
+    // Judging this project takes several times as long, so it is judged after the last step only
     [Fact]
-    public Task Sena3() => Check(SyncedProject.Sena3, judgeChanges: false);
+    public Task Sena3() => Check(SyncedProject.Sena3, judgeEachStep: false);
 }

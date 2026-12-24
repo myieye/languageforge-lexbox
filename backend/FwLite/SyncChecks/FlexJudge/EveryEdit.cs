@@ -122,6 +122,10 @@ public class EveryEdit
         foreach (var entry in (await Entries()).Where(e => e.Senses.Any(s => s.ExampleSentences.Count > 0 || s.Pictures.Count > 0)).Take(10))
             await _api.EditEntry(entry.Id, e => EditTexts(e, $"edited {number++}"));
 
+        // Where FLEx has no object to put the text in yet
+        foreach (var entry in (await Entries()).Where(e => e.LexemeForm.Values.Count == 0).Take(3))
+            await _api.EditEntry(entry.Id, e => e.LexemeForm[_vernacular] = $"first form {number++}");
+
         // Into, out of and between groups of homographs
         var homographs = (await Entries()).GroupBy(e => e.LexemeForm[_vernacular]).Where(g => g.Key != "" && g.Count() > 1).ToArray();
         var plain = await PlainEntries(3);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml.Linq;
 using MiniLcm;
 using MiniLcm.Models;
@@ -21,8 +22,9 @@ public class SameEditTests(ITestOutputHelper output)
 {
     private static readonly bool ShowText = Environment.GetEnvironmentVariable(ScenarioRunner.ShowTextVariable) == "1";
 
-    /// <summary>Set to the current time by both sides.</summary>
+    /// <summary>Set to the current time by both sides, so they are equal if they are this close.</summary>
     private static readonly HashSet<string> Times = ["DateCreated", "DateModified"];
+    private static readonly TimeSpan SameTime = TimeSpan.FromMinutes(30);
 
     private static readonly Guid[] StemTypes =
     [
@@ -127,20 +129,38 @@ public class SameEditTests(ITestOutputHelper output)
         };
     });
 
-    /// <summary>FwLite users can set the type along with the components, where FLEx sets it afterwards.</summary>
+    /// <summary>With a file that another picture already uses, so FLEx makes no second one.</summary>
     [Fact]
-    public Task ComponentsAndType_Added() => Check(SyncedProject.Untidy, (flex, files) =>
+    public Task Picture_Added() => Check(SyncedProject.Untidy, (flex, files) =>
+    {
+        var (source, target) = (files.Entry("pictures with gaps"), files.PlainEntries()[0]);
+        var (from, to) = (files.Senses(source)[0], files.Senses(target)[0]);
+        var file = flex.Get<ICmPicture>(from.References("Pictures")[1]).PictureFileRA.AbsoluteInternalPath;
+        var picture = flex.Create<ICmPicture>(flex.Get<ILexSense>(to.Id), "Pictures");
+        picture.UpdatePicture(file, flex.Text("caption", files.Vernacular[0]), CmFolderTags.DefaultPictureFolder, flex.Ws(files.Vernacular[0]));
+        var id = picture.Guid;
+        return async api => await api.CreatePicture(target.Guid, to.Guid, new()
+        {
+            Id = id,
+            MediaUri = (await api.GetEntry(source.Guid))!.Senses[0].Pictures[1].MediaUri,
+            Caption = { [files.Vernacular[0]] = new RichString("caption", files.Vernacular[0]) },
+        });
+    }, first: PictureTests.AddMissingFile);
+
+    /// <summary>FwLite users can set the types along with the components, where FLEx sets them afterwards.</summary>
+    [Fact]
+    public Task ComponentsAndTypes_Added() => Check(SyncedProject.Untidy, (flex, files) =>
     {
         var entries = files.PlainEntries();
-        var type = files.All("LexEntryType").First(t => files.Objects[t.OwnerId!].OwnerId is { } db && files.Objects[db].Class == "LexDb"
-            && files.Objects[db].OwnedObjects["ComplexEntryTypes"].Contains(t.OwnerId));
+        var types = files.All("LexEntryType").Where(t => files.Objects[t.OwnerId!].OwnerId is { } db && files.Objects[db].Class == "LexDb"
+            && files.Objects[db].OwnedObjects["ComplexEntryTypes"].Contains(t.OwnerId)).Take(2).ToArray();
         var complexForm = flex.Get<ILexEntry>(entries[0].Id);
         complexForm.AddComponent(flex.Get<ILexEntry>(entries[1].Id));
         var reference = complexForm.ComplexFormEntryRefs.Single();
-        reference.ComplexEntryTypesRS.Replace(0, reference.ComplexEntryTypesRS.Count, [flex.Get<ILexEntryType>(type.Id)]);
+        reference.ComplexEntryTypesRS.Replace(0, reference.ComplexEntryTypesRS.Count, types.Select(t => flex.Get<ILexEntryType>(t.Id)));
         return async api =>
         {
-            await api.AddComplexFormType(entries[0].Guid, type.Guid);
+            foreach (var type in types) await api.AddComplexFormType(entries[0].Guid, type.Guid);
             await api.CreateComplexFormComponent(new() { Id = Guid.NewGuid(), ComplexFormEntryId = entries[0].Guid, ComponentEntryId = entries[1].Guid });
         };
     });
@@ -234,12 +254,18 @@ public class SameEditTests(ITestOutputHelper output)
         files.Senses(files.Objects[sense.OwnerId!]).Count(s => s.References("MorphoSyntaxAnalysis").SequenceEqual(sense.References("MorphoSyntaxAnalysis"))) > 1;
 
     /// <param name="inFlex">Makes the edit in FLEx, and returns the same edit for FwLite. FLEx goes first because it gives new entries an id of its own choice.</param>
-    private async Task Check(SyncedProject project, Func<ProjectEditor, RawProject, Func<IMiniLcmApi, Task>> inFlex, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
+    /// <param name="first">Is made in FLEx on both sides, and synced, before the edit</param>
+    private async Task Check(SyncedProject project, Func<ProjectEditor, RawProject, Func<IMiniLcmApi, Task>> inFlex, Action<ProjectEditor>? first = null, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         await using var workspace = new Workspace();
         await using var flexWorkspace = new Workspace();
         var (fwLite, synced) = await project.CopyTo(workspace);
         var (_, editedInFlex) = await project.CopyTo(flexWorkspace);
+        if (first is not null)
+        {
+            foreach (var flex in new[] { synced, editedInFlex }) await flex.Edit(first);
+            await SyncStep.Run(fwLite, synced);
+        }
         var before = synced.ReadFiles();
         var inFwLite = (IMiniLcmApi _) => Task.CompletedTask;
         await editedInFlex.Edit(flex => inFwLite = inFlex(flex, before));
@@ -274,9 +300,11 @@ public class SameEditTests(ITestOutputHelper output)
             else
             {
                 if (inFlex.OwnerId != bySync.OwnerId) Add(inFlex, "(owner)");
-                foreach (var part in inFlex.Parts.Keys.Union(bySync.Parts.Keys).Where(p => !Times.Contains(p.Property)))
+                foreach (var part in inFlex.Parts.Keys.Union(bySync.Parts.Keys))
                 {
                     var (expected, found) = (inFlex.Parts.GetValueOrDefault(part), bySync.Parts.GetValueOrDefault(part));
+                    // liblcm doesn't date the project in every minute of the hour, see RawComparison
+                    if (Times.Contains(part.Property) && (inFlex.Class == "LangProject" || AreAtTheSameTime(expected, found))) continue;
                     if (PropertyValue.Compare(expected, found) is Difference.None or Difference.EmptyVsMissing) continue;
                     Add(inFlex, part.ReportedName, $": '{expected}' in FLEx, '{found}' by sync");
                 }
@@ -290,6 +318,11 @@ public class SameEditTests(ITestOutputHelper output)
             output.WriteLine($"{obj.Class}.{what} of {obj.Id}{(ShowText ? values : "")}");
         }
     }
+
+    private static bool AreAtTheSameTime(XElement? x, XElement? y) => TimeOf(x) is { } a && TimeOf(y) is { } b && (a - b).Duration() < SameTime;
+
+    private static DateTime? TimeOf(XElement? date) =>
+        DateTime.TryParse(date?.Attribute("val")?.Value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time) ? time : null;
 
     /// <summary>
     /// FLEx makes new grammatical info where sync changes the old one. Which object it is matters to nobody, only what it says and who uses it.
