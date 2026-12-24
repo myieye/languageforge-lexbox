@@ -39,8 +39,8 @@ test.describe('Typing with an input method in a rich-text field', () => {
     return note;
   }
 
-  async function selectText(page: Page, note: Locator, start: number, count: number): Promise<void> {
-    await note.click();
+  async function selectText(page: Page, note: Locator, start: number, count: number, click = true): Promise<void> {
+    if (click) await note.click();
     await page.keyboard.press('Home');
     for (let i = 0; i < start; i++) await page.keyboard.press('ArrowRight');
     for (let i = 0; i < count; i++) await page.keyboard.press('Shift+ArrowRight');
@@ -150,6 +150,18 @@ test.describe('Typing with an input method in a rich-text field', () => {
       await expectSaved(page, note, 'en', threeSpans);
     });
   }
+
+  test('undoing a replaced selection keeps a letter typed elsewhere just before', async ({page}) => {
+    const note = await openNote(page, threeSpans);
+    await note.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('x');
+    await selectText(page, note, 0, 4, false);
+    await composeKaba();
+    await expect(note).toHaveText('kabawoendx');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(note).toHaveText('onetwoendx');
+  });
 
   test('caret behind the final <br>', async ({page}) => {
     const note = await openNote(page, styledNote);
