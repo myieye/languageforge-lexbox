@@ -1322,6 +1322,15 @@ public class FwDataMiniLcmApi(
     {
         var previousComponentId = between?.Previous?.ComponentSenseId ?? between?.Previous?.ComponentEntryId;
         var nextComponentId = between?.Next?.ComponentSenseId ?? between?.Next?.ComponentEntryId;
+
+        // Prevents adding duplicates (which ComponentLexemesRS.Insert is susceptible to)
+        if (lexComplexForm.ComplexFormEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Contains(lexComponent)) is { } currentRef)
+        {
+            if (previousComponentId is null && nextComponentId is null) return;
+            MoveComponent(lexComplexForm, currentRef, lexComponent, previousComponentId, nextComponentId);
+            return;
+        }
+
         //there could be multiple valid refs, but we have no way of selecting which one to use so just use the first as that's what LCM does
         //we want to prefer the component which has the same guid as the previous or next component, if it exists
         var entryRef = lexComplexForm.ComplexFormEntryRefs
@@ -1333,13 +1342,6 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-
-        // Prevents adding duplicates (which ComponentLexemesRS.Insert is susceptible to)
-        if (entryRef.ComponentLexemesRS.Contains(lexComponent))
-        {
-            if (previousComponentId is null && nextComponentId is null) return;
-            entryRef.ComponentLexemesRS.Remove(lexComponent);
-        }
 
         var previousComponent = entryRef.ComponentLexemesRS.FirstOrDefault(s => s.Guid == previousComponentId);
         if (previousComponent is not null)
@@ -1366,6 +1368,39 @@ public class FwDataMiniLcmApi(
         }
 
         lexComplexForm.AddComponent(lexComponent);
+    }
+
+    /// <summary>
+    /// Keeps the component in PrimaryLexemes and ShowComplexFormsIn, which decide where FieldWorks shows the complex form.
+    /// LCM takes it out of both when it leaves ComponentLexemes.
+    /// </summary>
+    private static void MoveComponent(ILexEntry lexComplexForm, ILexEntryRef currentRef, ICmObject component, Guid? previousId, Guid? nextId)
+    {
+        // We show the components of all references as one list, each at its first place, so the new neighbours can be in another reference
+        var previousRef = FirstReferenceWith(previousId);
+        var nextRef = FirstReferenceWith(nextId);
+        var newRef = previousRef == currentRef || nextRef == currentRef ? currentRef : previousRef ?? nextRef ?? currentRef;
+        var components = newRef.ComponentLexemesRS;
+        var newIndex = previousRef == newRef ? IndexOf(previousId) + 1
+            : nextRef == newRef ? IndexOf(nextId)
+            : components.Count;
+        var oldIndex = components.IndexOf(component);
+        var isPrimary = currentRef.PrimaryLexemesRS.Contains(component);
+        var isShown = currentRef.ShowComplexFormsInRS.Contains(component) || newRef.ShowComplexFormsInRS.Contains(component);
+        // Inserted before it's removed: LCM leaves the two lists alone while the component is still there
+        components.Insert(newIndex, component);
+        if (oldIndex >= 0) components.RemoveAt(oldIndex < newIndex ? oldIndex : oldIndex + 1);
+        if (newRef == currentRef) return;
+
+        if (isPrimary && !newRef.PrimaryLexemesRS.Contains(component)) newRef.PrimaryLexemesRS.Add(component);
+        // LCM also shows the complex form under a component that becomes primary
+        var isShownNow = newRef.ShowComplexFormsInRS.Contains(component);
+        if (isShown && !isShownNow) newRef.ShowComplexFormsInRS.Add(component);
+        if (!isShown && isShownNow) newRef.ShowComplexFormsInRS.Remove(component);
+        currentRef.ComponentLexemesRS.Remove(component);
+
+        ILexEntryRef? FirstReferenceWith(Guid? id) => lexComplexForm.ComplexFormEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Any(c => c.Guid == id));
+        int IndexOf(Guid? id) => components.IndexOf(components.First(c => c.Guid == id));
     }
 
     internal void RemoveComplexFormComponent(ILexEntry lexEntry, ComplexFormComponent component)
