@@ -178,4 +178,61 @@ public abstract class WritingSystemTestsBase : MiniLcmTestBase
         writingSystems.Vernacular.First().Should().BeEquivalentTo(es,
             options => options.Excluding(ws => ws.Order));
     }
+
+    private Task<WritingSystem> CreateVernacular(string wsId, string name, string font = "Charis SIL") => Api.CreateWritingSystem(new()
+    {
+        Id = Guid.NewGuid(),
+        Type = WritingSystemType.Vernacular,
+        WsId = wsId,
+        Name = name,
+        Abbreviation = name[..3],
+        Font = font,
+    });
+
+    [Fact]
+    public async Task TurnOnAudio_AddsAnAudioWritingSystemAfterTheOthers()
+    {
+        await CreateVernacular("es", "Spanish");
+        var before = (await Api.GetWritingSystems()).Vernacular;
+
+        var audio = await Api.TurnOnAudio("en-Zxxx-x-audio");
+
+        audio.IsAudio.Should().BeTrue();
+        audio.Name.Should().Be(before[0].Name);
+        audio.Abbreviation.Should().Be(before[0].Abbreviation);
+        audio.Font.Should().Be(before[0].Font);
+        var after = (await Api.GetWritingSystems()).Vernacular;
+        after.Select(ws => ws.WsId.Code).Should().Equal([.. before.Select(ws => ws.WsId.Code), "en-Zxxx-x-audio"]);
+        AudioWritingSystems.FindMissing(await Api.GetWritingSystems()).Select(ws => ws.WsId.Code).Should().Equal("es-Zxxx-x-audio");
+    }
+
+    [Fact]
+    public async Task TurnOnAudio_KeepsTheNameOfAPrivateLanguage()
+    {
+        await CreateVernacular("qaa-x-abc", "Unlisted");
+
+        var audio = await Api.TurnOnAudio("qaa-Zxxx-x-abc-audio");
+
+        audio.Name.Should().Be("Unlisted");
+        audio.Abbreviation.Should().Be("Unl");
+    }
+
+    [Fact]
+    public async Task TurnOnAudio_ReturnsTheExistingOneOfTheLanguage()
+    {
+        await CreateVernacular("en-Zxxx-GB-x-audio", "English");
+        var before = (await Api.GetWritingSystems()).Vernacular;
+
+        var audio = await Api.TurnOnAudio("en-Zxxx-x-audio");
+
+        audio.WsId.Code.Should().Be("en-Zxxx-GB-x-audio");
+        (await Api.GetWritingSystems()).Vernacular.Should().HaveSameCount(before);
+    }
+
+    [Fact]
+    public async Task TurnOnAudio_RefusesALanguageTheProjectDoesNotHave()
+    {
+        var act = () => Api.TurnOnAudio("fr-Zxxx-x-audio");
+        await act.Should().ThrowAsync<ArgumentException>();
+    }
 }

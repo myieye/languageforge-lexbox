@@ -73,6 +73,10 @@ public static class WritingSystemSync
 
         public async Task<int> Add(WritingSystem value, BetweenPosition<WritingSystem> between)
         {
+            // Both sides can have added it since the last sync
+            var existing = await api.GetWritingSystems();
+            if (existing.Vernacular.Concat(existing.Analysis).FirstOrDefault(ws => ws.WsId == value.WsId && ws.Type == value.Type) is { } match)
+                return await Sync(match, value, api);
             var betweenWsId = new BetweenPosition<WritingSystemId?>(
                 between.Previous is null ? new WritingSystemId?() : between.Previous.WsId,
                 between.Next is null ? new WritingSystemId?() : between.Next.WsId

@@ -1,0 +1,135 @@
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.LcmUtils;
+using FwLiteProjectSync.Tests.Fixtures;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MiniLcm;
+using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
+
+namespace FwLiteProjectSync.Tests;
+
+public class AudioWritingSystemSyncTests : IAsyncLifetime
+{
+    private readonly SyncFixture _fixture = SyncFixture.Create("audio-ws-" + Guid.NewGuid().ToString("N")[..8]);
+    private ProjectSnapshotService Snapshots => _fixture.Services.GetRequiredService<ProjectSnapshotService>();
+    private readonly Guid _entryId = Guid.NewGuid();
+
+    public async Task InitializeAsync()
+    {
+        await _fixture.InitializeAsync();
+        await _fixture.FwDataApi.CreateWritingSystem(new()
+        {
+            Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "qaa-x-abc", Name = "Unlisted", Abbreviation = "Unl", Font = "Arial",
+        });
+        await _fixture.FwDataApi.CreateEntry(new() { Id = _entryId, LexemeForm = { ["en"] = "apple" } });
+        await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        await RegenerateSnapshot();
+    }
+
+    public Task DisposeAsync() => _fixture.DisposeAsync();
+
+    private Task RegenerateSnapshot() =>
+        Snapshots.RegenerateProjectSnapshot(_fixture.CrdtApi, _fixture.FwDataApi.Project, keepBackup: false);
+
+    private async Task<(int Crdt, int FwData)> Sync()
+    {
+        var snapshot = await Snapshots.GetProjectSnapshot(_fixture.FwDataApi.Project)
+            ?? throw new InvalidOperationException("Expected snapshot to exist");
+        var result = await _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot);
+        await RegenerateSnapshot();
+        return (result.CrdtChanges, result.FwdataChanges);
+    }
+
+    private async Task AssertSameWritingSystems(params string[] audioIds)
+    {
+        var crdt = (await _fixture.CrdtApi.GetWritingSystems()).Vernacular;
+        var fwData = (await _fixture.FwDataApi.GetWritingSystems()).Vernacular;
+        crdt.Should().BeEquivalentTo(fwData, options => options.WithStrictOrdering().Excluding(ws => ws.Order).Excluding(ws => ws.Exemplars));
+        crdt.Where(ws => ws.IsAudio).Select(ws => ws.WsId.Code).Should().Equal(audioIds);
+    }
+
+    [Theory]
+    [InlineData("en-Zxxx-x-audio")]
+    [InlineData("qaa-Zxxx-x-abc-audio")]
+    public async Task TurnedOnInFwLite_ArrivesCompleteAndSettles(string audioId)
+    {
+        await _fixture.CrdtApi.TurnOnAudio(audioId);
+
+        (await Sync()).Should().Be((0, 1));
+        await AssertSameWritingSystems(audioId);
+        (await Sync()).Should().Be((0, 0));
+        await AssertSameWritingSystems(audioId);
+    }
+
+    [Theory]
+    [InlineData("en-Zxxx-x-audio")]
+    [InlineData("qaa-Zxxx-x-abc-audio")]
+    public async Task TurnedOnInFieldWorks_ArrivesCompleteAndSettles(string audioId)
+    {
+        await _fixture.FwDataApi.TurnOnAudio(audioId);
+
+        (await Sync()).Should().Be((1, 0));
+        await AssertSameWritingSystems(audioId);
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public async Task TurnedOnOnBothSides_IsOneWritingSystem()
+    {
+        await _fixture.FwDataApi.TurnOnAudio("en-Zxxx-x-audio");
+        var lite = (await _fixture.CrdtApi.TurnOnAudio("en-Zxxx-x-audio")).Copy();
+        var renamed = lite.Copy();
+        renamed.Abbreviation = "Lite";
+        await _fixture.CrdtApi.UpdateWritingSystem(lite, renamed);
+
+        await Sync();
+        await AssertSameWritingSystems("en-Zxxx-x-audio");
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public async Task HiddenInFieldWorks_IsShownAgain()
+    {
+        await _fixture.FwDataApi.TurnOnAudio("en-Zxxx-x-audio");
+        var container = _fixture.FwDataApi.Cache.ServiceLocator.WritingSystems;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Hide", "Show", _fixture.FwDataApi.Cache.ActionHandlerAccessor, () =>
+            container.CurrentVernacularWritingSystems.Remove(container.CurrentVernacularWritingSystems.Single(ws => ws.IsVoice)));
+        await _fixture.CrdtApi.TurnOnAudio("en-Zxxx-x-audio");
+
+        await Sync();
+        await AssertSameWritingSystems("en-Zxxx-x-audio");
+        container.VernacularWritingSystems.Count(ws => ws.IsVoice).Should().Be(1);
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public async Task PrivateLanguage_KeepsItsDetailsInASavedFieldWorksProject()
+    {
+        var folder = "audio-ws-saved-" + Guid.NewGuid().ToString("N")[..8];
+        await using var services = new ServiceCollection().AddSyncServices(folder, mockFwProjectLoader: false).BuildServiceProvider();
+        var project = new FwDataProject("saved", services.GetRequiredService<IOptions<FwDataBridgeConfig>>().Value.ProjectsFolder);
+        Directory.CreateDirectory(project.ProjectsPath);
+        services.GetRequiredService<IProjectLoader>().NewProject(project, "en", "en").Dispose();
+        var factory = services.GetRequiredService<FwDataFactory>();
+        WritingSystem created;
+        using (var api = factory.GetFwDataMiniLcmApi(project, false))
+        {
+            await api.CreateWritingSystem(new()
+            {
+                Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "qaa-x-abc", Name = "Unlisted", Abbreviation = "Unl", Font = "Arial",
+            });
+            created = await api.TurnOnAudio("qaa-Zxxx-x-abc-audio");
+            api.Save();
+        }
+        await factory.CloseProjectAsync(project);
+
+        using var reopened = factory.GetFwDataMiniLcmApi(project, false);
+        var audio = (await reopened.GetWritingSystems()).Vernacular.Single(ws => ws.IsAudio);
+        audio.Name.Should().Be("Unlisted");
+        audio.Should().BeEquivalentTo(created, options => options.Excluding(ws => ws.Order));
+        reopened.Cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems.Single(ws => ws.IsVoice)
+            .DisplayLabel.Should().Contain("Unlisted");
+    }
+}
