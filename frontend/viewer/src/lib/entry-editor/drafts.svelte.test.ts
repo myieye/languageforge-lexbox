@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 
+import {forgetProject} from '$lib/utils/try-storage';
 import {Drafts} from './drafts.svelte';
 
 describe('Drafts', () => {
@@ -20,6 +21,14 @@ describe('Drafts', () => {
   it('do not turn up in another project', () => {
     new Drafts<string>('one').set('a', 'text');
     expect(new Drafts<string>('two').get('a')).toBeUndefined();
+  });
+
+  it('are gone with their project', () => {
+    const [deleted, unsaved, ...others] =
+      ['draft-task:crdt:one:', 'unsaved-entry:crdt:one:id', 'draft-task:fwdata:one:', 'draft-task:crdt:one-two:', 'other'];
+    for (const key of [deleted, unsaved, ...others]) sessionStorage.setItem(key, '[["a", "text"]]');
+    forgetProject('crdt', 'one');
+    expect(Object.keys(sessionStorage).sort()).toEqual(others.sort());
   });
 
   it('work without storage', () => {

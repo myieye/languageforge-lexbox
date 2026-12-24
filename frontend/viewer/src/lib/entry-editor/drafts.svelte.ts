@@ -40,11 +40,11 @@ export class Drafts<T> {
   }
 }
 
-export function useDrafts<T>(kind: 'task' | 'new-entry' | 'new-object' | 'comment'): Drafts<T> {
+export function useDrafts<T>(kind: 'task' | 'new-entry' | 'new-object' | 'comment', userId = ''): Drafts<T> {
   const project = useProjectContext();
   return project.getOrAdd(
-    Symbol.for(`fw-lite-drafts-${kind}`),
+    Symbol.for(`fw-lite-drafts-${kind}:${userId}`),
     // The type too: a FieldWorks project and its copy share their code and ids.
-    () => new Drafts<T>(`draft-${kind}:${project.projectType}:${project.projectCode}`),
+    () => new Drafts<T>(`draft-${kind}:${project.projectType}:${project.projectCode}:${userId}`),
   );
 }

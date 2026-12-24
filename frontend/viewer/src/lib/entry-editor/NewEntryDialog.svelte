@@ -14,7 +14,7 @@
   import * as Dialog from '$lib/components/ui/dialog';
   import {useSaveHandler} from '../services/save-event-service.svelte';
   import {useMiniLcmApi} from '$lib/services/service-provider';
-  import {defaultEntry, defaultSense} from '../utils';
+  import {defaultEntry, defaultSense, randomId} from '../utils';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
   import {useWritingSystemService, usePublications} from '$project/data';
   import {useDialogsService} from '$lib/services/dialogs-service.js';
@@ -260,12 +260,16 @@
     offered = undefined;
     continuing = true;
     publishInIsFromTemplate = partOfSpeechIsFromTemplate = semanticDomainIsFromTemplate = false;
-    entry = structuredClone(draft.entry);
-    sense = structuredClone(draft.sense);
+    // Another id until it was sent: a window opened from this one has a copy, and may have added that
+    const id = draft.sent ? draft.entry.id : randomId();
+    entry = {...structuredClone(draft.entry), id};
+    sense = draft.sense && {...structuredClone(draft.sense), id: draft.sent ? draft.sense.id : randomId(), entryId: id};
     hasMainPublication = draft.hasMainPublication;
     addMainPublicationPromise = hasMainPublication ? undefined : addMainPublication(entry.id);
     morphType.reset(draft.pickedMorphType);
     errors = [];
+    drafts.delete(draft.entry.id);
+    storeDraft(draft.sent);
   }
 
   function keepDraft() {

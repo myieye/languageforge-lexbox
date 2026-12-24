@@ -314,6 +314,29 @@ test.describe('A half-filled new word', () => {
     await expect(gloss).toHaveValue('of the other');
   });
 
+  test('that another window added a copy of is added as a new word', async ({page}) => {
+    await openDialog();
+    await form.fill('zzcopied');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    // a new window starts with a copy of the session storage
+    const copy = await page.evaluate(async () => {
+      const key = Object.keys(sessionStorage).find((key) => key.startsWith('draft-new-entry'))!;
+      const [[, {entry, sense}]] = JSON.parse(sessionStorage.getItem(key)!) as [[string, {entry: IEntry, sense: IEntry['senses'][0]}]];
+      return window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(
+        {...entry, senses: [{...sense, gloss: {en: 'by the other window'}}]}, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    });
+    await openDialog();
+    await gloss.fill('by this window');
+    await dialog.getByRole('button', {name: /add word|create entry/i}).click();
+    await expect(dialog).toBeHidden();
+    const words = await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzcopied'));
+    expect(words.map((w) => w.senses[0].gloss.en).sort()).toEqual(['by the other window', 'by this window']);
+    const added = words.find((w) => w.id !== copy.id)!;
+    expect(added.senses[0]).toMatchObject({entryId: added.id});
+    expect(added.senses[0].id).not.toBe(copy.senses[0].id);
+  });
+
   test('is found again by its search text, also when another one is newer', async ({page}) => {
     for (const word of ['zzaaa', 'zzbbb']) {
       await openDialog(word);
@@ -588,6 +611,48 @@ test.describe('A half-written comment', () => {
     await expect(edit).toHaveValue('second try');
     await page.getByRole('button', {name: 'Save'}).click();
     await expect.poll(() => threads(first.entryId)).toEqual([['second try']]);
+  });
+
+  test('is not shown to the next user', async ({page}) => {
+    await startButton().click();
+    await newComment.fill('mine');
+    async function reopenAs(userId?: string) {
+      await page.reload();
+      await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+      await page.evaluate((userId) => window.__PLAYWRIGHT_UTILS__.enableComments(userId), userId);
+      await projectPage.selectEntryByFilter(first.headword);
+      if (!await startButton().isVisible()) await page.getByRole('button', {name: /^Comments/}).click();
+      await expect(startButton()).toBeVisible();
+    }
+    await reopenAs('someone-else');
+    await expect(newComment).toBeHidden();
+    await reopenAs();
+    await expect(newComment).toHaveValue('mine');
+  });
+
+  test('changed with an accent is not left as a draft when only the answer got lost', async ({page}) => {
+    await startButton().click();
+    await newComment.fill('question');
+    await send().click();
+    await expect.poll(() => threads(first.entryId)).toEqual([['question']]);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const editUserComment = api.editUserComment.bind(api);
+      api.editUserComment = async (id, text) => {
+        await editUserComment(id, text.normalize('NFD')); // like the backend
+        return new Promise(() => {});
+      };
+    });
+    if (!await page.getByPlaceholder('Reply…').isVisible()) await page.getByText('question').click();
+    await page.getByRole('button', {name: 'Edit', exact: true}).click();
+    const edit = page.getByRole('textbox', {name: 'Edit comment'});
+    await edit.fill('caf\u00e9?');
+    await page.getByRole('button', {name: 'Save'}).click();
+    await expect.poll(() => threads(first.entryId)).toEqual([['cafe\u0301?']]);
+    await connection(page, 'lost');
+    await expect(edit).toBeEnabled();
+    await connection(page, 'restored');
+    await expect(edit).toBeHidden();
   });
 
   test('can be emptied and written anew after coming back to it', async ({page}) => {

@@ -165,7 +165,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       },
       addCustomView: (customView: ICustomView) => customViewService.add(customView),
       updateCustomView: (customView: ICustomView) => customViewService.update(customView),
-      async enableComments() {
+      async enableComments(userId = DEMO_USER.authorId) {
         inMemoryLexboxApi.enableComments();
         projectContext.setup({
           api: inMemoryLexboxApi,
@@ -178,7 +178,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
             id: 'demo',
             clientId: 'demo',
             role: UserProjectRole.Editor,
-            lastUserId: DEMO_USER.authorId,
+            lastUserId: userId,
             lastUserName: DEMO_USER.authorName,
           },
         });
@@ -301,13 +301,13 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   #write = true;
-
-  /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   #comments = false;
+
   enableComments() {
     this.#comments = true;
   }
 
+  /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   setWrite(write: boolean) {
     this.#write = write;
   }

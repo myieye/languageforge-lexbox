@@ -13,6 +13,7 @@
   import type {ClassValue} from 'clsx';
   import {resource, watch} from 'runed';
   import {t} from 'svelte-i18n-lingui';
+  import {same} from '../merge-edit';
   import {useCommentDrafts} from './comment-drafts.svelte';
   import CommentPanel from './CommentPanel.svelte';
   import type {ThreadView} from './types';
@@ -82,12 +83,13 @@
           if (draft?.id !== id) continue;
           drafts.delete(key);
           if (addingFor === key) addingFor = undefined;
-          if (draft.text === draft.sentText) continue;
+          if (draft.text === draft.sentText || same(draft.text.trim(), text)) continue;
           // typed on after sending it, so that is a change to the comment now
           drafts.writeEdit(id, draft.text);
           expandedThreadIds.add(thread.id);
         }
-        if (drafts.get(id)?.text.trim() === text) drafts.delete(id);
+        const change = drafts.get(id);
+        if (change?.sentText !== undefined && same(change.text.trim(), text)) cancelEditing(id);
       }
     }
   }
@@ -258,12 +260,13 @@
 
   function cancelEditing(commentId: string): void {
     drafts.delete(commentId);
-    editingCommentId = undefined;
+    if (editingCommentId === commentId) editingCommentId = undefined;
   }
 
   async function saveEdit(commentId: string, text: string): Promise<void> {
     const trimmed = text.trim();
     if (!trimmed) return;
+    drafts.markSent(commentId);
     await send(commentId, async () => {
       await api.editUserComment(commentId, trimmed);
       editingCommentId = undefined;
