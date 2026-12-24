@@ -33,11 +33,23 @@ describe('Loader', () => {
     const older = loader.load();
     const newer = loader.load();
     requests[0].resolve('old');
-    await older;
+    await vi.advanceTimersByTimeAsync(0);
     expect(loader).toMatchObject({value: undefined, loading: true});
     requests[1].resolve('new');
-    await newer;
+    await Promise.all([older, newer]);
     expect(loader.value).toBe('new');
+  });
+
+  it.each(['resolve', 'reject'] as const)('an older request is done when the newest one is (%s)', async (settle) => {
+    const {loader, requests} = deferredLoader();
+    const valueWhenDone = loader.load().then(() => loader.value);
+    const newer = loader.load();
+    requests[0][settle]('old');
+    await vi.advanceTimersByTimeAsync(0);
+    requests[1].resolve('new');
+    await newer;
+    expect(await valueWhenDone).toBe('new');
+    expect(loader.failed).toBe(false);
   });
 
   it('turns slow, and takes a late answer all the same', async () => {

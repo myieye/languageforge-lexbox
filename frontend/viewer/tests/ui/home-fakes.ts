@@ -95,7 +95,7 @@ export async function openHome(page: Page, options: Partial<FakeHome> = {}): Pro
           for (const status of fake.servers) Object.assign(status, {loggedIn: true, loggedInAs: 'pat@example.com'});
           return 'Success';
         }),
-        logout: () => answer('logout', () => { for (const status of fake.servers) status.loggedIn = false; }),
+        logout: () => answer('logout', () => { for (const status of fake.servers) Object.assign(status, {loggedIn: false, loggedInAs: undefined}); }),
       },
       ImportFwdataService: {
         import: (code: string) => answer(`import:${code}`, () => { fake.local.find(p => p.code === code)!.crdt = true; }),

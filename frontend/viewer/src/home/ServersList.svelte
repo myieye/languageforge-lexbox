@@ -35,16 +35,22 @@
     });
   }
 
+  /** Also starts loading the projects of accounts that weren't there before */
   async function refreshLogins() {
     await servers.load();
+    const known = projects;
     const statuses = servers.value ?? [];
-    projects = Object.fromEntries(statuses.map(status => [key(status), projects[key(status)] ?? createProjectsLoader(status.server.id)]));
+    projects = Object.fromEntries(statuses.map(status => [key(status), known[key(status)] ?? createProjectsLoader(status.server.id)]));
+    for (const status of statuses) {
+      if (status.loggedIn && !known[key(status)]) void projects[key(status)].load();
+    }
   }
 
   async function refreshServers() {
+    const known = projects;
     await refreshLogins();
     const loggedIn = (servers.value ?? []).filter(status => status.loggedIn);
-    await Promise.all(loggedIn.map(status => projects[key(status)].load()));
+    await Promise.all(loggedIn.filter(status => known[key(status)]).map(status => projects[key(status)].load()));
   }
   void refreshServers();
 

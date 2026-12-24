@@ -117,6 +117,34 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await expect(lexboxSection(page).getByText('no projects')).toHaveCount(0);
     });
 
+    test('loads the projects of an account that a check for an expired login finds', async ({page}) => {
+      const other = {server: otherServer, displayName: 'Other'};
+      await openHome(page, {
+        remote: {other: [fakeProject('Late Project', {server: otherServer})]},
+        servers: [loggedIn, {...other, loggedIn: false}],
+      });
+      await expect(lexboxSection(page).getByText('no projects')).toBeVisible();
+      await expect(page.locator('#other')).toContainText('Log in to download your projects from Other.');
+      // e.g. in another window
+      await change(page, {servers: [loggedIn, {...loggedIn, ...other}]});
+      await lexboxSection(page).getByRole('button', {name: 'Refresh Projects'}).click();
+      await expect(page.locator('#other').getByRole('button', {name: 'Late Project'})).toBeVisible();
+    });
+
+    test('after logging out, the next login starts over', async ({page}) => {
+      await openHome(page, {remote});
+      await expect(downloadRow(page, 'Sena 3')).toBeVisible();
+      await lexboxSection(page).getByRole('button', {name: 'pat@example.com'}).click();
+      await page.getByRole('menuitem', {name: 'Logout'}).or(page.getByRole('button', {name: 'Logout'})).click();
+      await expect(downloadRow(page, 'Sena 3')).toHaveCount(0);
+      await change(page, {hold: ['serverProjects'], remote: {lexbox: [training]}});
+      await lexboxSection(page).getByRole('button', {name: 'Login to see projects'}).click();
+      await expect(placeholders(page)).toBeVisible();
+      await expect(downloadRow(page, 'Sena 3')).toHaveCount(0);
+      await release(page, 'serverProjects');
+      await expect(downloadRow(page, 'Training Project')).toBeVisible();
+    });
+
     test('logged out: says what logging in is for, then loads the projects', async ({page}) => {
       await openHome(page, {remote, servers: [loggedOut]});
       await expect(lexboxSection(page)).toContainText('Log in to download your projects from Lexbox.');
@@ -195,6 +223,32 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       expect(await top(localRow(page, 'Training Project'))).toBe(before);
       await release(page, 'deleteProject');
       await expect(page.getByText('Sena 3')).toHaveCount(0);
+    });
+
+    test('a project stays busy while another one is deleted or its deletion is cancelled', async ({page}) => {
+      await openHome(page, {local: [sena, training], hold: ['deleteProject']});
+      const busyRow = (name: string) => page.getByRole('button', {name: new RegExp(`${name}.*Deleting`)});
+      const askToDelete = async (name: string) => {
+        await localRow(page, name).click({button: 'right'});
+        await page.getByRole('menuitem', {name: 'Delete'}).click();
+      };
+      const confirm = async () => {
+        await page.getByRole('switch').click();
+        await page.getByRole('button', {name: 'Delete Project'}).click();
+      };
+      await askToDelete('Sena 3');
+      await confirm();
+      await expect(busyRow('Sena 3')).toBeVisible();
+
+      await askToDelete('Training Project');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', {name: 'Delete Project'})).toHaveCount(0);
+      await expect(busyRow('Sena 3')).toBeVisible();
+
+      await askToDelete('Training Project');
+      await confirm();
+      await expect(busyRow('Training Project')).toBeVisible();
+      await expect(busyRow('Sena 3')).toBeVisible();
     });
 
     test('first start: the example project says when it is being created', async ({page}) => {

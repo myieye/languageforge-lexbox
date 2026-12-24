@@ -10,22 +10,28 @@ export class Loader<T, Args extends unknown[] = []> {
   failed = $state(false);
 
   #newest = 0;
+  #newestLoad: Promise<void> | undefined;
 
   constructor(private readonly fetch: (...args: Args) => Promise<T>) {}
 
-  async load(...args: Args): Promise<void> {
-    const request = ++this.#newest;
+  /** Done when the newest request is, so that the caller finds its result in here. */
+  load(...args: Args): Promise<void> {
+    return this.#newestLoad = this.#load(++this.#newest, args);
+  }
+
+  async #load(request: number, args: Args): Promise<void> {
     const isNewest = () => request === this.#newest;
     this.loading = true;
     this.slow = false;
     const timer = setTimeout(() => { if (isNewest()) this.slow = true; }, SLOW_AFTER_MS);
     try {
       const value = await this.fetch(...args);
-      if (!isNewest()) return;
+      if (!isNewest()) return this.#newestLoad;
       this.value = value;
       this.failed = false;
     } catch (error) {
-      if (isNewest()) this.failed = true;
+      if (!isNewest()) return this.#newestLoad;
+      this.failed = true;
       throw error;
     } finally {
       clearTimeout(timer);

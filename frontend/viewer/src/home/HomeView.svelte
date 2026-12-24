@@ -33,6 +33,7 @@
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import {SYNC_DIALOG_QUERY_PARAM} from '../project/SyncDialog.svelte';
   import {markFirstScreenReady} from '$lib/first-screen';
+  import {SvelteSet} from 'svelte/reactivity';
 
   const projectsService = useProjectsService();
   const importFwdataService = useImportFwdataService();
@@ -53,21 +54,21 @@
   let nameDialog = $state<NameDialog>();
   const authorName = useLocalAuthorName();
 
-  let deletingProject = $state<string>();
+  const deleting = new SvelteSet<string>();
 
   async function deleteProject(project: IProjectModel) {
     if (!deleteDialog) throw new Error('Delete dialog not initialized');
+    const syncDialogUrl = `/project/${project.code}/browse?${SYNC_DIALOG_QUERY_PARAM}=true`;
+    if (!await deleteDialog.prompt($t`Project`, $t`${project.name}`, {
+      isDangerous: true,
+      details: $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
+    })) return;
+    deleting.add(project.code);
     try {
-      const syncDialogUrl = `/project/${project.code}/browse?${SYNC_DIALOG_QUERY_PARAM}=true`;
-      if (!await deleteDialog.prompt($t`Project`, $t`${project.name}`, {
-        isDangerous: true,
-        details: $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
-      })) return;
-      deletingProject = project.code;
       await projectsService.deleteProject(project.code);
       await refreshProjects();
     } finally {
-      deletingProject = undefined;
+      deleting.delete(project.code);
     }
   }
 
@@ -91,7 +92,7 @@
 
   const status = $derived.by(() => {
     if (!localProjects.value && localProjects.loading) return $t`Loading projects...`;
-    if (deletingProject) return $t`Deleting...`;
+    if (deleting.size) return $t`Deleting...`;
     if (createDemoProjectLoading) return $t`Creating...`;
     if (importing) return $t`Importing...`;
   });
@@ -189,7 +190,7 @@
             code: project.code,
             subtitle: project.server ? $t`Synced with ${project.server.displayName}` : $t`Local only`,
           }}
-          {#if deletingProject === project.code}
+          {#if deleting.has(project.code)}
             <HomeRow {...row} busy={$t`Deleting...`}/>
           {:else}
             <ResponsiveMenu.Root contextMenu>
