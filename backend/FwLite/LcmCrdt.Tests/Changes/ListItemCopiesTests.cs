@@ -168,12 +168,32 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
             if (property.PropertyType == typeof(string)) property.SetValue(item, text);
             else if (property.PropertyType == typeof(MultiString)) property.SetValue(item, new MultiString { ["en"] = text });
             else if (property.PropertyType == typeof(RichMultiString)) property.SetValue(item, new RichMultiString { ["en"] = new RichString(text, "en") });
+            else if (!HoldsNoText(property.PropertyType))
+                throw new NotImplementedException($"Fill {type.Name}.{property.Name} here, it may hold a long text");
         }
         return item;
     }
 
+    private static bool HoldsNoText(Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        return type.IsPrimitive || type.IsEnum || type == typeof(Guid) || type == typeof(DateTimeOffset);
+    }
+
+    /// <summary>Also finds one inside something else, e.g. in the senses of an entry</summary>
     private static bool HoldsListItem(Type type)
     {
-        return type.IsAssignableTo(typeof(IPossibility)) || type.IsAssignableTo(typeof(IEnumerable<IPossibility>));
+        return Search(type, []);
+
+        static bool Search(Type type, HashSet<Type> seen)
+        {
+            if (type.IsAssignableTo(typeof(IPossibility))) return true;
+            if (!seen.Add(type)) return false;
+            if (type.IsArray) return Search(type.GetElementType()!, seen);
+            // a json patch only names the type it changes, it doesn't hold one
+            if (type.IsAssignableTo(typeof(SystemTextJsonPatch.IJsonPatchDocument))) return false;
+            if (type.IsGenericType && type.GetGenericArguments().Any(argument => Search(argument, seen))) return true;
+            return type.Assembly == typeof(IPossibility).Assembly && type.GetProperties().Any(p => Search(p.PropertyType, seen));
+        }
     }
 }
