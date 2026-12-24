@@ -20,9 +20,9 @@ On a Mac, see [the early-tester version](/fw-lite/faq#which-devices-can-i-use-it
 ## Try it first, or log in
 
 You don't need an account to look around. On the home screen, choose **Create Example
-Project** and enter a name for yourself. This makes a small practice dictionary on your
-device. Nothing you do in it touches anyone else's work, and it never syncs, so ignore its
-red sync dot.
+Project**. If you haven't logged in to Lexbox, it asks for your name. This makes a small
+practice dictionary on your device. Nothing you do in it touches anyone else's work, and it
+never syncs, so ignore its red sync dot.
 
 <Screenshot name="home-logged-out" width={688} alt="The FieldWorks Lite home screen, with Create Example Project and Login to see projects" />
 

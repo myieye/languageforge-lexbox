@@ -22,7 +22,7 @@ public class OpenProjectTests
         var services = host.Services;
         var asyncScope = services.CreateAsyncScope();
         var crdtProjectsService = asyncScope.ServiceProvider.GetRequiredService<CrdtProjectsService>();
-        var crdtProject = await crdtProjectsService.CreateExampleProject("ExampleProject");
+        var crdtProject = await crdtProjectsService.CreateExampleProject("ExampleProject", "Real Person", "lexbox-user-1");
 
         // Opening triggers MigrateDb; the template already carries morph types.
         var api = (CrdtMiniLcmApi)await asyncScope.ServiceProvider.OpenCrdtProject(crdtProject);
@@ -54,6 +54,9 @@ public class OpenProjectTests
 
         var activity = await asyncScope.ServiceProvider.GetRequiredService<HistoryService>().ProjectActivity(0, 1000, new ActivityQuery());
         activity.Should().AllSatisfy(a => a.Metadata.AuthorId.Should().Be(CommitHelpers.SystemAuthorId));
+
+        asyncScope.ServiceProvider.GetRequiredService<CurrentAuthorService>().GetCurrentAuthor()
+            .Should().Be(new CurrentAuthor("lexbox-user-1", "Real Person"));
 
         await using var dbContext = await asyncScope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         await dbContext.Database.EnsureDeletedAsync();

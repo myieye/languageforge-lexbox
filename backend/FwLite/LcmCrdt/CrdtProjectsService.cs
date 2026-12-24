@@ -210,11 +210,12 @@ public partial class CrdtProjectsService(
         // May be a sqlite URI (tests use an in-memory shared-cache db). Mutually exclusive with Path.
         string? DbPath = null);
 
-    public async Task<CrdtProject> CreateExampleProject(string name)
+    public async Task<CrdtProject> CreateExampleProject(string name, string? authenticatedUser = null, string? authenticatedUserId = null)
     {
         // Code must satisfy the lowercase-only ProjectCode rule; the display name keeps its casing.
         return await CreateProjectFromTemplate(
-            new(name, name.ToLowerInvariant(), AfterCreate: ExampleProjectData.Seed, Role: UserProjectRole.Manager),
+            new(name, name.ToLowerInvariant(), AfterCreate: ExampleProjectData.Seed, Role: UserProjectRole.Manager,
+                AuthenticatedUser: authenticatedUser, AuthenticatedUserId: authenticatedUserId),
             vernacularWs: "de",
             configureVernacular: ws => ws with { IcuCollationRules = ExampleProjectData.DemoIcuCollationRules });
     }

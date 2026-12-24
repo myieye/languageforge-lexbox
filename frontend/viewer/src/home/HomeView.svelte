@@ -46,7 +46,8 @@
   let createDemoProjectLoading = $state(false);
 
   async function createDemoProject() {
-    if (!authorName.current && !await nameDialog!.ask()) return;
+    // the backend prefers a known Lexbox account over the local name
+    if (!authorName.current && !await projectsService.knownLexboxAccount() && !await nameDialog!.ask()) return;
     try {
       createDemoProjectLoading = true;
       await projectsService.createDemoProject(exampleProjectName);

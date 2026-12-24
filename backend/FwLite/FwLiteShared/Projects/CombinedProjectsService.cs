@@ -269,7 +269,8 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
     {
         return Task.Run(async () =>
         {
-            await crdtProjectsService.CreateExampleProject(name);
+            var author = (await FindLexboxAccount())?.User;
+            await crdtProjectsService.CreateExampleProject(name, author?.Name, author?.Id);
         });
     }
 
