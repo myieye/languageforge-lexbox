@@ -421,6 +421,9 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
 
         (await fwdataApi.GetPartOfSpeech(created.Id))!.Name["en"].Should().Be("Ideophone");
+        // someone may have changed it in FieldWorks, so a rename leaves it alone
+        fwdataApi.Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(created.Id)
+            .Abbreviation.AnalysisDefaultWritingSystem.Text.Should().Be("Ideofone");
         await AssertNextSyncIsQuiet();
     }
 
@@ -450,7 +453,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task PartOfSpeechRenamedOnBothSides_EndsUpTheSame_AndKeepsTheAbbreviation()
+    public async Task PartOfSpeechRenamedOnBothSides_KeepsTheNameFromFieldWorks()
     {
         var crdtApi = _fixture.CrdtApi;
         var fwdataApi = _fixture.FwDataApi;
@@ -458,7 +461,6 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         var lcmPos = fwdataApi.Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(before.Id);
         void EditInFieldWorks(Action edit) => UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Edit POS",
             "Revert POS", fwdataApi.Cache.ServiceLocator.ActionHandler, edit);
-        EditInFieldWorks(() => lcmPos.Abbreviation.set_String(fwdataApi.Cache.DefaultAnalWs, "adv"));
         await _syncService.Import(crdtApi, fwdataApi);
         var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
 
@@ -470,7 +472,6 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
         (await crdtApi.GetPartOfSpeech(before.Id))!.Name["en"].Should().Be("From FieldWorks");
         (await fwdataApi.GetPartOfSpeech(before.Id))!.Name["en"].Should().Be("From FieldWorks");
-        lcmPos.Abbreviation.AnalysisDefaultWritingSystem.Text.Should().Be("adv");
         await AssertNextSyncIsQuiet();
     }
 
