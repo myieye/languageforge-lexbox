@@ -118,6 +118,19 @@ public class JsEventListenerTests
     }
 
     [Fact]
+    public async Task NextEventsAsync_GivesTheNextReadTheEvents_WhenTheOneBeforeStillWaits()
+    {
+        using var listener = new JsEventListener(_logger, _bus);
+        _ = listener.NextEventsAsync(1).AsTask();
+        var next = listener.NextEventsAsync(2).AsTask();
+
+        _bus.PublishEvent(new UserNotificationEvent("event"));
+
+        Messages(await next.WaitAsync(TimeSpan.FromSeconds(5))).Should().Equal("event");
+        Messages(await listener.NextEventsAsync(2)).Should().Equal("event");
+    }
+
+    [Fact]
     public async Task NextEventsAsync_TakesNoEvents_ForAReadThatArrivesAfterALaterOne()
     {
         using var listener = new JsEventListener(_logger, _bus);
