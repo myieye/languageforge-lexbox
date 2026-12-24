@@ -80,7 +80,13 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
         var item = CreateItemWithTexts(type);
         await AddChanges([new CreateEntryChange(_entry), new CreateSenseChange(_sense, _entry.Id)]);
         // the project already has every morph type
-        if (item is not MorphType) await AddChanges([CreateChange(item)]);
+        if (item is not MorphType)
+        {
+            await AddChanges([CreateChange(item)]);
+            // a text that doesn't arrive in the project can't show up on a referrer either
+            var stored = await fixture.DataModel.GetLatestSnapshotByObjectId(item.Id);
+            stored.Entity.DbObject.Should().BeEquivalentTo((object)item, options => options.RespectingRuntimeTypes());
+        }
         var changes = ChangesThatRefer(item);
         foreach (var change in changes) await AddChanges([change]);
 
