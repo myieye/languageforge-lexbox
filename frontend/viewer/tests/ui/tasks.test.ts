@@ -93,12 +93,7 @@ test('task drawer: Next again while moving to the next entry does not save the s
     const updateEntry = api.updateEntry.bind(api);
     api.updateEntry = async (...args) => {
       w.saves++;
-      const result = await updateEntry(...args);
-      // Like a slow real save: the list drops the saved entry first, so finding the next one asks the api.
-      while ([...document.querySelectorAll('[role=row]')].some(row => row.textContent?.includes('doublesave'))) {
-        await new Promise(resolve => setTimeout(resolve, 50));
-      }
-      return result;
+      return updateEntry(...args);
     };
     const getEntryIndex = api.getEntryIndex.bind(api);
     api.getEntryIndex = async (...args) => {
@@ -123,10 +118,14 @@ test('task drawer: Next again while moving to the next entry does not save the s
     const w = window as unknown as DoubleSaveWindow;
     w.holdIndexLookups = new Promise(resolve => w.releaseIndexLookups = resolve);
   });
+  // Saves already, so the list drops the entry and finding the next one asks the api.
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await expect(page.locator('[role=row]').filter({hasText: 'doublesave'})).toHaveCount(0);
   const next = dialog.getByRole('button', {name: 'Next'});
   await next.click();
   await expect(progress).toHaveAttribute('aria-valuetext', '1 of 10 done');
   await next.click();
+  await expect(progress).toHaveAttribute('aria-valuetext', '1 of 10 done');
   await page.evaluate(() => (window as unknown as DoubleSaveWindow).releaseIndexLookups!());
 
   await expect(dialog.getByText('!!doublesave')).toBeHidden();

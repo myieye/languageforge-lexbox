@@ -47,15 +47,15 @@
   const autosave = useEntryAutosave();
   /** What was typed before Skip. */
   const skipped = useDrafts<Edit<ReadonlyDeep<SubjectObject>>>('task');
+  /** What a subject was when it was shown or last saved, to notice what is typed. */
+  const untouched = new WeakMap<TaskSubject, SubjectObject>();
   // a snapshot, otherwise changes to the subjects will trigger this derived and it will skip to the next subject
   const openedEntry = $derived(entry && (autosave.withUnsaved(entry.id, $state.snapshot(entry)) as IEntry));
   /** The entry with what was saved here. */
   let savedEntry = $derived<ReadonlyDeep<IEntry> | undefined>(openedEntry);
-  let subjects = $derived(TasksService.subjects(task, openedEntry).map((subject) => untrack(() => withSkippedText(subject))));
+  let subjects = $derived(TasksService.subjects(task, openedEntry).map((subject) => untrack(() => prepare(subject))));
   let subjectIndex = $state(0);
   let subject = $derived(subjects.at(subjectIndex));
-  /** The subject as it was shown or last saved, to notice what is typed. */
-  let untouched = $derived(subject && untrack(() => $state.snapshot(objectOf(subject))));
   const overrides = $derived.by((): Overrides => {
     if (task.overrides) return task.overrides;
     if (!task.subjectWritingSystemId) return {};
@@ -80,18 +80,23 @@
     return `${task.id}:${id}`;
   }
 
-  function withSkippedText(subject: TaskSubject): TaskSubject {
+  function prepare(subject: TaskSubject): TaskSubject {
+    restoreSkipped(subject);
+    untouched.set(subject, $state.snapshot(objectOf(subject)));
+    return subject;
+  }
+
+  function restoreSkipped(subject: TaskSubject) {
     const draft = skipped.get(skippedKey(subject));
-    if (!draft) return subject;
+    if (!draft) return;
     const {merged} = mergeEdit(draft.before, draft.after, findObject(openedEntry!, subject) ?? objectOf(subject));
     if (subject.exampleSentence) subject.exampleSentence = merged as IExampleSentence;
     else if (subject.sense) subject.sense = merged as ISense;
     else subject.entry = merged as IEntry;
-    return subject;
   }
 
   function isTouched(): boolean {
-    return !!subject && !same(untouched, $state.snapshot(objectOf(subject)));
+    return !!subject && !same(untouched.get(subject), $state.snapshot(objectOf(subject)));
   }
 
   function savedObject(): ReadonlyDeep<SubjectObject> | undefined {
@@ -108,7 +113,7 @@
     const after = withSubject(savedEntry, subject);
     if (!same(savedEntry, after)) autosave.save(savedEntry, after);
     savedEntry = after;
-    untouched = $state.snapshot(objectOf(subject));
+    untouched.set(subject, $state.snapshot(objectOf(subject)));
     skipped.delete(skippedKey(subject));
   }
 
@@ -131,7 +136,7 @@
     // saved when the page was hidden, so the word doesn't come up again
     if (isCompleteAsSaved()) return save();
     const key = skippedKey(subject);
-    const before = savedObject() ?? skipped.get(key)?.before ?? untouched!;
+    const before = savedObject() ?? skipped.get(key)?.before ?? untouched.get(subject)!;
     skipped.set(key, {before, after: $state.snapshot(objectOf(subject))});
   }
 
