@@ -365,6 +365,225 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         crdtPartsOfSpeech.Should().BeEquivalentTo(fwdataPartsOfSpeech);
     }
 
+    [Theory]
+    [InlineData(EntrySyncTestsBase.ApiType.Crdt)]
+    [InlineData(EntrySyncTestsBase.ApiType.FwData)]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechReplacedThenDeleted_KeepsReplacement(EntrySyncTestsBase.ApiType editedApi)
+    {
+        var (oldPos, newPos, replacedSenseId, otherSenseId, snapshot) = await CreateSensesWithPartOfSpeechAndSync();
+        IMiniLcmApi api = editedApi == EntrySyncTestsBase.ApiType.Crdt ? _fixture.CrdtApi : _fixture.FwDataApi;
+
+        await api.CreatePartOfSpeech(newPos);
+        await api.SetSensePartOfSpeech(replacedSenseId, newPos.Id);
+        await api.DeletePartOfSpeech(oldPos.Id);
+        await SyncAndAssertSettled(snapshot);
+
+        (await GetPartOfSpeechIds(replacedSenseId)).Should().Be((newPos.Id, newPos.Id));
+        (await GetPartOfSpeechIds(otherSenseId)).Should().Be((null, null));
+    }
+
+    [Theory]
+    [InlineData(EntrySyncTestsBase.ApiType.Crdt)]
+    [InlineData(EntrySyncTestsBase.ApiType.FwData)]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechReplacedInOneApiAndDeletedInTheOther_KeepsReplacement(EntrySyncTestsBase.ApiType replacingApi)
+    {
+        var (oldPos, newPos, replacedSenseId, otherSenseId, snapshot) = await CreateSensesWithPartOfSpeechAndSync();
+        var (replacing, deleting) = replacingApi == EntrySyncTestsBase.ApiType.Crdt
+            ? ((IMiniLcmApi)_fixture.CrdtApi, (IMiniLcmApi)_fixture.FwDataApi)
+            : (_fixture.FwDataApi, _fixture.CrdtApi);
+
+        await replacing.CreatePartOfSpeech(newPos);
+        await replacing.SetSensePartOfSpeech(replacedSenseId, newPos.Id);
+        await deleting.DeletePartOfSpeech(oldPos.Id);
+        await SyncAndAssertSettled(snapshot);
+
+        (await GetPartOfSpeechIds(replacedSenseId)).Should().Be((newPos.Id, newPos.Id));
+        (await GetPartOfSpeechIds(otherSenseId)).Should().Be((null, null));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechReplacedInBothThenDeletedInCrdt_KeepsFwDataReplacement()
+    {
+        var (oldPos, newPos, senseId, _, snapshot) = await CreateSensesWithPartOfSpeechAndSync();
+        var fwdataPos = new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "adverb" } } };
+
+        await _fixture.CrdtApi.CreatePartOfSpeech(newPos);
+        await _fixture.CrdtApi.SetSensePartOfSpeech(senseId, newPos.Id);
+        await _fixture.CrdtApi.DeletePartOfSpeech(oldPos.Id);
+        await _fixture.FwDataApi.CreatePartOfSpeech(fwdataPos);
+        await _fixture.FwDataApi.SetSensePartOfSpeech(senseId, fwdataPos.Id);
+        await SyncAndAssertSettled(snapshot);
+
+        (await GetPartOfSpeechIds(senseId)).Should().Be((fwdataPos.Id, fwdataPos.Id));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechDeletedInCrdtWhileFwDataStartsUsingIt_ClearsIt()
+    {
+        var (oldPos, newPos, senseId, _, _) = await CreateSensesWithPartOfSpeechAndSync();
+        await _fixture.FwDataApi.CreatePartOfSpeech(newPos);
+        await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, await _fixture.RegenerateAndGetSnapshot());
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await _fixture.CrdtApi.DeletePartOfSpeech(newPos.Id);
+        await _fixture.FwDataApi.SetSensePartOfSpeech(senseId, newPos.Id);
+        await SyncAndAssertSettled(snapshot);
+
+        (await GetPartOfSpeechIds(senseId)).Should().Be((null, null));
+        (await _fixture.FwDataApi.GetPartOfSpeech(oldPos.Id)).Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(EntrySyncTestsBase.ApiType.Crdt)]
+    [InlineData(EntrySyncTestsBase.ApiType.FwData)]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechDeleted_KeepsOtherEditsInTheEntry(EntrySyncTestsBase.ApiType deletingApi)
+    {
+        var partsOfSpeech = new[] { "noun", "verb", "adverb" }
+            .Select(name => new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", name } } }).ToArray();
+        var (deletedPos, otherPos, newPos) = (partsOfSpeech[0], partsOfSpeech[1], partsOfSpeech[2]);
+        foreach (var pos in partsOfSpeech) await _fixture.FwDataApi.CreatePartOfSpeech(pos);
+        var entry = await _fixture.FwDataApi.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "Pear" } },
+            Senses =
+            [
+                new Sense { Gloss = { { "en", "fruit" } }, PartOfSpeechId = deletedPos.Id },
+                new Sense { Gloss = { { "en", "tree" } }, PartOfSpeechId = otherPos.Id },
+                new Sense { Gloss = { { "en", "color" } } }
+            ]
+        });
+        await _syncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        foreach (var sense in entry.Senses.Take(2))
+        {
+            await _fixture.CrdtApi.UpdateSense(entry.Id, sense.Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], $"new {sense.Gloss["en"]}"));
+        }
+        await _fixture.CrdtApi.SetSensePartOfSpeech(entry.Senses[1].Id, newPos.Id);
+        await _fixture.FwDataApi.DeleteSense(entry.Id, entry.Senses[2].Id);
+        IMiniLcmApi api = deletingApi == EntrySyncTestsBase.ApiType.Crdt ? _fixture.CrdtApi : _fixture.FwDataApi;
+        await api.DeletePartOfSpeech(deletedPos.Id);
+        await SyncAndAssertSettled(snapshot);
+
+        foreach (var synced in new[] { await _fixture.CrdtApi.GetEntry(entry.Id), await _fixture.FwDataApi.GetEntry(entry.Id) })
+        {
+            synced!.Senses.Select(s => (s.Gloss["en"], s.PartOfSpeechId))
+                .Should().Equal(("new fruit", null), ("new tree", newPos.Id));
+        }
+    }
+
+    [Theory]
+    [InlineData(EntrySyncTestsBase.ApiType.Crdt)]
+    [InlineData(EntrySyncTestsBase.ApiType.FwData)]
+    [Trait("Category", "Integration")]
+    public async Task PartOfSpeechReplacedThenDeleted_DryRunRecordsReplacementOnly(EntrySyncTestsBase.ApiType editedApi)
+    {
+        var (oldPos, newPos, replacedSenseId, _, snapshot) = await CreateSensesWithPartOfSpeechAndSync();
+        IMiniLcmApi api = editedApi == EntrySyncTestsBase.ApiType.Crdt ? _fixture.CrdtApi : _fixture.FwDataApi;
+
+        await api.CreatePartOfSpeech(newPos);
+        await api.SetSensePartOfSpeech(replacedSenseId, newPos.Id);
+        await api.DeletePartOfSpeech(oldPos.Id);
+        var result = await _syncService.SyncDryRun(_fixture.CrdtApi, _fixture.FwDataApi, snapshot);
+
+        var (target, unchanged) = editedApi == EntrySyncTestsBase.ApiType.Crdt
+            ? (result.FwDataDryRunRecords, result.CrdtDryRunRecords)
+            : (result.CrdtDryRunRecords, result.FwDataDryRunRecords);
+        unchanged.Should().BeEmpty();
+        target.Should().ContainSingle(r => r.Method == nameof(IMiniLcmApi.SetSensePartOfSpeech)
+            && r.Description.Contains(newPos.Id.ToString()));
+        snapshot.Entries.SelectMany(e => e.Senses).Should().Contain(s => s.PartOfSpeechId == oldPos.Id);
+    }
+
+    private async Task<(PartOfSpeech oldPos, PartOfSpeech newPos, Guid replacedSenseId, Guid otherSenseId, ProjectSnapshot snapshot)> CreateSensesWithPartOfSpeechAndSync()
+    {
+        var oldPos = new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "noun" } } };
+        var newPos = new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } };
+        await _fixture.FwDataApi.CreatePartOfSpeech(oldPos);
+        // in different entries, because senses of one entry share their grammatical info in FwData
+        var replaced = await _fixture.FwDataApi.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "Pear" } },
+            Senses = [new Sense { Gloss = { { "en", "Pear" } }, PartOfSpeechId = oldPos.Id }]
+        });
+        var other = await _fixture.FwDataApi.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "Plum" } },
+            Senses = [new Sense { Gloss = { { "en", "Plum" } }, PartOfSpeechId = oldPos.Id }]
+        });
+        await _syncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        return (oldPos, newPos, replaced.Senses.Single().Id, other.Senses.Single().Id, await _fixture.RegenerateAndGetSnapshot());
+    }
+
+    private async Task<(Guid? crdt, Guid? fwdata)> GetPartOfSpeechIds(Guid senseId)
+    {
+        return (await GetFrom(_fixture.CrdtApi), await GetFrom(_fixture.FwDataApi));
+
+        async Task<Guid?> GetFrom(IMiniLcmApi api) => (await api.GetAllEntries().ToArrayAsync())
+            .SelectMany(e => e.Senses).Single(s => s.Id == senseId).PartOfSpeechId;
+    }
+
+    private async Task SyncAndAssertSettled(ProjectSnapshot snapshot)
+    {
+        await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot);
+        AssertSnapshotsAreEquivalent(await _fixture.FwDataApi.TakeProjectSnapshot(), await _fixture.CrdtApi.TakeProjectSnapshot());
+        // the records also show changes that sync doesn't count
+        var secondSync = await _syncService.SyncDryRun(_fixture.CrdtApi, _fixture.FwDataApi, await _fixture.RegenerateAndGetSnapshot());
+        secondSync.CrdtDryRunRecords.Should().BeEmpty();
+        secondSync.FwDataDryRunRecords.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(EntrySyncTestsBase.ApiType.Crdt)]
+    [InlineData(EntrySyncTestsBase.ApiType.FwData)]
+    [Trait("Category", "Integration")]
+    public async Task ListItemsReplacedThenDeleted_KeepReplacements(EntrySyncTestsBase.ApiType editedApi)
+    {
+        var domains = new[] { "1", "2" }.Select(code => new SemanticDomain
+        {
+            Id = Guid.NewGuid(), Code = code, Name = { { "en", $"domain {code}" } }, Abbreviation = { { "en", code } }
+        }).ToArray();
+        var types = new[] { "a", "b" }.Select(name => new ComplexFormType { Id = Guid.NewGuid(), Name = new() { { "en", name } } }).ToArray();
+        var publications = new[] { "a", "b" }.Select(name => new Publication { Id = Guid.NewGuid(), Name = { { "en", name } } }).ToArray();
+        foreach (var domain in domains) await _fixture.FwDataApi.CreateSemanticDomain(domain);
+        foreach (var type in types) await _fixture.FwDataApi.CreateComplexFormType(type);
+        foreach (var publication in publications) await _fixture.FwDataApi.CreatePublication(publication);
+        var entry = await _fixture.FwDataApi.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "Pear" } },
+            ComplexFormTypes = [types[0]],
+            PublishIn = [publications[0]],
+            Senses = [new Sense { Gloss = { { "en", "Pear" } }, SemanticDomains = [domains[0]] }]
+        });
+        await _syncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        IMiniLcmApi api = editedApi == EntrySyncTestsBase.ApiType.Crdt ? _fixture.CrdtApi : _fixture.FwDataApi;
+        var senseId = entry.Senses.Single().Id;
+        await api.AddSemanticDomainToSense(senseId, domains[1]);
+        await api.RemoveSemanticDomainFromSense(senseId, domains[0].Id);
+        await api.AddComplexFormType(entry.Id, types[1].Id);
+        await api.RemoveComplexFormType(entry.Id, types[0].Id);
+        await api.AddPublication(entry.Id, publications[1].Id);
+        await api.RemovePublication(entry.Id, publications[0].Id);
+        await api.DeleteSemanticDomain(domains[0].Id);
+        await api.DeleteComplexFormType(types[0].Id);
+        await api.DeletePublication(publications[0].Id);
+        await SyncAndAssertSettled(snapshot);
+
+        foreach (var synced in new[] { await _fixture.CrdtApi.GetEntry(entry.Id), await _fixture.FwDataApi.GetEntry(entry.Id) })
+        {
+            synced!.Senses.Single().SemanticDomains.Select(d => d.Id).Should().Equal(domains[1].Id);
+            synced.ComplexFormTypes.Select(t => t.Id).Should().Equal(types[1].Id);
+            synced.PublishIn.Select(p => p.Id).Should().Contain(publications[1].Id).And.NotContain(publications[0].Id);
+        }
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task PartsOfSpeechSyncInEntries()
