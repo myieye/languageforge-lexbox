@@ -48,11 +48,18 @@ public sealed class PlanDevice(string name, FwLiteUser user, PlanClock clock) : 
         SemanticDomains = [.. Shown.SemanticDomains.OrderBy(domain => domain.Id)],
     });
 
-    /// <summary>Enters or clears a text the way the app does, with a copy of the entry from before the edit and one from after it.</summary>
-    public async Task SetText(string target, Field field, string? text)
+    public Entry EntryWith(string target)
     {
         var id = PlanObjects.Id(target);
-        var before = Shown.Entries.Single(entry => entry.Id == id || entry.Senses.Any(sense => sense.Id == id || sense.ExampleSentences.Any(example => example.Id == id)));
+        return Shown.Entries.Single(entry => entry.Id == id || entry.Senses.Any(sense => sense.Id == id || sense.ExampleSentences.Any(example => example.Id == id)));
+    }
+
+    /// <summary>Enters or clears a text the way the app does, with a copy of the entry from before the edit and one from after it.</summary>
+    /// <param name="opened">The version of the entry that the user opened, if it isn't the one that the device shows now</param>
+    public async Task SetText(string target, Field field, string? text, Entry? opened = null)
+    {
+        var id = PlanObjects.Id(target);
+        var before = opened ?? EntryWith(target);
         var after = before.Copy();
         var senses = after.Senses;
         WritingSystemId ws = field.WritingSystem!;

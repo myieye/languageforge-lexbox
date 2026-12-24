@@ -1,4 +1,6 @@
+using MiniLcm;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 using SyncChecks.Checks;
 using SyncChecks.RawFwData;
@@ -28,6 +30,7 @@ public sealed class World : IAsyncDisposable
     private readonly List<Finding> _findings = [];
     private readonly RawProject _startFiles;
     private readonly PlaceState _start;
+    private readonly HashSet<Guid> _startCommits;
     private int _newDevices;
     private (int Commits, FwLiteUser Device, PlaceState State)? _lastNewDevice;
 
@@ -36,6 +39,7 @@ public sealed class World : IAsyncDisposable
         Simulation = simulation;
         _startFiles = startFiles;
         _start = FinalState.Read(startFiles);
+        _startCommits = simulation.Lexbox.Commits.Select(commit => commit.Id).ToHashSet();
     }
 
     public Simulation Simulation { get; }
@@ -49,6 +53,23 @@ public sealed class World : IAsyncDisposable
         // Otherwise every finding could come from the two ways of reading
         await world.CheckHubs("");
         world._findings.Should().BeEmpty("both hubs have to start with the same data");
+        return world;
+    }
+
+    /// <summary>The server is killed when it has put part of the project in FwLite for the first time, and starts again.</summary>
+    public static async Task<World> StartAfterCrashDuringFirstMerge()
+    {
+        var simulation = await Simulation.StartUnsynced();
+        await simulation.CrashDuringMerge(CrashPoint.PartOfFwLiteWritten);
+        simulation.Server.Steps.At(MergeStep.Pulled, () =>
+        {
+            simulation.Lexbox.Commits.Should().BeEmpty("whoever downloads the project now would get half of it");
+            return Task.CompletedTask;
+        });
+        var result = await simulation.Server.Merge();
+        result.Error.Should().BeNull();
+        var world = new World(simulation, simulation.ReadHub().Files);
+        await world.CheckHubs(RightAfterMerge);
         return world;
     }
 
@@ -103,6 +124,55 @@ public sealed class World : IAsyncDisposable
         await ShouldBeStored(user, new(name, FinalState.Gloss, "en"), text);
     }
 
+    /// <summary>The semantic domains of the project</summary>
+    public IReadOnlyList<Guid> SemanticDomains => [.. _startFiles.All("CmSemanticDomain").Select(domain => domain.Guid).Order()];
+
+    public async Task AddSemanticDomain(string user, int entry, int sense, Guid domain)
+    {
+        var field = new Field(SenseName(entry, sense), FinalState.SemanticDomains, domain.ToString());
+        await Edit(user, field, async () =>
+        {
+            if (_fwLiteUsers.TryGetValue(user, out var fwLite)) await fwLite.Api.AddSemanticDomainToSense(SimulatedProject.SenseId(entry, sense), (await fwLite.Api.GetSemanticDomain(domain))!);
+            else _flexUsers[user].Edit(cache => cache.AddSemanticDomain(entry, sense, domain));
+        });
+        Log.SetValue(user, AppOf(user), field, FinalState.Added);
+        await ShouldBeStored(user, field, FinalState.Added);
+    }
+
+    public async Task AddExample(string user, int entry, int sense)
+    {
+        var id = Guid.NewGuid();
+        var name = SimulatedProject.NameOf("LexExampleSentence", id);
+        var text = Log.NextText(user);
+        if (_fwLiteUsers.TryGetValue(user, out var fwLite))
+        {
+            await fwLite.Api.CreateExampleSentence(SimulatedProject.EntryId(entry), SimulatedProject.SenseId(entry, sense),
+                new ExampleSentence { Id = id, Sentence = { ["seh"] = new RichString(text, "seh") } });
+        }
+        else _flexUsers[user].Edit(cache => cache.AddExample(entry, sense, text, id));
+        Log.EnterText(user, AppOf(user), new(name, FinalState.Example, "seh"));
+        Log.Create(user, AppOf(user), name);
+        Log.SetValue(user, AppOf(user), new(name, Field.Owner), SenseName(entry, sense));
+        await ShouldBeStored(user, new(name, FinalState.Example, "seh"), text);
+    }
+
+    /// <summary>Moves a sense to the top of its entry.</summary>
+    public async Task MoveSenseToTop(string user, int entry, int sense)
+    {
+        var (list, item) = (EntryName(entry), SenseName(entry, sense));
+        var before = (await Read(user)).Lists[list];
+        string[] order = [item, .. before.Where(other => other != item)];
+        order.Should().NotEqual(before, "a sense that is already there proves nothing");
+        if (_fwLiteUsers.TryGetValue(user, out var fwLite))
+        {
+            var first = (await fwLite.Api.GetEntry(SimulatedProject.EntryId(entry)))!.Senses[0].Id;
+            await fwLite.Api.MoveSense(SimulatedProject.EntryId(entry), SimulatedProject.SenseId(entry, sense), new BetweenPosition(null, first));
+        }
+        else _flexUsers[user].Edit(cache => cache.MoveSense(entry, Array.IndexOf(before, item), 0));
+        Log.Reorder(user, AppOf(user), list, item, order);
+        (await Read(user)).Lists[list].Should().Equal(order, "a move that didn't happen proves nothing");
+    }
+
     /// <summary>Moves a sense to the end of another entry.</summary>
     public async Task MoveSense(string user, int entry, int sense, int targetEntry)
     {
@@ -125,6 +195,17 @@ public sealed class World : IAsyncDisposable
         if (_fwLiteUsers.TryGetValue(user, out var fwLite)) await fwLite.Delete(entry);
         else _flexUsers[user].Edit(cache => cache.Entry(entry).Delete());
         Log.Delete(user, AppOf(user), name, [.. senses, .. senses.SelectMany(sense => before.Lists[sense])]);
+        (await Read(user)).Objects.Should().NotContain(name, "a delete that didn't happen proves nothing");
+    }
+
+    public async Task DeleteSense(string user, int entry, int sense)
+    {
+        var name = SenseName(entry, sense);
+        var before = await Read(user);
+        before.Objects.Should().Contain(name, "it can't be deleted otherwise");
+        if (_fwLiteUsers.TryGetValue(user, out var fwLite)) await fwLite.Api.DeleteSense(SimulatedProject.EntryId(entry), SimulatedProject.SenseId(entry, sense));
+        else _flexUsers[user].Edit(cache => cache.Sense(entry, sense).Delete());
+        Log.Delete(user, AppOf(user), name, before.Lists[name]);
         (await Read(user)).Objects.Should().NotContain(name, "a delete that didn't happen proves nothing");
     }
 
@@ -310,7 +391,7 @@ public sealed class World : IAsyncDisposable
     }
 
     private IEnumerable<Finding> FindDamage(RawProject files, EditLog log) => UntouchedData.FindDamage(_startFiles, files, log)
-        .Concat(Ownership.FindNewBreaks(_startFiles, files).Select(id => new Finding(FindingKind.BrokenOwnership, files.Objects.GetValueOrDefault(id)?.Class ?? "(missing object)")));
+        .Concat(Ownership.FindNewBreaks(_startFiles, files));
 
     /// <summary>What is wrong in one place, given what has reached it. That one of two edits had to lose is only reported at the end.</summary>
     private IEnumerable<Finding> Judge(string place, PlaceState state) => new Oracle(Log.KnownTo(place), _start).Judge(state).Where(finding => !IsConflict(finding));
@@ -321,7 +402,18 @@ public sealed class World : IAsyncDisposable
     /// <param name="conflicts">The edits that have to lose because others were made at the same time</param>
     public async Task<PlaceState> SettleAndJudge(string scenario, params Finding[] conflicts)
     {
-        await Settle();
+        var (findings, state) = await Settle();
+        Verdict.AssertOnlyKnownFailures(scenario, [.. findings.Where(finding => !IsConflict(finding))], SimulatorKnownFailures.All);
+        findings.Where(IsConflict).Should().BeEquivalentTo(conflicts, "the scenario has to say which edits lose");
+        return state;
+    }
+
+    /// <summary>For those who can't say beforehand which edits have to lose. Whatever loses without a conflict is still a finding.</summary>
+    public async Task<IReadOnlyList<Finding>> FindEverythingWrong() => [.. (await Settle()).Findings.Where(finding => !IsConflict(finding))];
+
+    private async Task<(IReadOnlyList<Finding> Findings, PlaceState State)> Settle()
+    {
+        await SyncUntilNothingChanges();
         List<PlaceState> places = [];
         var files = Simulation.ReadHub().Files;
         places.Add(FinalState.Read(files));
@@ -335,7 +427,9 @@ public sealed class World : IAsyncDisposable
         var (device, state) = await ReadNewDevice();
         places.Add(state);
         _lastNewDevice = null;
-        await device.ReplayHistory();
+        _findings.AddRange(await SearchIndex.FindDifferences(device.Database, await device.ReadAll()));
+        await CompareWithNewDevice(device);
+        _findings.AddRange(CommitAuthors.Check(Simulation.Lexbox.Commits.Where(commit => !_startCommits.Contains(commit.Id)), await AuthorsByClient()));
         places.Add(await Read(device));
 
         foreach (var user in _fwLiteUsers.Values) _findings.AddRange(user.TakeLoggedErrors());
@@ -346,12 +440,38 @@ public sealed class World : IAsyncDisposable
         // What the last merge left behind is still wrong when the next one starts
         all.RemoveAll(finding => finding.Subject.EndsWith(BeforeMerge)
             && all.Contains(finding with { Subject = finding.Subject.Replace(BeforeMerge, RightAfterMerge) }));
-        Verdict.AssertOnlyKnownFailures(scenario, [.. all.Where(finding => !IsConflict(finding))], SimulatorKnownFailures.All);
-        all.Where(IsConflict).Should().BeEquivalentTo(conflicts, "the scenario has to say which edits lose");
-        return places[0];
+        return (all, places[0]);
     }
 
-    private async Task Settle()
+    /// <summary>
+    /// The oracle only sees what <see cref="FinalState"/> reads. Whatever else is in FwLite has to be the same on every device, on the server,
+    /// and when the history is replayed.
+    /// </summary>
+    private async Task CompareWithNewDevice(FwLiteUser newDevice)
+    {
+        var expected = SnapshotComparison.ToFullJson(await newDevice.ReadAll());
+        foreach (var user in _fwLiteUsers.Values)
+        {
+            var shown = await user.ReadAll();
+            Compare(FindingKind.DevicesDiffer, shown, "");
+            _findings.AddRange(await SearchIndex.FindDifferences(user.Database, shown));
+        }
+        Compare(FindingKind.DevicesDiffer, (await Simulation.Server.ReadFwLite()).Contents, " (on the server)");
+        await newDevice.ReplayHistory();
+        Compare(FindingKind.ReplayDiffers, await newDevice.ReadAll(), "");
+
+        void Compare(FindingKind kind, ProjectSnapshot found, string where) =>
+            _findings.AddRange(SnapshotComparison.CompareWithEarlier(kind, expected, found).Select(finding => finding with { Subject = finding.Subject + where }));
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, string>> AuthorsByClient()
+    {
+        var authors = _fwLiteUsers.ToDictionary(user => user.Value.ClientId, user => user.Key);
+        authors.Add((await Simulation.Server.ReadFwLite()).ClientId, CommitAuthors.FieldWorks);
+        return authors;
+    }
+
+    private async Task SyncUntilNothingChanges()
     {
         for (var round = 0; round < MaxRounds; round++)
         {
@@ -373,7 +493,7 @@ public sealed class World : IAsyncDisposable
     {
         // Only what is stored counts
         await user.Restart();
-        var entries = await user.Entries();
+        var entries = (await user.ReadAll()).Entries;
         _findings.AddRange(FinalState.FindEqualOrder(entries));
         return FinalState.Read(entries);
     }

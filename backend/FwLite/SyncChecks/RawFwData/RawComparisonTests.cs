@@ -348,6 +348,21 @@ public class RawComparisonTests
     }
 
     [Fact]
+    public void SenseWithGrammaticalInfoOfAnotherEntry_IsReported()
+    {
+        const string info = $"""<MorphoSyntaxAnalysis><objsur guid="{MsaA}" t="r" /></MorphoSyntaxAnalysis>""";
+        var entries = Entry(Owned("MorphoSyntaxAnalyses", MsaA) + Owned("Senses", SenseId));
+        var own = Project(entries, Entry("", OtherEntryId), Sense(Owned("Senses", NewSenseId)), Sense(info, NewSenseId, SenseId), Msa(MsaA, Noun));
+        var moved = Project(entries, Entry(Owned("Senses", NewSenseId), OtherEntryId), Sense(""), Sense(info, NewSenseId, OtherEntryId), Msa(MsaA, Noun));
+
+        RawComparison.FindDamage(Project(entries, Sense("")), own).Should().NotContain(f => f.Kind == FindingKind.BrokenOwnership, "a subsense uses the info of its entry");
+        // Even if FLEx did the same, because sync has to leave a sense with info that survives the repair tool
+        RawComparison.Compare(own, moved, moved).Findings.Should().Equal(new Finding(FindingKind.BrokenOwnership, Ownership.InfoOfAnotherEntry));
+        RawComparison.FindDamage(moved, Project(entries, Entry(Owned("Senses", NewSenseId), OtherEntryId), Sense(""), Sense(info + Gloss("a"), NewSenseId, OtherEntryId), Msa(MsaA, Noun)))
+            .Should().NotContain(f => f.Kind == FindingKind.BrokenOwnership, "it was like that before the sync");
+    }
+
+    [Fact]
     public void SequenceThatNoLongerListsItsObject_IsReported()
     {
         RawComparison.FindDamage(Project(Entry(Owned("Senses", SenseId)), Sense("")), Project(Entry(""), Sense("")))

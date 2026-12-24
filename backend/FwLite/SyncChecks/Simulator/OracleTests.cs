@@ -164,6 +164,38 @@ public class OracleTests
     }
 
     [Fact]
+    public void ADelete_ThatFlexUndoes_ForSomeoneWhoDidNotKnowOfTheEditFromFwLite()
+    {
+        _log.EnterText("a", App.FwLite, Definition);
+        _log.Delete("b", App.FwLite, Sense);
+        Judge(_start).Should().Equal(new Finding(LostEdit, "LexSense.Definition"));
+
+        var inFlex = _log.EnterText("x", App.Flex, Gloss);
+        Judge(With(Gloss, inFlex)).Should().Equal(new Finding(OverwrittenByDelete, "LexSense.Definition"));
+        Judge(_start).Should().Contain(new Finding(LostEdit, "LexSense.Gloss"));
+    }
+
+    [Fact]
+    public void ADelete_AndSomethingNewInTheObjectAtTheSameTime()
+    {
+        const string created = "LexExampleSentence new";
+        var text = _log.EnterText("a", App.Flex, new(created, "Example"));
+        _log.Create("a", App.Flex, created);
+        _log.SetValue("a", App.Flex, new(created, Field.Owner), Sense);
+        _log.Delete("b", App.Flex, Sense);
+        var both = _start with
+        {
+            Objects = new HashSet<string>(_start.Objects) { created },
+            Values = new Dictionary<Field, string?>(_start.Values) { [new(created, "Example")] = text, [new(created, Field.Owner)] = Sense },
+        };
+
+        Judge(both).Should().BeEmpty();
+        // The text and where it was put
+        Judge(Without(Sense)).Should().Equal(new Finding(OverwrittenByDelete, "LexSense", 2));
+        Judge(_start).Should().Equal(new Finding(LostEdit, "LexExampleSentence"));
+    }
+
+    [Fact]
     public void ADeletedEntry_TakesItsSensesAlong()
     {
         _log.Delete("a", App.Flex, Entry, Sense);

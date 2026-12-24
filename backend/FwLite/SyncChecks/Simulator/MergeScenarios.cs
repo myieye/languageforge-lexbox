@@ -45,6 +45,11 @@ public class MergeScenarios : IAsyncLifetime
         await _world.Merge(meanwhile: async () =>
         {
             await _world.Sync(sendsDuringTheMerge);
+            // Lexbox gets these when the server has already compared both projects, so they have to wait for the next merge
+            await _world.EditGloss(FwLite, 9, 0);
+            await _world.AddSense(FwLite, 9);
+            await _world.Delete(FwLite, 10);
+            await _world.Sync(FwLite);
             mergedFiles = PrivateRuntime.CountMergedFiles();
         });
         ShouldHaveMerged($"{sendsDuringTheMerge} + {sendsFirst}", $"{Server} + {sendsDuringTheMerge}");
@@ -55,6 +60,34 @@ public class MergeScenarios : IAsyncLifetime
         end.Values[new(sense, FinalState.Gloss, "en")].Should().Be(gloss);
         end.Values[new(sense, FinalState.Definition, "en")].Should().Be(definition);
         end.Values[new(sense, FinalState.Gloss, "pt")].Should().Be(portuguese);
+    }
+
+    /// <summary>Whatever a list gets from one of them has to be put next to what the others did in it, not in its place.</summary>
+    [Fact]
+    public async Task ThreePeopleChangeTheSameLists()
+    {
+        var domains = _world.SemanticDomains;
+        await _world.AddSemanticDomain(FwLite, 0, 0, domains[0]);
+        await _world.AddExample(FwLite, 0, 1);
+        await _world.MoveSenseToTop(FwLite, 0, 2);
+        await _world.AddSense(FwLite, 1);
+
+        await _world.AddSemanticDomain(X, 0, 0, domains[1]);
+        await _world.AddExample(X, 0, 1);
+        await _world.AddSense(X, 0);
+        await _world.MoveSenseToTop(X, 1, 2);
+
+        await _world.AddSemanticDomain(Y, 0, 0, domains[2]);
+        await _world.AddExample(Y, 0, 1);
+        await _world.AddSense(Y, 1);
+        NobodyKnewOfTheOthers();
+
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+        await _world.Merge(meanwhile: () => _world.Sync(Y));
+        ShouldHaveMerged($"{Y} + {X}", $"{Server} + {Y}");
+
+        await _world.SettleAndJudge(nameof(ThreePeopleChangeTheSameLists));
     }
 
     [Fact]

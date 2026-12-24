@@ -11,9 +11,11 @@ public class FaultScenarios : IAsyncLifetime
 
     private World _world = null!;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    private async Task Start(Func<Task<World>>? start = null)
     {
-        _world = await World.Start();
+        _world = await (start ?? (() => World.Start()))();
         await _world.AddFwLiteUser(FwLite);
         await _world.AddFlexUser(X);
     }
@@ -27,6 +29,7 @@ public class FaultScenarios : IAsyncLifetime
     [Fact]
     public async Task ChorusTakesTheServersFlexProjectBack_AndTheNextMergeWorks()
     {
+        await Start();
         var edit = await EditOnBothSides();
         await _world.Sync(FwLite);
         await _world.Sync(X);
@@ -51,6 +54,7 @@ public class FaultScenarios : IAsyncLifetime
     [Fact]
     public async Task MergingWithAFlexUserFails_AndWorksTheNextTime()
     {
+        await Start();
         await _world.AddFlexUser(Y);
         await EditOnBothSides();
         await _world.EditGloss(Y, 0, 1);
@@ -67,6 +71,7 @@ public class FaultScenarios : IAsyncLifetime
     [Fact]
     public async Task TheHubIsUnreachableAfterTheSync_AndIsBackTheNextTime()
     {
+        await Start();
         await EditOnBothSides();
         await _world.Sync(FwLite);
         await _world.Sync(X);
@@ -91,6 +96,7 @@ public class FaultScenarios : IAsyncLifetime
     [InlineData(CrashPoint.Noted)]
     public async Task TheServerIsKilled(CrashPoint point)
     {
+        await Start();
         await EditOnBothSides();
         await _world.Sync(FwLite);
         await _world.Sync(X);
@@ -105,9 +111,22 @@ public class FaultScenarios : IAsyncLifetime
         await _world.SettleAndJudge($"{nameof(TheServerIsKilled)} {point}");
     }
 
+    /// <summary>Nobody may get half a project, or anything in it twice.</summary>
+    [Fact]
+    public async Task TheServerIsKilledDuringTheFirstMerge()
+    {
+        await Start(World.StartAfterCrashDuringFirstMerge);
+        await EditOnBothSides();
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+        await _world.Merge();
+        await _world.SettleAndJudge(nameof(TheServerIsKilledDuringTheFirstMerge));
+    }
+
     [Fact]
     public async Task AnFwLiteEditArrives_BeforeTheServerNotesWhatIsSynced()
     {
+        await Start();
         await EditOnBothSides();
         await _world.Sync(FwLite);
         await _world.Sync(X);

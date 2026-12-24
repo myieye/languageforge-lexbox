@@ -105,7 +105,7 @@ public sealed class Simulation : IAsyncDisposable
 
     public async Task<FwLiteUser> AddFwLiteUser(string name, DeviceClock? clock = null)
     {
-        var user = await FwLiteUser.Download(Path.Combine(_folder, name), Lexbox, clock ?? new DeviceClock());
+        var user = await FwLiteUser.Download(Path.Combine(_folder, name), Lexbox, clock ?? new DeviceClock(), name);
         _fwLiteUsers.Add(user);
         return user;
     }
