@@ -30,10 +30,11 @@ export interface EntryResults {
   readonly indexById: ReadonlyMap<string, number>;
   /** Grows with each refresh started, so a caller can tell whether these results include a change it saw. */
   readonly refreshId: number;
+  /** Equal for results of the same search, filter and sort. */
+  readonly queryKey: string;
 }
 
 interface LoadedResults extends EntryResults {
-  readonly queryKey: string;
   readonly entries: SvelteMap<number, IEntry>;
   readonly indexById: SvelteMap<string, number>;
   readonly batchLoads: SvelteMap<number, Promise<void>>;

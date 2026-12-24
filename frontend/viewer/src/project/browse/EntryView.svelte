@@ -48,11 +48,14 @@
     onClose,
     showClose = false,
     showComments = $bindable(false),
+    step = undefined,
   }: {
     entryId: string;
     onClose?: () => void;
     showClose?: boolean;
     showComments?: boolean;
+    /** Previous and next in the word list. Left out when there is no list to step through. */
+    step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean};
   } = $props();
 
   // Reactive firewall:
@@ -177,9 +180,11 @@
   const loadedEntryId = $derived(entry?.id);
   let entryScrollViewportRef: HTMLElement | null = $state(null);
   let editorRef: HTMLElement | null = $state(null);
+  let stepButtons = $state<HTMLElement>();
   watch([() => [loadedEntryId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
     entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
-    if (platform.features.hasHardwareKeyboard) findFirstTabbable(editorRef)?.focus();
+    // Pressed again, a Next button without the focus would type into the word instead
+    if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement)) findFirstTabbable(editorRef)?.focus();
   });
 </script>
 
@@ -211,6 +216,18 @@
         </h2>
         <div class="flex shrink-0">
           <ReadonlyChip />
+          {#if step}
+            {@const previous = pt($t`Previous entry`, $t`Previous word`, viewService.currentView)}
+            {@const next = pt($t`Next entry`, $t`Next word`, viewService.currentView)}
+            <!-- Up and down, as in the list, so there is nothing to mirror in a right-to-left interface.
+                 aria-disabled keeps the focus on the button at the end of the list. -->
+            <div class="contents" bind:this={stepButtons}>
+              <Button variant="ghost" size="icon" icon="i-mdi-chevron-up" title={previous} aria-label={previous} aria-keyshortcuts="Alt+PageUp"
+                aria-disabled={!step.can(-1)} class="aria-disabled:opacity-50" onclick={() => step.to(-1)} />
+              <Button variant="ghost" size="icon" icon="i-mdi-chevron-down" title={next} aria-label={next} aria-keyshortcuts="Alt+PageDown"
+                aria-disabled={!step.can(1)} class="aria-disabled:opacity-50" onclick={() => step.to(1)} />
+            </div>
+          {/if}
           {#if features.comments}
             <div class="relative">
               <Button

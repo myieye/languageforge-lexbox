@@ -48,6 +48,11 @@ export class MasterDetailUrlState {
     this.id = id;
   }
 
+  /** Selects without a history entry, and on mobile without leaving the list. */
+  restore(id: string): void {
+    this.selectedId.set(id, {replace: true});
+  }
+
   close(): void {
     if (IsMobile.value) {
       // Preserve the selected id so the list can scroll back to it.

@@ -69,7 +69,7 @@ function pickWs(ws: string, defaultWs: string): string {
   return ws === 'default' ? defaultWs : ws;
 }
 
-// The clauses SearchFilter.svelte emits for "Entries missing...", with the backend's
+// The clauses list-query.ts emits for "Entries missing...", with the backend's
 // semantics: a nested collection clause matches when any sense/example lacks the thing.
 const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses=null': e => !e.senses.length,
@@ -77,6 +77,7 @@ const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses.PartOfSpeechId=': e => e.senses.some(s => !s.partOfSpeechId),
   'Senses.ExampleSentences=null': e => e.senses.some(s => !s.exampleSentences?.length),
   'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex => !ex.translations?.length)),
+  'Senses.Pictures=null': e => e.senses.some(s => !s.pictures?.length),
   'PublishIn=null': e => !e.publishIn?.length,
 };
 
@@ -610,10 +611,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return JSON.parse(JSON.stringify(entries)) as IEntry[];
   }
 
-  async getEntry(guid: string) {
+  async getEntry(guid: string): Promise<IEntry | undefined> {
     const entry = this._entries.find(e => e.id === guid);
     await delay(300);
-    if (!entry) return undefined!; // like the backend
+    // like the backends: a deleted entry is no error
+    if (!entry) return undefined;
     return JSON.parse(JSON.stringify(entry)) as IEntry;
   }
 

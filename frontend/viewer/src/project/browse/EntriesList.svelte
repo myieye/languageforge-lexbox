@@ -6,6 +6,8 @@
   import ListItem from '$lib/components/ListItem.svelte';
   import EntriesListEmptyState from './EntriesListEmptyState.svelte';
   import {cn} from '$lib/utils';
+  import {IsMobile} from '$lib/hooks/is-mobile.svelte';
+  import {formatNumber} from '$lib/components/ui/format';
   import {plural, t} from 'svelte-i18n-lingui';
   import DevContent from '$lib/layout/DevContent.svelte';
   import PrimaryNewEntryButton from '../PrimaryNewEntryButton.svelte';
@@ -28,6 +30,7 @@
   import {escapeGridifyValue} from './filter/field-filter';
   import {SelectedEntryFollower} from './selected-entry-follower.svelte';
   import ShowSelectedButton from './ShowSelectedButton.svelte';
+  import HiddenByFilter from './HiddenByFilter.svelte';
   import {highlightSearchMatches} from '$lib/utils/search-highlight';
   import {pt} from '$lib/views/view-text';
   import {foldText} from '$lib/utils/text-match';
@@ -42,12 +45,14 @@
     sort,
     onSelectEntry,
     gridifyFilter = undefined,
+    clearedGridifyFilter = undefined,
     matchDiacritics = $bindable(false),
     previewDictionary = false,
     disableNewEntry = false,
     entryCount = $bindable(null),
     filtersActive = false,
     onClearFilters = undefined,
+    onShowAll = undefined,
     moreFieldsMode = $bindable('off'),
   }: {
     search?: string;
@@ -58,13 +63,17 @@
     sort?: SortConfig;
     onSelectEntry: (entry?: IEntry) => void;
     gridifyFilter?: string;
+    /** What is left of `gridifyFilter` after `onClearFilters`. */
+    clearedGridifyFilter?: string;
     matchDiacritics?: boolean;
     previewDictionary?: boolean,
     disableNewEntry?: boolean,
     entryCount?: number | null,
-    /** The user narrowed the list with a filter; an empty list then offers to clear it. */
+    /** The user narrowed the list with a filter, beyond what the view does by itself. */
     filtersActive?: boolean,
+    /** Given both, the list says how many entries `gridifyFilter` hides and offers to bring them back. */
     onClearFilters?: () => void,
+    onShowAll?: () => void,
     /** Whether a search also lists results from definitions and examples, in a section after the word results. */
     moreFieldsMode?: SearchMoreFieldsMode,
   } = $props();
@@ -147,6 +156,26 @@
   });
   const searchIsNewWord = $derived(headwordCheck?.results === results && !headwordCheck?.exists);
   const showCreateRow = $derived(!!canCreateFromSearch && !!results && searchIsNewWord);
+
+  // How many entries the offered button would bring back: the same count again with the filter it leaves.
+  // Until it is in, nothing is claimed.
+  let hidden = $state.raw<{queryKey: string, count: number}>();
+  const saysWhatIsHidden = $derived(!!onClearFilters && !!onShowAll);
+  const filterAfterButton = $derived(filtersActive ? clearedGridifyFilter : undefined);
+  watch(() => [results, saysWhatIsHidden, miniLcmApi, filterAfterButton] as const, ([shown, wanted, api, gridifyFilter]) => {
+    if (!shown || !wanted || !api || !shown.query.gridifyFilter) return;
+    const isCurrent = () => shown === results && gridifyFilter === filterAfterButton;
+    void api.countEntries(shown.query.search || undefined, {
+      filter: gridifyFilter ? {gridifyFilter} : undefined,
+      matchDiacritics: shown.query.matchDiacritics,
+    }).then(total => {
+      if (isCurrent()) hidden = {queryKey: shown.queryKey, count: Math.max(0, total - shown.count)};
+    }).catch((error: unknown) => {
+      console.error('Failed to count the entries hidden by filters', error);
+      if (isCurrent()) hidden = undefined;
+    });
+  });
+  const hiddenCount = $derived(hidden && hidden.queryKey === results?.queryKey ? hidden.count : 0);
 
   // --- Results from definitions and examples: a second section under the word results ---
   // MiniLcm ExtraSearchFields.AllOnly: definitions, examples and their translations, minus the entries the word results have.
@@ -302,11 +331,13 @@
     return id && results?.indexById.get(id) === index ? id : `row-${index}`;
   }
 
-  // Read out when a search lands; the rows themselves are virtualized and silent. An empty list announces itself.
+  // Read out when a search or filter lands; the rows themselves are virtualized and silent. An empty list announces itself.
   const resultsAnnouncement = $derived.by(() => {
-    if (!shownSearch.trim() || !results) return '';
+    if (!results || (!shownSearch.trim() && !filtersActive)) return '';
     const parts = results.count ? [$plural(results.count, {one: '# result', other: '# results'})] : [];
     if (showMoreSection && !moreBusy && shownMoreCount !== undefined) parts.push(`${moreTitle}. ${$t`In definitions and examples`}`);
+    const amount = formatNumber(hiddenCount);
+    if (results.count && hiddenCount) parts.push(filtersActive ? $t`${amount} hidden by filters.` : $t`${amount} hidden by this view.`);
     return parts.join('. ');
   });
 
@@ -448,6 +479,80 @@
     onSelectEntry(entry);
   }
 
+  // --- Stepping to the previous or next entry. Places count the entries only: the word results, then the section after them. ---
+  const placeCount = $derived((results?.count ?? 0) + (moreRowsShown ? moreResults?.count ?? 0 : 0));
+  /** Undefined until it is looked up, -1 when the entry is in neither part of the list. */
+  const selectedPlace = $derived.by(() => {
+    if (!selectedEntryId || !results) return undefined;
+    const wordIndex = results.indexById.get(selectedEntryId);
+    if (wordIndex !== -1 || !moreRowsShown) return wordIndex;
+    const moreIndex = moreResults?.indexById.get(selectedEntryId);
+    return moreIndex === undefined || moreIndex < 0 ? moreIndex : results.count + moreIndex;
+  });
+  // An edit can take the entry out of a filtered list, for example once its missing gloss is filled in.
+  // Stepping then goes on from where it was: the entry now in its place is the next one.
+  let lastPlace = $state.raw<{id: string, queryKey: string, place: number}>();
+  watch(() => [selectedEntryId, results?.queryKey, selectedPlace] as const, ([id, queryKey, place]) => {
+    if (id && queryKey && place !== undefined && place >= 0) lastPlace = {id, queryKey, place};
+  });
+  function placeBeside(place: number | undefined, direction: 1 | -1): number | undefined {
+    let beside: number;
+    if (place !== undefined && place >= 0) {
+      beside = place + direction;
+    } else {
+      if (!lastPlace || lastPlace.id !== selectedEntryId || lastPlace.queryKey !== results?.queryKey) return undefined;
+      beside = direction === 1 && place === -1 ? lastPlace.place : lastPlace.place + direction;
+    }
+    return beside >= 0 && beside < placeCount ? beside : undefined;
+  }
+
+  export function canStep(direction: 1 | -1): boolean {
+    return placeBeside(selectedPlace, direction) !== undefined;
+  }
+
+  let destroyed = false;
+  onDestroy(() => destroyed = true);
+  async function stepOnce(direction: 1 | -1): Promise<void> {
+    const startId = selectedEntryId;
+    // The user went somewhere else during a lookup. On a phone the list is on screen only once the word was closed.
+    const abandoned = () => destroyed || selectedEntryId !== startId || (IsMobile.value && !!tableElem?.checkVisibility());
+    // A refresh during a lookup makes its answer meaningless, so ask again on the new results.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const from = results;
+      if (!entryLoader || !from || !selectedEntryId) return;
+      const row = await rowIndexOf(entryLoader, selectedEntryId);
+      if (abandoned()) return;
+      if (from !== results) continue;
+      const place = placeBeside(row < from.count ? row : row - moreStart + from.count, direction);
+      if (place === undefined) return;
+      const entry = await (place < from.count
+        ? entryLoader.getOrLoadEntryByIndex(place)
+        : moreLoader?.getOrLoadEntryByIndex(place - from.count));
+      if (abandoned()) return;
+      if (from !== results) continue;
+      if (entry) onSelectEntry(entry);
+      return;
+    }
+  }
+  // One after the other, so pressing the button three times goes three entries on.
+  let stepping = Promise.resolve();
+  export function step(direction: 1 | -1): Promise<void> {
+    return stepping = stepping.then(() => stepOnce(direction)).catch((error: unknown) => {
+      AppNotification.error($t`Failed to load entries`, error instanceof Error ? error.message : undefined);
+    });
+  }
+
+  /** Up and down move between the rows, so a long list doesn't take a Tab per row. Enter opens the row, as before. */
+  function onListKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    const rows = [...tableElem?.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton]), [data-more-label] button') ?? []];
+    const current = rows.findIndex(row => row === event.target);
+    if (current < 0) return;
+    event.preventDefault();
+    rows[current + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+  }
+
   export async function selectNextEntry(): Promise<IEntry | undefined> {
     const next = await entryLoader?.getNextEntry(selectedEntryId);
     if (next) onSelectEntry(next);
@@ -517,8 +622,10 @@
     class={className}
     showDiacriticsHint={shownMatchDiacritics && !!shownSearch}
     onIgnoreDiacritics={() => matchDiacritics = false}
-    showFiltersHint={filtersActive}
-    {onClearFilters} />
+    {filtersActive}
+    {hiddenCount}
+    {onClearFilters}
+    {onShowAll} />
 {/snippet}
 
 <FabContainer>
@@ -543,7 +650,19 @@
 </FabContainer>
 
 <p class="sr-only" role="status">{resultsAnnouncement}</p>
-<div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}>
+<!-- With no results, the empty state says what is hidden, right where the user looks. -->
+{#if saysWhatIsHidden && results?.count && (shownSearch.trim() || filtersActive || hiddenCount)}
+  <p class="mb-2 mx-0.5 px-1 flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground" data-testid="results-line">
+    <span>{pt($plural(results.count, {one: '# entry', other: '# entries'}), $plural(results.count, {one: '# word', other: '# words'}), viewService.currentView)}</span>
+    {#if hiddenCount && onClearFilters && onShowAll}
+      <span aria-hidden="true">·</span>
+      <HiddenByFilter {hiddenCount} {filtersActive} {onClearFilters} {onShowAll} />
+    {/if}
+  </p>
+{/if}
+<!-- The keys come from the rows, which are buttons. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem} onkeydown={onListKeydown}>
   {#if progressBar.visible}
     <div class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-primary/20" role="progressbar" aria-label={$t`Loading...`}>
       <div class="h-full w-2/5 bg-primary animate-indeterminate-bar motion-reduce:animate-none"></div>

@@ -3,18 +3,23 @@
   import {cn} from '$lib/utils';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
+  import HiddenByFilter from './HiddenByFilter.svelte';
 
   let {
     showDiacriticsHint,
     onIgnoreDiacritics,
-    showFiltersHint = false,
+    filtersActive = false,
+    hiddenCount = 0,
     onClearFilters = undefined,
+    onShowAll = undefined,
     class: className = undefined,
   }: {
     showDiacriticsHint: boolean;
     onIgnoreDiacritics: () => void;
-    showFiltersHint?: boolean;
+    filtersActive?: boolean;
+    hiddenCount?: number;
     onClearFilters?: () => void;
+    onShowAll?: () => void;
     class?: string;
   } = $props();
 
@@ -30,10 +35,12 @@
       <button type="button" class="underline hover:text-foreground" onclick={onIgnoreDiacritics}>{$t`Ignore diacritics`}</button>
     </p>
   {/if}
-  {#if showFiltersHint && onClearFilters}
+  {#if filtersActive && onClearFilters}
     <p class="mt-1 text-sm">
       {$t`Filters are on.`}
       <button type="button" class="underline hover:text-foreground" onclick={onClearFilters}>{$t`Clear filters`}</button>
     </p>
+  {:else if hiddenCount && onClearFilters && onShowAll}
+    <p class="mt-1 text-sm"><HiddenByFilter {hiddenCount} {filtersActive} {onClearFilters} {onShowAll} /></p>
   {/if}
 </div>
