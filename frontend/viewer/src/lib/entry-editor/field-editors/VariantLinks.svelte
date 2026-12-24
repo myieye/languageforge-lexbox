@@ -14,7 +14,7 @@
   import type {ReadonlyDeep} from 'type-fest';
   import {useLinkedEntries} from '../linked-entries.svelte';
   import {useRefuseLink} from '../link-loops';
-  import {linkLabel, senseLabelInEntry} from '../sense-ref';
+  import {linkText, useLinkNames, type LinkName} from '../link-name';
   import {toggleTypes, variantKey, type TypeToggle} from '../variant-links';
 
   type Props = {
@@ -39,6 +39,7 @@
   const typeNames = useVariantTypeNames();
   const defaultVariantTypes = useDefaultVariantTypes();
   const refuseLink = useRefuseLink();
+  const {linkName, senseName} = useLinkNames();
   const linkedEntries = useLinkedEntries(() => value.map(linkedEntryId));
 
   // Saved together when the menu closes, so that they are one change in the history
@@ -81,19 +82,15 @@
     return field === 'variantOf' ? variant.mainEntryId : variant.variantEntryId;
   }
 
-  function label(variant: IVariant): string | undefined {
+  function name(variant: IVariant): LinkName {
     const linkedEntry = linkedEntries.get(linkedEntryId(variant));
-    if (!linkedEntry) return field === 'variantOf' ? variant.mainHeadword : variant.variantHeadword;
-    return linkLabel(
-      writingSystemService.viewBestHeadwordWithHomograph(linkedEntry, viewService.currentView),
-      field === 'variantOf' ? senseLabelInEntry(writingSystemService, viewService.currentView, linkedEntry, variant.mainSenseId) : undefined,
-    );
+    if (!linkedEntry) return {headword: field === 'variantOf' ? variant.mainHeadword : variant.variantHeadword};
+    return linkName(linkedEntry, field === 'variantOf' ? variant.mainSenseId : undefined);
   }
 
   function detail(variant: IVariant): string {
     // "variantOf" names the sense with its entry
-    const sense = field === 'variants'
-      ? senseLabelInEntry(writingSystemService, viewService.currentView, entry, variant.mainSenseId) : undefined;
+    const sense = field === 'variants' ? linkText(senseName(entry, variant.mainSenseId)) : undefined;
     return [
       ...typeNames(typesOf(variant)),
       sense && pt($t`of sense ${sense}`, $t`of meaning ${sense}`, viewService.currentView),
@@ -101,7 +98,7 @@
   }
 
   // FieldWorks gives the links no order. Only the display is sorted, the stored list stays as it is.
-  const shown = $derived(value.toSorted((a, b) => (label(a) ?? '').localeCompare(label(b) ?? '')));
+  const shown = $derived(value.toSorted((a, b) => linkText(name(a)).localeCompare(linkText(name(b)))));
 
   function setShown(newShown: IVariant[]) {
     const keys = new Set(newShown.map(variantKey));
@@ -170,7 +167,7 @@
 </script>
 
 <EntryOrSenseItemList bind:items={() => shown, setShown} {readonly} onchange={() => onchange(value)}
-  getKey={variantKey} getEntryId={linkedEntryId} getHeadword={label} getDetail={detail} onMenuClose={saveTypes}>
+  getKey={variantKey} getEntryId={linkedEntryId} getLinkName={name} getDetail={detail} onMenuClose={saveTypes}>
   {#snippet extraMenuItems(variant)}
     {#if !readonly}
       <VariantTypesMenu types={typesOf(variant)} ontoggle={(id, on) => toggleType(variant, id, on)} />

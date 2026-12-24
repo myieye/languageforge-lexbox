@@ -7,6 +7,8 @@
     readonly: boolean;
     orderable?: boolean;
     getDisplayName: (item: T) => string | undefined;
+    /** Shows the display name in the button; must read the same */
+    name?: Snippet<[T]>;
     /** Shown less prominently after the name */
     getDetail?: (item: T) => string | undefined;
     onchange?: (value: T[]) => void;
@@ -28,6 +30,7 @@
     readonly,
     orderable = false,
     getDisplayName,
+    name,
     getDetail,
     onchange,
     menuItems,
@@ -45,7 +48,9 @@
 
 <DropdownMenu.Root onOpenChange={(open) => open || onMenuClose?.()}>
   <DropdownMenu.Trigger class={badgeVariants({ class: 'max-w-full space-x-2 pr-1 text-sm' })}>
-    <span class="truncate" title={displayName}>{displayName}</span>
+    <span class="flex min-w-0 truncate" title={displayName}>
+      {#if name}{@render name(item)}{:else}{displayName}{/if}
+    </span>
     {#if detail}
       <!-- Gives way before the name does -->
       <span class="min-w-12 shrink-[999] truncate font-normal opacity-80" title={detail}>{detail}</span>
@@ -54,6 +59,10 @@
   </DropdownMenu.Trigger>
   <DropdownMenu.Content>
     <DropdownMenu.Group>
+      <!-- The button can cut the name off, and a phone has no tooltip -->
+      <DropdownMenu.GroupHeading class="line-clamp-5 max-w-72 wrap-break-word font-normal">
+        {displayName}{#if detail}<span class="block text-muted-foreground">{detail}</span>{/if}
+      </DropdownMenu.GroupHeading>
       <DropdownMenu.Group>
         {@render menuItems?.(item)}
       </DropdownMenu.Group>

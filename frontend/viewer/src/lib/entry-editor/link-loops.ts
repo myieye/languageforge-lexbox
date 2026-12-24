@@ -4,7 +4,7 @@ import {pt} from '$lib/views/view-text';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {useWritingSystemService} from '$project/data';
 import {gt} from 'svelte-i18n-lingui';
-import {linkLabel, senseLabelInEntry} from './sense-ref';
+import {linkText, useLinkNames} from './link-name';
 
 /**
  * Whether `toId` already leads to `fromId`, over components and "variant of" links alike. Links to a sense count as
@@ -31,6 +31,7 @@ export function useRefuseLink() {
   const api = useMiniLcmApi();
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
+  const {linkName} = useLinkNames();
 
   return async ({fromId, toId, picked, sense}: {fromId: string; toId: string; picked: IEntry; sense?: ISense}): Promise<string | undefined> => {
     const view = viewService.currentView;
@@ -41,7 +42,8 @@ export function useRefuseLink() {
       closesLoop(fromId, toId, ids => api.getEntriesByIds(ids)),
     ]);
     if (!current || (sense && !current.senses.some(s => s.id === sense.id))) {
-      const deleted = linkLabel(headword, senseLabelInEntry(writingSystemService, view, picked, sense?.id)) ?? headword;
+      const name = linkName(picked, sense?.id);
+      const deleted = linkText({...name, headword: name.headword || gt`Untitled`});
       return gt`Can't link ${deleted}, because it was deleted.`;
     }
     if (!isLoop) return undefined;

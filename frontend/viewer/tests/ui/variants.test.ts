@@ -281,7 +281,7 @@ test.describe('Variants', () => {
     const dialog = page.getByRole('dialog', {name: 'Add variant of'});
     await expect(dialog).toHaveAccessibleDescription(`${seeded.free.headword} becomes a variant of the word or meaning you select.`);
     await pick(dialog, seeded.main.headword, 'second');
-    await expect(variantOf.getByRole('button', {name: `${seeded.main.headword} (2 · second)`})).toBeVisible();
+    await expect(variantOf.getByRole('button').filter({hasText: `${seeded.main.headword} (2 · second)`})).toBeVisible();
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variantOf'))[0])
       .toMatchObject({variantEntryId: seeded.free.id, mainEntryId: seeded.main.id, mainSenseId: seeded.senseIds[1]});
 

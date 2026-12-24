@@ -32,11 +32,13 @@
   import {DEFAULT_DEBOUNCE_TIME} from '$lib/utils/time';
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
-  import {linkLabel, senseLabelInEntry} from './sense-ref';
+  import LinkLabel from './LinkLabel.svelte';
+  import {useLinkNames} from './link-name';
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
   const dialogsService = useDialogsService();
+  const {linkName} = useLinkNames();
 
   interface Props {
     open?: boolean;
@@ -67,10 +69,6 @@
   let selectedEntry: IEntry | undefined = $state(undefined);
   let selectedSense: ISense | undefined = $state(undefined);
   let isEntryOrSenseOpen = $state(false);
-  const collapsedSelectionPreview = $derived.by(() => selectedEntry && linkLabel(
-    writingSystemService.viewBestHeadwordWithHomograph(selectedEntry, viewService.currentView),
-    senseLabelInEntry(writingSystemService, viewService.currentView, selectedEntry, selectedSense?.id),
-  ));
 
   const api = useMiniLcmApi();
   let search = $state('');
@@ -252,12 +250,11 @@
         {@const disabledEntry = disableEntry?.(selectedEntry)}
         <div class="pointer-events-auto px-2 pt-2 max-w-full max-h-[min(calc(100cqh-13rem),20rem)] overflow-y-auto overscroll-contain">
           <Collapsible.Root bind:open={isEntryOrSenseOpen}>
-            <Collapsible.Trigger class={cn(buttonVariants({variant: 'ghost', size: 'sm'}), 'w-full justify-between text-muted-foreground')}>
-              <span class="flex items-center gap-1.5 truncate">
+            <Collapsible.Trigger class={cn(buttonVariants({variant: 'ghost', size: 'sm'}), 'w-full h-auto min-h-9 justify-between text-muted-foreground')}>
+              <!-- On a phone the label gets a line of its own -->
+              <span class="flex min-w-0 flex-wrap items-center gap-x-1.5">
                 <span>{pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}</span>
-                <span class="text-foreground truncate">
-                  {collapsedSelectionPreview}
-                </span>
+                <span class="flex min-w-0 text-foreground"><LinkLabel name={linkName(selectedEntry, selectedSense?.id)} /></span>
               </span>
               <Icon icon={isEntryOrSenseOpen ? 'i-mdi-chevron-down' : 'i-mdi-chevron-up'} class="size-5"/>
             </Collapsible.Trigger>

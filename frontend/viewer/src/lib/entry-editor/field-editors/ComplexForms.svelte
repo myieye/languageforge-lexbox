@@ -12,6 +12,7 @@
   import {senseDialogDescription} from '../sense-ref';
   import {useLinkedEntries} from '../linked-entries.svelte';
   import {useRefuseLink} from '../link-loops';
+  import {useLinkNames, type LinkName} from '../link-name';
 
   type Props = {
     /** All of the entry's complex forms; only the ones linked to `sense` (or, without it, to the whole entry) are shown */
@@ -33,6 +34,7 @@
   let writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   const refuseLink = useRefuseLink();
+  const {linkName} = useLinkNames();
   const linkedEntries = useLinkedEntries(() => value.map(cf => cf.complexFormEntryId));
 
   function isShownHere(cf: IComplexFormComponent): boolean {
@@ -62,11 +64,9 @@
     onchange?.(value);
   }
 
-  function complexFormHeadword(cf: IComplexFormComponent): string | undefined {
+  function complexFormName(cf: IComplexFormComponent): LinkName {
     const complexForm = linkedEntries.get(cf.complexFormEntryId);
-    return complexForm
-      ? writingSystemService.viewBestHeadwordWithHomograph(complexForm, viewService.currentView)
-      : cf.complexFormHeadword;
+    return complexForm ? linkName(complexForm) : {headword: cf.complexFormHeadword};
   }
 
   // The dialog covers the sense, so it says which one the complex form will use
@@ -82,7 +82,7 @@
 </script>
 
 <EntryOrSenseItemList bind:items={() => shown, setShown} {readonly} onchange={() => onchange?.(value)}
-  getEntryId={(e) => e.complexFormEntryId} getHeadword={complexFormHeadword}>
+  getEntryId={(e) => e.complexFormEntryId} getLinkName={complexFormName}>
   {#snippet actions()}
     <EntryOrSensePicker title={pt($t`Add complex form`, $t`Add part of`, viewService.currentView)} description={pickerDescription}
       mode="only-entries" {refuse} pick={(e) => addComplexForm(e)} {disableEntry}>

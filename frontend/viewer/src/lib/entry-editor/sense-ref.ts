@@ -23,7 +23,7 @@ export function senseInEntry<S extends {id: string}>(
 }
 
 /**
- * How a sense is named everywhere: "2 · house", just "house" for an entry's only sense, just "2" without text.
+ * How a sense is named, except on links (link-name.ts, which adds the part of speech): "2 · house", just "house" for an entry's only sense, just "2" without text.
  * The dot keeps the number apart from a gloss that starts with a digit ("2 · 2SG").
  */
 export function formatSenseLabel(number: number | undefined, text: string | undefined): string | undefined {
@@ -49,11 +49,6 @@ export function senseLabelInEntry(
 ): string | undefined {
   const found = senseInEntry(entry, senseId);
   return typeof found === 'object' ? senseLabel(writingSystemService, view, found) : undefined;
-}
-
-/** "nyumba₂ (2 · house)", or whichever part exists. */
-export function linkLabel(headword: string | undefined, senseLabel: string | undefined): string | undefined {
-  return headword && senseLabel ? `${headword} (${senseLabel})` : headword || senseLabel;
 }
 
 /** "Sense 2: house", numbered like the sense headers, for a dialog that adds something to the sense. */
