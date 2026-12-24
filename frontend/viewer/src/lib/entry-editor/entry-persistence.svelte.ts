@@ -43,7 +43,16 @@ export class EntryPersistence {
   public async updateEntry(entry: IEntry): Promise<IEntry> {
     if (this.initialEntry === undefined) throw new Error('Not sure what to compare against');
     if (this.initialEntry.id != entry.id) throw new Error('Entry id mismatch');
-    const updatedEntry = await this.saveHandler.handleSave(() => this.api.updateEntry(this.initialEntry as IEntry, $state.snapshot(entry)));
+    const before = this.initialEntry as IEntry;
+    const after = $state.snapshot(entry);
+    let updatedEntry: IEntry;
+    try {
+      updatedEntry = await this.saveHandler.handleSave(() => this.api.updateEntry(before, after));
+    } catch (e) {
+      // The new morph type may be why it was refused. Left in place, it would block every later edit of this entry too.
+      if (entry.morphType === after.morphType) entry.morphType = before.morphType;
+      throw e;
+    }
     this.onUpdated();
 
     // update with the version from the server or else we might get unsaved changes in initialEntry
