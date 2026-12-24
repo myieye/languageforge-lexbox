@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using FwLiteShared.Auth;
 using FwLiteShared.Events;
 using FwLiteShared.Projects;
@@ -11,6 +12,7 @@ using LcmCrdt.RemoteSync;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MiniLcm;
+using Refit;
 using SIL.Harmony;
 
 namespace FwLiteShared.Sync;
@@ -45,7 +47,8 @@ public class SyncService(
     }
 
     /// <param name="refreshServerProjects">Bypass the cached server project list, so a sync the user asked for picks up a role change right away.</param>
-    public async Task<SyncResults> ExecuteSync(bool skipNotifications = false, bool refreshServerProjects = false)
+    /// <param name="isFirstUpload">If it fails, the project goes back to having no server, so it mustn't get the user's role on this one.</param>
+    public async Task<SyncResults> ExecuteSync(bool skipNotifications = false, bool refreshServerProjects = false, bool isFirstUpload = false)
     {
         var project = await currentProjectService.GetProjectData();
         if (string.IsNullOrEmpty(project.OriginDomain))
@@ -135,12 +138,18 @@ public class SyncService(
             return new SyncResults([], [], false);
         }
         // E.g. the server refused our changes. Without this the status of an earlier, successful sync would stay up.
-        catch when (!synced)
+        catch (Exception e) when (!synced)
         {
             UpdateSyncStatus(SyncStatus.UnknownError);
+            // Most likely the user may no longer edit. Then the app has to stop taking edits that it can't send.
+            if (IsRefusal(e) && !isFirstUpload) await TryRefreshUserRole(server, project, refreshServerProjects: true);
             throw;
         }
     }
+
+    // Lexbox answers an upload with 401 when the user's role isn't enough
+    private static bool IsRefusal(Exception e) =>
+        e is ApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden };
 
     /// <summary>
     /// The commits a sync showed to be on the server. Downloaded ones aren't included, they got their sync date on arrival.
@@ -171,7 +180,7 @@ public class SyncService(
     }
 
     // The role can change on the server at any time; the project list is cached, so most syncs don't hit the server.
-    // Best-effort: the sync has already succeeded, so a failure here must not fail it or skip what follows.
+    // Best-effort: a failure here must not fail a sync that succeeded, or hide why one failed.
     private async Task TryRefreshUserRole(LexboxServer server, ProjectData project, bool refreshServerProjects)
     {
         try
@@ -188,7 +197,7 @@ public class SyncService(
         }
         catch (Exception e)
         {
-            logger.LogWarning(e, "Failed to refresh the user's role after sync");
+            logger.LogWarning(e, "Failed to refresh the user's role");
         }
     }
 
@@ -315,7 +324,7 @@ public class SyncService(
             // ExecuteSync reports an offline/connectivity failure as an unsynced result rather than throwing,
             // so an unsynced result here means the initial upload never reached the server — fall through to
             // the rollback below instead of leaving the project bound to a server it never uploaded to.
-            var result = await ExecuteSync(true);
+            var result = await ExecuteSync(true, isFirstUpload: true);
             if (!result.IsSynced)
                 throw new InvalidOperationException("Initial project upload did not sync with the server");
         }
