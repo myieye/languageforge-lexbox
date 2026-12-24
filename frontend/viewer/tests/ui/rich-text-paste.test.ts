@@ -95,7 +95,10 @@ test.describe('Pasting into a rich-text field', () => {
     ],
     [
       'a quotation in a web table that mentions a spreadsheet program',
-      {'text/plain': '"LibreOffice\ntwo"', 'text/html': '<table><tr><td>"LibreOffice<br>two"</td></tr></table>'},
+      {
+        'text/plain': '"LibreOffice\ntwo"',
+        'text/html': '<table><tr><td>"<a href="/wiki/LibreOffice">LibreOffice</a><br>two"</td></tr></table>',
+      },
       `"LibreOffice${lineBreak}two"`,
     ],
     [

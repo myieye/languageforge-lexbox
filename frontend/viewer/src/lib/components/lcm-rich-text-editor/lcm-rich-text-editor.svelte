@@ -302,8 +302,8 @@
     // other programs end the last line or spreadsheet row too. Text of an editor like this one has only its own breaks
     if (!html.includes('data-pm-slice')) text = text.replace(/\n+$/, '');
     // spreadsheets put quotes around a cell with several lines. In other tables quotes belong to the text.
-    // They name themselves inside a tag; a table can also just mention one
-    if (/<[^<>]*(office:excel|google-sheets|LibreOffice)/.test(html)) {
+    // They name themselves in one of these tags; a table can also just mention one or link to it
+    if (/<(html|meta|google-sheets)[^<>]*(office:excel|LibreOffice|-html-origin)/.test(html)) {
       text = text.replace(/(?<=^|[\t\n])"((?:[^"]|"")*)"(?=[\t\n]|$)/g, (quoted, cell: string) =>
         cell.includes(newLine) ? cell.replaceAll('""', '"') : quoted,
       );
