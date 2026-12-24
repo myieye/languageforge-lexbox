@@ -7,8 +7,11 @@ import {asString} from '$project/data';
 export class StompGuard<T> {
   private _dirty = $state(false);
   private _value: T = $state<T>()!;
-  /** The text without the local changes. */
-  #baseText: string | undefined;
+  /**
+   * The last text from the parent and those committed since: getting one of them back is no change from elsewhere,
+   * as a save can be answered late or refused.
+   */
+  #knownTexts: (string | undefined)[];
   #replacedText = $state<string>();
 
   constructor(
@@ -18,17 +21,17 @@ export class StompGuard<T> {
     private readonly rebase?: (incoming: T) => T,
   ) {
     this._value = parentGetter();
-    this.#baseText = textOf(this._value);
+    this.#knownTexts = [textOf(this._value)];
     watch(parentGetter, (newParentValue) => {
       if (!this._dirty) {
         // accept parent changes
         this._value = newParentValue;
-        if (this.#rebaseText(newParentValue)) this.#replacedText = undefined;
+        const text = textOf(newParentValue);
+        if (!same(text, this.#knownTexts.at(-1))) this.#replacedText = undefined;
+        this.#knownTexts = [text];
       } else if (newParentValue !== this._value) {
         if (this.rebase) this._value = this.rebase(newParentValue);
-        else if (!same(textOf(newParentValue), textOf(this._value)) && this.#rebaseText(newParentValue)) {
-          this.#replacedText = this.#baseText ?? '';
-        }
+        else this.#noteReplaced(textOf(newParentValue));
         // revert parent changes, or hand back the rebased value
         parentSetter(this._value);
       }
@@ -62,14 +65,13 @@ export class StompGuard<T> {
   commitAndUnlock(): void {
     this.assertMatchesParent();
     this._dirty = false;
-    this.#rebaseText(this._value);
+    this.#knownTexts.push(textOf(this._value));
   }
 
-  /** Returns whether the text is another one than before. */
-  #rebaseText(value: T): boolean {
-    const before = this.#baseText;
-    this.#baseText = textOf(value);
-    return !same(before, this.#baseText);
+  #noteReplaced(incoming: string | undefined): void {
+    if ([textOf(this._value), ...this.#knownTexts].some((text) => same(text, incoming))) return;
+    this.#replacedText = incoming ?? '';
+    this.#knownTexts = [incoming];
   }
 
   private assertMatchesParent(): void {

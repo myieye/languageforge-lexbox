@@ -189,6 +189,23 @@ describe('StompGuard', () => {
       expect(guard.replacedText).toBeUndefined();
     });
 
+    it('is not reported when a save is refused while typing on', async () => {
+      guard.value = 'refused';
+      guard.commitAndUnlock();
+      guard.value = 'refused, and typed on';
+      await arrives('old');
+      expect(guard.replacedText).toBeUndefined();
+    });
+
+    it('goes when the save that replaced it is refused', async () => {
+      guard.value = 'mine';
+      await arrives('theirs');
+      guard.commitAndUnlock();
+      await arrives('theirs');
+      expect(guard.value).toBe('theirs');
+      expect(guard.replacedText).toBeUndefined();
+    });
+
     it('ignores another encoding and formatting of the same text', async () => {
       await arrives({spans: [{text: 'caf\u00e9 noir', ws: 'fr'}]});
       guard.value = {spans: [{text: 'mine', ws: 'fr'}]};

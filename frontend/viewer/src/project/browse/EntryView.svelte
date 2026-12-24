@@ -150,7 +150,8 @@
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
     if (id !== entryId || thisLoad !== lastLoad || !refreshed || autosave.hasUnsaved(id)) return;
     if (shownSnapshot?.id === id && entry?.id === id) { // not while still switching to another entry
-      const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(shownSnapshot, entry, refreshed);
+      // Only what isn't sent yet: autosave reports the rest
+      const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(bases.get(entry) ?? shownSnapshot, entry, refreshed);
       const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
       if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts, 'part');
     }
