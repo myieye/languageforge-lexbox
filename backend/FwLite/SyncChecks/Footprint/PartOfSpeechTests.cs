@@ -39,6 +39,8 @@ public class PartOfSpeechTests(ITestOutputHelper output) : FootprintTests(output
                 new(entry.Id, "LexEntry.MorphoSyntaxAnalyses", $"{string.Join(' ', entry.References("MorphoSyntaxAnalyses"))} new MoStemMsa"),
                 new(sense.Id, "LexSense.MorphoSyntaxAnalysis", "new MoStemMsa"),
                 new(sense.Id, "LexSense.(part of speech)", other.Id),
+                // The words in texts that are analysed as this sense, as in FLEx
+                .. files.All("WfiMorphBundle").Where(b => files.Reference(b, "Sense") == sense).Select(b => new ObjectChange(b.Id, "WfiMorphBundle.Msa", "new MoStemMsa")),
             ],
         };
     });

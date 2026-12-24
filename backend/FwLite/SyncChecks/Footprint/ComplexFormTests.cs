@@ -23,17 +23,18 @@ public class ComplexFormTests(ITestOutputHelper output) : FootprintTests(output)
         };
     });
 
-    /// <summary>The app doesn't offer this, but a sense that moves to another entry leaves such a link behind.</summary>
+    /// <summary>The link has to follow the sense. FwLite refuses a new link that names another entry than the sense's own.</summary>
     [Fact]
-    public Task ComponentLinkedToASenseOfAnotherEntry_AddedInFwLite() => Check(SyncedProject.Untidy, files =>
+    public Task ComponentSense_MovedToAnotherEntryInFwLite() => Check(SyncedProject.Untidy, files =>
     {
-        var (complexForm, component) = (files.Entry("translations"), files.Entry("pictures with gaps"));
-        var sense = files.Senses(files.Entry("both lists"))[0];
+        var (complexForm, component, target) = (files.Entry("translations"), files.Entry("both lists"), files.Entry("pictures with gaps"));
+        var sense = files.Senses(component)[0];
         return new()
         {
-            InFwLite = api => api.CreateComplexFormComponent(Link(complexForm.Guid, component.Guid, sense.Guid)),
-            Edited = new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={component.Id}/{sense.Id}"),
-            Expected = NewReference(complexForm.Id, sense.Id),
+            FirstInFwLite = api => api.CreateComplexFormComponent(Link(complexForm.Guid, component.Guid, sense.Guid)),
+            InFwLite = api => api.MoveSense(target.Guid, sense.Guid, new(null, null), MoveKind.Reparent),
+            Edited = new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={target.Id}/{sense.Id}"),
+            Expected = null,
         };
     });
 

@@ -27,7 +27,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         try
         {
             var (fwLite, flex) = await project.CopyTo(workspace);
-            await Run(workspace, fwLite, flex);
+            await Run(fwLite, flex);
         }
         catch (EditNotSavedException e)
         {
@@ -42,7 +42,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         return Finding.Sum(_findings);
     }
 
-    private async Task Run(Workspace workspace, FwLiteProject fwLite, FlexProject flex)
+    private async Task Run(FwLiteProject fwLite, FlexProject flex)
     {
         var scenario = createScenario(flex.ReadFiles());
         var chosenIds = scenario.ChosenIds.Select(id => id.ToString()).ToHashSet();
@@ -81,7 +81,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         Log("Sync changed FLEx", flexChanges);
         Log("Sync changed FwLite", fwLiteChanges);
         log($"Sync stored: {string.Join(", ", sync.StoredChanges)}");
-        await JudgeFlex(workspace, scenario, chosenIds, flexChanges);
+        await JudgeFlex(scenario, chosenIds, [.. flexChanges.Where(c => !FollowsRemovedComponent(c, sync.FlexBefore, sync.FlexAfter))]);
         JudgeFwLite(scenario, fwLiteChanges, sync.StoredChanges);
         _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter)
             .Select(id => new Finding(FindingKind.BrokenOwnership, sync.FlexAfter.Objects.GetValueOrDefault(id)?.Class ?? "(missing object)")));
@@ -111,7 +111,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
     // Whether FwLite keeps text composed or decomposed is for the checks after the sync to judge
     private static bool IsSame(ObjectChange x, ObjectChange y) => x with { Value = x.Value.Normalize() } == y with { Value = y.Value.Normalize() };
 
-    private async Task JudgeFlex(Workspace workspace, Scenario scenario, IReadOnlySet<string> chosenIds, IReadOnlyList<ObjectChange> changes)
+    private async Task JudgeFlex(Scenario scenario, IReadOnlySet<string> chosenIds, IReadOnlyList<ObjectChange> changes)
     {
         var problems = scenario is { InFwLite: not null, Expected: null }
             ? [.. changes.Where(IsUnseenDamage).Select(c => (new Finding(FindingKind.Damaged, c.SubjectWithoutWritingSystem), (ObjectChange?)c))]
@@ -127,6 +127,15 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
             problems = [.. problems.Where(p => p.Change is null || !changedByLiblcm.Contains(p.Change))];
         }
         _findings.AddRange(problems.Select(p => p.Finding));
+    }
+
+    // liblcm hides a complex form under a component that is taken out of it, as in FLEx
+    private static bool FollowsRemovedComponent(ObjectChange change, RawProject before, RawProject after)
+    {
+        const string shown = "ShowComplexFormsIn", components = "ComponentLexemes";
+        if (change.Subject != $"LexEntryRef.{shown}" || !before.Objects.TryGetValue(change.Id, out var old) || !after.Objects.TryGetValue(change.Id, out var current)) return false;
+        var removed = old.References(components).Except(current.References(components)).ToHashSet();
+        return removed.Count > 0 && current.References(shown).SequenceEqual(old.References(shown).Where(id => !removed.Contains(id)));
     }
 
     // If FwLite supports it, comparing the two sides finds the damage. A new object needs more than FwLite knows of.

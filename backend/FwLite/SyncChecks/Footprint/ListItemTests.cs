@@ -37,6 +37,9 @@ public class ListItemTests(ITestOutputHelper output) : FootprintTests(output)
             Expected =
             [
                 .. Added(PartOfSpeechClass, partOfSpeech, "new part of speech", "nouvelle"),
+                // FLEx shows a part of speech by its abbreviation, which FwLite doesn't have
+                new($"{partOfSpeech}", $"{PartOfSpeechClass}.Abbreviation[en]", "new part of speech"),
+                new($"{partOfSpeech}", $"{PartOfSpeechClass}.Abbreviation[fr]", "nouvelle"),
                 .. Added(DomainClass, domain, "new domain", "nouveau"),
                 new($"{domain}", $"{DomainClass}.Abbreviation[en]", "99.1"),
                 new($"{domain}", $"{DomainClass}.Description[en]", "described"),
