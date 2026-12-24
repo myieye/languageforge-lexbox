@@ -52,6 +52,7 @@ public class TranslationChangeDeserializationTests
         change.Should().NotBeNull();
         var mockContext = new Mock<IChangeContext>(MockBehavior.Strict);
         mockContext.Setup(c => c.IsObjectDeleted(It.IsAny<Guid>())).ReturnsAsync(false);
+        mockContext.Setup(c => c.GetSnapshot(It.IsAny<Guid>())).ReturnsAsync((SIL.Harmony.Core.IObjectSnapshot?)null);
 
         // act
         var adapter = await change.NewEntity(null!, mockContext.Object);
@@ -83,6 +84,7 @@ public class TranslationChangeDeserializationTests
 
         var mockContext = new Mock<IChangeContext>(MockBehavior.Strict);
         mockContext.Setup(c => c.IsObjectDeleted(It.IsAny<Guid>())).ReturnsAsync(false);
+        mockContext.Setup(c => c.GetSnapshot(It.IsAny<Guid>())).ReturnsAsync((SIL.Harmony.Core.IObjectSnapshot?)null);
         var exampleSentence = await ((CreateExampleSentenceChange)roundTripped).NewEntity(null!, mockContext.Object);
         var translation = exampleSentence.Translations.Should().ContainSingle().Subject;
         translation.Id.Should().Be(translationId);

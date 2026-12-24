@@ -220,6 +220,28 @@ public class CustomFieldChangeTests
         await device.DataModel.AddChange(Guid.NewGuid(), change);
     }
 
+    /// <summary>The app restores by creating the object again, and an older app can't send the texts with it</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task CreatingADeletedObjectAgain_KeepsItsTexts(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var (onEntry, onSense, onExample) = (Field(@class: CustomFieldClass.Entry), Field(), Field(@class: CustomFieldClass.ExampleSentence));
+        var entry = await Seed(devices.First, onEntry, onSense, onExample);
+        await Set(devices.First, entry, onEntry, "en", "entry");
+        await Set(devices.First, entry, onSense, "en", "sense");
+        await Set(devices.First, entry, onExample, "en", "example");
+        await devices.Sync();
+
+        await devices.Second.Api.DeleteEntry(entry.Id);
+        await Set(devices.First, entry, onSense, "fr", "offline");
+        await devices.Second.DataModel.AddChanges(Guid.NewGuid(),
+        [
+            new CreateEntryChange(entry), new CreateSenseChange(entry.Senses[0], entry.Id), new CreateExampleSentenceChange(entry.Senses[0].ExampleSentences[0], entry.Senses[0].Id)
+        ]);
+        await devices.Sync(order);
+        await BothHave(devices, entry, onEntry: "en=entry", onSense: "en=sense|fr=offline", onExample: "en=example");
+    }
+
     [Fact]
     public async Task ValuesOfUnknownFields_AreIgnored()
     {
@@ -265,16 +287,20 @@ public class CustomFieldChangeTests
         {
             var field = fields[random.Next(fields.Length)];
             var ws = new[] { "en", "fr", "pt" }[random.Next(3)];
-            await (random.Next(12) switch
+            await (random.Next(15) switch
             {
                 0 => source.Api.DeleteCustomFieldDefinition(field.Id),
                 1 or 2 => source.Api.CreateCustomFieldDefinition(field),
                 3 => source.Api.UpdateCustomFieldDefinition(field with { Label = "label " + i }),
                 4 => Set(source, entry, field, ws, null),
-                5 => source.Api.UpdateSense(entry.Id, entry.Senses[0].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "gloss " + i)),
+                5 => source.Api.SubmitUpdateSense(entry.Id, entry.Senses[0].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "gloss " + i)),
+                6 => source.Api.DeleteSense(entry.Id, entry.Senses[0].Id),
+                7 or 8 => RecreateSense(),
                 _ => Set(source, entry, field, ws, "text " + i)
             });
         }
+        await RecreateSense();
+        Task RecreateSense() => source.DataModel.AddChange(Guid.NewGuid(), new CreateSenseChange(entry.Senses[0], entry.Id));
         await source.DataModel.RegenerateSnapshots();
         var expected = await Read(source, entry);
         var expectedFields = await source.Api.GetCustomFieldDefinitions().ToArrayAsync();
@@ -287,7 +313,7 @@ public class CustomFieldChangeTests
             // Read again for each device, because a device attaches its snapshots to them
             var commits = (await source.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient.DefaultOrder().ToArray();
             // The project is there first, the edits arrive in batches out of order
-            var setup = commits.Take(commits.Length - 60).ToArray();
+            var setup = commits.Take(commits.Length - 61).ToArray();
             await ((ISyncable)device.DataModel).AddRangeFromSync(setup);
             var edits = commits.Skip(setup.Length).ToArray();
             random.Shuffle(edits);
