@@ -194,29 +194,7 @@ public class ProjectedRowsUnderDeletedParentTests : IAsyncLifetime
             CommitAt(2, new AddVariantChange(variantId, _thirdEntryId, _firstEntryId, _senseId)),
             CommitAt(3, new DeleteChange<Entry>(_firstEntryId)));
 
-        (await Db.Variants.SingleAsync(v => v.Id == variantId)).MainEntryId.Should().Be(_secondEntryId);
-        await AssertProjectedTablesMatchTheHistory();
-    }
-
-    /// <summary>The late commits put each link on the entry the other one was on</summary>
-    [Fact]
-    public async Task TwoLinksCanSwapTheirEntriesInOneSync()
-    {
-        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
-        await Sync(
-            CommitAt(1, new AddVariantChange(first, _thirdEntryId, _firstEntryId, _senseId)),
-            CommitAt(5, new MoveSenseToEntryChange(_senseId, _secondEntryId, 1)),
-            CommitAt(7, new AddVariantChange(second, _thirdEntryId, _firstEntryId, _senseId)));
-        (await Db.Variants.SingleAsync(v => v.Id == first)).MainEntryId.Should().Be(_firstEntryId);
-        (await Db.Variants.SingleAsync(v => v.Id == second)).MainEntryId.Should().Be(_secondEntryId);
-
-        await Sync(
-            CommitAt(2, new MoveSenseToEntryChange(_senseId, _secondEntryId, 1)),
-            CommitAt(3, new MoveVariantWithSenseChange(first)),
-            CommitAt(6, new MoveSenseToEntryChange(_senseId, _firstEntryId, 1)));
-
-        (await Db.Variants.AsNoTracking().SingleAsync(v => v.Id == first)).MainEntryId.Should().Be(_secondEntryId);
-        (await Db.Variants.AsNoTracking().SingleAsync(v => v.Id == second)).MainEntryId.Should().Be(_firstEntryId);
+        (await _fixture.Api.GetEntry(_thirdEntryId))!.VariantOf.Single().MainEntryId.Should().Be(_secondEntryId);
         await AssertProjectedTablesMatchTheHistory();
     }
 

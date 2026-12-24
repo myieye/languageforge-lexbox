@@ -207,7 +207,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
 
         result.StoredVersion.Should().Be(3);
         result.FullRegeneration.Should().BeFalse();
-        var links = await _fixture.DbContext.Variants.ToArrayAsync();
+        var links = await LinqToDB.Async.AsyncExtensions.ToArrayAsync(LinqToDB.EntityFrameworkCore.LinqToDBForEFTools.ToLinqToDB(_fixture.DbContext.Variants));
         links.Select(v => v.Key()).Should().BeEquivalentTo([
             (variant.Id, main.Id, (Guid?)main.Senses[0].Id),
             (entries["x"].Id, entries["y"].Id, null)

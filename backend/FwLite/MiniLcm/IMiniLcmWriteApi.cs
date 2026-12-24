@@ -89,7 +89,7 @@ public interface IMiniLcmWriteApi
     #endregion
 
     #region Variant
-    // Links are found by their key (Variant.Key()), never by id.
+    // Links are found by their ends (Variant.Ends()), never by id.
     // Deleting a link that is gone, or changing the types of one, does nothing.
     Task<Variant> CreateVariant(Variant variant);
     /// <summary>Changes the types, comment and hidden flag. A different key is a different link.</summary>
