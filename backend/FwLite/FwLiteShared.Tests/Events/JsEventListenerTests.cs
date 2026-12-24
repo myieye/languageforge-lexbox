@@ -104,61 +104,32 @@ public class JsEventListenerTests
     }
 
     [Fact]
-    public async Task NextEventsAsync_EndsTheReadThatIsStillWaiting_SoItTakesNoEvents()
+    public async Task NextEventsAsync_AnswersEveryReadWithTheSameNumber_WhicheverArrivedLast()
     {
         using var listener = new JsEventListener(_logger, _bus);
-        var beforeReconnect = listener.NextEventsAsync(1).AsTask();
         var afterReconnect = listener.NextEventsAsync(1).AsTask();
+        // Sent before the connection dropped, but only read by the server now
+        var beforeReconnect = listener.NextEventsAsync(1).AsTask();
 
-        _bus.PublishEvent(new UserNotificationEvent("after reconnecting"));
+        _bus.PublishEvent(new UserNotificationEvent("event"));
 
-        Messages(await afterReconnect.WaitAsync(TimeSpan.FromSeconds(5))).Should().Equal("after reconnecting");
-        (await beforeReconnect.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeEmpty();
+        Messages(await afterReconnect.WaitAsync(TimeSpan.FromSeconds(5))).Should().Equal("event");
+        Messages(await beforeReconnect.WaitAsync(TimeSpan.FromSeconds(5))).Should().Equal("event");
     }
 
     [Fact]
-    public async Task NextEventsAsync_KeepsTheEvents_WhenAReplacedReadWakesUpForThemLate()
+    public async Task NextEventsAsync_TakesNoEvents_ForAReadThatArrivesAfterALaterOne()
     {
         using var listener = new JsEventListener(_logger, _bus);
-        var context = new ManualSynchronizationContext();
-        var beforeReconnect = StartRead(listener, context);
-        _bus.PublishEvent(new UserNotificationEvent("event"));
+        _bus.PublishEvent(new UserNotificationEvent("first"));
+        await listener.NextEventsAsync(1);
+        _bus.PublishEvent(new UserNotificationEvent("second"));
+        await listener.NextEventsAsync(2);
+        _bus.PublishEvent(new UserNotificationEvent("third"));
 
-        Messages(await listener.NextEventsAsync(1)).Should().Equal("event");
-        context.RunUntilCompleted(beforeReconnect);
+        await listener.NextEventsAsync(1);
 
-        (await beforeReconnect).Should().BeEmpty();
-        Messages(await listener.NextEventsAsync(1)).Should().Equal("event");
-    }
-
-    private static Task<IFwEvent[]> StartRead(JsEventListener listener, SynchronizationContext context)
-    {
-        var previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(context);
-        try
-        {
-            return listener.NextEventsAsync(1).AsTask();
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(previous);
-        }
-    }
-
-    private class ManualSynchronizationContext : SynchronizationContext
-    {
-        private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback Callback, object? State)> _posted = [];
-
-        public override void Post(SendOrPostCallback d, object? state) => _posted.Add((d, state));
-
-        public void RunUntilCompleted(Task task)
-        {
-            while (!task.IsCompleted)
-            {
-                _posted.TryTake(out var work, TimeSpan.FromSeconds(5)).Should().BeTrue("the read should have woken up");
-                work.Callback(work.State);
-            }
-        }
+        Messages(await listener.NextEventsAsync(3).AsTask().WaitAsync(TimeSpan.FromSeconds(5))).Should().Equal("third");
     }
 
     private static string[] Messages(IFwEvent[] events) =>
