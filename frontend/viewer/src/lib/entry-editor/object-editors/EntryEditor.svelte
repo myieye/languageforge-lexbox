@@ -36,6 +36,8 @@
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
+  import {useDrafts} from '../drafts.svelte';
+  import {changedTexts} from '../merge-edit';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
@@ -63,29 +65,41 @@
     return editor?.commit();
   }
 
+  export function commitFields() {
+    editor?.commitFields();
+  }
+
   // New senses and examples are drafted in a dialog and only join the entry when the user confirms.
-  // A draft outlives its dialog's close (the next open replaces it): the fields stay mounted through the
+  // A draft object outlives its dialog's close (the next open replaces it): the fields stay mounted through the
   // fade-out, and a focused field's commit-on-removal still has an object to write to.
+  const drafts = useDrafts<ISense | IExampleSentence>('new-object');
   let draftSense = $state<ISense>();
   let draftExample = $state<IExampleSentence>();
   let senseDialogOpen = $state(false);
   let exampleDialogOpen = $state(false);
 
+  /** By the id of what the new object is added to */
+  function keepDraft(parentId: string, draft: ISense | IExampleSentence | undefined) {
+    if (changedTexts(undefined, draft).length) drafts.set(parentId, $state.snapshot(draft!));
+    else drafts.delete(parentId);
+  }
+
   function addSense() {
-    draftSense = defaultSense(entry.id);
+    draftSense = (drafts.get(entry.id) as ISense | undefined) ?? defaultSense(entry.id);
     senseDialogOpen = true;
   }
 
   function createSense() {
     if (!draftSense) return;
     const sense = $state.snapshot(draftSense);
+    drafts.delete(entry.id);
     entry.senses = [...entry.senses, sense];
     highlighted = { entity: sense };
     onchange?.({entry, sense});
   }
 
   function addExample(sense: ISense) {
-    draftExample = defaultExampleSentence(sense.id);
+    draftExample = (drafts.get(sense.id) as IExampleSentence | undefined) ?? defaultExampleSentence(sense.id);
     exampleDialogOpen = true;
   }
 
@@ -95,6 +109,7 @@
     const sense = entry.senses.find(s => s.id === example.senseId);
     if (!sense) throw new Error(`Sense ${example.senseId} not found`);
     sense.exampleSentences = [...sense.exampleSentences, example];
+    drafts.delete(sense.id);
     entry = entry; // examples counts are not updated without this
     highlighted = { entity: example };
     onchange?.({entry, sense, example});
@@ -307,7 +322,9 @@
     title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
     submitLabel={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
     validate={validateSense}
-    onsubmit={createSense}>
+    onsubmit={createSense}
+    onkeep={() => keepDraft(entry.id, draftSense)}
+    ondiscard={() => drafts.delete(entry.id)}>
     {#if draftSense}
       <!-- Pictures are saved straight to the API against an existing sense, so they can only be added once it exists -->
       <OverrideFields overrides={{senseFields: viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures')}}>
@@ -324,7 +341,9 @@
     description={draftExampleDescription}
     submitLabel={$t`Add Example`}
     validate={validateExample}
-    onsubmit={createExample}>
+    onsubmit={createExample}
+    onkeep={() => draftExample && keepDraft(draftExample.senseId, draftExample)}
+    ondiscard={() => draftExample && drafts.delete(draftExample.senseId)}>
     {#if draftExample}
       <ExampleEditorPrimitive bind:example={draftExample} />
     {/if}

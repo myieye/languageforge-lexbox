@@ -33,9 +33,22 @@
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import type {LexemeFormProblem} from '$project/data/morph-type-markers';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
+  import {useDrafts} from './drafts.svelte';
+  import {useEntryAutosave} from './entry-autosave.svelte';
+  import {changedTexts, same} from './merge-edit';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
+  import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
+
+  type Request = {entry: Partial<IEntry>, sense?: Partial<Omit<ISense, 'partOfSpeechId'>>};
+  type Draft = {
+    entry: IEntry,
+    sense?: ISense,
+    /** What the dialog was opened with */
+    request: Request,
+  };
 
   let open = $state(false);
-  useBackHandler({addToStack: () => open, onBack: () => open = false, key: 'new-entry-dialog'});
+  useBackHandler({addToStack: () => open, onBack: close, key: 'new-entry-dialog'});
   let loading = $state(false);
 
   let entry = $state(defaultEntry());
@@ -49,6 +62,8 @@
   dialogsService.invokeNewEntryDialog = openWithValue;
   const api = useMiniLcmApi();
   const saveHandler = useSaveHandler();
+  const autosave = useEntryAutosave();
+  const drafts = useDrafts<Draft>('new-entry');
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
@@ -116,6 +131,7 @@
     // we might already be creating something
     if (loading) return;
     if (!requester) throw new Error('No requester');
+    const {resolve} = requester;
 
     loading = true;
     try {
@@ -133,13 +149,25 @@
 
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
-      await saveHandler.handleSave(() => api.createEntry(entrySnapshot, createEntryOptions.asIs));
-      requester.resolve(entrySnapshot);
+      await saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(entrySnapshot)));
+      drafts.delete(entrySnapshot.id);
+      if (entry.id !== entrySnapshot.id) return; // closed meanwhile
+      resolve(entrySnapshot);
       requester = undefined;
       open = false;
+    } catch (error) {
+      if (!(error instanceof ConnectionLostError)) throw error;
+      errors = [pt($t`The entry was not added. You can add it when the connection is back.`, $t`The word was not added. You can add it when the connection is back.`, viewService.currentView)];
     } finally {
       loading = false;
     }
+  }
+
+  /** A draft may have been added already, if the connection was lost before the answer. */
+  async function createOrUpdate(newEntry: IEntry): Promise<void> {
+    const [existing] = drafts.get(newEntry.id) ? await api.getEntriesByIds([newEntry.id]) : [];
+    if (!existing) await api.createEntry(newEntry, createEntryOptions.asIs);
+    else if (!same(existing, newEntry)) autosave.save(existing, newEntry);
   }
 
   let errors: string[] = $state([]);
@@ -153,8 +181,13 @@
     return errors.length === 0;
   }
 
-  let entryTemplate = $state<Partial<IEntry>>();
-  let senseTemplate = $state<Partial<Omit<ISense, 'partOfSpeechId'>>>();
+  let request = $state.raw<Request>({entry: {}});
+  const entryTemplate = $derived(request.entry);
+  const senseTemplate = $derived(request.sense);
+  /** The dialog shows an unfinished word from before */
+  let continuing = $state(false);
+  /** An unfinished word from before that isn't what the user asked for now */
+  let offered = $state.raw<Draft>();
   let publishInIsFromTemplate = $state<boolean>();
   $effect(() => {
     if (publishInIsFromTemplate !== false) { // never overwrite once set to false
@@ -176,24 +209,65 @@
     }
   });
 
-  function openWithValue(newEntry: Partial<IEntry>, newSense?: Partial<Omit<ISense, 'partOfSpeechId'>>): Promise<IEntry | undefined> {
+  function openWithValue(newEntry: Partial<IEntry>, newSense?: Request['sense']): Promise<IEntry | undefined> {
     return new Promise<IEntry | undefined>((resolve) => {
       if (requester) requester.resolve(undefined);
       requester = { resolve };
 
-      entryTemplate = newEntry;
-      senseTemplate = newSense;
-
-      const tmpEntry = defaultEntry();
-      publishInIsFromTemplate = undefined;
-      entry = {...tmpEntry, ...newEntry, senses: [], id: tmpEntry.id};
-      morphType.reset();
-      addMainPublicationPromise = addMainPublication(entry.id);
-      addSense();
-
-      errors = [];
+      const draft = drafts.newest;
+      const wasAskedFor = !newEntry.lexemeForm || same(newEntry.lexemeForm, draft?.request.entry.lexemeForm);
+      requested = {entry: newEntry, sense: newSense};
+      if (draft && wasAskedFor) continueDraft(draft);
+      else startNew(draft);
       open = true;
     });
+  }
+
+  let requested: Request = {entry: {}};
+
+  function startNew(otherDraft?: Draft) {
+    request = requested;
+    offered = otherDraft;
+    continuing = false;
+    const tmpEntry = defaultEntry();
+    publishInIsFromTemplate = undefined;
+    entry = {...tmpEntry, ...request.entry, senses: [], id: tmpEntry.id};
+    morphType.reset();
+    addMainPublicationPromise = addMainPublication(entry.id);
+    addSense();
+    errors = [];
+  }
+
+  function continueDraft(draft: Draft) {
+    request = draft.request;
+    offered = undefined;
+    continuing = true;
+    publishInIsFromTemplate = partOfSpeechIsFromTemplate = semanticDomainIsFromTemplate = false;
+    entry = structuredClone(draft.entry);
+    sense = structuredClone(draft.sense);
+    addMainPublicationPromise = undefined;
+    morphType.reset();
+    errors = [];
+  }
+
+  function keepDraft() {
+    if (!open) return;
+    editor?.commitFields();
+    const typed = {...$state.snapshot(entry), senses: sense ? [$state.snapshot(sense)] : []};
+    if (changedTexts({...defaultEntry(), ...request.entry}, typed).length) {
+      drafts.set(entry.id, {entry: typed, sense: typed.senses[0], request: $state.snapshot(request)});
+    } else drafts.delete(entry.id);
+  }
+  useIdleService().onLeaving(keepDraft);
+
+  function close() {
+    keepDraft();
+    open = false;
+  }
+
+  function discard() {
+    drafts.delete(entry.id);
+    open = false;
   }
 
   // Add the project's main publication to a new entry; the user can remove it when the publish-in field is shown.
@@ -243,7 +317,7 @@
   {#if publishInIsFromTemplate}{@render fromActiveFilter()}{/if}
 {/snippet}
 
-<Dialog.Root bind:open={open}>
+<Dialog.Root bind:open={() => open, (value) => { if (!value) close(); }}>
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
   <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown}
@@ -254,6 +328,19 @@
     <!-- min-w-0: as a grid item this div defaults to min-width:auto, letting long duplicate
       headword lists widen the dialog instead of truncating -->
     <div class="min-w-0">
+      {#if continuing}
+        <div role="status" class="mb-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
+          {pt($t`Continuing your unfinished entry.`, $t`Continuing your unfinished word.`, viewService.currentView)}
+          <Button variant="outline" size="xs" onclick={() => { drafts.delete(entry.id); startNew(); }}>{$t`Start new`}</Button>
+        </div>
+      {:else if offered}
+        {@const draft = offered}
+        {@const headword = writingSystemService.viewBestHeadword(draft.entry, viewService.currentView)}
+        <div role="status" class="mb-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
+          <span class="truncate">{pt($t`Unfinished entry: ${headword}`, $t`Unfinished word: ${headword}`, viewService.currentView)}</span>
+          <Button variant="outline" size="xs" onclick={() => { keepDraft(); continueDraft(draft); }}>{$t`Continue`}</Button>
+        </div>
+      {/if}
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
       <OverrideFields shownFields={[
         'lexemeForm', 'citationForm',
@@ -286,7 +373,7 @@
         </Editor.Root>
       </OverrideFields>
       <DuplicateCheckSection entry={storedEntry} {sense}
-        onNavigateToEntry={() => open = false} />
+        onNavigateToEntry={close} />
     </div>
     {#if errors.length}
       <div class="text-end space-y-2">
@@ -296,7 +383,7 @@
       </div>
     {/if}
     <Dialog.DialogFooter>
-      <Button onclick={() => open = false} variant="secondary">{$t`Cancel`}</Button>
+      <Button onclick={discard} variant="secondary">{$t`Cancel`}</Button>
       <Button onclick={e => createEntry(e)} {loading}>
         {pt($t`Create Entry`, $t`Add Word`, viewService.currentView)}
       </Button>

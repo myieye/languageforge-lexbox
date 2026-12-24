@@ -5,7 +5,7 @@ import {DemoProjectPage} from './demo-project.page';
 
 /** The ways out of a dialog that are not a decision about what was typed. */
 const waysOut: Record<string, (dialog: Locator) => Promise<void>> = {
-  Escape: (dialog) => dialog.page().keyboard.press('Escape'),
+  'pressing Escape': (dialog) => dialog.page().keyboard.press('Escape'),
   'a click outside': (dialog) => dialog.page().mouse.click(5, 5),
 };
 
@@ -61,7 +61,7 @@ test.describe('Text typed in a task', () => {
 
   const closing = {
     ...waysOut,
-    Close: (dialog: Locator) => dialog.getByRole('button', {name: 'Close'}).last().click(),
+    'clicking Close': (dialog: Locator) => dialog.getByRole('button', {name: 'Close'}).last().click(),
   };
   for (const [way, leave] of Object.entries(closing)) {
     test(`is saved once by ${way}`, async ({page}) => {
@@ -410,5 +410,46 @@ test.describe('A half-written comment', () => {
     await page.getByRole('button', {name: 'Reply', exact: true}).click();
     await expect.poll(() => threads(first.entryId)).toEqual([['better quest', 'half a reply']]);
     await expect(reply).toHaveValue('');
+  });
+});
+
+test.describe('An entry edited in a dialog', () => {
+  async function openDialog(page: Page) {
+    // the review list after a task opens it
+    await page.goto('/testing/project-view/tasks?taskId=sense-no-definition-en');
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    const {id} = await new DemoProjectPage(page).api.createEntryWithHeadword('!!edited');
+    await page.getByRole('row', {name: '!!edited'}).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('.ProseMirror').pressSequentially('done');
+    await dialog.getByRole('button', {name: 'Close'}).last().click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', {name: 'Done', exact: true}).click();
+    await page.getByRole('button', {name: /review/i}).first().click();
+    await page.getByText('!!edited').click();
+    const lexeme = dialog.locator('[data-field-id="lexemeForm"] input').first();
+    await expect(lexeme).toHaveValue('!!edited');
+    return {id, dialog, lexeme};
+  }
+
+  for (const [way, leave] of Object.entries(waysOut)) {
+    test(`is saved by ${way}`, async ({page}) => {
+      const {id, dialog, lexeme} = await openDialog(page);
+      await lexeme.fill('!!changed');
+      await leave(dialog);
+      await expect(dialog).toBeHidden();
+      await expect.poll(() => new DemoProjectPage(page).api.getEntryLexeme(id)).toBe('!!changed');
+    });
+  }
+
+  test('is not saved by Cancel, also after the page was hidden', async ({page}) => {
+    const {id, dialog, lexeme} = await openDialog(page);
+    const {api} = new DemoProjectPage(page);
+    await lexeme.fill('!!changed');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await expect.poll(() => api.getEntryLexeme(id)).toBe('!!changed');
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => api.getEntryLexeme(id)).toBe('!!edited');
   });
 });

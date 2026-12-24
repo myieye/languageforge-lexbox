@@ -15,7 +15,7 @@
   import type {IEntry} from '$lib/dotnet-types';
   import {useEntryAutosave, useNotifyNotSaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
-  import {copy} from '$lib/entry-editor/entry-persistence.svelte';
+  import {copy} from '$lib/entry-editor/copy';
   import {mergeEdit} from '$lib/entry-editor/merge-edit';
   import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
@@ -122,7 +122,7 @@
   });
 
   function snapshotEntry(entry: IEntry | undefined): IEntry | undefined {
-    // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before EntryPersistence gets it.
+    // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before it is compared.
     // (dirty fields immediately push their current dirty value into the entry object, which can corrupt the update diff.)
     shownSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
     deleted = !!entry?.deletedAt;

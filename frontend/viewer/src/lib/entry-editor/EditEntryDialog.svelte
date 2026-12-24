@@ -2,7 +2,14 @@
   import {resource} from 'runed';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
-  import {EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
+  import type {IEntry} from '$lib/dotnet-types';
+  import {copy} from '$lib/entry-editor/copy';
+  import {useEntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
+  import {same} from '$lib/entry-editor/merge-edit';
+  import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
+  import {useBackHandler} from '$lib/utils/back-handler.svelte';
+  import type {ReadonlyDeep} from 'type-fest';
   import * as Dialog from '$lib/components/ui/dialog';
   import {Button} from '$lib/components/ui/button';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -30,9 +37,15 @@
   $effect(() => {
     if (open) currentMode = mode;
   });
-  let entryResource = resource(() => entryId, async (entryId) => {
-    if (!entryId) return undefined;
-    return await api.getEntry(entryId);
+  const autosave = useEntryAutosave();
+  let loaded: ReadonlyDeep<IEntry> | undefined;
+  /** The entry with what was saved here */
+  let saved: ReadonlyDeep<IEntry> | undefined;
+  // Again for each opening, as it may have changed since
+  let entryResource = resource([() => entryId, () => open], async ([entryId, open]) => {
+    if (!entryId || !open) return undefined;
+    loaded = saved = autosave.withUnsaved(entryId, await api.getEntry(entryId));
+    return loaded && (copy(loaded));
   });
   $effect(() => {
     if (entryResource.error) {
@@ -40,26 +53,39 @@
     }
   });
   let entry = $derived(entryResource.current);
-  const entryPersistence = new EntryPersistence(() => entry);
-  let updating = $state(false);
 
   let editor = $state<EntryEditor>();
 
-  async function updateEntry() {
-    if (!entry) return;
-    updating = true;
-    await editor?.commit();
-    await entryPersistence.updateEntry(entry).finally(() => updating = false);
+  function save() {
+    if (!open || currentMode !== 'edit' || !entry || !saved) return;
+    editor?.commitFields();
+    const edited = $state.snapshot(entry);
+    if (!same(saved, edited)) autosave.save(saved, edited);
+    saved = edited;
+  }
+  useIdleService().onLeaving(save);
+
+  function close() {
+    save();
     open = false;
   }
+
+  function cancel() {
+    // saved when the page was hidden
+    if (saved && loaded && !same(saved, loaded)) autosave.save(saved, loaded);
+    open = false;
+  }
+
+  useBackHandler({addToStack: () => open, onBack: close, key: 'edit-entry-dialog'});
 </script>
-<Dialog.Root bind:open>
+<Dialog.Root bind:open={() => open, (value) => { if (!value) close(); }}>
   <Dialog.DialogContent>
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>
         {currentMode === 'view' ? $t`View ${entryLabel}` : $t`Update ${entryLabel}`}
       </Dialog.DialogTitle>
     </Dialog.DialogHeader>
+    <UnsavedAlert />
     {#if entryResource.loading}
       Loading...
     {:else if entry}
@@ -76,8 +102,8 @@
         <Button onclick={() => open = false} variant="secondary">{$t`Close`}</Button>
         <Button icon="i-mdi-pencil" onclick={() => currentMode = 'edit'} disabled={!entry || entryResource.loading}>{$t`Edit`}</Button>
       {:else}
-        <Button onclick={() => open = false} variant="secondary">{$t`Cancel`}</Button>
-        <Button onclick={() => updateEntry()} disabled={updating || !entry || entryResource.loading} loading={updating}>
+        <Button onclick={cancel} variant="secondary">{$t`Cancel`}</Button>
+        <Button onclick={close} disabled={!entry || entryResource.loading}>
           {$t`Update ${entryLabel}`}
         </Button>
       {/if}

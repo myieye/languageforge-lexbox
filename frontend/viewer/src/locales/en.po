@@ -1191,8 +1191,17 @@ msgid "Contexts"
 msgstr "Contexts"
 
 #: src/lib/author/NameDialog.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Continue"
 msgstr "Continue"
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Continuing your unfinished entry."
+msgstr "Continuing your unfinished entry."
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Continuing your unfinished word."
+msgstr "Continuing your unfinished word."
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Conversation"
@@ -1660,6 +1669,10 @@ msgstr "Downloading update..."
 #: src/home/Server.svelte
 msgid "Downloading..."
 msgstr "Downloading..."
+
+#: src/lib/entry-editor/comments/CommentThread.svelte
+msgid "Draft"
+msgstr "Draft"
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Draft, only you can see it"
@@ -3269,7 +3282,7 @@ msgstr "Not logged in, unable to download"
 msgid "Not logged in, unable to open file"
 msgstr "Not logged in, unable to open file"
 
-#: src/project/browse/EntryView.svelte
+#: src/lib/entry-editor/UnsavedAlert.svelte
 msgid "Not saved yet: your last changes will be saved when the connection is back."
 msgstr "Not saved yet: your last changes will be saved when the connection is back."
 
@@ -4573,6 +4586,10 @@ msgstr "Start a conversation"
 msgid "Start a conversation…"
 msgstr "Start a conversation…"
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Start new"
+msgstr "Start new"
+
 #. Screen-reader-only hint on Tasks list rows that open a task straight away (instead of showing a language list).
 #: src/project/tasks/TaskList.svelte
 msgid "Starts the task"
@@ -4769,6 +4786,10 @@ msgstr "The base form of the word"
 msgid "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 msgstr "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "The entry was not added. You can add it when the connection is back."
+msgstr "The entry was not added. You can add it when the connection is back."
+
 #. Relevant view: Classic
 #. Lite view equivalent: "The word's main form, for words that have none yet"
 #. Short description under the field name in the Tasks list.
@@ -4860,6 +4881,10 @@ msgstr "The version before it didn't. If you didn't ask for this, have the AI ta
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
 msgstr "The version before it worked offline. Online, a plugin can send this project's data to any website."
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "The word was not added. You can add it when the connection is back."
+msgstr "The word was not added. You can add it when the connection is back."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry's main form, for entries that have none yet"
@@ -5195,6 +5220,14 @@ msgstr "Unable to open in FieldWorks"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to upload the picture"
 msgstr "Unable to upload the picture"
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Unfinished entry: {0}"
+msgstr "Unfinished entry: {0}"
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Unfinished word: {0}"
+msgstr "Unfinished word: {0}"
 
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
@@ -5700,6 +5733,10 @@ msgstr "Your changes to this plugin will be lost."
 #: src/lib/author/AuthorNameLine.svelte
 msgid "Your changes will show the name #."
 msgstr "Your changes will show the name #."
+
+#: src/lib/entry-editor/comments/CommentDialog.svelte
+msgid "Your comment was not sent. You can send it again when the connection is back."
+msgstr "Your comment was not sent. You can send it again when the connection is back."
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
