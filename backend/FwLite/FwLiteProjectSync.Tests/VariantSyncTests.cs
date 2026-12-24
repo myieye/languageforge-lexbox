@@ -860,6 +860,26 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>FieldWorks leaves the survivor of a merge in the complex form twice</summary>
+    [Fact]
+    public async Task AComponentThatAMergeDoubled_CanBeRemovedInLite()
+    {
+        var merged = await CreateEntry("merged");
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_variant, _main));
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_variant, merged));
+        InFwData(() => FwData.EntriesRepository.GetObject(_main.Id).MergeObject(FwData.EntriesRepository.GetObject(merged.Id), true));
+        LexVariant.ComplexFormEntryRefs.SelectMany(r => r.ComponentLexemesRS).Should().HaveCount(2, "otherwise this tests nothing");
+        await Import();
+        await Sync();
+
+        await Crdt.DeleteComplexFormComponent((await Crdt.GetEntry(_variant.Id))!.Components.Single());
+        await Sync();
+        await Sync();
+
+        (await Crdt.GetEntry(_variant.Id))!.Components.Should().BeEmpty();
+        await ShouldBeInSync();
+    }
+
     /// <summary>The next sync takes the entry for a new one, although Lite has it already</summary>
     [Fact]
     public async Task LinksAddedToANewEntryAfterASyncThatStopped_Stay()
@@ -877,6 +897,34 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         {
             (await VariantOf(api, entry)).Should().ContainSingle();
             (await api.GetEntry(entry.Id))!.Components.Should().ContainSingle();
+        }
+        await ShouldBeInSync();
+    }
+
+    /// <summary>Lite has the new entry and its links from the sync that stopped, but the saved snapshot doesn't</summary>
+    [Fact]
+    public async Task LinksOfANewEntryChangedAfterASyncThatStopped_KeepTheChangesOfBothSides()
+    {
+        var other = await CreateEntry("other");
+        await Import();
+        var entry = await FwData.CreateEntry(new() { LexemeForm = { { "en", "new" } } });
+        var link = await FwData.CreateVariant(Variant.FromEntries(entry, _main));
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry, _main));
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry, other));
+        await fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        await FwData.UpdateVariant(link, link with { Comment = new() { { "en", new RichString("a comment", "en") } } });
+        await FwData.AddVariantType(link, Free);
+        await Crdt.AddVariantType((await VariantOf(Crdt, entry)).Single(), Dialectal);
+
+        await Sync();
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var synced = (await VariantOf(api, entry)).Single();
+            synced.Comment.Should().ContainKey("en");
+            synced.Types.Select(t => t.Id).Should().BeEquivalentTo([Free, Dialectal]);
+            (await api.GetEntry(entry.Id))!.Components.Select(c => c.ComponentEntryId).Should().Equal(_main.Id, other.Id);
         }
         await ShouldBeInSync();
     }

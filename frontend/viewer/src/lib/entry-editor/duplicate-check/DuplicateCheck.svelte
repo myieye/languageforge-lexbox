@@ -31,6 +31,7 @@
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import {homographSubscript} from '$lib/components/dictionary/HomographNumber.svelte';
   import Loading from '$lib/components/Loading.svelte';
+  import {onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useWritingSystemService} from '$project/data';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -77,11 +78,11 @@
     const key = `${writingSystem}:${text}`;
     let result = searchCache.get(key);
     if (!result) {
-      result = api.searchEntries(text, {
+      result = unlessConnectionLost(() => api.searchEntries(text, {
         offset: 0,
         count: FETCH_COUNT,
         order: {field: SortField.SearchRelevance, writingSystem, ascending: true},
-      });
+      }));
       searchCache.set(key, result);
       // don't cache a failure — a transient error must not poison the query for the dialog's life
       result.catch(() => searchCache.delete(key));
@@ -116,6 +117,9 @@
     },
     {debounce: DEFAULT_DEBOUNCE_TIME},
   );
+  onConnectionRestored(() => {
+    if (duplicatesResource.error) void duplicatesResource.refetch();
+  });
 
   // Classification lives outside the resource so it can compare against the displayed headword:
   // writingSystemService.headword reads the lazy morph-types resource, so once that loads matches

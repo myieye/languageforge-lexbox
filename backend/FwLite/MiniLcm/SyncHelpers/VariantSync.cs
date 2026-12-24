@@ -17,6 +17,19 @@ public static class VariantSync
         return changes + await DiffCollection.DiffOrderable(before.Types, after.Types, new VariantTypesDiffApi(api, after));
     }
 
+    /// <summary>The ends of the link, without the entry of the sense: it differs while a move isn't synced</summary>
+    public static (Guid VariantEntryId, Guid TargetId) Target(Variant link) => (link.VariantEntryId, link.MainSenseId ?? link.MainEntryId);
+
+    /// <summary>
+    /// Stands in for the last synced link when that isn't known. As the before of a sync from <paramref name="source"/>,
+    /// it takes nothing off <paramref name="target"/> that only the target has.
+    /// </summary>
+    public static Variant WithOnlyWhatBothHave(Variant target, Variant source) => target with
+    {
+        Types = [.. target.Types.Where(t => source.Types.Any(s => s.Id == t.Id))],
+        Comment = new(target.Comment.Where(c => source.Comment.ContainsKey(c.Key)).ToDictionary()),
+    };
+
     public static UpdateObjectInput<Variant>? VariantDiffToUpdate(Variant before, Variant after)
     {
         JsonPatchDocument<Variant> patchDocument = new();

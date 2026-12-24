@@ -316,14 +316,28 @@ test.describe('Variants', () => {
     expect(before.comment).toHaveProperty('en');
   });
 
-  test('a link that would make a circle is refused in the dialog, and the next save still works', async ({page}) => {
+  /** free is a variant of dialect, which is a variant of main */
+  async function openChain(page: Page) {
     const {projectPage, seeded} = await open(page);
-    // free is a variant of dialect, which is a variant of main
     await page.evaluate(async ({freeId, dialectId}) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       const free = (await api.getEntry(freeId))!;
       await api.updateEntry(free, {...free, variantOf: [{id: crypto.randomUUID(), variantEntryId: freeId, mainEntryId: dialectId, types: [], hideMinorEntry: false, comment: {}}]});
     }, {freeId: seeded.free.id, dialectId: seeded.dialect.id});
+    return {projectPage, seeded};
+  }
+
+  async function expectNextSaveWorks(page: Page, entryId: string) {
+    const input = page.locator('[data-field-id="citationForm"]').getByRole('textbox').first();
+    await input.fill('still saves');
+    await input.press('Tab');
+    await expect.poll(() => page.evaluate(async id => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))?.citationForm, entryId))
+      .toMatchObject({seh: 'still saves'});
+  }
+
+  // Three tests, because opening all six dialogs in one takes WebKit in CI about a minute
+  test('a link that would make a circle is refused in the dialog, and the next save still works', async ({page}) => {
+    const {projectPage, seeded} = await openChain(page);
     await projectPage.selectEntryByFilter(seeded.main.headword);
 
     for (const [fieldId, button, dialogName] of [['variantOf', 'Variant of', 'Add variant of'], ['components', 'Component', 'Add component']] as const) {
@@ -334,7 +348,12 @@ test.describe('Variants', () => {
       await dialog.getByRole('button', {name: 'Cancel'}).click();
       await expect(page.locator(`[data-field-id="${fieldId}"]`)).not.toContainText(seeded.free.headword);
     }
-    // The other way round: main can't be a variant or complex form of free, seen from free
+    await expectNextSaveWorks(page, seeded.main.id);
+  });
+
+  test('the same circle is refused from its other end, and the next save still works', async ({page}) => {
+    const {projectPage, seeded} = await openChain(page);
+    // main can't be a variant or complex form of free
     await projectPage.selectEntryByFilter(seeded.free.headword);
     for (const [fieldId, button, dialogName] of [['variants', 'Variant', 'Add variant'], ['complexForms', 'Part of', 'Add part of']] as const) {
       await page.locator(`[data-field-id="${fieldId}"]`).getByRole('button', {name: button, exact: true}).click();
@@ -343,8 +362,13 @@ test.describe('Variants', () => {
       await expect(dialog.getByRole('alert')).toContainText(`Can't link ${seeded.main.headword}, because it would make a circle`);
       await dialog.getByRole('button', {name: 'Cancel'}).click();
     }
+    await expectNextSaveWorks(page, seeded.free.id);
+  });
+
+  test("a word that is linked already or would make a circle of two can't be picked, and the next save still works", async ({page}) => {
+    const {projectPage, seeded} = await openChain(page);
     await projectPage.selectEntryByFilter(seeded.main.headword);
-    // A second link to the same word can't be picked
+    // A second link to the same word
     await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
     const variantDialog = page.getByRole('dialog', {name: 'Add variant'});
     await variantDialog.getByPlaceholder('Find word...').fill(seeded.dialect.headword);
@@ -359,12 +383,7 @@ test.describe('Variants', () => {
     await dialog.getByPlaceholder('Find word...').fill(seeded.dialect.headword);
     await expect(dialog.getByRole('row', {name: seeded.dialect.headword}).first()).toBeDisabled();
     await dialog.getByRole('button', {name: 'Cancel'}).click();
-
-    const input = page.locator('[data-field-id="citationForm"]').getByRole('textbox').first();
-    await input.fill('still saves');
-    await input.press('Tab');
-    await expect.poll(() => page.evaluate(async id => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))?.citationForm, seeded.main.id))
-      .toMatchObject({seh: 'still saves'});
+    await expectNextSaveWorks(page, seeded.main.id);
   });
 
   test('cancelling while the link is being checked adds nothing', async ({page}) => {
@@ -422,12 +441,19 @@ test.describe('Variants', () => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       const original = api.updateEntry.bind(api);
       window.name = '0';
+      let release = () => {};
+      const released = new Promise<void>(resolve => release = resolve);
+      const editBySomeoneElse = async (id: string) => {
+        const entry = (await api.getEntry(id))!;
+        await original(entry, {...entry, citationForm: {seh: 'by someone else'}});
+      };
+      Object.assign(window, {release, editBySomeoneElse});
       let lastSave: Promise<unknown> = Promise.resolve();
       // As the backend does it: one save after the other, only what differs from "before" is written, and a link that exists isn't added again
       api.updateEntry = (before, after) => {
         window.name = String(Number(window.name) + 1);
         const save = lastSave.then(async () => {
-          await new Promise(resolve => setTimeout(resolve, 2000));
+          await released;
           const stored = (await api.getEntry(after.id))!;
           const variants = after.variants.map(link => {
             const isLink = (other: typeof link) => other.variantEntryId === link.variantEntryId;
@@ -439,21 +465,20 @@ test.describe('Variants', () => {
         lastSave = save;
         return save;
       };
-      // Someone else's edit arrives during the first save
-      setTimeout(() => void api.getEntry(seededId()).then(entry => original(entry!, {...entry!, citationForm: {seh: 'by someone else'}})), 1000);
-      function seededId() {
-        return new URLSearchParams(location.search).get('entryId')!;
-      }
     });
     const variants = field(page, 'variants');
     await variants.getByRole('button', {name: 'Variant', exact: true}).click();
     await pick(page.getByRole('dialog', {name: 'Add variant'}), seeded.dialect.headword);
+    // The first save has begun, and ends only when this test lets it
+    await expect.poll(() => page.evaluate(() => window.name)).toBe('1');
+    await page.evaluate(id => (window as unknown as {editBySomeoneElse: (id: string) => Promise<void>}).editBySomeoneElse(id), seeded.free.id);
     await variants.getByRole('button', {name: seeded.dialect.headword}).click();
     await page.getByRole('menuitemcheckbox', {name: 'Plural'}).click();
     await page.keyboard.press('Escape');
     expect(await storedLinks(page, seeded.free.id, 'variants')).toEqual([]); // so the saves do overlap
     await expect.poll(() => page.evaluate(() => window.name)).toBe('2');
-    await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variants'))[0]?.types, {timeout: 10_000})
+    await page.evaluate(() => (window as unknown as {release: () => void}).release());
+    await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variants'))[0]?.types)
       .toEqual([{id: pluralType, order: 1}]);
     await expect(variants.getByRole('button', {name: seeded.dialect.headword})).toContainText('Plural');
     await expect(page.locator('[data-field-id="citationForm"]').getByRole('textbox').first()).toHaveValue('by someone else');
