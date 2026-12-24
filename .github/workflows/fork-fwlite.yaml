@@ -172,7 +172,14 @@ jobs:
         working-directory: frontend/viewer
         # --reporter replaces the config's CI reporters: the Argos upload there needs an
         # Argos project for this fork, which doesn't exist (visual review happens upstream)
-        run: task test:ui-standalone -- --reporter=list --project=${{ matrix.browser }} --shard=${{ matrix.shard }}
+        run: task test:ui-standalone -- --reporter=list --project=${{ matrix.browser }} --shard=${{ matrix.shard }} --trace=on-first-retry
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: ui-traces-${{ matrix.browser }}-${{ strategy.job-index }}
+          path: frontend/viewer/tests/ui/test-results
+          retention-days: 7
 
   viewer-vitest:
     name: Viewer unit tests
