@@ -55,6 +55,7 @@ import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
 import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
+import {demoSyncService, type DemoSyncState} from './demo-sync-state';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
 import {findTextMatches} from '$lib/utils/text-match';
@@ -184,6 +185,20 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           projectData: {name: inMemoryLexboxApi.projectName, code: inMemoryLexboxApi.projectName, id: 'demo', clientId: 'demo', role},
         });
       },
+      async setSyncState(state: DemoSyncState) {
+        const server = {id: 'demo-server', displayName: 'Demo server', authority: 'https://example.com'};
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+          syncService: demoSyncService(state, server),
+          server,
+        });
+        inMemoryLexboxApi.#sync = true;
+        await projectContext.refetchFeatures();
+        inMemoryLexboxApi.#projectEventBus.notifySync(state.status);
+      },
     };
 
     window.lexbox.ServiceProvider.setService(DotnetService.CombinedProjectsService, {
@@ -291,6 +306,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   #write = true;
+  /** Test-only: see setSyncState */
+  #sync = false;
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   setWrite(write: boolean) {
@@ -300,6 +317,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   supportedFeatures() {
     return Promise.resolve({
       write: this.#write,
+      sync: this.#sync,
+      fieldWorksSync: this.#sync,
       audio: true,
       customViews: true,
       plugins: true,

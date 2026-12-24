@@ -1,6 +1,7 @@
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import type {DemoSyncState} from '$project/demo/demo-sync-state';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 
 export { }; // for some reason this is required in order to make global changes
@@ -21,6 +22,8 @@ declare global {
       setProjectRole: (role: UserProjectRole) => void;
       /** The demo has no history until a test sets one. */
       setHistoryService: (historyService: IHistoryServiceJsInvokable) => void;
+      /** Connects the demo project to a server and reports this sync state. */
+      setSyncState: (state: DemoSyncState) => Promise<void>;
     };
   }
 }

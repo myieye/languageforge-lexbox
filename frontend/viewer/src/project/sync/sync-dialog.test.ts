@@ -2,9 +2,11 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {idleWifiSync} from './test/idle-wifi-sync';
 import {flushSync, mount, unmount} from 'svelte';
 import type {ISyncServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
-import {DotnetService, SyncJobStatusEnum} from '$lib/dotnet-types';
+import {DotnetService, LoginResult, SyncJobStatusEnum} from '$lib/dotnet-types';
 import type {IProjectSyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/IProjectSyncStatus';
 import {ProjectSyncStatusEnum} from '$lib/dotnet-types/generated-types/LexCore/Sync/ProjectSyncStatusEnum';
+import type {IPendingCommits} from '$lib/dotnet-types/generated-types/FwLiteShared/Sync/IPendingCommits';
+import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
 import {FolderSyncStatus} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/FolderSyncStatus';
 
 vi.stubGlobal('matchMedia', (query: string) => ({
@@ -19,7 +21,8 @@ function fakeSyncService() {
     // The FieldWorks Classic status is a slow Lexbox request: here it never answers
     getSyncStatus: vi.fn((): Promise<IProjectSyncStatus> => new Promise(() => {})),
     triggerFwHeadlessSync: vi.fn(() => Promise.resolve({status: SyncJobStatusEnum.Success})),
-    countPendingCrdtCommits: vi.fn(() => Promise.resolve({local: 3, remote: 4})),
+    countPendingCrdtCommits: vi.fn((): Promise<IPendingCommits> => Promise.resolve({local: 3, remote: 4})),
+    countUnsentChanges: vi.fn(() => Promise.resolve<number | undefined>(3)),
     getLatestSyncedCommitDate: vi.fn(() => Promise.resolve(undefined)),
     executeSync: vi.fn(() => Promise.resolve({isSynced: true, missingFromLocal: [], missingFromRemote: []})),
     getCurrentServer: vi.fn(() => Promise.resolve({id: 'test-server', displayName: 'Lexbox', authority: 'https://test-server.com'})),
@@ -44,17 +47,18 @@ describe('SyncDialog', () => {
     document.body.innerHTML = '';
     // a folder sync test's platform features would otherwise add the folder method to later tests
     window.lexbox?.ServiceProvider?.removeService(DotnetService.PlatformFeaturesService);
+    window.lexbox?.ServiceProvider?.removeService(DotnetService.AuthService);
     (await import('$lib/services/platform-features-service')).refreshPlatformFeatures();
     (await import('$lib/feature-flags/feature-flags.svelte')).featureFlags.channel = '';
   });
 
-  async function openDialog(syncService: ISyncServiceJsInvokable, fieldWorksSync = true) {
+  async function openDialog(syncService: ISyncServiceJsInvokable, fieldWorksSync = true, syncStatus?: SyncStatus) {
     const supportedFeatures = vi.fn(() => Promise.resolve({sync: true, write: true, fieldWorksSync}));
     // Imported after the stubs above: the dialog reads matchMedia when its module loads
     const syncDialogHost = (await import('./test/SyncDialogHost.svelte')).default;
     const target = document.createElement('div');
     document.body.appendChild(target);
-    app = mount(syncDialogHost, {target, props: {syncService, supportedFeatures}});
+    app = mount(syncDialogHost, {target, props: {syncService, supportedFeatures, syncStatus}});
     flushSync();
     (app as {open: () => void}).open();
     flushSync();
@@ -350,4 +354,112 @@ describe('SyncDialog', () => {
     getButton(/Sync your changes with other FieldWorks Lite users/).click();
     await vi.waitFor(() => expect(document.body.textContent).toContain('when someone with permission syncs them'));
   }, 60_000);
+
+  describe('says what has been sent', () => {
+    const allSent = 'All changes on this device have been sent.';
+    const threeUnsent = `3 changes on this device haven't been sent yet.`;
+    function text() {
+      return document.body.textContent ?? '';
+    }
+
+    it.each([SyncStatus.Success, SyncStatus.Offline, SyncStatus.NotLoggedIn, SyncStatus.UnknownError, undefined])(
+      'in the list and the details when the sync status is %s', async (syncStatus) => {
+        // The login button needs it
+        window.lexbox.ServiceProvider.setService(DotnetService.AuthService, {
+          useSystemWebView: () => Promise.resolve(true),
+          logout: () => Promise.resolve(),
+          signInWebView: () => Promise.resolve(LoginResult.Success),
+          servers: () => Promise.resolve([]),
+        });
+        const syncService = fakeSyncService();
+        // The server never answers, so nothing here may wait for it
+        syncService.countPendingCrdtCommits.mockImplementation(() => new Promise(() => {}));
+        await openDialog(syncService, true, syncStatus);
+        await vi.waitFor(() => expect(methodButtons()).toHaveLength(2));
+        await vi.waitFor(() => expect(methodButtons()[0]).toContain(threeUnsent));
+        await chooseMethod('Other FieldWorks Lite users');
+        await vi.waitFor(() => expect(text()).toContain(threeUnsent));
+        expect(text()).not.toContain('Up to date');
+        expect(text()).not.toContain(allSent);
+      }, 60_000);
+
+    it('says all is sent without claiming to be up to date when the server cannot be asked', async () => {
+      const syncService = fakeSyncService();
+      syncService.countUnsentChanges.mockResolvedValue(0);
+      syncService.countPendingCrdtCommits.mockResolvedValue({local: 0});
+      await openDialog(syncService, false, SyncStatus.Success);
+      await vi.waitFor(() => expect(text()).toContain(allSent));
+      expect(text()).not.toContain('Up to date');
+      expect(text()).not.toContain('Pending');
+    }, 60_000);
+
+    it('has no green dot after a sync that left something unsent', async () => {
+      await openDialog(fakeSyncService(), true, SyncStatus.Success);
+      await vi.waitFor(() => expect(text()).toContain(threeUnsent));
+      expect(document.querySelector('.bg-green-500')).toBeNull();
+      expect(document.querySelector('.bg-amber-500')).not.toBeNull();
+    }, 60_000);
+
+    it('says nothing when the count is unknown', async () => {
+      const syncService = fakeSyncService();
+      syncService.countUnsentChanges.mockResolvedValue(undefined);
+      await openDialog(syncService, false, SyncStatus.Success);
+      await vi.waitFor(() => expect(text()).toContain('Pending'));
+      expect(text()).not.toContain(allSent);
+      expect(text()).not.toContain('sent yet');
+    }, 60_000);
+
+    it('keeps showing unsent changes after a sync that could not send them, and offers another try', async () => {
+      const syncService = fakeSyncService();
+      syncService.executeSync.mockResolvedValue({isSynced: false, missingFromLocal: [], missingFromRemote: []});
+      await openDialog(syncService, false, SyncStatus.UnknownError);
+      await vi.waitFor(() => expect(text()).toContain('Sync failed'));
+
+      getButton(/Try again/).click();
+      await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(visibleLabel(getButton(/Try again/))).toBe('Try again'));
+      expect(text()).toContain(threeUnsent);
+    }, 60_000);
+
+    it.each(['list', 'details'])('counts again in the %s when an edit from another window could not be sent', async (view) => {
+      const syncService = fakeSyncService();
+      syncService.countUnsentChanges.mockResolvedValue(0);
+      await openDialog(syncService, view === 'list', SyncStatus.Success);
+      await vi.waitFor(() => expect(text()).toContain(allSent));
+
+      syncService.countUnsentChanges.mockResolvedValue(3);
+      (app as {notifySync: (status: SyncStatus) => void}).notifySync(SyncStatus.Offline);
+      await vi.waitFor(() => expect(text()).toContain(threeUnsent));
+      expect(text()).not.toContain(allSent);
+    }, 60_000);
+
+    it.each(['list', 'details'])('ignores an outdated count that arrives late in the %s', async (view) => {
+      const syncService = fakeSyncService();
+      const answers: ((count: number) => void)[] = [];
+      syncService.countUnsentChanges.mockImplementation(() => new Promise(resolve => answers.push(resolve)));
+      await openDialog(syncService, view === 'list', SyncStatus.Success);
+      if (view === 'list') await vi.waitFor(() => expect(methodButtons()).toHaveLength(2));
+      await vi.waitFor(() => expect(answers).not.toHaveLength(0));
+
+      syncService.countUnsentChanges.mockResolvedValue(3);
+      (app as {notifySync: (status: SyncStatus) => void}).notifySync(SyncStatus.Success);
+      await vi.waitFor(() => expect(text()).toContain(threeUnsent));
+      answers.forEach(answer => answer(0));
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(text()).toContain(threeUnsent);
+      expect(text()).not.toContain(allSent);
+    }, 60_000);
+
+    it('counts again after a sync instead of assuming everything was sent', async () => {
+      const syncService = fakeSyncService();
+      await openDialog(syncService, false, SyncStatus.Success);
+      await vi.waitFor(() => expect(text()).toContain(threeUnsent));
+
+      // an edit made while the sync ran
+      syncService.countUnsentChanges.mockResolvedValue(1);
+      getButton(/Auto syncing/).click();
+      await vi.waitFor(() => expect(text()).toContain(`1 change on this device hasn't been sent yet.`));
+      expect(text()).not.toContain('Up to date');
+    }, 60_000);
+  });
 });

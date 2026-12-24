@@ -72,11 +72,13 @@ public class CrdtHttpSyncService(ILogger<CrdtHttpSyncService> logger, IRefitHttp
     /// </summary>
     /// <param name="project">project data, used to provide the projectId and clientId</param>
     /// <param name="client">should have the base url set to the remote server</param>
+    /// <param name="syncDate">stored as the sync date of downloaded commits: they are on the server, even if this sync then fails
+    /// to upload ours</param>
     /// <returns></returns>
-    public ValueTask<ISyncable> CreateProjectSyncable(ProjectData project, HttpClient client)
+    public ValueTask<ISyncable> CreateProjectSyncable(ProjectData project, HttpClient client, DateTimeOffset? syncDate = null)
     {
         var syncHttp = refitFactory.Service<ISyncHttp>(client);
-        var crdtProjectSync = new CrdtProjectSync(syncHttp, project.Id, project.ClientId, this, client.BaseAddress?.Authority ?? string.Empty);
+        var crdtProjectSync = new CrdtProjectSync(syncHttp, project.Id, project.ClientId, this, client.BaseAddress?.Authority ?? string.Empty, syncDate);
         return ValueTask.FromResult<ISyncable>(crdtProjectSync);
     }
 
@@ -88,7 +90,7 @@ public class CrdtHttpSyncService(ILogger<CrdtHttpSyncService> logger, IRefitHttp
     }
 }
 
-internal class CrdtProjectSync(ISyncHttp restSyncClient, Guid projectId, Guid clientId, CrdtHttpSyncService httpSyncService, string authority) : ISyncable
+internal class CrdtProjectSync(ISyncHttp restSyncClient, Guid projectId, Guid clientId, CrdtHttpSyncService httpSyncService, string authority, DateTimeOffset? syncDate = null) : ISyncable
 {
     public ValueTask<bool> ShouldSync()
     {
@@ -117,8 +119,8 @@ internal class CrdtProjectSync(ISyncHttp restSyncClient, Guid projectId, Guid cl
         ArgumentNullException.ThrowIfNull(changes);
         foreach (var commit in changes.MissingFromClient)
         {
-            //ignore the sync date from the server, we only care about our sync date. Setting this to the correct value is handled in SyncService.UpdateSyncDate
-            commit.SetSyncDate(null);
+            //ignore the sync date from the server, we only care about our sync date
+            commit.SetSyncDate(syncDate);
         }
         return changes;
     }

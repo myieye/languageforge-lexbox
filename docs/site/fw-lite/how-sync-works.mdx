@@ -31,9 +31,11 @@ when the last sync worked. The dialog lists the ways to sync; tap one to open it
       <td><span className="leg-num leg-num--1">1</span></td>
       <td>
         <Screenshot name="sync-fw-lite-tab" width={560} alt="The Other FieldWorks Lite users view of Sync Changes, showing Pending with 12 changes to receive and 3 to send" />
-        Tap <strong>Other FieldWorks Lite users</strong>. It shows one of these:
+        Tap <strong>Other FieldWorks Lite users</strong>. It says whether{' '}
+        <strong>all changes on this device have been sent</strong> or how many haven't been sent yet,
+        even when you're offline. Below that it shows one of these:
         <ul>
-          <li><span className="app-chip">Up to date</span>: your changes have reached Lexbox.</li>
+          <li><span className="app-chip">Up to date</span>: your changes have reached Lexbox, and you have everyone else's.</li>
           <li>
             <span className="app-chip">Pending</span>: some changes are still waiting. Press{' '}
             <span className="app-chip app-chip--button">Auto syncing</span> to send them now.
@@ -43,6 +45,10 @@ when the last sync worked. The dialog lists the ways to sync; tap one to open it
             out the next time the app is open and online.
           </li>
           <li>A <strong>Login</strong> button: you were logged out. Log in and your changes go out.</li>
+          <li>
+            <strong>Sync failed</strong>: something went wrong, for example Lexbox refused your changes.
+            They're still safe on your device. Press <span className="app-chip app-chip--button">Try again</span>.
+          </li>
         </ul>
         <span className="app-chip app-chip--button">Auto syncing</span> is <em>not</em> the Sync
         button in FieldWorks Classic (in Lexbox): it only moves changes between your device and Lexbox.
@@ -58,7 +64,7 @@ when the last sync worked. The dialog lists the ways to sync; tap one to open it
         <span className="app-chip">New data</span> or <span className="app-chip">No new data</span>,
         and the <span className="app-chip app-chip--button">Sync</span> button. Sync only merges
         what has already reached Lexbox, so first check that <strong>Other FieldWorks Lite users</strong> says{' '}
-        <strong>Up to date</strong>. People in the FieldWorks Lite beta also see a{' '}
+        <strong>All changes on this device have been sent</strong>. People in the FieldWorks Lite beta also see a{' '}
         <span className="app-chip app-chip--button">Sync FieldWorks Lite</span> button on the
         project's page on <a href="https://lexbox.org">lexbox.org</a>, which does the same thing.
       </td>

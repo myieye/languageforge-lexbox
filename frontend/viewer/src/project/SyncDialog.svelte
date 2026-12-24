@@ -8,7 +8,7 @@
   import {useSyncStatusService} from '$lib/services/sync-status-service';
   import {watch} from 'runed';
   import {useFeatures} from '$lib/services/feature-service';
-  import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
+  import type {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
   import {useProjectContext} from '$project/project-context.svelte';
   import UploadToLexboxDialog from './sync/UploadToLexboxDialog.svelte';
   import {useProjectEventBus} from '$lib/services/event-bus';
@@ -26,9 +26,8 @@
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import {flushSync} from 'svelte';
 
-  const {
-    syncStatus = SyncStatus.Success
-  }: { syncStatus?: SyncStatus } = $props();
+  /** syncStatus is undefined until the first sync has a result */
+  const {syncStatus}: { syncStatus?: SyncStatus } = $props();
 
   const projectContext = useProjectContext();
   const service = useSyncStatusService();
@@ -54,9 +53,8 @@
   let syncing = $state<SyncTarget>();
   // Any sync (from this dialog or in the background) changes every view's status, so they reload when this changes
   let syncCount = $state(0);
-  useProjectEventBus().onSync(e => {
-    if (e.status === SyncStatus.Success) syncCount++;
-  });
+  // A failed one too: it was started by an edit that is now unsent, or it downloaded something
+  useProjectEventBus().onSync(() => syncCount++);
 
   const methodTitles = $derived<Record<SyncMethod, string>>({
     lite: $t`Other FieldWorks Lite users`,
@@ -86,9 +84,7 @@
 
   async function onLoginStatusChange(status: 'logged-in' | 'logged-out') {
     if (status !== 'logged-in') return;
-    const result = await service.triggerCrdtSync();
-    // The sync event fires before the sync date is saved, so reload again now that the sync is done
-    if (result.isSynced) syncCount++;
+    await service.triggerCrdtSync();
   }
 
   async function onUploaded() {
