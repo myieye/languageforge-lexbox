@@ -7,6 +7,7 @@ import {
   type ICreateEntryOptions,
   type IEntry,
   type IExampleSentence,
+  type ICommentAuthor,
   type IFilterQueryOptions,
   type IIndexQueryOptions,
   type IMiniLcmFeatures,
@@ -166,7 +167,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       addCustomView: (customView: ICustomView) => customViewService.add(customView),
       updateCustomView: (customView: ICustomView) => customViewService.update(customView),
       async enableComments(userId = DEMO_USER.authorId) {
-        inMemoryLexboxApi.enableComments();
+        inMemoryLexboxApi.enableComments(userId);
+        const isLocalAuthor = userId.startsWith('anonymous:');
         projectContext.setup({
           api: inMemoryLexboxApi,
           projectName: inMemoryLexboxApi.projectName,
@@ -178,8 +180,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
             id: 'demo',
             clientId: 'demo',
             role: UserProjectRole.Editor,
-            lastUserId: userId,
-            lastUserName: DEMO_USER.authorName,
+            lastUserId: isLocalAuthor ? undefined : userId,
+            lastUserName: isLocalAuthor ? undefined : DEMO_USER.authorName,
           },
         });
         await projectContext.refetchFeatures();
@@ -302,9 +304,16 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   #write = true;
   #comments = false;
+  #commentAuthor = DEMO_USER;
 
-  enableComments() {
+  enableComments(authorId: string) {
     this.#comments = true;
+    this.#commentAuthor = {...DEMO_USER, authorId};
+  }
+
+  getCommentAuthor(): Promise<ICommentAuthor | undefined> {
+    const {authorId, authorName} = this.#commentAuthor;
+    return Promise.resolve({id: authorId, name: authorName, ownIds: [authorId]});
   }
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
@@ -371,13 +380,13 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const now = new Date().toISOString();
     const createdThread = {
       ...thread,
-      authorId: thread.authorId ?? firstComment.authorId ?? DEMO_USER.authorId,
-      authorName: thread.authorName ?? firstComment.authorName ?? DEMO_USER.authorName,
+      authorId: thread.authorId ?? firstComment.authorId ?? this.#commentAuthor.authorId,
+      authorName: thread.authorName ?? firstComment.authorName ?? this.#commentAuthor.authorName,
       createdAt: thread.createdAt || now,
       updatedAt: thread.updatedAt || now,
     };
     const createdComment = {
-      ...DEMO_USER,
+      ...this.#commentAuthor,
       ...firstComment,
       commentThreadId: createdThread.id,
       createdAt: firstComment.createdAt || now,
@@ -391,7 +400,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   addUserComment(threadId: string, comment: IUserComment): Promise<IUserComment> {
     const now = new Date().toISOString();
     const createdComment = {
-      ...DEMO_USER,
+      ...this.#commentAuthor,
       ...comment,
       commentThreadId: threadId,
       createdAt: comment.createdAt || now,

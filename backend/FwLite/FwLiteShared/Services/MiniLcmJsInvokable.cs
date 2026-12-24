@@ -17,7 +17,8 @@ public class MiniLcmJsInvokable(
     ILogger<MiniLcmJsInvokable> logger,
     MiniLcmApiNotifyWrapperFactory notificationWrapperFactory,
     MiniLcmApiUserFacingWrappers userFacingWrappers,
-    ProjectSaveQueue saveQueue
+    ProjectSaveQueue saveQueue,
+    CurrentAuthorService currentAuthorService
     ) : IDisposable
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
@@ -38,6 +39,17 @@ public class MiniLcmJsInvokable(
     private bool CanSyncFieldWorks => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanSyncFieldWorks;
 
     //todo move info notify wrapper factory
+    /// <param name="OwnIds">Every author id whose comments the current user may edit, see <see cref="CurrentAuthorService.IsCurrentAuthor"/>.</param>
+    public record CommentAuthor(string? Id, string? Name, string[] OwnIds);
+
+    [JSInvokable]
+    public CommentAuthor? GetCommentAuthor()
+    {
+        if (api is not CrdtMiniLcmApi) return null;
+        var author = currentAuthorService.GetCurrentAuthor();
+        return new(author.Id, author.Name, currentAuthorService.CurrentAuthorIds());
+    }
+
     private void OnDataChanged()
     {
         // Do *not* check wrappedApi here
