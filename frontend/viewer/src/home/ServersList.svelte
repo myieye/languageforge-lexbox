@@ -27,19 +27,24 @@
   }
 
   function createProjectsLoader(serverId: string) {
-    const loader: Loader<IServerProjects | undefined, [force?: boolean]> = new Loader(async (force = false) => {
+    return new Loader(async (force: boolean = false) => {
       const result = await projectsService.serverProjects(serverId, force);
-      // what was loaded before is more use than nothing
-      return result?.unreachable && loader.value ? {...loader.value, unreachable: true} : result;
+      // an empty list can also mean that the login has expired
+      if (!result?.unreachable && !result?.projects.length) await refreshLogins();
+      return result;
     });
-    return loader;
   }
 
-  async function refreshServers() {
+  async function refreshLogins() {
     await servers.load();
     const statuses = servers.value ?? [];
     projects = Object.fromEntries(statuses.map(status => [key(status), projects[key(status)] ?? createProjectsLoader(status.server.id)]));
-    await Promise.all(Object.values(projects).map(loader => loader.load()));
+  }
+
+  async function refreshServers() {
+    await refreshLogins();
+    const loggedIn = (servers.value ?? []).filter(status => status.loggedIn);
+    await Promise.all(loggedIn.map(status => projects[key(status)].load()));
   }
   void refreshServers();
 

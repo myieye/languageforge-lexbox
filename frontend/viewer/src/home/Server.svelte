@@ -152,7 +152,7 @@
     </HomeMessage>
   {:else if placeholders}
     <HomeRowPlaceholders/>
-  {:else}
+  {:else if !unreachable}
     {#each undownloadedProjects as project (project.id)}
       <HomeRow icon="i-mdi-cloud"
                title={project.name}
@@ -166,13 +166,11 @@
         {/snippet}
       </HomeRow>
     {:else}
-      {#if !unreachable}
-        <HomeMessage message={serverProjects.length
-          ? $t`All your projects from ${server.displayName} are on this device.`
-          : $t`Your account on ${server.displayName} has no projects for FieldWorks Lite yet.`}>
-          {@render whereAreMyProjects(serverProjects.length ? $t`I don't see my project` : $t`Where are my projects?`)}
-        </HomeMessage>
-      {/if}
+      <HomeMessage message={serverProjects.length
+        ? $t`All your projects from ${server.displayName} are on this device.`
+        : $t`Your account on ${server.displayName} has no projects for FieldWorks Lite yet.`}>
+        {@render whereAreMyProjects(serverProjects.length ? $t`I don't see my project` : $t`Where are my projects?`)}
+      </HomeMessage>
     {/each}
     {#if canDownloadByCode}
       <HomeRow icon="i-mdi-download" title={$t`Download unlisted project`} onclick={getProjectByCode}/>

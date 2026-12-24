@@ -91,7 +91,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await expect(downloadRow(page, 'Example Dictionary')).toBeVisible();
     });
 
-    test('a refresh keeps the rows, also when it fails', async ({page}) => {
+    test('a refresh keeps the rows until the server turns out to be unreachable', async ({page}) => {
       await openHome(page, {local: [sena], remote});
       const row = downloadRow(page, 'Example Dictionary');
       await expect(row).toBeVisible();
@@ -104,7 +104,17 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
 
       await release(page, 'serverProjects');
       await expect(lexboxSection(page).getByRole('status')).toContainText('Can\'t reach Lexbox');
-      await expect(row).toBeVisible();
+      // a download would fail
+      await expect(row).toHaveCount(0);
+    });
+
+    test('offers to log in when the login turns out to have expired', async ({page}) => {
+      await openHome(page, {remote, unreachable: ['lexbox']});
+      await expect(lexboxSection(page).getByRole('status')).toContainText('Can\'t reach Lexbox');
+      await change(page, {unreachable: [], servers: [loggedOut]});
+      await lexboxSection(page).getByRole('button', {name: 'Try again'}).click();
+      await expect(lexboxSection(page).getByRole('button', {name: 'Login to see projects'})).toBeVisible();
+      await expect(lexboxSection(page).getByText('no projects')).toHaveCount(0);
     });
 
     test('logged out: says what logging in is for, then loads the projects', async ({page}) => {
