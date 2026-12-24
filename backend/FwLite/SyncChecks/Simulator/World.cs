@@ -178,8 +178,7 @@ public sealed class World : IAsyncDisposable
     /// <summary>The server puts everything in its own two projects, and then can't send it to FLEx users. It has to do that the next time.</summary>
     /// <param name="meanwhile">What others do when the server has changed its own FLEx project and not yet sent it</param>
     /// <param name="cause">Makes the server's Send/Receive fail until it is disposed</param>
-    /// <param name="carriesOn">Whether the server doesn't notice, and sends the edits from FLEx on to FwLite users</param>
-    public async Task FailToSend(Func<Task> meanwhile, Func<IDisposable> cause, bool carriesOn)
+    public async Task FailToSend(Func<Task> meanwhile, Func<IDisposable> cause)
     {
         await CheckHubs(BeforeMerge);
         IDisposable? broken = null;
@@ -193,9 +192,8 @@ public sealed class World : IAsyncDisposable
         broken.Should().NotBeNull("the merge has to come to sending");
         broken!.Dispose();
         // That nothing was sent is checked below, because the log doesn't say that the hub has it
-        if (result.Error is null) _findings.Add(new Finding(FindingKind.WrongReport, "SyncJobResult.Error"));
-        else Simulation.Server.TakeLoggedErrors().Should().NotBeEmpty();
-        if (carriesOn) Log.Synced(ServerFwLite, Lexbox);
+        result.Error.Should().NotBeNull("the server has to notice that sending failed");
+        Simulation.Server.TakeLoggedErrors().Should().NotBeEmpty();
         await CheckHubs(" (after a failed merge)");
         if (await Simulation.Server.IsBlocked()) await Simulation.Server.Unblock();
     }
@@ -277,8 +275,8 @@ public sealed class World : IAsyncDisposable
         // What the last merge left behind is still wrong when the next one starts
         all.RemoveAll(finding => finding.Subject.EndsWith(BeforeMerge)
             && all.Contains(finding with { Subject = finding.Subject.Replace(BeforeMerge, RightAfterMerge) }));
-        all.Where(IsConflict).Should().BeEquivalentTo(conflicts, "the scenario has to say which edits lose");
         Verdict.AssertOnlyKnownFailures(scenario, [.. all.Where(finding => !IsConflict(finding))], SimulatorKnownFailures.All);
+        all.Where(IsConflict).Should().BeEquivalentTo(conflicts, "the scenario has to say which edits lose");
         return places[0];
     }
 

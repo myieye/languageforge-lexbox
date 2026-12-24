@@ -28,7 +28,7 @@ public class FaultScenarios : IAsyncLifetime
         await _world.Sync(FwLite);
         await _world.Sync(X);
 
-        await _world.FailToSend(() => _world.Sync(Y), () => new BrokenTool(BrokenTool.MergeTool), carriesOn: false);
+        await _world.FailToSend(() => _world.Sync(Y), () => new BrokenTool(BrokenTool.MergeTool));
         _world.Simulation.Server.SendReceives.Reports[^1].ChorusRolledBack.Should().BeTrue("the scenario needs a real rollback");
 
         await _world.Merge();
@@ -42,8 +42,12 @@ public class FaultScenarios : IAsyncLifetime
         await _world.Sync(FwLite);
         await _world.Sync(X);
 
-        await _world.FailToSend(() => Task.CompletedTask, _world.Simulation.Server.SendReceives.DisconnectHub, carriesOn: true);
+        await _world.FailToSend(() => Task.CompletedTask, _world.Simulation.Server.SendReceives.DisconnectHub);
 
+        await _world.Merge();
+        // As after a crash
+        await _world.EditGloss(FwLite, 7, 0);
+        await _world.Sync(FwLite);
         await _world.Merge();
         await _world.SettleAndJudge(nameof(TheHubIsUnreachableAfterTheSync_AndIsBackTheNextTime));
     }

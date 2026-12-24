@@ -34,17 +34,9 @@ public static class SimulatorKnownFailures
         {
             Scenarios = new Dictionary<string, int> { [nameof(HeadlessServerTests.BothMoveTheSameSense_AndTheServerMerges)] = 1 },
         },
-        new(FindingKind.WrongReport, "SyncJobResult.Error", KnownFailure.NoIssueFound,
-            """
-            The Mercurial hub can't be reached for the Send/Receive after the sync. Chorus commits and goes on without the hub, and LfMergeBridgeResult.Success
-            is true. So the merge reports success although nothing got to FLEx users. The next merge sends it, because the commit is still waiting.
-            """)
-        {
-            Scenarios = new Dictionary<string, int> { [nameof(FaultScenarios.TheHubIsUnreachableAfterTheSync_AndIsBackTheNextTime)] = 1 },
-        },
         LateEdit(FindingKind.LostEdit, World.RightAfterMerge),
         LateEdit(FindingKind.LostEdit, ""),
-        .. LostInCrash,
+        .. LeftOnServer,
         KilledWhileNoting(FindingKind.ErrorLogged, "FwHeadless.Services.SyncHostedService: JsonException", 3),
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss" + World.RightAfterMerge, 1),
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss", 1),
@@ -73,19 +65,19 @@ public static class SimulatorKnownFailures
         Scenarios = new Dictionary<string, int> { [$"{nameof(FaultScenarios.TheServerIsKilled)} {CrashPoint.HalfNoted}"] = count },
     };
 
-    private const string KilledBeforeSending =
+    private const string NeverSent =
         """
-        The server is killed after it has saved the FwLite edits in its FLEx project and before it sends them. The next merge finds them in both projects,
+        The server is killed after it has saved the FwLite edits in its FLEx project and before it sends them, or can't reach the Mercurial hub then. The next merge finds them in both projects,
         so FwdataChanges is 0 and it sends nothing. It counts commits that wait, and nothing has been committed. The edits stay on the server until another
         edit in FwLite makes it send. Until then FLEx users don't get them, and the merge reports success.
         """;
 
-    private static KnownFailure[] LostInCrash => [.. new[]
+    private static KnownFailure[] LeftOnServer => [.. new[]
     {
         (FindingKind.LostEdit, "LexSense.Gloss", 1), (FindingKind.CameBack, "LexEntry", 1), (FindingKind.CameBack, "LexSense", 3), (FindingKind.LostEdit, "LexSense", 1),
-    }.Select(finding => new KnownFailure(finding.Item1, finding.Item2 + World.RightAfterMerge, KnownFailure.NoIssueFound, KilledBeforeSending)
+    }.Select(finding => new KnownFailure(finding.Item1, finding.Item2 + World.RightAfterMerge, KnownFailure.NoIssueFound, NeverSent)
     {
-        Scenarios = new Dictionary<string, int> { [$"{nameof(FaultScenarios.TheServerIsKilled)} {CrashPoint.Synced}"] = finding.Item3 },
+        Scenarios = new Dictionary<string, int> { [$"{nameof(FaultScenarios.TheServerIsKilled)} {CrashPoint.Synced}"] = finding.Item3, [nameof(FaultScenarios.TheHubIsUnreachableAfterTheSync_AndIsBackTheNextTime)] = finding.Item3 },
     })];
 
     private static KnownFailure LostPartOfSpeech(FindingKind kind, string when) => new(kind, "LexSense.PartOfSpeech" + when, KnownFailure.NoIssueFound,
