@@ -16,6 +16,8 @@ public record Entry : IObjectWithId<Entry>
     public virtual List<Sense> Senses { get; set; } = [];
 
     public virtual RichMultiString Note { get; set; } = new();
+    /// <summary>Experiment, never to be merged. Only Lite has it: FieldWorks has no such field on the entry</summary>
+    public virtual string? ReviewState { get; set; }
 
     /// <summary>
     /// Components making up this complex entry
@@ -80,6 +82,7 @@ public record Entry : IObjectWithId<Entry>
             CitationForm = CitationForm.Copy(),
             LiteralMeaning = LiteralMeaning.Copy(),
             Note = Note.Copy(),
+            ReviewState = ReviewState,
             MorphType = MorphType,
             HomographNumber = HomographNumber,
             Senses = [..Senses.Select(s => s.Copy())],
