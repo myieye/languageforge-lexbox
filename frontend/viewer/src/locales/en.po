@@ -5529,6 +5529,7 @@ msgstr "View {0}"
 #: src/lib/activity/ActivityViewPicker.svelte
 #: src/project/browse/EditorViewOptions.svelte
 #: src/project/browse/EntryListViewOptions.svelte
+#: src/project/browse/EntryListViewOptions.svelte
 msgid "View options"
 msgstr "View options"
 
