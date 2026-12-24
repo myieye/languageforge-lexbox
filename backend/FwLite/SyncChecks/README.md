@@ -12,7 +12,7 @@ Tests that syncing FW Lite with FieldWorks loses and damages nothing. They judge
 | `Upgrade` | Opens and syncs projects made by old FW Lite releases. [Its own README](Upgrade/README.md) lists what can go wrong in an update. |
 | `GeneratedProjects` | Makes two FLEx projects: one that uses every lexicon property, and one with the oddities of old projects |
 | `Simulator` | Several people sharing a project through FwHeadless. A test project of its own, with [its own README](Simulator/README.md). |
-| `Exam` | Past bugs as patches, to prove that the checks still catch them |
+| `Exam` | Past and planted bugs as patches, to prove that the checks still catch them |
 
 ## Replay
 
@@ -48,6 +48,8 @@ Each test makes one edit, in FW Lite or in FLEx, and states exactly which object
 A crash ends the test. liblcm writes a changed object again in full, and that can change more than the edit. Such a test makes the same edit with liblcm alone in a copy, and sync may do what liblcm did (`ControlInFlex`).
 
 An edit in FLEx uses liblcm, never our own code. FW Lite edits go through the same wrappers as in the app. `NoEditTests` sync the generated projects without an edit, imported whole or added after the import.
+
+`FullEntryInFwLiteTests` and `FullEntryInFlexTests` make the same kind of edit in every text or list of an entry that has everything in it. A property that is new in FwLite fails there until `FullEntry` fills it in. An edit that FwLite saves differently from what was entered is a finding too, `EditNotSaved`.
 
 ### Add a scenario
 

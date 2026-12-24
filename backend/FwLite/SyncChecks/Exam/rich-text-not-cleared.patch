@@ -1,0 +1,16 @@
+Not a past bug: rich text that a user cleared in FwLite would stay in FLEx, and come back with the next sync.
+Test: DisplayName~FullEntryInFwLiteTests.EveryText_Cleared
+Finding: SidesDiffer: Entries.Note
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/UpdateProxy/UpdateDictionaryProxy.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/UpdateProxy/UpdateDictionaryProxy.cs
+index 966018248..ca3928cc8 100644
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/UpdateProxy/UpdateDictionaryProxy.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/UpdateProxy/UpdateDictionaryProxy.cs
+@@ -329,7 +329,7 @@ public class UpdateRichMultiStringDictionaryProxy(ITsMultiString multiString, Fw
+     {
+         var containedKey = ContainsKey(key);
+         var writingSystemHandle = lexboxLcmApi.GetWritingSystemHandle(key);
+-        multiString.set_String(writingSystemHandle, null);
++        if (!containedKey) multiString.set_String(writingSystemHandle, null);
+         return containedKey;
+     }
+ 

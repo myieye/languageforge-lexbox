@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using MiniLcm;
+using MiniLcm.Models;
 using SyncChecks.Checks;
 using SyncChecks.Footprint;
 using SyncChecks.Projects;
@@ -53,6 +54,10 @@ public sealed class UpgradeRunner(OldProject old, Action<string> log) : IAsyncDi
         _findings.AddRange(StoredHistory.ChangedColumns(await StoredHistory.ReadProjectData(oldDatabase), await StoredHistory.ReadProjectData(database))
             .Where(column => !(old.IsAnotherClient && column == "ClientId"))
             .Select(column => new Finding(FindingKind.ChangedByOpening, $"ProjectData.{column}")));
+        const string LocalFiles = "SELECT * FROM LocalResource ORDER BY Id";
+        var localFiles = (await StoredHistory.ReadRows(oldDatabase, LocalFiles)).Select(row => row.ToJsonString());
+        if (!localFiles.SequenceEqual((await StoredHistory.ReadRows(database, LocalFiles)).Select(row => row.ToJsonString())))
+            _findings.Add(new(FindingKind.ChangedByOpening, "LocalResource"));
         var flexChanges = RawChanges.Between(RawProject.Load(old.Flex), Flex.ReadFiles(), PendingEdits.ChosenIds);
         Log("Opening changed FLEx", flexChanges);
         _findings.AddRange(flexChanges.Select(c => new Finding(FindingKind.ChangedByOpening, $"FLEx {c.SubjectWithoutWritingSystem}")));
@@ -72,6 +77,18 @@ public sealed class UpgradeRunner(OldProject old, Action<string> log) : IAsyncDi
         OldProject.CorrectFromFlex(_oldState);
         _findings.AddRange(SnapshotComparison.CompareWithEarlier(FindingKind.Damaged, _oldState, await FwLite.Read())
             .Select(f => f with { Subject = $"FwLite {f.Subject}" }));
+    }
+
+    /// <summary>
+    /// Goes back to the synced state of the last commit that the old release made. Until June 2026 there were no morph types in FwLite,
+    /// so its list of them is empty, although FwLite has them by now.
+    /// </summary>
+    public async Task RestoreOldSyncedState()
+    {
+        Start("Restore the synced state");
+        var lastOldCommit = (await StoredHistory.Read(old.Database))[^1];
+        await FwLite.RestoreSyncedState(Flex, Guid.Parse(lastOldCommit.Id));
+        log($"It has {(await FwLite.ReadSyncedState(Flex)).MorphTypes.Length} morph types");
     }
 
     /// <param name="inFwLite">All that <paramref name="edit"/> may change in FwLite</param>
@@ -153,12 +170,28 @@ public sealed class UpgradeRunner(OldProject old, Action<string> log) : IAsyncDi
 
     private async Task CheckSearchIndex(FwLiteProject fwLite, ProjectSnapshot shown)
     {
-        var ws = shown.WritingSystems.Vernacular[0].WsId;
-        var indexed = (await StoredHistory.ReadRows(fwLite.Api.Project.DbPath, "SELECT Id, LexemeForm FROM EntrySearchRecord"))
-            .Select(row => (Guid.Parse(row["Id"]!.ToString()), row["LexemeForm"]!.ToString().Normalize())).ToHashSet();
-        var expected = shown.Entries.Select(e => (e.Id, e.LexemeForm[ws].Normalize())).ToHashSet();
-        expected.SymmetricExceptWith(indexed);
-        if (expected.Count > 0) _findings.Add(new(FindingKind.SearchIndexDiffers, "Entry.LexemeForm", expected.Count));
+        var indexed = (await StoredHistory.ReadRows(fwLite.Api.Project.DbPath, "SELECT * FROM EntrySearchRecord")).ToLookup(row => Guid.Parse(row["Id"]!.ToString()));
+        var audio = shown.WritingSystems.Vernacular.Where(ws => ws.IsAudio).Select(ws => ws.WsId).ToHashSet();
+        foreach (var entry in shown.Entries)
+        {
+            if (indexed[entry.Id].ToArray() is not [var row])
+            {
+                _findings.Add(new(FindingKind.SearchIndexDiffers, "Entry (not once)"));
+                continue;
+            }
+            Check(nameof(Entry.LexemeForm), entry.LexemeForm.Values.Where(v => !audio.Contains(v.Key)).Select(v => v.Value));
+            Check(nameof(Entry.CitationForm), entry.CitationForm.Values.Where(v => !audio.Contains(v.Key)).Select(v => v.Value));
+            Check(nameof(Sense.Gloss), entry.Senses.SelectMany(s => s.Gloss.Values.Values));
+            Check(nameof(Sense.Definition), entry.Senses.SelectMany(s => s.Definition.Values).Select(text => text.GetPlainText()));
+
+            void Check(string column, IEnumerable<string> texts)
+            {
+                var stored = row[column]!.ToString().Normalize();
+                if (!texts.All(text => stored.Contains(text.Normalize()))) _findings.Add(new(FindingKind.SearchIndexDiffers, $"Entry.{column}"));
+            }
+        }
+        var extra = indexed.Count - shown.Entries.Length;
+        if (extra > 0) _findings.Add(new(FindingKind.SearchIndexDiffers, "Entry (extra)", extra));
     }
 
     private static IEnumerable<Finding> Compare(IReadOnlyList<ObjectChange> expected, IReadOnlyList<ObjectChange> changes, string side)

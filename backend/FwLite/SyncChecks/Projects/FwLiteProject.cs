@@ -34,6 +34,13 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
         return await Read();
     }
 
+    /// <summary>Makes the synced state again as it was at an earlier commit, like an admin does to repair a project.</summary>
+    public async Task RestoreSyncedState(FlexProject flex, Guid commitId)
+    {
+        if (!await _syncedStates.RegenerateProjectSnapshotAtCommit(services.GetRequiredService<SnapshotAtCommitService>(), flex.Project, commitId))
+            throw new InvalidOperationException("The project doesn't have the commit");
+    }
+
     public async Task<ProjectSnapshot> ReadSyncedState(FlexProject flex) =>
         await _syncedStates.GetProjectSnapshot(flex.Project) ?? throw new InvalidOperationException("The projects have never been synced");
 
