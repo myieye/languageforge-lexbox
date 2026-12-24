@@ -110,7 +110,9 @@ public class MiniLcmRepository(
             } ?? throw NotFoundException.ForWs(id, type);
         }
 
-        return await AsyncExtensions.FirstOrDefaultAsync(WritingSystemsOrdered, ws => ws.WsId == id && ws.Type == type);
+        // Codes that differ only in capitals are the same one, but not to SQLite
+        var writingSystems = await AsyncExtensions.ToArrayAsync(WritingSystemsOrdered.Where(ws => ws.Type == type));
+        return Array.Find(writingSystems, ws => ws.WsId.Code == id.Code) ?? Array.Find(writingSystems, ws => ws.WsId == id);
     }
 
     public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(

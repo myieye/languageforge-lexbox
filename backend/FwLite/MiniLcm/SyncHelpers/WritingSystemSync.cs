@@ -73,6 +73,17 @@ public static class WritingSystemSync
 
         public async Task<int> Add(WritingSystem value, BetweenPosition<WritingSystem> between)
         {
+            // Both sides can have added it since the last sync, or that sync stopped before it was noted as synced
+            var all = await api.GetWritingSystems();
+            var existing = value.Type == WritingSystemType.Analysis ? all.Analysis : all.Vernacular;
+            var index = IndexOf(existing, value);
+            if (index >= 0)
+            {
+                var changes = await Sync(existing[index], value, api);
+                var isBetween = (between.Previous is null || IndexOf(existing, between.Previous) < index)
+                    && (between.Next is null || IndexOf(existing, between.Next) is var next && (next < 0 || next > index));
+                return isBetween ? changes : changes + await Move(value, between);
+            }
             var betweenWsId = new BetweenPosition<WritingSystemId?>(
                 between.Previous is null ? new WritingSystemId?() : between.Previous.WsId,
                 between.Next is null ? new WritingSystemId?() : between.Next.WsId
@@ -80,6 +91,9 @@ public static class WritingSystemSync
             await api.CreateWritingSystem(value, betweenWsId);
             return 1;
         }
+
+        private static int IndexOf(WritingSystem[] writingSystems, WritingSystem value) =>
+            Array.FindIndex(writingSystems, ws => ws.WsId == value.WsId);
 
         public Task<int> Remove(WritingSystem value)
         {
