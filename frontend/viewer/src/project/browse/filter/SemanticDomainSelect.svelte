@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-  import {semanticDomainLabel, useSemanticDomains, useWritingSystemService} from '$project/data';
+  import {useSemanticDomainSearch, useSemanticDomains} from '$project/data';
   import type {ISemanticDomain} from '$lib/dotnet-types';
   import {Select} from '$lib/components/field-editors';
   import { t } from 'svelte-i18n-lingui';
@@ -16,13 +16,14 @@
   let {value = $bindable()}: { value?: ISemanticDomain } = $props();
 
   const semanticDomains = useSemanticDomains();
-  const writingSystemService = useWritingSystemService();
+  const domainSearch = useSemanticDomainSearch();
 </script>
 
 <Select
   bind:value
   options={semanticDomains.current}
-  labelSelector={(sd) => semanticDomainLabel(sd, writingSystemService)}
+  labelSelector={domainSearch.label}
+  search={domainSearch.search}
   placeholder={$t`Any semantic domain`}
   clearable
   idSelector="id" />

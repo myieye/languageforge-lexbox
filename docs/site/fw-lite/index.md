@@ -29,6 +29,7 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   reach the rest of your team.
 - [Add and rename parts of speech](/fw-lite/parts-of-speech): when the one you need isn't in
   the list.
+- [Find a semantic domain](/fw-lite/semantic-domains): search by meaning, name or number.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

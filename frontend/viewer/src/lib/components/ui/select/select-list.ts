@@ -1,3 +1,9 @@
+export interface OptionMatch<T> {
+  option: T;
+  /** Text that shows why the option was found, when its label doesn't */
+  reason?: string;
+}
+
 /** From this many options a select gets a filter box and, on phones, a drawer instead of a popover */
 export const LONG_LIST = 10;
 
