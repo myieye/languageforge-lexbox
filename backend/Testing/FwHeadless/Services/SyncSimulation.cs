@@ -271,6 +271,21 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         await api.UpdateSense(LiteWord.EntryId, LiteWord.SenseId, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], gloss));
     }
 
+    /// <summary>Everything else keeps working: reading that database, and the fork</summary>
+    public Task LetServerDatabaseRefuseCommits() =>
+        ExecuteInServerDatabase("CREATE TRIGGER refuse BEFORE INSERT ON Commits BEGIN SELECT RAISE(ABORT, 'disk is full'); END");
+
+    public Task LetServerDatabaseTakeCommits() => ExecuteInServerDatabase("DROP TRIGGER refuse");
+
+    private async Task ExecuteInServerDatabase(string sql)
+    {
+        await using var connection = new SqliteConnection($"Data Source={ServerProject.DbPath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
     public void EditInFieldWorks(string gloss) => EditInFieldWorks(FieldWorksWord, gloss);
 
     public void EditInFieldWorks(Word word, string gloss) => Hub.EditInFieldWorks(fwdata =>

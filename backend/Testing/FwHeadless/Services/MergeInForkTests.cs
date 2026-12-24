@@ -260,24 +260,50 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "changed again"));
     }
 
-    /// <summary>Nothing can finish such a merge. An admin has to be told so, and what giving it up costs.</summary>
+    /// <summary>The fork has all of the merge, so nobody may be told to delete it</summary>
     [Fact]
-    public async Task ASentMergeWhoseForkIsLost_SaysSo_AndCanBeGivenUpByHand()
+    public async Task ASentMergeThatOurDatabaseCantTake_KeepsItsFork_AndCanBeFinishedLater()
+    {
+        await using var simulation = await template.StartSimulation();
+        simulation.EditInFieldWorks("fieldworks");
+        simulation.NextCrash = CrashPoint.BeforeUpload;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        await simulation.LetServerDatabaseRefuseCommits();
+
+        var failed = await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true);
+
+        var problem = failed.Result.Should().BeOfType<ProblemHttpResult>().Subject;
+        problem.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+        problem.ProblemDetails.Detail.Should().Contain("disk is full").And.NotContain("by hand");
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeTrue();
+
+        await simulation.LetServerDatabaseTakeCommits();
+        (await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true)).Result.Should().BeOfType<Ok>();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, "fieldworks"));
+    }
+
+    /// <summary>Nothing can finish such a merge. An admin has to be told so, and what giving it up costs.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASentMergeWhoseForkIsLost_SaysSo_AndCanBeGivenUpByHand(bool damaged)
     {
         await using var simulation = await template.StartSimulation();
         await simulation.EditInLite("one");
         simulation.NextCrash = CrashPoint.BeforeUpload;
         (await simulation.SyncUnlessKilled()).Should().BeNull();
         var fork = PendingMergeService.ForkPath(simulation.FwDataProject);
-        File.Delete(fork);
+        if (damaged) await File.WriteAllTextAsync(fork, string.Concat(Enumerable.Repeat("not a database ", 1000)));
+        else File.Delete(fork);
 
-        await FluentActions.Awaiting(() => simulation.Sync()).Should().ThrowAsync<FileNotFoundException>();
+        await FluentActions.Awaiting(() => simulation.Sync()).Should().ThrowAsync<Exception>();
         var refused = await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true);
 
         var problem = refused.Result.Should().BeOfType<ProblemHttpResult>().Subject;
         problem.StatusCode.Should().Be(StatusCodes.Status409Conflict);
-        problem.ProblemDetails.Detail.Should().Contain("pending_merge");
-        File.Exists(fork).Should().BeFalse();
+        problem.ProblemDetails.Detail.Should().Contain("delete the project's pending_merge folder by hand");
+        File.Exists(fork).Should().Be(damaged);
 
         Directory.Delete(Path.GetDirectoryName(fork)!, recursive: true);
         (await simulation.RegenerateSnapshot(discardPendingMerge: true)).Result.Should().BeOfType<Ok>();
