@@ -860,6 +860,26 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>FieldWorks leaves the survivor of a merge in the complex form twice</summary>
+    [Fact]
+    public async Task AComponentThatAMergeDoubled_CanBeRemovedInLite()
+    {
+        var merged = await CreateEntry("merged");
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_variant, _main));
+        await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_variant, merged));
+        InFwData(() => FwData.EntriesRepository.GetObject(_main.Id).MergeObject(FwData.EntriesRepository.GetObject(merged.Id), true));
+        LexVariant.ComplexFormEntryRefs.SelectMany(r => r.ComponentLexemesRS).Should().HaveCount(2, "otherwise this tests nothing");
+        await Import();
+        await Sync();
+
+        await Crdt.DeleteComplexFormComponent((await Crdt.GetEntry(_variant.Id))!.Components.Single());
+        await Sync();
+        await Sync();
+
+        (await Crdt.GetEntry(_variant.Id))!.Components.Should().BeEmpty();
+        await ShouldBeInSync();
+    }
+
     /// <summary>The next sync takes the entry for a new one, although Lite has it already</summary>
     [Fact]
     public async Task LinksAddedToANewEntryAfterASyncThatStopped_Stay()
