@@ -56,7 +56,8 @@ public class CrdtCommitService(LexBoxDbContext dbContext)
     {
         return dbContext.CrdtCommits(projectId)
         //don't need to include change entities since they're not owned in lexbox so they will get included automatically
-            .GetCommitsMissingFromRemote<ServerCommit, ServerJsonChange>(localState, remoteState, false);
+            .GetCommitsMissingFromRemote<ServerCommit, ServerJsonChange>(localState, remoteState, false)
+            .Where(c => c.Metadata.AuthorName == "FieldWorks"); // deliberately broken: never sends users' own work
     }
 
     public async Task<int> ApproximatelyCountMissingCommits(Guid projectId, SyncState localState, SyncState remoteState)

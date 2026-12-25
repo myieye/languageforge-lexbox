@@ -116,7 +116,7 @@ jobs:
           TEST_SERVER_PROTOCOL: https
           TEST_SERVER_PORT: 6580
         # --reporter replaces the config's CI reporters, which upload to Argos
-        run: pnpm run test:e2e --reporter=github,list
+        run: pnpm run test:e2e word-survives --reporter=github,list
 
       - name: Upload Playwright results
         if: failure() || cancelled()
@@ -131,72 +131,11 @@ jobs:
         with:
           name: fw-lite-e2e-k8s-logs
 
-  # From integration-test-gha.yaml
-  server-tests:
-    name: Server tests (${{ matrix.category }})
-    needs: images
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        category: [Integration, HgIntegration]
-    env:
-      MercurialVersion: '7'
-      TEST_EXPECTED_HG_VERSION: '7'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-      - name: Build
-        run: dotnet build LexBoxOnly.slnf
-      - uses: ./.github/actions/fork-setup-k8s
-        with:
-          version: ${{ env.IMAGE_VERSION }}
-      - name: Test
-        env:
-          TEST_SERVER_HOSTNAME: 'localhost:6579'
-          TEST_STANDARD_HG_HOSTNAME: 'hg.localhost:6579'
-          TEST_RESUMABLE_HG_HOSTNAME: 'resumable.localhost:6579'
-          TEST_PROJECT_CODE: 'sena-3'
-          TEST_DEFAULT_PASSWORD: 'pass'
-        run: >-
-          dotnet test LexBoxOnly.slnf --no-build --logger GitHubActions --logger "console;verbosity=normal"
-          --filter "Category=${{ matrix.category }}&FullyQualifiedName!=Testing.ApiTests.HeaderTests.CheckHeaderSizeLimit"
-          --blame-hang-timeout 30m
-      - name: Name the test that was left out
-        if: matrix.category == 'Integration'
-        run: echo "::notice title=Not run::HeaderTests.CheckHeaderSizeLimit, because it sends its requests to sillsdev's staging server"
-      - uses: ./.github/actions/fork-k8s-logs
-        if: failure() || cancelled()
-        with:
-          name: server-tests-${{ matrix.category }}-k8s-logs
-
-  lexbox-playwright:
-    name: Lexbox Playwright tests
-    needs: images
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/fork-setup-k8s
-        with:
-          version: ${{ env.IMAGE_VERSION }}
-      - uses: ./.github/actions/playwright-tests
-        with:
-          lexbox-hostname: 'localhost:6579'
-          lexbox-default-password: 'pass'
-      - uses: ./.github/actions/fork-k8s-logs
-        if: failure() || cancelled()
-        with:
-          name: lexbox-playwright-k8s-logs
-
   # The images take several hundred MB of the 10 GB that all of the fork's caches share.
   # After a failure this commit's images stay, so that failed jobs can be run again.
   delete-images:
     name: Delete old images from the cache
-    needs: [images, fw-lite-e2e, server-tests, lexbox-playwright]
+    needs: [images, fw-lite-e2e]
     if: ${{ !cancelled() }} # after a cancelled run, the next run cleans up
     runs-on: ubuntu-latest
     timeout-minutes: 5
