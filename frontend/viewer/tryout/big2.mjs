@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import {start, shot, rows, field, J, type, B, T} from './lib.mjs';
+const {browser, open} = await start(); let p = await open('/project/big/browse'); p.setDefaultTimeout(6000);
+const step=async(n,f)=>{const t=Date.now(); try{await f(); console.log('ok  ',n,Date.now()-t+'ms');}catch(e){console.log('FAIL',n,e.message.split('\n').slice(0,4).join(' | ')); await shot(p,'fail-big-'+n[0]);} };
+const settled=async()=>{ await p.waitForTimeout(500); await p.waitForFunction(()=>{const t=document.querySelector('[role="table"]');return t&&t.getAttribute('aria-busy')!=='true'&&!t.querySelector('[data-skeleton]')},null,{timeout:30000}); };
+const cnt=async()=>((await p.locator('body').innerText()).match(/^[\d,.]+ words?$/gm)||['?']).join();
+const F=()=>p.locator('button:has([class*="i-mdi-filter"])').first();
+const choose=async(label,opt)=>{ await p.getByText(label,{exact:false}).last().click(); await p.waitForTimeout(500); const i=p.locator('[role=dialog] input, [data-slot=command-input], input[placeholder]').last(); await i.fill(opt).catch(()=>{}); await p.waitForTimeout(500); await p.getByRole('option').filter({hasText:opt}).first().click(); await p.waitForTimeout(400); };
+await rows(p).first().waitFor({timeout:30000});
+await step('pos noun', async()=>{ await F().click(); await choose('Any part of speech','Noun'); await p.keyboard.press('Escape'); await p.waitForTimeout(200); await p.keyboard.press('Escape'); await settled(); await shot(p,'f1'); J(p.url(),await cnt()); });
+await step('dom', async()=>{ if(!await p.getByText('Any semantic domain').count()) await F().click(); await p.waitForTimeout(300); await choose('Any semantic domain','2 '); await shot(p,'f2'); });
+await browser.close();
