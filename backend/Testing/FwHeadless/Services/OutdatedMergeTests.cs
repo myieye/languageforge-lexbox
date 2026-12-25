@@ -271,6 +271,7 @@ public class OutdatedMergeTests(SyncSimulationTemplate template)
         await WhileRolledBack(simulation, () => SyncSuccessfully(simulation));
 
         (await simulation.RegenerateSnapshot(discardPendingMerge: true)).Result.Should().BeOfType<Ok>();
+        simulation.RequestedHarmonySyncs.Should().BeEmpty("nothing new has to go to Lexbox");
         await simulation.EditInLite("two");
         await SyncSuccessfully(simulation);
 
