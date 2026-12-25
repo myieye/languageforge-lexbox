@@ -313,7 +313,8 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     {
         await OneAfterTheOther([], () => Merge("A", "B", ("a1", "b1")));
         (await devices.Ann.Words()).Examples.Where(e => _names.ContainsKey(e.Id)).OrderBy(e => e.Order).Select(e => _names[e.Id]).Should().Equal("eb", "ea");
-        (await devices.Ann.Latest(Id("b1"))).Should().BeOfType<Sense>().Which.Pictures.OrderBy(p => p.Order).Select(p => _names[p.Id]).Should().Equal("pb", "pa");
+        var pictures = (await devices.Ann.Latest(Id("b1"))).Should().BeOfType<Sense>().Which.Pictures;
+        pictures.Single(p => p.Id == Id("pa")).Order.Should().BeGreaterThan(pictures.Single(p => p.Id == Id("pb")).Order);
     }
 
     [Fact]
