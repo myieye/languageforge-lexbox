@@ -84,7 +84,9 @@ in the default (or env-var) directory before it is read, so a `BaseDataDir` insi
 
 FW Lite Web (the Linux and SDK builds, and the one inside Paratext) has `FwLiteWeb:BaseDataDir` instead, in `appsettings.json`,
 as `--FwLiteWeb:BaseDataDir=...` or as an environment variable. It holds the projects, the sign-in and failed syncs. The
-older `LcmCrdt:ProjectPath` and `Auth:CacheFileName` still work and win for their own part.
+older `LcmCrdt:ProjectPath` and `Auth:CacheFileName` still work and win for their own part, wherever they are set. The SDK
+build sets `ProjectPath` in its `appsettings.Production.json`, so change or remove that to move its projects. Nothing is
+moved: projects seem to be missing until their files are copied to the new folder.
 
 On an installed Windows app (MSIX, not the portable zip) projects are not in the data directory: they are in
 `C:\ProgramData\SIL\FieldWorks Lite\<profile folder name>\projects\` (the user's folder name under `C:\Users`), so they survive uninstalling the app. Each project has its own folder there, holding its database and its media (`resources\`). The
