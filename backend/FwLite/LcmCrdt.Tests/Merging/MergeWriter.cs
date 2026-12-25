@@ -87,12 +87,12 @@ internal static class MergeWriter
         if (await device.Latest(entryId) is not Entry { DeletedAt: not null, MergedIntoId: { } entryInto } merged) return [];
         var now = await device.Words();
         List<IChange> changes = [new JsonPatchChange<Entry>(entryId, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null))];
-        if (now.Entries.SingleOrDefault(e => e.Id == entryInto) is { } remaining)
+        // Not in this merge's words when somebody else's merge won
+        if (now.Entries.SingleOrDefault(e => e.Id == entryInto) is { } remaining && before.Entries.SingleOrDefault(e => e.Id == entryInto) is { } target)
         {
-            var had = before.Entries.Single(e => e.Id == entryInto);
-            changes.AddRange(merged.PublishIn.IntersectBy(remaining.PublishIn.Select(p => p.Id), p => p.Id).ExceptBy(had.PublishIn.Select(p => p.Id), p => p.Id)
+            changes.AddRange(merged.PublishIn.IntersectBy(remaining.PublishIn.Select(p => p.Id), p => p.Id).ExceptBy(target.PublishIn.Select(p => p.Id), p => p.Id)
                 .Select(p => new RemovePublicationChange(entryInto, p.Id)));
-            changes.AddRange(merged.ComplexFormTypes.IntersectBy(remaining.ComplexFormTypes.Select(t => t.Id), t => t.Id).ExceptBy(had.ComplexFormTypes.Select(t => t.Id), t => t.Id)
+            changes.AddRange(merged.ComplexFormTypes.IntersectBy(remaining.ComplexFormTypes.Select(t => t.Id), t => t.Id).ExceptBy(target.ComplexFormTypes.Select(t => t.Id), t => t.Id)
                 .Select(t => new RemoveComplexFormTypeChange(entryInto, t.Id)));
         }
         foreach (var old in before.Senses.Where(s => s.EntryId == entryId))

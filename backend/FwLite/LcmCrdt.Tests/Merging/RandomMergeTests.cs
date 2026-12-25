@@ -75,7 +75,9 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
         private readonly Guid[] _entries = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
         private readonly List<(Guid Source, IChange[] Changes, Words Before)> _merges = [];
         private readonly HashSet<Guid> _removedPictures = [];
-        private readonly Dictionary<MergeDevices.Device, TimeSpan> _clocks = devices.All.ToDictionary(d => d, _ => TimeSpan.FromSeconds(random.Next(-8, 9)));
+        // Never the same time on two devices: then the random ids of the commits would decide, and a seed wouldn't always give the same history
+        private readonly Dictionary<MergeDevices.Device, TimeSpan> _clocks = devices.All.Index()
+            .ToDictionary(d => d.Item, d => TimeSpan.FromSeconds(random.Next(-8, 9) + d.Index / 10d));
 
         private T Pick<T>(IReadOnlyList<T> items) => items[random.Next(items.Count)];
 
@@ -238,9 +240,11 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                 ExampleSentence example => words.Examples.Any(e => e.Id == example.Id),
                 CommentThread thread => IsLive(thread.SubjectId),
                 ComplexFormComponent c => words.Components.Any(o => o.Id == c.Id)
+                    || await LinkedAnEntryToItself(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId, c.DeletedAt)
                     || await IsSaidByAnother(c.ToLink(), c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId,
                         words.Components.Select(o => (o.ComplexFormEntryId, o.ComponentEntryId, o.ComponentSenseId))),
                 Variant v => words.Variants.Any(o => o.Id == v.Id)
+                    || await LinkedAnEntryToItself(v.VariantEntryId, v.MainEntryId, v.MainSenseId, v.DeletedAt)
                     || await IsSaidByAnother(v.ToLink(), v.VariantEntryId, v.MainEntryId, v.MainSenseId, words.Variants.Select(o => o.Key())),
                 _ => false
             };
@@ -251,6 +255,13 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             {
                 while (await device.Latest(id) is IMergeable { DeletedAt: not null, MergedIntoId: { } into }) id = into;
                 return id;
+            }
+
+            // Even if somebody moved the sense elsewhere later
+            async Task<bool> LinkedAnEntryToItself(Guid from, Guid to, Guid? toSense, DateTimeOffset? deletedAt)
+            {
+                if (toSense is null || deletedAt is null) return from == to;
+                return (await device.Fixture.DataModel.GetAtTime<Sense>(deletedAt.Value, toSense.Value)).EntryId == from;
             }
 
             // A link may only go when it linked a word to itself, repeats another link, or closes a loop
