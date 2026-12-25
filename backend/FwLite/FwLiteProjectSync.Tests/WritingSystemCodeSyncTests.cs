@@ -128,12 +128,7 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         await _fixture.RegenerateAndGetSnapshot();
         await _fixture.FwDataApi.CreateWritingSystem(Create("pt-BR", "Fw"));
         await SetText(_fixture.FwDataApi, "pt-BR", "from FieldWorks");
-        var cache = _fixture.FwDataApi.Cache;
-        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
-        {
-            var current = cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems;
-            current.Remove(current.Single(ws => ws.Id == "pt-BR"));
-        });
+        HideInFieldWorks("pt-BR");
         await ReopenFieldWorks();
         await SetText(_fixture.CrdtApi, "pt-br", "from Lite");
 
@@ -176,6 +171,22 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         await _fixture.CrdtApi.CreateEntry(new() { LexemeForm = { ["en"] = "b", ["es-Latn"] = "typed later" } });
         (await FluentActions.Awaiting(Sync).Should().ThrowAsync<CreateObjectException>()).WithInnerException<NullReferenceException>().WithMessage("*'es-Latn'*");
         File.ReadAllText(_fixture.FwDataApi.Project.FilePath).Should().NotContain("typed later");
+    }
+
+    /// <summary>Private codes have no usual capitals, so only FieldWorks' own lists tell.</summary>
+    [Fact]
+    public async Task APrivateCodeThatFieldWorksHidWithOtherCapitals_StopsTheSyncBeforeItChangesAnything()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("qaa-x-Cap", "Fw"));
+        HideInFieldWorks("qaa-x-Cap");
+        await ReopenFieldWorks();
+        await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { ["en"] = "from FieldWorks" } });
+        await _fixture.CrdtApi.CreateWritingSystem(Create("qaa-x-cap", "Lite"));
+        var crdtBefore = await CrdtContent();
+
+        (await FluentActions.Awaiting(Sync).Should().ThrowAsync<WritingSystemCodeException>()).WithMessage("*'qaa-x-cap'*'qaa-x-Cap'*");
+
+        (await CrdtContent()).Should().Be(crdtBefore);
     }
 
     [Fact]
@@ -235,21 +246,37 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         File.Exists(newFile).Should().BeTrue();
     }
 
+    private void HideInFieldWorks(string code)
+    {
+        var cache = _fixture.FwDataApi.Cache;
+        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            var current = cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems;
+            current.Remove(current.Single(ws => ws.Id == code));
+        });
+    }
+
     /// <summary>liblcm can't always make up for a missing file. Here it takes the listed es-Latn for es, and doesn't find es-Latn.</summary>
-    [Fact]
-    public async Task AWritingSystemWhoseFileIsMissing_StopsTheSyncBeforeItChangesAnything()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWritingSystemWhoseFileIsMissing_StopsTheSyncBeforeItChangesAnything(bool hidden)
     {
         await _fixture.FwDataApi.CreateWritingSystem(Create("es", "Es"));
         var entryId = (await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { ["en"] = "a", ["es"] = "text" } })).Id;
         await EditFieldWorksFiles("es", "es-Latn");
         await Sync();
         await _fixture.CrdtApi.CreateEntry(new() { LexemeForm = { ["en"] = "from Lite" } });
+        if (hidden) HideInFieldWorks("es-Latn");
+        _fixture.FwDataApi.Save();
         var project = _fixture.FwDataApi.Project;
         var factory = _fixture.Services.GetRequiredService<FwDataFactory>();
         await factory.CloseProjectAsync(project);
         var file = Path.Combine(project.ProjectFolder, "WritingSystemStore", "es-Latn.ldml");
         File.Move(file, file + ".bad");
         _fixture.FwDataApi = factory.GetFwDataMiniLcmApi(project, false);
+        // One that nobody sees doesn't keep the project from being read
+        if (hidden) (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en");
         var fwBefore = await File.ReadAllTextAsync(project.FilePath);
         var crdtBefore = await CrdtContent();
 
