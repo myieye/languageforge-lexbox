@@ -50,7 +50,7 @@ public partial class HgRequestTransformer : HttpTransformer
         HttpResponseMessage? proxyResponse,
         CancellationToken cancellationToken)
     {
-        if (proxyResponse is not null && await ResumableClient.StopIfProjectIsGone(httpContext, proxyResponse)) return false;
+        if (proxyResponse is not null && await ResumableClient.StopIfRepoStaysMissing(httpContext, proxyResponse)) return false;
         return await base.TransformResponseAsync(httpContext, proxyResponse, cancellationToken);
     }
 }

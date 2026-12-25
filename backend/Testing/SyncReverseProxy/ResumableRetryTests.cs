@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using SIL.Progress;
 
@@ -30,10 +31,13 @@ public class ResumableRetryTests : IAsyncLifetime
     private const string User = "user";
     private const string Password = "pass";
     private const int LoopLimit = 10;
+    // At 0, 20, 40 and 60 seconds
+    private const int RequestsInGracePeriod = 4;
 
     private readonly StringBuilderProgress _progress = new() { ProgressIndicator = new NullProgressIndicator() };
     private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("resumable-retry-");
     private readonly HttpClient _httpClient = new();
+    private readonly FakeTimeProvider _clock = new(DateTimeOffset.UtcNow);
     private WebApplication _hgResume = null!;
     private WebApplication _proxy = null!;
     private string _proxyUrl = null!;
@@ -41,6 +45,7 @@ public class ResumableRetryTests : IAsyncLifetime
     private bool _canSync = true;
     private string _commonBase = "0";
     private int _transferRequests;
+    private int _missingRequests;
     private Func<HttpContext, int, Task> _answerTransfer = (_, _) => Task.CompletedTask;
 
     public async Task InitializeAsync()
@@ -82,6 +87,7 @@ public class ResumableRetryTests : IAsyncLifetime
         _proxy = await Start(services =>
         {
             services.AddSyncProxy();
+            services.AddSingleton<TimeProvider>(_clock);
             services.AddAuthorization(options => options.AddPolicy(ProxyKernel.UserHasAccessToProjectPolicy,
                 policy => policy.RequireAuthenticatedUser().AddRequirements(new LexSyncReverseProxy.Auth.UserHasAccessToProjectRequirement())));
             services.AddSingleton(lexProxyService.Object);
@@ -128,31 +134,72 @@ public class ResumableRetryTests : IAsyncLifetime
     [Theory]
     [InlineData(400, "UNKNOWNID")]
     [InlineData(404, null)]
-    public void Push_StopsWhenTheProjectIsGone(int status, string? hgResumeStatus)
+    public void Push_StopsWhenTheRepoStaysMissing(int status, string? hgResumeStatus)
     {
         var repo = CreateRepoWithUnsentCommit();
-        _answerTransfer = (context, count) => count == 1 ? ReceivedFirstChunk(context) : Answer(context, status, hgResumeStatus);
+        _answerTransfer = (context, count) => count == 1 ? ReceivedFirstChunk(context) : RepoIsMissing(context, status, hgResumeStatus);
 
         Push(repo);
 
-        _transferRequests.Should().Be(2);
+        _transferRequests.Should().Be(1 + RequestsInGracePeriod);
         _progress.ErrorEncountered.Should().BeTrue();
-        _progress.Text.Should().Contain("doesn't exist on the server");
+        _progress.Text.Should().Contain("can't find the data of this project");
     }
 
     [Theory]
     [InlineData(400, "UNKNOWNID")]
     [InlineData(404, null)]
-    public void Clone_StopsWhenTheProjectIsGone(int status, string? hgResumeStatus)
+    public void Clone_StopsWhenTheRepoStaysMissing(int status, string? hgResumeStatus)
     {
-        _answerTransfer = (context, _) => Answer(context, status, hgResumeStatus);
+        _answerTransfer = (context, _) => RepoIsMissing(context, status, hgResumeStatus);
         var repo = HgRepository.CreateOrUseExisting(_dir.FullName, _progress);
 
         // Not a 503: the client would take that as a finished clone of an empty project
         FluentActions.Invoking(() => Transport(repo).Clone()).Should().Throw<UnauthorizedAccessException>();
 
-        _transferRequests.Should().Be(1);
-        _progress.Text.Should().Contain("doesn't exist on the server");
+        _transferRequests.Should().Be(RequestsInGracePeriod);
+        _progress.Text.Should().Contain("can't find the data of this project");
+    }
+
+    [Theory]
+    [InlineData(400, "UNKNOWNID")]
+    [InlineData(404, null)]
+    public void Push_StillRetriesWhenTheRepoIsMissingBriefly(int status, string? hgResumeStatus)
+    {
+        // A project reset swaps the repo's folder
+        var repo = CreateRepoWithUnsentCommit();
+        _answerTransfer = (context, count) => count < 3 ? RepoIsMissing(context, status, hgResumeStatus) : Answer(context, 200, "SUCCESS");
+
+        Push(repo);
+
+        _transferRequests.Should().Be(3);
+        _progress.Text.Should().Contain("Finished sending");
+    }
+
+    [Fact]
+    public async Task Push_StopsWhenHgResumeAnswersBeforeReadingTheChunk()
+    {
+        _answerTransfer = (context, _) => AnswerAtOnce(context, 400, "UNKNOWNID");
+        await Send(HttpMethod.Get, "pullBundleChunk", Password);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        var response = await Send(HttpMethod.Post, "pushBundleChunk", Password, new byte[20_000_000]);
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Theory]
+    [InlineData(401)]
+    [InlineData(403)]
+    public async Task ErrorPagesFromTheServerBehindArePassedOn(int status)
+    {
+        _answerTransfer = async (context, _) =>
+        {
+            context.Response.StatusCode = status;
+            await context.Response.WriteAsync("error page");
+        };
+        var response = await Send(HttpMethod.Get, "pullBundleChunk", Password);
+        ((int)response.StatusCode).Should().Be(status);
+        (await response.Content.ReadAsStringAsync()).Should().Be("error page");
     }
 
     [Fact]
@@ -288,6 +335,20 @@ public class ResumableRetryTests : IAsyncLifetime
         context.Response.StatusCode = status;
         if (hgResumeStatus is not null) context.Response.Headers["X-HgR-Status"] = hgResumeStatus;
         return Task.CompletedTask;
+    }
+
+    private Task RepoIsMissing(HttpContext context, int status, string? hgResumeStatus)
+    {
+        if (_missingRequests++ > 0) _clock.Advance(TimeSpan.FromSeconds(20));
+        return Answer(context, status, hgResumeStatus);
+    }
+
+    private static async Task AnswerAtOnce(HttpContext context, int status, string? hgResumeStatus)
+    {
+        await Answer(context, status, hgResumeStatus);
+        await context.Response.CompleteAsync();
+        await Task.Delay(300);
+        await context.Request.Body.CopyToAsync(Stream.Null);
     }
 
     private static async Task<WebApplication> Start(Action<IServiceCollection> addServices, Action<WebApplication> configure)

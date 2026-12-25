@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Net.Http.Headers;
 
 namespace LexSyncReverseProxy;
@@ -9,19 +10,21 @@ namespace LexSyncReverseProxy;
 /// </summary>
 public static class ResumableClient
 {
-    private const string ProjectGone = "This project doesn't exist on the server.";
+    private const string RepoMissing = "The server can't find the data of this project. Please try again later, and ask for help if it keeps happening.";
+    // A project reset swaps the repo's folder, so it can be missing for a moment. Until then the client may retry
+    private static readonly TimeSpan MissingRepoGracePeriod = TimeSpan.FromMinutes(1);
 
     public static bool IsPushChunk(HttpRequest request) => request.Path.StartsWithSegments("/api/v03/pushBundleChunk");
     private static bool IsPullChunk(HttpRequest request) => request.Path.StartsWithSegments("/api/v03/pullBundleChunk");
 
     /// <returns>false if hgresume's answer is fine to pass on</returns>
-    public static async Task<bool> StopIfProjectIsGone(HttpContext context, HttpResponseMessage hgResumeResponse)
+    public static async Task<bool> StopIfRepoStaysMissing(HttpContext context, HttpResponseMessage hgResumeResponse)
     {
-        if (!IsProjectGone(hgResumeResponse)) return false;
+        if (!IsRepoMissing(hgResumeResponse) || !IsPastGracePeriod(context)) return false;
 
         if (IsPushChunk(context.Request))
         {
-            await StopPush(context, ProjectGone);
+            await StopPush(context, RepoMissing);
             return true;
         }
 
@@ -29,7 +32,7 @@ public static class ResumableClient
         {
             // Not a 503: the client would take that as a finished clone of an empty project
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.Headers["X-HgR-Note"] = ProjectGone;
+            context.Response.Headers["X-HgR-Note"] = RepoMissing;
             return true;
         }
 
@@ -50,7 +53,21 @@ public static class ResumableClient
         await context.Response.Body.WriteAsync(body, context.RequestAborted);
     }
 
-    private static bool IsProjectGone(HttpResponseMessage response)
+    private static bool IsPastGracePeriod(HttpContext context)
+    {
+        var now = (context.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        var missingSince = context.RequestServices.GetRequiredService<IMemoryCache>().GetOrCreate(
+            $"HgRepoMissingSince|{context.Request.GetProjectCode()}",
+            entry =>
+            {
+                // Longer than the client's pause between two requests, which is its timeout of 30 seconds at most
+                entry.SlidingExpiration = MissingRepoGracePeriod;
+                return now;
+            });
+        return now - missingSince >= MissingRepoGracePeriod;
+    }
+
+    private static bool IsRepoMissing(HttpResponseMessage response)
     {
         return response.StatusCode == HttpStatusCode.NotFound ||
                response.StatusCode == HttpStatusCode.BadRequest &&

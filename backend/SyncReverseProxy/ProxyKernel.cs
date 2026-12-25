@@ -132,7 +132,7 @@ public static class ProxyKernel
         app.Use(async (context, next) =>
         {
             await next(context);
-            if (context.Response.StatusCode is not (401 or 403))
+            if (context.Response.StatusCode is not (401 or 403) || context.Response.HasStarted)
             {
                 return;
             }
