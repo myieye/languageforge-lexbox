@@ -64,6 +64,7 @@ depend on it:
   merging, and skips pulling FieldWorks Lite changes from Lexbox first.
 
 It's rewritten only **after** the post-merge Send/Receive succeeds, and from the Harmony data, not from FwData.
+The new one is written beside the old one and then moved into place, so a crash can't leave half a file.
 The [sync worker](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwHeadless/Services/SyncHostedService.cs) explains why both details matter.
 
 ## Merge semantics
