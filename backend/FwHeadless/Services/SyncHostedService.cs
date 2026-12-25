@@ -113,19 +113,18 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
     /// <summary>What is left of merges that were killed. A project may not be synced again for months.</summary>
     private void DeleteUnrecordedMerges()
     {
-        using var scope = services.CreateScope();
-        var config = scope.ServiceProvider.GetRequiredService<IOptions<FwHeadlessConfig>>().Value;
-        var pendingMergeService = scope.ServiceProvider.GetRequiredService<PendingMergeService>();
-        foreach (var projectId in config.HeadlessHarmonyProjectIds())
+        try
         {
-            try
-            {
+            using var scope = services.CreateScope();
+            var config = scope.ServiceProvider.GetRequiredService<IOptions<FwHeadlessConfig>>().Value;
+            var pendingMergeService = scope.ServiceProvider.GetRequiredService<PendingMergeService>();
+            foreach (var projectId in config.HeadlessHarmonyProjectIds())
                 pendingMergeService.DeleteUnrecorded(config.GetFwDataProject(projectId));
-            }
-            catch (Exception e)
-            {
-                logger.LogWarning(e, "Failed to delete an unfinished merge of project {ProjectId}", projectId);
-            }
+        }
+        catch (Exception e)
+        {
+            // Must not keep FwHeadless from starting. The next start or sync tries again
+            logger.LogWarning(e, "Failed to delete unfinished merges");
         }
     }
 
