@@ -71,9 +71,18 @@
   let senseDialogOpen = $state(false);
   let exampleDialogOpen = $state(false);
 
+  // Pictures are saved straight to the API against an existing sense, so they can only be added once it exists
+  const draftSenseFields = $derived(viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures'));
+
   function addSense() {
+    // e.g. a pictures-only view: the dialog would be empty
+    const skipDialog = !hasVisibleFields(draftSenseFields);
+    // no dialog catches the second tap of a double tap
+    if (skipDialog && draftSense && draftSense.id === highlighted?.entity.id) return;
+
     draftSense = defaultSense(entry.id);
-    senseDialogOpen = true;
+    if (skipDialog) createSense();
+    else senseDialogOpen = true;
   }
 
   function createSense() {
@@ -104,8 +113,7 @@
     senseDialogDescription(writingSystemService, viewService.currentView, entry, draftExample?.senseId));
 
   // Require only what the dialog shows, so the user can always fix what we flag: the key field if shown,
-  // else any shown field. With nothing to fill (e.g. a pictures-only view: pictures need a saved sense)
-  // a blank one is added.
+  // else any shown field.
   function shown(fields: {fieldId: string, show: boolean}[], ...fieldIds: string[]): boolean {
     return fields.some(f => f.show && fieldIds.includes(f.fieldId));
   }
@@ -309,8 +317,7 @@
     validate={validateSense}
     onsubmit={createSense}>
     {#if draftSense}
-      <!-- Pictures are saved straight to the API against an existing sense, so they can only be added once it exists -->
-      <OverrideFields overrides={{senseFields: viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures')}}>
+      <OverrideFields overrides={{senseFields: draftSenseFields}}>
         <SenseEditorPrimitive bind:sense={draftSense} />
       </OverrideFields>
     {/if}
