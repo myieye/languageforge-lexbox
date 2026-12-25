@@ -243,6 +243,7 @@ This orchestrates the bidirectional sync:
 
 6. **Custom field definitions go one way, FwData → CRDT, and first** (`CustomFieldsSync`)
    - If the CRDT lacks a field, all its texts look cleared there. So texts of a field that the CRDT gets in this sync are taken out of the snapshot first: then all of FieldWorks' texts are new. That also repairs a field that was deleted in the CRDT
+   - A field with texts that neither FwData nor the snapshot has (an older backup was accepted) stops the sync. Only one that the snapshot has was deleted in FieldWorks
    - If the fields still differ after that, the sync throws before it writes to FwData; never soften that
 
 ### FLEx reparents objects, guid-intact

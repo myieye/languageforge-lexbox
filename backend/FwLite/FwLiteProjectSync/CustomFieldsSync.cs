@@ -27,6 +27,8 @@ internal class CustomFieldsSync(Dictionary<Guid, CustomFieldValues> lastTexts, H
         if (lostInCrdt.Length > 0)
             logger.LogError("FW Lite lost the custom fields {Fields}, and gets them back from FieldWorks", Names(lostInCrdt));
 
+        await StopIfFieldWorksNeverHadAField(crdtApi, crdtFields.ExceptBy(fwDataFieldIds, f => f.Id), projectSnapshot);
+
         // A field that FW Lite gets now is empty there, whatever the snapshot says, and one that FieldWorks deleted took its texts along
         var fieldsOnBothSides = crdtFields.Select(f => f.Id).Intersect(fwDataFieldIds).ToHashSet();
         var changes = await CustomFieldDefinitionSync.Sync(crdtFields, fwDataFields, crdtApi);
@@ -38,6 +40,25 @@ internal class CustomFieldsSync(Dictionary<Guid, CustomFieldValues> lastTexts, H
 
         var singleTextFields = fwDataFields.Where(f => f.Type == CustomFieldType.SingleText).Select(f => f.Id).ToHashSet();
         return (new(PrepareSnapshot(projectSnapshot.Entries, fieldsOnBothSides), singleTextFields, logger), changes);
+    }
+
+    /// <summary>
+    /// A field that somebody deleted in FieldWorks is in the snapshot. One that isn't there either is newer than both, for example because
+    /// an older backup was accepted after a project reset. FW Lite can't create it in FieldWorks, and deleting it would delete its texts for everyone.
+    /// </summary>
+    private static async Task StopIfFieldWorksNeverHadAField(IMiniLcmApi crdtApi, IEnumerable<CustomFieldDefinition> onlyInCrdt, ProjectSnapshot projectSnapshot)
+    {
+        // Older servers didn't record fields
+        if (projectSnapshot.CustomFieldDefinitions is not { } lastFields) return;
+        var unknown = onlyInCrdt.ExceptBy(lastFields.Select(f => f.Id), f => f.Id).ToArray();
+        if (unknown.Length == 0) return;
+        var fieldsWithTexts = await crdtApi.GetAllEntries().SelectMany(e => ObjectsWithCustomFields(e).ToAsyncEnumerable())
+            .SelectMany(o => (o.Object.CustomFields?.Texts.Keys ?? Enumerable.Empty<Guid>()).ToAsyncEnumerable())
+            .ToHashSetAsync();
+        unknown = [.. unknown.Where(f => fieldsWithTexts.Contains(f.Id))];
+        if (unknown.Length == 0) return;
+        throw new InvalidOperationException($"FieldWorks doesn't have the custom fields {Names(unknown)}, and nobody deleted them there since the last sync. " +
+            "Syncing would delete their texts in FW Lite. Create them again in FieldWorks with the same name and type, and the texts go back there.");
     }
 
     private static string Names(CustomFieldDefinition[] fields) => fields.Length == 0 ? "none" : string.Join(", ", fields.Select(f => $"'{f.Class}/{f.Type}/{f.Name}'"));
