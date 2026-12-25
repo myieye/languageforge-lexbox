@@ -61,6 +61,12 @@ test.describe('Audio that is not saved yet', () => {
         await expect(saveButton(page)).toBeVisible();
         expect(page.url()).toBe(url);
       }
+    });
+
+    // On its own, because opening and closing this many dialogs takes WebKit on CI close to the time limit
+    test(`${name} and Discard closes the dialog and stays on the word`, async ({page}) => {
+      await chooseFile(page);
+      const url = page.url();
 
       await leave(page);
       await question(page).getByRole('button', {name: 'Discard', exact: true}).click();
