@@ -217,7 +217,10 @@ public partial class MigrationTests : IAsyncLifetime
             await api.GetMorphTypes()
                 .OrderBy(m => m.Id)
                 .ToArrayAsync(),
-            await api.GetWritingSystems());
+            await api.GetWritingSystems(),
+            await api.GetCustomFieldDefinitions()
+                .OrderBy(f => f.Id)
+                .ToArrayAsync());
     }
 
     private class FakeCommit : Commit

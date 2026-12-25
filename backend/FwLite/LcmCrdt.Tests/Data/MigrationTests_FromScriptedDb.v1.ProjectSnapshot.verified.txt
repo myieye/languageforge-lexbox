@@ -292,5 +292,6 @@
         "Order": 0
       }
     ]
-  }
+  },
+  "CustomFieldDefinitions": []
 }

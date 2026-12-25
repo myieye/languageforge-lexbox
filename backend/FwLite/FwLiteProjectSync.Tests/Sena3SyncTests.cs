@@ -100,6 +100,8 @@ public class Sena3SyncTests : IAsyncLifetime
     public async Task DryRunImport_MakesNoChanges()
     {
         await WorkaroundMissingWritingSystems();
+        // the dry run switches it on, and custom texts may not change either
+        _fwDataApi.ReadCustomFieldValues = true;
 
         var crdtSnapshotBefore = await _crdtApi.TakeProjectSnapshot();
         crdtSnapshotBefore.Entries.Should().BeEmpty();
@@ -128,6 +130,7 @@ public class Sena3SyncTests : IAsyncLifetime
     public async Task DryRunSync_MakesNoChanges()
     {
         var projectSnapshot = await PrepareToSync();
+        _fwDataApi.ReadCustomFieldValues = true;
 
         var crdtSnapshotBefore = await _crdtApi.TakeProjectSnapshot();
         crdtSnapshotBefore.Entries.Should().BeEmpty();
