@@ -91,7 +91,7 @@ public class ProjectSnapshotService(IOptions<HarmonyConfig> harmonyConfig)
         await JsonSerializer.SerializeAsync(file, projectSnapshot);
     });
 
-    internal static string SnapshotPath(FwDataProject project)
+    public static string SnapshotPath(FwDataProject project)
     {
         var projectPath = project.ProjectsPath;
         var snapshotPath = Path.Combine(projectPath, $"{project.Name}_snapshot.json");
