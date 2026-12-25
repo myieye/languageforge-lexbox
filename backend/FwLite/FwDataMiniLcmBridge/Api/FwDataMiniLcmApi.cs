@@ -68,6 +68,7 @@ public partial class FwDataMiniLcmApi(
     private ICmPictureFactory LcmPictureFactory => Cache.ServiceLocator.GetInstance<ICmPictureFactory>();
     private IMoMorphTypeRepository MorphTypeRepository => Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>();
     private IPartOfSpeechRepository PartOfSpeechRepository => Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>();
+    private IMoFormRepository MoFormRepository => Cache.ServiceLocator.GetInstance<IMoFormRepository>();
     private IReversalIndexEntryRepository ReversalIndexEntryRepository => Cache.ServiceLocator.GetInstance<IReversalIndexEntryRepository>();
     private ILexEntryTypeRepository LexEntryTypeRepository => Cache.ServiceLocator.GetInstance<ILexEntryTypeRepository>();
     private ICmSemanticDomainRepository SemanticDomainRepository => Cache.ServiceLocator.GetInstance<ICmSemanticDomainRepository>();
@@ -896,6 +897,39 @@ public partial class FwDataMiniLcmApi(
             PartOfSpeechId = entry.PartOfSpeechRA?.Guid,
             // merging two senses in FieldWorks can leave the surviving sense in the list twice
             SenseIds = [.. entry.SensesRS.Select(s => s.Guid).Distinct()],
+        };
+    }
+
+    public IAsyncEnumerable<Allomorph> GetAllomorphs(Guid entryId)
+    {
+        if (!EntriesRepository.TryGetObject(entryId, out var entry)) return AsyncEnumerable.Empty<Allomorph>();
+        return entry.AllAllomorphs.ToAsyncEnumerable().Select(FromLcmAllomorph);
+    }
+
+    public Task<Allomorph?> GetAllomorph(Guid id)
+    {
+        return Task.FromResult(MoFormRepository.TryGetObject(id, out var form) ? FromLcmAllomorph(form) : null);
+    }
+
+    private Allomorph FromLcmAllomorph(IMoForm form)
+    {
+        return new Allomorph
+        {
+            Id = form.Guid,
+            EntryId = form.Owner.Guid,
+            IsLexemeForm = form.OwningFlid == LexEntryTags.kflidLexemeForm,
+            Form = FromLcmMultiString(form.Form),
+            MorphType = LcmHelpers.FromLcmMorphType(form.MorphTypeRA),
+            Kind = form switch
+            {
+                IMoStemAllomorph => AllomorphKind.Stem,
+                IMoAffixProcess => AllomorphKind.AffixProcess,
+                _ => AllomorphKind.Affix,
+            },
+            IsAbstract = form.IsAbstract,
+            // null for an affix process
+            Environments = [.. (form.AllomorphEnvironments ?? Enumerable.Empty<IPhEnvironment>())
+                .Select(env => new AllomorphEnvironment(env.Guid, env.StringRepresentation?.Text ?? string.Empty))],
         };
     }
 
