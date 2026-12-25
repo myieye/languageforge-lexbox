@@ -440,12 +440,15 @@
     {/if}
   {:else}
     <div class="flex space-x-3 items-center">
-      {#if loading}
-        <!--for some reason using the same button for loading, play and pause doesn't work and pause is never shown-->
-        <Button bind:ref={mainButton} loading size="icon-sm" title={loadingLabel}></Button>
-      {:else}
-        <Button bind:ref={mainButton} onclick={togglePlay} icon={playIcon} size="icon-sm" title={playLabel}></Button>
-      {/if}
+      <!-- One button for all states, so it keeps the focus -->
+      <Button
+        bind:ref={mainButton}
+        size="icon-sm"
+        icon={loading ? 'i-mdi-loading' : playIcon}
+        iconProps={{class: loading ? 'animate-spin' : undefined}}
+        title={loading ? loadingLabel : playLabel}
+        onclick={() => !loading && togglePlay()}
+      />
       {@render player()}
       {@render options()}
     </div>

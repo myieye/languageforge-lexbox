@@ -76,6 +76,19 @@ list, then under **View** choose **FieldWorks Classic**. Some FieldWorks Classic
 <Screenshot name="view-options" width={271} alt="The view options, with FieldWorks Lite and FieldWorks Classic under View" />
 :::
 
+## Record a word
+
+If your project has a language for audio, there is a microphone at the end of the text field it
+belongs to. Choose it to record how the word or sentence sounds, or to add a sound file. Afterwards
+the field has a play button, and a menu to replace, remove or save the recording.
+
+- **The language is written in several scripts:** they share one recording. It has its own row below
+  them that says which ones it is for.
+- **The recording doesn't clearly belong to one of the languages you see,** for example because your
+  view hides that language: it has its own row too.
+
+No microphone? Then your project has no language for audio yet. It is added in FieldWorks Classic.
+
 ## Your changes sync on their own
 
 You don't have to save your work to the server by hand. While the app is open and online,
