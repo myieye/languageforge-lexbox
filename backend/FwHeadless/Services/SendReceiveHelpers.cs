@@ -267,6 +267,59 @@ public static class SendReceiveHelpers
         }
     }
 
+    private const string SettingsFolder = "ConfigurationSettings";
+    private const string TrackedSettingsFolder = $"CachedSettings/{SettingsFolder}";
+
+    /// <summary>
+    /// Deletes our copies of settings that a FieldWorks user has deleted. Send/Receive copies new settings from CachedSettings,
+    /// which is in the repository, to the project's own folder, but never deletes any there. The next Send/Receive copies
+    /// everything back, and would add them to the project again.
+    /// <para>
+    /// Only deletes files that a commit below the current one deleted, so all of them can be restored from the history.
+    /// In any doubt it deletes nothing, and never keeps a Send/Receive from running.
+    /// </para>
+    /// </summary>
+    public static async Task RemoveDeletedSettings(string projectFolder, IProgress? progress = null)
+    {
+        progress ??= new NullProgress();
+        try
+        {
+            var settingsFolder = Path.Join(projectFolder, SettingsFolder);
+            if (!Directory.Exists(settingsFolder) || !Directory.Exists(Path.Join(projectFolder, ".hg"))) return;
+
+            var tracked = await ListLines($"hg files -r . -T \"{{path}}\\n\" \"path:{TrackedSettingsFolder}\"", projectFolder, progress, noneExitCode: 1);
+            var files = Directory.EnumerateFiles(settingsFolder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
+                .Select(file => $"{TrackedSettingsFolder}/{Path.GetRelativePath(settingsFolder, file).Replace(Path.DirectorySeparatorChar, '/')}")
+                .ToHashSet();
+            // A name that differs only in case could be the same file, unless both are there. Sending both would keep everyone
+            // on Windows from getting anything, because Mercurial can't write both there.
+            var maybeSameFile = tracked.Where(file => !files.Contains(file)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var untracked = files.Where(file => !tracked.Contains(file) && !maybeSameFile.Contains(file)).ToArray();
+            if (untracked.Length == 0) return;
+
+            // An interrupted merge. The next Send/Receive has to sort that out first.
+            if ((await ListLines("hg log -r \"parents()\" -T \"{node}\\n\"", projectFolder, progress)).Count != 1) return;
+
+            var deleted = await ListLines($"hg log -r \"ancestors(.) and removes('glob:{TrackedSettingsFolder}/**')\" -T \"{{file_dels % '{{file}}\\n'}}\"", projectFolder, progress);
+            foreach (var file in untracked.Where(deleted.Contains).Select(file => file[(TrackedSettingsFolder.Length + 1)..]))
+            {
+                File.Delete(Path.Join(settingsFolder, file));
+                progress.WriteMessage("Removed {0}/{1}, because it was deleted in FieldWorks", SettingsFolder, file);
+            }
+        }
+        catch (Exception e)
+        {
+            progress.WriteWarning("Couldn't look for settings that were deleted in FieldWorks: {0}", e);
+        }
+    }
+
+    private static async Task<HashSet<string>> ListLines(string cmd, string folder, IProgress progress, int noneExitCode = 0)
+    {
+        var result = await Task.Run(() => HgRunner.Run(cmd, folder, 60, progress));
+        if (result.ExitCode != 0 && result.ExitCode != noneExitCode) throw new InvalidOperationException($"{cmd} failed, exit code {result.ExitCode}: {result.StandardError}");
+        return [.. result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+    }
+
     private static string EscapeShellArg(string arg)
     {
         var quote = """
@@ -318,6 +371,7 @@ public static class SendReceiveHelpers
             { "user", HgUsername }, // Not necessary if username was set at clone time, but why not
         };
         if (commitMessage is not null) flexBridgeOptions["commitMessage"] = commitMessage;
+        await RemoveDeletedSettings(project.ProjectFolder, progress);
         return await CallLfMergeBridge("Language_Forge_Send_Receive", flexBridgeOptions, progress);
     }
 
