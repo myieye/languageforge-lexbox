@@ -16,6 +16,12 @@ public record UpdateEntryProxy : Entry
         _lexboxLcmApi = lexboxLcmApi;
     }
 
+    public override CustomFieldValues? CustomFields
+    {
+        get => throw new NotImplementedException();
+        set => throw new NotImplementedException();
+    }
+
     public override MultiString LexemeForm
     {
         get
