@@ -4,6 +4,7 @@
   import {mergeProps} from 'bits-ui';
   import {useRecorderTrigger} from './recorder.svelte';
   import {cn} from '$lib/utils';
+  import {t} from 'svelte-i18n-lingui';
 
   interface Props extends ButtonProps {
     child?: Snippet<[{props: Record<string, unknown>}]>;
@@ -91,6 +92,7 @@
     icon: recorderApi.recording ? 'i-mdi-stop' : 'i-mdi-microphone',
     iconProps: {class: cn(recorderApi.recording ? 'text-red-600 size-8' : 'size-7')},
     size: 'icon-xl',
+    'aria-label': recorderApi.recording ? $t`Stop recording` : $t`Start recording`,
     // events
     onpointerdown: onPointerDown,
     onpointerup: onPointerUp,

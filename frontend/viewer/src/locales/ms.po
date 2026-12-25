@@ -1558,12 +1558,18 @@ msgid "different project"
 msgstr ""
 
 #. Button to discard audio changes
+#: src/lib/components/audio/AudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Discard"
 msgstr "Buang"
+
+#. Title of a question, when someone leaves the dialog for recording or choosing audio before saving it
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "Discard this audio?"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Citation Form"
@@ -1580,6 +1586,11 @@ msgstr ""
 #: src/lib/entry-editor/DeleteDialog.svelte
 msgid "Don't delete"
 msgstr "Jangan padam"
+
+#. Button: go back to the audio that isn't saved yet. The other button is "Discard"
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "Don't discard"
+msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Don't run it"
@@ -2531,6 +2542,11 @@ msgstr "Memasang Kemas Kini..."
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "Internet"
+msgstr ""
+
+#. Under "Discard this audio?". "It" is the audio
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "It hasn't been saved yet."
 msgstr ""
 
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.
@@ -4570,6 +4586,11 @@ msgstr "Mulakan perbualan"
 msgid "Start a conversation…"
 msgstr "Mulakan perbualan…"
 
+#. Name of the microphone button for screen readers
+#: src/lib/components/audio/recorder/recorder-trigger.svelte
+msgid "Start recording"
+msgstr ""
+
 #. Screen-reader-only hint on Tasks list rows that open a task straight away (instead of showing a language list).
 #: src/project/tasks/TaskList.svelte
 msgid "Starts the task"
@@ -4591,6 +4612,11 @@ msgstr ""
 #: src/lib/components/ThemePicker.svelte
 msgid "stone"
 msgstr "batu"
+
+#. Name of the same button while it records, for screen readers
+#: src/lib/components/audio/recorder/recorder-trigger.svelte
+msgid "Stop recording"
+msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Stop sharing"
