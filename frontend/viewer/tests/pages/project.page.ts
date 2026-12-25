@@ -17,7 +17,8 @@ export class ProjectPage {
 
   async waitFor() {
     await this.page.waitForLoadState('load');
-    await this.page.locator('.i-mdi-loading').waitFor({state: 'detached'});
+    // Right after a download, the project and its sync status can both show one
+    await expect(this.page.locator('.i-mdi-loading')).toHaveCount(0, {timeout: 30_000});
     await this.page.waitForFunction(() => document.fonts.ready);
     await expect(this.page.locator('.animate-pulse')).toHaveCount(0);
     await expect(this.page.getByRole('textbox', {name: 'Filter'})).toBeVisible();
@@ -34,6 +35,15 @@ export class ProjectPage {
     await this.entriesList.filterByText(filter);
     await this.entriesList.entryWithText(filter).click();
     await this.entryView.waitForEntryLoaded();
+  }
+
+  async addEntry(lexeme: string, gloss: string) {
+    await this.page.getByRole('button', {name: /new (entry|word)/i}).first().click();
+    const dialog = this.page.getByRole('dialog');
+    await dialog.locator('[data-field-id="lexemeForm"] input').first().fill(lexeme);
+    await dialog.locator('[data-field-id="gloss"] input').first().fill(gloss);
+    await dialog.getByRole('button', {name: /create entry|add word/i}).click();
+    await expect(dialog).toBeHidden();
   }
 
   /** Syncs with the FieldWorks project in Lexbox and checks how many changes each side got. */
