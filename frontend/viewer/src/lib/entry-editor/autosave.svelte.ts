@@ -56,6 +56,7 @@ export class Autosave<T extends {id: string}> {
   }
 
   save(before: T, after: T): void {
+    if (same(before, after)) return; // a field that is removed can report its change twice
     const {id} = after;
     const edits = this.#unsaved.get(id) ?? [];
     if (!isConnectionLost() && !isInterrupted(edits)) {

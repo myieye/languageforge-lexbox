@@ -45,7 +45,7 @@ export function keepFocus(change: () => void): void {
   const wasMoved = focused instanceof HTMLElement && focused.isConnected && document.activeElement === document.body;
   if (wasMoved && !blurred) focused.dispatchEvent(new FocusEvent('blur'));
   actions.forEach((action) => action());
-  if (!wasMoved) return;
+  if (!wasMoved || document.activeElement !== document.body) return;
   givingBack = true;
   try {
     focused.focus({preventScroll: true});
