@@ -281,8 +281,10 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         var result = await simulation.RegenerateSnapshot(discardPendingMerge: true);
 
         result.Result.Should().BeOfType<Ok>();
-        PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
         (await simulation.GlossesInSnapshot()).LiteWord.Should().Be("one");
+        // the next sync still has to send what FwData has of it, but doesn't finish it
+        await ShouldEndUpWithBothEdits(simulation);
+        Directory.GetDirectories(simulation.FwDataProject.ProjectsPath, "pending_merge_outdated_*").Should().ContainSingle();
     }
 
     /// <summary>A sync that stopped after the merge's snapshot became the project's leaves only the record, which means nothing any more</summary>
@@ -303,7 +305,7 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
     public async Task RegeneratingTheSnapshot_KeepsSyncsOutUntilItIsDone()
     {
         await using var simulation = await template.StartSimulation();
-        await FailASyncAndEditAgain(simulation, SendReceiveFault.PushFails);
+        await FailASyncAndEditAgain(simulation, fault: null, CrashPoint.BeforeSavingFwData);
         QueueJobResult? whileRegenerating = null;
         simulation.BeforeRemovingPendingMerge = () => whileRegenerating = simulation.SyncHostedService.QueueJob(simulation.ProjectId);
 
