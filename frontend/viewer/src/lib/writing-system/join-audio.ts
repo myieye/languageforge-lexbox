@@ -53,7 +53,15 @@ export function joinAudio<T extends WritingSystem>(shown: readonly T[]): FieldRo
   });
 }
 
+type Labelled = WritingSystem & {readonly abbreviation: string};
+
+/** "Lat, Cyr", with the codes if that wouldn't tell them apart: FieldWorks gives all scripts of a language the same one */
+export function textLabels(texts: readonly Labelled[]): string {
+  const isUnique = new Set(texts.map((ws) => ws.abbreviation)).size === texts.length;
+  return texts.map((ws) => (isUnique ? ws.abbreviation : `${ws.abbreviation} (${ws.wsId})`)).join(', ');
+}
+
 /** What to call it: a recording that is shown inside a text goes by the name of the text */
-export function audioLabel<T extends WritingSystem & {readonly abbreviation: string}>({ws, writtenAs}: AudioTarget<T>) {
+export function audioLabel<T extends Labelled>({ws, writtenAs}: AudioTarget<T>) {
   return (writtenAs.length === 1 ? writtenAs[0] : ws).abbreviation;
 }

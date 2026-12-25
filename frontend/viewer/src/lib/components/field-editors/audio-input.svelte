@@ -43,9 +43,16 @@
   const missingDuration = $derived(zeroDuration.replaceAll('0', '‒')); // <=  this "figure dash" is supposed to be the dash closest to the width of a number
   export const LOADER_ERROR_HANDLED = Symbol();
 
-  /** For the parent of a text input and a compact AudioInput: the text stops before the buttons */
-  export const fieldWithAudioClass =
-    'relative min-w-0 [&:has(>[data-audio-buttons="1"])_:is(input,.ProseMirror)]:pe-11 [&:has(>[data-audio-buttons="2"])_:is(input,.ProseMirror)]:pe-19';
+  /**
+   * For the row of a text input that is followed by a compact AudioInput. That puts its buttons in the grid cell
+   * of the text (below the label in a narrow editor, beside it in a wide one), and the text stops before them.
+   */
+  export const rowWithAudioClass = [
+    '[&>:is(input,div:has(.ProseMirror))]:row-start-2 @lg/editor:[&>:is(input,div:has(.ProseMirror))]:row-start-1',
+    '[&>:is(input,div:has(.ProseMirror))]:col-start-1 @lg/editor:[&>:is(input,div:has(.ProseMirror))]:col-start-2',
+    '[&:has(>[data-audio-buttons="1"])_:is(input,.ProseMirror)]:pe-11',
+    '[&:has(>[data-audio-buttons="2"])_:is(input,.ProseMirror)]:pe-19',
+  ].join(' ');
 </script>
 
 <script lang="ts">
@@ -82,7 +89,7 @@
     onchange?: (audioId: string | undefined) => void;
     readonly?: boolean;
     /** Opens the recording dialog. The field owns that, so an unsaved recording outlives this control. */
-    onrecord?: (returnFocusTo: HTMLElement | null) => void;
+    onrecord?: (getFocusTarget: () => HTMLElement | null) => void;
     /** Only buttons, for the end of a text input */
     compact?: boolean;
     wsLabel?: string;
@@ -227,6 +234,8 @@
   let loadedBlob: Blob | undefined;
   let audio = $state<HTMLAudioElement>();
   let audioRuned = $derived(audio ? new AudioRuned(audio) : null);
+  // Without audio while one recording replaces another
+  const duration = $derived(audioRuned?.duration ?? NaN);
   useEventListener(
     () => audio,
     'ended',
@@ -252,7 +261,7 @@
   let totalLength = $derived({
     hours: 0,
     minutes: 0,
-    ...normalizeDuration({seconds: audioRuned?.duration}),
+    ...normalizeDuration({seconds: duration}),
   });
   let formatOpts = $derived<Intl.DurationFormatOptions>({
     style: 'digital',
@@ -314,7 +323,7 @@
   }
 </script>
 
-{#snippet player(audioRuned: AudioRuned)}
+{#snippet player()}
   <Slider
     type="single"
     class="pl-2"
@@ -329,14 +338,15 @@
     onValueCommit={(value) => {
       // sometimes all value change events are fired before pausedViaDragging === true
       // then we need this
-      audioRuned.currentTime = sliderValue = value;
+      sliderValue = value;
+      if (audioRuned) audioRuned.currentTime = value;
     }}
     {onDraggingChange}
-    max={Number.isFinite(audioRuned.duration) ? audioRuned.duration : 0}
+    max={Number.isFinite(duration) ? duration : 0}
     step={0.01}
   />
   <span class="break-keep text-nowrap flex flex-nowrap gap-1">
-    {#if !isNaN(audioRuned.duration)}
+    {#if !isNaN(duration)}
       <time>{formatDuration({seconds: sliderValue}, smallestUnit, formatOpts)}</time> /
       <time>{formatDuration(totalLength, smallestUnit, formatOpts)}</time>
     {:else}
@@ -360,7 +370,7 @@
     </ResponsiveMenu.Trigger>
     <ResponsiveMenu.Content>
       {#if !readonly}
-        <ResponsiveMenu.Item icon="i-mdi-microphone-plus" onSelect={() => onrecord(mainButton)}>
+        <ResponsiveMenu.Item icon="i-mdi-microphone-plus" onSelect={() => onrecord(() => mainButton)}>
           {$t`Replace audio`}
         </ResponsiveMenu.Item>
         <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={onRemoveAudio}>
@@ -381,12 +391,15 @@
 
 {#if supportsAudio}
   {#if audioId && isNotFoundAudioId(audioId)}
-    <div class="text-muted-foreground p-1">
+    <div class="text-muted-foreground p-1 @lg/editor:col-start-2">
       {$t`Audio file not included in Send & Receive`}
     </div>
   {:else if compact}
     {#if audioId || !readonly}
-      <div data-audio-buttons={audioId ? 2 : 1} class="absolute end-1 top-1 flex gap-0.5">
+      <div
+        data-audio-buttons={audioId ? 2 : 1}
+        class="row-start-2 col-start-1 @lg/editor:row-start-1 @lg/editor:col-start-2 self-start justify-self-end m-1 flex gap-0.5"
+      >
         <!-- One button for all states, so the focus stays when a recording is saved, loaded or removed -->
         <Button
           bind:ref={mainButton}
@@ -396,7 +409,7 @@
           iconProps={{class: cn('size-5', loading && 'animate-spin')}}
           title={!audioId ? (name ? $t`Add audio (${name})` : $t`Add audio`) : loading ? loadingLabel : playLabel}
           onclick={() => {
-            if (!audioId) onrecord(mainButton);
+            if (!audioId) onrecord(() => mainButton);
             else if (!loading) void togglePlay();
           }}
         />
@@ -404,9 +417,9 @@
           {@render options()}
         {/if}
       </div>
-      {#if audioId && showPlayer && audioRuned}
-        <div class="flex space-x-3 items-center pt-2">
-          {@render player(audioRuned)}
+      {#if audioId && showPlayer}
+        <div class="flex space-x-3 items-center @lg/editor:col-start-2">
+          {@render player()}
         </div>
       {/if}
     {/if}
@@ -417,7 +430,7 @@
         icon="i-mdi-microphone-plus"
         size="sm"
         iconProps={{class: 'size-5'}}
-        onclick={() => onrecord(mainButton)}
+        onclick={() => onrecord(() => mainButton)}
         bind:ref={mainButton}
       >
         {$t`Add audio`}
@@ -427,16 +440,17 @@
     {/if}
   {:else}
     <div class="flex space-x-3 items-center">
-      {#if loading}
-        <!--for some reason using the same button for loading, play and pause doesn't work and pause is never shown-->
-        <Button loading size="icon-sm" title={loadingLabel}></Button>
-      {:else}
-        <Button onclick={togglePlay} icon={playIcon} size="icon-sm" title={playLabel}></Button>
-      {/if}
-      {#if audioRuned}
-        {@render player(audioRuned)}
-        {@render options()}
-      {/if}
+      <!-- One button for all states, so it keeps the focus -->
+      <Button
+        bind:ref={mainButton}
+        size="icon-sm"
+        icon={loading ? 'i-mdi-loading' : playIcon}
+        iconProps={{class: loading ? 'animate-spin' : undefined}}
+        title={loading ? loadingLabel : playLabel}
+        onclick={() => !loading && togglePlay()}
+      />
+      {@render player()}
+      {@render options()}
     </div>
   {/if}
   {#if audioId && !isNotFoundAudioId(audioId)}

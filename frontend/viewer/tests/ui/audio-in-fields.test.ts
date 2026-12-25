@@ -1,5 +1,6 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
+import {SortField} from '$lib/dotnet-types/generated-types/MiniLcm/SortField';
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 
@@ -50,15 +51,22 @@ async function openWord(page: Page, vernacular: Ws[], word: {lexemeForm?: Record
   });
   await new DemoProjectPage(page).goto();
   const id = await page.evaluate(
-    async ({lexemeForm, sentence, morphType}) => {
+    async ({lexemeForm, sentence, morphType, order}) => {
       const rich = Object.fromEntries(Object.entries(sentence).map(([ws, text]) => [ws, {spans: [{text, ws}]}]));
       const id = crypto.randomUUID();
       const senseId = crypto.randomUUID();
-      await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      // Based on another entry, which has every field
+      const example = (await api.getEntries({offset: 0, count: 50, order})).find(e => !e.components.length && !e.complexForms.length)!;
+      await api.createEntry(
         {
+          ...example,
           id,
           lexemeForm,
           citationForm: {},
+          note: {},
+          literalMeaning: {},
+          morphType,
           senses: [
             {
               id: senseId,
@@ -70,20 +78,12 @@ async function openWord(page: Page, vernacular: Ws[], word: {lexemeForm?: Record
               exampleSentences: [{id: crypto.randomUUID(), senseId, sentence: rich, translations: []}],
             },
           ],
-          note: {},
-          literalMeaning: {},
-          morphType,
-          components: [],
-          complexForms: [],
-          complexFormTypes: [],
-          publishIn: [],
-          homographNumber: 0,
         },
         {includeComplexFormsAndComponents: true, autoAddMainPublication: false},
       );
       return id;
     },
-    {lexemeForm: {}, sentence: {}, ...word, morphType: MorphTypeKind.Stem},
+    {lexemeForm: {}, sentence: {}, ...word, morphType: MorphTypeKind.Stem, order: {field: SortField.Headword, writingSystem: 'default', ascending: true}},
   );
   // In the app, so the demo keeps the word
   await page.evaluate((id) => {
@@ -155,10 +155,33 @@ test.describe('recording', () => {
     await record(page);
     await save(page);
 
-    await expect(button(word, 'Play audio (Word: Rec)')).toHaveCount(1);
+    await expect(button(word, 'Play audio (Word: Rec)')).toBeFocused();
     const {lexemeForm} = await savedEntry(page, id);
     expect(Object.keys(lexemeForm).sort()).toEqual(['seh-Latn', 'seh-Zxxx-x-audio']);
   });
+
+  for (const [layout, vernacular, name] of [['in a field', [seh, recording], 'Sen'], ['in its own row', [ipa, recording], 'Rec']] as const) {
+    test(`again ${layout} replaces only that recording`, async ({page}) => {
+      const id = await openWord(page, [...vernacular], {lexemeForm: {[recording.wsId]: oldRecording}, sentence: {[recording.wsId]: oldRecording}});
+      const word = field(page, 'lexemeForm');
+      const options = button(word, `Audio options (Word: ${name})`);
+      if (layout === 'in a field') {
+        await options.click();
+        await page.getByRole('menuitem', {name: 'Show player'}).click();
+      }
+      await expect(word.getByRole('slider')).toBeVisible();
+      await options.click();
+      await page.getByRole('menuitem', {name: 'Replace audio'}).click();
+      await record(page);
+      await save(page);
+
+      await expect(button(word, `Play audio (Word: ${name})`)).toBeFocused();
+      await expect(word.getByRole('slider')).toBeVisible();
+      const saved = await savedEntry(page, id);
+      expect(saved.lexemeForm).toEqual({[recording.wsId]: expect.stringContaining('demo-upload/') as unknown});
+      expect(saved.sentence[recording.wsId].spans[0].text).toBe(oldRecording);
+    });
+  }
 
   test('of a sentence is kept with the text that was typed before it', async ({page}) => {
     const id = await openWord(page, [seh, recording], {sentence: {seh: 'old'}});

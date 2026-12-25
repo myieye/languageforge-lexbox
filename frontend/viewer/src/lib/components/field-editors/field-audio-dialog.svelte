@@ -7,7 +7,7 @@
   import {useSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
   import LexiconEditorPrimitive from '$lib/entry-editor/object-editors/LexiconEditorPrimitive.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
-  import {audioLabel, type AudioTarget} from '$lib/writing-system/join-audio';
+  import {audioLabel, textLabels, type AudioTarget} from '$lib/writing-system/join-audio';
 
   type WritingSystem = ReadonlyDeep<IWritingSystem>;
 
@@ -20,11 +20,11 @@
   // Fixed when the dialog opens: a sync can change the rows and what belongs to what while someone records
   let target = $state.raw<AudioTarget<WritingSystem>>();
   let open = $state(false);
-  let returnFocusTo = $state.raw<HTMLElement | null>(null);
+  let getFocusTarget = $state.raw<() => HTMLElement | null>();
 
-  export function record(newTarget: AudioTarget<WritingSystem>, newReturnFocusTo: HTMLElement | null) {
+  export function record(newTarget: AudioTarget<WritingSystem>, newGetFocusTarget: () => HTMLElement | null) {
     target = newTarget;
-    returnFocusTo = newReturnFocusTo;
+    getFocusTarget = newGetFocusTarget;
     open = true;
   }
 
@@ -35,7 +35,7 @@
     fieldProps?.label && wsLabel ? `${fieldProps.label}: ${wsLabel}` : fieldProps?.label || wsLabel,
   );
   const writtenAs = $derived(target && target.writtenAs.length > 1 ? target.writtenAs : []);
-  const writtenAsLabels = $derived(writtenAs.map((ws) => ws.abbreviation).join(', '));
+  const writtenAsLabels = $derived(textLabels(writtenAs));
 </script>
 
 {#if target}
@@ -44,7 +44,7 @@
     fieldId={fieldProps?.fieldId}
     wsId={target.ws.wsId}
     bind:open
-    {returnFocusTo}
+    {getFocusTarget}
     onSubmit={(audioId) => target && onSubmit(target.ws.wsId, audioId)}
   >
     {#if writtenAs.length}

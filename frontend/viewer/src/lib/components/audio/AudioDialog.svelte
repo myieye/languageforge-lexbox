@@ -19,7 +19,7 @@
     fieldId = undefined,
     wsId = undefined,
     onSubmit = () => {},
-    returnFocusTo = undefined,
+    getFocusTarget = undefined,
     children = undefined,
   }: {
     open: boolean;
@@ -28,7 +28,7 @@
     wsId?: string;
     onSubmit?: (audioId: string) => void;
     /** Gets the focus when the dialog closes. Without it nothing does, because the record button takes it too early */
-    returnFocusTo?: HTMLElement | null;
+    getFocusTarget?: () => HTMLElement | null;
     children?: Snippet;
   } = $props();
   useBackHandler({addToStack: () => open, onBack: () => (open = false), key: 'audio-dialog'});
@@ -153,7 +153,7 @@
 <Dialog.Root bind:open>
   <Dialog.DialogContent
     onOpenAutoFocus={(e) => e.preventDefault()}
-    onCloseAutoFocus={() => returnFocusTo?.focus()}
+    onCloseAutoFocus={() => getFocusTarget?.()?.focus()}
     class={cn('sm:min-h-[min(calc(100%-16px),30rem)]', children ? 'grid-rows-[auto_auto_1fr]' : 'grid-rows-[auto_1fr]')}
   >
     <Dialog.DialogHeader>

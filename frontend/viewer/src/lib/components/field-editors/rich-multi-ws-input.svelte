@@ -6,9 +6,10 @@
   import {t} from 'svelte-i18n-lingui';
   import {Label} from '../ui/label';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
-  import AudioInput, {fieldWithAudioClass} from './audio-input.svelte';
+  import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
   import FieldAudioDialog from './field-audio-dialog.svelte';
-  import {audioLabel, joinAudio} from '$lib/writing-system/join-audio';
+  import {audioLabel, joinAudio, textLabels} from '$lib/writing-system/join-audio';
+  import {cn} from '$lib/utils';
   import {useProjectContext} from '$project/project-context.svelte';
 
   const projectContext = useProjectContext();
@@ -64,41 +65,42 @@
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}
     <div
-      class="grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline"
+      class={cn(
+        'grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline',
+        row.kind === 'text' && audio && rowWithAudioClass,
+      )}
       title={`${ws.name} (${ws.wsId})`}
     >
       <Label id={labelId} for={inputId}>{ws.abbreviation}</Label>
       {#if row.kind === 'text'}
-        <div class={fieldWithAudioClass}>
-          <StompSafeLcmRichTextEditor
-            bind:value={value[ws.wsId]}
-            normalWs={ws.wsId}
-            id={inputId}
-            aria-labelledby="{labelledBy ?? ''} {labelId}"
+        <StompSafeLcmRichTextEditor
+          bind:value={value[ws.wsId]}
+          normalWs={ws.wsId}
+          id={inputId}
+          aria-labelledby="{labelledBy ?? ''} {labelId}"
+          {readonly}
+          autofocus={autofocus && i === 0}
+          onchange={() => onRichTextChange(ws.wsId)}
+          aria-label={ws.abbreviation}
+        />
+        {#if audio}
+          <AudioInput
+            bind:audioId={() => getAudioId(value[audio.ws.wsId]), (audioId) => setAudioId(audioId, audio.ws.wsId)}
+            onrecord={(getFocusTarget) => audioDialog?.record(audio, getFocusTarget)}
+            wsLabel={audioLabel(audio)}
             {readonly}
-            autofocus={autofocus && i === 0}
-            onchange={() => onRichTextChange(ws.wsId)}
-            aria-label={ws.abbreviation}
+            compact
           />
-          {#if audio}
-            <AudioInput
-              bind:audioId={() => getAudioId(value[audio.ws.wsId]), (audioId) => setAudioId(audioId, audio.ws.wsId)}
-              onrecord={(button) => audioDialog?.record(audio, button)}
-              wsLabel={audioLabel(audio)}
-              {readonly}
-              compact
-            />
-          {/if}
-        </div>
+        {/if}
       {:else if audio}
         <AudioInput
           bind:audioId={() => getAudioId(value[audio.ws.wsId]), (audioId) => setAudioId(audioId, audio.ws.wsId)}
-          onrecord={(button) => audioDialog?.record(audio, button)}
+          onrecord={(getFocusTarget) => audioDialog?.record(audio, getFocusTarget)}
           wsLabel={audioLabel(audio)}
           {readonly}
         />
         {#if audio.writtenAs.length}
-          {@const writtenAs = audio.writtenAs.map((text) => text.abbreviation).join(', ')}
+          {@const writtenAs = textLabels(audio.writtenAs)}
           <p class="text-sm text-muted-foreground @lg/editor:col-start-2">{$t`For ${writtenAs}`}</p>
         {/if}
       {/if}
