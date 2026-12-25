@@ -5,6 +5,7 @@ using LcmCrdt;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace FwLiteShared.Tests.Projects;
 
@@ -52,5 +53,27 @@ public class DeleteProjectTests : IDisposable
         await _projects.DeleteProject("open-elsewhere");
 
         deleted.Should().Equal(("open-elsewhere", false));
+    }
+
+    [Fact]
+    public async Task DeletingAProject_WhoseMediaCantBeDeleted_StillTellsTheOtherWindows()
+    {
+        // As when a recording is still open in another program. Nothing under /proc can be deleted, not even as root.
+        if (!OperatingSystem.IsLinux()) return;
+        var config = _services.GetRequiredService<IOptions<LcmCrdtConfig>>().Value;
+        config.UseProjectFolders = false;
+        Directory.CreateSymbolicLink(config.LocalResourceCachePath(), "/proc/self");
+        await _crdtProjects.CreateProject(new("Task", "task"));
+        var deleted = new List<string>();
+        using var subscription = _globalBus.OnGlobalEvent.Subscribe(e =>
+        {
+            if (e is ProjectEvent { Event: ProjectDeletedEvent } projectEvent) deleted.Add(projectEvent.Project.Name);
+        });
+
+        var delete = () => _projects.DeleteProject("task");
+
+        await delete.Should().ThrowAsync<Exception>();
+        _crdtProjects.ProjectExists("task").Should().BeFalse();
+        deleted.Should().Equal("task");
     }
 }

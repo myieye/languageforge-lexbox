@@ -47,7 +47,7 @@
   let destroyed = false;
   let deleted = false;
   if (untrack(() => projectType) === 'crdt') onDestroy(useEventBus().onProjectDeleted(code, () => {
-    // The editor saves unsaved text when it closes, and SQLite would create an empty project file for that
+    // The editor saves unsaved text when it closes, which would only show a database error over the "not found" screen
     deleted = true;
     notFound = true;
   }));

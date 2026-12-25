@@ -6,13 +6,16 @@ import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events
 import {useEventBus} from '$lib/services/event-bus';
 import type {IProjectServicesProvider} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IProjectServicesProvider';
 import type {DotNet} from '@microsoft/dotnet-js-interop';
-import {wrapInProxy} from '$lib/services/service-provider-dotnet';
+import type {IProjectScope} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IProjectScope';
+import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import {setupServiceProvider} from '$lib/services/service-provider';
 import {setupBrowserAppServices} from '$lib/services/browser-app-services';
 import DotnetProjectView from './DotnetProjectView.svelte';
 
 // The real project view needs a whole project; only what DotnetProjectView renders around it matters here.
-vi.mock('./ProjectView.svelte', () => ({default: () => {}}));
+const projectView = vi.hoisted(() => vi.fn());
+vi.mock('./ProjectView.svelte', () => ({default: projectView}));
+projectView.mockImplementation(() => useProjectContext());
 
 describe('DotnetProjectView', () => {
   let view: ReturnType<typeof mount> | undefined;
@@ -36,40 +39,57 @@ describe('DotnetProjectView', () => {
     expect(document.body.querySelector('button')?.textContent).toContain('Go to home page');
   });
 
-  it('sends nothing more to a project that was deleted', async () => {
-    let gone = false;
-    const invokeMethodAsync = vi.fn(() => Promise.resolve('entry'));
-    const api = wrapInProxy({invokeMethodAsync} as unknown as DotNet.DotNetObject, DotnetService.MiniLcmApi, () => gone);
-    await expect(api.getEntry('id')).resolves.toBe('entry');
+  function notifyDeleted(name: string) {
+    useEventBus().notifyEvent({
+      type: FwEventType.ProjectEvent,
+      isGlobal: true,
+      project: {name, dataFormat: ProjectDataFormat.Harmony},
+      event: {type: FwEventType.ProjectDeleted, isGlobal: false},
+    } as IProjectEvent);
+  }
 
-    gone = true;
-    void api.getEntry('id');
-
-    expect(invokeMethodAsync).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows "Project not found" once the open project is deleted in another window', async () => {
+  function mountOpenProject(type: 'crdt' | 'fwdata') {
+    const invokeMethodAsync = vi.fn(() => Promise.resolve('result'));
+    // A class instance like the real one, since $state would wrap a plain object in its own proxy
+    const service = new (class { invokeMethodAsync = invokeMethodAsync; })() as unknown as DotNet.DotNetObject;
+    const scope: IProjectScope = {projectName: 'Open project', miniLcm: service, historyService: service, syncService: service, mediaFilesService: service};
     setupServiceProvider();
     setupBrowserAppServices();
     window.lexbox.ServiceProvider.setService(DotnetService.ProjectServicesProvider, {
       tryGetCrdtProjectName: () => Promise.resolve('Open project'),
-      openCrdtProject: () => new Promise(() => {}),
+      openCrdtProject: () => Promise.resolve(scope),
+      openFwDataProject: () => Promise.resolve(scope),
     } as Partial<IProjectServicesProvider> as IProjectServicesProvider);
-    view = mount(DotnetProjectView, {target: document.body, props: {code: 'open-project', type: 'crdt'}});
-    function deleted(name: string) {
-      useEventBus().notifyEvent({
-        type: FwEventType.ProjectEvent,
-        isGlobal: true,
-        project: {name, dataFormat: ProjectDataFormat.Harmony},
-        event: {type: FwEventType.ProjectDeleted, isGlobal: false},
-      } as IProjectEvent);
-    }
+    projectView.mockClear();
+    view = mount(DotnetProjectView, {target: document.body, props: {code: 'open-project', type}});
+    return invokeMethodAsync;
+  }
 
-    deleted('other-project');
+  it('shows "Project not found" and sends nothing more once the open project is deleted in another window', async () => {
+    const invokeMethodAsync = mountOpenProject('crdt');
+    const context = projectView.mock.results[0].value as ProjectContext;
+    await vi.waitFor(() => expect(context.maybeApi).toBeDefined());
+
+    notifyDeleted('other-project');
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(document.body.textContent).not.toContain('Project not found');
+    invokeMethodAsync.mockClear();
+    await context.api.getEntry('id');
+    expect(invokeMethodAsync).toHaveBeenCalledTimes(1);
 
-    deleted('open-project');
+    notifyDeleted('open-project');
     await vi.waitFor(() => expect(document.body.textContent).toContain('Project not found'));
+    void context.api.getEntry('id');
+    void context.historyService?.getHistory('id');
+    void context.syncService?.getSyncStatus();
+    void context.mediaFilesService?.allResources();
+    expect(invokeMethodAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a FieldWorks Classic project open when a project with the same name is deleted', async () => {
+    mountOpenProject('fwdata');
+    notifyDeleted('open-project');
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(document.body.textContent).not.toContain('Project not found');
   });
 });

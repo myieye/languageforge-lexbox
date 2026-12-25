@@ -280,8 +280,15 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         {
             await startupProjectWarmup.WaitUntilDone();
             var project = crdtProjectsService.GetProject(code) ?? throw new InvalidOperationException($"Project '{code}' not found");
-            await crdtProjectsService.DeleteProject(code);
-            projectEventBus.PublishEvent(project, new ProjectDeletedEvent());
+            try
+            {
+                await crdtProjectsService.DeleteProject(code);
+            }
+            finally
+            {
+                // Its media goes after the database and can fail to, e.g. while a recording is open in another program
+                if (!File.Exists(project.DbPath)) projectEventBus.PublishEvent(project, new ProjectDeletedEvent());
+            }
         });
     }
 
