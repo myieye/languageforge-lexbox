@@ -6152,6 +6152,10 @@ msgstr "Esta imagen es demasiado grande para subirla. Intenta reducir la resoluc
 msgid "This picture is too large to upload. Try saving it at a lower JPEG quality and uploading again."
 msgstr "Esta imagen es demasiado grande para subir. Intente guardarla con una calidad JPEG más baja y subirla de nuevo."
 
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "This picture was deleted"
+msgstr ""
+
 #: src/lib/plugins/PluginRunView.svelte
 msgid "This plugin can make changes without asking. Click to make it ask again."
 msgstr ""

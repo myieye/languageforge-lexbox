@@ -6147,6 +6147,10 @@ msgstr "This picture is too large to upload. Try reducing the resolution and upl
 msgid "This picture is too large to upload. Try saving it at a lower JPEG quality and uploading again."
 msgstr "This picture is too large to upload. Try saving it at a lower JPEG quality and uploading again."
 
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "This picture was deleted"
+msgstr "This picture was deleted"
+
 #: src/lib/plugins/PluginRunView.svelte
 msgid "This plugin can make changes without asking. Click to make it ask again."
 msgstr "This plugin can make changes without asking. Click to make it ask again."
