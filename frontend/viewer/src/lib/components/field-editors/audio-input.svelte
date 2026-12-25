@@ -409,6 +409,7 @@
         <!-- One button for all states, so the focus stays when a recording is saved, loaded or removed -->
         <Button
           bind:ref={mainButton}
+          data-add-audio={!audioId || undefined}
           variant="ghost"
           size="icon-xs"
           icon={!audioId ? 'i-mdi-microphone-plus' : loading ? 'i-mdi-loading' : playIcon}

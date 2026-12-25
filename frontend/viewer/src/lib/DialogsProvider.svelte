@@ -3,7 +3,7 @@
   import DeleteDialog from '$lib/entry-editor/DeleteDialog.svelte';
   import FieldAudioDialog from '$lib/components/audio/FieldAudioDialog.svelte';
   import ManageCustomViewsDialog from '$lib/views/custom/ManageCustomViewsDialog.svelte';
-  import TurnOnAudioDialog from '$lib/components/audio/TurnOnAudioDialog.svelte';
+  import OfferAudioDialog from '$lib/components/audio/OfferAudioDialog.svelte';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {useProjectContext} from '$project/project-context.svelte';
   const projectContext = useProjectContext();
@@ -18,9 +18,9 @@
     dialogsService.invokeFieldAudioDialog = fieldAudioDialog?.add;
   });
 
-  let turnOnAudioDialog = $state<TurnOnAudioDialog>();
+  let offerAudioDialog = $state<OfferAudioDialog>();
   $effect(() => {
-    dialogsService.invokeTurnOnAudio = turnOnAudioDialog?.prompt;
+    dialogsService.invokeOfferAudio = offerAudioDialog?.prompt;
   });
 
   let manageCustomViewsOpen = $state(false);
@@ -34,5 +34,5 @@
 {/if}
 <DeleteDialog bind:this={deleteDialog}/>
 <FieldAudioDialog bind:this={fieldAudioDialog} />
-<TurnOnAudioDialog bind:this={turnOnAudioDialog} />
+<OfferAudioDialog bind:this={offerAudioDialog} />
 <ManageCustomViewsDialog bind:open={manageCustomViewsOpen} />

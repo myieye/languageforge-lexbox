@@ -117,7 +117,7 @@ public class HiddenWritingSystemSyncTests : IAsyncLifetime
         await Sync();
         (await Sync()).Should().Be((0, 0));
 
-        LangProject.CurVernWss.Should().Be($"en fr {Audio}");
+        LangProject.CurVernWss.Should().Be($"en {Audio} fr");
         (await Recording(_fixture.CrdtApi)).Should().Be(recording);
         (await Recording(_fixture.FwDataApi)).Should().Be(recording);
         File.ReadAllText(_fixture.FwDataApi.Project.FilePath).Should().Contain($"<AUni ws=\"{Audio}\">apple.wav</AUni>");
@@ -136,7 +136,7 @@ public class HiddenWritingSystemSyncTests : IAsyncLifetime
         await Sync();
         (await Sync()).Should().Be((0, 0));
 
-        LangProject.CurVernWss.Should().Be($"en fr {Audio}");
+        LangProject.CurVernWss.Should().Be($"en {Audio} fr");
         (await Recording(_fixture.CrdtApi)).Should().BeEmpty();
         (await _fixture.CrdtApi.GetEntry(_entryId))!.LexemeForm["en"].Should().Be("apple");
     }

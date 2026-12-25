@@ -35,7 +35,15 @@ export class AudioSetupService {
     return this.#writingSystemService.vernacular.some((ws) => ws.isAudio);
   }
 
-  /** The audio writing systems that can be added, one per language. Empty for people who can't add them. */
+  /** What a project without audio can offer this person: read-only users can't record, so they get nothing. */
+  get offer(): 'turnOn' | 'ask' | undefined {
+    const {features} = this.#projectContext;
+    if (this.isOn !== false || !features.write || !features.audio) return undefined;
+    if (!this.canTurnOn) return 'ask';
+    return this.missing.length ? 'turnOn' : undefined;
+  }
+
+  /** The audio writing systems that can be added for texts without one. Empty for people who can't add them. */
   get missing(): IWritingSystem[] {
     return this.canTurnOn ? this.#missing.current : [];
   }
