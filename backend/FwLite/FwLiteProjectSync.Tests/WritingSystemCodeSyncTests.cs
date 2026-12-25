@@ -169,7 +169,7 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
 
         // Text that was typed in it meanwhile has no place in FieldWorks, and must not end up in another writing system there
         await _fixture.CrdtApi.CreateEntry(new() { LexemeForm = { ["en"] = "b", ["es-Latn"] = "typed later" } });
-        (await FluentActions.Awaiting(Sync).Should().ThrowAsync<CreateObjectException>()).WithInnerException<NullReferenceException>().WithMessage("*'es-Latn'*");
+        (await FluentActions.Awaiting(Sync).Should().ThrowAsync<CreateObjectException>()).WithInnerException<NotFoundException>().WithMessage("*es-Latn*");
         File.ReadAllText(_fixture.FwDataApi.Project.FilePath).Should().NotContain("typed later");
     }
 
