@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MiniLcm.Exceptions;
 using SIL.WritingSystems;
 
 namespace MiniLcm.Models;
@@ -53,12 +54,12 @@ public readonly record struct WritingSystemId: ISpanFormattable, ISpanParsable<W
 
     public WritingSystemId(string code)
     {
-        ArgumentException.ThrowIfNullOrEmpty(code);
+        ArgumentNullException.ThrowIfNull(code);
         if (code == "default")
         {
             Code = code;
         }
-        else if (IetfLanguageTag.TryGetParts(code,
+        else if (code.Length > 0 && IetfLanguageTag.TryGetParts(code,
                      out string? subtag,
                      out string? script,
                      out string? region,
@@ -70,7 +71,7 @@ public readonly record struct WritingSystemId: ISpanFormattable, ISpanParsable<W
         }
         else
         {
-            throw new ArgumentException($"Invalid writing system ID '{code}'", nameof(code));
+            throw new InvalidWritingSystemIdException(code);
         }
     }
 
