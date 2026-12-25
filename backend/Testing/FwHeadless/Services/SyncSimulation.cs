@@ -23,15 +23,30 @@ using MiniLcm.Validators;
 using Moq;
 using SIL.Harmony;
 using SIL.Harmony.Core;
+using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.DomainServices;
+using SIL.LCModel.Infrastructure;
 
 namespace Testing.FwHeadless.Services;
 
 [CollectionDefinition(nameof(SyncSimulationTemplate))]
 public class SyncSimulationCollection : ICollectionFixture<SyncSimulationTemplate>;
 
+[CollectionDefinition(nameof(CustomFieldSimulationTemplate))]
+public class CustomFieldSimulationCollection : ICollectionFixture<CustomFieldSimulationTemplate>;
+
+/// <summary>What is called a gloss everywhere is the text of a custom field here</summary>
+public sealed class CustomFieldSimulationTemplate() : SyncSimulationTemplate("Speaker");
+
 /// <summary>A project after its first sync, that every <see cref="SyncSimulation"/> starts from a copy of. Creating it takes seconds.</summary>
-public sealed class SyncSimulationTemplate : IAsyncLifetime
+public class SyncSimulationTemplate : IAsyncLifetime
 {
+    public SyncSimulationTemplate() { }
+    protected SyncSimulationTemplate(string customField) => CustomField = customField;
+
+    /// <summary>If there is one, everyone edits its text instead of the gloss</summary>
+    internal string? CustomField { get; }
     internal DirectoryInfo Folder { get; } = Directory.CreateTempSubdirectory("sync-simulation-template-");
     internal Guid ProjectId { get; } = Guid.NewGuid();
     internal string InitialFwData { get; private set; } = "";
@@ -46,6 +61,14 @@ public sealed class SyncSimulationTemplate : IAsyncLifetime
             services.GetRequiredService<IProjectLoader>().NewProject(project, "en", "en").Dispose();
             var factory = services.GetRequiredService<FwDataFactory>();
             var api = factory.GetFwDataMiniLcmApi(project, false);
+            if (CustomField is not null)
+            {
+                var field = new FieldDescription(api.Cache)
+                {
+                    Class = LexSenseTags.kClassId, Name = CustomField, Userlabel = CustomField, HelpString = "", Type = CellarPropertyType.String, WsSelector = WritingSystemServices.kwsAnal
+                };
+                NonUndoableUnitOfWorkHelper.Do(api.Cache.ActionHandlerAccessor, field.UpdateCustomField);
+            }
             LiteWord = await CreateWord(api);
             FieldWorksWord = await CreateWord(api);
             api.Save();
@@ -58,14 +81,16 @@ public sealed class SyncSimulationTemplate : IAsyncLifetime
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
     }
 
-    private static async Task<SyncSimulation.Word> CreateWord(IMiniLcmApi api)
+    private async Task<SyncSimulation.Word> CreateWord(IMiniLcmApi api)
     {
         var entry = await api.CreateEntry(new Entry
         {
             LexemeForm = { { "en", "word" } },
             Senses = [new Sense { Gloss = { { "en", SyncSimulation.InitialGloss } } }]
         });
-        return new(entry.Id, entry.Senses.Single().Id);
+        var word = new SyncSimulation.Word(entry.Id, entry.Senses.Single().Id);
+        if (CustomField is not null) await SyncSimulation.SetCustomText(api, word, CustomField, SyncSimulation.InitialGloss);
+        return word;
     }
 
     public Task DisposeAsync()
@@ -258,9 +283,23 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     public async Task EditInLite(Word word, string gloss)
     {
-        await InLexbox(async (api, _) => await api.UpdateSense(word.EntryId, word.SenseId,
-            new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], gloss)));
+        await InLexbox(async (api, _) => await SetGloss(api, word, gloss));
     }
+
+    private async Task SetGloss(IMiniLcmApi api, Word word, string gloss)
+    {
+        if (template.CustomField is { } field) await SetCustomText(api, word, field, gloss);
+        else await api.UpdateSense(word.EntryId, word.SenseId, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], gloss));
+    }
+
+    public static Task SetCustomText(IMiniLcmApi api, Word word, string field, string text, string ws = "en") =>
+        api.SetCustomFieldTexts<Sense>(word.EntryId, word.SenseId, [new(CustomFieldId(field), ws, new RichString(text, ws))]);
+
+    public static Guid CustomFieldId(string name) => CustomFieldDefinition.MakeId(CustomFieldClass.Sense, CustomFieldType.SingleText, name);
+
+    private string Gloss(Sense? sense) => template.CustomField is { } field
+        ? sense!.CustomFields!.Texts[CustomFieldId(field)].Single().Value.GetPlainText()
+        : sense!.Gloss["en"];
 
     /// <summary>An edit that reaches FwHeadless' own Harmony database at any time, e.g. through the lexicon API or a Harmony sync</summary>
     public async Task EditOnServer(string gloss)
@@ -268,7 +307,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         await using var services = BuildServices();
         await using var scope = services.CreateAsyncScope();
         var api = await scope.ServiceProvider.OpenCrdtProject(ServerProject);
-        await api.UpdateSense(LiteWord.EntryId, LiteWord.SenseId, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], gloss));
+        await SetGloss(api, LiteWord, gloss);
     }
 
     /// <summary>Everything else keeps working: reading that database, and the fork</summary>
@@ -302,8 +341,8 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     {
         var glosses = new Glosses("", "");
         await InLexbox(async (api, _) => glosses = new Glosses(
-            (await api.GetSense(LiteWord.EntryId, LiteWord.SenseId))!.Gloss["en"],
-            (await api.GetSense(FieldWorksWord.EntryId, FieldWorksWord.SenseId))!.Gloss["en"]));
+            Gloss(await api.GetSense(LiteWord.EntryId, LiteWord.SenseId)),
+            Gloss(await api.GetSense(FieldWorksWord.EntryId, FieldWorksWord.SenseId))));
         return glosses;
     }
 
@@ -311,8 +350,8 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     {
         await using var scope = LexboxServices.CreateAsyncScope();
         var snapshot = await scope.ServiceProvider.GetRequiredService<ProjectSnapshotService>().GetProjectSnapshot(FwDataProject);
-        string Gloss(Word word) => snapshot!.Entries.Single(e => e.Id == word.EntryId).Senses.Single().Gloss["en"];
-        return new(Gloss(LiteWord), Gloss(FieldWorksWord));
+        string GlossOf(Word word) => Gloss(snapshot!.Entries.Single(e => e.Id == word.EntryId).Senses.Single());
+        return new(GlossOf(LiteWord), GlossOf(FieldWorksWord));
     }
 
     /// <summary>What Lexbox has, and so everyone who uses FW Lite</summary>
@@ -355,11 +394,15 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         return new(GlossElement(document, LiteWord).Value, GlossElement(document, FieldWorksWord).Value);
     }
 
-    private static XElement GlossElement(XDocument fwdata, Word word) => fwdata.Root!.Elements("rt")
-        .Single(rt => rt.Attribute("guid")!.Value == word.SenseId.ToString())
-        .Element("Gloss")!.Elements("AUni").Single(uni => uni.Attribute("ws")!.Value == "en");
+    private XElement GlossElement(XDocument fwdata, Word word)
+    {
+        var sense = fwdata.Root!.Elements("rt").Single(rt => rt.Attribute("guid")!.Value == word.SenseId.ToString());
+        return template.CustomField is { } field
+            ? sense.Elements("Custom").Single(c => c.Attribute("name")!.Value == field).Descendants("Run").Single()
+            : sense.Element("Gloss")!.Elements("AUni").Single(uni => uni.Attribute("ws")!.Value == "en");
+    }
 
-    private async Task InLexbox(Func<IMiniLcmApi, DataModel, Task> action)
+    public async Task InLexbox(Func<IMiniLcmApi, DataModel, Task> action)
     {
         await using var scope = LexboxServices.CreateAsyncScope();
         var api = await scope.ServiceProvider.OpenCrdtProject(_lexboxProject);

@@ -93,6 +93,12 @@ morph types are synced before entries, because entries reference them. Complex f
 reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
+**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label and
+type, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
+(dates, numbers, lists, paragraphs) are only listed by name. Because a field that disappears takes all its
+texts along, the job fails before it changes anything if FW Lite doesn't have the same fields as FieldWorks, or lost one that FieldWorks still
+has. A snapshot from before custom fields were synced says nothing about their texts, so the first merge after that only adds.
+
 ## Failure modes
 
 A job ends in success (with counts of the changes made on each side) or a failure that names the step: the

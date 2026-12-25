@@ -224,7 +224,7 @@ This orchestrates the bidirectional sync:
    - If snapshot is generated from wrong source, future syncs will be wrong
 
 2. **Order of sync operations matters**
-   - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries
+   - CustomFieldDefinitions → WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries
    - Entries depend on the others; sync them last
 
 3. **Complex forms sync is two-phase**
@@ -239,6 +239,11 @@ This orchestrates the bidirectional sync:
 5. **Null `CustomFields` is not empty `CustomFields`**
    - Null means "not known" (an older record or plugin, or a bridge that doesn't read them): nothing is written. Empty means "no values": the other side's are cleared
    - So never replace null with an empty map on an object that is on its way in. Stored CRDT objects always have a map
+   - The one exception is the snapshot: `CustomFieldsSync` gives an old one empty maps, so that its first sync adds all of FieldWorks' texts
+
+6. **Custom field definitions go one way, FwData → CRDT, and first** (`CustomFieldsSync`)
+   - If the CRDT lacks a field, all its texts look cleared there. The sync throws before it writes to FwData; never soften that
+   - The way out when a field was deleted in the CRDT: take it out of `CustomFieldDefinitions` in the project snapshot, and the next sync brings it back with FieldWorks' texts. Regenerating the snapshot at a later commit works too, but undoes FW Lite edits that weren't merged yet
 
 ### FLEx reparents objects, guid-intact
 
