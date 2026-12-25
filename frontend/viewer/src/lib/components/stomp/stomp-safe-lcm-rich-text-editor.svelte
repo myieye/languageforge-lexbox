@@ -6,6 +6,7 @@
   import {onEditorCommit} from '../editor/editor-root.svelte';
   import LcmRichTextEditor from '../lcm-rich-text-editor/lcm-rich-text-editor.svelte';
   import {useIdleService} from '$lib/services/idle-service.svelte';
+  import {onceMoved} from '$lib/utils/keep-focus';
   import {useRootLocation} from '$lib/services/root-location-service';
 
   type Props = ComponentProps<typeof LcmRichTextEditor> & {onchange: () => void};
@@ -42,9 +43,7 @@
   bind:value={guard.value}
   {...mergeProps(
     {
-      onchange: () => {
-        commitAnyChanges();
-      },
+      onchange: () => onceMoved(commitAnyChanges),
     },
     rest,
   )}

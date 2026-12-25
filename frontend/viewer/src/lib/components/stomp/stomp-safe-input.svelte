@@ -6,6 +6,7 @@
   import {mergeProps} from 'bits-ui';
   import {onEditorCommit} from '../editor/editor-root.svelte';
   import {useIdleService} from '$lib/services/idle-service.svelte';
+  import {onceMoved} from '$lib/utils/keep-focus';
 
   type Props = ComponentProps<typeof Input> & {onchange: () => void};
 
@@ -28,6 +29,11 @@
 
   let ref = $state<HTMLInputElement | null>(null);
 
+  function onLeavingField() {
+    // A refresh that removes the field reports its text itself
+    onceMoved(() => ref && commitAnyChanges());
+  }
+
   // A refresh can bring back the same text in another encoding. Writing that to the input being typed in
   // would move the caret and break a composition (e.g. Korean).
   function shownValue() {
@@ -41,10 +47,10 @@
   bind:value={shownValue, (newValue) => (guard.value = newValue)}
   {...mergeProps(
     {
-      onchange: commitAnyChanges,
+      onchange: onLeavingField,
       // The browser reports no change when the text is as it was at focus, but a hidden page may have saved in between.
       // Untracked, because removing a focused input fires blur inside the Svelte update that removes it.
-      onblur: () => untrack(commitAnyChanges),
+      onblur: () => untrack(onLeavingField),
     },
     rest,
   )}
