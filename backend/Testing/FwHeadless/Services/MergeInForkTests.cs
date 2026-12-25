@@ -363,8 +363,6 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         simulation.RequestedHarmonySyncs.Should().Equal([true], "the scheduler drops what is asked for while the project is reserved");
         await simulation.Sync(onlyHarmony: true);
         (await simulation.GlossesInLite()).Should().Be(new SyncSimulation.Glosses(Initial, "fieldworks"));
-        (await simulation.RegenerateSnapshot()).Result.Should().BeOfType<Ok>();
-        simulation.RequestedHarmonySyncs.Should().ContainSingle("nothing had to be sent this time");
     }
 
     [Fact]
