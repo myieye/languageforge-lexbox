@@ -1,5 +1,11 @@
 import type { OpenWebViewOptions, WebViewProps } from '@papi/core';
-import type { IEntryService, IProjectModel, LexiconEntriesChanged, SuccessHolder } from 'lexicon';
+import type {
+  IEntryService,
+  IProjectModel,
+  LexiconAuthenticationChanged,
+  LexiconEntriesChanged,
+  SuccessHolder,
+} from 'lexicon';
 import type {
   AuthServerStatus,
   DownloadAndSelectResult,
@@ -38,6 +44,15 @@ declare module 'lexicon' {
     /** Entries added or edited, a change to one of their senses included. */
     changedEntryIds: string[];
     deletedEntryIds: string[];
+  }
+
+  /** A sign-in, sign-out or expired session. Read `lexicon.authServers` for the state it led to. */
+  export interface LexiconAuthenticationChanged {
+    /**
+     * The Lexbox server concerned: the `server.id` of a `lexicon.authServers` item. Missing when
+     * any server's state may have changed, as when FW Lite answers again after an interruption.
+     */
+    authority?: string;
   }
 
   export interface LexiconRef {
@@ -260,6 +275,8 @@ declare module 'papi-shared-types' {
   }
 
   export interface NetworkEvents {
+    /** Emitted when the user signs in to or out of a Lexbox server, or a session expires. */
+    'lexicon.onAuthenticationChanged': LexiconAuthenticationChanged;
     /**
      * Emitted when entries of a lexicon change, so that what was read through
      * `lexicon.entryService` can be read again.

@@ -94,6 +94,8 @@ export default function LexiconPicker({
   const [error, setError] = useState('');
   const [pendingKey, setPendingKey] = useState('');
   const [busy, setBusy] = useState<'none' | 'saving' | 'downloading'>('none');
+  // Kept apart from the selection, whose row can leave the list during the download.
+  const [downloadingName, setDownloadingName] = useState('');
   const [pendingDelete, setPendingDelete] = useState<IProjectModel | undefined>();
   const [deleting, setDeleting] = useState(false);
   const [deleteNotice, setDeleteNotice] = useState('');
@@ -227,6 +229,7 @@ export default function LexiconPicker({
       setError(localizedStrings['%lexicon_selectLexicon_downloadFailed%']);
       return;
     }
+    setDownloadingName(name);
     setBusy('downloading');
     // eslint-disable-next-line promise/catch-or-return
     downloadAndSelect(authority, project.code)
@@ -280,8 +283,7 @@ export default function LexiconPicker({
         <div className="tw:flex tw:items-center tw:gap-2">
           <Spinner className="tw:h-4 tw:w-4" />
           <h3 className="tw:font-semibold">
-            {localizedStrings['%lexicon_selectLexicon_downloading%']}{' '}
-            {selected?.project.name || selected?.project.code} ...
+            {localizedStrings['%lexicon_selectLexicon_downloading%']} {downloadingName} ...
           </h3>
         </div>
         <p className="tw:text-sm tw:text-muted-foreground">
