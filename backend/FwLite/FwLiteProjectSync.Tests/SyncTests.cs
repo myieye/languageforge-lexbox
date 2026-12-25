@@ -242,6 +242,79 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task CanSyncAfterTheOnlySenseMovesToItsOwnEntryInFieldWorks()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var sense = (await fwdataApi.GetEntry(_testEntry.Id))!.Senses.Single();
+
+        await fwdataApi.MoveSense(_testEntry.Id, sense.Id, new BetweenPosition(null, null));
+
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        (result.CrdtChanges, result.FwdataChanges).Should().Be((0, 0));
+        (await crdtApi.GetEntry(_testEntry.Id))!.Senses.Select(s => s.Id).Should().Equal(sense.Id);
+    }
+
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CanSyncManySenseMovesAtOnceWithEditsOnTheOtherSide(bool movedInFieldWorks)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var first = await fwdataApi.CreateEntry(EntryWithSenses("first", "swap 1", "stays", "to new"));
+        var second = await fwdataApi.CreateEntry(EntryWithSenses("second", "swap 2"));
+        var deleted = await fwdataApi.CreateEntry(EntryWithSenses("deleted", "rescued 1", "rescued 2"));
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var (swap1, stays, toNew) = (first.Senses[0], first.Senses[1], first.Senses[2]);
+        var swap2 = second.Senses[0];
+
+        IMiniLcmApi moving = movedInFieldWorks ? fwdataApi : crdtApi;
+        IMiniLcmApi editing = movedInFieldWorks ? crdtApi : fwdataApi;
+        await moving.MoveSense(second.Id, swap1.Id, new BetweenPosition(null, swap2.Id), MoveKind.Reparent);
+        await moving.MoveSense(first.Id, swap2.Id, new BetweenPosition(null, stays.Id), MoveKind.Reparent);
+        var created = await moving.CreateEntry(new Entry { LexemeForm = { { "en", "created" } } });
+        await moving.MoveSense(created.Id, toNew.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await moving.MoveSense(second.Id, deleted.Senses[0].Id, new BetweenPosition(swap1.Id, null), MoveKind.Reparent);
+        await moving.MoveSense(created.Id, deleted.Senses[1].Id, new BetweenPosition(toNew.Id, null), MoveKind.Reparent);
+        await moving.DeleteEntry(deleted.Id);
+        foreach (var (entry, sense) in new[] { (first, swap1), (second, swap2), (first, toNew), (deleted, deleted.Senses[0]) })
+        {
+            var edited = sense.Copy();
+            edited.Gloss["en"] += " edited";
+            await editing.UpdateSense(entry.Id, sense, edited);
+        }
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+        foreach (var api in new IMiniLcmApi[] { crdtApi, fwdataApi })
+        {
+            (await Glosses(api, first)).Should().Equal("swap 2 edited", "stays");
+            (await Glosses(api, second)).Should().Equal("swap 1 edited", "rescued 1 edited");
+            (await Glosses(api, created)).Should().Equal("to new edited", "rescued 2");
+            (await api.GetEntry(deleted.Id)).Should().BeNull();
+        }
+
+        projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var repeated = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        (repeated.CrdtChanges, repeated.FwdataChanges).Should().Be((0, 0));
+
+        static Entry EntryWithSenses(string lexeme, params string[] glosses) => new()
+        {
+            LexemeForm = { { "en", lexeme } },
+            Senses = [.. glosses.Select(gloss => new Sense { Gloss = { { "en", gloss } } })]
+        };
+        static async Task<string[]> Glosses(IMiniLcmApi api, Entry entry) =>
+            [.. (await api.GetEntry(entry.Id))!.Senses.Select(s => s.Gloss["en"])];
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task SyncDryRun_NoChangesAreSynced()
     {
         var crdtApi = _fixture.CrdtApi;
