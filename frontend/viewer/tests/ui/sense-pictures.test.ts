@@ -603,7 +603,8 @@ test.describe('Sense pictures', () => {
     });
   }
 
-  test('a new picture that got no answer is found again when its file is chosen again, with what others added', async ({page}) => {
+  /** Submits a new picture of "ambuka" that is saved, but whose answer never comes. */
+  async function addWithoutAnswer(page: Page, caption: string) {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
     await projectPage.selectEntryByFilter('ambuka');
@@ -615,7 +616,7 @@ test.describe('Sense pictures', () => {
     }
     await choose();
     await dialog.locator('.ProseMirror').first().click();
-    await page.keyboard.type('mine');
+    await page.keyboard.type(caption);
     await page.evaluate(() => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       const createPicture = api.createPicture.bind(api);
@@ -626,13 +627,19 @@ test.describe('Sense pictures', () => {
       };
     });
     await dialog.getByRole('button', {name: 'Submit'}).click();
-    await expect(picturesField).toContainText('mine');
+    await expect(picturesField).toContainText(caption);
     await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
     await expect(page.getByText('The change may not have been saved.')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
+    return {projectPage, picturesField, dialog, choose};
+  }
+
+  for (const close of ['Escape', 'Cancel']) test(`a new picture that got no answer is found again when its file is chosen again after ${close}, with what others added`, async ({page}) => {
+    const {dialog, choose} = await addWithoutAnswer(page, 'mine');
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else await dialog.getByRole('button', {name: 'Cancel'}).press('Enter');
     await expect(dialog).toHaveCount(0);
     await page.evaluate(async () => {
-      window.dispatchEvent(new Event('fwlite-connection-restored'));
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!;
       const after = structuredClone(entry);
@@ -648,6 +655,41 @@ test.describe('Sense pictures', () => {
       .find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!
       .senses.flatMap((s) => s.pictures).map((p) => Object.values(p.caption).map((text) => text.spans[0].text).sort()));
     expect(captions).toEqual([['mine', 'theirs']]);
+  });
+
+  test('the file of a new picture that got no answer makes another picture in another word, or once that one is deleted', async ({page}) => {
+    const {projectPage, picturesField, dialog, choose} = await addWithoutAnswer(page, 'first');
+    await dialog.getByRole('button', {name: 'Cancel'}).press('Enter');
+    await expect(dialog).toHaveCount(0);
+    const submit = dialog.getByRole('button', {name: 'Submit'});
+    function idsOf(word: string) {
+      return page.evaluate((text) => (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]})._entries
+        .find((e) => Object.values(e.lexemeForm).includes(text) || Object.values(e.citationForm).includes(text))!
+        .senses.flatMap((s) => s.pictures ?? []).map((p) => p.id), word);
+    }
+    const [first] = await idsOf('ambuka');
+
+    await projectPage.selectEntryByFilter('nyumba');
+    await expect(picturesField).toContainText('A traditional house');
+    await choose();
+    await submit.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    const others = await idsOf('nyumba');
+    expect(others).toHaveLength(3);
+    expect(others).not.toContain(first);
+
+    await projectPage.selectEntryByFilter('ambuka');
+    await expect(picturesField).toContainText('first');
+    await openPictureMenu(page, picturesField);
+    await page.getByRole('menuitem', {name: 'Delete'}).click();
+    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete Picture', exact: true}).click();
+    await expect(picturesField.locator('figure')).toHaveCount(0);
+    await choose();
+    await submit.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    const again = await idsOf('ambuka');
+    expect(again).toHaveLength(1);
+    expect(again).not.toContain(first);
   });
 
   test('a caption takes no typing while it is being saved', async ({page}) => {

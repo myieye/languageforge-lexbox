@@ -88,7 +88,8 @@
     editingPictureId = undefined;
     draftFile = file;
     const sent = sentPictures.newestFirst.find((s) => s.draftId === draftIdOf(file));
-    draftPicture = {id: sent?.picture.id ?? randomId(), mediaUri, caption: {}};
+    const existing = pictures.find((p) => p.id === sent?.picture.id);
+    draftPicture = {id: sent?.picture.id ?? randomId(), mediaUri, caption: $state.snapshot(existing?.caption) ?? {}};
     editDialogOpen = true;
   }
 
@@ -177,7 +178,9 @@
       const created = await send(() => createPicture({...after, mediaUri}));
       if (!created) return false;
       sentPictures.delete(created.id);
-      pictures = [...pictures.filter((p) => p.id !== created.id), created];
+      pictures = pictures.some((p) => p.id === created.id)
+        ? pictures.map((p) => (p.id === created.id ? created : p))
+        : [...pictures, created];
       return true;
     } finally {
       busyAction = null;
