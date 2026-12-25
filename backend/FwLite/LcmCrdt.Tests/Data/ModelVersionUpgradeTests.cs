@@ -135,15 +135,14 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             UPDATE "Snapshots" SET "EntityIsDeleted" = 1, "Entity" = json_set("Entity", '$.Obj.DeletedAt', '2026-01-01T00:00:00+00:00')
             WHERE "EntityId" = {closesLoop}
             """);
-        await StoreModelVersion(2);
+        await StoreModelVersion(_fixture.DataModel, 2);
         (await ComponentEntries(other)).Should().BeEquivalentTo([a.Id, b.Id, a.Id]);
         (await ComponentEntries(c)).Should().BeEmpty();
 
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
         result.StoredVersion.Should().Be(2);
-        result.FullRegeneration.Should().BeFalse();
-        result.OldestInvalidatedCommit.Should().NotBeNull();
+        result.FullRegeneration.Should().BeTrue();
         (await ComponentEntries(other)).Should().BeEquivalentTo([a.Id, b.Id, c.Id]);
         (await ComponentEntries(c)).Should().Equal(a.Id);
         var upgraded = await Snapshots();
@@ -161,13 +160,14 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
     private async Task Execute(FormattableString sql) =>
         (await _fixture.DbContext.Database.ExecuteSqlAsync(sql)).Should().Be(1);
 
-    private async Task StoreModelVersion(int version)
+    /// <summary>Makes the database look like one that an app at this version used last</summary>
+    internal static async Task StoreModelVersion(DataModel dataModel, int version)
     {
-        var stored = (await _fixture.DataModel.GetLocalState<JsonNode>(ModelVersionsKey))!;
+        var stored = (await dataModel.GetLocalState<JsonNode>(ModelVersionsKey))!;
         var versions = stored["Versions"]!.AsArray();
         while (versions.Count > version + 1) versions.RemoveAt(versions.Count - 1);
         stored["Version"] = version;
-        await _fixture.DataModel.SetLocalState(ModelVersionsKey, stored);
+        await dataModel.SetLocalState(ModelVersionsKey, stored);
     }
 
     /// <summary>

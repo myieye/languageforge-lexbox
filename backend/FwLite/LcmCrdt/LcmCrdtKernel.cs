@@ -473,7 +473,8 @@ public static class LcmCrdtKernel
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
-            .Add(ComponentLinksModelVersion, "Component links", v => v
+            //major, because older apps dropped edits that they had stored in camelCase, see ReceivedPatchReplayTests
+            .AddMajor(ComponentLinksModelVersion, "Component links", v => v
                 //a link takes its entry from its sense, and loops through a sense are kept. Only for links added from this version on
                 .Change<AddEntryComponentChange>());
 
