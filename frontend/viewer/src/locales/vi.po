@@ -422,8 +422,13 @@ msgstr ""
 #. Action: Opens file picker to upload MP3/WAV/etc
 #: src/lib/components/audio/AudioDialog.svelte
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/field-editors/audio-input.svelte
 msgid "Add audio"
 msgstr "Thêm âm thanh"
+
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Add audio ({0})"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Add part of"
@@ -2288,6 +2293,11 @@ msgstr ""
 msgid "Font"
 msgstr ""
 
+#: src/lib/components/field-editors/multi-ws-input.svelte
+#: src/lib/components/field-editors/rich-multi-ws-input.svelte
+msgid "For {0}"
+msgstr ""
+
 #. Contact information in feedback dialog
 #: src/lib/about/FeedbackDialog.svelte
 msgid "For any other inquiries, feel free to send us an email."
@@ -2442,6 +2452,10 @@ msgstr "Trợ giúp & Thêm thông tin"
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Hide"
 msgstr "Ẩn"
+
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Hide player"
+msgstr ""
 
 #. Button in the activity view's change preview. It hides again the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -3427,6 +3441,10 @@ msgstr ""
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "Một commit của FieldWorks Classic có thể gồm các thay đổi trên nhiều mục hoặc trường. Ngược lại, một commit có thể chỉ ảnh hưởng tới dữ liệu không được đồng bộ tới FieldWorks Lite."
+
+#: src/lib/components/field-editors/field-audio-dialog.svelte
+msgid "One recording for: {0}"
+msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
@@ -4552,6 +4570,10 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Show or hide captions"
 msgstr "Hiển thị hoặc ẩn chú thích"
+
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Show player"
+msgstr ""
 
 #. Floating button over the entries list, shown when the selected entry is off screen. Scrolls back to it.
 #: src/project/browse/ShowSelectedButton.svelte

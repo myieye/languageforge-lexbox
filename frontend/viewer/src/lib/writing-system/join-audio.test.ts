@@ -1,14 +1,14 @@
 import {describe, expect, it} from 'vitest';
 
-import {joinAudio, spokenForm} from './join-audio';
+import {audioLabel, joinAudio, spokenForm} from './join-audio';
 
 const ws = (wsId: string) => ({wsId, isAudio: wsId.toLowerCase().includes('-zxxx-') && wsId.includes('audio')});
 
 /** One line per row: "text", "text + audio" or "audio (its texts)" */
 function rows(...wsIds: string[]) {
   return joinAudio(wsIds.map(ws)).map((row) => {
-    if (row.kind === 'text') return row.audio ? `${row.ws.wsId} + ${row.audio.wsId}` : row.ws.wsId;
-    return `${row.ws.wsId} (${row.writtenAs.map((text) => text.wsId).join()})`;
+    if (row.kind === 'text') return row.audio ? `${row.ws.wsId} + ${row.audio.ws.wsId}` : row.ws.wsId;
+    return `${row.ws.wsId} (${row.audio.writtenAs.map((text) => text.wsId).join()})`;
   });
 }
 
@@ -84,12 +84,24 @@ describe('joinAudio', () => {
         .sort((a, b) => a.order - b.order)
         .map(({code}) => ws(code));
       const result = joinAudio(shuffled);
-      const shown = result.flatMap((row) => (row.kind === 'text' && row.audio ? [row.ws, row.audio] : [row.ws]));
+      const shown = result.flatMap((row) => (row.kind === 'text' && row.audio ? [row.ws, row.audio.ws] : [row.ws]));
       expect(shown.map((x) => x.wsId).sort()).toEqual(shuffled.map((x) => x.wsId).sort());
       expect(result.filter((row) => row.kind === 'text').map((row) => row.ws)).toEqual(
         shuffled.filter((x) => !x.isAudio),
       );
       expect(result.every((row) => (row.kind === 'audio') === row.ws.isAudio)).toBe(true);
     }
+  });
+});
+
+describe('audioLabel', () => {
+  const recording = {...ws('sr-Zxxx-x-audio'), abbreviation: 'Aud'};
+  const latin = {...ws('sr-Latn'), abbreviation: 'Lat'};
+  const cyrillic = {...ws('sr-Cyrl'), abbreviation: 'Cyr'};
+
+  it('is the text only if there is exactly one', () => {
+    expect(audioLabel({ws: recording, writtenAs: []})).toBe('Aud');
+    expect(audioLabel({ws: recording, writtenAs: [latin]})).toBe('Lat');
+    expect(audioLabel({ws: recording, writtenAs: [latin, cyrillic]})).toBe('Aud');
   });
 });

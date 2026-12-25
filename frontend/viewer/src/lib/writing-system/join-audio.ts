@@ -3,11 +3,15 @@ import type {ReadonlyDeep} from 'type-fest';
 
 type WritingSystem = ReadonlyDeep<Pick<IWritingSystem, 'wsId' | 'isAudio'>>;
 
+export type AudioTarget<T extends WritingSystem> = {
+  ws: T;
+  /** The writing systems it belongs to: none if that is unclear */
+  writtenAs: T[];
+};
+
 export type FieldRow<T extends WritingSystem> =
-  /** `audio` belongs to this writing system only */
-  | {kind: 'text'; ws: T; audio?: T}
-  /** `writtenAs` has all the writing systems the audio belongs to: several, or none if that is unclear */
-  | {kind: 'audio'; ws: T; writtenAs: T[]};
+  | {kind: 'text'; ws: T; /** Belongs to this text only */ audio?: AudioTarget<T>}
+  | {kind: 'audio'; ws: T; audio: AudioTarget<T>};
 
 /**
  * What a recording and a text must share to belong together: language, region and variant, but not the script.
@@ -28,23 +32,28 @@ export function spokenForm(wsId: string): string {
 export function joinAudio<T extends WritingSystem>(shown: readonly T[]): FieldRow<T>[] {
   const written = shown.filter((ws) => !ws.isAudio);
   const audio = shown.filter((ws) => ws.isAudio);
-  const joined = new Map<T, T[]>();
-  for (const ws of audio) {
+  const targets = audio.map((ws): AudioTarget<T> => {
     const form = spokenForm(ws.wsId);
     const isUnclear = audio.some((other) => other !== ws && spokenForm(other.wsId) === form);
-    joined.set(ws, isUnclear ? [] : written.filter((text) => spokenForm(text.wsId) === form));
-  }
+    return {ws, writtenAs: isUnclear ? [] : written.filter((text) => spokenForm(text.wsId) === form)};
+  });
 
   return shown.flatMap((ws): FieldRow<T>[] => {
-    if (ws.isAudio) return joined.get(ws)!.length ? [] : [{kind: 'audio', ws, writtenAs: []}];
-    const recording = audio.find((candidate) => joined.get(candidate)!.includes(ws));
-    if (!recording) return [{kind: 'text', ws}];
-    const writtenAs = joined.get(recording)!;
-    if (writtenAs.length === 1) return [{kind: 'text', ws, audio: recording}];
-    if (writtenAs.at(-1) !== ws) return [{kind: 'text', ws}];
+    if (ws.isAudio) {
+      const own = targets.find((target) => target.ws === ws)!;
+      return own.writtenAs.length ? [] : [{kind: 'audio', ws, audio: own}];
+    }
+    const target = targets.find(({writtenAs}) => writtenAs.includes(ws));
+    if (target?.writtenAs.length === 1) return [{kind: 'text', ws, audio: target}];
+    if (target?.writtenAs.at(-1) !== ws) return [{kind: 'text', ws}];
     return [
       {kind: 'text', ws},
-      {kind: 'audio', ws: recording, writtenAs},
+      {kind: 'audio', ws: target.ws, audio: target},
     ];
   });
+}
+
+/** What to call it: a recording that is shown inside a text goes by the name of the text */
+export function audioLabel<T extends WritingSystem & {readonly abbreviation: string}>({ws, writtenAs}: AudioTarget<T>) {
+  return (writtenAs.length === 1 ? writtenAs[0] : ws).abbreviation;
 }
