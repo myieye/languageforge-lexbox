@@ -139,7 +139,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                     var sense = Pick(senses).Id;
                     await Commit(device, random.Next(2) == 0
                         ? new CreateExampleSentenceChange(new ExampleSentence { Id = New("e"), Order = 2 }, sense)
-                        : new CreateSensePictureChange(new Picture { Id = New("p"), MediaUri = new MediaUri(Guid.NewGuid(), "test") }, sense));
+                        : new CreateSensePictureChange(new Picture { Id = New("p"), MediaUri = new MediaUri(Names.Last().Key, "test") }, sense));
                     Did($"adds {Names.Last().Value} to {Names[sense]}");
                     break;
                 case 5 when a != b:
@@ -200,7 +200,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             List<string> lost = [];
             foreach (var (id, name) in Names)
             {
-                if (words.Senses.Any(s => s.Pictures.Any(p => p.Id == id))) continue;
+                if (words.Senses.Any(s => s.Pictures.Any(p => p.Id == id || p.MediaUri.FileId == id))) continue;
                 if (!await IsThere(id)) lost.Add(name);
             }
             return [.. lost];

@@ -6,9 +6,10 @@ namespace LcmCrdt.Changes;
 
 /// <summary>
 /// Deletes an object whose content was moved to another one of its kind (<see cref="RepointChange{T}"/>), and remembers where that is.
-/// What is stored inside it follows with <see cref="TakeMergedChange{T}"/>. Does nothing if that would lose something: when the other object is gone,
-/// also when it was merged itself, because the chosen values were written to it; or when something still points at this one,
-/// which the author of the merge can't have known. Then both stay, and can be merged again.
+/// What is stored inside it (pictures, semantic domains, publications, complex form types) was added to the other one before, with the ordinary changes.
+/// Does nothing if that would lose something: when the other object is gone, also when it was merged itself, because the chosen values
+/// were written to it; or when this one still has something the other one lacks, which the author of the merge can't have known.
+/// Then both stay, and can be merged again.
 /// </summary>
 public class MergeChange<T>(Guid entityId, Guid intoId) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
@@ -20,12 +21,21 @@ public class MergeChange<T>(Guid entityId, Guid intoId) : EditChange<T>(entityId
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
     {
         if (entity.DeletedAt is not null) return;
-        if (IntoId == EntityId || await context.GetSnapshot(IntoId) is not { EntityIsDeleted: false, Entity.DbObject: T }) return;
-        if (await StillHasSomething(entity, context)) return;
+        if (IntoId == EntityId || await context.GetSnapshot(IntoId) is not { EntityIsDeleted: false, Entity.DbObject: T into }) return;
+        if (HasWhatTheOtherLacks(entity, into) || await StillHasSomething(entity, context)) return;
 
         entity.DeletedAt = context.Commit.DateTime;
         entity.MergedIntoId = IntoId;
     }
+
+    private static bool HasWhatTheOtherLacks(T entity, T into) => (entity, into) switch
+    {
+        (Sense sense, Sense other) => sense.Pictures.Any(p => !other.HasPicture(p))
+            || sense.SemanticDomains.ExceptBy(other.SemanticDomains.Select(d => d.Id), d => d.Id).Any(),
+        (Entry entry, Entry other) => entry.PublishIn.ExceptBy(other.PublishIn.Select(p => p.Id), p => p.Id).Any()
+            || entry.ComplexFormTypes.ExceptBy(other.ComplexFormTypes.Select(t => t.Id), t => t.Id).Any(),
+        _ => false
+    };
 
     private static async ValueTask<bool> StillHasSomething(T entity, IChangeContext context)
     {
@@ -47,31 +57,7 @@ internal static class Merges
         return id;
     }
 
-    /// <summary>
-    /// Makes a merged sense live again, without its pictures: those are in the sense it was merged into, or wherever they went from there.
-    /// Only when that one is gone, they come back too.
-    /// </summary>
-    /// <returns>false if the entry it should be in is gone</returns>
-    public static async ValueTask<bool> BringBack(this IChangeContext context, Sense sense, Guid entryId)
-    {
-        entryId = await context.FollowMerges(entryId);
-        if (await context.IsObjectDeleted(entryId)) return false;
-        if (await context.GetCurrent<Sense>(await context.FollowMerges(sense.Id)) is { DeletedAt: null }) sense.Pictures = [];
-        sense.EntryId = entryId;
-        sense.DeletedAt = null;
-        return true;
-    }
-
-    /// <summary>Adds those it doesn't have yet, after its own</summary>
-    public static void TakePictures(this Sense sense, IEnumerable<Picture> pictures)
-    {
-        var order = sense.Pictures.Select(p => p.Order).DefaultIfEmpty().Max();
-        foreach (var picture in pictures.Order(Comparer<Picture>.Create(Picture.ComparePictures)))
-        {
-            if (sense.Pictures.Any(p => p.Id == picture.Id)) continue;
-            var copy = picture.Copy();
-            copy.Order = ++order;
-            sense.Pictures.Add(copy);
-        }
-    }
+    /// <summary>The same picture, or a copy of it: a merge copies a picture under a new id, because FieldWorks refuses the same id in two senses</summary>
+    public static bool HasPicture(this Sense sense, Picture picture) =>
+        sense.Pictures.Any(p => p.Id == picture.Id || p.MediaUri == picture.MediaUri);
 }

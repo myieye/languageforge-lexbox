@@ -531,9 +531,6 @@ public static class LcmCrdtKernel
                 .Change<RepointChange<ComplexFormComponent>>()
                 .Change<RepointChange<Variant>>()
                 .Change<RepointChange<CommentThread>>()
-                .Change<TakeMergedChange<Entry>>()
-                .Change<TakeMergedChange<Sense>>()
-                .Change<UndoSenseMergeChange>()
                 //what these add to a merged entry or sense goes where it was merged. That also holds for changes from
                 //older apps, which don't know about the merge. It changes nothing in a history without one
                 .Change<CreateSenseChange>()

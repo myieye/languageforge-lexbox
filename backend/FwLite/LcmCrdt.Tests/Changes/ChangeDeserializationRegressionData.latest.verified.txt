@@ -2601,24 +2601,5 @@
     "IntoId": "842027ca-5c9b-6b4d-187f-e197fededd2e",
     "Order": 0.7558394420574988,
     "EntityId": "4932e744-8bda-51b3-744a-586d600f59f2"
-  },
-  {
-    "$type": "TakeMerged:Entry",
-    "FromId": "6bdad27d-88eb-b979-8689-24566ea6bb09",
-    "EntityId": "0acc941d-0336-00a1-1034-2d836dd02bf4"
-  },
-  {
-    "$type": "TakeMerged:Sense",
-    "FromId": "64390635-8a3b-b3b2-f680-94e9f8100d36",
-    "EntityId": "5d1ea536-e4c1-3b54-7eac-263ea72acd02"
-  },
-  {
-    "$type": "UndoSenseMergeChange",
-    "EntryId": "ec282f5e-fbea-f1a3-cf45-a18dd853919e",
-    "FromId": "1237ea0b-a964-0bb8-068f-823c40921995",
-    "PictureIds": [
-      "2e3ef729-77ba-efbc-2708-9f0ec6904910"
-    ],
-    "EntityId": "78ff0605-44f5-4eeb-95b9-bc2034702ef3"
   }
 ]

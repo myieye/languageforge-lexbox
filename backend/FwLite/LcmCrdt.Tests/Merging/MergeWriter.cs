@@ -19,14 +19,35 @@ internal static class MergeWriter
             changes.Add(new RepointChange<Sense>(sense.Id, source, target, ++order));
             if (combine?.TryGetValue(sense.Id, out var into) is not true) continue;
             var exampleOrder = words.Examples.Where(e => e.SenseId == into).Select(e => e.Order).DefaultIfEmpty().Max();
+            var other = words.Senses.Single(s => s.Id == into);
             changes.AddRange([
                 .. words.Examples.Where(e => e.SenseId == sense.Id).Select(e => new RepointChange<ExampleSentence>(e.Id, sense.Id, into, ++exampleOrder)),
                 .. PointingAt(words, sense.Id, into),
-                new MergeChange<Sense>(sense.Id, into),
-                new TakeMergedChange<Sense>(into, sense.Id)
+                .. sense.Pictures.Where(p => !other.HasPicture(p)).Select(p => new CreateSensePictureChange(CopyOf(p, into), into)),
+                .. sense.SemanticDomains.ExceptBy(other.SemanticDomains.Select(d => d.Id), d => d.Id).Select(d => new AddSemanticDomainChange(d, into)),
+                new MergeChange<Sense>(sense.Id, into)
             ]);
         }
-        return [.. changes, .. PointingAt(words, source, target), new MergeChange<Entry>(source, target), new TakeMergedChange<Entry>(target, source)];
+        var (merged, remaining) = (words.Entries.Single(e => e.Id == source), words.Entries.Single(e => e.Id == target));
+        return
+        [
+            .. changes,
+            .. PointingAt(words, source, target),
+            .. merged.PublishIn.ExceptBy(remaining.PublishIn.Select(p => p.Id), p => p.Id).Select(p => new AddPublicationChange(target, p)),
+            .. merged.ComplexFormTypes.ExceptBy(remaining.ComplexFormTypes.Select(t => t.Id), t => t.Id).Select(t => new AddComplexFormTypeChange(target, t)),
+            new MergeChange<Entry>(source, target)
+        ];
+    }
+
+    /// <summary>
+    /// A picture is part of its sense, so the other sense gets a copy. Its id is new, because FieldWorks refuses the same id in two senses,
+    /// and derived, so that two people who merge the same two make the same copy.
+    /// </summary>
+    public static Picture CopyOf(Picture picture, Guid senseId)
+    {
+        var copy = picture.Copy();
+        copy.Id = new Guid(System.Security.Cryptography.MD5.HashData([.. picture.Id.ToByteArray(), .. senseId.ToByteArray()]));
+        return copy;
     }
 
     private static IEnumerable<IChange> PointingAt(Words words, Guid from, Guid into) =>
@@ -98,11 +119,14 @@ internal static class MergeWriter
             {
                 while (await device.Latest(into) is Sense { MergedIntoId: { } next }) into = next;
                 var other = now.Senses.SingleOrDefault(s => s.Id == into);
-                var pictures = sense.Pictures.Select(p => p.Id).Where(id => other?.Pictures.Any(p => p.Id == id) is true).ToArray();
+                var hadPictures = before.Senses.SingleOrDefault(s => s.Id == into)?.Pictures ?? [];
+                var copies = other?.Pictures.Where(p => sense.HasPicture(p)).ExceptBy(hadPictures.Select(p => p.Id), p => p.Id) ?? [];
                 var had = before.Senses.SingleOrDefault(s => s.Id == into)?.SemanticDomains ?? [];
                 changes.AddRange([
-                    new UndoSenseMergeChange(sense.Id, entryId, into, pictures),
-                    .. pictures.Select(id => new RemoveSensePictureChange(id, into)),
+                    // Not created again: that would replace what the undoing person doesn't know, a picture for example
+                    new JsonPatchChange<Sense>(sense.Id, new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)),
+                    new RepointChange<Sense>(sense.Id, sense.EntryId, entryId, old.Order),
+                    .. copies.Select(p => new RemoveSensePictureChange(p.Id, into)),
                     .. sense.SemanticDomains.ExceptBy(had.Select(d => d.Id), d => d.Id).Select(d => new RemoveSemanticDomainChange(d.Id, into))
                 ]);
             }

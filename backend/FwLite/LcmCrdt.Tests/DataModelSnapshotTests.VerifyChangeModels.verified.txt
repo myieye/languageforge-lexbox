@@ -260,18 +260,6 @@
     TypeDiscriminator: SetPartOfSpeechChange
   },
   {
-    DerivedType: TakeMergedChange<Entry>,
-    TypeDiscriminator: TakeMerged:Entry
-  },
-  {
-    DerivedType: TakeMergedChange<Sense>,
-    TypeDiscriminator: TakeMerged:Sense
-  },
-  {
-    DerivedType: UndoSenseMergeChange,
-    TypeDiscriminator: UndoSenseMergeChange
-  },
-  {
     DerivedType: UpdateSensePictureChange,
     TypeDiscriminator: UpdateSensePictureChange
   },

@@ -106,14 +106,13 @@ public record Words(
 {
     /// <summary>
     /// For example <c>A#t(a1:e+p) B() B>A B~a1</c>: word A has comment t and meaning a1 with an example and a picture,
-    /// B is a complex form of A and a variant of a1. Publications, complex form types and semantic domains look like <c>[a word's] a1[a meaning's]</c>
+    /// B is a complex form of A and a variant of a1. <c>+p'</c> is a copy of picture p. Publications, complex form types and semantic domains look like <c>[a word's] a1[a meaning's]</c>
     /// </summary>
     public string Show(IReadOnlyDictionary<Guid, string> names)
     {
         var entries = Entries.Where(e => names.ContainsKey(e.Id)).OrderBy(e => names[e.Id], StringComparer.Ordinal);
         // FieldWorks refuses a second object with the same id, so one picture in two meanings would stop the sync with it
-        Senses.Where(s => names.ContainsKey(s.Id)).SelectMany(s => s.Pictures.Select(p => names[p.Id]))
-            .Should().OnlyHaveUniqueItems("a picture is in one meaning");
+        Senses.SelectMany(s => s.Pictures.Select(p => p.Id)).Should().OnlyHaveUniqueItems("a picture is in one meaning");
         return string.Join(' ', [
             .. entries.Select(e => $"{names[e.Id]}{Set([.. e.PublishIn, .. e.ComplexFormTypes])}{Comments(e.Id)}({string.Join(' ', Named(Senses.Where(s => s.EntryId == e.Id), s => s.Id).Select(ShowSense))})"),
             .. Components.Where(c => names.ContainsKey(c.ComplexFormEntryId))
@@ -127,7 +126,9 @@ public record Words(
         string Set(IEnumerable<IObjectWithId> items) => items.Any() ? $"[{string.Join(' ', Named(items, i => i.Id).Select(i => names[i.Id]))}]" : "";
         string ShowSense(Sense s) => names[s.Id] + Set(s.SemanticDomains) + Comments(s.Id)
             + string.Concat(Named(Examples.Where(e => e.SenseId == s.Id), e => e.Id).Select(e => ":" + names[e.Id]))
-            + string.Concat(Named(s.Pictures, p => p.Id).Select(p => "+" + names[p.Id]));
+            + string.Concat(s.Pictures.Select(PictureName).Order(StringComparer.Ordinal).Select(name => "+" + name));
+        // A copy made by a merge has a new id and the same file
+        string PictureName(Picture p) => names.TryGetValue(p.Id, out var name) ? name : names[p.MediaUri.FileId] + "'";
         string End(Guid entryId, Guid? senseId)
         {
             if (senseId is null) return names[entryId];

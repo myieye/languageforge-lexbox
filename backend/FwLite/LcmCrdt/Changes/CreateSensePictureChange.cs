@@ -49,12 +49,17 @@ public class CreateSensePictureChange: EditChange<Sense>, ISelfNamedType<CreateS
 
     /// <summary>
     /// A picture is part of its sense, and a change can't edit the sense this one was merged into. So that the picture isn't lost,
-    /// the merged sense comes back with that picture, next to the other one.
+    /// the merged sense comes back with it, next to the other one. Not for a picture the other one has: that is the copy
+    /// somebody made who merged the two the other way round.
     /// </summary>
     private async ValueTask<bool> BringBack(Sense sense, IChangeContext context)
     {
         var mergedInto = await context.GetCurrent<Sense>(await context.FollowMerges(sense.Id));
-        if (mergedInto is not { DeletedAt: null } || mergedInto.Pictures.Any(pic => pic.Id == PictureId)) return false;
-        return await context.BringBack(sense, mergedInto.EntryId);
+        if (mergedInto is not { DeletedAt: null } || mergedInto.HasPicture(new Picture { Id = PictureId, MediaUri = MediaUri })) return false;
+        if (await context.IsObjectDeleted(mergedInto.EntryId)) return false;
+        // It keeps its own pictures, though the other one has copies: an undo by someone who doesn't know of this removes those
+        sense.EntryId = mergedInto.EntryId;
+        sense.DeletedAt = null;
+        return true;
     }
 }
