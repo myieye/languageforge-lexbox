@@ -62,6 +62,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         // liblcm would save by itself after 5 minutes, and a sync that stops after that would leave half of a merge in FwData.
         if (!dryRun) fwdata.StopAutoSave();
+        fwdata.ReadCustomFieldValues = true;
 
         // Project snapshot logic/handling is done outside of this class so that Sync vs Import is explicit.
         // We still choose to explicitly verify a consistent state to avoid accidental misuse.
@@ -132,8 +133,11 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
     private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
     {
+        // First, because everything else writes to FwData, and this stops the sync if it would delete texts there
+        var (customFields, crdtChanges) = await CustomFieldsSync.Start(crdtApi, fwdataApi, projectSnapshot, logger);
+
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
-        var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
+        crdtChanges += await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
         var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems, await crdtApi.GetWritingSystems(), fwdataApi);
 
         var currentFwDataPublications = await fwdataApi.GetPublications().ToArrayAsync();
@@ -158,7 +162,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
+        var currentCrdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
+        customFields.KeepTextsThatCrdtDidNotTake(currentFwDataEntries, currentCrdtEntries);
+        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, currentCrdtEntries, fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
     }

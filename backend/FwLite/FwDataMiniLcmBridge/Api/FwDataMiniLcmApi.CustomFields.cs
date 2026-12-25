@@ -10,6 +10,11 @@ namespace FwDataMiniLcmBridge.Api;
 
 public partial class FwDataMiniLcmApi
 {
+    /// <summary>
+    /// The sync and the import switch it on for their own instance. See <see cref="FwDataBridgeReadCustomFieldValues"/>
+    /// </summary>
+    public bool ReadCustomFieldValues { get; set; } = config.Value.ReadCustomFieldValues;
+
     public IAsyncEnumerable<CustomFieldDefinition> GetCustomFieldDefinitions()
     {
         return new[] { LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId }
@@ -55,7 +60,7 @@ public partial class FwDataMiniLcmApi
                 Help = metadata.GetFieldHelp(flid) is { Length: > 0 } help ? help : null,
                 WsSelector = metadata.GetFieldWs(flid),
             };
-            definition.ValuesAreSynced = Config.ReadCustomFieldValues && definition.IsText;
+            definition.ValuesAreSynced = ReadCustomFieldValues && definition.IsText;
             yield return (definition, flid);
         }
     }
@@ -76,7 +81,7 @@ public partial class FwDataMiniLcmApi
     /// <returns>Null when values aren't read, which must not be taken for "no values"</returns>
     private CustomFieldValues? ReadCustomFields(ICmObject obj)
     {
-        if (!Config.ReadCustomFieldValues) return null;
+        if (!ReadCustomFieldValues) return null;
         var values = new CustomFieldValues();
         foreach (var (field, flid) in CustomFields(obj.ClassID))
         {
