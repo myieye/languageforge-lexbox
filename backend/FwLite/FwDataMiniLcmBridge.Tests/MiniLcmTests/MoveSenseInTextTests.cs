@@ -102,6 +102,109 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         words.Should().OnlyContain(word => word.MorphRA == copy);
     }
 
+    /// <summary>LibLCM clears those: the form isn't in the entry that the sense leaves</summary>
+    [Theory]
+    [InlineData(Target.WithoutSenses)]
+    [InlineData(Target.AfterItsSense)]
+    [InlineData(Target.AmongItsSubsenses)]
+    public async Task AWordAnalysedWithAVariant_KeepsItsAnalysis(Target where)
+    {
+        var (sense, targetId, position) = await MovableSense("go", "walk", where);
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        await Api.SetSensePartOfSpeech(sense.Guid, partOfSpeech.Id);
+        var variant = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "went" } } });
+        var variantForm = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(variant.Id).LexemeFormOA;
+        var words = new[] { AnalyseWordAs(sense, variantForm), AnalyseWordAs(sense, variantForm) };
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        foreach (var word in words)
+        {
+            word.MorphRA.Should().BeSameAs(variantForm);
+            word.SenseRA.Should().BeSameAs(sense);
+            word.MsaRA.Should().BeSameAs(sense.MorphoSyntaxAnalysisRA);
+            word.MsaRA.Owner.Guid.Should().Be(targetId);
+        }
+    }
+
+    /// <summary>Earlier versions left the form behind when they moved a sense</summary>
+    [Fact]
+    public async Task ASenseThatReturnsToTheEntryOfItsWordsForm_KeepsIt()
+    {
+        var (sense, targetId, _) = await MovableSense("old", "new", Target.AfterItsSense);
+        var (oldEntry, form) = (sense.Entry, sense.Entry.LexemeFormOA);
+        var wordInText = AnalyseWordAs(sense);
+        Edit(() => Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(targetId).SensesOS[0].SensesOS.Insert(0, sense));
+        wordInText.MorphRA.Should().BeSameAs(form);
+
+        await Api.MoveSense(oldEntry.Guid, sense.Guid, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        wordInText.MorphRA.Should().BeSameAs(form);
+        wordInText.SenseRA.Should().BeSameAs(sense);
+        oldEntry.AlternateFormsOS.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task RandomMoves(int seed)
+    {
+        var random = new Random(seed);
+        var entries = new List<ILexEntry>();
+        var order = new Dictionary<Guid, List<Guid>>();
+        var words = new List<(IWfiMorphBundle Word, ILexSense Sense, IMoForm? Variant)>();
+        var verb = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        var variant = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "variant" } } });
+        var variantForm = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(variant.Id).LexemeFormOA;
+        foreach (var form in new[] { "a", "b", "b", "c" })
+        {
+            var entry = await Api.CreateEntry(new Entry { LexemeForm = { { "en", form } }, Senses = [.. Enumerable.Range(0, 5).Select(i => new Sense { Id = Guid.NewGuid(), Gloss = { { "en", form + i } } })] });
+            entries.Add(Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(entry.Id));
+            // 0 (1 (2) 3) 4
+            Edit(() =>
+            {
+                Senses.GetObject(entry.Senses[1].Id).SensesOS.Add(Senses.GetObject(entry.Senses[2].Id));
+                Senses.GetObject(entry.Senses[0].Id).SensesOS.Add(Senses.GetObject(entry.Senses[1].Id));
+                Senses.GetObject(entry.Senses[0].Id).SensesOS.Add(Senses.GetObject(entry.Senses[3].Id));
+            });
+            order[entry.Id] = [.. entry.Senses.Select(s => s.Id)];
+            foreach (var sense in entry.Senses.Select(s => Senses.GetObject(s.Id)))
+            {
+                if (random.Next(2) == 0) await Api.SetSensePartOfSpeech(sense.Guid, verb.Id);
+                words.Add((AnalyseWordAs(sense), sense, null));
+                if (random.Next(3) == 0) words.Add((AnalyseWordAs(sense, variantForm), sense, variantForm));
+            }
+        }
+
+        for (var i = 0; i < 60; i++)
+        {
+            var from = order.Values.Where(o => o.Count > 0).ElementAt(random.Next(order.Values.Count(o => o.Count > 0)));
+            var senseId = from[random.Next(from.Count)];
+            var target = entries[random.Next(entries.Count)].Guid;
+            var to = order[target];
+            if (from == to) continue;
+            from.Remove(senseId);
+            var index = random.Next(to.Count + 1);
+            var position = new BetweenPosition(index > 0 ? to[index - 1] : null, index < to.Count ? to[index] : null);
+            to.Insert(index, senseId);
+
+            await Api.MoveSense(target, senseId, position, MoveKind.Reparent);
+
+            foreach (var entry in entries) entry.AllSenses.Select(s => s.Guid).Should().Equal(order[entry.Guid]);
+            foreach (var (word, sense, form) in words)
+            {
+                word.SenseRA.Should().BeSameAs(sense);
+                word.MorphRA.Should().NotBeNull();
+                if (form is not null) word.MorphRA.Should().BeSameAs(form);
+                else word.MorphRA.Owner.Should().BeSameAs(sense.Entry);
+                word.MsaRA.Should().BeSameAs(sense.MorphoSyntaxAnalysisRA);
+                if (word.MsaRA is not null) word.MsaRA.Owner.Should().BeSameAs(sense.Entry);
+            }
+            foreach (var entry in entries) entry.AllAllomorphs.Select(f => f.Form.VernacularDefaultWritingSystem.Text).Should().OnlyHaveUniqueItems();
+        }
+    }
+
     private ILexSenseRepository Senses => Cache.ServiceLocator.GetInstance<ILexSenseRepository>();
 
     private async Task<(ILexSense Sense, Guid TargetId, BetweenPosition Position)> MovableSense(string from, string to, Target where)
@@ -119,7 +222,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         });
     }
 
-    private IWfiMorphBundle AnalyseWordAs(ILexSense sense)
+    private IWfiMorphBundle AnalyseWordAs(ILexSense sense, IMoForm? form = null)
     {
         IWfiMorphBundle bundle = null!;
         Edit(() =>
@@ -130,8 +233,9 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
             word.AnalysesOC.Add(analysis);
             bundle = services.GetInstance<IWfiMorphBundleFactory>().Create();
             analysis.MorphBundlesOS.Add(bundle);
-            bundle.MorphRA = sense.Entry.LexemeFormOA;
+            bundle.MorphRA = form ?? sense.Entry.LexemeFormOA;
             bundle.SenseRA = sense;
+            bundle.MsaRA = sense.MorphoSyntaxAnalysisRA;
         });
         return bundle;
     }
