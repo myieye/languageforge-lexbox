@@ -94,24 +94,6 @@ public class MiniLcmRepository(
     public IQueryable<UserComment> UserComments => dbContext.UserComments;
 
 
-    /// <summary>
-    /// Sorts by the name in the first analysis writing system that has one, then by id.
-    /// Row order isn't stable: it changes when snapshots are regenerated.
-    /// </summary>
-    public async Task<T[]> SortByName<T>(IQueryable<T> items, Func<T, MultiString> getName) where T : IObjectWithId
-    {
-        var analysis = await EntityFrameworkQueryableExtensions.ToArrayAsync(
-            WritingSystemsOrdered.Where(ws => ws.Type == WritingSystemType.Analysis));
-        var all = await EntityFrameworkQueryableExtensions.ToArrayAsync(items);
-        return [.. all
-            .OrderBy(item => BestName(getName(item)), TextComparer(analysis.FirstOrDefault()))
-            .ThenBy(item => item.Id)];
-
-        string BestName(MultiString name) => analysis
-            .Select(ws => name.Values.TryGetValue(ws.WsId, out var text) ? text : null)
-            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? string.Empty;
-    }
-
     private WritingSystem? _defaultVernacularWs;
     private WritingSystem? _defaultAnalysisWs;
     public async ValueTask<WritingSystem?> GetWritingSystem(WritingSystemId id, WritingSystemType type)
@@ -129,6 +111,24 @@ public class MiniLcmRepository(
         }
 
         return await AsyncExtensions.FirstOrDefaultAsync(WritingSystemsOrdered, ws => ws.WsId == id && ws.Type == type);
+    }
+
+    /// <summary>
+    /// Sorts by the name in the first analysis writing system that has one, then by id.
+    /// Row order isn't stable: it changes when snapshots are regenerated.
+    /// </summary>
+    public async Task<T[]> SortByName<T>(IQueryable<T> items, Func<T, MultiString> getName) where T : IObjectWithId
+    {
+        var analysis = await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            WritingSystemsOrdered.Where(ws => ws.Type == WritingSystemType.Analysis));
+        var all = await EntityFrameworkQueryableExtensions.ToArrayAsync(items);
+        return [.. all
+            .OrderBy(item => BestName(getName(item)), TextComparer(analysis.FirstOrDefault()))
+            .ThenBy(item => item.Id)];
+
+        string BestName(MultiString name) => analysis
+            .Select(ws => name.Values.TryGetValue(ws.WsId, out var text) ? text : null)
+            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? string.Empty;
     }
 
     public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(

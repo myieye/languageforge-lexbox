@@ -167,10 +167,18 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
     [Trait("Category", "Integration")]
     public async Task ListsInAnotherOrderAreNotAnEdit()
     {
-        var crdtApi = _fixture.CrdtApi;
-        var fwdataApi = _fixture.FwDataApi;
-        await _syncService.Import(crdtApi, fwdataApi);
-        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        await using var fixture = SyncFixture.Create();
+        await fixture.InitializeAsync();
+        var crdtApi = fixture.CrdtApi;
+        var fwdataApi = fixture.FwDataApi;
+        foreach (var code in (string[])["1", "2"])
+        {
+            await fwdataApi.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", code } } });
+            await fwdataApi.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { { "en", code } } });
+            await fwdataApi.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = code, Name = { { "en", code } } });
+        }
+        await fixture.SyncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await fixture.RegenerateAndGetSnapshot();
         projectSnapshot.SemanticDomains.Should().HaveCountGreaterThan(1);
         projectSnapshot.ComplexFormTypes.Should().HaveCountGreaterThan(1);
         // Snapshots saved by older versions have the lists in whatever order the rows had
@@ -182,7 +190,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
             ComplexFormTypes = [.. projectSnapshot.ComplexFormTypes.Reverse()],
         };
 
-        var sync = await _syncService.Sync(crdtApi, fwdataApi, reordered);
+        var sync = await fixture.SyncService.Sync(crdtApi, fwdataApi, reordered);
 
         sync.CrdtChanges.Should().Be(0);
         sync.FwdataChanges.Should().Be(0);
