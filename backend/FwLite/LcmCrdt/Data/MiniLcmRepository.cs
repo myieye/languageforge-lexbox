@@ -327,8 +327,16 @@ public class MiniLcmRepository(
         var sense = await AsyncExtensions.SingleOrDefaultAsync(Senses.LoadWith(s => s.PartOfSpeech)
                 .LoadWith(s => s.ExampleSentences)
                 .AsQueryable(), e => e.Id == senseId);
+        if (sense?.ParentSenseId is { } parentId && !await AsyncExtensions.AnyAsync(Senses, s => s.Id == parentId && s.EntryId == sense.EntryId))
+            sense.ParentSenseId = null;
         sense?.Finalize();
         return sense;
+    }
+
+    internal async Task<SenseTree> GetSenseTree(Guid entryId)
+    {
+        return new SenseTree(await AsyncExtensions.ToListAsync(Senses.Where(s => s.EntryId == entryId)
+            .Select(s => new SenseNode(s.Id, s.Order, s.ParentSenseId))));
     }
 
     // true for deleted entities too: they leave the projected tables but keep their snapshots

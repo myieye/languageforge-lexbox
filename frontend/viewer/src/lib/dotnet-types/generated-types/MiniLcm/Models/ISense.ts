@@ -16,6 +16,7 @@ export interface ISense extends IObjectWithId
 	id: string;
 	deletedAt?: string;
 	entryId: string;
+	parentSenseId?: string;
 	definition: IRichMultiString;
 	gloss: IMultiString;
 	partOfSpeech?: IPartOfSpeech;

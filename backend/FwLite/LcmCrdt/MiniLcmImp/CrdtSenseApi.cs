@@ -84,6 +84,48 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         }
     }
 
+    /// <summary>For a new entry, once all of its senses are created.</summary>
+    internal static IEnumerable<IChange> NewParentChanges(Entry entry)
+    {
+        var ids = entry.Senses.Select(s => s.Id).ToHashSet();
+        return entry.Senses.Where(s => s.ParentSenseId is { } parentId && ids.Contains(parentId))
+            .Select(s => new SetParentChange<Sense>(s.Id, s.ParentSenseId));
+    }
+
+    public async Task SubmitCreateSenseInTree(Guid entryId, Sense sense, BetweenPosition? siblings = null)
+    {
+        if (sense.Id == Guid.Empty) sense.Id = Guid.NewGuid();
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var domainIds = sense.SemanticDomains.Select(s => s.Id).ToArray();
+        sense.SemanticDomains = domainIds.Length == 0 ? [] : await repo.SemanticDomains.Where(sd => domainIds.Contains(sd.Id)).ToListAsync();
+        await harmonyChangeWriter.AddChanges(SenseTreeWriter.Create(
+            await repo.GetSenseTree(entryId), sense, entryId, siblings, s => NewSenseChanges(entryId, s)));
+    }
+
+    public async Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        // deleted here in the meantime: delete wins
+        if (await repo.GetSense(senseId) is not { } sense) return;
+        var source = await repo.GetSenseTree(sense.EntryId);
+        var target = sense.EntryId == entryId ? source : await repo.GetSenseTree(entryId);
+        var changes = SenseTreeWriter.Move(source, target, entryId, senseId, parentSenseId, siblings);
+        if (changes.Count > 0) await harmonyChangeWriter.AddChanges(changes);
+    }
+
+    /// <summary>Old apps only know the flat list, so what they reorder can stand in the middle of someone else's subsenses.</summary>
+    public async Task<int> TidySenseOrders()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var senses = await repo.Senses.Select(s => new { s.EntryId, Node = new SenseNode(s.Id, s.Order, s.ParentSenseId) }).ToListAsync();
+        var changes = senses.GroupBy(s => s.EntryId, s => s.Node)
+            .Where(entry => entry.Any(s => s.ParentId is not null))
+            .SelectMany(entry => SenseTreeWriter.TidyOrders(new SenseTree(entry)))
+            .ToArray();
+        if (changes.Length > 0) await harmonyChangeWriter.AddChanges(changes);
+        return changes.Length;
+    }
+
     public async Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
     {
         await harmonyChangeWriter.AddChanges(update.Patch.ToChanges(senseId));
@@ -141,6 +183,10 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
     {
-        await harmonyChangeWriter.AddChange(new DeleteChange<Sense>(senseId));
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var sense = await repo.GetSense(senseId);
+        await harmonyChangeWriter.AddChanges(sense is null
+            ? [new DeleteChange<Sense>(senseId)]
+            : SenseTreeWriter.Delete(await repo.GetSenseTree(sense.EntryId), senseId));
     }
 }
