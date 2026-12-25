@@ -17,6 +17,7 @@ import { HttpStatusError } from './utils/http-status-error';
 import { formatLexiconId, parseLexiconId } from './utils/lexicon-id';
 import type { ProjectManager } from './utils/project-manager';
 import { ProjectManagers } from './utils/project-managers';
+import { withLexiconKind } from './utils/restored-tab-lexicon';
 import * as webViewProviders from './web-views';
 
 let fwLiteProcess: ChildProcessByStdio<Stream.Writable, Stream.Readable, Stream.Readable>;
@@ -41,6 +42,15 @@ const COMMAND_TIMEOUT_BUFFER_MS = 30 * 1000;
 export async function activate(context: ExecutionActivationContext): Promise<void> {
   logger.info('Lexicon extension activating!');
 
+  /* Launch FieldWorks Lite and manage the api */
+
+  const baseUrl = launchFwLite(context);
+  const fwLiteApi = new FwLiteApi(baseUrl);
+  const findLexiconId = (lexiconCode: string) => fwLiteApi.findLexiconId(lexiconCode);
+  // Nothing relaunches FW Lite, so once it exits there is nothing to reconnect to.
+  const stopFollowingEntries = new AbortController();
+  fwLiteProcess.once('exit', () => stopFollowingEntries.abort());
+
   /* Register WebViews */
 
   const mainWebViewProviderPromise = papi.webViewProviders.registerWebViewProvider(
@@ -50,31 +60,23 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
 
   const addWordWebViewProviderPromise = papi.webViewProviders.registerWebViewProvider(
     WebViewType.AddWord,
-    webViewProviders.addWordWebViewProvider,
+    withLexiconKind(webViewProviders.addWordWebViewProvider, findLexiconId),
   );
 
   const findRelatedWordsWebViewProviderPromise = papi.webViewProviders.registerWebViewProvider(
     WebViewType.FindRelatedWords,
-    webViewProviders.findRelatedWordsWebViewProvider,
+    withLexiconKind(webViewProviders.findRelatedWordsWebViewProvider, findLexiconId),
   );
 
   const findWordWebViewProviderPromise = papi.webViewProviders.registerWebViewProvider(
     WebViewType.FindWord,
-    webViewProviders.findWordWebViewProvider,
+    withLexiconKind(webViewProviders.findWordWebViewProvider, findLexiconId),
   );
 
   const selectLexiconWebViewProviderPromise = papi.webViewProviders.registerWebViewProvider(
     WebViewType.SelectLexicon,
     webViewProviders.selectLexiconWebViewProvider,
   );
-
-  /* Launch FieldWorks Lite and manage the api */
-
-  const baseUrl = launchFwLite(context);
-  const fwLiteApi = new FwLiteApi(baseUrl);
-  // Nothing relaunches FW Lite, so once it exits there is nothing to reconnect to.
-  const stopFollowingEntries = new AbortController();
-  fwLiteProcess.once('exit', () => stopFollowingEntries.abort());
 
   /* Set network services */
 
@@ -127,7 +129,7 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
   /* Manage project info and WebViews */
 
   const projectManagers = new ProjectManagers({
-    findId: (lexiconCode) => fwLiteApi.findLexiconId(lexiconCode),
+    findId: findLexiconId,
     isCodeValid: isLexiconCodeValid,
   });
 
