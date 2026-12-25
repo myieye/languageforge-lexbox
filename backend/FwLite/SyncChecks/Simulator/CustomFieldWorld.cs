@@ -52,6 +52,22 @@ public sealed class CustomFieldWorld(ITestOutputHelper output) : IAsyncDisposabl
         return world;
     }
 
+    /// <summary>Goes on where the other build stopped</summary>
+    public static async Task<CustomFieldWorld> Import(ITestOutputHelper output)
+    {
+        var world = new CustomFieldWorld(output) { Simulation = await Simulation.Import() };
+        world.Lite = await world.Simulation.AddFwLiteUser("lite");
+        world.X = await world.Simulation.AddFlexUser("x");
+        world.Y = await world.Simulation.AddFlexUser("y");
+        return world;
+    }
+
+    public async Task UseNewFlexUsers()
+    {
+        X = await Simulation.AddFlexUser("x2");
+        Y = await Simulation.AddFlexUser("y2");
+    }
+
     public static void AddField(LcmCache cache, string @class, string name, CellarPropertyType type, int ws = WritingSystemServices.kwsAnals) =>
         new FieldDescription(cache)
         {
@@ -138,12 +154,15 @@ public sealed class CustomFieldWorld(ITestOutputHelper output) : IAsyncDisposabl
         await Compare(device, "a full replay");
         // FieldWorks can still open and save it
         X.Edit(cache => cache.SetGloss(20, 0, "still works"));
+    }
 
-        async Task Compare(FwLiteUser user, string name)
-        {
-            (await user.Api.GetCustomFieldDefinitions().Select(f => $"{f.Class} {f.Name} {f.Type}").ToArrayAsync()).Should().BeEquivalentTo(FlexFields(hub), $"{name} has FieldWorks' fields");
-            (await LiteTexts(user)).Should().BeEquivalentTo(expected, $"{name} has FieldWorks' texts");
-        }
+    /// <summary>Compares a device with what a new clone would get</summary>
+    public async Task Compare(FwLiteUser user, string name)
+    {
+        await user.Sync();
+        var hub = Simulation.ReadHub().Files;
+        (await user.Api.GetCustomFieldDefinitions().Select(f => $"{f.Class} {f.Name} {f.Type}").ToArrayAsync()).Should().BeEquivalentTo(FlexFields(hub), $"{name} has FieldWorks' fields");
+        (await LiteTexts(user)).Should().BeEquivalentTo(FlexTexts(hub), $"{name} has FieldWorks' texts");
     }
 
     private async Task<bool> TrySendReceive(FlexUser user)

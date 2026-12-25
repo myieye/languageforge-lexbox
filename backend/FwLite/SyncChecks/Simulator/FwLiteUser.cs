@@ -17,7 +17,7 @@ namespace SyncChecks.Simulator;
 /// <summary>
 /// Someone who edits in FwLite on their own device. Nothing syncs until a test asks for it, so they are offline the rest of the time.
 /// </summary>
-public sealed class FwLiteUser : IAsyncDisposable
+public sealed partial class FwLiteUser : IAsyncDisposable
 {
     private readonly LexboxHub _lexbox;
     private readonly HttpClient _client;

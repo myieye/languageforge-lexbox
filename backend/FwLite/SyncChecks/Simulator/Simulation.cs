@@ -6,7 +6,7 @@ using SyncChecks.Projects;
 namespace SyncChecks.Simulator;
 
 /// <summary>One project, the servers it is kept on, and the people who work on it.</summary>
-public sealed class Simulation : IAsyncDisposable
+public sealed partial class Simulation : IAsyncDisposable
 {
     private static readonly Dictionary<StartProject, SyncedState> Synced = [];
     /// <summary>What a FLEx user gets when they clone the project, by the commit</summary>
