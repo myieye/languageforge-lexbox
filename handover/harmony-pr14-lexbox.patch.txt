@@ -1,0 +1,46 @@
+diff --git a/backend/FwLite/LcmCrdt/Data/SetupCollationInterceptor.cs b/backend/FwLite/LcmCrdt/Data/SetupCollationInterceptor.cs
+index d9c65f838..cb2b3aba2 100644
+--- a/backend/FwLite/LcmCrdt/Data/SetupCollationInterceptor.cs
++++ b/backend/FwLite/LcmCrdt/Data/SetupCollationInterceptor.cs
+@@ -24,7 +24,7 @@ public class SetupCollationInterceptor(
+     IMemoryCache cache,
+     IWritingSystemCollatorProvider collatorProvider,
+     IOptions<HarmonyConfig> harmonyConfig)
+-    : IDbConnectionInterceptor, ISaveChangesInterceptor, IConnectionInterceptor, IProjectedEntityInterceptor
++    : IDbConnectionInterceptor, ISaveChangesInterceptor, IConnectionInterceptor, IProjectedTablesRebuiltInterceptor
+ {
+     private static string? WsTableName = null;
+ 
+@@ -155,6 +155,13 @@ public class SetupCollationInterceptor(
+         return $"writingSystems|{connection.ConnectionString}";
+     }
+ 
++    public ValueTask OnProjectedTablesRebuilt(ICrdtDbContext dbContext)
++    {
++        if (dbContext is not LcmCrdtDbContext lcmDbContext) return ValueTask.CompletedTask;
++        OnWritingSystemsChanged((SqliteConnection)lcmDbContext.Database.GetDbConnection(), lcmDbContext.WritingSystems.ToArray());
++        return ValueTask.CompletedTask;
++    }
++
+     // Harmony projects writing-system changes with raw SQL, bypassing EF change tracking, so the
+     // ISaveChangesInterceptor path below never sees them for API-driven writes. React to the projected
+     // change here instead, the same way the save path does.
+diff --git a/backend/FwLite/LcmCrdt/FullTextSearch/UpdateEntrySearchTableInterceptor.cs b/backend/FwLite/LcmCrdt/FullTextSearch/UpdateEntrySearchTableInterceptor.cs
+index e2cdcfca4..4d7c6fba3 100644
+--- a/backend/FwLite/LcmCrdt/FullTextSearch/UpdateEntrySearchTableInterceptor.cs
++++ b/backend/FwLite/LcmCrdt/FullTextSearch/UpdateEntrySearchTableInterceptor.cs
+@@ -14,8 +14,13 @@ namespace LcmCrdt.FullTextSearch;
+ //   * ISaveChangesInterceptor — direct EF writes to the projected tables (e.g. tests, and any code
+ //     that edits the projected DbSets and calls SaveChanges) still go through EF change tracking.
+ // A given write goes through exactly one of these paths, so there is no double processing.
+-public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProjectedEntityInterceptor
++public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProjectedTablesRebuiltInterceptor
+ {
++    public async ValueTask OnProjectedTablesRebuilt(ICrdtDbContext dbContext)
++    {
++        if (dbContext is LcmCrdtDbContext lcmDbContext) await EntrySearchService.RegenerateEntrySearchTable(lcmDbContext);
++    }
++
+     public async ValueTask OnProjectedEntitiesChanged(ProjectedEntityBatch batch)
+     {
+         if (batch.DbContext is not LcmCrdtDbContext dbContext) return;

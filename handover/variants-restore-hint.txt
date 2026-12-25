@@ -1,0 +1,5 @@
+When #168 (sense-only) meets #143's restore of variants (a3d05c3b4) or #201:
+- EntryRestoreService.GetLostLinks and PartsHistory.Load read variants from snapshots, where MainEntryId is EMPTY for a link to a sense. Unchanged, restoring a main entry silently leaves out the variants of its meanings.
+  After reading each Variant there: if (link.MainSenseId is { } s) link.MainEntryId = (await dataModel.GetLatest<Sense>(s))?.EntryId ?? default;
+- EntryOwnership.GetOwners: Variant => [(Entry, VariantEntryId), MainSenseId is { } s ? (Sense, s) : (Entry, MainEntryId)]
+- Test: restore an entry whose sense has a variant; restore a variant of a sense; both after the sense moved.

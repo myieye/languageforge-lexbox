@@ -1,0 +1,287 @@
+using System.Reflection;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Entities;
+using SIL.Harmony.Sample.Changes;
+using SIL.Harmony.Sample.Models;
+using SIL.Harmony.Tests.Db;
+
+namespace SIL.Harmony.Tests;
+
+/// <summary>
+/// Review tool, not for the repo: writes every stored row after each stage of a random history to DIFF_OUT, so the
+/// files of two builds (before and after the batched rebuild) can be compared with diff.
+/// </summary>
+public class ZMoveWordTag(Guid entityId, Guid wordId) : EditChange<WordTag>(entityId), ISelfNamedType<ZMoveWordTag>
+{
+    public Guid WordId { get; } = wordId;
+
+    public override async ValueTask ApplyChange(WordTag entity, IChangeContext context)
+    {
+        typeof(WordTag).GetProperty(nameof(WordTag.WordId))!.SetValue(entity, WordId);
+        var duplicate = await context.GetObjectsReferencing(WordId).OfType<WordTag>().AnyAsync(t => t.TagId == entity.TagId && t.Id != entity.Id);
+        if (duplicate || await context.IsObjectDeleted(WordId)) entity.DeletedAt ??= context.Commit.DateTime;
+    }
+}
+
+public class ZDiffRebuildTests
+{
+    private static string OutDir => Environment.GetEnvironmentVariable("DIFF_OUT") ?? "/tmp/zdiff/unset";
+    private static readonly Guid[] Clients = [G(new Random(99)), G(new Random(98)), G(new Random(97))];
+    private static Guid G(Random r)
+    {
+        var b = new byte[16];
+        r.NextBytes(b);
+        return new Guid(b);
+    }
+
+    private static DataModelTestBase NewModel(int maxChanges) => new(configure: services =>
+    {
+        services.Configure<HarmonyConfig>(config =>
+        {
+            config.MaxChangesBetweenSnapshotCheckpoints = maxChanges;
+            config.ModelVersionBuilder.Add(config.ModelVersionBuilder.Versions[^1].Number + 1, "diff", v => v
+                .Change<ZMoveWordTag>()
+                .Change<DeleteChange<WordTag>>());
+        });
+    });
+
+    private sealed class Gen(Random random)
+    {
+        private sealed record Ent(Guid Id, int Day);
+        private readonly List<Ent> _words = [], _defs = [], _examples = [], _tags = [], _wordTags = [];
+        private readonly List<(List<Ent>, Ent)> _pending = [];
+        private readonly List<(List<Ent>, Ent)> _held = [];
+        public int Day = 1;
+        public readonly List<Commit> Commits = [];
+        private static readonly DateTimeOffset Epoch = new(2001, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        private Guid New(List<Ent> list, int day)
+        {
+            var e = new Ent(G(random), day);
+            //visible to the rest of this commit at once (asDay -1), to other commits from the next day
+            _pending.Add((list, e));
+            return e.Id;
+        }
+
+        private Guid Pick(List<Ent> list, int beforeDay)
+        {
+            var usable = list.Where(e => e.Day < beforeDay).ToList();
+            //some picks from this commit's own new entities
+            var own = _pending.Where(p => p.Item1 == list).Select(p => p.Item2).ToList();
+            if (own.Count > 0 && random.Next(4) == 0) return own[random.Next(own.Count)].Id;
+            return usable.Count == 0 ? Guid.Empty : usable[random.Next(usable.Count)].Id;
+        }
+
+        public void Flush()
+        {
+            foreach (var (list, e) in _pending.Concat(_held)) list.Add(e);
+            _pending.Clear();
+            _held.Clear();
+        }
+
+        /// <summary>the next commit is at the same time, so it must not use what this one created</summary>
+        public void FlushOwn()
+        {
+            _held.AddRange(_pending);
+            _pending.Clear();
+        }
+
+        public Commit Build(int day, int changeCount, bool safeOnly = false)
+        {
+            var id = G(random);
+            var commit = new Commit(id) { ClientId = Clients[random.Next(3)], HybridDateTime = new HybridDateTime(Epoch.AddDays(day), random.Next(3) == 0 ? random.Next(2) : 0) };
+            var changes = new List<(IChange, int)>();
+            var guard = 0;
+            while (changes.Count < changeCount && guard++ < 200)
+            {
+                var c = Next(day, commit, safeOnly);
+                if (c is { } v) changes.Add(v);
+            }
+            commit.ChangeEntities.AddRange(changes.Select((c, i) => new ChangeEntity<IChange>
+            {
+                Change = c.Item1, Index = i, CommitId = id, EntityId = c.Item1.EntityId, AuthoredModelVersion = c.Item2
+            }));
+            return commit;
+        }
+
+        private (IChange, int)? Next(int day, Commit commit, bool safeOnly)
+        {
+            var n = Commits.Count;
+            IChange? change;
+            var version = 0;
+            Guid w = Pick(_words, day), w2 = Pick(_words, day), d = Pick(_defs, day), e = Pick(_examples, day), t = Pick(_tags, day), wt = Pick(_wordTags, day);
+            switch (random.Next(34))
+            {
+                case 0 or 1 or 2: change = new SetWordTextChange(New(_words, day), $"word {n}"); break;
+                case 3: change = new NewWordChange(New(_words, day), $"new {n}", "note", random.Next(2) == 0 && w != Guid.Empty ? w : null); break;
+                case 4: change = w == Guid.Empty ? null : new SetWordTextChange(w, $"text {n}"); break; //edit or revive
+                case 5: change = w == Guid.Empty ? null : new SetWordNoteChange(w, $"note {n}"); break;
+                case 6 or 7 or 8: change = w == Guid.Empty ? null : new SetAntonymReferenceChange(w, w2); break; //reference changes, self too
+                case 9: change = w == Guid.Empty ? null : new AddWordImageChange(w, random.Next(2) == 0 ? G(random) : d); break; //reference to a non entity or another type
+                case 10 or 11 or 12: change = w == Guid.Empty ? null : new DeleteChange<Word>(w); break;
+                case 13 or 14 or 15: change = w == Guid.Empty ? null : Def(w, New(_defs, day), n); break;
+                case 16: change = w == Guid.Empty || d == Guid.Empty ? null : Def(w, d, n); break; //created twice or revived, perhaps under another word
+                case 17: change = d == Guid.Empty ? null : new SetDefinitionPartOfSpeechChange(d, $"pos {n}"); break;
+                case 18 or 19: change = d == Guid.Empty ? null : new DeleteChange<Definition>(d); break;
+                case 20 or 21: change = d == Guid.Empty ? null : Ex(d, New(_examples, day), n); break;
+                case 22: change = d == Guid.Empty || e == Guid.Empty ? null : Ex(d, e, n); break;
+                case 23: change = e == Guid.Empty ? null : new DeleteChange<Example>(e); break;
+                case 24 or 25: change = random.Next(3) == 0 || t == Guid.Empty ? new SetTagChange(New(_tags, day), $"tag {random.Next(6)}") : new SetTagChange(t, $"tag {n} {random.Next(1000000)}"); break; //a new tag may take a used text and is born deleted
+                case 26: change = t == Guid.Empty ? null : new DeleteChange<Tag>(t); break;
+                case 27 or 28: change = w == Guid.Empty || t == Guid.Empty ? null : new TagWordChange(new WordTag { Id = New(_wordTags, day), WordId = w, TagId = t }); break;
+                case 29: change = w == Guid.Empty || t == Guid.Empty || wt == Guid.Empty ? null : new TagWordChange(new WordTag { Id = wt, WordId = w, TagId = t }); break;
+                case 30: change = wt == Guid.Empty || w == Guid.Empty ? null : new ZMoveWordTag(wt, w); break;
+                case 31: change = wt == Guid.Empty ? null : new DeleteChange<WordTag>(wt); break;
+                case 32: change = w == Guid.Empty ? null : random.Next(2) == 0 ? new SetTagChange(w, "not a tag") : new DeleteChange<Tag>(w); break; //wrong type
+                default: change = new SetWordNoteChange(G(random), "from the future"); version = 999; break; //throws, skipped
+            }
+            return change is null ? null : (change, version);
+        }
+
+        private static IChange Def(Guid word, Guid id, int n) => new NewDefinitionChange(id) { WordId = word, Text = $"def {n}", PartOfSpeech = "noun", Order = n };
+
+        private static IChange Ex(Guid def, Guid id, int n)
+        {
+            var change = NewExampleChange.FromString(def, "x", id);
+            var doc = new Ycs.YDoc();
+            typeof(Ycs.YDoc).GetProperty("ClientId")!.SetValue(doc, 1000 + n);
+            doc.GetText().Insert(0, $"example {n}");
+            change.UpdateBlob = Convert.ToBase64String(doc.EncodeStateAsUpdateV2());
+            return change;
+        }
+    }
+
+    public static TheoryData<int> Seeds() => [.. Enumerable.Range(0, int.Parse(Environment.GetEnvironmentVariable("DIFF_SEEDS") ?? "40")), 1000, 1001, 1002];
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public async Task Run(int seed)
+    {
+        var random = new Random(seed);
+        var big = seed >= 1000;
+        var maxChanges = big ? new[] { 100, 100, 7 }[seed - 1000] : new[] { 1, 2, 5, 17, 100 }[random.Next(5)];
+        await using var model = NewModel(maxChanges);
+        var gen = new Gen(random);
+        var commitCount = big ? 1100 : random.Next(60, 260);
+        var history = new List<Commit>();
+        while (history.Count < commitCount)
+        {
+            if (random.Next(4) > 0)
+            {
+                gen.Day++;
+            }
+            var commit = gen.Build(gen.Day, random.Next(12) == 0 ? 0 : random.Next(15) == 0 ? random.Next(5, 30) : random.Next(1, 5));
+            //entities are usable by other commits from the next day
+            history.Add(commit);
+            gen.Commits.Add(commit);
+            if (random.Next(4) > 0) { gen.Day++; gen.Flush(); }
+            else gen.FlushOwn();
+        }
+        gen.Day++;
+        gen.Flush();
+        var lastDay = gen.Day;
+        //late commits: dated in the past, only use what existed then
+        var late = Enumerable.Range(0, random.Next(2, 6)).Select(_ =>
+        {
+            var c = gen.Build(random.Next(3, lastDay), random.Next(1, 6), safeOnly: true);
+            gen.FlushOwn();
+            return c;
+        }).ToList();
+        gen.Flush();
+        gen.Day = lastDay + 5;
+        var tail = Enumerable.Range(0, 25).Select(_ =>
+        {
+            gen.Day++;
+            var c = gen.Build(gen.Day, random.Next(1, 5));
+            gen.Day++;
+            gen.Flush();
+            return c;
+        }).ToList();
+
+        if (big) await model.AddCommitsViaSync(history);
+        else
+        {
+            for (var i = 0; i < history.Count;)
+            {
+                var size = random.Next(1, 40);
+                await model.AddCommitsViaSync(history.Skip(i).Take(size));
+                i += size;
+            }
+        }
+        await Dump(model, seed, "inc");
+
+        await model.DataModel.RegenerateSnapshots();
+        await Dump(model, seed, "regen");
+
+        var replayProperty = typeof(DataModelTestBase).GetProperty("SnapshotReplay", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        if (replayProperty is not null)
+        {
+            foreach (var batch in (int[])[1, 11, 3])
+            {
+                await Rebuild(model, replayProperty.GetValue(model)!, batch);
+                await Dump(model, seed, $"regen-b{batch}");
+            }
+        }
+
+        if (seed % 3 == 0) await model.ClearCheckpointFlags();
+        foreach (var commit in late) await model.AddCommitsViaSync([commit]);
+        await Dump(model, seed, "late");
+
+        await model.AddCommitsViaSync(tail.Take(10));
+        await model.AddCommitsViaSync(tail.Skip(10));
+        await Dump(model, seed, "tail");
+
+        await model.DataModel.RegenerateSnapshots();
+        await Dump(model, seed, "regen2");
+    }
+
+    private static async Task Rebuild(DataModelTestBase model, object replay, int batchChanges)
+    {
+        await using var repo = model.CreateRepository();
+        repo.ClearChangeTracker();
+        await using var transaction = await repo.BeginTransactionAsync();
+        await (Task)replay.GetType().GetMethod("RegenerateAll")!.Invoke(replay, [repo, batchChanges])!;
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        repo.ClearChangeTracker();
+    }
+
+    private static async Task Dump(DataModelTestBase model, int seed, string stage)
+    {
+        model.DbContext.ChangeTracker.Clear();
+        const string snapshotKey = """(SELECT "CommitId" || "EntityId" FROM "Snapshots" s WHERE s."Id" = t."SnapshotId")""";
+        var dump = new StringBuilder();
+        var order = new StringBuilder();
+        await Append(dump, "Commits", """SELECT * FROM "Commits" ORDER BY "Id" """);
+        await Append(dump, "Snapshots", """
+            SELECT "CommitId", "EntityId", "TypeName", "Entity", "References", "EntityIsDeleted", "IsRoot" FROM "Snapshots" ORDER BY "CommitId", "EntityId"
+            """);
+        foreach (var table in (string[])["Word", "Definition", "Example", "Tag", "WordTag"])
+        {
+            await Append(dump, table, $"""SELECT {snapshotKey}, t.* FROM "{table}" t ORDER BY t."Id" """);
+            await Append(order, table, $"""SELECT t."Id" FROM "{table}" t ORDER BY rowid""");
+        }
+        Directory.CreateDirectory(OutDir);
+        await File.WriteAllTextAsync(Path.Combine(OutDir, $"{seed:0000}-{stage}.txt"), dump.ToString());
+        await File.WriteAllTextAsync(Path.Combine(OutDir, $"{seed:0000}-{stage}.order"), order.ToString());
+
+        async Task Append(StringBuilder to, string name, string sql)
+        {
+            to.AppendLine(name);
+            await using var command = model.DbContext.Database.GetDbConnection().CreateCommand();
+            command.CommandText = sql;
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                for (var i = 0; i < reader.FieldCount; i++)
+                {
+                    if (reader.GetName(i) != "SnapshotId") to.Append(reader.GetValue(i)).Append('|');
+                }
+                to.AppendLine();
+            }
+        }
+    }
+}

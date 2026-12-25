@@ -1,0 +1,53 @@
+using System.Diagnostics;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using LcmCrdt.Tests.Data;
+using MiniLcm.SyncHelpers;
+namespace LcmCrdt.Tests;
+public class ZTmpBig
+{
+    const string Big = "/tmp/notes/v3r/big.sqlite";
+    [Fact]
+    public async Task Make()
+    {
+        await using var d = MiniLcmApiFixture.Create(fileBacked: true);
+        await d.InitializeAsync();
+        var pos = await d.Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { ["en"] = "Noun" } });
+        var entries = Enumerable.Range(0, 20000).Select(i =>
+        {
+            var id = Guid.NewGuid();
+            return new Entry { Id = id, LexemeForm = { ["en"] = "word" + i }, Note = new() { ["en"] = new RichString("note " + i, "en") }, Senses = [.. Enumerable.Range(0, 1 + i % 2).Select(k => new Sense { Id = Guid.NewGuid(), EntryId = id, PartOfSpeechId = pos.Id, Gloss = { ["en"] = $"gloss {i} {k}" }, Definition = new() { ["en"] = new RichString("def " + i, "en") }, ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = new() { ["en"] = new RichString("an example " + i, "en") } }] })] };
+        }).ToArray();
+        for (var i = 1000; i < 4000; i++) { var m = entries[i - 1000]; entries[i].Components = [ComplexFormComponent.FromEntries(entries[i], m, i % 2 == 0 ? m.Senses[0].Id : null)]; }
+        for (var i = 10000; i < 13000; i++) { var m = entries[i - 9000]; entries[i].VariantOf = [MiniLcm.Models.Variant.FromEntries(entries[i], m, i % 3 != 0 ? m.Senses[0].Id : null)]; }
+        var sw = Stopwatch.StartNew();
+        await d.Api.BulkCreateEntries(entries.ToAsyncEnumerable());
+        for (var i = 0; i < 3000; i++) await d.DataModel.AddChange(Guid.NewGuid(), new LcmCrdt.Changes.JsonPatchChange<Entry>(entries[i * 5].Id, new SystemTextJsonPatch.JsonPatchDocument<Entry>().Replace(e => e.CitationForm["en"], "cit" + i)));
+        await ModelVersionUpgradeTests.StoreModelVersion(d.DataModel, 2);
+        SqliteConnection.ClearAllPools();
+        await using (var c = new SqliteConnection("Data Source=" + d.DbPath)) { await c.OpenAsync(); await using var k = c.CreateCommand(); File.Delete(Big); k.CommandText = $"VACUUM INTO '{Big}'"; await k.ExecuteNonQueryAsync(); }
+        await File.WriteAllTextAsync("/tmp/notes/v3r/big.txt", $"make {sw.Elapsed} size {new FileInfo(Big).Length >> 20} MB\n");
+    }
+
+    [Fact]
+    public async Task Open()
+    {
+        void Log(string s) => File.AppendAllText("/tmp/notes/v3r/big.txt", s + "\n");
+        await using var d = MiniLcmApiFixture.Create(seedWs: false);
+        await d.InitializeAsync();
+        var file = Big + ".open";
+        if (!File.Exists(file)) File.Copy(Big, file);
+        async Task<string> State() { await using var c = new SqliteConnection("Data Source=" + file); await c.OpenAsync(); await using var k = c.CreateCommand(); k.CommandText = "select json_extract(Value,'$.Version') || ' snapshots ' || (select count(*) from Snapshots) || ' variants ' || (select count(*) from Variants) || ' entries ' || (select count(*) from Entry) from \"LocalState\" where Key='harmony:modelVersions'"; try { return (await k.ExecuteScalarAsync())?.ToString() ?? "-"; } catch (Exception e) { return e.Message; } }
+        Log("before " + await State());
+        var sw = Stopwatch.StartNew();
+        await using var scope = d.GetService<IServiceProvider>().CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(new CrdtProject("big", file));
+        Log($"open {sw.Elapsed} peak {Process.GetCurrentProcess().PeakWorkingSet64 >> 20} MB wal {(File.Exists(file + "-wal") ? new FileInfo(file + "-wal").Length >> 20 : 0)} MB; after " + await State());
+        var api = scope.ServiceProvider.GetRequiredService<IMiniLcmApi>();
+        for (var i = 0; i < 2; i++) { sw.Restart(); var n = 0; var v = 0; await foreach (var e in api.GetAllEntries()) { n++; v += e.Variants.Count; } Log($"all {n} entries {v} variants {sw.Elapsed}"); }
+        var id = (await api.GetEntries(new QueryOptions(Count: 1)).ToArrayAsync())[0].Id;
+        sw.Restart(); for (var i = 0; i < 50; i++) await api.GetEntry(id); Log($"50 GetEntry {sw.Elapsed}");
+        await using var con = new SqliteConnection("Data Source=" + file); await con.OpenAsync(); await using var q = con.CreateCommand();
+        q.CommandText = "explain query plan select v.* from Variants v left join Sense s on s.Id=v.MainSenseId where s.EntryId in ('a','b') and coalesce(v.LinkedEntryId,s.EntryId)<>v.VariantEntryId"; await using var r = await q.ExecuteReaderAsync(); while (await r.ReadAsync()) Log("plan " + r.GetString(3));
+    }
+}

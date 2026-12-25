@@ -1,0 +1,29 @@
+# Harmony fork PR 14 (claude/bounded-rebuild) in the combined branch
+
+Tried in a throwaway worktree: claude/everything at d689014b1, then
+`git fetch <harmony fork> claude/bounded-rebuild && git merge -Xsubtree=backend/harmony FETCH_HEAD` (PR 14 at d5ff1be),
+then `git apply /tmp/notes/rebuild-lexbox.patch` (FW Lite's two interceptors use the new interface).
+
+## The one conflict: backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs
+PR 4 (reproject rewound entities) and PR 14 both change `AddSnapshots` and `ShouldNotifyProjectedChanges`. Take both:
+- `AddSnapshots`: keep PR 4's `restoredSnapshots` parameter and pass it on, use PR 14's `SetCheckpointFlags(checkpointFlags)`
+  and its `NotifyProjectedChanges(latest, preBatchSnapshots, _interceptors)` (third argument is new).
+- Keep all of PR 14's new members after it (`SetCheckpointFlags`, `AddSnapshotsWithoutProjecting`, `ProjectCurrentSnapshots`,
+  `CurrentSnapshotsInOrder`, `HasProjectedEntitiesChangedHandler`).
+- `ShouldNotifyProjectedChanges`: `if (!ProjectsTables) return false; return _interceptors.Length > 0 || HasProjectedEntitiesChangedHandler;`
+  and keep PR 4's `ProjectsTables` property.
+
+Files here:
+- `comb-CrdtRepository.cs.resolved`: the resolved file. Usable as is only while claude/everything has not changed this file since d689014b1.
+- `comb-CrdtRepository.patch`: what the merge changes in that file, against d689014b1.
+- `comb-everything-plus-pr14.patch`: the whole result against d689014b1 (the merge plus the lexbox patch), for comparison only. Do a real merge.
+
+## No other clash found
+- SnapshotReplay.cs, SnapshotWorker.cs, FastProjection.cs merge by themselves. PR 4's rewound/restored logic only runs
+  for a replay from a checkpoint; PR 14's batches only run for a replay from nothing.
+- PR 8 (swap unique values) deletes live rows before the upsert in `ProjectAsync`. `RefillAsync` writes into emptied tables, so it needs nothing.
+- PRs 11 and 12 (name the failed change, file of a failed sync) wrap the same replay; their tests pass in the merged copy.
+- PRs 2, 3, 6, 7, 9, 10 touch sync, commit times and resources, not replay.
+
+## Results
+See the end of /tmp/notes/rebuildreview.md.

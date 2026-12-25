@@ -1,0 +1,97 @@
+using System.Text;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Sample.Changes;
+using SIL.Harmony.Sample.Models;
+
+namespace SIL.Harmony.Tests;
+
+/// <summary>Review tool, not for the repo: steps of a kill test on a database file, driven by kill.sh.</summary>
+public class ZKillTests
+{
+    private static string Db => Environment.GetEnvironmentVariable("KILL_DB") ?? "";
+    private static DataModelTestBase Open() => new(new SqliteConnection($"Data Source={Db}"));
+
+    [Fact]
+    public async Task Prepare()
+    {
+        if (Db == "") return;
+        File.Delete(Db);
+        await using var model = Open();
+        if (Environment.GetEnvironmentVariable("KILL_WAL") == "1")
+            await model.DbContext.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+        var random = new Random(5);
+        var words = new List<Guid>();
+        var commits = new List<Commit>();
+        var client = Guid.NewGuid();
+        var date = new DateTimeOffset(2002, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < int.Parse(Environment.GetEnvironmentVariable("KILL_N") ?? "12000"); i++)
+        {
+            var word = Guid.NewGuid();
+            var changes = new List<IChange> { new SetWordTextChange(word, $"word {i}"), new NewDefinitionChange(Guid.NewGuid()) { WordId = word, Text = "d", PartOfSpeech = "n", Order = i } };
+            if (words.Count > 20)
+            {
+                changes.Add(new SetAntonymReferenceChange(word, words[random.Next(words.Count - 20, words.Count)]));
+                if (i % 7 == 0) changes.Add(new DeleteChange<Word>(words[random.Next(words.Count - 20, words.Count)]));
+            }
+            words.Add(word);
+            commits.Add(CommitTestBase.BuildCommit(client, date = date.AddMinutes(1), changes));
+        }
+        foreach (var chunk in commits.Chunk(400)) await model.AddCommitsViaSync(chunk);
+        await File.WriteAllTextAsync(Db + ".before", await Dump(model));
+    }
+
+    [Fact]
+    public async Task Rebuild()
+    {
+        if (Db == "") return;
+        await using var model = Open();
+        await File.WriteAllTextAsync(Db + ".pid", Environment.ProcessId.ToString());
+        await model.DataModel.RegenerateSnapshots();
+        await File.WriteAllTextAsync(Db + ".finished", "yes");
+    }
+
+    /// <summary>after a kill: nothing changed; then a rebuild completes and its result is written for comparison</summary>
+    [Fact]
+    public async Task Verify()
+    {
+        if (Db == "") return;
+        await using var model = Open();
+        var integrity = await model.DbContext.Database.SqlQueryRaw<string>("PRAGMA integrity_check").ToListAsync();
+        var fk = await model.DbContext.Database.SqlQueryRaw<string>("SELECT \"table\" AS Value FROM pragma_foreign_key_check").ToListAsync();
+        var now = await Dump(model);
+        var same = now == await File.ReadAllTextAsync(Db + ".before");
+        await model.DataModel.RegenerateSnapshots();
+        await File.WriteAllTextAsync(Db + ".after", await Dump(model));
+        await File.WriteAllTextAsync(Db + ".verdict", $"integrity={string.Join(",", integrity)} fkviolations={fk.Count} unchangedAfterKill={same}");
+    }
+
+    private static async Task<string> Dump(DataModelTestBase model)
+    {
+        model.DbContext.ChangeTracker.Clear();
+        const string snapshotKey = """(SELECT "CommitId" || "EntityId" FROM "Snapshots" s WHERE s."Id" = t."SnapshotId")""";
+        var dump = new StringBuilder();
+        await Append("Commits", """SELECT * FROM "Commits" ORDER BY "Id" """);
+        await Append("Snapshots", """SELECT "CommitId", "EntityId", "TypeName", "Entity", "References", "EntityIsDeleted", "IsRoot" FROM "Snapshots" ORDER BY "CommitId", "EntityId" """);
+        foreach (var table in (string[])["Word", "Definition", "Example", "Tag", "WordTag"])
+            await Append(table, $"""SELECT {snapshotKey}, t.* FROM "{table}" t ORDER BY t."Id" """);
+        return dump.ToString();
+
+        async Task Append(string name, string sql)
+        {
+            dump.AppendLine(name);
+            await using var command = model.DbContext.Database.GetDbConnection().CreateCommand();
+            command.CommandText = sql;
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                for (var i = 0; i < reader.FieldCount; i++)
+                {
+                    if (reader.GetName(i) != "SnapshotId") dump.Append(reader.GetValue(i)).Append('|');
+                }
+                dump.AppendLine();
+            }
+        }
+    }
+}
