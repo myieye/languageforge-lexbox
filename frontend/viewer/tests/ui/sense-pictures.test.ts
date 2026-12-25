@@ -1,4 +1,6 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
+
+import type {IEntry} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 // A valid 96x96 PNG, used to exercise the upload flow without a real image file. It has real
@@ -442,6 +444,88 @@ test.describe('Sense pictures', () => {
 
     // Identical object URL => the cache served the image rather than re-fetching it.
     await expect(viewer.locator('img')).toHaveAttribute('src', thumbnailSrc ?? '', {timeout: 5000});
+  });
+
+  test('a caption being typed is there again after Escape and a hidden page, but not after Cancel', async ({page}) => {
+    const {picturesField, dialog} = await openEditor(page);
+    const caption = dialog.locator('.ProseMirror').first();
+    async function reopen() {
+      await openPictureMenu(page, picturesField);
+      await page.getByRole('menuitem', {name: 'Edit'}).click();
+    }
+    await caption.click();
+    await page.keyboard.type('half a caption');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    expect(await page.evaluate(() => JSON.stringify({...sessionStorage}))).toContain('half a caption');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    await reopen();
+    await expect(caption).toHaveText('half a caption');
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toHaveCount(0);
+
+    await reopen();
+    await expect(dialog.locator('.ProseMirror').first()).toHaveText('');
+  });
+
+  test('a caption of a new picture comes back with the same file only', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await projectPage.selectEntryByFilter('ambuka');
+    async function choose(name: string) {
+      await page.locator('[data-field-id="pictures"]').first().locator('input[type="file"]')
+        .setInputFiles({name, mimeType: 'image/png', buffer: TEST_PNG});
+    }
+    const dialog = page.getByRole('dialog');
+    const caption = dialog.locator('.ProseMirror').first();
+    await choose('one.png');
+    await caption.click();
+    await page.keyboard.type('caption one');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await choose('two.png');
+    await expect(caption).toHaveText('');
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toHaveCount(0);
+    await choose('one.png');
+    await expect(caption).toHaveText('caption one');
+  });
+
+  test('a caption stays in the dialog when the backend refuses it', async ({page}) => {
+    const {dialog} = await openEditor(page);
+    await page.evaluate(() => {
+      window.__PLAYWRIGHT_UTILS__.demoApi.updatePicture = () => Promise.reject(new Error('Simulated refusal'));
+    });
+    const caption = dialog.locator('.ProseMirror').first();
+    await caption.click();
+    await page.keyboard.type('refused caption');
+    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(page.getByText('Simulated refusal').first()).toBeVisible();
+    await page.waitForTimeout(500); // by now a closing dialog would be gone
+    await expect(caption).toHaveText('refused caption');
+  });
+
+  test('a kept caption does not replace one that was changed elsewhere, but is shown to copy', async ({page}) => {
+    const {picturesField, dialog} = await openEditor(page);
+    await dialog.locator('.ProseMirror').first().click();
+    await page.keyboard.type('mine');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.evaluate(async () => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!;
+      const after = structuredClone(entry);
+      const {analysis, vernacular} = await api.getWritingSystems();
+      after.senses[0].pictures[0].caption = Object.fromEntries(
+        [...analysis, ...vernacular].map(({wsId}) => [wsId, {spans: [{text: 'theirs', ws: wsId}]}]));
+      await api.updateEntry(entry, after);
+    });
+    await expect(picturesField).toContainText('theirs');
+    await openPictureMenu(page, picturesField);
+    await page.getByRole('menuitem', {name: 'Edit'}).click();
+    await expect(dialog.locator('.ProseMirror').first()).toHaveText('theirs');
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'})).toContainText('mine');
   });
 
   test('loading a remote-only picture from inside the edit dialog updates the field thumbnail', async ({page}) => {
