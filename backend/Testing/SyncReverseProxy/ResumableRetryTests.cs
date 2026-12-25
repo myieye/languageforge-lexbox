@@ -266,7 +266,8 @@ public class ResumableRetryTests : IAsyncLifetime
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         response.Headers.WwwAuthenticate.Should().BeEmpty();
         // Older clients read a response without a length as empty, and then retry
-        response.Content.Headers.ContentLength.Should().BePositive();
+        // HttpClient fills in a missing ContentLength itself
+        response.Headers.TransferEncodingChunked.Should().NotBe(true);
     }
 
     [Theory]
