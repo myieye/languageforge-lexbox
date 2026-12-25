@@ -84,6 +84,8 @@ public partial class MiniLcmApiNotifyWrapper(
     async Task<Entry> IMiniLcmWriteApi.CreateEntry(Entry entry, CreateEntryOptions? options)
     {
         await using var _ = BeginTrackingChanges();
+        // Null options mean WithMainPublication, see CreateEntry
+        options = (options ?? CreateEntryOptions.WithMainPublication) with { OnHomographRenumbered = NotifyEntryChanged };
         var result = await _api.CreateEntry(entry, options);
         // Links created with the entry change the entries at their other ends too.
         NotifyEntriesChanged([result.Id, .. LinkedEntryIds(result)]);

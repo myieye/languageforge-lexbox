@@ -1515,6 +1515,19 @@ public partial class FwDataMiniLcmApi(
             throw new CreateObjectException($"Failed to create entry {entry}", e);
         }
 
+        if (options.OnHomographRenumbered is { } onRenumbered)
+        {
+            var created = EntriesRepository.GetObject(entry.Id);
+            // The first entry only gets its number once there is a second one
+            if (created.HomographNumber == 2)
+            {
+                foreach (var homograph in EntriesRepository.CollectHomographs(created.HomographFormKey, created.PrimaryMorphType))
+                {
+                    if (homograph.HomographNumber == 1) onRenumbered(homograph.Guid);
+                }
+            }
+        }
+
         return await GetEntry(entry.Id) ?? throw new InvalidOperationException("Entry was not created");
     }
 

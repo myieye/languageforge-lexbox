@@ -190,6 +190,7 @@ public class CrdtEntryApi(
             ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync(),
             ..options.IncludeComplexFormsAndComponents ? ToVariants() : []
         ]);
+        foreach (var change in homographPromotionChange) options.OnHomographRenumbered?.Invoke(change.EntityId);
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
 
         async IAsyncEnumerable<AddEntryComponentChange> ToComplexFormComponents(IList<ComplexFormComponent> complexFormComponents)
