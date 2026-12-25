@@ -260,6 +260,10 @@
     TypeDiscriminator: SetPartOfSpeechChange
   },
   {
+    DerivedType: TakeMergedSensePicturesChange,
+    TypeDiscriminator: TakeMergedSensePicturesChange
+  },
+  {
     DerivedType: UpdateSensePictureChange,
     TypeDiscriminator: UpdateSensePictureChange
   },

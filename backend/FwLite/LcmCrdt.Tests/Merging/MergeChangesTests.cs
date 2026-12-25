@@ -95,6 +95,30 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         "B#t(a1#ta:ea+pa) C(b1:eb+pb) D() C>B D~a1",
         "C#t(a1#ta:ea+pa b1:eb+pb) D() D~a1");
 
+    /// <summary>The pictures of a1 can't follow b1 to where Ben merged it, so a1 stays, to be merged again</summary>
+    [Theory]
+    [InlineData(true, "B#t() C(b1#ta:ea+pa+pb c1:eb) D() C>B D~b1(in B)")]
+    [InlineData(false, "C#t(a1+pa c1#ta:ea:eb+pb) D() D~c1")]
+    public async Task AChain_ThatCombinesTheMeanings(bool annIsFirst, string expected)
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        _words = await devices.Server.Words();
+        var (first, second) = (devices.Now(), devices.Now());
+        await devices.Ann.Commit(annIsFirst ? first : second, Merge("A", "B", ("a1", "b1")));
+        await devices.Ben.Commit(annIsFirst ? second : first, Merge("B", "C", ("b1", "c1")));
+        (await Result()).Should().Be(expected);
+    }
+
+    /// <summary>Two people combine a1 with different meanings. Its pictures go with it, not also to the second one.</summary>
+    [Fact]
+    public async Task PicturesGoOnlyWhereTheMeaningWent()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ben.Commit(devices.Now(), Sense("d1", "D"), new MergeChange<Sense>(Id("a1"), Id("d1")), new TakeMergedSensePicturesChange(Id("d1"), Id("a1")));
+        (await Result()).Should().Be("B#t(b1#ta:ea:eb+pa+pb) C() D(d1) C>B D~b1");
+    }
+
     [Fact]
     public Task TheSameWordIntoTwoOthers_AllGoesToTheFirst() => Both(() => Merge("A", "B"), () => Merge("A", "D"),
         "B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1",
@@ -108,25 +132,25 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     [Fact]
     public Task AnExampleAddedToACombinedMeaning() => Both(() => Merge("A", "B", ("a1", "b1")), () => [Example("late", "a1")],
         "B#t(b1#ta:ea:eb:late+pa+pb) C() D() C>B D~b1",
-        "B#t(a1:late+pa b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
+        "B#t(a1:late+pa b1#ta:ea:eb+pb) C() D() C>B D~b1");
 
     [Fact]
     public Task AMeaningAndAnExampleMovedToWhatWasMerged() => Both(
         () => Merge("A", "B", ("a1", "b1")),
         () => [new MoveSenseToEntryChange(Id("b1"), Id("A"), 2), new MoveExampleSentenceToSenseChange(Id("eb"), Id("a1"), 2)],
         "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1",
-        "A(b1#ta:ea+pa+pb) B#t(a1:eb+pa) C() D() C>B D~b1");
+        "A(b1#ta:ea+pb) B#t(a1:eb+pa) C() D() C>B D~b1");
 
-    /// <summary>A picture is part of its meaning, so the meaning comes back for one that was added later</summary>
+    /// <summary>A picture is part of its meaning, so the meaning comes back for one that was added later. One from before goes along.</summary>
     [Fact]
     public Task APictureAddedToACombinedMeaning() => Both(() => Merge("A", "B", ("a1", "b1")), () => [Picture("late", "a1")],
         "B#t(a1+late b1#ta:ea:eb+pa+pb) C() D() C>B D~b1",
-        "B#t(a1+late+pa b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
+        "B#t(b1#ta:ea:eb+late+pa+pb) C() D() C>B D~b1");
 
     [Fact]
     public Task ACommentAdded() => Both(() => Merge("A", "B", ("a1", "b1")), () => [Thread("late", "A", SubjectType.Entry), Thread("late2", "a1", SubjectType.Sense)],
         "B#late#t(b1#late2#ta:ea:eb+pa+pb) C() D() C>B D~b1",
-        "A#late() B#t(a1#late2+pa b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
+        "A#late() B#t(a1#late2+pa b1#ta:ea:eb+pb) C() D() C>B D~b1");
 
     [Fact]
     public Task LinksAdded() => Both(
@@ -134,7 +158,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         () => [Component("D", "A"), new AddVariantChange(Id("C~a1"), Id("C"), Id("A"), Id("a1"))],
         "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D>B C~b1 D~b1",
         // The link to the meaning names its old word until the next sync with FieldWorks repairs it
-        "A() B#t(a1+pa b1#ta:ea:eb+pa+pb) C() D() C>B D>A C~a1(in A) D~b1");
+        "A() B#t(a1+pa b1#ta:ea:eb+pb) C() D() C>B D>A C~a1(in A) D~b1");
 
     /// <summary>Whoever links them saw two different words. A link that comes later has nothing left to link.</summary>
     [Fact]
@@ -194,6 +218,8 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             new RepointChange<Sense>(Id("a1"), Id("A"), Id("b1")),
             new RepointChange<Sense>(Id("a1"), Guid.NewGuid(), Id("B")),
             new RepointChange<Variant>(Id("D~a1"), Id("a1"), Id("B")),
+            // the pictures stay with a meaning that wasn't merged
+            new TakeMergedSensePicturesChange(Id("b1"), Id("a1")),
             new MergeChange<Entry>(Id("C"), Guid.NewGuid()),
             new MergeChange<Entry>(Id("C"), Id("b1")),
             new MergeChange<Entry>(Id("C"), Id("C")),

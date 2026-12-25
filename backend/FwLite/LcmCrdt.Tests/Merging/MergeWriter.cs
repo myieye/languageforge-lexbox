@@ -22,9 +22,8 @@ internal static class MergeWriter
             changes.AddRange([
                 .. words.Examples.Where(e => e.SenseId == sense.Id).Select(e => new RepointChange<ExampleSentence>(e.Id, sense.Id, into, ++exampleOrder)),
                 .. PointingAt(words, sense.Id, into),
-                // Copied: if the meaning stays, it keeps them
-                .. sense.Pictures.Select(p => new CreateSensePictureChange(p, into)),
-                new MergeChange<Sense>(sense.Id, into)
+                new MergeChange<Sense>(sense.Id, into),
+                new TakeMergedSensePicturesChange(into, sense.Id)
             ]);
         }
         return [.. changes, .. PointingAt(words, source, target), new MergeChange<Entry>(source, target)];
@@ -91,7 +90,7 @@ internal static class MergeWriter
             {
                 changes.Add(new JsonPatchChange<Sense>(sense.Id,
                     new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null).Replace(s => s.EntryId, entryId)));
-                changes.AddRange(old.Pictures.Select(p => new RemoveSensePictureChange(p.Id, into)));
+                changes.AddRange(sense.Pictures.Select(p => new RemoveSensePictureChange(p.Id, into)));
             }
             else continue;
             foreach (var example in before.Examples.Where(e => e.SenseId == sense.Id))

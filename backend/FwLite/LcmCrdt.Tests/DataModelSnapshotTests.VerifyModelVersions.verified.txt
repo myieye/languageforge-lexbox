@@ -3,4 +3,4 @@
 2 Plugins: CreatePluginChange, EditPluginChange, delete:Plugin
 3 Component links: AddEntryComponentChange
 4 Variants: AddEntryComponentChange, AddVariantChange, AddVariantTypeChange, CreateVariantTypeChange, MoveComponentWithSenseChange, MoveVariantWithSenseChange, RemoveVariantTypeChange, delete:Variant, delete:VariantType, jsonPatch:Variant, jsonPatch:VariantType
-5 Merge entries and senses: AddEntryComponentChange, AddVariantChange, CreateCommentThreadChange, CreateExampleSentenceChange, CreateSenseChange, CreateSensePictureChange, Merge:Entry, Merge:Sense, MoveExampleSentenceToSenseChange, MoveSenseToEntryChange, Repoint:CommentThread, Repoint:ComplexFormComponent, Repoint:ExampleSentence, Repoint:Sense, Repoint:Variant
+5 Merge entries and senses: AddEntryComponentChange, AddVariantChange, CreateCommentThreadChange, CreateExampleSentenceChange, CreateSenseChange, CreateSensePictureChange, Merge:Entry, Merge:Sense, MoveExampleSentenceToSenseChange, MoveSenseToEntryChange, Repoint:CommentThread, Repoint:ComplexFormComponent, Repoint:ExampleSentence, Repoint:Sense, Repoint:Variant, TakeMergedSensePicturesChange

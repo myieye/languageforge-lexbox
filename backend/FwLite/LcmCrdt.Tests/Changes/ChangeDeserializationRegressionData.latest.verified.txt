@@ -2601,5 +2601,10 @@
     "IntoId": "842027ca-5c9b-6b4d-187f-e197fededd2e",
     "Order": 0.7558394420574988,
     "EntityId": "4932e744-8bda-51b3-744a-586d600f59f2"
+  },
+  {
+    "$type": "TakeMergedSensePicturesChange",
+    "FromId": "77106e25-37d8-3bfc-7748-f550676d4b76",
+    "EntityId": "afbff382-9fcc-e83a-9530-cef8013551de"
   }
 ]

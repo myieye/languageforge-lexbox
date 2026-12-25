@@ -111,6 +111,9 @@ public record Words(
     public string Show(IReadOnlyDictionary<Guid, string> names)
     {
         var entries = Entries.Where(e => names.ContainsKey(e.Id)).OrderBy(e => names[e.Id], StringComparer.Ordinal);
+        // FieldWorks refuses a second object with the same id, so one picture in two meanings would stop the sync with it
+        Senses.Where(s => names.ContainsKey(s.Id)).SelectMany(s => s.Pictures.Select(p => names[p.Id]))
+            .Should().OnlyHaveUniqueItems("a picture is in one meaning");
         return string.Join(' ', [
             .. entries.Select(e => $"{names[e.Id]}{Comments(e.Id)}({string.Join(' ', Named(Senses.Where(s => s.EntryId == e.Id), s => s.Id).Select(ShowSense))})"),
             .. Components.Where(c => names.ContainsKey(c.ComplexFormEntryId))
