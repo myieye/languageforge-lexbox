@@ -1,6 +1,7 @@
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import type {IAllomorph} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IAllomorph';
 import type {DemoSyncState} from '$project/demo/demo-sync-state';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 
@@ -17,6 +18,8 @@ declare global {
       enableComments: (userId?: string) => Promise<void>;
       /** Toggle the demo's "Open in FieldWorks" feature (off by default) and refetch project features. */
       setOpenWithFlex: (openWithFlex: boolean) => Promise<void>;
+      /** Gives the demo the allomorphs of a FieldWorks project (not supported by default) and refetches project features. */
+      setAllomorphs: (allomorphs: IAllomorph[]) => Promise<void>;
       setHasHardwareKeyboard: (value: boolean) => void;
       /** Create a custom view and refresh the app's list of views. */
       addCustomView: (customView: ICustomView) => Promise<ICustomView>;
