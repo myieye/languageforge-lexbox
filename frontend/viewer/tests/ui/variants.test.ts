@@ -84,6 +84,21 @@ async function pick(dialog: Locator, headword: string, meaning?: string) {
   await dialog.getByRole('button', {name: /^Select/}).click();
 }
 
+/** Adding a link waits in its check until the returned function is called */
+async function holdTheCheck(page: Page) {
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const original = api.getEntriesByIds.bind(api);
+    const released = new Promise(resolve => window.addEventListener('release-check', resolve, {once: true}));
+    api.getEntriesByIds = async ids => {
+      await released;
+      document.body.dataset.checked = 'true';
+      return original(ids);
+    };
+  });
+  return () => page.evaluate(() => void window.dispatchEvent(new Event('release-check')));
+}
+
 /** The links of an entry as stored, without ids */
 async function storedLinks(page: Page, id: string, side: 'variantOf' | 'variants') {
   return page.evaluate(async ({id, side}) => {
@@ -93,6 +108,9 @@ async function storedLinks(page: Page, id: string, side: 'variantOf' | 'variants
 }
 
 test.describe('Variants', () => {
+  // On CI, WebKit takes 3 times as long as Chromium does locally: 25 seconds and more for the tests that use the dialog
+  test.describe.configure({timeout: 60_000});
+
   test('the main entry lists its variants with type and meaning, sorted, and each opens the variant', async ({page}) => {
     const {projectPage, seeded} = await open(page);
     await projectPage.selectEntryByFilter(seeded.main.headword);
@@ -355,21 +373,14 @@ test.describe('Variants', () => {
   test('cancelling while the link is being checked adds nothing', async ({page}) => {
     const {projectPage, seeded} = await open(page);
     await projectPage.selectEntryByFilter(seeded.free.headword);
-    await page.evaluate(() => {
-      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-      const original = api.getEntriesByIds.bind(api);
-      api.getEntriesByIds = async ids => {
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        document.body.dataset.checked = 'true';
-        return original(ids);
-      };
-    });
+    const releaseCheck = await holdTheCheck(page);
     await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
     const dialog = page.getByRole('dialog', {name: 'Add variant'});
     await pick(dialog, seeded.plural.headword);
     await expect(dialog.getByRole('button', {name: /^Select/})).toBeDisabled();
     await dialog.getByRole('button', {name: 'Cancel'}).click();
     await expect(dialog).toBeHidden();
+    await releaseCheck();
     await expect(page.locator('body[data-checked]')).toBeAttached();
     await page.waitForTimeout(500);
     expect(await storedLinks(page, seeded.free.id, 'variants')).toEqual([]);
@@ -483,15 +494,7 @@ test.describe('Variants', () => {
       await field(page, 'variantOf').getByRole('button', {name: seeded.main.headword}).click();
       await page.getByRole('menuitem', {name: 'Go to Word'}).click();
       await expect(field(page, 'variants')).toContainText(seeded.plural.headword);
-      await page.evaluate(() => {
-        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-        const original = api.getEntriesByIds.bind(api);
-        api.getEntriesByIds = async ids => {
-          await new Promise(resolve => setTimeout(resolve, 1500));
-          document.body.dataset.checked = 'true';
-          return original(ids);
-        };
-      });
+      const releaseCheck = await holdTheCheck(page);
       function readBoth() {
         return page.evaluate(ids => Promise.all(ids.map(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))), [seeded.main.id, seeded.plural.id]);
       }
@@ -499,6 +502,7 @@ test.describe('Variants', () => {
       await page.locator(`[data-field-id="${id}"]`).getByRole('button', {name: id === 'variants' ? 'Variant' : 'Component', exact: true}).click();
       await pick(page.getByRole('dialog'), seeded.free.headword);
       await page.goBack();
+      await releaseCheck();
       await expect(page.locator('body[data-checked]')).toBeAttached();
       await page.waitForTimeout(500);
       expect(await readBoth()).toEqual(stored);
