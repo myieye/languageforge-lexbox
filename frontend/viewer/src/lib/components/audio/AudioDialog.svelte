@@ -38,8 +38,16 @@
   const tooBig = $derived((finalAudio?.size ?? 0) > 10 * 1024 * 1024);
 
   let confirmingDiscard = $state(false);
+  let ignoredBacks = $state(0);
   // Back takes this dialog off the back stack, so it has to go on again if the user stays
-  useBackHandler({addToStack: () => open && !confirmingDiscard, onBack: leave, key: 'audio-dialog'});
+  useBackHandler({
+    addToStack: () => ignoredBacks >= 0 && open && !confirmingDiscard,
+    onBack: () => {
+      if (submitting) ignoredBacks++;
+      else leave();
+    },
+    key: 'audio-dialog',
+  });
   useBackHandler({
     addToStack: () => confirmingDiscard,
     onBack: () => (confirmingDiscard = false),
@@ -48,8 +56,14 @@
 
   /** Leaving without pressing a button can be a slip, and a recording can't be typed again */
   function leave() {
-    if ((selectedFile || recording) && !submitting) confirmingDiscard = true;
+    if (submitting) return; // saving can't be stopped, and if it fails the audio must still be here
+    if (selectedFile || recording) confirmingDiscard = true;
     else open = false;
+  }
+
+  function setOpen(value: boolean) {
+    if (value) open = true;
+    else leave();
   }
 
   watch(
@@ -165,16 +179,9 @@
   }
 </script>
 
-<Dialog.Root
-  bind:open={
-    () => open,
-    (value) => {
-      if (value) open = true;
-      else leave();
-    }
-  }
->
+<Dialog.Root bind:open={() => open, setOpen}>
   <Dialog.DialogContent
+    hideClose={submitting}
     onOpenAutoFocus={(e) => e.preventDefault()}
     class={cn('sm:min-h-[min(calc(100%-16px),30rem)]', children ? 'grid-rows-[auto_auto_1fr]' : 'grid-rows-[auto_1fr]')}
   >
@@ -188,12 +195,12 @@
     {#if !selectedFile}
       <AudioProvider {onFileSelected} {onRecordingComplete} bind:recording />
     {:else}
-      <AudioEditor audio={selectedFile} bind:finalAudio {onDiscard} />
+      <AudioEditor audio={selectedFile} bind:finalAudio {onDiscard} saving={submitting} />
       {#if tooBig}
         <p class="text-destructive text-lg text-end">{$t`File too big`}</p>
       {/if}
       <Dialog.DialogFooter>
-        <Button onclick={() => (open = false)} variant="secondary">{$t`Cancel`}</Button>
+        <Button onclick={() => (open = false)} disabled={submitting} variant="secondary">{$t`Cancel`}</Button>
         <Button onclick={() => submitAudio()} disabled={tooBig || !finalAudio} loading={submitting}>
           {$t`Save audio`}
         </Button>

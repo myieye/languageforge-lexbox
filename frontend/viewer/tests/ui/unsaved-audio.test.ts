@@ -23,6 +23,9 @@ test.describe('Audio that is not saved yet', () => {
         const destination = context.createMediaStreamDestination();
         tone.connect(destination);
         tone.start();
+        const page = window as unknown as {microphones?: MediaStreamTrack[]; microphoneReady?: Promise<void>};
+        (page.microphones ??= []).push(...destination.stream.getTracks());
+        if (page.microphoneReady) return page.microphoneReady.then(() => destination.stream);
         return Promise.resolve(destination.stream);
       };
     });
@@ -116,5 +119,74 @@ test.describe('Audio that is not saved yet', () => {
     await page.getByRole('button', {name: 'Stop recording'}).click();
 
     await expect(saveButton(page)).toBeVisible();
+  });
+
+  const liveMicrophones = (page: Page) => page.evaluate(() =>
+    (window as unknown as {microphones: MediaStreamTrack[]}).microphones.filter(track => track.readyState === 'live').length);
+
+  test('a discarded running recording does not come back', async ({page, browserName}) => {
+    test.skip(browserName !== 'chromium', 'WebKit on Linux has no recorder');
+    await page.getByRole('button', {name: 'Start recording'}).click();
+    await expect(page.getByRole('button', {name: 'Stop recording'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await question(page).getByRole('button', {name: 'Discard', exact: true}).click();
+    await expect(audioDialog(page)).toBeHidden();
+    await expect.poll(() => liveMicrophones(page)).toBe(0);
+    await expect(page.locator('[data-sonner-toast]')).toBeHidden(); // no error
+
+    await page.getByRole('button', {name: 'Add audio'}).first().click();
+
+    await expect(page.getByRole('button', {name: 'Start recording'})).toBeVisible();
+    await expect(saveButton(page)).toBeHidden();
+  });
+
+  test('closing while the microphone starts leaves it off', async ({page, browserName}) => {
+    test.skip(browserName !== 'chromium', 'WebKit on Linux has no recorder');
+    await page.evaluate(() => {
+      const state = window as unknown as {microphoneReady?: Promise<void>; startMicrophone: () => void};
+      state.microphoneReady = new Promise(resolve => state.startMicrophone = resolve);
+    });
+    await page.getByRole('button', {name: 'Start recording'}).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await page.evaluate(() => (window as unknown as {startMicrophone: () => void}).startMicrophone());
+
+    await expect.poll(() => liveMicrophones(page)).toBe(0);
+    await page.getByRole('button', {name: 'Add audio'}).first().click();
+    await expect(page.getByRole('button', {name: 'Start recording'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(audioDialog(page)).toBeHidden();
+  });
+
+  test('stays open while saving, and keeps the audio if that fails', async ({page}) => {
+    await chooseFile(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const save = api.saveFile.bind(api);
+      api.saveFile = async () => {
+        api.saveFile = save;
+        await new Promise<void>(resolve => (window as unknown as {failSave: () => void}).failSave = resolve);
+        throw new Error('no space left');
+      };
+    });
+    const url = page.url();
+    await saveButton(page).click();
+    await expect(audioDialog(page).getByRole('button', {name: 'Cancel'})).toBeDisabled();
+    await expect(audioDialog(page).getByRole('button', {name: 'Discard'})).toBeDisabled();
+
+    for (const leave of [waysOut['pressing Escape'], waysOut['a click outside'], waysOut['going back'], waysOut['going back']]) {
+      await leave(page);
+      await page.waitForTimeout(300);
+      await expect(saveButton(page)).toBeVisible();
+      await expect(question(page)).toBeHidden();
+      expect(page.url()).toBe(url);
+    }
+
+    await page.evaluate(() => (window as unknown as {failSave: () => void}).failSave());
+    await expect(audioDialog(page).getByRole('button', {name: 'Cancel'})).toBeEnabled();
+    await saveButton(page).press('Enter'); // the error message covers it
+    await expect(audioDialog(page)).toBeHidden();
+    expect(page.url()).toBe(url);
   });
 });
