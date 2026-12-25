@@ -323,7 +323,8 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Returns(Task.CompletedTask);
         services.AddSingleton(snapshotService.Object);
 
-        var pendingMergeService = new Mock<PendingMergeService>(MockBehavior.Strict, snapshotService.Object);
+        var pendingMergeService = new Mock<PendingMergeService>(MockBehavior.Strict, snapshotService.Object, NullLogger<PendingMergeService>.Instance);
+        pendingMergeService.Setup(s => s.DeleteUnrecorded(It.IsAny<FwDataProject>()));
         pendingMergeService.Setup(s => s.Get(It.IsAny<FwDataProject>())).ReturnsAsync((PendingMerge?)null);
         pendingMergeService.Setup(s => s.NewForkPath(It.IsAny<FwDataProject>())).CallBase();
         pendingMergeService

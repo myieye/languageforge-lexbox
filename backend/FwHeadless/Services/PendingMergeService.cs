@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FwDataMiniLcmBridge;
 using FwLiteProjectSync;
 using LcmCrdt;
@@ -16,8 +18,13 @@ namespace FwHeadless.Services;
 /// FieldWorks has everything. From then on the merge must be finished: FW Lite users may already have it, and doing it again
 /// would write FieldWorks' values over what they have changed since.
 /// </param>
-public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataWriteTimeBeforeSave, bool Sent = false)
+/// <param name="BaseSnapshotHash">Of the project's snapshot that the merge started from. Null if an older version recorded the merge.</param>
+public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataWriteTimeBeforeSave, bool Sent = false, string? BaseSnapshotHash = null)
 {
+    /// <summary>The project was synced without this merge since. See <see cref="PendingMergeService.SetAside"/>.</summary>
+    [JsonIgnore]
+    public bool IsOutdated { get; init; }
+
     /// <summary>FieldWorks users see this in the project's history</summary>
     public string CommitMessage => $"FieldWorks Lite sync {Id}";
 
@@ -30,7 +37,7 @@ public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataW
 /// the project snapshot that belongs to it. Without that, a sync that fails or stops in between leaves FwData with FW Lite's values and a snapshot without them.
 /// The next sync takes those values for edits made in FieldWorks, and writes them over newer edits in FW Lite.
 /// </summary>
-public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
+public class PendingMergeService(ProjectSnapshotService projectSnapshotService, ILogger<PendingMergeService> logger)
 {
     // The folder is outside of the hg repository, so deleting or cloning that keeps it
     private static string Folder(FwDataProject project) => Path.Join(project.ProjectsPath, "pending_merge");
@@ -38,16 +45,27 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
     private static string SnapshotPath(FwDataProject project) => Path.Join(Folder(project), "snapshot.json");
 
     /// <summary>
-    /// Where the next merge can have its database. Deletes what is left of a merge that stopped too early to be recorded: nobody has seen
-    /// anything of it. Until then it's there for debugging.
+    /// Where the next merge can have its database. Deletes what is left of a merge that stopped too early to be recorded.
     /// </summary>
     public virtual string NewForkPath(FwDataProject project)
     {
         if (Exists(project)) throw new InvalidOperationException("The last merge has to be finished or given up first");
-        if (Directory.Exists(Folder(project))) Directory.Delete(Folder(project), recursive: true);
+        DeleteUnrecorded(project);
         Directory.CreateDirectory(Folder(project));
         // Always the same, see CreateFork
         return ForkPath(project);
+    }
+
+    /// <summary>
+    /// Deletes a merge that stopped too early to be recorded: nobody has seen anything of it. It has a copy of the whole database,
+    /// and all projects share the disk.
+    /// </summary>
+    public virtual void DeleteUnrecorded(FwDataProject project)
+    {
+        if (!Directory.Exists(Folder(project))) return;
+        // Not Exists: that also returns false if the disk can't be read
+        if (Directory.EnumerateFiles(Folder(project), Path.GetFileName(StatePath(project))).Any()) return;
+        Directory.Delete(Folder(project), recursive: true);
     }
 
     public static string ForkPath(FwDataProject project) => Path.Join(Folder(project), "fork.sqlite");
@@ -68,6 +86,9 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
             if (await command.ExecuteScalarAsync() is not "ok") return true;
             // An empty file is a valid database
             command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE name = 'ProjectData'";
+            if (await command.ExecuteScalarAsync() is 0L) return true;
+            // Opening an empty file creates the tables in it
+            command.CommandText = "SELECT COUNT(*) FROM ProjectData";
             return await command.ExecuteScalarAsync() is 0L;
         }
         catch (SqliteException e)
@@ -87,7 +108,8 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
         // Some file systems keep only whole seconds, so a save right after the last write would leave the file's time as it is.
         // The time can't be set here instead: liblcm refuses to save a file whose time has changed.
         if (DateTime.UtcNow - File.GetLastWriteTimeUtc(project.FilePath) < TimeSpan.FromSeconds(2)) await Task.Delay(TimeSpan.FromSeconds(2));
-        var pendingMerge = new PendingMerge(Guid.NewGuid().ToString("N")[..8], DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(project.FilePath));
+        var pendingMerge = new PendingMerge(Guid.NewGuid().ToString("N")[..8], DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(project.FilePath),
+            BaseSnapshotHash: await HashOf(ProjectSnapshotService.SnapshotPath(project)));
         // Written last, so when it exists, the snapshot is complete
         await WriteState(project, pendingMerge);
         return pendingMerge;
@@ -104,17 +126,70 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
     private static Task WriteState(FwDataProject project, PendingMerge pendingMerge) =>
         AtomicFile.Write(StatePath(project), stream => JsonSerializer.SerializeAsync(stream, pendingMerge));
 
+    /// <exception cref="UnreadablePendingMergeException">There is one, but nobody can tell which. It stays.</exception>
     public virtual async Task<PendingMerge?> Get(FwDataProject project)
     {
-        if (!File.Exists(StatePath(project))) return null;
+        if (!Exists(project)) return null;
         if (!File.Exists(SnapshotPath(project)))
         {
             // Finish was interrupted after its only important step
             Remove(project);
             return null;
         }
-        await using var file = File.OpenRead(StatePath(project));
-        return await JsonSerializer.DeserializeAsync<PendingMerge>(file);
+        var pendingMerge = await ReadState(project);
+        return pendingMerge with { IsOutdated = await IsOutdated(project, pendingMerge) };
+    }
+
+    private static async Task<PendingMerge> ReadState(FwDataProject project)
+    {
+        try
+        {
+            await using var file = File.OpenRead(StatePath(project));
+            // Without the id, the commit of any other merge would be taken for the one of this
+            if (await JsonSerializer.DeserializeAsync<PendingMerge>(file) is { Id.Length: > 0 } pendingMerge) return pendingMerge;
+        }
+        catch (JsonException e)
+        {
+            throw new UnreadablePendingMergeException(e);
+        }
+        throw new UnreadablePendingMergeException();
+    }
+
+    /// <summary>
+    /// Nothing but <see cref="Finish"/> replaces the project's snapshot while a merge is pending. If something did, it was most likely an FwHeadless
+    /// from before pending merges, after a rollback. It has merged the same edits again, and more since. The snapshot of this merge would
+    /// make all of that look like edits in FieldWorks, and the next merge would write it over newer edits in FW Lite.
+    /// </summary>
+    private static async Task<bool> IsOutdated(FwDataProject project, PendingMerge pendingMerge)
+    {
+        var projectSnapshot = ProjectSnapshotService.SnapshotPath(project);
+        // Then this merge has the only snapshot
+        if (!File.Exists(projectSnapshot)) return false;
+        if (pendingMerge.BaseSnapshotHash is not null && pendingMerge.BaseSnapshotHash != await HashOf(projectSnapshot)) return true;
+        // The same content can also be a new snapshot, if everything was changed back. And an older version recorded no hash.
+        // In a copy of the folder that lost the times, the merge's own snapshot is too new as well, and the times say nothing.
+        return File.GetLastWriteTimeUtc(projectSnapshot) > pendingMerge.StartedAt.UtcDateTime
+            && File.GetLastWriteTimeUtc(SnapshotPath(project)) <= pendingMerge.StartedAt.UtcDateTime;
+    }
+
+    private static async Task<string?> HashOf(string path)
+    {
+        if (!File.Exists(path)) return null;
+        await using var file = File.OpenRead(path);
+        return Convert.ToHexString(await SHA256.HashDataAsync(file));
+    }
+
+    /// <summary>
+    /// Ends a merge that is outdated. Call this after a Send/Receive: FwData can still have something of the merge that was never committed,
+    /// and once the record is gone, nobody would know.
+    /// Nothing is deleted, because we can't know for sure what has replaced the project's snapshot.
+    /// </summary>
+    public virtual void SetAside(FwDataProject project, PendingMerge pendingMerge)
+    {
+        var folder = Path.Join(project.ProjectsPath, $"pending_merge_outdated_{pendingMerge.Id}_{Guid.NewGuid().ToString("N")[..8]}");
+        Directory.Move(Folder(project), folder);
+        logger.LogWarning("The project was synced without the merge {MergeId} from {StartedAt}, so it's not finished any more. It was moved to {Folder}, " +
+            "which can be deleted when the project is fine", pendingMerge.Id, pendingMerge.StartedAt, folder);
     }
 
     public static bool Exists(FwDataProject project) => File.Exists(StatePath(project));
@@ -141,3 +216,8 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService)
         Directory.Delete(Folder(project), recursive: true);
     }
 }
+
+public class UnreadablePendingMergeException(Exception? innerException = null) : Exception(
+    "The last merge isn't finished, but its record pending_merge/state.json can't be read. FieldWorks may already have that merge, so nothing was deleted. " +
+    "Look for the merge's id in the log and restore the file. Or delete the project's pending_merge folder by hand: the next sync then takes FieldWorks' " +
+    "values of that merge once more, and may write them over what FW Lite users have changed in the same fields since", innerException);
