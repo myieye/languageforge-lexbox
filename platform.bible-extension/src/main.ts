@@ -614,9 +614,6 @@ function launchFwLite(context: ExecutionActivationContext): string {
   // TODO: Instead of hardcoding the URL and port we should run it and find them in the output.
   const baseUrl = 'http://localhost:29348';
 
-  const dataDir = getFwLiteDataDir(platform);
-  const sep = platform === 'win32' ? '\\' : '/';
-  const authCacheFile = `${dataDir}${sep}msal.json`;
   fwLiteProcess = context.elevatedPrivileges.createProcess.spawn(
     context.executionToken,
     binaryPath,
@@ -626,8 +623,7 @@ function launchFwLite(context: ExecutionActivationContext): string {
       '--FwLite:UpdateCheckCondition=Never',
       '--FwLiteWeb:EnableFileLogging=false', // already piped to P.B (and triggers npm watch)
       '--FwLiteWeb:OpenBrowser=false',
-      `--LcmCrdt:ProjectPath=${dataDir}`,
-      `--Auth:CacheFileName=${authCacheFile}`,
+      `--FwLiteWeb:BaseDataDir=${getFwLiteDataDir(platform)}`,
       // Sign in via the user's default browser: an embedded login would be blocked by the
       // webview sandbox and/or Lexbox's frame-ancestors CSP.
       '--Auth:SystemWebViewLogin=true',
