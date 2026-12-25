@@ -100,6 +100,13 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
         }
     }
 
+    protected override Guid NewId()
+    {
+        var id = new byte[16];
+        _random.NextBytes(id);
+        return new Guid(id);
+    }
+
     private void Log(string what) => _log.Add(what);
     private string NextName(string prefix) => prefix + ++_count;
     private T Pick<T>(IReadOnlyList<T> items) => items[_random.Next(items.Count)];

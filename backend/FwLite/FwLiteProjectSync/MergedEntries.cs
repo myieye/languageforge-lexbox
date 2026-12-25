@@ -116,7 +116,8 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
 
         List<Variant> RepointedVariants(List<Variant> links) =>
         [
-            .. links.Select(link =>
+            // Of two that are now the same, the CRDT keeps the one that already was with the remaining object
+            .. links.OrderBy(v => IsMerged(v.VariantEntryId, v.MainEntryId, v.MainSenseId)).Select(link =>
             {
                 var (entryId, senseId) = Target(link.MainEntryId, link.MainSenseId);
                 return link with { VariantEntryId = Follow(link.VariantEntryId, mergedEntries), MainEntryId = entryId, MainSenseId = senseId };

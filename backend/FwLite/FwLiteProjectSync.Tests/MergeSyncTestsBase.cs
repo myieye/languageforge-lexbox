@@ -35,9 +35,15 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
         Fixture.DeleteSyncSnapshot();
     }
 
+    private static int _ids;
+    private static readonly byte[] _idEnd = Guid.NewGuid().ToByteArray()[8..];
+
+    /// <summary>In the order in which they are created, because lists of variants are sorted by them</summary>
+    protected virtual Guid NewId() => new(Interlocked.Increment(ref _ids), 0, 0, _idEnd);
+
     protected Guid New(string name)
     {
-        var id = Guid.NewGuid();
+        var id = NewId();
         Names[id] = name;
         return id;
     }

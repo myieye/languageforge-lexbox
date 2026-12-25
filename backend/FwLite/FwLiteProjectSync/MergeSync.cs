@@ -92,7 +92,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             var isKept = entriesMergedInto.Contains(entry.Id)
                 // Something that was new in the CRDT isn't in the snapshot
                 || (current.Senses.ExceptBy(entry.Senses.Select(s => s.Id), s => s.Id).Any() && await crdt.Merges.HasMerged(entry.Id));
-            if (isKept) keptEntries.Add(entry with { Senses = [.. entry.Senses.Where(s => !fwDataSenses.Contains(s.Id)).Select(s => WithoutPartsIn(s, fwData))] });
+            if (isKept) keptEntries.Add(entry with { Senses = [.. entry.Senses.Where(s => !fwDataSenses.Contains(s.Id))] });
         }
         List<(Guid EntryId, Sense Sense)> keptSenses = [];
         foreach (var (entry, sense) in goneSenses)
@@ -100,7 +100,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             if (await crdt.GetSense(sense.Id) is not { } current) continue;
             var isKept = mergedNow.ContainsValue(sense.Id)
                 || (current.ExampleSentences.ExceptBy(sense.ExampleSentences.Select(e => e.Id), e => e.Id).Any() && await crdt.Merges.HasMerged(sense.Id));
-            if (isKept) keptSenses.Add((entry.Id, WithoutPartsIn(sense, fwData)));
+            if (isKept) keptSenses.Add((entry.Id, sense));
         }
         if (keptEntries.Count == 0 && keptSenses.Count == 0) return fwData;
 
@@ -155,21 +155,12 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         }
         bothIds = [.. Ids(snapshot).Intersect(Ids(fwData))];
         var entryIds = snapshot.Select(e => e.Id).ToHashSet();
-        var both = merged.Where(m => bothIds.Contains(m.Key) && bothIds.Contains(m.Value)).ToLookup(m => entryIds.Contains(m.Key));
+        var both = merged.Where(m => bothIds.Contains(m.Value)).ToLookup(m => entryIds.Contains(m.Key));
         var merges = new MergedEntries(both[true].ToDictionary(), both[false].ToDictionary());
         return (merges.ApplyTo(snapshot), merges.ApplyTo(fwData));
 
         static Entry[] WithSense(Entry[] entries, Sense sense) =>
             [.. entries.Select(e => e.Id == sense.EntryId ? e with { Senses = [.. e.Senses, WithoutContents(sense)] } : e)];
-    }
-
-    private static Sense WithoutPartsIn(Sense sense, Entry[] fwData)
-    {
-        var elsewhere = fwData.SelectMany(e => e.Senses).SelectMany(s => s.ExampleSentences.Select(e => e.Id).Concat(s.Pictures.Select(p => p.Id))).ToHashSet();
-        var copy = sense.Copy();
-        copy.ExampleSentences.RemoveAll(e => elsewhere.Contains(e.Id));
-        copy.Pictures.RemoveAll(p => elsewhere.Contains(p.Id));
-        return copy;
     }
 
     public record Result(Entry[] FwData, Entry[] Crdt, int FwDataChanges, int CrdtChanges);

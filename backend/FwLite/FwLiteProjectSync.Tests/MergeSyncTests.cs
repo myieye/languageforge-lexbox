@@ -6,6 +6,7 @@ using LexCore.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 using SIL.LCModel.Core.Text;
 
@@ -143,6 +144,25 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         link.Types.Select(t => t.Id).Should().BeEquivalentTo([Dialectal, Spelling]);
         link.Comment["en"].GetPlainText().Should().Be("from B; from A");
         (await Entry(FwData, "W")).VariantOf.Single().Comment["en"].GetPlainText().Should().Be("to a1");
+    }
+
+    /// <summary>Of two links that become the same, either can come first</summary>
+    [Theory]
+    [InlineData("A", "B")]
+    [InlineData("B", "A")]
+    public async Task ARepeatedLink_GetsTheTypesAndCommentOfBoth(string source, string into)
+    {
+        await CreateEntry(FwData, "V");
+        await VariantLink(FwData, "V", "A", null, "from A", Dialectal);
+        await VariantLink(FwData, "V", "B", null, "from B", Spelling);
+        await Sync();
+
+        await MergeInLite(source, into);
+        await SyncTwice();
+
+        var link = (await Entry(FwData, "V")).VariantOf.Single();
+        link.Types.Select(t => t.Id).Should().BeEquivalentTo([Dialectal, Spelling]);
+        link.Comment["en"].GetPlainText().Should().Be($"from {into}; from {source}");
     }
 
     [Fact]
@@ -410,6 +430,22 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SubjectOf("tA")).Should().Be("B");
     }
 
+    /// <summary>The same for a meaning: its semantic domain went with it</summary>
+    [Fact]
+    public async Task AnExampleMovedAndItsMeaningDeleted_LooksLikeAMerge()
+    {
+        var domain = await FwData.CreateSemanticDomain(new() { Id = Guid.NewGuid(), Code = "99", Abbreviation = { { "en", "99" } }, Name = { { "en", "domain" } } });
+        await FwData.AddSemanticDomainToSense(Id("a1"), domain);
+        await Sync();
+        await Comment("a1", "ta1");
+        FwData.Do(() => LexSense("b1").ExamplesOS.Add(LexSense("a1").ExamplesOS[0]));
+        await FwData.DeleteSense(Id("A"), Id("a1"));
+
+        (await SyncTwice()).Should().Be("A(a2) B(b1:eb:ea b2) C(c1:ec)");
+        (await Entry(FwData, "B")).Senses[0].SemanticDomains.Should().BeEmpty();
+        (await SubjectOf("ta1")).Should().Be("b1");
+    }
+
     [Fact]
     public async Task MeaningsThatWentToTwoWords_ArentAMerge()
     {
@@ -627,12 +663,26 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     }
 
     [Fact]
+    public async Task FieldWorksMergedTheMergedWordElsewhere_AndDeletedTheOther_WithEveryMeaningCombined()
+    {
+        await MergeInLite("A", "B", ("a1", "b1"), ("a2", "b1"));
+        MergeInFieldWorks("A", "C");
+        await FwData.DeleteEntry(Id("B"));
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea b2) C(c1:ec)");
+    }
+
+    [Fact]
     public async Task FieldWorksMovedAMeaningAway_ThatWasCombined()
     {
-        await MergeInLite("A", "B", ("a1", "b1"));
-        FwData.Do(() => LexEntry("C").SensesOS.Add(LexSense("a1")));
+        var noun = await FwData.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "noun" } } });
+        await FwData.SetSensePartOfSpeech(Id("a1"), noun.Id);
+        await Sync();
+        await MergeInLite("A", "B", result => result.Senses[0].PartOfSpeechId = noun.Id, ("a1", "b1"));
+        await FwData.MoveSense(Id("C"), Id("a1"), new BetweenPosition(null, null), MoveKind.Reparent);
 
         (await SyncTwice()).Should().Be("B(b1:eb:ea b2 a2) C(c1:ec)");
+        LexSense("b1").MorphoSyntaxAnalysisRA.Owner.Should().Be(LexEntry("B"), "grammatical info belongs to an entry");
     }
 
     [Fact]
