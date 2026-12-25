@@ -4,6 +4,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Tests.Data;
 using MiniLcm.Media;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
 
 namespace LcmCrdt.Tests.Changes;
 
@@ -60,6 +61,22 @@ public class ChangeSerializationTests : BaseSerializationTest
         var json = JsonSerializer.Serialize(change, options);
         var newChange = JsonSerializer.Deserialize<IChange>(json, options);
         newChange.Should().BeEquivalentTo(change);
+    }
+
+    /// <summary>
+    /// An app keeps a change that it doesn't know as it came from the server, which is in camelCase. After its update, it has to read that from its database.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public void CanReadAChangeThatWasStoredByAnAppThatDidNotKnowIt(IChange change)
+    {
+        var received = JsonSerializer.Serialize(change, TestJsonOptions.Sync());
+        var oldAppOptions = new HarmonyConfig { UnknownChangeHandling = UnknownChangeHandling.Fallback }.JsonSerializerOptions;
+        var opaqueChange = JsonSerializer.Deserialize<IChange>(received, oldAppOptions);
+        opaqueChange.Should().BeOfType<OpaqueChange>();
+        var stored = JsonSerializer.Serialize(opaqueChange, oldAppOptions);
+
+        JsonSerializer.Deserialize<IChange>(stored, HarmonyJsonOptions).Should().BeEquivalentTo(change);
     }
 
     [Fact]
