@@ -29,6 +29,8 @@ import type {SubjectType} from '../../MiniLcm/Models/SubjectType';
 import type {IUserComment} from '../../MiniLcm/Models/IUserComment';
 import type {ThreadStatus} from '../../MiniLcm/Models/ThreadStatus';
 import type {ICreateEntryOptions} from '../../MiniLcm/ICreateEntryOptions';
+import type {IMultiString} from '$lib/dotnet-types/i-multi-string';
+import type {MorphTypeKind} from '../../MiniLcm/Models/MorphTypeKind';
 import type {IComplexFormComponent} from '../../MiniLcm/Models/IComplexFormComponent';
 import type {IPicture} from '../../MiniLcm/Models/IPicture';
 import type {IReadFileResponseJs} from './IReadFileResponseJs';
@@ -101,6 +103,7 @@ export interface IMiniLcmJsInvokable
 	markCommentsUnread(commentIds: string[]) : Promise<void>;
 	createEntry(entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;
 	updateEntry(before: IEntry, after: IEntry) : Promise<IEntry>;
+	addAllomorph(entryId: string, id: string, form: IMultiString, morphType: MorphTypeKind) : Promise<IAllomorph>;
 	deleteEntry(id: string) : Promise<void>;
 	createComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<IComplexFormComponent>;
 	deleteComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<void>;

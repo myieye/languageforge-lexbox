@@ -40,7 +40,7 @@ export class Drafts<T> {
   }
 }
 
-export function useDrafts<T>(kind: 'task' | 'new-entry' | 'new-object' | 'picture' | 'comment', userId = ''): Drafts<T> {
+export function useDrafts<T>(kind: 'task' | 'new-entry' | 'new-object' | 'allomorph' | 'picture' | 'comment', userId = ''): Drafts<T> {
   const project = useProjectContext();
   return project.getOrAdd(
     Symbol.for(`fw-lite-drafts-${kind}:${userId}`),

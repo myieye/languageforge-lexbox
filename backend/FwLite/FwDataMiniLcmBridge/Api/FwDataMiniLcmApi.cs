@@ -911,6 +911,29 @@ public partial class FwDataMiniLcmApi(
         return Task.FromResult(MoFormRepository.TryGetObject(id, out var form) ? FromLcmAllomorph(form) : null);
     }
 
+    public Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        if (!EntriesRepository.TryGetObject(entryId, out var entry)) throw NotFoundException.ForType<Entry>(entryId);
+        if (Cache.ServiceLocator.ObjectRepository.TryGetObject(id, out _))
+            throw new DuplicateObjectException($"The id {id} is already in use");
+        var morphTypeId = LcmHelpers.ToLcmMorphTypeId(morphType) ?? throw new ArgumentException($"Can't add an allomorph of type {morphType}", nameof(morphType));
+        IMoForm? allomorph = null;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add Allomorph",
+            "Remove Allomorph",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                allomorph = morphType.IsAffix()
+                    ? Cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create(id)
+                    : Cache.ServiceLocator.GetInstance<IMoStemAllomorphFactory>().Create(id);
+                entry.AlternateFormsOS.Add(allomorph);
+                // only now, because a new form first takes over the type of the lexeme form
+                allomorph.MorphTypeRA = MorphTypeRepository.GetObject(morphTypeId);
+                UpdateLcmMultiString(allomorph.Form, form);
+            });
+        return Task.FromResult(FromLcmAllomorph(allomorph!));
+    }
+
     private Allomorph FromLcmAllomorph(IMoForm form)
     {
         return new Allomorph

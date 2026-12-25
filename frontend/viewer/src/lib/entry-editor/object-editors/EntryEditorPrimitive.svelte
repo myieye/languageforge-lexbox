@@ -20,6 +20,8 @@
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import {morphTypeChangeProblem} from '$project/data/morph-type-change';
   import {morphTypeGroup, morphTypeGroupIndex} from '$project/data/morph-type-groups';
+  import {allomorphTypes} from '$project/data/allomorph-types';
+  import {useFeatures} from '$lib/services/feature-service';
   import {t} from 'svelte-i18n-lingui';
 
   interface Props extends Omit<EditorSubGridProps, 'onchange'> {
@@ -64,8 +66,12 @@
   const fields = $derived(fieldRecord(entryFields));
   // Not one of the view's fields: those come from Entry, and custom views would offer it where it can't show
   const alternateForms = useAlternateForms(() => !modalMode && viewService.currentView.base === ViewBase.FieldWorks ? entry : undefined);
+  const features = useFeatures();
+  const canAddAllomorph = $derived(!readonly && !!features.write && alternateForms.loaded && !!allomorphTypes(entry).length);
+  let addingAllomorph = $state(false);
+  const showAllomorphs = $derived(!!alternateForms.current.length || canAddAllomorph || addingAllomorph);
   const gridFields = $derived(entryFields.flatMap((field: {fieldId: string; show: boolean}) =>
-    field.fieldId === 'variants' ? [field, {fieldId: 'allomorphs', show: !!alternateForms.current.length}] : field));
+    field.fieldId === 'variants' ? [field, {fieldId: 'allomorphs', show: showAllomorphs}] : field));
   const lexemeFormWritingSystems = $derived(lexemeFormWs ?? writingSystemService.viewVernacular(viewService.currentView));
   const morphTypeOptions = $derived(morphTypes.current
     .filter(mt => mt.kind !== MorphTypeKind.Unknown)
@@ -189,11 +195,11 @@
       </Editor.Field.Body>
     </Editor.Field.Root>
 
-    {#if alternateForms.current.length}
+    {#if showAllomorphs}
       <Editor.Field.Root style="grid-area: allomorphs" data-field-id="allomorphs">
         <Editor.Field.Title name={$t`Allomorphs`} />
         <Editor.Field.Body>
-          <AlternateForms allomorphs={alternateForms.current} {entry} />
+          <AlternateForms {alternateForms} {entry} canAdd={canAddAllomorph} bind:adding={addingAllomorph} />
         </Editor.Field.Body>
       </Editor.Field.Root>
     {/if}

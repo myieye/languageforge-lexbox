@@ -488,6 +488,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        return Save(() => _wrappedApi.AddAllomorph(entryId, id, form, morphType));
+    }
+
+    [JSInvokable]
     public Task DeleteEntry(Guid id)
     {
         return Save(() => _wrappedApi.DeleteEntry(id));

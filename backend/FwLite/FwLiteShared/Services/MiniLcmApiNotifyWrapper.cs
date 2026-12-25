@@ -98,6 +98,13 @@ public partial class MiniLcmApiNotifyWrapper(
         return result;
     }
 
+    async Task<Allomorph> IMiniLcmWriteApi.AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        var result = await _api.AddAllomorph(entryId, id, form, morphType);
+        NotifyEntryChanged(entryId);
+        return result;
+    }
+
     async Task IMiniLcmWriteApi.SetCustomFieldTexts<T>(Guid entryId, Guid objectId, IReadOnlyList<CustomFieldText> texts)
     {
         await _api.SetCustomFieldTexts<T>(entryId, objectId, texts);

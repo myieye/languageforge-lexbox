@@ -53,6 +53,10 @@ msgstr ""
 msgid "“{0}” tried to leave its sandbox page, which plugins are not allowed to do. It may be broken — or trying to send data somewhere. Be careful with this plugin."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "\"{0}\" was added already. It can only be changed in FieldWorks Classic."
+msgstr ""
+
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "\"{0}\" was added for everyone on this project."
 msgstr ""
@@ -179,6 +183,8 @@ msgid "{0} is already on this device, so it was opened without syncing."
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 msgid "{0} is required"
 msgstr ""
 
@@ -506,6 +512,11 @@ msgstr ""
 msgid "Add {0}"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Add Allomorph"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
@@ -817,6 +828,16 @@ msgstr ""
 
 #: src/home/Server.svelte
 msgid "All your projects from {0} are on this device."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Allomorph"
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Allomorph added"
 msgstr ""
 
 #: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
@@ -1249,6 +1270,10 @@ msgstr ""
 msgid "Changing the same field twice, for example, can result in two commits but only one change that needs to be applied to FieldWorks Classic. Commits can also consist of multiple changes."
 msgstr "Mengubah medan yang sama dua kali, sebagai contoh, boleh menghasilkan dua komit tetapi hanya satu perubahan yang perlu digunakan pada FieldWorks Classic. Komit juga boleh terdiri daripada berbilang perubahan."
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Check the form."
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr ""
@@ -1495,6 +1520,10 @@ msgstr ""
 #: src/lib/author/NameDialog.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Continue"
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Continuing your unfinished allomorph."
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
@@ -2781,6 +2810,10 @@ msgstr ""
 msgid "Fill in Display as"
 msgstr "Isikan Papar sebagai"
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Fill in the lexeme form of the entry first."
+msgstr ""
+
 #. Intro line of the help card at the top of the Tasks list.
 #: src/project/tasks/TaskList.svelte
 msgid "Fill in what's missing, a few at a time."
@@ -2919,6 +2952,7 @@ msgid "For entries that have neither yet"
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 msgid "For morph type {0}, type \"{1}\"."
 msgstr ""
 
@@ -3728,6 +3762,8 @@ msgstr ""
 msgid "morph type"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
@@ -4250,6 +4286,10 @@ msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "On large projects this may take a while. Do not close the app until it finishes."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Once added, it can only be changed or removed in FieldWorks Classic. That is also where you set in which environments it is used."
 msgstr ""
 
 #. Explanation of sync behavior
@@ -5942,6 +5982,10 @@ msgstr "Sebaliknya, paparan *FieldWorks Classic* direka untuk pengguna yang bias
 msgid "The *FieldWorks Lite* view is designed for non-linguists and differs from the *FieldWorks Classic* view in the following ways:"
 msgstr "Paparan *FieldWorks Lite* direka untuk bukan ahli linguistik dan berbeza daripada paparan *FieldWorks Classic* dalam cara berikut:"
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "The allomorph may not have been added. Try again when the connection is back."
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "The base form of the word"
 #. Short description under the field name in the Tasks list.
@@ -5960,6 +6004,10 @@ msgstr ""
 msgid "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "The entry already has this form."
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The entry may not have been added. Try again when the connection is back."
 msgstr ""
@@ -5976,6 +6024,7 @@ msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 msgid "The markers in \"{0}\" can't be used this way."
 msgstr ""
 
