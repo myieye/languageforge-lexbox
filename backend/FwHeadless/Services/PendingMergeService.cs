@@ -177,8 +177,8 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
         // In a copy of the folder that lost the times, the merge's own snapshot is too new as well, and the times say nothing.
         var writeTime = File.GetLastWriteTimeUtc(projectSnapshot);
         return writeTime > pendingMerge.StartedAt.UtcDateTime
-            // Not !=, because tar keeps only whole seconds
-            && writeTime > pendingMerge.BaseSnapshotWriteTime
+            // Still the file that the merge started from, written while the clock was ahead. tar keeps only whole seconds.
+            && pendingMerge.BaseSnapshotWriteTime - writeTime is not { Ticks: >= 0 and < TimeSpan.TicksPerSecond }
             && File.GetLastWriteTimeUtc(SnapshotPath(project)) <= pendingMerge.StartedAt.UtcDateTime;
     }
 

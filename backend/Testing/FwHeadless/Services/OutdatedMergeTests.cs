@@ -179,10 +179,13 @@ public class OutdatedMergeTests(SyncSimulationTemplate template)
     }
 
     /// <summary>Then the project's snapshot has the same content as when the merge started</summary>
-    [Fact]
-    public async Task TheNewestEditStays_EvenIfEverythingWasChangedBack()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheNewestEditStays_EvenIfEverythingWasChangedBack(bool clockWasAheadBefore)
     {
         await using var simulation = await template.StartSimulation();
+        if (clockWasAheadBefore) File.SetLastWriteTimeUtc(simulation.SnapshotPath, DateTime.UtcNow.AddMinutes(5));
         await simulation.EditInLite("one");
         simulation.Hub.NextFault = SendReceiveFault.PushFails;
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
@@ -397,11 +400,13 @@ public class OutdatedMergeTests(SyncSimulationTemplate template)
     [InlineData(CrashPoint.AfterSendReceive)]
     [InlineData(CrashPoint.BeforeUpload)]
     [InlineData(CrashPoint.BeforeReplacingTheSnapshot)]
-    public async Task ASnapshotFromAClockThatWasAhead_DoesNotOutdateTheMerge(CrashPoint crash)
+    [InlineData(CrashPoint.BeforeReplacingTheSnapshot, true)]
+    public async Task ASnapshotFromAClockThatWasAhead_DoesNotOutdateTheMerge(CrashPoint crash, bool roundFileTimes = false)
     {
         await using var simulation = await template.StartSimulation();
         File.SetLastWriteTimeUtc(simulation.SnapshotPath, DateTime.UtcNow.AddMinutes(5));
         await LeaveAMerge(simulation, fault: null, crash);
+        if (roundFileTimes) RoundFileTimes(simulation);
         await simulation.EditInLite("two");
         await simulation.EditInLite(simulation.FieldWorksWord, "corrected in lite");
 
