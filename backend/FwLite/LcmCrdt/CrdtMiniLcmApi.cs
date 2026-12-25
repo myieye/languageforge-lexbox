@@ -581,6 +581,11 @@ public partial class CrdtMiniLcmApi(
     #endregion
 
     #region MediaApi
+    public Task<HashSet<Guid>> GetNeverUploadedMedia()
+    {
+        return mediaApi.GetNeverUploaded();
+    }
+
     public async Task<ReadFileResponse> GetFileStream(MediaUri mediaUri, bool downloadIfMissing = true)
     {
         return await mediaApi.GetFileStream(mediaUri, downloadIfMissing);

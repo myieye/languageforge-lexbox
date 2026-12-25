@@ -989,15 +989,23 @@ public partial class FwDataMiniLcmApi(
     }
 
     /// <summary>Whether there is a path to write for it. The file itself may still be missing.</summary>
-    public bool CanResolve(MediaUri mediaUri) => mediaUri != MediaUri.NotFound && mediaAdapter.PathFromMediaUri(mediaUri, Cache) is not null;
+    public bool CanResolve(MediaUri mediaUri) => MediaPath(mediaUri) is not null;
+
+    // A file can arrive during a sync. What was left out before that stays unresolved until the next one, or the snapshot would say that FwData has it.
+    private readonly HashSet<MediaUri> _unresolvedMedia = [];
+
+    private string? MediaPath(MediaUri mediaUri)
+    {
+        if (mediaUri == MediaUri.NotFound || _unresolvedMedia.Contains(mediaUri)) return null;
+        var path = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
+        if (path is null) _unresolvedMedia.Add(mediaUri);
+        return path;
+    }
 
     internal string? FromMediaUri(string mediaUriString)
     {
         //path includes `AudioVisual` currently
-        var mediaUri = new MediaUri(mediaUriString);
-        // not found, return null
-        if (mediaUri == MediaUri.NotFound) return null;
-        var path = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
+        var path = MediaPath(new MediaUri(mediaUriString));
         // An unresolvable reference (no Files row / not on disk) is skipped on write, not a crash
         // the entry otherwise syncs and the field heals on a later sync once the binary is resolvable.
         if (path is null) return null;
@@ -2037,8 +2045,7 @@ public partial class FwDataMiniLcmApi(
 
     internal void SetLcmPictureFile(ICmPicture lcmPicture, MediaUri mediaUri)
     {
-        if (mediaUri == MediaUri.NotFound) return;
-        var fullPath = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
+        var fullPath = MediaPath(mediaUri);
         if (fullPath is null) return;
         // Passing 0 as writing system to UpdatePicture means "don't update caption, only file"
         lcmPicture.UpdatePicture(fullPath, null, CmFolderTags.LocalPictures, 0);
