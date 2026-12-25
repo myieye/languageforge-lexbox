@@ -94,6 +94,7 @@ public class RemoveDeletedSettingsTests : IAsyncLifetime
         await Write(Tracked(Kept));
         DeleteTracked(Deleted);
         await Write(Tracked(Deleted));
+        Hg("add CachedSettings");
         await Remove();
         Settings().Should().Equal(Kept);
     }
