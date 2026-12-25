@@ -29,6 +29,7 @@ public class LocalApiErrorTests(TwoKindsLocalApiFixture server) : IClassFixture<
         ($$$"""{"id":"{{{NewId}}}","lexemeForm":{"en":"new"},"senses":[{"id":"{{{NewId}}}","gloss":{"en":"new"}}]}""", "used more than once"),
         ($$$"""{"lexemeForm":{"en":"new"},"senses":[{"id":"{{{NewId}}}","gloss":{"en":"1"}},{"id":"{{{NewId}}}","gloss":{"en":"2"}}]}""", "used more than once"),
         ($$$"""{"lexemeForm":{"en":"new"},"senses":[{"gloss":{"en":"new"},"partOfSpeechId":"{{{NewId}}}"}]}""", "no part of speech"),
+        ($$$"""{"lexemeForm":{"en":"new"},"senses":[{"gloss":{"en":"new"},"partOfSpeech":{"id":"{{{NewId}}}","name":{"en":"new"}} }]}""", "no part of speech"),
         ($$$"""{"lexemeForm":{"en":"new"},"publishIn":[{"id":"{{{NewId}}}","name":{"en":"new"}}]}""", "no publication"),
         ($$$"""{"lexemeForm":{"en":"new"},"complexFormTypes":[{"id":"{{{NewId}}}","name":{"en":"new"}}]}""", "no complex form type"));
 
