@@ -20,13 +20,14 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         // Someone may have deleted or moved one since the user saw it
         foreach (var id in combinedSenses?.SelectMany(c => new[] { c.Key, c.Value }) ?? [])
         {
-            if (contents.Senses.SingleOrDefault(s => s.Id == id) is not { } sense || (sense.EntryId != source.Id && sense.EntryId != target.Id))
-                throw NotFoundException.ForType<Sense>(id);
+            if (contents.Senses.All(s => s.Id != id)) throw NotFoundException.ForType<Sense>(id);
         }
+        // What becomes part of another sense keeps its own values, for an undo
+        var remaining = result.Senses.Where(s => combinedSenses?.ContainsKey(s.Id) is not true);
 
         await harmonyChangeWriter.AddCommit([
             .. EntryMerge.MergeEntries(contents, source.Id, target.Id, combinedSenses),
-            .. ChosenValues(source, target, result)
+            .. ChosenValues(source, target, result with { Senses = [.. remaining] })
         ]);
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }

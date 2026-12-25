@@ -124,6 +124,7 @@ public class MergeEntriesTests : MergeEntriesTestsBase
             result.Senses[0].Gloss["en"] = "t1; s1";
             result.Senses[0].PartOfSpeechId = Verb.Id;
             result.Senses[0].PartOfSpeech = Verb;
+            result.Senses[1].Gloss["en"] = "changed, or part of the first one";
         }, combined ? [(Source.Senses[0], Target.Senses[0]), (Target.Senses[1], Target.Senses[0])] : []);
         var commits = await CountCommits();
         var undone = await Api.UndoMergeEntries(Source.Id);
