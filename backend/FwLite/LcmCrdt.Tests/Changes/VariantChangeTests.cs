@@ -1,6 +1,7 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
-using Microsoft.EntityFrameworkCore;
+using LinqToDB.Async;
+using LinqToDB.EntityFrameworkCore;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony.Changes;
 using SystemTextJsonPatch;
@@ -40,12 +41,12 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         new(Guid.NewGuid(), 1, complexFormId, componentId, senseId);
 
     private static Task<Variant?> Find(MiniLcmApiFixture device, Guid id) =>
-        device.DbContext.Variants.SingleOrDefaultAsync(v => v.Id == id);
+        device.DbContext.Variants.ToLinqToDB().SingleOrDefaultAsync(v => v.Id == id);
 
     private async Task<Variant> Get(Guid id) => (await Find(fixture, id)).Should().NotBeNull().And.Subject.As<Variant>();
 
     private static async Task<(Guid, Guid, Guid?)[]> Links(MiniLcmApiFixture device) =>
-        [.. (await device.DbContext.Variants.ToArrayAsync()).Select(v => v.Key())];
+        [.. (await device.DbContext.Variants.ToLinqToDB().ToArrayAsync()).Select(v => v.Key())];
 
     private static Func<MiniLcmApiFixture, Task<string[]>> TypesOf(Guid linkId) => async device =>
         [string.Join(',', (await Find(device, linkId))?.Types.Select(t => t.Id) ?? [])];
@@ -447,7 +448,7 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
 
     private static async Task<string[]> State(MiniLcmApiFixture device)
     {
-        var variants = await device.DbContext.Variants.ToArrayAsync();
+        var variants = await device.DbContext.Variants.ToLinqToDB().ToArrayAsync();
         var components = await device.DbContext.ComplexFormComponents.ToArrayAsync();
         return
         [
@@ -468,10 +469,8 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
     }
 
     /// <summary>
-    /// A link keeps the entry its sense had when it was added, so after a move someone may replace it by hand. If an older move
-    /// of the sense arrives later, the replaced link names the right entry from the start.
-    /// Known limit: a new link that was added before the old one was deleted is then a duplicate, so both are gone.
-    /// A sync and an entry update always delete first.
+    /// A link is found by its sense, whichever entry it names. So "add the right one, delete the wrong one" deletes the only link,
+    /// also when no late move arrives. No screen shows two links to choose from.
     /// </summary>
     [Theory]
     [InlineData(true)]
@@ -493,7 +492,7 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         IChange[] repair = [right, new DeleteChange<Variant>(wrong.EntityId)];
         await Apply(devices.First, deleteFirst ? [..repair.Reverse()] : repair);
         (Guid, Guid, Guid?) link = (variant.EntryId, newOwner.EntryId, oldOwner.SenseId);
-        (await Links(devices.First)).Should().Equal(link);
+        (await Links(devices.First)).Should().Equal(deleteFirst ? [link] : []);
 
         await devices.Sync();
 
