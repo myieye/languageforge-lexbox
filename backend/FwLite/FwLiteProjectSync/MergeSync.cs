@@ -24,6 +24,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         if (merges.IsEmpty) return (snapshot, 0);
         var changes = 0;
         var known = snapshot.Select(e => e.Id).ToHashSet();
+        var knownSenses = snapshot.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
         foreach (var entry in fwData.Where(e => !known.Contains(e.Id) && merges.Entries.Values.Contains(e.Id)))
         {
             // Entries are only merged into something that exists
@@ -32,8 +33,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                 existing = await crdtApi.CreateEntry(WithoutContents(entry), CreateEntryOptions.WithoutComplexFormsAndComponents);
                 changes++;
             }
-            // A sync that stopped halfway can have created it, with some of its senses
-            var both = existing.Senses.IntersectBy(entry.Senses.Select(s => s.Id), s => s.Id);
+            // A sync that stopped halfway can have created it, with some of its senses, and even have merged the others into it
+            var both = existing.Senses.IntersectBy(entry.Senses.Select(s => s.Id), s => s.Id).ExceptBy(knownSenses, s => s.Id);
             snapshot = [.. snapshot, WithoutContents(existing) with { Senses = [.. both] }];
         }
 

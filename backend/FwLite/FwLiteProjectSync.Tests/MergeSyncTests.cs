@@ -639,5 +639,16 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         Allomorphs(LexEntry("B")).Should().Equal(mergedInLite ? "B" : "A");
     }
 
+    [Fact]
+    public async Task KilledBeforeTheSnapshot_WithAWordThatIsNew()
+    {
+        await CreateEntry(FwData, "N", Sense("n1", "en"));
+        MergeInFieldWorks("A", "N", ("a1", "n1"));
+
+        await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2) C(c1:ec) N(n1:en:ea a2)");
+    }
+
     #endregion
 }

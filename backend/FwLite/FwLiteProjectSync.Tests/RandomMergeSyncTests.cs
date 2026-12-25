@@ -33,6 +33,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
     /// <summary>What FieldWorks combined, which leaves no trace of its own</summary>
     private readonly Dictionary<string, string> _combinedInFieldWorks = [];
     private HashSet<string> _synced = [];
+    private ILookup<string, Guid> _syncedSensesOf = null!;
 
     [Theory]
     [InlineData(1)]
@@ -106,6 +107,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
     private async Task Synced()
     {
         var entries = await FwData.GetAllEntries().ToArrayAsync();
+        _syncedSensesOf = entries.SelectMany(e => e.Senses.Select(s => (Entry: Names[e.Id], s.Id))).ToLookup(s => s.Entry, s => s.Id);
         _synced = [.. entries.Select(e => Names[e.Id]), .. entries.SelectMany(e => e.Senses).Where(s => s.ExampleSentences.Count > 0).Select(s => Names[s.Id])];
     }
 
@@ -175,9 +177,12 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
         if (action < 3)
         {
             if (await PickMerge(FwData) is not var (source, into, combine)) return;
-            // Only what leaves a trace, see MergedEntries.Find: a synced meaning that isn't combined, or whose example is
+            // Only what leaves a trace, see MergedEntries.Find: a synced meaning that isn't combined, or whose example is,
+            // and none that went to a third word
             combine = [.. combine.Where(c => _synced.Contains(c.Item1))];
-            if (!(await Entry(FwData, source)).Senses.Any(s => _synced.Contains(Names[s.Id]))) return;
+            var isTraceable = (await Entry(FwData, source)).Senses.Any(s => _synced.Contains(Names[s.Id]))
+                && (await Entries(FwData)).Where(e => e.Id != Id(source) && e.Id != Id(into)).SelectMany(e => e.Senses).All(s => !_syncedSensesOf[source].Contains(s.Id));
+            if (!isTraceable) return;
             try
             {
                 MergeInFieldWorks(source, into, combine);
@@ -193,6 +198,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
         else if (action is 3 or 4)
         {
             var entries = await Entries(FwData);
+            if (entries.Length == 0) return;
             var (from, to) = (Pick(entries), Pick(entries));
             if (from.Senses.Count == 0 || from == to) return;
             var sense = Pick(from.Senses);
