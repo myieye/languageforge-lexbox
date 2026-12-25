@@ -49,12 +49,12 @@ public class CreateSensePictureChange: EditChange<Sense>, ISelfNamedType<CreateS
 
     /// <summary>
     /// A picture is part of its sense, and a change can't edit the sense this one was merged into. So that the picture isn't lost,
-    /// the merged sense comes back with that picture.
+    /// the merged sense comes back with that picture, next to the other one.
     /// </summary>
     private async ValueTask<bool> BringBack(Sense sense, IChangeContext context)
     {
         var mergedInto = await context.GetCurrent<Sense>(await context.FollowMerges(sense.Id));
         if (mergedInto is not { DeletedAt: null } || mergedInto.Pictures.Any(pic => pic.Id == PictureId)) return false;
-        return await context.BringBack(sense, sense.EntryId);
+        return await context.BringBack(sense, mergedInto.EntryId);
     }
 }

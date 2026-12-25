@@ -19,7 +19,7 @@ public class UndoSenseMergeChange(Guid entityId, Guid entryId, Guid fromId, Guid
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
         if (entity.DeletedAt is not null && !await context.BringBack(entity, EntryId)) return;
-        if (await context.GetCurrent<Sense>(FromId) is { DeletedAt: null } from)
+        if (await context.GetSnapshot(FromId) is { EntityIsDeleted: false, Entity.DbObject: Sense from })
             entity.TakePictures(from.Pictures.Where(p => PictureIds.Contains(p.Id)));
     }
 }

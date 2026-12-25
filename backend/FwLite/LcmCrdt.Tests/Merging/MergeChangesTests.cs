@@ -268,6 +268,23 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     }
 
     [Fact]
+    public async Task AVariantLinkThatWouldCloseALoop_StaysWithTheWord()
+    {
+        await OneAfterTheOther([new AddVariantChange(Id("D~A"), Id("D"), Id("A")), new AddVariantChange(Id("B~D"), Id("B"), Id("D"))], () => Merge("A", "B"));
+        (await Result()).Should().Be("A() B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B B~D D~A D~a1");
+    }
+
+    [Fact]
+    public async Task ALinkThatWasMoved_HasTheHeadwordsOfItsNewEnds()
+    {
+        await OneAfterTheOther([], () => Merge("A", "B"));
+        await OneAfterTheOther([], () => Merge("C", "D"));
+        await OneAfterTheOther([Entry("E")], () => Merge("D", "E"));
+        (await devices.Ann.Latest(Id("C>A"))).Should().Match<ComplexFormComponent>(c => c.ComplexFormHeadword == "E" && c.ComponentHeadword == "B");
+        (await devices.Ann.Latest(Id("D~a1"))).Should().Match<Variant>(v => v.VariantHeadword == "E");
+    }
+
+    [Fact]
     public async Task WhatIsMovedKeepsItsOrder_AfterWhatIsThere()
     {
         await OneAfterTheOther([], () => Merge("A", "B", ("a1", "b1")));
@@ -284,6 +301,8 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             new RepointChange<Variant>(Id("D~a1"), Id("a1"), Id("B")),
             // the pictures stay with a meaning that wasn't merged
             new TakeMergedChange<Sense>(Id("b1"), Id("a1")),
+            new TakeMergedChange<Sense>(Id("b1"), Id("A")),
+            new UndoSenseMergeChange(Id("a1"), Id("A"), Id("B"), [Id("pb")]),
             new MergeChange<Entry>(Id("C"), Guid.NewGuid()),
             new MergeChange<Entry>(Id("C"), Id("b1")),
             new MergeChange<Entry>(Id("C"), Id("C")),
@@ -327,6 +346,36 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("A")));
         await devices.Ann.Commit(devices.Now(), Sense("a3", "A"));
         (await Result()).Should().StartWith("B#t(a1#ta:ea+pa b1:eb+pb) C()");
+    }
+
+    [Fact]
+    public async Task AMeaningThatCameBack_IsAnOrdinaryOneAgain()
+    {
+        var merge = Merge("A", "B", ("a1", "b1"));
+        await devices.Ann.Commit(devices.Now(), merge);
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, _words, merge));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Sense>(Id("a1")));
+        await devices.Ann.Commit(devices.Now(), Example("late", "a1"));
+        (await Result()).Should().Be("A#t() B(b1:eb+pb) C() D() C>A");
+    }
+
+    /// <summary>b1 isn't in the word any more where a1 was merged into it, and that word is gone</summary>
+    [Fact]
+    public async Task APictureAddedLater_ComesWithItsMeaningToWhereTheOtherOneIsNow()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("b1"), Id("C"), 1), new DeleteChange<Entry>(Id("B")));
+        await devices.Ben.Commit(devices.Now(), Picture("late", "a1"));
+        (await Result()).Should().StartWith("C(a1+late b1#ta:ea:eb+pa+pb) D()");
+    }
+
+    [Fact]
+    public async Task UndoOfAMeaning_WhoseWordIsGone_DoesNothing()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), new UndoSenseMergeChange(Id("a1"), Id("A"), Id("b1"), [Id("pa")]));
+        (await Result()).Should().Be("C() D()");
     }
 
     [Fact]
