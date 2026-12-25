@@ -36,6 +36,15 @@ export class ProjectPage {
     await this.entryView.waitForEntryLoaded();
   }
 
+  async addEntry(lexeme: string, gloss: string) {
+    await this.page.getByRole('button', {name: /new (entry|word)/i}).first().click();
+    const dialog = this.page.getByRole('dialog');
+    await dialog.locator('[data-field-id="lexemeForm"] input').first().fill(lexeme);
+    await dialog.locator('[data-field-id="gloss"] input').first().fill(gloss);
+    await dialog.getByRole('button', {name: /create entry|add word/i}).click();
+    await expect(dialog).toBeHidden();
+  }
+
   /** Syncs with the FieldWorks project in Lexbox and checks how many changes each side got. */
   async syncWithFieldWorksClassic({fwdataChanges, crdtChanges}: {fwdataChanges: number; crdtChanges: number}) {
     function changes(count: number) {
