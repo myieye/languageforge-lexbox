@@ -364,6 +364,16 @@ public partial class WriteIgnoringMiniLcmApi(IMiniLcmReadApi api) : IMiniLcmApi
         return Task.CompletedTask;
     }
 
+    public Task SubmitCreateSenseInTree(Guid entryId, Sense sense, BetweenPosition? siblings = null)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings, MoveKind kind = MoveKind.Reparent)
+    {
+        return Task.CompletedTask;
+    }
+
     public Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null)
     {
         return Task.CompletedTask;

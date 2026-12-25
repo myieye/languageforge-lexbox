@@ -8,6 +8,7 @@ public static class QueryHelpers
         IComparer<string> headwordComparer)
     {
         entry.Senses.ApplySortOrder();
+        SenseTree.Apply(entry.Senses);
         entry.Components.ApplySortOrder();
         entry.SortComplexForms(headwordComparer);
         foreach (var sense in entry.Senses)

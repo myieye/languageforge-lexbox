@@ -854,6 +854,7 @@ public class FwDataMiniLcmApi(
         {
             Id = sense.Guid,
             EntryId = sense.Entry.Guid,
+            ParentSenseId = (sense.Owner as ILexSense)?.Guid,
             Gloss = FromLcmMultiString(sense.Gloss),
             Definition = FromLcmMultiString(sense.Definition),
             PartOfSpeech = pos is null ? null : FromLcmPartOfSpeech(pos),
@@ -1191,7 +1192,7 @@ public class FwDataMiniLcmApi(
 
                     foreach (var sense in entry.Senses)
                     {
-                        CreateSense(lexEntry, sense);
+                        CreateSenseInTree(lexEntry, sense);
                     }
 
                     //form types should be created before components, otherwise the form type "unspecified" will be added
@@ -1534,10 +1535,60 @@ public class FwDataMiniLcmApi(
         ApplySenseToLexSense(sense, lexSense);
     }
 
+    internal void CreateSenseInTree(ILexEntry lexEntry, Sense sense, BetweenPosition? siblings = null)
+    {
+        if (sense.Id == default) sense.Id = Guid.NewGuid();
+        var lexSense = LexSenseFactory.Create(sense.Id);
+        InsertSenseInTree(lexEntry, lexSense, sense.ParentSenseId, siblings);
+        ApplySenseToLexSense(sense, lexSense);
+    }
+
+    private void InsertSenseInTree(ILexEntry lexEntry, ILexSense lexSense, Guid? parentSenseId, BetweenPosition? siblings)
+    {
+        var parent = parentSenseId is { } id ? SenseRepository.GetObject(id) : null;
+        if (parent is not null)
+        {
+            if (parent.Entry != lexEntry) throw ParentMismatchException.ForType<Sense>(parent.Guid, lexEntry.Guid, parent.Entry.Guid);
+            // liblcm would put it inside itself and then loop forever
+            if (lexSense.IsValidObject && lexSense.AllSenses.Contains(parent)) throw new InvalidOperationException($"Sense {lexSense.Guid} can't be moved inside itself");
+        }
+        var senses = parent?.SensesOS ?? lexEntry.SensesOS;
+        var previous = senses.FirstOrDefault(s => s.Guid == siblings?.Previous);
+        var next = senses.FirstOrDefault(s => s.Guid == siblings?.Next);
+        // ILcmOwningSequence treats an insert as a move if the item is already in it, but Add would list it twice
+        senses.Insert(previous is not null ? senses.IndexOf(previous) + 1 : next is not null ? senses.IndexOf(next) : senses.Count, lexSense);
+    }
+
+    public Task SubmitCreateSenseInTree(Guid entryId, Sense sense, BetweenPosition? siblings = null)
+    {
+        var lexEntry = EntriesRepository.GetObject(entryId);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Sense", "Remove sense", Cache.ServiceLocator.ActionHandler,
+            () => CreateSenseInTree(lexEntry, sense, siblings));
+        return Task.CompletedTask;
+    }
+
+    public Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings, MoveKind kind = MoveKind.Reparent)
+    {
+        var lexEntry = EntriesRepository.GetObject(entryId);
+        var lexSense = SenseRepository.GetObject(senseId);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Move Sense", "Move Sense back", Cache.ServiceLocator.ActionHandler,
+            () => InsertSenseInTree(lexEntry, lexSense, parentSenseId, siblings));
+        return Task.CompletedTask;
+    }
+
+    internal int MovesIntoItself { get; private set; }
+
     internal void InsertSense(ILexEntry lexEntry, ILexSense lexSense, BetweenPosition? between = null)
     {
         var previousSenseId = between?.Previous;
         var nextSenseId = between?.Next;
+
+        // Experiment only: count the moves that would put a sense inside itself, and skip them. liblcm never returns from those (#138).
+        if ((previousSenseId ?? nextSenseId) is { } neighborId && lexSense.IsValidObject && lexSense.AllSenses.Any(s => s.Guid == neighborId))
+        {
+            MovesIntoItself++;
+            return;
+        }
 
         var previousSense = previousSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == previousSenseId) : null;
         if (previousSense is not null)

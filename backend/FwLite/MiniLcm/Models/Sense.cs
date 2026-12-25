@@ -4,13 +4,21 @@ using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
-public class Sense : IObjectWithId<Sense>, IOrderable
+public class Sense : IObjectWithId<Sense>, IOrderable, IHasParent
 {
     public virtual Guid Id { get; set; }
     [MiniLcmInternal]
     public double Order { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
     public Guid EntryId { get; set; }
+    /// <summary>
+    /// The sense this one is a subsense of. Read through the API it is always a sense of the same entry.
+    /// What LcmCrdt stores can point to a deleted sense or to one in another entry, so it must not be in <see cref="GetReferences"/>:
+    /// Harmony would clear it, or delete this sense.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ParentSenseId { get; set; }
+    Guid? IHasParent.ParentId { get => ParentSenseId; set => ParentSenseId = value; }
     public virtual RichMultiString Definition { get; set; } = new();
     public virtual MultiString Gloss { get; set; } = new();
 
@@ -45,6 +53,7 @@ public class Sense : IObjectWithId<Sense>, IOrderable
         {
             Id = Id,
             EntryId = EntryId,
+            ParentSenseId = ParentSenseId,
             Order = Order,
             DeletedAt = DeletedAt,
             Definition = Definition.Copy(),

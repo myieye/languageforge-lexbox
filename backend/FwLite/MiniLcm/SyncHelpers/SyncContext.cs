@@ -18,8 +18,12 @@ public class SyncContext
         _after = after;
     }
 
+    /// <summary>Subsenses can stand in another entry than their parent did, if the parent was moved without them.</summary>
+    public IEnumerable<Sense> SubsensesBefore(Guid parentId) => _before.Subsenses[parentId];
+
     private record Descendants(
         IReadOnlyDictionary<Guid, Sense> Senses,
+        ILookup<Guid, Sense> Subsenses,
         IReadOnlyDictionary<Guid, ExampleSentence> Examples,
         IReadOnlyDictionary<Guid, Picture> Pictures);
 
@@ -66,8 +70,18 @@ public class SyncContext
     {
         Senses = [.. entry.Senses
             .Where(s => ExistedBefore(s) is null)
-            .Select(s => HasMovedInDescendants(s) ? WithoutMovedInDescendants(s) : s)]
+            .Select(s => HasMovedInDescendants(s) ? WithoutMovedInDescendants(s) : s)
+            .Select(WithoutMovedInParent)]
     };
+
+    // a new subsense of a sense that isn't there yet: the entry sync puts it below its parent afterwards
+    private Sense WithoutMovedInParent(Sense sense)
+    {
+        if (sense.ParentSenseId is not { } parentId || !_before.Senses.ContainsKey(parentId)) return sense;
+        var copy = sense.Copy();
+        copy.ParentSenseId = null;
+        return copy;
+    }
 
     public Sense WithoutMovedInDescendants(Sense sense)
     {
@@ -93,7 +107,8 @@ public class SyncContext
             foreach (var picture in sense.Pictures)
                 pictures[picture.Id] = picture;
         }
-        return new Descendants(senses, examples, pictures);
+        var subsenses = senseList.Where(s => s.ParentSenseId is not null).ToLookup(s => s.ParentSenseId!.Value);
+        return new Descendants(senses, subsenses, examples, pictures);
     }
 
     private static void VerifyNoUnsupportedMoves(Entry[] beforeEntries, Entry[] afterEntries)

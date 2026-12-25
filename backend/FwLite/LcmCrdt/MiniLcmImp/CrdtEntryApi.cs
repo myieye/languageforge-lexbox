@@ -129,6 +129,10 @@ public class CrdtEntryApi(
                 yield return change;
             }
         }
+        foreach (var change in CrdtSenseApi.NewParentChanges(entry))
+        {
+            yield return change;
+        }
     }
 
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
@@ -174,6 +178,7 @@ public class CrdtEntryApi(
                     return CrdtSenseApi.CreateSenseChanges(entry.Id, s, repo.SemanticDomains);
                 })
                 .ToArrayAsync(),
+            ..CrdtSenseApi.NewParentChanges(entry),
             ..await ToPublications(entry.PublishIn).ToArrayAsync(),
             ..options.IncludeComplexFormsAndComponents ?
                 await ToComplexFormComponents(entry.Components).ToArrayAsync() :

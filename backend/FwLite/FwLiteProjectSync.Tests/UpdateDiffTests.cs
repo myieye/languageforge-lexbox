@@ -39,6 +39,7 @@ public class UpdateDiffTests
         senseDiffToUpdate.Apply(before);
         before.Should().BeEquivalentTo(after, options => options.Excluding(x => x.Id)
             .Excluding(x => x.EntryId)
+            .Excluding(x => x.ParentSenseId) // where it stands, like EntryId: EntrySync moves it
             .Excluding(x => x.DeletedAt)
             .Excluding(x => x.ExampleSentences)
             .Excluding(x => x.Pictures)
