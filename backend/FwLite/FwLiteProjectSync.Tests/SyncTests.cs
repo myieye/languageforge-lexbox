@@ -165,6 +165,31 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task ListsInAnotherOrderAreNotAnEdit()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        projectSnapshot.SemanticDomains.Should().HaveCountGreaterThan(1);
+        projectSnapshot.ComplexFormTypes.Should().HaveCountGreaterThan(1);
+        // Snapshots saved by older versions have the lists in whatever order the rows had
+        var reordered = projectSnapshot with
+        {
+            PartsOfSpeech = [.. projectSnapshot.PartsOfSpeech.Reverse()],
+            Publications = [.. projectSnapshot.Publications.Reverse()],
+            SemanticDomains = [.. projectSnapshot.SemanticDomains.Reverse()],
+            ComplexFormTypes = [.. projectSnapshot.ComplexFormTypes.Reverse()],
+        };
+
+        var sync = await _syncService.Sync(crdtApi, fwdataApi, reordered);
+
+        sync.CrdtChanges.Should().Be(0);
+        sync.FwdataChanges.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task SyncFailsWithMismatchedProjectIds()
     {
         var fixture = SyncFixture.Create();
