@@ -9,7 +9,7 @@
   import {t} from 'svelte-i18n-lingui';
   import {Label} from '../ui/label';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
-  import AudioInput, {fieldWithAudioClass} from './audio-input.svelte';
+  import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
   import FieldAudioDialog from './field-audio-dialog.svelte';
   import {audioLabel, joinAudio} from '$lib/writing-system/join-audio';
   import {useProjectContext} from '$project/project-context.svelte';
@@ -51,33 +51,34 @@
     {@const note = notes?.[ws.wsId]}
     {@const noteId = `${inputId}-note`}
     <div
-      class="grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline"
+      class={cn(
+        'grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline',
+        row.kind === 'text' && audio && rowWithAudioClass,
+      )}
       title={`${ws.name} (${ws.wsId})`}
     >
       <Label id={labelId} for={inputId}>{ws.abbreviation}</Label>
       {#if row.kind === 'text'}
-        <div class={fieldWithAudioClass}>
-          <StompSafeInput
-            bind:value={value[ws.wsId]}
-            id={inputId}
-            aria-labelledby="{labeledBy ?? ''} {labelId}"
-            aria-describedby={note ? noteId : undefined}
-            aria-invalid={note?.severity === 'error' || undefined}
+        <StompSafeInput
+          bind:value={value[ws.wsId]}
+          id={inputId}
+          aria-labelledby="{labeledBy ?? ''} {labelId}"
+          aria-describedby={note ? noteId : undefined}
+          aria-invalid={note?.severity === 'error' || undefined}
+          {readonly}
+          autofocus={autofocus && i === 0}
+          onchange={() => onchange?.(ws.wsId, value[ws.wsId], value)}
+        />
+        {#if audio}
+          <AudioInput
+            bind:audioId={value[audio.ws.wsId]}
+            onchange={() => onchange?.(audio.ws.wsId, value[audio.ws.wsId], value)}
+            onrecord={(button) => audioDialog?.record(audio, button)}
+            wsLabel={audioLabel(audio)}
             {readonly}
-            autofocus={autofocus && i === 0}
-            onchange={() => onchange?.(ws.wsId, value[ws.wsId], value)}
+            compact
           />
-          {#if audio}
-            <AudioInput
-              bind:audioId={value[audio.ws.wsId]}
-              onchange={() => onchange?.(audio.ws.wsId, value[audio.ws.wsId], value)}
-              onrecord={(button) => audioDialog?.record(audio, button)}
-              wsLabel={audioLabel(audio)}
-              {readonly}
-              compact
-            />
-          {/if}
-        </div>
+        {/if}
       {:else if audio}
         <AudioInput
           bind:audioId={value[audio.ws.wsId]}

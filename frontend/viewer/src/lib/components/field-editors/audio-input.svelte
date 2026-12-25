@@ -43,9 +43,16 @@
   const missingDuration = $derived(zeroDuration.replaceAll('0', '‒')); // <=  this "figure dash" is supposed to be the dash closest to the width of a number
   export const LOADER_ERROR_HANDLED = Symbol();
 
-  /** For the parent of a text input and a compact AudioInput: the text stops before the buttons */
-  export const fieldWithAudioClass =
-    'relative min-w-0 [&:has(>[data-audio-buttons="1"])_:is(input,.ProseMirror)]:pe-11 [&:has(>[data-audio-buttons="2"])_:is(input,.ProseMirror)]:pe-19';
+  /**
+   * For the row of a text input that is followed by a compact AudioInput. That puts its buttons in the grid cell
+   * of the text (below the label in a narrow editor, beside it in a wide one), and the text stops before them.
+   */
+  export const rowWithAudioClass = [
+    '[&>:is(input,div:has(.ProseMirror))]:row-start-2 @lg/editor:[&>:is(input,div:has(.ProseMirror))]:row-start-1',
+    '[&>:is(input,div:has(.ProseMirror))]:col-start-1 @lg/editor:[&>:is(input,div:has(.ProseMirror))]:col-start-2',
+    '[&:has(>[data-audio-buttons="1"])_:is(input,.ProseMirror)]:pe-11',
+    '[&:has(>[data-audio-buttons="2"])_:is(input,.ProseMirror)]:pe-19',
+  ].join(' ');
 </script>
 
 <script lang="ts">
@@ -381,12 +388,15 @@
 
 {#if supportsAudio}
   {#if audioId && isNotFoundAudioId(audioId)}
-    <div class="text-muted-foreground p-1">
+    <div class="text-muted-foreground p-1 @lg/editor:col-start-2">
       {$t`Audio file not included in Send & Receive`}
     </div>
   {:else if compact}
     {#if audioId || !readonly}
-      <div data-audio-buttons={audioId ? 2 : 1} class="absolute end-1 top-1 flex gap-0.5">
+      <div
+        data-audio-buttons={audioId ? 2 : 1}
+        class="row-start-2 col-start-1 @lg/editor:row-start-1 @lg/editor:col-start-2 self-start justify-self-end m-1 flex gap-0.5"
+      >
         <!-- One button for all states, so the focus stays when a recording is saved, loaded or removed -->
         <Button
           bind:ref={mainButton}
@@ -405,7 +415,7 @@
         {/if}
       </div>
       {#if audioId && showPlayer && audioRuned}
-        <div class="flex space-x-3 items-center pt-2">
+        <div class="flex space-x-3 items-center @lg/editor:col-start-2">
           {@render player(audioRuned)}
         </div>
       {/if}
