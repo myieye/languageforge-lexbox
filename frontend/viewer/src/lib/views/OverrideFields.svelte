@@ -5,7 +5,7 @@
   import type {FieldId} from './entity-config';
 
   interface Props {
-    shownFields?: FieldId[];
+    shownFields?: (FieldId | (string & {}))[];
     respectOrder?: boolean;
     overrides?: Overrides
     children?: Snippet;
@@ -29,11 +29,12 @@
       entryFields: overrideEntityFields(rootView.entryFields, shownFields, respectOrder),
       senseFields: overrideEntityFields(rootView.senseFields, shownFields, respectOrder),
       exampleFields: overrideEntityFields(rootView.exampleFields, shownFields, respectOrder),
+      customFieldIds: shownFields,
       ...overrides,
     });
   });
 
-  function overrideEntityFields<T extends FieldId>(entityFields: TypedViewField<T>[], shownFields: FieldId[], respectOrder: boolean): TypedViewField<T>[] {
+  function overrideEntityFields<T extends FieldId>(entityFields: TypedViewField<T>[], shownFields: string[], respectOrder: boolean): TypedViewField<T>[] {
     const filteredFields = entityFields.filter(f => shownFields.includes(f.fieldId)).map(f => ({...f, show: true}));
     if (respectOrder) {
       filteredFields.sort((a, b) => shownFields.indexOf(a.fieldId) - shownFields.indexOf(b.fieldId));

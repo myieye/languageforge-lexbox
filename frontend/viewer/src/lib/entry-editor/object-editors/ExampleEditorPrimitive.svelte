@@ -2,8 +2,9 @@
   import type {IExampleSentence} from '$lib/dotnet-types';
   import {objectTemplateAreas, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
+  import CustomFieldRows from './CustomFieldRows.svelte';
   import * as Editor from '$lib/components/editor';
-  import {asString, useWritingSystemService} from '$project/data';
+  import {asString, useWritingSystemService, useViewCustomFields} from '$project/data';
   import {entityConfig, type ExampleFieldId} from '../../views/entity-config';
   import {cn, draftTranslation, isDraft} from '$lib/utils';
   import {tvt} from '$lib/views/view-text';
@@ -16,7 +17,7 @@
   interface Props extends Omit<EditorSubGridProps, 'onchange'> {
     example: IExampleSentence;
     readonly?: boolean;
-    onchange?: (example: IExampleSentence, field: ExampleFieldId) => void;
+    onchange?: (example: IExampleSentence, field: ExampleFieldId | 'customFields') => void;
   }
 
   const {
@@ -30,15 +31,17 @@
   const viewService = useViewService();
   initSubjectContext(() => example);
 
-  function onFieldChanged(field: ExampleFieldId) {
+  function onFieldChanged(field: ExampleFieldId | 'customFields') {
     onchange?.(example, field);
   }
 
   const exampleFields = $derived(viewService.currentView.exampleFields);
   const fields = $derived(fieldRecord(exampleFields));
+  const viewCustomFields = useViewCustomFields();
+  const customFields = $derived(viewCustomFields('example'));
 </script>
 
-<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(exampleFields) } })}>
+<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas([...exampleFields, ...customFields]) } })}>
   <Editor.Field.Root fieldId="sentence" class={cn(fields.sentence?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.example.sentence.label)} helpId={entityConfig.example.sentence.helpId} />
     <Editor.Field.Body subGrid>
@@ -83,4 +86,6 @@
       </Editor.Field.Body>
     </Editor.Field.Root>
   {/if}
+
+  <CustomFieldRows object={example} fields={customFields} {readonly} onchange={() => onFieldChanged('customFields')} />
 </Editor.SubGrid>

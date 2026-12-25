@@ -7,7 +7,8 @@
   import {cn} from '$lib/utils';
   import {objectTemplateAreas, showsSenseComplexForms, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
-  import {useSemanticDomainSearch, useSemanticDomains, useWritingSystemService} from '$project/data';
+  import CustomFieldRows from './CustomFieldRows.svelte';
+  import {useSemanticDomainSearch, useSemanticDomains, useWritingSystemService, useViewCustomFields} from '$project/data';
   import {mergeProps} from 'bits-ui';
   import type {Snippet} from 'svelte';
   import {entityConfig, type EntityFields} from '../../views/entity-config';
@@ -22,7 +23,7 @@
     entry?: IEntry;
     readonly?: boolean;
     modalMode?: boolean;
-    onchange?: (sense: ISense, field: EntityFields<'sense'>) => void;
+    onchange?: (sense: ISense, field: EntityFields<'sense'> | 'customFields') => void;
     partOfSpeechDescription?: Snippet;
     semanticDomainsDescription?: Snippet;
   };
@@ -43,7 +44,7 @@
   const domainSearch = useSemanticDomainSearch();
   const viewService = useViewService();
   initSubjectContext(() => sense);
-  function onFieldChanged(field: EntityFields<'sense'>) {
+  function onFieldChanged(field: EntityFields<'sense'> | 'customFields') {
     onchange?.(sense, field);
   }
 
@@ -57,9 +58,11 @@
     const at = beforePictures < 0 ? senseFields.length : beforePictures;
     return [...senseFields.slice(0, at), {fieldId: 'complexForms', show: true}, ...senseFields.slice(at)];
   });
+  const viewCustomFields = useViewCustomFields();
+  const customFields = $derived(viewCustomFields('sense'));
 </script>
 
-<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(gridFields) } })}>
+<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas([...gridFields, ...customFields]) } })}>
   <Editor.Field.Root fieldId="gloss" class={cn(fields.gloss?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.sense.gloss.label)} helpId={entityConfig.sense.gloss.helpId} />
     <Editor.Field.Body subGrid>
@@ -131,4 +134,6 @@
       <PicturesEditor bind:pictures={() => sense.pictures ?? [], (v) => (sense.pictures = v)} entryId={sense.entryId} senseId={sense.id} {readonly} />
     </Editor.Field.Body>
   </Editor.Field.Root>
+
+  <CustomFieldRows object={sense} fields={customFields} {readonly} onchange={() => onFieldChanged('customFields')} />
 </Editor.SubGrid>

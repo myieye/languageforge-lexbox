@@ -12,7 +12,10 @@ export type View = Merge<Omit<ICustomView, 'deletedAt'>, {
   entryFields: TypedViewField<EntryFieldId>[];
   senseFields: TypedViewField<SenseFieldId>[];
   exampleFields: TypedViewField<ExampleFieldId>[];
-}>;
+}> & {
+  /** The project's custom fields to show. A saved view keeps them among its other field ids. */
+  customFieldIds?: 'all' | string[];
+};
 
 export interface RootView extends View {
   root: true;
@@ -36,6 +39,10 @@ export function fieldRecord<T extends FieldId>(fields: TypedViewField<T>[]): Par
 export function showsField(view: View, fieldId: FieldId): boolean {
   const fields: TypedViewField<FieldId>[] = [...view.entryFields, ...view.senseFields, ...view.exampleFields];
   return fields.some(f => f.fieldId === fieldId && f.show);
+}
+
+export function showsCustomField(view: View, id: string): boolean {
+  return view.customFieldIds === 'all' || !!view.customFieldIds?.includes(id);
 }
 
 interface BuiltInFieldView {
@@ -87,6 +94,7 @@ export const FW_CLASSIC_VIEW: RootView = {
   entryFields: FW_LITE_VIEW.entryFields.map(field => ({...field, show: true})),
   senseFields: FW_LITE_VIEW.senseFields.map(field => ({...field, show: true})),
   exampleFields: FW_LITE_VIEW.exampleFields.map(field => ({...field, show: true})),
+  customFieldIds: 'all',
 };
 
 export const BUILT_IN_VIEWS = [FW_LITE_VIEW, FW_CLASSIC_VIEW] as const;

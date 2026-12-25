@@ -2,7 +2,7 @@ import {createContext} from 'svelte';
 import {ViewBase, type ICustomView, type IViewField} from '$lib/dotnet-types';
 import {useCustomViewService, type CustomViewService} from '$project/data/custom-view-service.svelte';
 import {BUILT_IN_VIEWS, FW_CLASSIC_VIEW, FW_LITE_VIEW, type CustomView, type RootView, type TypedViewField, type View} from './view-data';
-import type {FieldId} from './entity-config';
+import {findField, type EntityType, type FieldId} from './entity-config';
 import {type ProjectStorage, useProjectStorage} from '$lib/storage/project-storage.svelte';
 
 const [getViewService, setViewService] = createContext<ViewService>();
@@ -82,11 +82,17 @@ export function hasVisibleFields(fields: TypedViewField<FieldId>[]): boolean {
  * looks like `"lexemeForm lexemeForm lexemeForm" "citationForm citationForm citationForm" "literalMeaning literalMeaning literalMeaning"` etc. each group of fields in quotes is a row.
  * there are 3 columns for each row and one field per row so the field name is repeated 3 times.
  */
-export function objectTemplateAreas(fields: {fieldId: string; show: boolean}[]): string {
+export function objectTemplateAreas(fields: {fieldId: string; show?: boolean}[]): string {
   return fields
-    .filter((field) => field.show)
-    .map((field) => `"${field.fieldId} ${field.fieldId} ${field.fieldId}"`)
+    .filter((field) => field.show ?? true)
+    .map(({fieldId}) => gridArea(fieldId))
+    .map((area) => `"${area} ${area} ${area}"`)
     .join(' ');
+}
+
+/** The id of a custom field can start with a digit, which CSS doesn't take as a name. */
+export function gridArea(fieldId: string): string {
+  return /^[a-z]\w*$/i.test(fieldId) ? fieldId : `custom-${fieldId}`;
 }
 
 function fromApiCustomView(customView: ICustomView): CustomView {
@@ -97,7 +103,17 @@ function fromApiCustomView(customView: ICustomView): CustomView {
     entryFields: resolveViewFields(customView.entryFields, baseView.entryFields),
     senseFields: resolveViewFields(customView.senseFields, baseView.senseFields),
     exampleFields: resolveViewFields(customView.exampleFields, baseView.exampleFields),
+    customFieldIds: [
+      ...unknownFieldIds('entry', customView.entryFields),
+      ...unknownFieldIds('sense', customView.senseFields),
+      ...unknownFieldIds('example', customView.exampleFields),
+    ],
   };
+}
+
+/** Those of custom fields, and of fields only a newer version has, which match nothing here */
+function unknownFieldIds(entity: EntityType, apiFields: IViewField[] = []): string[] {
+  return apiFields.map((f) => f.fieldId).filter((id) => !findField(entity, id));
 }
 
 /** Applies API visibility and ordering to the default fields, backfilling any missing fields as hidden. */

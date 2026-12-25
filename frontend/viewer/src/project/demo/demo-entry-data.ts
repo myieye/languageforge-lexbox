@@ -1,4 +1,4 @@
-import {type IEntry, type IMorphType, type IVariantType, type IWritingSystems, MorphTypeKind, WritingSystemType} from '$lib/dotnet-types';
+import {type ICustomFieldDefinition, type IEntry, type IMorphType, type IVariantType, type IWritingSystems, MorphTypeKind, WritingSystemType} from '$lib/dotnet-types';
 
 export {projectName} from './demo-project-name';
 
@@ -31,6 +31,14 @@ export const demoPictureSvgs: Record<string, string> = {
     '<text x="160" y="196" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#333">Demo picture 2</text>' +
     '</svg>',
 };
+
+const customField = {deletedAt: undefined, type: 'MultiUnicode', wsSelector: -3, valuesAreSynced: true} as const;
+export const customFieldDefinitions: ICustomFieldDefinition[] = [
+  {...customField, id: '5d0c6c1e-7a1b-5f0e-9c55-2f6f1d0a9b01', class: 'LexEntry', name: 'Collected in', label: 'Collected in'},
+  {...customField, id: 'c3a9b0d2-1f4e-5b7a-8d66-0e9b7c5a4f02', class: 'LexSense', name: 'Speaker', label: 'Speaker {initials}', help: 'Who said it'},
+  {...customField, id: '9e1f2a3b-4c5d-5e6f-8a7b-6c5d4e3f2a03', class: 'LexSense', type: 'String', name: 'Tone pattern', label: 'Tone pattern', wsSelector: -2},
+  {...customField, id: 'f7b8c9d0-2e3f-5a4b-9c8d-7e6f5a4b3c04', class: 'LexSense', type: 'GenDate', name: 'First heard', label: 'First heard', valuesAreSynced: false},
+];
 
 export const partsOfSpeech = [
   {id: '86ff66f6-0774-407a-a0dc-3eeaf873daf7', name: {en: 'Verb'}, predefined: true},

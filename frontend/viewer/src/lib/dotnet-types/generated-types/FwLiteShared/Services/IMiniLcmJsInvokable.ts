@@ -11,6 +11,7 @@ import type {IPublication} from '../../MiniLcm/Models/IPublication';
 import type {ISemanticDomain} from '../../MiniLcm/Models/ISemanticDomain';
 import type {IComplexFormType} from '../../MiniLcm/Models/IComplexFormType';
 import type {IVariantType} from '../../MiniLcm/Models/IVariantType';
+import type {ICustomFieldDefinition} from '../../MiniLcm/Models/ICustomFieldDefinition';
 import type {ICustomView} from '../../MiniLcm/Models/ICustomView';
 import type {IMorphTypeWithEntryCount} from '../../MiniLcm/Models/IMorphTypeWithEntryCount';
 import type {IFilterQueryOptions} from '../../MiniLcm/IFilterQueryOptions';
@@ -44,6 +45,7 @@ export interface IMiniLcmJsInvokable
 	getSemanticDomains() : Promise<ISemanticDomain[]>;
 	getComplexFormTypes() : Promise<IComplexFormType[]>;
 	getVariantTypes() : Promise<IVariantType[]>;
+	getCustomFieldDefinitions() : Promise<ICustomFieldDefinition[]>;
 	getCustomViews() : Promise<ICustomView[]>;
 	getCustomView(id: string) : Promise<ICustomView | undefined>;
 	getComplexFormType(id: string) : Promise<IComplexFormType | undefined>;

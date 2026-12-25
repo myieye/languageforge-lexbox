@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {hasVisibleFields, objectTemplateAreas} from './view-service.svelte';
-import {isCustomView, BUILT_IN_VIEWS, FW_LITE_VIEW, FW_CLASSIC_VIEW, type View, type TypedViewField} from './view-data';
+import {gridArea, hasVisibleFields, objectTemplateAreas} from './view-service.svelte';
+import {isCustomView, showsCustomField, BUILT_IN_VIEWS, FW_LITE_VIEW, FW_CLASSIC_VIEW, type View, type TypedViewField} from './view-data';
 import {ViewService} from './view-service.svelte';
 import {ViewBase, type ICustomView} from '$lib/dotnet-types';
 import type {CustomViewService} from '$project/data/custom-view-service.svelte';
@@ -39,6 +39,12 @@ describe('objectTemplateAreas', () => {
       {fieldId: 'gloss', show: true},
     ];
     expect(objectTemplateAreas(fields)).toBe('"word word word" "gloss gloss gloss"');
+  });
+
+  it('names the row of a custom field in a way CSS takes', () => {
+    const [digit, letter] = ['1d0c6c1e-7a1b-5f0e-9c55-2f6f1d0a9b01', 'c3a9b0d2-1f4e-5b7a-8d66-0e9b7c5a4f02'];
+    expect(objectTemplateAreas([{fieldId: digit}])).toBe(`"custom-${digit} custom-${digit} custom-${digit}"`);
+    expect(gridArea(letter)).toBe(`custom-${letter}`);
   });
 
   it('returns empty string when no fields are visible', () => {
@@ -105,6 +111,22 @@ describe('ViewService', () => {
     const {service} = createViewService([custom]);
     expect(service.views.map(v => v.id)).toContain('custom-1');
     expect(service.views.map(v => v.id)).toContain(ViewBase.FwLite);
+  });
+
+  it('a custom view shows the custom fields it was saved with, FieldWorks Classic all and FieldWorks Lite none', () => {
+    const [ticked, other] = ['1d0c6c1e-7a1b-5f0e-9c55-2f6f1d0a9b01', 'c3a9b0d2-1f4e-5b7a-8d66-0e9b7c5a4f02'];
+    const {service} = createViewService([{
+      id: 'custom-1',
+      name: 'Speakers',
+      base: ViewBase.FieldWorks,
+      entryFields: [{fieldId: 'lexemeForm'}],
+      senseFields: [{fieldId: 'gloss'}, {fieldId: ticked}],
+      exampleFields: [],
+    }]);
+    const shown = (id: string): boolean[] => service.views.map(view => showsCustomField(view, id));
+    expect(shown(ticked)).toEqual([false, true, true]);
+    expect(shown(other)).toEqual([false, true, false]);
+    expect(service.views[2].customFieldIds).toEqual([ticked]);
   });
 
   it('selectView selects a view from the list by ID', () => {

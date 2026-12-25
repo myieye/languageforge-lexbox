@@ -3,9 +3,10 @@
   import {MorphTypeKind, type IEntry, type IWritingSystem} from '$lib/dotnet-types';
   import {objectTemplateAreas, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
+  import CustomFieldRows from './CustomFieldRows.svelte';
   import {entityConfig, type EntryFieldId} from '../../views/entity-config';
   import {cn} from '$lib/utils';
-  import {useComplexFormTypes, usePublications, useWritingSystemService} from '$project/data';
+  import {useComplexFormTypes, usePublications, useWritingSystemService, useViewCustomFields} from '$project/data';
   import {MultiSelect, MultiWsInput, RichMultiWsInput, Select, type WsInputNote} from '$lib/components/field-editors';
   import ComplexFormComponents from '../field-editors/ComplexFormComponents.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
@@ -25,7 +26,7 @@
     readonly?: boolean;
     autofocus?: boolean;
     modalMode?: boolean;
-    onchange?: (entry: IEntry, field: EntryFieldId) => void;
+    onchange?: (entry: IEntry, field: EntryFieldId | 'customFields') => void;
     publishInDescription?: Snippet;
     /** A new entry can get any morph type, an existing one only those FieldWorks can change it to without losing data */
     newEntry?: boolean;
@@ -54,7 +55,7 @@
   const morphTypes = useMorphTypesService();
   initSubjectContext(() => entry);
 
-  function onFieldChanged(field: EntryFieldId) {
+  function onFieldChanged(field: EntryFieldId | 'customFields') {
     onchange?.(entry, field);
   }
 
@@ -76,9 +77,11 @@
   }
   const canChangeMorphType = $derived(morphTypeOptions
     .some(mt => mt.kind !== entry.morphType && !morphTypeDisabledReason(mt.kind)));
+  const viewCustomFields = useViewCustomFields();
+  const customFields = $derived(viewCustomFields('entry'));
 </script>
 
-<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(entryFields) } })}>
+<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas([...entryFields, ...customFields]) } })}>
   <Editor.Field.Root fieldId="lexemeForm" class={cn(fields.lexemeForm?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.entry.lexemeForm.label)} helpId={entityConfig.entry.lexemeForm.helpId} />
     <Editor.Field.Body subGrid>
@@ -220,4 +223,6 @@
       {@render publishInDescription?.()}
     </Editor.Field.Body>
   </Editor.Field.Root>
+
+  <CustomFieldRows object={entry} fields={customFields} {readonly} onchange={() => onFieldChanged('customFields')} />
 </Editor.SubGrid>

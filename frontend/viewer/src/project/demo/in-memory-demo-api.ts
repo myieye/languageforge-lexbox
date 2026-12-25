@@ -28,6 +28,7 @@ import {
   type IWritingSystem,
   type IWritingSystems,
   type WritingSystemType,
+  type ICustomFieldDefinition,
   type ICustomView,
   type IPlugin,
   ViewBase,
@@ -35,7 +36,7 @@ import {
 } from '$lib/dotnet-types';
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
-import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, variantTypes, writingSystems} from './demo-entry-data';
+import {customFieldDefinitions, demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, variantTypes, writingSystems} from './demo-entry-data';
 
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
@@ -562,6 +563,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     analysis: [{wsId: 'pt'}],
     vernacular: [{wsId: 'seh-Zxxx-x-audio'}],
   }];
+
+  getCustomFieldDefinitions(): Promise<ICustomFieldDefinition[]> {
+    return Promise.resolve(customFieldDefinitions);
+  }
 
   getCustomViews(): Promise<ICustomView[]> {
     return Promise.resolve(JSON.parse(JSON.stringify(this._customViews)) as ICustomView[]);

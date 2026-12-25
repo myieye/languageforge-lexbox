@@ -29,7 +29,7 @@
   import SenseEditorPrimitive from './object-editors/SenseEditorPrimitive.svelte';
   import AddSenseButton from './object-editors/AddSenseButton.svelte';
   import type {WsInputNote} from '$lib/components/field-editors';
-  import {entityConfig, findField, type EntryFieldId} from '$lib/views/entity-config';
+  import {entityConfig, findField} from '$lib/views/entity-config';
   import {showsField, type View} from '$lib/views/view-data';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import type {LexemeFormProblem} from '$project/data/morph-type-markers';
@@ -104,7 +104,7 @@
   }
   const morphTypeAnnouncement = $derived(morphType.announced ? $t`Morph type: ${morphTypeName(morphType.announced)}` : '');
 
-  function onEntryFieldChanged(_entry: IEntry, field: EntryFieldId) {
+  function onEntryFieldChanged(_entry: IEntry, field: string) {
     if (field === 'morphType') morphType.onPicked();
   }
 

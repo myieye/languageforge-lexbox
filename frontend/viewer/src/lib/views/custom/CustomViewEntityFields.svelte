@@ -5,6 +5,7 @@
   import {type EntityType, getEntityConfig, entityFieldIds, isBorrowedField} from '$lib/views/entity-config';
   import type {IViewField, ViewBase} from '$lib/dotnet-types';
   import {pt, tvt} from '../view-text';
+  import {useCustomFields} from '$project/data';
 
   interface Props {
     entityType: T;
@@ -19,6 +20,9 @@
 
   const entity = $derived(getEntityConfig(entityType));
   const fieldIds = $derived(entityFieldIds(entityType));
+
+  const customFieldsOf = useCustomFields();
+  const customFields = $derived(customFieldsOf(entityType));
 
   // Keeps ids this version doesn't know: a newer version stored them
   function toggle(fieldId: string, checked: boolean) {
@@ -55,6 +59,15 @@
         onCheckedChange={(checked) => toggle(fieldId, !!checked)}
         label={field}
         hint={isBorrowedField(entityType, fieldId) ? $t`Same as ${entryEntity} › ${field}` : undefined}
+      />
+    {/each}
+    {#each customFields as field (field.fieldId)}
+      <Checkbox.Item
+        id={`field-${entityType}-${field.fieldId}`}
+        checked={isChecked(field.fieldId)}
+        onCheckedChange={(checked) => toggle(field.fieldId, !!checked)}
+        label={field.label}
+        hint={field.help}
       />
     {/each}
   </Checkbox.Group>

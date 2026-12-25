@@ -6,7 +6,7 @@
     //require using the constructor when this type is used
     private readonly [fieldIdSymbol] = true;
     labelId: string;
-    fieldId? = $state<FieldId>();
+    fieldId? = $state<FieldId | (string & {})>();
     label? = $state<string>();
 
     constructor(labelId: string) {
@@ -34,10 +34,11 @@
 
 <script lang="ts">
   import {cn} from '$lib/utils';
+  import {gridArea} from '$lib/views/view-service.svelte';
   import type {WithElementRef} from 'bits-ui';
   import type {HTMLAttributes} from 'svelte/elements';
 
-  type FieldRootProps = {fieldId?: FieldId} & WithElementRef<HTMLAttributes<HTMLDivElement>>;
+  type FieldRootProps = {fieldId?: FieldId | (string & {})} & WithElementRef<HTMLAttributes<HTMLDivElement>>;
 
   const fieldLabelId = $props.id();
   const fieldProps = usesFieldRoot(new FieldRootState(fieldLabelId));
@@ -55,7 +56,7 @@
 </script>
 
 <div
-  style="grid-area: {fieldId}"
+  style="grid-area: {fieldId && gridArea(fieldId)}"
   data-field-id={fieldId}
   class={cn('grid grid-cols-subgrid col-span-full items-baseline', className)}
   {...restProps}
