@@ -57,6 +57,7 @@ public class ProjectLoader(IOptions<FwDataBridgeConfig> config) : IProjectLoader
 
             Sldr.Initialize();
             LcmStaticCaches.Fill();
+            SharedWritingSystemStore.Register();
             _init = true;
         }
     }
