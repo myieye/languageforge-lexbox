@@ -202,6 +202,8 @@ public static class MergeRoutes
             activity?.AddException(e);
             return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
         }
+        // The next sync ends that one, after it has sent what is left of it
+        if (pendingMerge?.IsOutdated is true) hasPendingMerge = false;
         if (pendingMerge is { Sent: true, IsOutdated: false } sentMerge)
         {
             // FW Lite users may already have this merge and may have changed it again. So it's never dropped, but finished here:
@@ -242,8 +244,7 @@ public static class MergeRoutes
         {
             return TypedResults.NotFound($"Commit {commitId} not found");
         }
-        // The next sync ends an outdated one
-        if (hasPendingMerge && pendingMerge?.IsOutdated is not true) pendingMergeService.Abandon(fwDataProject);
+        if (hasPendingMerge) pendingMergeService.Abandon(fwDataProject);
         return TypedResults.Ok();
     }
 
