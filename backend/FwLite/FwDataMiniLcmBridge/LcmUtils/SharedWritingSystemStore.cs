@@ -10,9 +10,9 @@ namespace FwDataMiniLcmBridge.LcmUtils;
 /// </summary>
 internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemRepository
 {
-    /// <summary>Must run before the first project is loaded or created, because liblcm keeps the first instance</summary>
+    /// <summary>Must run before the first project is loaded or created, because liblcm, like this, keeps the first instance</summary>
     internal static void Register() =>
-        SingletonsContainer.Add(typeof(CoreGlobalWritingSystemRepository).FullName, new SharedWritingSystemStore());
+        SingletonsContainer.Get<CoreGlobalWritingSystemRepository>(() => new SharedWritingSystemStore());
 
     public override void Set(CoreWritingSystemDefinition ws)
     {

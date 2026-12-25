@@ -53,6 +53,36 @@ public sealed class SharedWritingSystemStoreTests : IDisposable
         File.Exists(project.GetFilePathFromLanguageTag("en")).Should().BeTrue();
     }
 
+    [Fact]
+    public void TheNextSaveReplacesAnOlderWritingSystemThatAnotherProjectJustAdded()
+    {
+        var project = NewProject("project");
+        project.Set(new CoreWritingSystemDefinition(_tag) { DefaultFont = new FontDefinition("Newer Font") });
+        project.BeforeAddingToShared = ws =>
+        {
+            project.BeforeAddingToShared = null;
+            var older = new CoreWritingSystemDefinition(_tag) { Id = _tag, DefaultFont = new FontDefinition("Older Font") };
+            older.AcceptChanges();
+            older.DateModified = ws.DateModified.AddMinutes(-1);
+            _shared.Set(older);
+        };
+
+        project.Save();
+        _shared.Get(_tag).DefaultFont.Name.Should().Be("Older Font");
+
+        project.Save();
+        _shared.Get(_tag).DefaultFont.Name.Should().Be("Newer Font");
+        project.Get(_tag).DefaultFont.Name.Should().Be("Newer Font");
+    }
+
+    [Fact]
+    public void RegisteringKeepsAStoreThatIsAlreadyInUse()
+    {
+        SharedWritingSystemStore.Register();
+
+        SingletonsContainer.Get<CoreGlobalWritingSystemRepository>().Should().BeSameAs(_shared);
+    }
+
     /// <summary>
     /// libpalaso copies a writing system after it saw that the shared store doesn't have it, and before it adds the copy there
     /// </summary>
