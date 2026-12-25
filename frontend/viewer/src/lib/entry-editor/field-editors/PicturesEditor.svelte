@@ -167,7 +167,10 @@
 
   async function submitEdits(after: IPicture): Promise<boolean> {
     const before = editingPicture ? $state.snapshot(editingPicture) : undefined;
-    if (!before) return false;
+    if (!before) {
+      AppNotification.display($t`This picture was deleted`, {type: 'error'});
+      return false;
+    }
     busyAction = 'edit';
     try {
       const newPicture = await api.updatePicture(entryId, senseId, before, after);

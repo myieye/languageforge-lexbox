@@ -43,6 +43,7 @@
 
   const drafts = useDrafts<Edit<IRichMultiString>>('picture');
   let captionAtOpen: IRichMultiString = {};
+  let mediaUriAtOpen = '';
   let editor = $state<Editor.Root>();
 
   // Buffered, local edits. Nothing here reaches the model until Submit. Cancel discards them; closing the
@@ -58,7 +59,7 @@
       const {merged, conflicts} = draft ? mergeEdit(draft.before, draft.after, current) : {merged: current, conflicts: []};
       captionAtOpen = current;
       caption = structuredClone(merged);
-      mediaUri = picture.mediaUri;
+      mediaUri = mediaUriAtOpen = picture.mediaUri;
       if (conflicts.length) {
         const text = conflicts.flatMap((c) => c.texts).join('\n');
         AppNotification.error(gt`Some of your last changes to "${gt`Caption`}" were not saved`, text, text);
@@ -127,6 +128,8 @@
     target.value = '';
     if (!file) return;
     uploading = true;
+    // The draft of a new picture is kept by its file, so it would stay behind
+    drafts.delete(draftId);
     try {
       const uri = await onUploadReplacement(file);
       if (uri) mediaUri = uri;
@@ -140,7 +143,14 @@
     if (submitting) return;
     submitting = true;
     try {
-      const ok = await onSubmit({...$state.snapshot(picture), caption: $state.snapshot(caption), mediaUri});
+      const current = $state.snapshot(picture);
+      // What changed elsewhere meanwhile stays, unless it was changed here too
+      const {merged} = mergeEdit(
+        {caption: captionAtOpen, mediaUri: mediaUriAtOpen},
+        {caption: current.caption ?? {}, mediaUri: current.mediaUri},
+        {caption: $state.snapshot(caption), mediaUri},
+      );
+      const ok = await onSubmit({...current, ...merged});
       if (ok) discard();
     } finally {
       submitting = false;

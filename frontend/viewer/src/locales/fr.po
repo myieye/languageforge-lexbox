@@ -4988,6 +4988,10 @@ msgstr "Cette image est trop volumineuse pour être envoyée. Essayez de réduir
 msgid "This picture is too large to upload. Try saving it at a lower JPEG quality and uploading again."
 msgstr "Cette image est trop volumineuse pour être envoyée. Essayez de l'enregistrer avec une qualité JPEG inférieure et de l'envoyer à nouveau."
 
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "This picture was deleted"
+msgstr ""
+
 #: src/lib/plugins/PluginRunView.svelte
 msgid "This plugin can make changes without asking. Click to make it ask again."
 msgstr ""

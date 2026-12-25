@@ -528,6 +528,71 @@ test.describe('Sense pictures', () => {
     await expect(page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'})).toContainText('mine');
   });
 
+  test('Submit keeps what changed in another language elsewhere while the dialog was open', async ({page}) => {
+    const {picturesField, dialog} = await openEditor(page);
+    await dialog.locator('.ProseMirror').first().click();
+    await page.keyboard.type('mine');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    expect(await page.evaluate(() => JSON.stringify({...sessionStorage}))).toContain('mine');
+    await page.evaluate(async () => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!;
+      const after = structuredClone(entry);
+      const ws = (await api.getWritingSystems()).analysis.at(-1)!.wsId;
+      after.senses.find((s) => s.pictures.length)!.pictures[0].caption = {[ws]: {spans: [{text: 'theirs', ws}]}};
+      await api.updateEntry(entry, after);
+    });
+    await expect(picturesField).toContainText('theirs');
+    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.stringify({...sessionStorage}))).not.toContain('mine');
+    await openPictureMenu(page, picturesField);
+    await page.getByRole('menuitem', {name: 'Edit'}).click();
+    await expect(dialog.locator('.ProseMirror').first()).toHaveText('mine');
+    await expect(dialog.locator('.ProseMirror').filter({hasText: 'theirs'})).toHaveCount(1);
+  });
+
+  test('Submit says so when the picture was deleted elsewhere, and keeps the caption to copy', async ({page}) => {
+    const {picturesField, dialog} = await openEditor(page);
+    await dialog.locator('.ProseMirror').first().click();
+    await page.keyboard.type('late caption');
+    await page.evaluate(async () => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!;
+      const sense = entry.senses.find((s) => s.pictures.length)!;
+      await api.deletePicture(entry.id, sense.id, sense.pictures[0].id);
+    });
+    await expect(picturesField.locator('img')).toHaveCount(0);
+    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'This picture was deleted'})).toBeVisible();
+    await expect(dialog.locator('.ProseMirror').first()).toHaveText('late caption');
+  });
+
+  test('Cancel also discards a caption that was kept before the new picture was replaced', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await projectPage.selectEntryByFilter('ambuka');
+    const dialog = page.getByRole('dialog');
+    const caption = dialog.locator('.ProseMirror').first();
+    async function choose(within: Locator, name: string) {
+      await within.locator('input[type="file"]').setInputFiles({name, mimeType: 'image/png', buffer: TEST_PNG});
+    }
+    const field = page.locator('[data-field-id="pictures"]').first();
+    await choose(field, 'one.png');
+    await caption.click();
+    await page.keyboard.type('discarded');
+    // Android hides the page while its file picker is open
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    expect(await page.evaluate(() => JSON.stringify({...sessionStorage}))).toContain('discarded');
+    const preview = await dialog.locator('img').getAttribute('src');
+    await choose(dialog, 'two.png');
+    await expect(dialog.locator('img')).not.toHaveAttribute('src', preview ?? '');
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toHaveCount(0);
+    await choose(field, 'one.png');
+    await expect(caption).toHaveText('');
+  });
+
   test('loading a remote-only picture from inside the edit dialog updates the field thumbnail', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
