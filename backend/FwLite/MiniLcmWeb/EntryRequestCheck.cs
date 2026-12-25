@@ -57,7 +57,15 @@ internal static class EntryRequestCheck
         foreach (var sense in entry.Senses)
         {
             yield return sense.Id;
-            foreach (var example in sense.ExampleSentences) yield return example.Id;
+            foreach (var example in sense.ExampleSentences)
+            {
+                yield return example.Id;
+                foreach (var translation in example.Translations)
+                {
+                    // Translations from before they had ids all share this one
+                    if (!Translation.IsMissingTranslationId(translation.Id)) yield return translation.Id;
+                }
+            }
             foreach (var picture in sense.Pictures) yield return picture.Id;
         }
     }

@@ -184,7 +184,7 @@ public static class MiniLcmRoutes
             return TypedResults.Created($"entry/{created.Id}", created);
         }
 
-        public static async Task<Results<Ok<Entry>, NotFound, ProblemHttpResult>> PutEntry(Guid id,
+        public static async Task<Results<Ok<Entry>, ProblemHttpResult>> PutEntry(Guid id,
             [FromBody] UpdateEntryRequest request,
             [FromServices] MiniLcmHolder holder)
         {
@@ -200,18 +200,21 @@ public static class MiniLcmRoutes
             }
 
             var api = holder.MiniLcmApi;
-            if (await api.GetEntry(id) is null) return TypedResults.NotFound();
+            if (await api.GetEntry(id) is null) return EntryNotFound(id);
             if (await EntryRequestCheck.FindProblem(api, request.After, request.Before) is { } problem) return BadRequest(problem);
             return TypedResults.Ok(await api.UpdateEntry(request.Before, request.After));
         }
 
-        public static async Task<Results<Ok, NotFound>> DeleteEntry(Guid id, [FromServices] MiniLcmHolder holder)
+        public static async Task<Results<Ok, ProblemHttpResult>> DeleteEntry(Guid id, [FromServices] MiniLcmHolder holder)
         {
             var api = holder.MiniLcmApi;
-            if (await api.GetEntry(id) is null) return TypedResults.NotFound();
+            if (await api.GetEntry(id) is null) return EntryNotFound(id);
             await api.DeleteEntry(id);
             return TypedResults.Ok();
         }
+
+        private static ProblemHttpResult EntryNotFound(Guid id) =>
+            TypedResults.Problem($"Entry '{id}' not found", statusCode: StatusCodes.Status404NotFound);
 
         private static ProblemHttpResult BadRequest(string detail) =>
             TypedResults.Problem(detail, statusCode: StatusCodes.Status400BadRequest);

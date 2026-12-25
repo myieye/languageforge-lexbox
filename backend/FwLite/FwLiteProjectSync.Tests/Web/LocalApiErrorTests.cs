@@ -28,6 +28,7 @@ public class LocalApiErrorTests(TwoKindsLocalApiFixture server) : IClassFixture<
         ("""{"lexemeForm":{"":"new"}}""", "Invalid writing system ID ''"),
         ($$$"""{"id":"{{{NewId}}}","lexemeForm":{"en":"new"},"senses":[{"id":"{{{NewId}}}","gloss":{"en":"new"}}]}""", "used more than once"),
         ($$$"""{"lexemeForm":{"en":"new"},"senses":[{"id":"{{{NewId}}}","gloss":{"en":"1"}},{"id":"{{{NewId}}}","gloss":{"en":"2"}}]}""", "used more than once"),
+        ($$$"""{"lexemeForm":{"en":"new"},"senses":[{"exampleSentences":[{"translations":[{"id":"{{{NewId}}}"},{"id":"{{{NewId}}}"}]}]}]}""", "used more than once"),
         ($$$"""{"lexemeForm":{"en":"new"},"senses":[{"gloss":{"en":"new"},"partOfSpeechId":"{{{NewId}}}"}]}""", "no part of speech"),
         ($$$"""{"lexemeForm":{"en":"new"},"senses":[{"gloss":{"en":"new"},"partOfSpeech":{"id":"{{{NewId}}}","name":{"en":"new"}} }]}""", "no part of speech"),
         ($$$"""{"lexemeForm":{"en":"new"},"publishIn":[{"id":"{{{NewId}}}","name":{"en":"new"}}]}""", "no publication"),
@@ -110,12 +111,12 @@ public class LocalApiErrorTests(TwoKindsLocalApiFixture server) : IClassFixture<
     public async Task ChangingOrDeletingAMissingEntryIsNotFound(string kind)
     {
         using var deleted = await server.Client.DeleteAsync($"{Api(kind)}/entry/{NewId}");
-        deleted.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await ShouldBeProblem(deleted, HttpStatusCode.NotFound, NewId);
 
         JsonObject Entry(string form) => new() { ["id"] = NewId, ["lexemeForm"] = new JsonObject { ["en"] = form } };
         using var updated = await server.Client.PutAsJsonAsync($"{Api(kind)}/entry/{NewId}",
             new JsonObject { ["before"] = Entry("old"), ["after"] = Entry("new") });
-        updated.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await ShouldBeProblem(updated, HttpStatusCode.NotFound, NewId);
 
         server.Sync.Triggered.Should().BeEmpty();
     }
