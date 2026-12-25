@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Media;
 using FwLiteProjectSync.Tests.Fixtures;
@@ -71,12 +72,19 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
 
     public Task DisposeAsync() => _fixture.DisposeAsync();
 
-    private async Task<SyncResult> Sync()
+    private async Task<SyncResult> Sync(Action? beforeSnapshot = null)
     {
+        // The server opens it for every sync
+        FwData.Dispose();
+        _fixture.FwDataApi = _fixture.Services.GetRequiredService<FwDataFactory>().GetFwDataMiniLcmApi(FwData.Project, false);
         var snapshots = _fixture.Services.GetRequiredService<ProjectSnapshotService>();
         var snapshot = await snapshots.GetProjectSnapshot(FwData.Project);
         // as PendingMergeService does
-        return await _fixture.SyncService.Sync(Crdt, FwData, snapshot!, beforeSave: () => snapshots.WriteProjectSnapshot(Crdt, ProjectSnapshotService.SnapshotPath(FwData.Project), FwData));
+        return await _fixture.SyncService.Sync(Crdt, FwData, snapshot!, beforeSave: () =>
+        {
+            beforeSnapshot?.Invoke();
+            return snapshots.WriteProjectSnapshot(Crdt, ProjectSnapshotService.SnapshotPath(FwData.Project), FwData);
+        });
     }
 
     private async Task SyncShouldDoNothing()
@@ -295,5 +303,113 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         }
         await ShouldHave(Crdt, recording);
         await SyncShouldDoNothing();
+    }
+
+    /// <summary>Uploads don't wait for a sync</summary>
+    [Fact]
+    public async Task AFileThatArrivesDuringASync_IsSyncedByTheNext()
+    {
+        var recording = _files.New();
+        await SetMedia(Crdt, recording);
+        await Sync(beforeSnapshot: () => _files.Add(recording));
+        await ShouldHave(FwData, null);
+
+        await Sync();
+
+        await ShouldHave(Crdt, recording);
+        await ShouldHave(FwData, recording);
+        await SyncShouldDoNothing();
+    }
+
+    /// <summary>A snapshot from before this was taken care of, or one that an admin had made again, says that FieldWorks has the recording</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task ASnapshotThatOnlyKnowsFwLite_DoesNotRemoveARecording(bool arrives)
+    {
+        var recording = _files.New();
+        await SetMedia(Crdt, recording);
+        await Sync();
+        await _fixture.RegenerateAndGetSnapshot();
+
+        await SyncShouldDoNothing();
+        await ShouldHave(Crdt, recording);
+        if (arrives) _files.Add(recording);
+        await Sync();
+
+        await ShouldHave(Crdt, recording);
+        await ShouldHave(FwData, arrives ? recording : null);
+        await SyncShouldDoNothing();
+    }
+
+    /// <summary>With such a snapshot nobody knows which one is newer, but FieldWorks' recordings are never overwritten</summary>
+    [Fact]
+    public async Task ASnapshotThatOnlyKnowsFwLite_KeepsWhatFieldWorksHas()
+    {
+        await SetMedia(Crdt, _files.New());
+        await Sync();
+        await _fixture.RegenerateAndGetSnapshot();
+        var fieldWorks = _files.New();
+        _files.Add(fieldWorks);
+        await SetMedia(FwData, fieldWorks);
+
+        await Sync();
+
+        await ShouldHave(Crdt, fieldWorks);
+        await ShouldHave(FwData, fieldWorks);
+        await SyncShouldDoNothing();
+    }
+
+    [Theory, InlineData(1), InlineData(2), InlineData(3)]
+    public async Task RandomEdits(int seed)
+    {
+        var random = new Random(seed);
+        var known = new HashSet<MediaUri>();
+        var waiting = new List<MediaUri>();
+        MediaUri? lite = null, fieldWorks = null, fieldWorksAtLastSync = null;
+        var log = new List<string>();
+        for (var i = 0; i < 40; i++)
+        {
+            var step = random.Next(8);
+            log.Add(step.ToString());
+            switch (step)
+            {
+                case 0 or 1:
+                    waiting.Add((lite = _files.New()).Value);
+                    await SetMedia(Crdt, lite);
+                    continue;
+                case 2:
+                    lite = null;
+                    await SetMedia(Crdt, null);
+                    continue;
+                case 3:
+                    known.Add((fieldWorks = _files.New()).Value);
+                    _files.Add(fieldWorks.Value);
+                    await SetMedia(FwData, fieldWorks);
+                    continue;
+                case 4 when waiting.Count > 0:
+                    Arrive();
+                    continue;
+            }
+            var arrivesMeanwhile = step == 5 && waiting.Count > 0;
+            if (fieldWorks != fieldWorksAtLastSync) lite = fieldWorks;
+            else if (lite is null || known.Contains(lite.Value)) fieldWorks = lite;
+            fieldWorksAtLastSync = fieldWorks;
+
+            await Sync(arrivesMeanwhile ? Arrive : null);
+
+            await ShouldHaveRecording(Crdt, lite);
+            await ShouldHaveRecording(FwData, fieldWorks);
+        }
+
+        void Arrive()
+        {
+            var recording = waiting[random.Next(waiting.Count)];
+            waiting.Remove(recording);
+            _files.Add(recording);
+            known.Add(recording);
+        }
+
+        // FwData can't take the file away from a picture
+        async Task ShouldHaveRecording(IMiniLcmApi api, MediaUri? uri) =>
+            Media((await api.GetEntry(_entry.Id))!)[..9].Should().Equal(Enumerable.Repeat(uri?.ToString() ?? "", 9), string.Join(" ", log));
     }
 }
