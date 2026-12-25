@@ -421,6 +421,8 @@ msgstr ""
 #. Appears in dialog/toolbar to attach audio file to a word or example sentence
 #. Action: Opens file picker to upload MP3/WAV/etc
 #: src/lib/components/audio/AudioDialog.svelte
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/TurnOnAudioFieldButton.svelte
 #: src/lib/components/field-editors/audio-input.svelte
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Add audio"
@@ -429,6 +431,14 @@ msgstr "Añadir audio"
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Add audio ({0})"
 msgstr "Añadir audio ({0})"
+
+#: src/lib/components/audio/TurnOnAudioButton.svelte
+msgid "Add audio for another language"
+msgstr ""
+
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "Add audio for another language?"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Add part of"
@@ -758,6 +768,7 @@ msgstr ""
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's an audio writing system (Yes/No).
 #. Also in the Tasks list: group heading and screen-reader label (on a microphone icon) for tasks on recorded audio languages. Opposite of "Written".
 #: src/lib/entry-editor/diff-view/diff-fields.ts
+#: src/lib/views/custom/CustomViewWritingSystems.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
@@ -768,6 +779,14 @@ msgstr "Audio"
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Audio file not included in Send & Receive"
 msgstr "Archivo de audio no incluido en Enviar y Recibir"
+
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "Audio is on for {0}"
+msgstr ""
+
+#: src/lib/components/audio/TurnOnAudioButton.svelte
+msgid "Audio isn't turned on for this project. Ask a project manager to turn it on."
+msgstr ""
 
 #. Tooltip and screen-reader name for the menu button next to a field's audio player (replace, remove or save the audio).
 #: src/lib/components/field-editors/audio-input.svelte
@@ -1936,6 +1955,10 @@ msgstr "Cada palabra ya tiene este campo rellenado."
 msgid "Everyone on this project will see it under Plugins. You can change or remove it later."
 msgstr ""
 
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "Everyone who works on it gets an audio row, also in FieldWorks Classic after a sync. It can't be removed in FieldWorks Lite."
+msgstr ""
+
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -2614,6 +2637,10 @@ msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Keep previewing"
+msgstr ""
+
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "Language: {0}"
 msgstr ""
 
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
@@ -3349,6 +3376,10 @@ msgstr ""
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Not logged in, unable to open file"
+msgstr ""
+
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "Not now"
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
@@ -4992,6 +5023,10 @@ msgstr ""
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
 msgstr ""
 
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "The view {0} doesn't show it. Change the view to see it."
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry's main form, for entries that have none yet"
 #. Short description under the field name in the Tasks list.
@@ -5023,6 +5058,10 @@ msgstr ""
 msgid "This change"
 msgstr ""
 
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "This changes the project for everyone."
+msgstr ""
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "This computer couldn't create a Wi-Fi network. Share on a network it's already on instead."
 msgstr ""
@@ -5031,6 +5070,10 @@ msgstr ""
 #: src/stories/i18n/i18n.stories.svelte
 msgid "This date # and this emoji # are snippets"
 msgstr "Esta fecha # y este emoji # son fragmentos"
+
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "This device can't record, but you can choose sound files."
+msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "This device is sharing {0}. Stop sharing it to share this project."
@@ -5252,6 +5295,15 @@ msgstr ""
 #: src/lib/about/PrivacyDialog.svelte
 msgid "Turn analytics back on"
 msgstr "Volver a encender análisis"
+
+#: src/lib/components/audio/TurnOnAudioButton.svelte
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "Turn on audio"
+msgstr ""
+
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "Turn on audio for this project?"
+msgstr ""
 
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's a Vernacular or Analysis writing system.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -5621,6 +5673,10 @@ msgstr ""
 msgid "Where are my projects?"
 msgstr "¿Dónde están mis proyectos?"
 
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "Which language will you record?"
+msgstr ""
+
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -5794,6 +5850,10 @@ msgstr "Ya has descargado el proyecto {0}"
 #. Small note under the list item "Open entries and show you short messages": the entry opens in the normal FieldWorks Lite entry view or editor, so the user does the editing, not the plugin.
 #: src/lib/plugins/PluginsView.svelte
 msgid "You view or edit the entry in FieldWorks Lite as usual"
+msgstr ""
+
+#: src/lib/components/audio/TurnOnAudioDialog.svelte
+msgid "You'll be able to record words and example sentences, or choose sound files."
 msgstr ""
 
 #. Relevant view: Classic

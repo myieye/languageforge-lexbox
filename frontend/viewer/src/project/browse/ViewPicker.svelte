@@ -5,6 +5,7 @@
   import {delay} from '$lib/utils/time';
   import {useViewService} from '$lib/views/view-service.svelte';
   import ManageCustomViewsButton from '$lib/views/custom/ManageCustomViewsButton.svelte';
+  import TurnOnAudioButton from '$lib/components/audio/TurnOnAudioButton.svelte';
   import Markdown from 'svelte-exmarkdown';
   import {t} from 'svelte-i18n-lingui';
   import {isCustomView} from '$lib/views/view-data';
@@ -60,6 +61,7 @@
   {/each}
 </RadioGroup.Root>
 
-<div class="not-empty:mt-1">
+<div class="not-empty:mt-1 space-y-2">
   <ManageCustomViewsButton {onClose} />
+  <TurnOnAudioButton {onClose} />
 </div>

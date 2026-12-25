@@ -5,8 +5,10 @@ using LcmCrdt;
 using LexCore.Sync;
 using Microsoft.Extensions.Logging;
 using MiniLcm;
+using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Validators;
+using SIL.WritingSystems;
 
 namespace FwLiteProjectSync;
 
@@ -67,6 +69,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             throw new InvalidOperationException("Project sync state does not match presence of snapshot.");
         }
 
+        await VerifyWritingSystemCodes(crdtApi, fwdata, projectSnapshot);
+
         await using var crdtCopy = dryRun ? await crdtProjectsService.OpenTempProjectCopy(crdt.Project) : null;
         if (dryRun)
         {
@@ -118,6 +122,42 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             GetRunRecords(crdtApi), GetRunRecords(fwdataApi));
     }
 
+    /// <summary>
+    /// Text is looked up by the exact code, so where FieldWorks has pt-BR and we have pt-br, text from FieldWorks looks missing and can be overwritten.
+    /// </summary>
+    private static async Task VerifyWritingSystemCodes(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot? projectSnapshot)
+    {
+        // Also when nothing is spelled differently: this throws if FieldWorks' text in a writing system can't be read
+        var allFwCodes = fwdataApi.GetAllWritingSystemCodes();
+        var fwCodes = Codes(await fwdataApi.GetWritingSystems()).ToHashSet();
+        var syncedCodes = projectSnapshot is null ? [] : Codes(projectSnapshot.WritingSystems).ToHashSet();
+        foreach (var code in Codes(await crdtApi.GetWritingSystems()))
+        {
+            if (fwCodes.Contains(code)) continue;
+            // One that FieldWorks doesn't have yet would get FieldWorks' own spelling
+            var fwCode = allFwCodes.FirstOrDefault(c => c != code && c.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? IetfLanguageTag.Canonicalize(code);
+            // FieldWorks had this old code and removed it. If only capitals differ, it can still have the text, in a hidden writing system.
+            if (syncedCodes.Contains(code) && !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;
+            if (fwCode != code) throw new WritingSystemCodeException(code, fwCode);
+        }
+    }
+
+    /// <summary>
+    /// Old projects can have codes that FieldWorks no longer makes, e.g. en-Latn, which it now shortens to en.
+    /// If FieldWorks removed such a writing system, it can't be added back.
+    /// </summary>
+    private static WritingSystems WithoutRemovedOldCodes(WritingSystems crdt, WritingSystems fwdata, WritingSystems synced)
+    {
+        var removed = Codes(synced).Except(Codes(fwdata)).Where(code => IetfLanguageTag.Canonicalize(code) != code).ToHashSet();
+        return new WritingSystems
+        {
+            Vernacular = [.. crdt.Vernacular.Where(ws => !removed.Contains(ws.WsId.Code))],
+            Analysis = [.. crdt.Analysis.Where(ws => !removed.Contains(ws.WsId.Code))],
+        };
+    }
+
+    private static IEnumerable<string> Codes(WritingSystems all) => all.Vernacular.Concat(all.Analysis).Select(ws => ws.WsId.Code);
+
     private async Task<SyncResult> ImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, int entryCount)
     {
         await miniLcmImport.ImportProject(crdtApi, fwdataApi, entryCount);
@@ -128,7 +168,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
-        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems, await crdtApi.GetWritingSystems(), fwdataApi);
+        crdtChanges += await KeepFwDataDefaults(currentFwDataWritingSystems, crdtApi);
+        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems,
+            WithoutRemovedOldCodes(await crdtApi.GetWritingSystems(), currentFwDataWritingSystems, projectSnapshot.WritingSystems), fwdataApi);
 
         var currentFwDataPublications = await fwdataApi.GetPublications().ToArrayAsync();
         crdtChanges += await PublicationSync.Sync(projectSnapshot.Publications, currentFwDataPublications, crdtApi);
@@ -155,6 +197,24 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
+    }
+
+    /// <summary>
+    /// The first writing system is FieldWorks' default. One that FieldWorks doesn't show (hidden or removed there)
+    /// is shown again, but must not become the default, so it goes behind the first one that is shown.
+    /// </summary>
+    private static async Task<int> KeepFwDataDefaults(WritingSystems fwData, IMiniLcmApi crdtApi)
+    {
+        var crdt = await crdtApi.GetWritingSystems();
+        return await Keep(fwData.Vernacular, crdt.Vernacular) + await Keep(fwData.Analysis, crdt.Analysis);
+
+        async Task<int> Keep(WritingSystem[] shown, WritingSystem[] all)
+        {
+            var first = all.FirstOrDefault(ws => shown.Any(other => other.WsId == ws.WsId));
+            if (first is null || first == all[0]) return 0;
+            await crdtApi.MoveWritingSystem(first.WsId, first.Type, new BetweenPosition<WritingSystemId?>(null, all[0].WsId));
+            return 1;
+        }
     }
 
     private void LogRecordedRun(IMiniLcmApi api, string type)

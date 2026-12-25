@@ -33,7 +33,7 @@ public class MiniLcmApiWriteNormalizationWrapperFactory : IMiniLcmWrapperFactory
 ///   This prevents potential diff-noise caused by "before" being bad-data even though we expect it to always already be normalized (because we presumably served it).
 ///   Non-normalized data that is already persisted (before this wrapper was introduced) will be normalized by LibLcm. That's not something we want to fix here.
 /// - Properties that liblcm/FieldWorks does not NFD-normalize are passed through unchanged.
-///   Currently only WritingSystem properties.
+///   Currently only WritingSystem properties. A new writing system's code gets the capitals that FieldWorks gives it.
 /// - Each normalizer starts from the model's own Copy() (or `with` for records) and overwrites only the
 ///   text-bearing fields, so non-text fields — including any added later — are preserved automatically rather
 ///   than re-listed here. Copy() completeness is enforced by LcmCrdt.Tests.EntityCopyMethodTests.
@@ -53,10 +53,11 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
 
     #region WritingSystem
 
-    // Intentionally NOT normalized, because FieldWorks/LibLcm doesn't seem to either
+    // The text is intentionally NOT normalized, because FieldWorks/LibLcm doesn't seem to either.
+    // The code is: FieldWorks would change its capitals, and then the two sides wouldn't have the same one.
     public Task<WritingSystem> CreateWritingSystem(WritingSystem writingSystem, BetweenPosition<WritingSystemId?>? between = null)
     {
-        return _api.CreateWritingSystem(writingSystem, between);
+        return _api.CreateWritingSystem(writingSystem with { WsId = writingSystem.WsId.WithStandardCapitals() }, between);
     }
 
     public Task<WritingSystem> UpdateWritingSystem(WritingSystemId id, WritingSystemType type, UpdateObjectInput<WritingSystem> update)

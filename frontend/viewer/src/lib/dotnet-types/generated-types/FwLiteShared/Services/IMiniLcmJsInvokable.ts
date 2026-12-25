@@ -54,6 +54,8 @@ export interface IMiniLcmJsInvokable
 	getSemanticDomain(id: string) : Promise<ISemanticDomain | undefined>;
 	getExampleSentence(entryId: string, senseId: string, id: string) : Promise<IExampleSentence | undefined>;
 	createWritingSystem(type: WritingSystemType, writingSystem: IWritingSystem) : Promise<IWritingSystem>;
+	getMissingAudioWritingSystems() : Promise<IWritingSystem[]>;
+	turnOnAudio(audioWsId: string) : Promise<IWritingSystem>;
 	updateWritingSystem(before: IWritingSystem, after: IWritingSystem) : Promise<IWritingSystem>;
 	createPartOfSpeech(partOfSpeech: IPartOfSpeech) : Promise<IPartOfSpeech>;
 	updatePartOfSpeech(before: IPartOfSpeech, after: IPartOfSpeech) : Promise<IPartOfSpeech>;

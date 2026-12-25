@@ -13,8 +13,8 @@ export type AnchorText = {
   detail?: string;
 };
 
-type WsService = Pick<WritingSystemService, 'viewBestHeadword' | 'first' | 'viewAnalysis' | 'viewVernacular' | 'pickBestAlternative'>
-  & {readonly analysis: IWritingSystem[]; readonly vernacular: IWritingSystem[]};
+type WsService = Pick<WritingSystemService, 'viewBestHeadword' | 'first' | 'viewAnalysis' | 'viewVernacularNoAudio' | 'pickBestAlternative'>
+  & {readonly analysis: IWritingSystem[]; readonly vernacularNoAudio: IWritingSystem[]};
 
 export function entryAnchor(ws: WsService, view: View, before?: IEntry, after?: IEntry): AnchorText {
   return {
@@ -39,7 +39,7 @@ export function senseAnchor(ws: WsService, view: View, before?: ISense, after?: 
 export function exampleAnchor(ws: WsService, view: View, before?: IExampleSentence, after?: IExampleSentence): AnchorText {
   function sentence(example: IExampleSentence | undefined): string | undefined {
     if (!example) return undefined;
-    return ws.first(example.sentence, ws.viewVernacular(view)) || ws.first(example.sentence, ws.vernacular);
+    return ws.first(example.sentence, ws.viewVernacularNoAudio(view)) || ws.first(example.sentence, ws.vernacularNoAudio);
   }
   return {before: sentence(before), after: sentence(after)};
 }

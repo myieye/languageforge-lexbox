@@ -23,7 +23,10 @@
 
   function getLabel(wsId: string): string {
     const ws = writingSystems.find((ws) => ws.wsId === wsId);
-    return ws ? `${ws.name} (${ws.abbreviation})` : wsId;
+    if (!ws) return wsId;
+    const label = `${ws.name} (${ws.abbreviation})`;
+    // It has the name and abbreviation of the written language
+    return ws.isAudio ? `${label} · ${$t`Audio`}` : label;
   }
 
   function isChecked(wsId: string): boolean {
