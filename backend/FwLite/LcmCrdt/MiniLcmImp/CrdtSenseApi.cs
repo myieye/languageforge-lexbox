@@ -136,14 +136,12 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     }
 
     /// <summary>
-    /// A link holds the entry of its sense, and a change can't edit other objects. So each link to the sense gets its own change,
+    /// A component holds the entry of its sense, and a change can't edit other objects. So each one linked to the sense gets its own change,
     /// in the same commit: otherwise it keeps the old entry, and goes when that entry is deleted.
     /// </summary>
     private async Task MoveSenseWithItsLinks(MiniLcmRepository repo, Guid senseId, Guid entryId, BetweenPosition between)
     {
         List<IChange> changes = [new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, between))];
-        await foreach (var id in repo.Variants.Where(v => v.MainSenseId == senseId).Select(v => v.Id).AsAsyncEnumerable())
-            changes.Add(new MoveVariantWithSenseChange(id));
         await foreach (var id in repo.ComplexFormComponents.Where(c => c.ComponentSenseId == senseId).Select(c => c.Id).AsAsyncEnumerable())
             changes.Add(new MoveComponentWithSenseChange(id));
         await harmonyChangeWriter.AddChanges(changes);
@@ -157,22 +155,14 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<int> MoveLinksToTheirSensesEntry()
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        var variantIds = await AsyncExtensions.ToArrayAsync(
-            from v in repo.Variants
-            from s in repo.Senses.Where(s => s.Id == v.MainSenseId)
-            where s.EntryId != v.MainEntryId && s.EntryId != v.VariantEntryId
-            select v.Id);
         var componentIds = await AsyncExtensions.ToArrayAsync(
             from c in repo.ComplexFormComponents
             from s in repo.Senses.Where(s => s.Id == c.ComponentSenseId)
             where s.EntryId != c.ComponentEntryId && s.EntryId != c.ComplexFormEntryId
             select c.Id);
-        if (variantIds.Length + componentIds.Length == 0) return 0;
-        await harmonyChangeWriter.AddChanges([
-            .. variantIds.Order().Select(id => new MoveVariantWithSenseChange(id)),
-            .. componentIds.Order().Select(id => new MoveComponentWithSenseChange(id)),
-        ]);
-        return variantIds.Length + componentIds.Length;
+        if (componentIds.Length == 0) return 0;
+        await harmonyChangeWriter.AddChanges(componentIds.Order().Select(id => new MoveComponentWithSenseChange(id)));
+        return componentIds.Length;
     }
 
     private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)

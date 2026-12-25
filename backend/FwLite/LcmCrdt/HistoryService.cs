@@ -357,6 +357,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
     {
         var snapshot = await fetch() as IObjectWithId;
         await ResolveSensePartOfSpeech(snapshot);
+        if (snapshot is Variant { MainSenseId: { } senseId } variant)
+            variant.MainEntryId = (await dataModel.GetLatest<Sense>(senseId))?.EntryId ?? default;
         return snapshot;
     }
 
@@ -399,7 +401,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             var variant = await dataModel.GetLatest<Variant>(changeEntity.EntityId)
                 ?? throw NotFoundException.ForType<Variant>(changeEntity.EntityId);
             yield return variant.VariantEntryId;
-            yield return variant.MainEntryId;
+            if (await OwningEntryId(variant.MainSenseId is null ? typeof(Entry) : typeof(Sense), variant.MainSenseId ?? variant.MainEntryId) is { } mainEntryId)
+                yield return mainEntryId;
         }
         else if (await OwningEntryId(changeEntity.Change.EntityType, changeEntity.EntityId) is { } entryId)
         {
