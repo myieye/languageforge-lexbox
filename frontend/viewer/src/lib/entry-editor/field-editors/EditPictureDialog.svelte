@@ -6,7 +6,7 @@
   import {Button} from '$lib/components/ui/button';
   import PictureImage from './PictureImage.svelte';
   import {ACCEPTED_PICTURE_TYPES} from './picture-formats';
-  import {downloadPictureFile} from './picture-actions';
+  import {downloadPictureFile, mergePicture} from './picture-actions';
   import {gt, t} from 'svelte-i18n-lingui';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {AppNotification} from '$lib/notifications/notifications';
@@ -143,14 +143,8 @@
     if (submitting) return;
     submitting = true;
     try {
-      const current = $state.snapshot(picture);
-      // What changed elsewhere meanwhile stays, unless it was changed here too
-      const {merged} = mergeEdit(
-        {caption: captionAtOpen, mediaUri: mediaUriAtOpen},
-        {caption: current.caption ?? {}, mediaUri: current.mediaUri},
-        {caption: $state.snapshot(caption), mediaUri},
-      );
-      const ok = await onSubmit({...current, ...merged});
+      const before = {caption: captionAtOpen, mediaUri: mediaUriAtOpen};
+      const ok = await onSubmit(mergePicture(before, {caption: $state.snapshot(caption), mediaUri}, $state.snapshot(picture)));
       if (ok) discard();
     } finally {
       submitting = false;
@@ -175,7 +169,7 @@
         <Editor.Field.Root>
           <Editor.Field.Title name={$t`Caption`} />
           <Editor.Field.Body subGrid>
-            <RichMultiWsInput bind:value={caption} writingSystems={writingSystemService.uniqueWritingSystems()} />
+            <RichMultiWsInput bind:value={caption} readonly={submitting} writingSystems={writingSystemService.uniqueWritingSystems()} />
           </Editor.Field.Body>
         </Editor.Field.Root>
       </Editor.Grid>
