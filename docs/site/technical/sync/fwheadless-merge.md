@@ -135,6 +135,11 @@ and only together with `preserveAllFieldWorksCommits=true`, because the new snap
 fail and the route says what to do: delete `pending_merge/` by hand, at the cost of what FW Lite users changed since in the fields that FieldWorks
 changed in that merge. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
 
+**Deleted settings.** Send/Receive copies FieldWorks' dictionary and reversal index settings between the repository and
+`ConfigurationSettings/`, but it never removes a file there that somebody else deleted. FwHeadless keeps its folders between syncs,
+so it would add the deleted file again with its next Send/Receive. Before each one, it therefore deletes the files in that folder
+that the history says were deleted and that the current commit doesn't have. If it can't tell, it leaves them.
+
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and
 checked again when its queued job starts. Only an admin can unblock it (or block a project by hand); there's no
