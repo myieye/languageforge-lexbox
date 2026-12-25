@@ -18,6 +18,7 @@ public record EntryContents(
 /// <summary>
 /// The changes that merge entries or senses, for one commit: <see cref="TakeMergedChange{T}"/> only works in the commit of its merge.
 /// They move everything their author knows, because <see cref="MergeChange{T}"/> does nothing while something still points at the merged one.
+/// A link between the two goes, except a variant link to a sense that comes: it stays and isn't shown, as when a sense moves there.
 /// </summary>
 public class EntryMerge
 {
@@ -38,7 +39,6 @@ public class EntryMerge
     public static IChange[] MergeEntries(EntryContents contents, Guid sourceId, Guid targetId, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
     {
         var merge = new EntryMerge(contents);
-        merge.DropVariantsOfSensesThatCome(sourceId, targetId);
         // All are moved, so that a sense is with the target also when somebody's later addition keeps it from being combined
         var order = MaxOrder(contents.Senses.Where(s => s.EntryId == targetId));
         foreach (var sense in contents.Senses.Where(s => s.EntryId == sourceId).OrderBy(s => s.Order).ThenBy(s => s.Id))
@@ -118,19 +118,6 @@ public class EntryMerge
     {
         foreach (var change in SenseSync.SenseDiffToUpdate(before, after)?.Patch.ToChanges(before.Id) ?? []) yield return change;
         if (before.PartOfSpeechId != after.PartOfSpeechId) yield return new SetPartOfSpeechChange(before.Id, after.PartOfSpeechId);
-    }
-
-    /// <summary>
-    /// A link between the two has nothing left to link, and FieldWorks drops it too. One to the source goes when it is repointed,
-    /// but one to a sense of it stores only the sense. It would be hidden, and come back when the sense moves on.
-    /// </summary>
-    private void DropVariantsOfSensesThatCome(Guid sourceId, Guid targetId)
-    {
-        foreach (var variant in _variants.Where(v => v.VariantEntryId == targetId && v.MainSenseId is { } id && _entryOfSense.GetValueOrDefault(id) == sourceId).ToArray())
-        {
-            _changes.Add(new DeleteChange<Variant>(variant.Id));
-            _variants.Remove(variant);
-        }
     }
 
     private static RichMultiString Join(RichMultiString own, RichMultiString other)
