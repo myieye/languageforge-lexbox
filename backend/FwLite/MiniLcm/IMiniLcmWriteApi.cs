@@ -181,11 +181,12 @@ public interface IMiniLcmWriteApi
     {
         throw new NotSupportedException("Reversal entries of FieldWorks projects are read-only");
     }
-    Task UpdateReversalEntry(ReversalEntry before, ReversalEntry after)
+    /// <summary>In the given order. Entries whose parent changes have to come after their new parent</summary>
+    Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
     {
         throw new NotSupportedException("Reversal entries of FieldWorks projects are read-only");
     }
-    Task DeleteReversalEntry(Guid id)
+    Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
     {
         throw new NotSupportedException("Reversal entries of FieldWorks projects are read-only");
     }

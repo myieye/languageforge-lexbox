@@ -181,8 +181,8 @@ public class ReversalEntryTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
         var read = (await Api.GetReversalEntry(entry.Guid))!;
 
         await ShouldNotBeSupported(() => Api.CreateReversalEntries([read]));
-        await ShouldNotBeSupported(() => Api.UpdateReversalEntry(read, read with { PartOfSpeechId = Guid.NewGuid() }));
-        await ShouldNotBeSupported(() => Api.DeleteReversalEntry(read.Id));
+        await ShouldNotBeSupported(() => Api.UpdateReversalEntries([(read, read with { PartOfSpeechId = Guid.NewGuid() })]));
+        await ShouldNotBeSupported(() => Api.DeleteReversalEntries([read.Id]));
 
         static async Task ShouldNotBeSupported(Func<Task> write) =>
             await write.Should().ThrowAsync<NotSupportedException>().WithMessage("Reversal entries*");

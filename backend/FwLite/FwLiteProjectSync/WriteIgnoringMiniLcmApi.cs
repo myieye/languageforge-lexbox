@@ -415,12 +415,12 @@ public partial class WriteIgnoringMiniLcmApi(IMiniLcmReadApi api) : IMiniLcmApi
         return Task.CompletedTask;
     }
 
-    public Task UpdateReversalEntry(ReversalEntry before, ReversalEntry after)
+    public Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
     {
         return Task.CompletedTask;
     }
 
-    public Task DeleteReversalEntry(Guid id)
+    public Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
     {
         return Task.CompletedTask;
     }

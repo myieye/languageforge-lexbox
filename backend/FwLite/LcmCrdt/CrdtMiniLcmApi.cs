@@ -645,14 +645,14 @@ public class CrdtMiniLcmApi(
         await reversalEntryApi.CreateReversalEntries(reversalEntries);
     }
 
-    public async Task UpdateReversalEntry(ReversalEntry before, ReversalEntry after)
+    public async Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
     {
-        await reversalEntryApi.UpdateReversalEntry(before, after);
+        await reversalEntryApi.UpdateReversalEntries(updates);
     }
 
-    public async Task DeleteReversalEntry(Guid id)
+    public async Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
     {
-        await reversalEntryApi.DeleteReversalEntry(id);
+        await reversalEntryApi.DeleteReversalEntries(ids);
     }
     #endregion
 

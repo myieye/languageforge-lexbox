@@ -22,32 +22,24 @@ public static class ReversalEntrySync
             // An entry that came back can be a parent again
             before = await api.GetReversalEntries().ToDictionaryAsync(e => e.Id);
         }
-        var changes = created.Length;
 
+        // An index can be read whole or not at all, so an entry that can't be read has left a parent that can, or that is deleted.
+        // Once that parent has another index, its old link would be hidden, but the loop check would go on counting it
+        var detached = before.Values
+            .Where(e => unreadIds.Contains(e.Id) && e.ParentId is { } parentId && !unreadIds.Contains(parentId))
+            .Select(e => (e, e with { ParentId = null }));
         // Parents first: when an entry and its subentry swap places, the other way round would make a loop
-        foreach (var entry in after)
-        {
-            if (!before.Remove(entry.Id, out var current) || !HasChanges(current, entry)) continue;
-            await api.UpdateReversalEntry(current, entry);
-            changes++;
-        }
+        var updated = after
+            .Where(e => before.TryGetValue(e.Id, out var current) && HasChanges(current, e))
+            .Select(e => (before[e.Id], e));
+        (ReversalEntry, ReversalEntry)[] updates = [.. detached, .. updated];
+        if (updates.Length > 0) await api.UpdateReversalEntries(updates);
 
         // Deletes last, because by now a subentry that moved away has its new parent
-        var deleted = before.Keys.Except(unreadIds).ToHashSet();
-        // A subentry that can't be read has left this parent, or it would be deleted too. The loop check would go on counting its old link
-        foreach (var subentry in before.Values.Where(e => !deleted.Contains(e.Id) && e.ParentId is { } parentId && deleted.Contains(parentId)).ToArray())
-        {
-            await api.UpdateReversalEntry(subentry, subentry with { ParentId = null });
-            changes++;
-        }
+        var deleted = before.Keys.Except(unreadIds).Except(after.Select(e => e.Id)).ToArray();
+        if (deleted.Length > 0) await api.DeleteReversalEntries(deleted);
 
-        foreach (var id in deleted)
-        {
-            await api.DeleteReversalEntry(id);
-            changes++;
-        }
-
-        return changes;
+        return created.Length + updates.Length + deleted.Length;
     }
 
     private static bool HasChanges(ReversalEntry before, ReversalEntry after)

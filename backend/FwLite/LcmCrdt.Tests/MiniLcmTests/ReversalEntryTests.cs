@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LcmCrdt.Changes;
 using Microsoft.EntityFrameworkCore;
+using MiniLcm.SyncHelpers;
 using SIL.Harmony.Db;
 
 namespace LcmCrdt.Tests.MiniLcmTests;
@@ -91,16 +92,16 @@ public class ReversalEntryTests : MiniLcmTestBase
         after.Order = 2;
         after.SenseIds = [senses[2], senses[3], senses[0]];
 
-        await Api.UpdateReversalEntry(before, after);
+        await Api.UpdateReversalEntries([(before, after)]);
 
         var stored = await _fixture.DbContext.ReversalEntries.SingleAsync(e => e.Id == before.Id);
         stored.Should().BeEquivalentTo(after, options => options.WithStrictOrdering());
 
         var commits = await ((ICrdtDbContext)_fixture.DbContext).Commits.CountAsync();
-        await Api.UpdateReversalEntry(after, after.Copy());
+        await Api.UpdateReversalEntries([(after, after.Copy())]);
         (await ((ICrdtDbContext)_fixture.DbContext).Commits.CountAsync()).Should().Be(commits);
         after.PartOfSpeechId = null;
-        await Api.UpdateReversalEntry(stored, after);
+        await Api.UpdateReversalEntries([(stored, after)]);
         (await Api.GetReversalEntry(before.Id))!.PartOfSpeechId.Should().BeNull();
     }
 
@@ -119,6 +120,38 @@ public class ReversalEntryTests : MiniLcmTestBase
         (await _fixture.DbContext.ReversalEntries.SingleAsync()).SenseIds.Should().Equal(reversalEntry.SenseIds);
     }
 
+    /// <summary>An index with thousands of entries can get another writing system, or be deleted</summary>
+    [Fact]
+    public async Task ManyUpdatesAndDeletesNeedFewCommits_AndASyncThatStoppedHalfwayGoesOn()
+    {
+        var fruit = NewEntry("fruta");
+        ReversalEntry[] entries = [fruit, .. Enumerable.Range(1, 249).Select(i => NewEntry("fruta " + i, parent: fruit, order: i))];
+        await Api.CreateReversalEntries(entries);
+        var recoded = entries.Select(e => e with { WritingSystem = "fr" }).ToArray();
+
+        await Api.UpdateReversalEntries([.. entries.Zip(recoded).Take(100)]);
+        (await CommitsOf(() => ReversalEntrySync.Sync([.. recoded.Select(e => e.Copy())], new HashSet<Guid>(), Api))).Should().BeInRange(1, 5);
+        await ShouldBe(recoded);
+
+        await Api.DeleteReversalEntries([.. entries.Take(100).Select(e => e.Id)]);
+        (await CommitsOf(() => ReversalEntrySync.Sync([], new HashSet<Guid>(), Api))).Should().BeInRange(1, 5);
+        await ShouldBe([]);
+
+        async Task<int> CommitsOf(Func<Task> action)
+        {
+            var before = await ((ICrdtDbContext)_fixture.DbContext).Commits.CountAsync();
+            await action();
+            return await ((ICrdtDbContext)_fixture.DbContext).Commits.CountAsync() - before;
+        }
+
+        async Task ShouldBe(ReversalEntry[] expected)
+        {
+            (await Api.GetReversalEntries().ToArrayAsync()).Should().BeEquivalentTo(expected);
+            await _fixture.DataModel.RegenerateSnapshots();
+            (await Api.GetReversalEntries().ToArrayAsync()).Should().BeEquivalentTo(expected);
+        }
+    }
+
     /// <summary>A copied text would go stale, and grow every later snapshot of the sense</summary>
     [Fact]
     public async Task NoTextOfAReversalEntryIsStoredAnywhereElse()
@@ -132,7 +165,7 @@ public class ReversalEntryTests : MiniLcmTestBase
         after.SenseIds = [entry.Senses[1].Id];
         after.ParentId = parent.Id;
         after.Order = 1;
-        await Api.UpdateReversalEntry(before, after);
+        await Api.UpdateReversalEntries([(before, after)]);
         await Api.UpdateSense(entry.Id, entry.Senses[1].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited"));
 
         JsonSerializer.Serialize(await Api.GetEntry(entry.Id)).Should().NotContain(form).And.NotContain(before.Id.ToString());

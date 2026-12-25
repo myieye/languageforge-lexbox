@@ -520,16 +520,16 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         await _api.CreateReversalEntries(reversalEntries);
     }
 
-    public async Task UpdateReversalEntry(ReversalEntry before, ReversalEntry after)
+    public async Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
     {
-        RunRecords.Add(new RunRecord(nameof(UpdateReversalEntry), $"Update reversal entry {ReversalEntryName(before)} to {ReversalEntryName(after)}"));
-        await _api.UpdateReversalEntry(before, after);
+        RunRecords.AddRange(updates.Select(u => new RunRecord(nameof(UpdateReversalEntries), $"Update reversal entry {ReversalEntryName(u.Before)} to {ReversalEntryName(u.After)}")));
+        await _api.UpdateReversalEntries(updates);
     }
 
-    public async Task DeleteReversalEntry(Guid id)
+    public async Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
     {
-        RunRecords.Add(new RunRecord(nameof(DeleteReversalEntry), $"Delete reversal entry {id}"));
-        await _api.DeleteReversalEntry(id);
+        RunRecords.AddRange(ids.Select(id => new RunRecord(nameof(DeleteReversalEntries), $"Delete reversal entry {id}")));
+        await _api.DeleteReversalEntries(ids);
     }
 
     private static string ReversalEntryName(ReversalEntry entry)

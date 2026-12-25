@@ -535,14 +535,14 @@ public partial class MiniLcmApiValidationWrapper(
         return _api.CreateReversalEntries(reversalEntries);
     }
 
-    public Task UpdateReversalEntry(ReversalEntry before, ReversalEntry after)
+    public Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
     {
-        return _api.UpdateReversalEntry(before, after);
+        return _api.UpdateReversalEntries(updates);
     }
 
-    public Task DeleteReversalEntry(Guid id)
+    public Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
     {
-        return _api.DeleteReversalEntry(id);
+        return _api.DeleteReversalEntries(ids);
     }
 
     #endregion

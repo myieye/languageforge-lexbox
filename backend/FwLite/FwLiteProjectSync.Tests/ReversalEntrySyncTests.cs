@@ -195,13 +195,13 @@ public class ReversalEntrySyncTests : IAsyncLifetime
         var parent = NewEntry(NewIndex("en"), "a", _senses[0]);
         var subentry = NewSubentry(parent, "b", _senses[1]);
         await Sync();
-        await CrdtApi.DeleteReversalEntry(parent.Guid);
-        await CrdtApi.DeleteReversalEntry(subentry.Guid);
+        await CrdtApi.DeleteReversalEntries([parent.Guid]);
+        await CrdtApi.DeleteReversalEntries([subentry.Guid]);
 
         (await Sync()).Should().Be((2, 0));
         await ShouldBeEqual();
 
-        await CrdtApi.DeleteReversalEntry(parent.Guid);
+        await CrdtApi.DeleteReversalEntries([parent.Guid]);
         await Sync();
         await ShouldBeEqual();
     }
@@ -366,7 +366,7 @@ public class ReversalEntrySyncTests : IAsyncLifetime
 
         var result = await _fixture.SyncService.SyncDryRun(CrdtApi, FwDataApi, _snapshot!);
 
-        result.CrdtDryRunRecords.Select(r => r.Method).Should().Equal(nameof(IMiniLcmWriteApi.CreateReversalEntries), nameof(IMiniLcmWriteApi.UpdateReversalEntry));
+        result.CrdtDryRunRecords.Select(r => r.Method).Should().Equal(nameof(IMiniLcmWriteApi.CreateReversalEntries), nameof(IMiniLcmWriteApi.UpdateReversalEntries));
         result.CrdtDryRunRecords[0].Description.Should().Contain(created.Guid.ToString());
         result.FwDataDryRunRecords.Should().BeEmpty();
         (await CountCommits()).Should().Be(commits);
@@ -423,6 +423,30 @@ public class ReversalEntrySyncTests : IAsyncLifetime
         await ShouldBeEqual();
 
         Edit(() => subentry.SubentriesOS.Add(grandparent));
+        await Sync();
+        await ShouldBeEqual();
+    }
+
+    [Fact]
+    public async Task ASubentryLeavesForADamagedIndex_AndItsFormerParentChangesItsIndex()
+    {
+        var (english, french) = (NewIndex("en"), NewIndex("fr"));
+        var parent = NewEntry(english, "p");
+        var subentry = NewSubentry(parent, "s");
+        await Sync();
+
+        Edit(() =>
+        {
+            french.WritingSystem = "";
+            french.EntriesOC.Add(subentry);
+            english.WritingSystem = "de";
+        });
+        await Sync();
+        Edit(() => french.WritingSystem = "fr");
+        await Sync();
+        await ShouldBeEqual();
+
+        Edit(() => subentry.SubentriesOS.Add(parent));
         await Sync();
         await ShouldBeEqual();
     }

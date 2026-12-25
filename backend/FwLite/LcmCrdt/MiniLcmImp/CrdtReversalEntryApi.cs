@@ -12,7 +12,7 @@ namespace LcmCrdt.MiniLcmImp;
 
 public class CrdtReversalEntryApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
 {
-    private const int CreateBatchSize = 1000;
+    private const int BatchSize = 1000;
 
     public async IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
     {
@@ -79,21 +79,26 @@ public class CrdtReversalEntryApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
 
     public async Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
     {
-        // In batches, so that an import that stops halfway can go on from there
-        foreach (var batch in reversalEntries.Chunk(CreateBatchSize))
+        await AddInBatches(reversalEntries, e => [new CreateReversalEntryChange(e)]);
+    }
+
+    public async Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
+    {
+        await AddInBatches(updates, u => ChangesBetween(u.Before, u.After));
+    }
+
+    public async Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
+    {
+        await AddInBatches(ids, id => [new DeleteChange<ReversalEntry>(id)]);
+    }
+
+    /// <summary>Each batch is saved whole or not at all, so an import or sync that stops halfway can go on from there</summary>
+    private async Task AddInBatches<T>(IReadOnlyCollection<T> items, Func<T, IEnumerable<IChange>> toChanges)
+    {
+        foreach (var batch in items.Chunk(BatchSize))
         {
-            await harmonyChangeWriter.AddChanges(batch.Select(e => new CreateReversalEntryChange(e)));
+            await harmonyChangeWriter.AddChanges(batch.SelectMany(toChanges));
         }
-    }
-
-    public async Task UpdateReversalEntry(ReversalEntry before, ReversalEntry after)
-    {
-        await harmonyChangeWriter.AddChanges(ChangesBetween(before, after));
-    }
-
-    public async Task DeleteReversalEntry(Guid id)
-    {
-        await harmonyChangeWriter.AddChange(new DeleteChange<ReversalEntry>(id));
     }
 
     private static IEnumerable<IChange> ChangesBetween(ReversalEntry before, ReversalEntry after)
