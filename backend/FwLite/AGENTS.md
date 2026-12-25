@@ -325,6 +325,8 @@ linq2db wraps every SQLite timestamp comparison in `strftime('...%f', ...)` — 
 - ❌ **Do NOT** add `DeletedAt is null` filters when querying these DbSets — soft-deleted rows are never present. The `DeletedAt` column exists on the entity types (it's used inside Change classes during change application — see above), but the projection drops deleted rows entirely, so filtering on it is dead code that misleads readers.
 - ✅ If you need deleted history, query the change/commit tables directly (see `HistoryService.cs`, `SnapshotAtCommitService.cs`).
 
+⚠️ A variant link to a sense stores only the sense. `Variant.MainEntryId` is filled in by linq2db (`MiniLcmRepository.Variants`), and is **empty without an error** when a variant is read through EF Core, from a snapshot or inside a change. Look the entry up from the sense there.
+
 ---
 
 ## Validation

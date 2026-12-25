@@ -582,14 +582,17 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
             && a.Changes[0].Info.TargetText() == "bird");
     }
 
-    [Fact]
-    public async Task ProjectActivity_ChangeInfo_NamesTheVariantAndWhatChanged()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProjectActivity_ChangeInfo_NamesTheVariantAndWhatChanged(bool toSense)
     {
         var variantId = await CreateEntry("colour");
         var mainId = await CreateEntry("color");
+        Guid? senseId = toSense ? await CreateSense(mainId, gloss: "hue", order: 1.0) : null;
         var (linkId, typeId) = (Guid.NewGuid(), Guid.NewGuid());
         await DataModel.AddChange(ClientId, new CreateVariantTypeChange(typeId, new() { ["en"] = "Spelling" }), Meta());
-        await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, mainId), Meta());
+        await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, mainId, senseId), Meta());
         await DataModel.AddChange(ClientId, new AddVariantTypeChange(linkId, typeId), Meta());
         // Both are only left in snapshots then
         await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<Variant>(linkId), Meta());
@@ -604,6 +607,10 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
         InfoOf<AddVariantTypeChange>().EntryHeadword().Should().Be("colour");
         InfoOf<AddVariantTypeChange>().TargetText().Should().Be("Spelling");
         InfoOf<SIL.Harmony.Changes.DeleteChange<Variant>>().TargetText().Should().Be("color");
+
+        // Without the changes that made the words and the sense
+        var latest = (await Service.ProjectActivity(0, 2, new ActivityQuery())).SelectMany(a => a.Changes);
+        latest.Single(c => c.Entity.Change is SIL.Harmony.Changes.DeleteChange<Variant>).Info.TargetText().Should().Be("color");
     }
 
     [Fact]
