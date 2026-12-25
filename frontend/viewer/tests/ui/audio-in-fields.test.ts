@@ -1,7 +1,7 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
+import {SortField} from '$lib/dotnet-types/generated-types/MiniLcm/SortField';
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
-import type {IEntry} from '$lib/dotnet-types';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 
 import {DemoProjectPage} from './demo-project.page';
@@ -51,15 +51,22 @@ async function openWord(page: Page, vernacular: Ws[], word: {lexemeForm?: Record
   });
   await new DemoProjectPage(page).goto();
   const id = await page.evaluate(
-    async ({lexemeForm, sentence, morphType}) => {
+    async ({lexemeForm, sentence, morphType, order}) => {
       const rich = Object.fromEntries(Object.entries(sentence).map(([ws, text]) => [ws, {spans: [{text, ws}]}]));
       const id = crypto.randomUUID();
       const senseId = crypto.randomUUID();
-      await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      // Based on another entry, which has every field
+      const example = (await api.getEntries({offset: 0, count: 50, order})).find(e => !e.components.length && !e.complexForms.length)!;
+      await api.createEntry(
         {
+          ...example,
           id,
           lexemeForm,
           citationForm: {},
+          note: {},
+          literalMeaning: {},
+          morphType,
           senses: [
             {
               id: senseId,
@@ -71,21 +78,12 @@ async function openWord(page: Page, vernacular: Ws[], word: {lexemeForm?: Record
               exampleSentences: [{id: crypto.randomUUID(), senseId, sentence: rich, translations: []}],
             },
           ],
-          note: {},
-          literalMeaning: {},
-          morphType,
-          components: [],
-          complexForms: [],
-          complexFormTypes: [],
-          publishIn: [],
-          homographNumber: 0,
-          // Other branches add fields, which don't matter here
-        } as Partial<IEntry> as IEntry,
+        },
         {includeComplexFormsAndComponents: true, autoAddMainPublication: false},
       );
       return id;
     },
-    {lexemeForm: {}, sentence: {}, ...word, morphType: MorphTypeKind.Stem},
+    {lexemeForm: {}, sentence: {}, ...word, morphType: MorphTypeKind.Stem, order: {field: SortField.Headword, writingSystem: 'default', ascending: true}},
   );
   // In the app, so the demo keeps the word
   await page.evaluate((id) => {
