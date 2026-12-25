@@ -417,27 +417,21 @@ public class CustomFieldSyncTests : IAsyncLifetime
         await SecondSyncShouldDoNothing();
     }
 
-    [Fact]
-    public async Task AFieldDeletedInLite_StopsTheSync()
+    /// <summary>Nothing in the app can do that. But then all texts look cleared, and FieldWorks must not lose them</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AFieldDeletedInLite_ComesBackWithTheTextsOfFieldWorks(bool liteAddedAnotherLanguage)
     {
         AddFields();
         await SetTexts(FwData, "text");
         await Import();
-        await Crdt.CreateEntry(NewEntry("new"));
-        await Crdt.DeleteCustomFieldDefinition(Id("LexSense", "String"));
-        FwData.Save();
+        if (liteAddedAnotherLanguage) await SetTexts(Crdt, "lite", "fr");
+        foreach (var @class in Classes.Keys)
+        foreach (var type in TextTypes) await Crdt.DeleteCustomFieldDefinition(Id(@class, type.ToString()));
+        await FwData.SetCustomFieldTexts<Entry>(_entry.Id, _entry.Id, [new(Id("LexEntry", "String"), "en", new RichString("edited", "en"))]);
 
-        foreach (var _ in new[] { 1, 2 })
-        {
-            await this.Invoking(t => t.Sync()).Should().ThrowAsync<InvalidOperationException>().WithMessage("*'LexSense/String/String'*deleted in FW Lite*");
-            FwDataHasUnsavedChanges.Should().BeFalse("the sync stops before it writes anything");
-        }
-        (await Texts(FwData)).Should().Equal(Nine("en: text"));
+        (await Sync()).Should().Be((12, 0));
 
-        // an admin takes the field out of the snapshot
-        _snapshot = _snapshot with { CustomFieldDefinitions = [.. _snapshot.CustomFieldDefinitions!.Where(f => f.Id != Id("LexSense", "String"))] };
-        (await Sync()).Should().Be((2, 1));
-        await ShouldHaveTexts(Nine("en: text"));
+        await ShouldHaveTexts([.. Enumerable.Repeat("en: text", 8), "en: edited"]);
         await SecondSyncShouldDoNothing();
     }
 

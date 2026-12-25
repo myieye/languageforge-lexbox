@@ -22,14 +22,10 @@ internal class CustomFieldsSync(Dictionary<Guid, CustomFieldValues> lastTexts, H
         var fwDataFieldIds = fwDataFields.Select(f => f.Id).ToHashSet();
         var crdtFields = await crdtApi.GetCustomFieldDefinitions().ToArrayAsync();
 
-        // Their values went with them, and that would look like clearing each one.
-        // If FieldWorks doesn't have the field any more either, there is nothing to lose.
-        var deletedInCrdt = (projectSnapshot.CustomFieldDefinitions ?? [])
-            .Where(f => fwDataFieldIds.Contains(f.Id))
-            .ExceptBy(crdtFields.Select(f => f.Id), f => f.Id).ToArray();
-        if (deletedInCrdt.Length > 0)
-            throw new InvalidOperationException($"FieldWorks still has the custom fields {Names(deletedInCrdt)}, but they were deleted in FW Lite, which must not happen. " +
-                "Syncing would delete their texts in FieldWorks.");
+        // Nothing in the app can do that. The texts went with the field, but it comes back below, and then all of FieldWorks' texts are new.
+        var lostInCrdt = (projectSnapshot.CustomFieldDefinitions ?? []).IntersectBy(fwDataFieldIds, f => f.Id).ExceptBy(crdtFields.Select(f => f.Id), f => f.Id).ToArray();
+        if (lostInCrdt.Length > 0)
+            logger.LogError("FW Lite lost the custom fields {Fields}, and gets them back from FieldWorks", Names(lostInCrdt));
 
         // A field that FW Lite gets now is empty there, whatever the snapshot says, and one that FieldWorks deleted took its texts along
         var fieldsOnBothSides = crdtFields.Select(f => f.Id).Intersect(fwDataFieldIds).ToHashSet();

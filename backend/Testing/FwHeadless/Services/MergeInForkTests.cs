@@ -31,7 +31,7 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         await simulation.Sync(onlyHarmony: true);
 
         (await simulation.GlossesInLite()).Should().Be(new SyncSimulation.Glosses("lite", Initial));
-        (await simulation.CommitsOnServer()).Select(c => c.Id).Except(before).Should().ContainSingle("only FW Lite's edit is new");
+        (await simulation.CommitsOnServer()).Select(c => c.Id).Except(before).Should().HaveCount(SyncSimulation.CommitsPerEdit, "only FW Lite's edit is new");
     }
 
     public static TheoryData<SendReceiveFault?, CrashPoint?, bool> Interruptions
@@ -132,7 +132,7 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
 
         // the edit in FW Lite, and the one successful merge of the edit in FieldWorks
-        (await simulation.CommitsInLexbox()).Skip(before).Should().HaveCount(2);
+        (await simulation.CommitsInLexbox()).Skip(before).Should().HaveCount(2 * SyncSimulation.CommitsPerEdit);
         (await simulation.CommitsOnServer()).Select(c => c.Id).Should().Equal((await simulation.CommitsInLexbox()).Select(c => c.Id));
     }
 
@@ -183,7 +183,7 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         await simulation.Sync();
 
         var fromFieldWorks = (await simulation.CommitsInLexbox()).Where(c => !before.Contains(c.Id) && c.Metadata.AuthorName == CommitHelpers.FieldWorksAuthorName).ToArray();
-        fromFieldWorks.Should().HaveCount(2);
+        fromFieldWorks.Should().HaveCount(2 * SyncSimulation.CommitsPerEdit);
         fromFieldWorks.Select(c => c.ClientId).Distinct().Should().ContainSingle().Which.Should().NotBe(serverClientId);
         (await simulation.ServerClientId()).Should().Be(serverClientId);
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("lite", "last"));

@@ -242,8 +242,8 @@ This orchestrates the bidirectional sync:
    - The one exception is the snapshot: `CustomFieldsSync` gives an old one empty maps, so that its first sync adds all of FieldWorks' texts
 
 6. **Custom field definitions go one way, FwData → CRDT, and first** (`CustomFieldsSync`)
-   - If the CRDT lacks a field, all its texts look cleared there. The sync throws before it writes to FwData; never soften that
-   - The way out when a field was deleted in the CRDT: take it out of `CustomFieldDefinitions` in the project snapshot, and the next sync brings it back with FieldWorks' texts. Regenerating the snapshot at a later commit works too, but undoes FW Lite edits that weren't merged yet
+   - If the CRDT lacks a field, all its texts look cleared there. So texts of a field that the CRDT gets in this sync are taken out of the snapshot first: then all of FieldWorks' texts are new. That also repairs a field that was deleted in the CRDT
+   - If the fields still differ after that, the sync throws before it writes to FwData; never soften that
 
 ### FLEx reparents objects, guid-intact
 
