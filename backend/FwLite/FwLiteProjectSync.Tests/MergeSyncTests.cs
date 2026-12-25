@@ -9,6 +9,7 @@ using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 using SIL.LCModel.Core.Text;
+using SIL.LCModel.DomainServices;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -291,6 +292,88 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         b.Senses.Single(s => s.Id == Id("a2")).Gloss["en"].Should().Be("edited");
     }
 
+    /// <summary>Who merged in Lite saw the old texts. FieldWorks's newer ones come after what was chosen, or in place of the old ones in it</summary>
+    [Fact]
+    public async Task TextsThatFieldWorksChangedMeanwhile_AreKept()
+    {
+        await Edit(FwData, "A", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (new RichString("A note", "en"), new RichString("a def", "en")));
+        await Edit(FwData, "B", e => (e.Note["en"], e.LiteralMeaning["en"]) = (new RichString("B note", "en"), new RichString("B literal", "en")));
+        await Sync();
+        await MergeInLite("A", "B", result =>
+        {
+            result.Note["en"] = new RichString("B note; A note", "en");
+            result.LiteralMeaning.Remove("en");
+            result.Senses[0].Definition["en"] = new RichString("a def", "en");
+        }, ("a1", "b1"));
+        await Edit(FwData, "A", e =>
+        {
+            (e.Note["en"], e.LiteralMeaning["en"]) = (new RichString("new A note", "en"), new RichString("new literal", "en"));
+            (e.Senses[0].Gloss["en"], e.Senses[0].Definition["en"]) = ("new gloss", new RichString("new def", "en"));
+        });
+
+        for (var i = 0; i < 2; i++)
+        {
+            await SyncTwice();
+            var b = await Entry(FwData, "B");
+            b.Note["en"].GetPlainText().Should().Be("B note; new A note");
+            b.LiteralMeaning["en"].GetPlainText().Should().Be("new literal");
+            b.Senses[0].Gloss["en"].Should().Be("b1; new gloss");
+            b.Senses[0].Definition["en"].GetPlainText().Should().Be("new def");
+        }
+    }
+
+    [Fact]
+    public async Task ATextThatFieldWorksChangedInBothMeanwhile()
+    {
+        await MergeInLite("A", "B", result => result.Note["en"] = new RichString("chosen", "en"));
+        await Edit(FwData, "A", e => e.Note["en"] = new RichString("FieldWorks A", "en"));
+        await Edit(FwData, "B", e => e.Note["en"] = new RichString("FieldWorks B", "en"));
+
+        await SyncTwice();
+
+        (await Entry(Crdt, "B")).Note["en"].GetPlainText().Should().Be("FieldWorks B; FieldWorks A");
+    }
+
+    /// <summary>The form of the first word would be overwritten if the second one were merged last</summary>
+    [Theory]
+    [InlineData("A")]
+    [InlineData("B")]
+    public async Task AChainWithTheHeadwordOfAMergedWord_KeepsEveryForm(string headword)
+    {
+        await MergeInLite("A", "B", result => result.LexemeForm["en"] = headword);
+        await MergeInLite("B", "C", result => result.LexemeForm["en"] = headword);
+
+        await SyncTwice();
+
+        string[] forms = [LexEntry("C").LexemeFormOA.Form.VernacularDefaultWritingSystem.Text, .. Allomorphs(LexEntry("C"))];
+        forms[0].Should().Be(headword);
+        forms.Should().BeEquivalentTo("A", "B", "C");
+    }
+
+    /// <summary>liblcm deleted the grammatical info, but left it in the other word, which then had an object that didn't exist</summary>
+    [Fact]
+    public async Task GrammaticalInfoOfAnotherWord()
+    {
+        FwData.Do(() =>
+        {
+            foreach (var name in new[] { "a1", "b1", "c1" }) LexSense(name).SandboxMSA = new SandboxGenericMSA { MsaType = MsaType.kStem };
+            LexSense("b2").MorphoSyntaxAnalysisRA = LexSense("c1").MorphoSyntaxAnalysisRA;
+            var info = LexSense("a1").MorphoSyntaxAnalysisRA;
+            LexEntry("C").MorphoSyntaxAnalysesOC.Add(info);
+        });
+        await MergeInLite("A", "B", ("a1", "b2"));
+
+        await SyncTwice();
+
+        foreach (var entry in FwData.EntriesRepository.AllInstances())
+        {
+            entry.MorphoSyntaxAnalysesOC.Should().OnlyContain(m => m.IsValidObject);
+            entry.AllSenses.Where(s => s.MorphoSyntaxAnalysisRA != null).Should().OnlyContain(s => s.MorphoSyntaxAnalysisRA.Owner == entry);
+        }
+        LexSense("b2").MorphoSyntaxAnalysisRA.Should().NotBeNull();
+        LexSense("c1").MorphoSyntaxAnalysisRA.Should().NotBeNull();
+    }
+
     /// <summary>liblcm never comes back from a loop, and the second merge asks it about links</summary>
     [Fact]
     public async Task ALinkMadeInFieldWorksMeanwhile_ClosesALoop_BeforeAnotherMerge()
@@ -402,6 +485,27 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         // FieldWorks gives a word with a new component a type, and the next sync brings that
         await Sync();
         (await SyncTwice()).Should().Be("B(b1:eb:ea:ea2 b2 a2 new:en) C(c1:ec) C>B C~b1");
+    }
+
+    /// <summary>FieldWorks joined the old texts</summary>
+    [Fact]
+    public async Task TextsThatLiteChangedMeanwhile_AreKept()
+    {
+        await Edit(FwData, "A", e => e.Note["en"] = new RichString("A note", "en"));
+        await Edit(FwData, "B", e => e.Note["en"] = new RichString("B note", "en"));
+        await Sync();
+        await Edit(Crdt, "A", e => (e.Note["en"], e.LiteralMeaning["en"], e.Senses[0].Gloss["en"]) = (new RichString("new A note", "en"), new RichString("new literal", "en"), "new a"));
+        await Edit(Crdt, "B", e => (e.Note["en"], e.Senses[0].Gloss["en"]) = (new RichString("new B note", "en"), "new b"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        for (var i = 0; i < 2; i++)
+        {
+            await SyncTwice();
+            var b = await Entry(FwData, "B");
+            b.Note["en"].GetPlainText().Should().Be("new B note new A note");
+            b.LiteralMeaning["en"].GetPlainText().Should().Be("new literal");
+            b.Senses[0].Gloss["en"].Should().Be("new b; new a");
+        }
     }
 
     [Fact]

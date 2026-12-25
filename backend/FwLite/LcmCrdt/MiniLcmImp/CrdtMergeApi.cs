@@ -88,6 +88,10 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         return merged;
     }
 
+    /// <returns>null if it doesn't exist, or was deleted without being merged</returns>
+    public async Task<T?> GetEvenIfMerged<T>(Guid id) where T : class, IMergeable =>
+        await dataModel.GetLatest<T>(id) is { } latest && (latest.DeletedAt is null || latest.MergedIntoId is not null) ? latest : null;
+
     /// <summary>Whether an entry or sense was ever merged into this one</summary>
     public async Task<bool> HasMerged(Guid id)
     {

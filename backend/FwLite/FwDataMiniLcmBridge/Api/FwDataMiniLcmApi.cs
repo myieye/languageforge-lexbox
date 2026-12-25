@@ -1893,8 +1893,10 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                // Grammatical info belongs to the entry
+                LexEntryMerge.KeepGrammaticalInfoWithinEntry(sense.Entry);
                 if (sense.Entry != into.Entry) InsertSense(into.Entry, sense);
+                // liblcm only takes it along when neither is a subsense
+                LexEntryMerge.KeepGrammaticalInfoWithinEntry(into.Entry);
                 new LexEntryMerge(this).CombineSenses(sense, into, result.PartOfSpeechId);
                 WriteTexts(into, result);
             });
@@ -1912,8 +1914,8 @@ public class FwDataMiniLcmApi(
     internal void WriteTexts(ILexEntry lexEntry, Entry entry)
     {
         var now = FromLexEntry(lexEntry);
-        if (now.MorphType != entry.MorphType && LcmHelpers.ToLcmMorphTypeId(entry.MorphType) is { } morphTypeId)
-            lexEntry.LexemeFormOA.MorphTypeRA = MorphTypeRepository.GetObject(morphTypeId);
+        if (now.MorphType != entry.MorphType && lexEntry.LexemeFormOA is { } form && LcmHelpers.ToLcmMorphTypeId(entry.MorphType) is { } morphTypeId)
+            form.MorphTypeRA = MorphTypeRepository.GetObject(morphTypeId);
         EntrySync.EntryDiffToUpdate(now, entry with { MorphType = now.MorphType, HomographNumber = now.HomographNumber })
             ?.Apply(new UpdateEntryProxy(lexEntry, this));
         foreach (var lexSense in lexEntry.AllSenses)

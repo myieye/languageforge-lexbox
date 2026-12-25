@@ -17,12 +17,13 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     private readonly bool _isDryRun = fwdataApi is RecordingMiniLcmApi;
 
     /// <summary>Merges made in FieldWorks since the last sync</summary>
-    /// <returns>The snapshot with those merges, so that only the rest is synced</returns>
-    public async Task<(Entry[] Snapshot, int Changes)> RepeatInCrdt(Entry[] snapshot, Entry[] fwData)
+    /// <returns>The snapshot with those merges, so that only the rest is synced. And FieldWorks's entries, with what the CRDT changed in a merged text</returns>
+    public async Task<(Entry[] Snapshot, Entry[] FwData, int Changes)> RepeatInCrdt(Entry[] snapshot, Entry[] fwData)
     {
         var merges = MergedEntries.Find(snapshot, fwData);
-        if (merges.IsEmpty) return (snapshot, 0);
+        if (merges.IsEmpty) return (snapshot, fwData, 0);
         var changes = 0;
+        var edited = await EditedInCrdt(snapshot, merges);
         var known = snapshot.Select(e => e.Id).ToHashSet();
         var knownSenses = snapshot.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
         foreach (var entry in fwData.Where(e => !known.Contains(e.Id) && merges.Entries.Values.Contains(e.Id)))
@@ -53,7 +54,61 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             Record(crdtApi, senseId, intoId);
             changes++;
         }
-        return (merges.ApplyTo(snapshot), changes);
+        return (merges.ApplyTo(snapshot), WithEditedTexts(snapshot, fwData, fwData, edited, merges), changes);
+    }
+
+    /// <summary>What was merged in FieldWorks, and what it was merged into, as they are in the CRDT. After a sync that was killed it can have merged them already.</summary>
+    private async Task<Entry[]> EditedInCrdt(Entry[] snapshot, MergedEntries merges)
+    {
+        HashSet<Guid> entryIds = [.. merges.Entries.Keys, .. merges.Entries.Values];
+        HashSet<Guid> senseIds = [.. merges.Senses.Keys, .. merges.Senses.Values];
+        List<Entry> edited = [];
+        foreach (var entry in snapshot.Where(e => entryIds.Contains(e.Id) || e.Senses.Any(s => senseIds.Contains(s.Id))))
+        {
+            List<Sense> senses = [];
+            foreach (var sense in entry.Senses.Where(s => senseIds.Contains(s.Id)))
+            {
+                if (await crdt.Merges.GetEvenIfMerged<Sense>(sense.Id) is { } current) senses.Add(current);
+            }
+            edited.Add((await crdt.Merges.GetEvenIfMerged<Entry>(entry.Id) ?? entry) with { Senses = senses });
+        }
+        return [.. edited];
+    }
+
+    /// <param name="snapshot">without the merges</param>
+    /// <param name="fwData">what the first diff gets. Only copies of its entries are changed</param>
+    /// <param name="merged">the entries of the side that merged, as they are now</param>
+    /// <param name="edited">the entries of the other side</param>
+    private static Entry[] WithEditedTexts(Entry[] snapshot, Entry[] fwData, Entry[] merged, Entry[] edited, MergedEntries merges)
+    {
+        var (entriesBefore, entriesMerged, entriesEdited) = (snapshot.ToDictionary(e => e.Id), merged.ToDictionary(e => e.Id), edited.ToDictionary(e => e.Id));
+        var (sensesBefore, sensesMerged, sensesEdited) = (Senses(snapshot), Senses(merged), Senses(edited));
+        return [.. fwData.Select(entry =>
+        {
+            var copy = entry with { Note = entry.Note.Copy(), LiteralMeaning = entry.LiteralMeaning.Copy(), Senses = [.. entry.Senses.Select(s => s.Copy())] };
+            var isChanged = false;
+            foreach (var id in From(merges.Entries, entry.Id))
+            {
+                if (entriesBefore.TryGetValue(id, out var before) && entriesEdited.TryGetValue(id, out var now)
+                    && entriesBefore.TryGetValue(entry.Id, out var intoBefore) && entriesMerged.TryGetValue(entry.Id, out var intoMerged))
+                    isChanged |= MergedTexts.CarryOver(new(before, now), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy));
+            }
+            foreach (var sense in copy.Senses)
+            {
+                foreach (var id in From(merges.Senses, sense.Id))
+                {
+                    if (sensesBefore.TryGetValue(id, out var before) && sensesEdited.TryGetValue(id, out var now)
+                        && sensesBefore.TryGetValue(sense.Id, out var intoBefore) && sensesMerged.TryGetValue(sense.Id, out var intoMerged))
+                        isChanged |= MergedTexts.CarryOver(new(before, now), new MergedTexts.Target<Sense>(intoBefore, intoMerged, sense));
+                }
+            }
+            return isChanged ? copy : entry;
+        })];
+
+        static Dictionary<Guid, Sense> Senses(Entry[] entries) => entries.SelectMany(e => e.Senses).ToDictionary(s => s.Id);
+        // The one that stays too: somebody can have changed its text on one side, and the merge on the other
+        static IEnumerable<Guid> From(IReadOnlyDictionary<Guid, Guid> merged, Guid id) =>
+            merged.Where(m => m.Value == id).Select(m => m.Key).ToArray() is { Length: > 0 } sources ? [.. sources, id] : [];
     }
 
     private async Task<Guid> FollowMerges(Guid id) => (await crdt.Merges.GetMergedInto([id])).GetValueOrDefault(id, id);
@@ -132,7 +187,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
 
     /// <summary>
     /// The first diff as if FieldWorks had made the merges of the CRDT before anything else, before the last sync even. So what FieldWorks changed in a merged entry,
-    /// its links or its senses goes to where they are now. Only a changed text of the merged one itself has nowhere to go.
+    /// its links, its senses or its texts goes to where they are now.
     /// </summary>
     public async Task<(Entry[] Snapshot, Entry[] FwData)> WithMergesOfLite(Entry[] snapshot, Entry[] fwData)
     {
@@ -157,7 +212,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var entryIds = snapshot.Select(e => e.Id).ToHashSet();
         var both = merged.Where(m => bothIds.Contains(m.Value)).ToLookup(m => entryIds.Contains(m.Key));
         var merges = new MergedEntries(both[true].ToDictionary(), both[false].ToDictionary());
-        return (merges.ApplyTo(snapshot), merges.ApplyTo(fwData));
+        var targets = await crdt.GetEntriesByIds([.. snapshot.Where(e => Ids([e]).Any(id => merges.Entries.Values.Contains(id) || merges.Senses.Values.Contains(id))).Select(e => e.Id)]);
+        return (merges.ApplyTo(snapshot), merges.ApplyTo(WithEditedTexts(snapshot, fwData, [.. targets], fwData, merges)));
 
         static Entry[] WithSense(Entry[] entries, Sense sense) =>
             [.. entries.Select(e => e.Id == sense.EntryId ? e with { Senses = [.. e.Senses, WithoutContents(sense)] } : e)];
@@ -186,7 +242,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var entries = fwData.ToDictionary(e => e.Id);
         var entryOf = fwData.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
         var left = mergedSenses.ToDictionary();
-        foreach (var (sourceId, targetId) in mergedEntries)
+        // The one with the chosen headword first: it brings its form along, and the form of the target becomes an allomorph. Later its text would be overwritten
+        foreach (var (sourceId, targetId) in mergedEntries.OrderByDescending(m => target[m.Value].LexemeForm.Values.Intersect(entries[m.Key].LexemeForm.Values).Any()))
         {
             await CreateMissingEntry(targetId);
             var combined = left.Where(c => IsInOneOfTheTwo(c.Key) && IsInOneOfTheTwo(c.Value)).ToDictionary();
