@@ -76,6 +76,20 @@ test.describe('Audio that is not saved yet', () => {
     });
   }
 
+  test('Discard also works after choosing to stay', async ({page}) => {
+    await chooseFile(page);
+    const url = page.url();
+    await waysOut['going back'](page);
+    await question(page).getByRole('button', {name: `Don't discard`}).click();
+    await expect(question(page)).toBeHidden();
+
+    await waysOut['going back'](page);
+    await question(page).getByRole('button', {name: 'Discard', exact: true}).click();
+
+    await expect(audioDialog(page)).toBeHidden();
+    expect(page.url()).toBe(url);
+  });
+
   test('going back from the question returns to the audio', async ({page}) => {
     await chooseFile(page);
     await page.evaluate(() => history.back());
