@@ -534,6 +534,9 @@ public class SyncWorker(
     {
         FinishInterruptedSave(fwDataProject);
         var pendingMerge = await pendingMergeService.Get(fwDataProject);
+        // A Harmony sync leaves that to the next full sync too
+        var outdatedMerge = !onlyHarmony && pendingMerge?.IsOutdated is true ? pendingMerge : null;
+        if (outdatedMerge is not null) pendingMerge = null;
         // Then there is nothing left to do here, only in our Harmony database
         if (pendingMerge?.Sent is true) pendingMerge = null;
         // A Harmony sync leaves it to the next full sync, so that it works even if the merge can't be sent
@@ -552,8 +555,8 @@ public class SyncWorker(
             {
                 logger.LogInformation("No Send/Receive before the Harmony sync, because the merge {MergeId} is pending", pendingMerge!.Id);
             }
-            // A pending merge may not be committed yet, which isn't counted
-            else if (pendingMerge is null && await srService.PendingCommitCountBothWays(fwDataProject, projectCode) == 0)
+            // A pending or outdated merge may not be committed yet, which isn't counted
+            else if (pendingMerge is null && outdatedMerge is null && await srService.PendingCommitCountBothWays(fwDataProject, projectCode) == 0)
             {
                 logger.LogInformation("No Send/Receive needed before CRDT sync as there are no pending commits");
             }
@@ -619,6 +622,7 @@ public class SyncWorker(
         }
 
         if (pendingMerge is not null && !leavePendingMerge) await MarkSentOrAbandon(pendingMerge, fwDataProject);
+        if (outdatedMerge is not null) pendingMergeService.SetAside(fwDataProject, outdatedMerge);
 
         var fwdataApi = fwDataFactory.GetFwDataMiniLcmApi(fwDataProject, true);
         return fwdataApi;

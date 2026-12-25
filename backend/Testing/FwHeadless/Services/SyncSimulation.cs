@@ -499,7 +499,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             base.DeleteUnrecorded(project);
         }
 
-        protected override void SetAside(FwDataProject project, PendingMerge pendingMerge)
+        public override void SetAside(FwDataProject project, PendingMerge pendingMerge)
         {
             var killAfter = simulation.KillAfterSettingAside;
             simulation.KillAfterSettingAside = null;

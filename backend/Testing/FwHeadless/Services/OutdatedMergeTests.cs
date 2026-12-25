@@ -80,7 +80,8 @@ public class OutdatedMergeTests(SyncSimulationTemplate template)
 
     [Theory]
     [MemberData(nameof(Leftovers))]
-    public async Task TheNewestEditsStay(SendReceiveFault? fault, CrashPoint? crash)
+    [InlineData(SendReceiveFault.PushFails, null, true)]
+    public async Task TheNewestEditsStay(SendReceiveFault? fault, CrashPoint? crash, bool deleteRepo = false)
     {
         await using var simulation = await template.StartSimulation();
         await LeaveAMerge(simulation, fault, crash);
@@ -92,6 +93,7 @@ public class OutdatedMergeTests(SyncSimulationTemplate template)
         });
         await simulation.EditInLite("three");
         await simulation.EditInLite(simulation.FieldWorksWord, "corrected in lite");
+        if (deleteRepo) simulation.DeleteRepo();
 
         await SyncSuccessfully(simulation);
 
@@ -117,6 +119,33 @@ public class OutdatedMergeTests(SyncSimulationTemplate template)
 
         await simulation.InLite(async api => (await api.GetEntry(word)).Should().BeNull());
         simulation.Hub.ServerFwData.Should().NotContain(word.ToString());
+    }
+
+    /// <summary>
+    /// The merge is in FwData, but was never committed. The older version finds nothing to merge, so it sends nothing and is content.
+    /// Uncommitted changes aren't counted, so nothing else would send them either.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatWasNeverCommitted_IsSent(bool sendingFailsAtFirst)
+    {
+        await using var simulation = await template.StartSimulation();
+        await simulation.EditInLite("one");
+        simulation.Hub.NextFault = SendReceiveFault.PullFails;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        await WhileRolledBack(simulation, () => SyncSuccessfully(simulation));
+        simulation.GlossesInFieldWorks().LiteWord.Should().Be(Initial, "the test needs something that wasn't sent");
+        if (sendingFailsAtFirst)
+        {
+            simulation.Hub.NextFault = SendReceiveFault.PullFails;
+            (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        }
+
+        await SyncSuccessfully(simulation, times: 1);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("one", Initial));
+        SetAside(simulation).Should().ContainSingle();
     }
 
     /// <summary>Then the project's snapshot has the same content as when the merge started</summary>
@@ -235,14 +264,35 @@ public class OutdatedMergeTests(SyncSimulationTemplate template)
     }
 
     [Fact]
-    public async Task RegeneratingTheSnapshot_KeepsItAside()
+    public async Task RegeneratingTheSnapshot_LeavesItToTheNextSync()
     {
         await using var simulation = await template.StartSimulation();
         await LeaveAMerge(simulation, SendReceiveFault.PushFails);
         await WhileRolledBack(simulation, () => SyncSuccessfully(simulation));
 
         (await simulation.RegenerateSnapshot(discardPendingMerge: true)).Result.Should().BeOfType<Ok>();
+        await simulation.EditInLite("two");
+        await SyncSuccessfully(simulation);
 
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "fieldworks one"));
+        SetAside(simulation).Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(SendReceiveFault.PullFails)]
+    [InlineData(SendReceiveFault.PushFails)]
+    public async Task AHarmonySync_LeavesItToTheNextSync(SendReceiveFault fault)
+    {
+        await using var simulation = await template.StartSimulation();
+        await LeaveAMerge(simulation, fault);
+        await WhileRolledBack(simulation, () => SyncSuccessfully(simulation));
+
+        (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeTrue();
+        await simulation.EditInLite("two");
+        await SyncSuccessfully(simulation);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "fieldworks one"));
         SetAside(simulation).Should().ContainSingle();
     }
 
