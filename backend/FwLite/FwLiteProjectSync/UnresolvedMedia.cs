@@ -15,15 +15,30 @@ internal static class UnresolvedMedia
     /// Replaces them with what FwData has instead. So comparing with FwData finds no difference, and the first sync that can resolve one writes it.
     /// An object that FwData doesn't have is left as it is.
     /// </summary>
-    public static void UseFwDataValues(IEnumerable<Entry> crdtEntries, IEnumerable<Entry> fwDataEntries, FwDataMiniLcmApi fwDataApi)
+    public static void UseFwDataValues(IEnumerable<Entry> crdtEntries, IEnumerable<Entry> fwDataEntries, FwDataMiniLcmApi fwDataApi) =>
+        UseFwDataValues(crdtEntries, fwDataEntries, fwDataApi, onlyMissing: null);
+
+    /// <summary>
+    /// For snapshots that were made without <see cref="UseFwDataValues(Entry[], FwDataMiniLcmApi)"/>: from before it existed, or from the CRDT alone.
+    /// What was never uploaded can't have been in FwData, so nobody deleted it there.
+    /// If FwData has something else, that may be newer, so it's left to win.
+    /// </summary>
+    public static void RemoveNeverUploaded(IEnumerable<Entry> snapshotEntries, IEnumerable<Entry> fwDataEntries, FwDataMiniLcmApi fwDataApi, HashSet<Guid> neverUploaded)
+    {
+        if (neverUploaded.Count > 0) UseFwDataValues(snapshotEntries, fwDataEntries, fwDataApi, neverUploaded);
+    }
+
+    /// <param name="onlyMissing">If set, only replaces these files, and only where FwData has nothing</param>
+    private static void UseFwDataValues(IEnumerable<Entry> crdtEntries, IEnumerable<Entry> fwDataEntries, FwDataMiniLcmApi fwDataApi, HashSet<Guid>? onlyMissing)
     {
         var fwDataObjects = fwDataEntries.SelectMany(WithParts).DistinctBy(o => o.Id).ToDictionary(o => o.Id);
         foreach (var part in crdtEntries.SelectMany(WithParts))
         {
             if (!fwDataObjects.TryGetValue(part.Id, out var fwData)) continue;
-            foreach (var (texts, fwDataTexts) in part.Texts.Zip(fwData.Texts)) UseFwDataValues(texts, fwDataTexts, fwDataApi);
-            foreach (var (texts, fwDataTexts) in part.RichTexts.Zip(fwData.RichTexts)) UseFwDataValues(texts, fwDataTexts, fwDataApi);
-            if (part.Picture is { } picture && picture.MediaUri != fwData.Picture!.MediaUri && !fwDataApi.CanResolve(picture.MediaUri))
+            foreach (var (texts, fwDataTexts) in part.Texts.Zip(fwData.Texts)) UseFwDataValues(texts, fwDataTexts, fwDataApi, onlyMissing);
+            foreach (var (texts, fwDataTexts) in part.RichTexts.Zip(fwData.RichTexts)) UseFwDataValues(texts, fwDataTexts, fwDataApi, onlyMissing);
+            if (part.Picture is { } picture && picture.MediaUri != fwData.Picture!.MediaUri && !fwDataApi.CanResolve(picture.MediaUri)
+                && (onlyMissing is null || fwData.Picture.MediaUri == MediaUri.NotFound && onlyMissing.Contains(picture.MediaUri.FileId)))
                 picture.MediaUri = fwData.Picture.MediaUri;
         }
     }
@@ -45,23 +60,25 @@ internal static class UnresolvedMedia
         || part.RichTexts.SelectMany(t => t).Any(t => IsUnresolved(t.Key, t.Value, fwDataApi))
         || part.Picture is { } picture && !fwDataApi.CanResolve(picture.MediaUri);
 
-    private static void UseFwDataValues(MultiString texts, MultiString fwDataTexts, FwDataMiniLcmApi fwDataApi)
+    private static void UseFwDataValues(MultiString texts, MultiString fwDataTexts, FwDataMiniLcmApi fwDataApi, HashSet<Guid>? onlyMissing)
     {
         foreach (var (ws, text) in texts.Values.ToArray())
         {
             var hasFwDataText = fwDataTexts.Values.TryGetValue(ws, out var fwDataText);
             if (text == fwDataText || !IsUnresolved(ws, text, fwDataApi)) continue;
+            if (onlyMissing is not null && (hasFwDataText || !onlyMissing.Contains(new MediaUri(text).FileId))) continue;
             if (hasFwDataText) texts[ws] = fwDataText!;
             else texts.Remove(ws);
         }
     }
 
-    private static void UseFwDataValues(RichMultiString texts, RichMultiString fwDataTexts, FwDataMiniLcmApi fwDataApi)
+    private static void UseFwDataValues(RichMultiString texts, RichMultiString fwDataTexts, FwDataMiniLcmApi fwDataApi, HashSet<Guid>? onlyMissing)
     {
         foreach (var (ws, text) in texts.ToArray())
         {
             var hasFwDataText = fwDataTexts.TryGetValue(ws, out var fwDataText);
             if (text.Equals(fwDataText) || !IsUnresolved(ws, text, fwDataApi)) continue;
+            if (onlyMissing is not null && (hasFwDataText || !onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId))) continue;
             if (hasFwDataText) texts[ws] = fwDataText!.Copy();
             else texts.Remove(ws);
         }

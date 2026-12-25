@@ -15,6 +15,11 @@ public class CrdtMediaApi(
         return await lcmMediaService.GetFileStream(mediaUri.FileId, downloadIfMissing);
     }
 
+    public async Task<HashSet<Guid>> GetNeverUploaded()
+    {
+        return [.. (await lcmMediaService.AllResources()).Where(r => !r.Remote).Select(r => r.Id)];
+    }
+
     public async Task DeleteFile(MediaUri mediaUri)
     {
         if (mediaUri == MediaUri.NotFound) return;
