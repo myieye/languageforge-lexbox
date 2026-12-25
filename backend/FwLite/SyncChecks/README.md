@@ -11,6 +11,7 @@ Tests that syncing FW Lite with FieldWorks loses and damages nothing. They judge
 | `Footprint` | Makes one edit, syncs it, and checks that nothing else changed |
 | `Upgrade` | Opens and syncs projects made by old FW Lite releases. [Its own README](Upgrade/README.md) lists what can go wrong in an update. |
 | `GeneratedProjects` | Makes two FLEx projects: one that uses every lexicon property, and one with the oddities of old projects |
+| `Simulator` | Several people sharing a project through FwHeadless. A test project of its own, with [its own README](Simulator/README.md). |
 | `Exam` | Past and planted bugs as patches, to prove that the checks still catch them |
 
 ## Replay
@@ -83,11 +84,11 @@ Add it to `ReplayKnownFailures.cs`, `FootprintKnownFailures.cs` or `UpgradeKnown
 
 ### Add a past bug to the exam
 
-Undo its fix, save the diff as `Exam/<issue>.patch`, and put two lines above it: `Test:` with a filter for the scenario, and `Finding:` with what it must report. Commit the patch, because the exam runs on a copy of the last commit, and run `run-exam.sh <issue>.patch`.
+Undo its fix, save the diff as `Exam/<issue>.patch`, and put these lines above it: `Test:` with a filter for the scenario, and `Finding:` with what it must report. If the scenario is in the simulator, add `Project: Simulator/SyncChecks.Simulator.csproj`. Commit the patch, because the exam runs on a copy of the last commit, and run `run-exam.sh <issue>.patch`.
 
 ## Not covered
 
-- Send/Receive, syncing with Lexbox, and media files. That includes past bug #2052, which was in FwHeadless's own handling of a failed Send/Receive: the exam has no patch for it, although `SendReceiveRolledBack` checks that sync copes with one.
+- Media files, and Send/Receive and syncing with Lexbox, which the simulator covers.
 - Hiding a writing system in FW Lite, and text in hidden ones, which need #3204
 - Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait.
 - What liblcm only prints, such as a failed save. A failed save is still found, because the project is read again from disk.

@@ -34,6 +34,12 @@
     <Compile Include="..\..\FwHeadless\Services\FlexBridgeMetadataCache.cs" Link="Projects\FlexBridgeMetadataCache.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- A test project of its own, because it needs all of FwHeadless -->
+    <Compile Remove="Simulator\**" />
+    <None Remove="Simulator\**" />
+    <EmbeddedResource Remove="Simulator\**" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Builds the fixtures against old releases, so it doesn't compile here -->
     <Compile Remove="Upgrade\fixtures\**" />
   </ItemGroup>

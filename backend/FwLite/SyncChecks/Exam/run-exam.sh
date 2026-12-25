@@ -7,6 +7,7 @@
 # Each patch starts with these lines, which git ignores:
 #   Test: a dotnet test filter for the scenario that must fail
 #   Finding: a finding it must report, as printed without the count
+#   Project: the test project with the scenario, relative to SyncChecks, if it isn't SyncChecks.csproj
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -20,12 +21,13 @@ repo=$(git rev-parse --show-toplevel)
 scratch=$(mktemp -d)
 trap 'git -C "$repo" worktree remove --force "$scratch/repo" 2>/dev/null || true; rm -rf "$scratch"' EXIT
 git worktree add --quiet --detach "$scratch/repo" HEAD
-project=$scratch/repo/backend/FwLite/SyncChecks/SyncChecks.csproj
 
 failed=0
 for patch in "$@"; do
   test=$(header Test "$patch")
   finding=$(header Finding "$patch")
+  project=$(header Project "$patch")
+  project=$scratch/repo/backend/FwLite/SyncChecks/${project:-SyncChecks.csproj}
   if [ -z "$test" ] || [ -z "$finding" ]; then echo "FAIL $patch: it needs a Test and a Finding line"; failed=1; continue; fi
 
   git -C "$scratch/repo" reset --quiet --hard
