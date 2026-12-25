@@ -521,9 +521,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     private sealed class KillablePendingMerges(SyncSimulation simulation, ProjectSnapshotService snapshots) : PendingMergeService(snapshots)
     {
-        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project)
+        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataMiniLcmApi fwdataApi)
         {
-            var pendingMerge = await base.Start(fork, project);
+            var pendingMerge = await base.Start(fork, fwdataApi);
             simulation.CrashAt(CrashPoint.BeforeSavingFwData);
             return pendingMerge;
         }

@@ -327,10 +327,10 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         pendingMergeService.Setup(s => s.Get(It.IsAny<FwDataProject>())).ReturnsAsync((PendingMerge?)null);
         pendingMergeService.Setup(s => s.NewForkPath(It.IsAny<FwDataProject>())).CallBase();
         pendingMergeService
-            .Setup(s => s.Start(It.IsAny<CrdtMiniLcmApi>(), It.IsAny<FwDataProject>()))
+            .Setup(s => s.Start(It.IsAny<CrdtMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>()))
             .Callback(() => Steps.Add(StartPendingMerge))
-            .ReturnsAsync((CrdtMiniLcmApi _, FwDataProject project) =>
-                new PendingMerge("0a1b2c3d", DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(project.FilePath)));
+            .ReturnsAsync((CrdtMiniLcmApi _, FwDataMiniLcmApi fwdataApi) =>
+                new PendingMerge("0a1b2c3d", DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(fwdataApi.Project.FilePath)));
         pendingMergeService
             .Setup(s => s.MarkSent(It.IsAny<FwDataProject>(), It.IsAny<PendingMerge>()))
             .Callback(() => Steps.Add(MarkSent))
