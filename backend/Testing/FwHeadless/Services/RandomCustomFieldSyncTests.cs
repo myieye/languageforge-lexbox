@@ -537,6 +537,17 @@ public class RandomCustomFieldSyncTests(SyncSimulationTemplate template, ITestOu
             simulation.NextCrash = null;
             simulation.Hub.NextFault = null;
 
+            var isPending = PendingMergeService.Exists(simulation.FwDataProject);
+            if (isPending && random.Next(2) == 0)
+            {
+                // That one leaves the folder as it is, and it's out of date when a newer FwHeadless finds it again
+                Log.Add("Sync with an FwHeadless that doesn't know pending merges");
+                var hidden = $"{simulation.PendingMergeFolder}_hidden";
+                Directory.Move(simulation.PendingMergeFolder, hidden);
+                (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+                Directory.Move(hidden, simulation.PendingMergeFolder);
+            }
+
             var before = _world.Lexbox.Keys.ToHashSet();
             if (random.Next(2) == 0) await EditInLexbox();
             foreach (var (time, change) in _world.Lexbox.Where(c => !before.Contains(c.Key))) merged.Lexbox[time] = change;
