@@ -750,8 +750,6 @@ public sealed class VariantHistory
             if (_gone.Contains(key.Item1) || _gone.Contains(key.Item2)) continue;
             if (!links.TryGetValue(key, out var link))
             {
-                // Known limit: a link that Lite adds before it knows that the sense left an entry that goes, also when FieldWorks has the same link
-                if (actors.Any(a => a != 0) && _senseEntries.TryGetValue(key.Item2, out var o) && o.Any(e => _gone.Contains(e.Entry))) continue;
                 if (!_removed.Contains(key)) lost.Add($"Lost link: {N(key.Item1)}->{N(key.Item2)}");
                 continue;
             }
@@ -778,8 +776,6 @@ public sealed class VariantHistory
             if (actors.Count != 1 && !(actors is [> 0, 0] && !_interrupted
                     && _typeAdds.Where(t => t.Key.Item1 == from && t.Key.Item2 == target).SelectMany(t => t.Value).All(actors.Contains))) continue;
             if (_gone.Contains(from) || _gone.Contains(target) || _removed.Contains((from, target))) continue;
-            // The same known limit as for a lost link: only FieldWorks' own link to that sense is left
-            if (actors.Any(a => a != 0) && _senseEntries.TryGetValue(target, out var owners) && owners.Any(e => _gone.Contains(e.Entry))) continue;
             var has = link.Types.Any(t => t.Id == type);
             var removes = _typeRemoves.GetValueOrDefault((from, target, type))?.Count ?? 0;
             if (!has && removes == 0) lost.Add($"Lost type: {N(type)} on {L(link)}");
