@@ -255,9 +255,10 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     public async Task ALinkFromBeforeModelVersion3_FollowsTheMeaning()
     {
         await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(devices.Now(), Entry("E"), new MoveSenseToEntryChange(Id("b1"), Id("E"), 1), new MoveVariantWithSenseChange(Id("D~a1")));
         var link = Utils.SyncedCommit.Create(devices.Now(), new AddEntryComponentChange(Id("old"), 1, Id("C"), Id("A"), Id("a1")));
         await ((SIL.Harmony.ISyncable)devices.Ann.Fixture.DataModel).AddRangeFromSync([link]);
-        (await Result()).Should().Be("B#t(b1#ta:ea:eb+pa+pb) C() D() C>B C>b1 D~b1");
+        (await Result()).Should().Be("B#t() C() D() E(b1#ta:ea:eb+pa+pb) C>B C>b1 D~b1");
     }
 
     /// <summary>
