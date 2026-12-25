@@ -251,6 +251,19 @@ const changes: Record<string, (page: Page, id: string) => Promise<unknown>> = {
 const setWrite = (page: Page, write: boolean) => page.evaluate((write) => window.__PLAYWRIGHT_UTILS__.setWrite(write), write);
 const cannotSave = (page: Page) => page.getByRole('dialog').getByRole('alert').filter({hasText: 'Download it to keep it'});
 
+/** From now on an upload waits for finishUpload() */
+async function holdUploads(page: Page) {
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const saveFile = api.saveFile.bind(api);
+    api.saveFile = async (...args) => {
+      await new Promise<void>((resolve) => ((window as unknown as {finishUpload: () => void}).finishUpload = resolve));
+      return saveFile(...args);
+    };
+  });
+}
+const finishUpload = (page: Page) => page.evaluate(() => (window as unknown as {finishUpload: () => void}).finishUpload());
+
 test.describe('while someone adds audio', () => {
   for (const [change, happen] of Object.entries(changes)) {
     test(`and ${change}, the audio can still be downloaded`, async ({page}) => {
@@ -292,23 +305,37 @@ test.describe('while someone adds audio', () => {
     const id = await openWord(page, [seh, recording]);
     await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
     await chooseFile(page);
-    await page.evaluate(() => {
-      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-      const saveFile = api.saveFile.bind(api);
-      api.saveFile = async (...args) => {
-        await new Promise<void>((resolve) => ((window as unknown as {finishUpload: () => void}).finishUpload = resolve));
-        return saveFile(...args);
-      };
-    });
+    await holdUploads(page);
     await button(page, 'Save audio').click();
 
     await setWrite(page, false);
     await expect(cannotSave(page)).toBeVisible();
-    await page.evaluate(() => (window as unknown as {finishUpload: () => void}).finishUpload());
+    await finishUpload(page);
 
     await expect(page.locator('[data-sonner-toast]')).toBeVisible(); // the upload is done
     await expect(button(page, 'Download')).toBeVisible();
     expect((await savedEntry(page, id)).lexemeForm).toEqual({});
+  });
+
+  test('and cancels during the upload, it goes nowhere, not even into the next field', async ({page}) => {
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
+    await chooseFile(page);
+    await holdUploads(page);
+    await button(page, 'Save audio').click();
+    const cancel = button(page, 'Cancel');
+    test.skip(await cancel.isDisabled(), 'Saving cannot be cancelled');
+    await cancel.click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+    await chooseFile(page);
+
+    await finishUpload(page);
+
+    await expect(page.locator('[data-sonner-toast]')).toBeVisible(); // the upload is done
+    await expect(button(page, 'Save audio')).toBeEnabled();
+    const {lexemeForm, sense} = await savedEntry(page, id);
+    expect([lexemeForm, sense.definition]).toEqual([{}, {}]);
   });
 
   test('and meanwhile the word changes elsewhere, both are kept', async ({page}) => {

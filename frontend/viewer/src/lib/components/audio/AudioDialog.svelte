@@ -71,16 +71,19 @@
   }
 
   async function submitAudio() {
-    if (!selectedFile) throw new Error('No audio to upload');
+    const file = selectedFile;
+    if (!file) throw new Error('No audio to upload');
+    // Someone can cancel during the upload, and even open the dialog again for another field
+    const isCurrent = () => selectedFile === file;
 
     submitting = true;
     try {
       const audioId = await uploadAudio();
-      if (!canSave) return; // changed during the upload
+      if (!isCurrent() || !canSave) return;
       onSubmit(audioId);
       close();
     } finally {
-      submitting = false;
+      if (isCurrent()) submitting = false;
     }
   }
 
