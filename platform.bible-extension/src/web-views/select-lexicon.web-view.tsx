@@ -12,6 +12,7 @@ import type {
   LocalLexiconsResult,
   LoginResult,
 } from '../utils/fw-lite-api';
+import { formatLexiconId } from '../utils/lexicon-id';
 
 async function titleForProject(projectName: string): Promise<string> {
   const template = await localization.getLocalizedString({
@@ -211,13 +212,14 @@ globalThis.webViewComponent = function LexiconSelect({
 
   const onCreated = useCallback(
     async (name: string, code: string): Promise<void> => {
+      const lexiconId = formatLexiconId({ code, type: 'Harmony' });
       let selected = false;
       try {
-        selected = !(await selectLexicon(code)).cancelled;
+        selected = !(await selectLexicon(lexiconId)).cancelled;
       } catch (e) {
         logger.error('Error auto-selecting created lexicon:', getErrorMessage(e));
       }
-      if (selected) handleSaved(name, code);
+      if (selected) handleSaved(name, lexiconId);
       else fetchLexicons();
       setShowCreate(false);
     },
