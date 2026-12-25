@@ -44,6 +44,7 @@ runs:
         install_deps() { sudo env "PATH=$PATH" "$@" pnpm exec playwright install-deps $BROWSERS; }
         if ! install_deps timeout --kill-after=10s 5m; then
           echo "::warning::Installing Playwright's system deps failed or took over 5 minutes, trying once more"
-          sudo dpkg --configure -a
+          # dpkg may still be finishing the package it was at
+          sudo timeout 2m sh -c 'until dpkg --configure -a; do sleep 2; done'
           install_deps
         fi
