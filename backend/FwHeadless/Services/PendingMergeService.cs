@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FwDataMiniLcmBridge;
 using FwLiteProjectSync;
 using LcmCrdt;
@@ -20,6 +21,10 @@ namespace FwHeadless.Services;
 /// <param name="BaseSnapshotHash">Of the project's snapshot that the merge started from. Null if an older version recorded the merge.</param>
 public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataWriteTimeBeforeSave, bool Sent = false, string? BaseSnapshotHash = null)
 {
+    /// <summary>The project was synced without this merge since. See <see cref="PendingMergeService.SetAside"/>.</summary>
+    [JsonIgnore]
+    public bool IsOutdated { get; init; }
+
     /// <summary>FieldWorks users see this in the project's history</summary>
     public string CommitMessage => $"FieldWorks Lite sync {Id}";
 
@@ -132,9 +137,7 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
             return null;
         }
         var pendingMerge = await ReadState(project);
-        if (!await IsOutdated(project, pendingMerge)) return pendingMerge;
-        SetAside(project, pendingMerge);
-        return null;
+        return pendingMerge with { IsOutdated = await IsOutdated(project, pendingMerge) };
     }
 
     private static async Task<PendingMerge> ReadState(FwDataProject project)
@@ -176,8 +179,12 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
         return Convert.ToHexString(await SHA256.HashDataAsync(file));
     }
 
-    /// <summary>In one step, and nothing is deleted: we can't know for sure what has replaced the project's snapshot.</summary>
-    protected virtual void SetAside(FwDataProject project, PendingMerge pendingMerge)
+    /// <summary>
+    /// Ends a merge that is outdated. Call this after a Send/Receive: FwData can still have something of the merge that was never committed,
+    /// and once the record is gone, nobody would know.
+    /// Nothing is deleted, because we can't know for sure what has replaced the project's snapshot.
+    /// </summary>
+    public virtual void SetAside(FwDataProject project, PendingMerge pendingMerge)
     {
         var folder = Path.Join(project.ProjectsPath, $"pending_merge_outdated_{pendingMerge.Id}_{Guid.NewGuid().ToString("N")[..8]}");
         Directory.Move(Folder(project), folder);

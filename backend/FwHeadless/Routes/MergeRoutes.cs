@@ -202,7 +202,7 @@ public static class MergeRoutes
             activity?.AddException(e);
             return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
         }
-        if (pendingMerge is { Sent: true } sentMerge)
+        if (pendingMerge is { Sent: true, IsOutdated: false } sentMerge)
         {
             // FW Lite users may already have this merge and may have changed it again. So it's never dropped, but finished here:
             // without it in our own database and in the new snapshot, the next sync would write FieldWorks' values over their changes.
@@ -242,7 +242,8 @@ public static class MergeRoutes
         {
             return TypedResults.NotFound($"Commit {commitId} not found");
         }
-        if (hasPendingMerge) pendingMergeService.Abandon(fwDataProject);
+        // The next sync ends an outdated one
+        if (hasPendingMerge && pendingMerge?.IsOutdated is not true) pendingMergeService.Abandon(fwDataProject);
         return TypedResults.Ok();
     }
 
