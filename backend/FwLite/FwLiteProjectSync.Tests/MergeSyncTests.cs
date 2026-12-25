@@ -8,8 +8,10 @@ using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
 using SIL.LCModel.Core.Text;
 using SIL.LCModel.DomainServices;
+using SIL.LCModel.Infrastructure;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -348,6 +350,35 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         string[] forms = [LexEntry("C").LexemeFormOA.Form.VernacularDefaultWritingSystem.Text, .. Allomorphs(LexEntry("C"))];
         forms[0].Should().Be(headword);
         forms.Should().BeEquivalentTo("A", "B", "C");
+    }
+
+    /// <summary>
+    /// MergeObject throws for this kind of field. FLEx can't make one, but there will be other reasons to throw.
+    /// What only FieldWorks knows about the merged one stays with it.
+    /// </summary>
+    [Theory]
+    [InlineData("LexEntry")]
+    [InlineData("LexSense")]
+    public async Task AMergeThatLiblcmRefuses_DoesntStopTheSync(string owner)
+    {
+        var field = Create<IFwMetaDataCacheManaged>().AddCustomField(owner, "Pronunciation", CellarPropertyType.OwningAtomic, LexPronunciationTags.kClassId);
+        FwData.Do(() =>
+        {
+            FwData.Cache.DomainDataByFlid.MakeNewObject(LexPronunciationTags.kClassId, owner == "LexEntry" ? LexEntry("A").Hvo : LexSense("a1").Hvo, field, -2);
+            LexEntry("A").PronunciationsOS.Add(Create<ILexPronunciationFactory>().Create());
+        });
+        await Component(FwData, "A", "C");
+        await Sync();
+        await Comment("A", "tA");
+        await MergeInLite("A", "B", ("a1", "b1"));
+
+        await Sync();
+        LexEntry("A").PronunciationsOS.Should().ContainSingle();
+
+        (await SyncTwice()).Should().Be(owner == "LexEntry"
+            ? "A() B(b1:eb:ea b2 a2) C(c1:ec) B>C"
+            : "A(a1) B(b1:eb:ea b2 a2) C(c1:ec) B>C");
+        (await SubjectOf("tA")).Should().Be("B");
     }
 
     /// <summary>liblcm deleted the grammatical info, but left it in the other word, which then had an object that didn't exist</summary>

@@ -2,6 +2,7 @@ using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using MiniLcm.Models;
 using SIL.LCModel;
+using SIL.LCModel.Application;
 using SIL.LCModel.Core.Cellar;
 using SIL.LCModel.Core.Text;
 using SIL.LCModel.DomainServices;
@@ -116,6 +117,109 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
 
         IEnumerable<string> Paragraphs(ICmObject owner, int field) =>
             ((IStText)Cache.ServiceLocator.GetObject(Cache.DomainDataByFlid.get_ObjectProp(owner.Hvo, field))).ParagraphsOS.OfType<IStTxtPara>().Select(p => p.Contents.Text);
+    }
+
+    /// <summary>MergeObject leaves out dates and formatted single lines</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String)]
+    [InlineData(CellarPropertyType.MultiUnicode)]
+    [InlineData(CellarPropertyType.MultiString)]
+    [InlineData(CellarPropertyType.Integer)]
+    [InlineData(CellarPropertyType.GenDate)]
+    [InlineData(CellarPropertyType.ReferenceAtomic)]
+    [InlineData(CellarPropertyType.ReferenceCollection)]
+    public async Task ACustomField_IsKept(CellarPropertyType type)
+    {
+        var fields = new[] { "LexEntry", "LexSense", "MoForm" }.ToDictionary(name => name, name =>
+            Create<IFwMetaDataCacheManaged>().AddCustomField(name, "Custom " + type, type, type is CellarPropertyType.ReferenceAtomic or CellarPropertyType.ReferenceCollection ? CmPossibilityTags.kClassId : 0));
+        var data = Create<ISilDataAccessManaged>();
+        var item = Cache.LangProject.LexDbOA.VariantEntryTypesOA.PossibilitiesOS[0];
+        await Api.UpdateEntry(Source.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "target"));
+        var ws = Cache.DefaultAnalWs;
+        FwDataApi.Do(() =>
+        {
+            Set(Lex(Source), fields["LexEntry"]);
+            Set(Lex(Source.Senses[0]), fields["LexSense"]);
+            Set(Lex(Source).LexemeFormOA, fields["MoForm"]);
+        });
+
+        await Merge(null, (Source.Senses[0], Target.Senses[0]));
+
+        IsSet(Lex(Target), fields["LexEntry"]).Should().BeTrue();
+        IsSet(Lex(Target.Senses[0]), fields["LexSense"]).Should().BeTrue();
+        IsSet(Lex(Target).LexemeFormOA, fields["MoForm"]).Should().BeTrue();
+
+        void Set(ICmObject o, int field)
+        {
+            switch (type)
+            {
+                case CellarPropertyType.String: data.SetString(o.Hvo, field, TsStringUtils.MakeString("text", ws)); break;
+                case CellarPropertyType.MultiUnicode or CellarPropertyType.MultiString: data.SetMultiStringAlt(o.Hvo, field, ws, TsStringUtils.MakeString("text", ws)); break;
+                case CellarPropertyType.Integer: data.SetInt(o.Hvo, field, 7); break;
+                case CellarPropertyType.GenDate: data.SetGenDate(o.Hvo, field, new GenDate(GenDate.PrecisionType.Exact, 1, 2, 2003, true)); break;
+                case CellarPropertyType.ReferenceAtomic: data.SetObjProp(o.Hvo, field, item.Hvo); break;
+                default: data.Replace(o.Hvo, field, 0, 0, [item.Hvo], 1); break;
+            }
+        }
+
+        bool IsSet(ICmObject o, int field) => type switch
+        {
+            CellarPropertyType.String => data.get_StringProp(o.Hvo, field).Text == "text",
+            CellarPropertyType.MultiUnicode or CellarPropertyType.MultiString => data.get_MultiStringAlt(o.Hvo, field, ws).Text == "text",
+            CellarPropertyType.Integer => data.get_IntProp(o.Hvo, field) == 7,
+            CellarPropertyType.GenDate => data.get_GenDateProp(o.Hvo, field).Year == 2003,
+            CellarPropertyType.ReferenceAtomic => data.get_ObjectProp(o.Hvo, field) == item.Hvo,
+            _ => data.VecProp(o.Hvo, field).Contains(item.Hvo),
+        };
+    }
+
+    [Fact]
+    public async Task ACustomLineInBoth_IsJoinedOnce()
+    {
+        var field = Create<IFwMetaDataCacheManaged>().AddCustomField("LexEntry", "Custom line", CellarPropertyType.MultiString, 0);
+        var data = Cache.DomainDataByFlid;
+        FwDataApi.Do(() =>
+        {
+            foreach (var (entry, text) in new[] { (Source, "source"), (Target, "target") })
+                data.SetMultiStringAlt(Lex(entry).Hvo, field, Cache.DefaultAnalWs, TsStringUtils.MakeString(text, Cache.DefaultAnalWs));
+        });
+
+        await Merge();
+
+        data.get_MultiStringAlt(Lex(Target).Hvo, field, Cache.DefaultAnalWs).Text.Should().Be("target source");
+    }
+
+    public enum Related { TheTwo, SourceAndOther, BothAndOther }
+
+    public static IEnumerable<object[]> Relations() =>
+        from type in Enum.GetValues<LexRefTypeTags.MappingTypes>() from related in Enum.GetValues<Related>() select new object[] { type, related };
+
+    /// <summary>Relations between the two, or that both have, are what a merge makes strange</summary>
+    [Theory]
+    [MemberData(nameof(Relations))]
+    public async Task Relations_StayWithTheOtherWord(LexRefTypeTags.MappingTypes mapping, Related related)
+    {
+        var other = await CreateEntry("other", Sense("o1"));
+        ILexReference relation = null!;
+        FwDataApi.Do(() =>
+        {
+            Cache.LangProject.LexDbOA.ReferencesOA ??= Create<ICmPossibilityListFactory>().Create();
+            var type = Create<ILexRefTypeFactory>().Create();
+            Cache.LangProject.LexDbOA.ReferencesOA.PossibilitiesOS.Add(type);
+            type.MappingType = (int)mapping;
+            relation = Create<ILexReferenceFactory>().Create();
+            type.MembersOC.Add(relation);
+            Entry[] entries = related switch { Related.TheTwo => [Target, Source], Related.SourceAndOther => [Source, other], _ => [Source, Target, other] };
+            var ofEntries = mapping.ToString().StartsWith("kmtEntry") && !mapping.ToString().Contains("OrSense");
+            foreach (var entry in entries) relation.TargetsRS.Add(ofEntries ? Lex(entry) : Lex(entry.Senses[0]));
+        });
+
+        await Merge(null, (Source.Senses[0], Target.Senses[0]));
+
+        if (related == Related.TheTwo) return;
+        relation.IsValidObject.Should().BeTrue();
+        // In a relation of all three, liblcm leaves the remaining one twice, as it does in FLEx
+        relation.TargetsRS.Select(t => ((t as ILexEntry) ?? ((ILexSense)t).Entry).Guid).Distinct().Should().BeEquivalentTo([Target.Id, other.Id]);
     }
 
     [Fact]

@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
 using MiniLcm.Models;
 using SIL.LCModel;
+using SIL.LCModel.Application;
 using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.Text;
 using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 
@@ -29,8 +31,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         if (IsHeadwordOfSource(source, target, result)) SwapLexemeForms(source, target);
         // MergeObject deletes it when only the texts are the same, and links from texts with it
         if (source.LexemeFormOA is { } form && target.LexemeFormOA is { } other && form.ClassID != other.ClassID) target.AlternateFormsOS.Add(form);
-        MoveCustomTexts(source, target);
-        MoveCustomTextsOfForms(source, target);
+        MoveCustomFields(source, target);
+        MoveCustomFieldsOfForms(source, target);
         MergeAllomorphIntoHeadword(source, target);
         var complexFormTypes = source.ComplexFormEntryRefs.Concat(target.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
         RemoveLinksThatCloseALoop(source, target);
@@ -52,7 +54,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     public void CombineSenses(ILexSense sense, ILexSense into, Guid? partOfSpeechId)
     {
         JoinRepeatedVariantLinks(sense, into);
-        MoveCustomTexts(sense, into);
+        MoveCustomFields(sense, into);
         MoveOutOf(sense, into);
         RemoveRefusedLinks(sense, into);
         // Inflection class and the like come with the part of speech
@@ -119,7 +121,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         if (target.LexemeFormOA is not { } headword || TextOf(headword) is not { } text) return;
         foreach (var same in source.AlternateFormsOS.Where(f => f.ClassID == headword.ClassID && f.MorphTypeRA == headword.MorphTypeRA && TextOf(f) == text).ToArray())
         {
-            MoveCustomTexts(same, headword);
+            MoveCustomFields(same, headword);
             headword.MergeObject(same, true);
         }
     }
@@ -160,8 +162,9 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     /// <summary>
     /// Appends the paragraphs of each custom field with formatted text. MergeObject can't do it: it throws when the other object has no such text yet,
     /// and also when both have one, because it then deletes an object whose text it has just deleted.
+    /// It also leaves out dates and formatted single lines. Of two dates, the one that is there stays.
     /// </summary>
-    private void MoveCustomTexts(ICmObject from, ICmObject into)
+    private void MoveCustomFields(ICmObject from, ICmObject into)
     {
         var metaData = Cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>();
         var data = Cache.DomainDataByFlid;
@@ -176,6 +179,26 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
             IStText? GetText(ICmObject owner) =>
                 data.get_ObjectProp(owner.Hvo, field) is var hvo and not 0 ? Cache.ServiceLocator.GetObject(hvo) as IStText : null;
         }
+        var managedData = Cache.ServiceLocator.GetInstance<ISilDataAccessManaged>();
+        foreach (var field in metaData.GetFields(from.ClassID, true, (int)CellarPropertyTypeFilter.All).Where(metaData.IsCustom))
+        {
+            switch ((CellarPropertyType)metaData.GetFieldType(field))
+            {
+                case CellarPropertyType.GenDate:
+                    if (managedData.get_GenDateProp(into.Hvo, field).IsEmpty) managedData.SetGenDate(into.Hvo, field, managedData.get_GenDateProp(from.Hvo, field));
+                    break;
+                case CellarPropertyType.MultiString:
+                    var (texts, others) = (data.get_MultiStringProp(from.Hvo, field), data.get_MultiStringProp(into.Hvo, field));
+                    for (var i = 0; i < texts.StringCount; i++)
+                    {
+                        var text = texts.GetStringFromIndex(i, out var ws);
+                        var other = others.get_String(ws);
+                        if (string.IsNullOrEmpty(text.Text) || text.Equals(other)) continue;
+                        data.SetMultiStringAlt(into.Hvo, field, ws, string.IsNullOrEmpty(other.Text) ? text : TsStringUtils.MergeString(text, other, true));
+                    }
+                    break;
+            }
+        }
     }
 
     /// <summary>For an emptied field it keeps null, which it can't handle when it deletes the owner</summary>
@@ -183,19 +206,19 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     private static extern ref Dictionary<Tuple<ICmObject, int>, object> CustomProperties(LcmCache cache);
 
     /// <summary>MergeObject also merges the lexeme forms, or makes that of the source an allomorph, and then merges allomorphs that are the same</summary>
-    private void MoveCustomTextsOfForms(ILexEntry source, ILexEntry target)
+    private void MoveCustomFieldsOfForms(ILexEntry source, ILexEntry target)
     {
         IEnumerable<IMoForm> allomorphs = [.. target.AlternateFormsOS, .. source.AlternateFormsOS];
         if (source.LexemeFormOA is { } from && target.LexemeFormOA is { } into)
         {
             var (fromText, intoText) = (TextOf(from), TextOf(into));
             if (fromText != intoText && fromText is not null && intoText is not null) allomorphs = allomorphs.Append(from);
-            else if (from.ClassID == into.ClassID) MoveCustomTexts(from, into);
+            else if (from.ClassID == into.ClassID) MoveCustomFields(from, into);
         }
         // The first one in the list of the target stays
         foreach (var same in allomorphs.OrderBy(f => f.Owner == target ? 0 : f == source.LexemeFormOA ? 1 : 2).GroupBy(f => (f.ClassID, TextOf(f), f.MorphTypeRA)))
         {
-            foreach (var repeated in same.Skip(1).ToArray()) MoveCustomTexts(repeated, same.First());
+            foreach (var repeated in same.Skip(1).ToArray()) MoveCustomFields(repeated, same.First());
         }
     }
 

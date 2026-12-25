@@ -109,7 +109,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, new MergeSync(crdt, fwdata, crdtApi, fwdataApi));
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger));
         syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + repairedLinks };
 
         if (!dryRun)

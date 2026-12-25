@@ -1,5 +1,6 @@
 using FwDataMiniLcmBridge.Api;
 using LcmCrdt;
+using Microsoft.Extensions.Logging;
 using MiniLcm;
 using MiniLcm.Models;
 
@@ -11,7 +12,7 @@ namespace FwLiteProjectSync;
 /// </summary>
 /// <param name="crdtApi">what the sync writes to, which records it in a dry run</param>
 /// <param name="fwdataApi">the same for FieldWorks</param>
-internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi)
+internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ILogger logger)
 {
     /// <summary>A dry run writes to a copy of the CRDT, but not to FieldWorks</summary>
     private readonly bool _isDryRun = fwdataApi is RecordingMiniLcmApi;
@@ -242,6 +243,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var entries = fwData.ToDictionary(e => e.Id);
         var entryOf = fwData.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
         var left = mergedSenses.ToDictionary();
+        HashSet<Guid> refused = [];
         // The one with the chosen headword first: it brings its form along, and the form of the target becomes an allomorph. Later its text would be overwritten
         foreach (var (sourceId, targetId) in mergedEntries.OrderByDescending(m => target[m.Value].LexemeForm.Values.Intersect(entries[m.Key].LexemeForm.Values).Any()))
         {
@@ -249,8 +251,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             var combined = left.Where(c => IsInOneOfTheTwo(c.Key) && IsInOneOfTheTwo(c.Value)).ToDictionary();
             // Not through the validation: a merge that it would refuse is already made, and refusing it would stop every later sync
             IMiniLcmApi api = _isDryRun ? fwdataApi : fwdata;
-            await api.MergeEntries(entries[sourceId], (await fwdata.GetEntry(targetId)) ?? entries[targetId], target[targetId], combined);
+            var current = await fwdata.GetEntry(targetId) ?? entries[targetId];
             changes++;
+            if (!await TryMerge(sourceId, targetId, () => api.MergeEntries(entries[sourceId], current, target[targetId], combined))) continue;
             foreach (var senseId in combined.Keys) left.Remove(senseId);
             foreach (var senseId in entryOf.Where(s => s.Value == sourceId).Select(s => s.Key).ToArray()) entryOf[senseId] = targetId;
 
@@ -266,15 +269,42 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                 entries[entry.Id] = entries[entry.Id] with { Senses = [.. entries[entry.Id].Senses, WithoutContents(sense)] };
                 entryOf[intoId] = entry.Id;
             }
-            if (_isDryRun) Record(fwdataApi, senseId, intoId);
-            else await fwdata.CombineSenses(senseId, intoId, sense);
             changes++;
+            if (_isDryRun) Record(fwdataApi, senseId, intoId);
+            else await TryMerge(senseId, intoId, () => fwdata.CombineSenses(senseId, intoId, sense));
         }
 
         if (_isDryRun) return new(new MergedEntries(mergedEntries, mergedSenses).ApplyTo([.. entries.Values]), crdtEntries, changes, 0);
         var after = await fwdataApi.GetAllEntries().ToArrayAsync();
         var (numbered, numberChanges) = await SyncHomographNumbers(fwData, after, crdtEntries);
-        return new(after, numbered, changes, numberChanges);
+        return new(after, WithRefused(numbered, after), changes, numberChanges);
+
+        // liblcm takes back what it did until then. If this stopped the sync, it would also stop every later one
+        async Task<bool> TryMerge(Guid id, Guid intoId, Func<Task> merge)
+        {
+            try
+            {
+                await merge();
+                return true;
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "FieldWorks can't merge {Id} into {IntoId}. Its contents move, and the rest of it stays and comes back in the CRDT", id, intoId);
+                refused.Add(id);
+                return false;
+            }
+        }
+
+        // The second diff would delete them, with everything that only FieldWorks knows
+        Entry[] WithRefused(Entry[] crdt, Entry[] fwData)
+        {
+            if (refused.Count == 0) return crdt;
+            return
+            [
+                .. crdt.Select(e => e with { Senses = [.. e.Senses, .. (fwData.FirstOrDefault(f => f.Id == e.Id)?.Senses ?? []).Where(s => refused.Contains(s.Id)).Select(WithoutContents)] }),
+                .. fwData.Where(e => refused.Contains(e.Id)).Select(e => WithoutContents(e) with { Senses = [.. e.Senses.Where(s => refused.Contains(s.Id)).Select(WithoutContents)] })
+            ];
+        }
 
         async Task CreateMissingEntry(Guid id)
         {
