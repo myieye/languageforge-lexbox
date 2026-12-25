@@ -8,6 +8,11 @@ export function isGivingFocusBack(): boolean {
   return givingBack;
 }
 
+/** Whether a change of keepFocus is being made. */
+export function isKeepingFocus(): boolean {
+  return !!afterMove;
+}
+
 /**
  * For what a field does on blur. A moved field is blurred halfway through the change, when it may still be bound to the
  * object from before it: what is saved then is lost. So this waits until the change is done.
@@ -19,19 +24,28 @@ export function onceMoved(action: () => void): void {
 
 /**
  * Makes a change that may move the focused element to another place in the page. The browser takes the focus away from
- * an element that is moved; this gives it back, with the caret where it was.
+ * an element that is moved; this gives it back, with the caret where it was. Only Chromium says so with a blur, so the
+ * element gets one here in other browsers. It then saves what was typed in all of them.
  */
 export function keepFocus(change: () => void): void {
   const focused = document.activeElement;
   const giveSelectionBack = rememberSelection(focused);
   const actions: (() => void)[] = (afterMove = []);
+  let blurred = false;
+  function onBlur() {
+    blurred = true;
+  }
+  focused?.addEventListener('blur', onBlur);
   try {
     flushSync(change);
   } finally {
     afterMove = undefined;
+    focused?.removeEventListener('blur', onBlur);
   }
+  const wasMoved = focused instanceof HTMLElement && focused.isConnected && document.activeElement === document.body;
+  if (wasMoved && !blurred) focused.dispatchEvent(new FocusEvent('blur'));
   actions.forEach((action) => action());
-  if (!(focused instanceof HTMLElement) || !focused.isConnected || document.activeElement !== document.body) return;
+  if (!wasMoved || document.activeElement !== document.body) return;
   givingBack = true;
   try {
     focused.focus({preventScroll: true});
