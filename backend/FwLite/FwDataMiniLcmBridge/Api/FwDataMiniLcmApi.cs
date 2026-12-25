@@ -1534,10 +1534,19 @@ public class FwDataMiniLcmApi(
         ApplySenseToLexSense(sense, lexSense);
     }
 
+    internal int MovesIntoItself { get; private set; }
+
     internal void InsertSense(ILexEntry lexEntry, ILexSense lexSense, BetweenPosition? between = null)
     {
         var previousSenseId = between?.Previous;
         var nextSenseId = between?.Next;
+
+        // Experiment only: count the moves that would put a sense inside itself, and skip them. liblcm never returns from those (#138).
+        if ((previousSenseId ?? nextSenseId) is { } neighborId && lexSense.IsValidObject && lexSense.AllSenses.Any(s => s.Guid == neighborId))
+        {
+            MovesIntoItself++;
+            return;
+        }
 
         var previousSense = previousSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == previousSenseId) : null;
         if (previousSense is not null)
