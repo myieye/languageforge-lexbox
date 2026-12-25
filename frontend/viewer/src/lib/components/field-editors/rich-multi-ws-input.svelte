@@ -8,7 +8,7 @@
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
   import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
   import FieldAudioDialog from './field-audio-dialog.svelte';
-  import {audioLabel, joinAudio} from '$lib/writing-system/join-audio';
+  import {audioLabel, joinAudio, textLabels} from '$lib/writing-system/join-audio';
   import {cn} from '$lib/utils';
   import {useProjectContext} from '$project/project-context.svelte';
 
@@ -86,7 +86,7 @@
         {#if audio}
           <AudioInput
             bind:audioId={() => getAudioId(value[audio.ws.wsId]), (audioId) => setAudioId(audioId, audio.ws.wsId)}
-            onrecord={(button) => audioDialog?.record(audio, button)}
+            onrecord={(getFocusTarget) => audioDialog?.record(audio, getFocusTarget)}
             wsLabel={audioLabel(audio)}
             {readonly}
             compact
@@ -95,12 +95,12 @@
       {:else if audio}
         <AudioInput
           bind:audioId={() => getAudioId(value[audio.ws.wsId]), (audioId) => setAudioId(audioId, audio.ws.wsId)}
-          onrecord={(button) => audioDialog?.record(audio, button)}
+          onrecord={(getFocusTarget) => audioDialog?.record(audio, getFocusTarget)}
           wsLabel={audioLabel(audio)}
           {readonly}
         />
         {#if audio.writtenAs.length}
-          {@const writtenAs = audio.writtenAs.map((text) => text.abbreviation).join(', ')}
+          {@const writtenAs = textLabels(audio.writtenAs)}
           <p class="text-sm text-muted-foreground @lg/editor:col-start-2">{$t`For ${writtenAs}`}</p>
         {/if}
       {/if}

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {audioLabel, joinAudio, spokenForm} from './join-audio';
+import {audioLabel, joinAudio, spokenForm, textLabels} from './join-audio';
 
 const ws = (wsId: string) => ({wsId, isAudio: wsId.toLowerCase().includes('-zxxx-') && wsId.includes('audio')});
 
@@ -104,4 +104,10 @@ describe('audioLabel', () => {
     expect(audioLabel({ws: recording, writtenAs: [latin]})).toBe('Lat');
     expect(audioLabel({ws: recording, writtenAs: [latin, cyrillic]})).toBe('Aud');
   });
+});
+
+it('textLabels adds the codes when the abbreviations are the same', () => {
+  const latin = {...ws('sr-Latn'), abbreviation: 'Ser'};
+  expect(textLabels([latin, {...ws('sr-Cyrl'), abbreviation: 'Cyr'}])).toBe('Ser, Cyr');
+  expect(textLabels([latin, {...ws('sr'), abbreviation: 'Ser'}])).toBe('Ser (sr-Latn), Ser (sr)');
 });

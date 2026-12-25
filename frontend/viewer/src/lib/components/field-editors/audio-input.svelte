@@ -89,7 +89,7 @@
     onchange?: (audioId: string | undefined) => void;
     readonly?: boolean;
     /** Opens the recording dialog. The field owns that, so an unsaved recording outlives this control. */
-    onrecord?: (returnFocusTo: HTMLElement | null) => void;
+    onrecord?: (getFocusTarget: () => HTMLElement | null) => void;
     /** Only buttons, for the end of a text input */
     compact?: boolean;
     wsLabel?: string;
@@ -234,6 +234,8 @@
   let loadedBlob: Blob | undefined;
   let audio = $state<HTMLAudioElement>();
   let audioRuned = $derived(audio ? new AudioRuned(audio) : null);
+  // Without audio while one recording replaces another
+  const duration = $derived(audioRuned?.duration ?? NaN);
   useEventListener(
     () => audio,
     'ended',
@@ -259,7 +261,7 @@
   let totalLength = $derived({
     hours: 0,
     minutes: 0,
-    ...normalizeDuration({seconds: audioRuned?.duration}),
+    ...normalizeDuration({seconds: duration}),
   });
   let formatOpts = $derived<Intl.DurationFormatOptions>({
     style: 'digital',
@@ -321,7 +323,7 @@
   }
 </script>
 
-{#snippet player(audioRuned: AudioRuned)}
+{#snippet player()}
   <Slider
     type="single"
     class="pl-2"
@@ -336,14 +338,15 @@
     onValueCommit={(value) => {
       // sometimes all value change events are fired before pausedViaDragging === true
       // then we need this
-      audioRuned.currentTime = sliderValue = value;
+      sliderValue = value;
+      if (audioRuned) audioRuned.currentTime = value;
     }}
     {onDraggingChange}
-    max={Number.isFinite(audioRuned.duration) ? audioRuned.duration : 0}
+    max={Number.isFinite(duration) ? duration : 0}
     step={0.01}
   />
   <span class="break-keep text-nowrap flex flex-nowrap gap-1">
-    {#if !isNaN(audioRuned.duration)}
+    {#if !isNaN(duration)}
       <time>{formatDuration({seconds: sliderValue}, smallestUnit, formatOpts)}</time> /
       <time>{formatDuration(totalLength, smallestUnit, formatOpts)}</time>
     {:else}
@@ -367,7 +370,7 @@
     </ResponsiveMenu.Trigger>
     <ResponsiveMenu.Content>
       {#if !readonly}
-        <ResponsiveMenu.Item icon="i-mdi-microphone-plus" onSelect={() => onrecord(mainButton)}>
+        <ResponsiveMenu.Item icon="i-mdi-microphone-plus" onSelect={() => onrecord(() => mainButton)}>
           {$t`Replace audio`}
         </ResponsiveMenu.Item>
         <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={onRemoveAudio}>
@@ -406,7 +409,7 @@
           iconProps={{class: cn('size-5', loading && 'animate-spin')}}
           title={!audioId ? (name ? $t`Add audio (${name})` : $t`Add audio`) : loading ? loadingLabel : playLabel}
           onclick={() => {
-            if (!audioId) onrecord(mainButton);
+            if (!audioId) onrecord(() => mainButton);
             else if (!loading) void togglePlay();
           }}
         />
@@ -414,9 +417,9 @@
           {@render options()}
         {/if}
       </div>
-      {#if audioId && showPlayer && audioRuned}
+      {#if audioId && showPlayer}
         <div class="flex space-x-3 items-center @lg/editor:col-start-2">
-          {@render player(audioRuned)}
+          {@render player()}
         </div>
       {/if}
     {/if}
@@ -427,7 +430,7 @@
         icon="i-mdi-microphone-plus"
         size="sm"
         iconProps={{class: 'size-5'}}
-        onclick={() => onrecord(mainButton)}
+        onclick={() => onrecord(() => mainButton)}
         bind:ref={mainButton}
       >
         {$t`Add audio`}
@@ -439,14 +442,12 @@
     <div class="flex space-x-3 items-center">
       {#if loading}
         <!--for some reason using the same button for loading, play and pause doesn't work and pause is never shown-->
-        <Button loading size="icon-sm" title={loadingLabel}></Button>
+        <Button bind:ref={mainButton} loading size="icon-sm" title={loadingLabel}></Button>
       {:else}
-        <Button onclick={togglePlay} icon={playIcon} size="icon-sm" title={playLabel}></Button>
+        <Button bind:ref={mainButton} onclick={togglePlay} icon={playIcon} size="icon-sm" title={playLabel}></Button>
       {/if}
-      {#if audioRuned}
-        {@render player(audioRuned)}
-        {@render options()}
-      {/if}
+      {@render player()}
+      {@render options()}
     </div>
   {/if}
   {#if audioId && !isNotFoundAudioId(audioId)}

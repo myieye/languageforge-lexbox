@@ -11,7 +11,7 @@
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
   import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
   import FieldAudioDialog from './field-audio-dialog.svelte';
-  import {audioLabel, joinAudio} from '$lib/writing-system/join-audio';
+  import {audioLabel, joinAudio, textLabels} from '$lib/writing-system/join-audio';
   import {useProjectContext} from '$project/project-context.svelte';
   import {cn} from '$lib/utils';
 
@@ -73,7 +73,7 @@
           <AudioInput
             bind:audioId={value[audio.ws.wsId]}
             onchange={() => onchange?.(audio.ws.wsId, value[audio.ws.wsId], value)}
-            onrecord={(button) => audioDialog?.record(audio, button)}
+            onrecord={(getFocusTarget) => audioDialog?.record(audio, getFocusTarget)}
             wsLabel={audioLabel(audio)}
             {readonly}
             compact
@@ -83,12 +83,12 @@
         <AudioInput
           bind:audioId={value[audio.ws.wsId]}
           onchange={() => onchange?.(audio.ws.wsId, value[audio.ws.wsId], value)}
-          onrecord={(button) => audioDialog?.record(audio, button)}
+          onrecord={(getFocusTarget) => audioDialog?.record(audio, getFocusTarget)}
           wsLabel={audioLabel(audio)}
           {readonly}
         />
         {#if audio.writtenAs.length}
-          {@const writtenAs = audio.writtenAs.map((text) => text.abbreviation).join(', ')}
+          {@const writtenAs = textLabels(audio.writtenAs)}
           <p class="text-sm text-muted-foreground @lg/editor:col-start-2">{$t`For ${writtenAs}`}</p>
         {/if}
       {/if}
