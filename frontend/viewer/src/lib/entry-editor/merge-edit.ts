@@ -66,7 +66,15 @@ function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: C
       if (find(before, item) && !find(after, item)) conflicts.push({texts: [], deleted: false});
       return item;
     })
-    .map((item) => (find(after, item) ? (merge(find(before, item) ?? {}, find(after, item), item, conflicts) as Item) : item));
+    .map((item) => {
+      const [old, edited] = [find(before, item), find(after, item)];
+      if (!edited) return item;
+      if (old) return merge(old, edited, item, conflicts) as Item;
+      // Its addition arrived before, so what is missing or different now was changed since
+      const texts = changedTexts(item, edited);
+      if (texts.length) conflicts.push({texts, deleted: false});
+      return item;
+    });
   after.forEach((item, i) => {
     if (find(current, item)) return;
     const old = find(before, item);

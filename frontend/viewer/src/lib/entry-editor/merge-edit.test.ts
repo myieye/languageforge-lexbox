@@ -115,6 +115,13 @@ describe('mergeEdits', () => {
     const current = {...entry(), senses: [{...added.after.senses[0], gloss: {en: 'elsewhere'}}]};
     expect(mergeEdits<Entry>([added], current)).toEqual({merged: current, conflicts: [{texts: ['mine'], deleted: false}]});
   });
+
+  it('does not bring back what was cleared elsewhere in an added sense that is there already', () => {
+    const sense = {id: 's', gloss: {en: 'gloss'}, partOfSpeech: {id: 'noun'}, exampleSentences: [{id: 'x', sentence: {en: rich('example')}}]};
+    const added = {before: entry(), after: {...entry(), senses: [sense]}};
+    const current = {...entry(), senses: [{id: 's', gloss: {en: 'gloss'}, partOfSpeech: undefined, exampleSentences: []}]};
+    expect(mergeEdits<Entry>([added], current)).toEqual({merged: current, conflicts: [{texts: ['example'], deleted: false}]});
+  });
 });
 
 it('changedTexts finds typed texts, without ids, linked items or cleared fields', () => {
