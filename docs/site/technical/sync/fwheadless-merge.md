@@ -178,6 +178,33 @@ and only together with `preserveAllFieldWorksCommits=true`, because the new snap
 fail and the route says what to do: delete `pending_merge/` by hand, at the cost of what FW Lite users changed since in the fields that FieldWorks
 changed in that merge. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
 
+**A repo that was reset.** An admin's project reset deletes FwHeadless's Mercurial working copy, but not its Harmony database or
+the snapshot. With an older backup in the repo, a merge would take everything newer for deleted in FieldWorks. So one rule holds
+from the reset on: FwHeadless only merges a repo that has everything from the last merge, unless an admin accepts the repo as it is.
+
+1. **Lexbox marks the project as being reset.** Until the reset is finished, FwHeadless doesn't clone, or it could fetch the old repo
+   and send it to the new one. A project that still has its working copy syncs as usual.
+2. **FwHeadless records the last commit that it and Lexbox both had,** and deletes its working copy.
+3. **Lexbox empties the repo.** Only then can the admin upload a backup, or leave the repo empty. Either one ends the reset. If a sync is
+   running, or something fails before that, Lexbox takes back the mark. In either case, and also if Lexbox stops halfway, the admin can start again.
+4. **The next job clones the repo, and only merges if that builds on the recorded commit.** Otherwise the job fails with
+   `ProjectIncompatible` and changes nothing.
+
+A refused project syncs again when:
+
+- a FieldWorks user who still has that commit does a Send/Receive, or
+- an admin restores a backup that has it, or
+- an admin accepts the repo as it is, with `regenerate-snapshot`. That answers `409` until a sync has fetched the repo, so
+  it can't accept one that isn't there yet. The `commitId` decides what the next merge does with words that the repo
+  doesn't have: at the last Harmony commit from before the backup, it adds them to FwData; at the last commit of the last merge,
+  it deletes them in FW Lite.
+
+If the working copy was already gone or damaged at the reset, the last commit is unknown and only the last way is left. A repo that was
+rebuilt with new commit ids is refused too, even if it has the same entries. If a repo does have everything, use the last commit of the last merge.
+
+Audio and pictures aren't covered by `regenerate-snapshot`: the next full sync deletes files in FW Lite that the repo doesn't have. Add them to the
+backup first, or take a newer one. Until the check has passed, `sync-harmony` leaves files alone.
+
 **Blocking.** If Chorus reports a rollback during Send/Receive, FwHeadless blocks the project from syncing
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and
 checked again when its queued job starts. Only an admin can unblock it (or block a project by hand); there's no

@@ -142,6 +142,7 @@ public static class MergeRoutes
         ProjectSnapshotService projectSnapshotService,
         PendingMergeService pendingMergeService,
         SyncHostedService syncHostedService,
+        IProjectMetadataService metadataService,
         SnapshotAtCommitService snapshotAtCommitService,
         CrdtProjectsService projectsService,
         CrdtSyncService crdtSyncService,
@@ -175,6 +176,15 @@ public static class MergeRoutes
         if (reservation is null) return SyncInProgress(activity);
 
         var fwDataProject = config.Value.GetFwDataProject(projectId);
+        // This accepts the repo that replaced the one from before the reset, so there has to be one that the admin could check
+        if (await metadataService.GetRepoResetAsync(projectId) is not null && !File.Exists(fwDataProject.FilePath))
+        {
+            activity?.SetStatus(ActivityStatusCode.Ok, "No repo since the reset");
+            return TypedResults.Problem(
+                "This project was reset, and the FieldWorks project that replaces the old one wasn't fetched yet. Restore or Send/Receive it, " +
+                "and sync once. That fetches it, but merges nothing if it lacks something from the last merge. If so, call this again to accept it as it is",
+                statusCode: StatusCodes.Status409Conflict);
+        }
         var hasPendingMerge = PendingMergeService.Exists(fwDataProject);
         if (hasPendingMerge && !discardPendingMerge)
         {
@@ -222,6 +232,8 @@ public static class MergeRoutes
             return TypedResults.NotFound($"Commit {commitId} not found");
         }
         if (hasPendingMerge) pendingMergeService.Abandon(fwDataProject);
+        // The admin chose a snapshot for the repo that is there now
+        await metadataService.ClearRepoResetAsync(projectId);
         return TypedResults.Ok();
     }
 

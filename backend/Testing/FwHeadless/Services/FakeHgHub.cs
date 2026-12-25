@@ -161,6 +161,35 @@ internal sealed class FakeHgHub : ISendReceiveService
         return Task.FromResult(ancestors.Except(undone).Any(revision => revision.Message == commitMessage));
     }
 
+    public Task<string[]> GetSharedHeads(FwDataProject project)
+    {
+        if (!Directory.Exists(project.ProjectFolder)) throw new InvalidOperationException("There is no repository");
+        var shared = Ancestors(_workingCopy!).Intersect(_server).ToArray();
+        return Task.FromResult(shared.Except(shared.SelectMany(revision => revision.Parents)).Select(Id).ToArray());
+    }
+
+    public Task<bool> BuildsOn(FwDataProject project, string[] commits) =>
+        Task.FromResult(commits.Length > 0 && commits.All(Ancestors(_workingCopy!).Select(Id).Contains));
+
+    private static string Id(Revision revision) => revision.Number.ToString();
+
+    /// <summary>What an admin downloads before a reset, for <see cref="Restore"/></summary>
+    public object Backup() => _serverHead;
+
+    public void Restore(object backup)
+    {
+        _serverHead = (Revision)backup;
+        _server.Clear();
+        _server.UnionWith(Ancestors(_serverHead));
+    }
+
+    /// <summary>A FieldWorks user who still has everything sends it to a server that was reset</summary>
+    public void SendFromFieldWorks(object project)
+    {
+        Ancestors((Revision)project).Should().Contain(_serverHead, "this fake can't merge here");
+        Restore(project);
+    }
+
     public Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode) => Task.FromResult(_server.Except(_local).Count());
     public Task<int> PendingCommitCountOutgoing(FwDataProject project, string? projectCode) => Task.FromResult(_local.Except(_server).Count());
     public async Task<int> PendingCommitCountBothWays(FwDataProject project, string? projectCode) =>

@@ -80,6 +80,16 @@ public class SendReceiveService(IOptions<FwHeadlessConfig> config, SafeLoggingPr
         return await SendReceiveHelpers.ContainsCommit(project.ProjectFolder, commitMessage, progress);
     }
 
+    public async Task<string[]> GetSharedHeads(FwDataProject project)
+    {
+        return await SendReceiveHelpers.GetSharedHeads(project.ProjectFolder, progress);
+    }
+
+    public async Task<bool> BuildsOn(FwDataProject project, string[] commits)
+    {
+        return await SendReceiveHelpers.BuildsOn(project.ProjectFolder, commits, progress);
+    }
+
     public async Task CommitFile(string filePath, string commitMessage)
     {
         await SendReceiveHelpers.CommitFile(filePath, commitMessage, progress);
