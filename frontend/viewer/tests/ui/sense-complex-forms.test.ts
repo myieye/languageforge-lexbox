@@ -91,6 +91,26 @@ test.describe('Sense complex forms', () => {
     }, seeded.componentId)).toEqual([null, seeded.senseIds[1]]);
   });
 
+  test('a word created from the link dialog is highlighted as the selected one', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const seeded = await seed(page);
+    await projectPage.selectEntryByFilter(`cfpart${seeded.entryLinked.slice(-6)}`);
+
+    const [entryField] = await complexFormFields(page);
+    await entryField.getByRole('button', {name: 'Part of'}).click();
+    const picker = page.getByRole('dialog').first();
+    const headword = `cfadded${seeded.entryLinked.slice(-6)}`;
+    await picker.getByPlaceholder('Find word...').fill(headword);
+    await picker.getByRole('button', {name: 'Add new word'}).click();
+    const newWord = page.getByRole('dialog', {name: 'New Word'});
+    await newWord.getByRole('button', {name: 'Add Word'}).click();
+    await expect(newWord).toBeHidden();
+
+    await expect(picker.getByRole('button', {name: 'Select Word'})).toBeEnabled();
+    await expect(picker.getByRole('row', {name: headword})).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('a custom view shows the sense field with the entry field', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
