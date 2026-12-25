@@ -69,7 +69,9 @@ flowchart LR
 
 [`platform.bible-extension/`](https://github.com/sillsdev/languageforge-lexbox/tree/develop/platform.bible-extension) is a PT10 extension named Lexicon. On activation it launches a FW Lite process on `http://localhost:29348` and talks to it over HTTP REST, then exposes `lexicon.entryService` as a PAPI network object so other extensions can add, find and display dictionary entries. It follows FW Lite's `GET /api/events` stream (server-sent events) and re-emits entry changes as the `lexicon.onEntriesChanged` network event, so those extensions know when what they read is stale. Sign-ins, sign-outs and expired sessions come over the same stream, which says only that something changed, and become `lexicon.onAuthenticationChanged`; the lexicon picker refreshes on it. A Paratext project's dictionary is stored in its `lexicon.lexiconCode` setting as kind and code, like `FwData:my-code` or `Harmony:my-code`, because a FieldWorks and an FW Lite dictionary can have the same code. Other extensions pass that value on unchanged. Send/Receive shares the setting with the team, so a teammate who has the dictionary only as the other kind has to choose again, and that changes it for everyone. Delivery is best effort, so that event is also sent each time the extension connects. UI is React WebViews registered with the platform.
 
-That local API has no login, so FW Lite's web server decides by where a request comes from:
+FW Lite's local API answers 400 with a `detail` when a request can't work, for example when an entry uses a writing system the dictionary doesn't have, and 404 when the dictionary or entry doesn't exist.
+
+The local API has no login, so FW Lite's web server decides by where a request comes from:
 
 - **Programs** on the same machine, such as the extension (which calls from Node), are let in.
 - **Its own pages** are let in, also when Paratext shows them in a frame.

@@ -240,12 +240,12 @@ export default function LexiconPicker({
     downloadAndSelect(authority, project.code)
       .then(({ result, success, cancelled, error: failureError }) => {
         if (cancelled) return undefined;
-          // The downloaded lexicon is now a local row, whose key is its id.
+        // The downloaded lexicon is now a local row, whose key is its id.
         const lexiconId = formatLexiconId({ code: project.code, type: 'Harmony' });
         if (success || result === 'Success' || result === 'AlreadyDownloaded')
           setPendingKey(lexiconId);
         if (success) onSaved(name, lexiconId);
-      // Prefer the backend's own reason (e.g. a sync failure) when it sent one.
+        // Prefer the backend's own reason (e.g. a sync failure) when it sent one.
         else setError(failureError || messageForFailure(result));
         return undefined;
       })

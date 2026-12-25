@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
+using MiniLcm.Exceptions;
 using MiniLcm.Models;
 
 namespace MiniLcmWeb;
@@ -76,7 +77,7 @@ public static class MiniLcmRoutes
         api.MapGet("/complex-form-types", MiniLcm.GetComplexFormTypes).WithDoc(MiniLcmRouteDocs.GetComplexFormTypes);
         api.MapGet("/variant-types", MiniLcm.GetVariantTypes).WithDoc(MiniLcmRouteDocs.GetVariantTypes);
         api.MapGet("/morph-types", MiniLcm.GetMorphTypes).WithDoc(MiniLcmRouteDocs.GetMorphTypes);
-        api.MapPost("/entry", MiniLcm.PostEntry).WithDoc(MiniLcmRouteDocs.CreateEntry);
+        api.MapPost("/entry", MiniLcm.PostEntry).ProducesProblem(StatusCodes.Status400BadRequest).WithDoc(MiniLcmRouteDocs.CreateEntry);
         api.MapPut("/entry/{id:Guid}", MiniLcm.PutEntry).ProducesProblem(StatusCodes.Status400BadRequest).WithDoc(MiniLcmRouteDocs.UpdateEntry);
         api.MapDelete("/entry/{id:Guid}", MiniLcm.DeleteEntry).WithDoc(MiniLcmRouteDocs.DeleteEntry);
         return api;
@@ -94,11 +95,12 @@ public static class MiniLcmRoutes
         // Streamed, so a slow client keeps a CRDT project's read snapshot open for the whole response, which holds off
         // WAL checkpoints (the -wal file grows during a concurrent sync). Not capped: buffering would cost memory in
         // proportion to `count`, and callers rely on getting every entry they ask for.
-        public static IAsyncEnumerable<Entry> GetEntries([FromServices] MiniLcmHolder holder,
+        public static async Task<IAsyncEnumerable<Entry>> GetEntries([FromServices] MiniLcmHolder holder,
             [FromQuery] string? search,
             [AsParameters] MiniLcmQueryOptions options)
         {
             var api = holder.MiniLcmApi;
+            await ThrowIfUnknownWritingSystem(api, options.SortWritingSystem);
             return string.IsNullOrEmpty(search)
                 ? api.GetEntries(options.ToQueryOptions())
                 : api.SearchEntries(search, options.ToQueryOptions());
@@ -119,14 +121,22 @@ public static class MiniLcmRoutes
             return await api.GetEntry(id) is { } entry ? TypedResults.Ok(entry) : TypedResults.NotFound();
         }
 
-        public static Task<int> GetEntryIndex(
+        // FW Lite projects would fail on a missing collation
+        private static async Task ThrowIfUnknownWritingSystem(IMiniLcmApi api, string? wsId)
+        {
+            if (string.IsNullOrEmpty(wsId)) return;
+            if (!await EntryRequestCheck.HasWritingSystem(api, wsId)) throw NotFoundException.ForWs(wsId);
+        }
+
+        public static async Task<int> GetEntryIndex(
             Guid id,
             [FromQuery] string? search,
             [AsParameters] MiniLcmQueryOptions options,
             [FromServices] MiniLcmHolder holder)
         {
             var api = holder.MiniLcmApi;
-            return api.GetEntryIndex(id, search, options.ToIndexQueryOptions());
+            await ThrowIfUnknownWritingSystem(api, options.SortWritingSystem);
+            return await api.GetEntryIndex(id, search, options.ToIndexQueryOptions());
         }
 
         public static async Task<Results<Ok<Sense>, NotFound>> GetSense(Guid id, [FromServices] MiniLcmHolder holder)
@@ -171,10 +181,11 @@ public static class MiniLcmRoutes
             return api.GetMorphTypes();
         }
 
-        public static async Task<Created<Entry>> PostEntry([FromBody] Entry entry,
+        public static async Task<Results<Created<Entry>, ProblemHttpResult>> PostEntry([FromBody] Entry entry,
             [FromServices] MiniLcmHolder holder)
         {
             var api = holder.MiniLcmApi;
+            if (await EntryRequestCheck.FindProblem(api, entry) is { } problem) return BadRequest(problem);
             var created = await api.CreateEntry(entry, CreateEntryOptions.WithMainPublication);
             //relative to the request path, so it holds behind any prefix or proxy
             return TypedResults.Created($"entry/{created.Id}", created);
@@ -187,25 +198,33 @@ public static class MiniLcmRoutes
             //null when missing from the body, despite the non-nullable types
             if (request.Before is null || request.After is null)
             {
-                return TypedResults.Problem("Both 'before' and 'after' entries are required",
-                    statusCode: StatusCodes.Status400BadRequest);
+                return BadRequest("Both 'before' and 'after' entries are required");
             }
 
             if (request.Before.Id != id || request.After.Id != id)
             {
-                return TypedResults.Problem($"Entry ids in the body must match the route id '{id}'",
-                    statusCode: StatusCodes.Status400BadRequest);
+                return BadRequest($"Entry ids in the body must match the route id '{id}'");
             }
 
             var api = holder.MiniLcmApi;
+            if (await api.GetEntry(id) is null) return EntryNotFound(id);
+            if (await EntryRequestCheck.FindProblem(api, request.After, request.Before) is { } problem) return BadRequest(problem);
             return TypedResults.Ok(await api.UpdateEntry(request.Before, request.After));
         }
 
-        public static Task DeleteEntry(Guid id, [FromServices] MiniLcmHolder holder)
+        public static async Task<Results<Ok, ProblemHttpResult>> DeleteEntry(Guid id, [FromServices] MiniLcmHolder holder)
         {
             var api = holder.MiniLcmApi;
-            return api.DeleteEntry(id);
+            if (await api.GetEntry(id) is null) return EntryNotFound(id);
+            await api.DeleteEntry(id);
+            return TypedResults.Ok();
         }
+
+        private static ProblemHttpResult EntryNotFound(Guid id) =>
+            TypedResults.Problem($"Entry '{id}' not found", statusCode: StatusCodes.Status404NotFound);
+
+        private static ProblemHttpResult BadRequest(string detail) =>
+            TypedResults.Problem(detail, statusCode: StatusCodes.Status400BadRequest);
     }
 }
 

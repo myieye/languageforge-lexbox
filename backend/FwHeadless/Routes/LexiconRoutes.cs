@@ -112,6 +112,7 @@ public static class LexiconRoutes
         }
 
         // nothing to push when the write was refused (unknown project, not ready, merge running, bad request)
+        while (result is INestedHttpResult nested) result = nested.Result;
         if (result is IStatusCodeHttpResult { StatusCode: >= 400 }) return result;
         var projectId = Guid.Parse(context.Request.RouteValues["projectId"]!.ToString()!);
         context.RequestServices.GetRequiredService<HarmonySyncScheduler>().RequestSync(projectId);

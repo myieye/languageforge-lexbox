@@ -1,3 +1,5 @@
+using MiniLcm.Exceptions;
+
 namespace MiniLcm.Tests;
 
 public class WritingSystemIdTests
@@ -34,7 +36,7 @@ public class WritingSystemIdTests
     [InlineData("nonsense")]
     public void InvalidWritingSystemId_ShouldThrow(string code)
     {
-        Assert.Throws<ArgumentException>(() => new WritingSystemId(code));
+        Assert.Throws<InvalidWritingSystemIdException>(() => new WritingSystemId(code));
     }
 
     [Fact]

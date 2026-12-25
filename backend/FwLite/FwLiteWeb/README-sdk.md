@@ -198,3 +198,5 @@ All relative to `{project.apiEndpoint}`; see `/scalar` for parameters and schema
 | POST   | `entry`                                                                                    | body: `Entry`; adds the main publication                                           |
 | PUT    | `entry/{id}`                                                                               | body: `{ "before": Entry, "after": Entry }`, `before` being the entry as last read |
 | DELETE | `entry/{id}`                                                                               |                                                                                    |
+
+400 means that a request can't work, e.g. an entry uses a writing system the project doesn't have; the `detail` in the answer says why. 404 means that the project or entry doesn't exist, also for PUT and DELETE.
