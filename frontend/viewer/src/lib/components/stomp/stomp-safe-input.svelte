@@ -4,7 +4,7 @@
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
   import {useIdleService} from '$lib/services/idle-service.svelte';
-  import {onceMoved} from '$lib/utils/keep-focus';
+  import {isKeepingFocus, onceMoved} from '$lib/utils/keep-focus';
 
   type Props = ComponentProps<typeof Input> & {onchange: () => void};
 
@@ -25,13 +25,17 @@
   useIdleService().onLeaving(commitAnyChanges);
 
   let ref = $state<HTMLInputElement | null>(null);
+  let destroyed = false;
 
   function onLeavingField() {
-    // A refresh that removes the field reports its text itself
-    onceMoved(() => ref && commitAnyChanges());
+    onceMoved(() => destroyed || commitAnyChanges());
   }
   // Only Chromium blurs a focused field that is removed, e.g. by the browser's Back button
-  onDestroy(onLeavingField);
+  onDestroy(() => {
+    // A refresh that removes the field reports its text itself
+    if (!isKeepingFocus()) commitAnyChanges();
+    destroyed = true;
+  });
 
   // A refresh can bring back the same text in another encoding. Writing that to the input being typed in
   // would move the caret and break a composition (e.g. Korean).
