@@ -101,12 +101,18 @@ public class RemoveDeletedSettingsTests : IAsyncLifetime
     [Fact]
     public async Task IgnoresADeletionThatIsntPartOfTheCurrentCommit()
     {
-        DeleteTracked(Deleted);
-        await Write(Tracked(Deleted));
-        Hg("update --clean 0");
+        const string later = "Dictionary/Later.fwdictconfig";
+        await AddTracked(later);
+        Commit("added later");
+        DeleteTracked(later);
+        // e.g. rolled back
+        Hg("update 0");
 
         await Remove();
+        Settings().Should().BeEquivalentTo(Kept, Deleted, later);
 
+        Hg("update tip");
+        await Remove();
         Settings().Should().BeEquivalentTo(Kept, Deleted);
     }
 
