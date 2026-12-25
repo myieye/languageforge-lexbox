@@ -25,7 +25,15 @@ export function mergeEdit<T>(before: T, after: T, current: T): {merged: T; confl
  */
 export function mergeEdits<T>(edits: Edit<T>[], current: T): {merged: T; conflicts: Conflict[]} {
   const merged = edits.reduce((result, {before, after}) => mergeEdit(before, after, result).merged, current);
-  return {merged, conflicts: joinEdits(edits).flatMap(({before, after}) => mergeEdit(before, after, merged).conflicts)};
+  const joined = joinEdits(edits);
+  return {
+    merged,
+    conflicts: joined.flatMap(({before, after}, i) => {
+      // What the user replaced or deleted later isn't missing
+      const wanted = joined.slice(i + 1).reduce((result, later) => mergeEdit(later.before, later.after, result).merged, after);
+      return mergeEdit(before, wanted, merged).conflicts;
+    }),
+  };
 }
 
 /** Not every edit builds on the one before: it may have been made where that one wasn't shown. */
@@ -58,7 +66,7 @@ function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: C
       if (find(before, item) && !find(after, item)) conflicts.push({texts: [], deleted: false});
       return item;
     })
-    .map((item) => (find(after, item) ? (merge(find(before, item), find(after, item), item, conflicts) as Item) : item));
+    .map((item) => (find(after, item) ? (merge(find(before, item) ?? {}, find(after, item), item, conflicts) as Item) : item));
   after.forEach((item, i) => {
     if (find(current, item)) return;
     const old = find(before, item);

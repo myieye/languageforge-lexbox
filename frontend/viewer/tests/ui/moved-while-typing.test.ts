@@ -191,19 +191,51 @@ test('the caret goes to the end of a text that was shortened elsewhere while it 
   expect(pageErrors).toEqual([]);
 });
 
+type Compose = (step: 'update' | 'commit', text: string) => Promise<void>;
+
+/** Only Chromium lets a test drive an input method. Elsewhere, the events and changes to the page that one makes. */
+async function startComposition(page: Page, input: Locator, browserName: string): Promise<Compose> {
+  if (browserName === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    return async (step, text) => {
+      if (step === 'commit') await cdp.send('Input.insertText', {text});
+      else await cdp.send('Input.imeSetComposition', {text, selectionStart: text.length, selectionEnd: text.length});
+    };
+  }
+  let composed = '';
+  await input.dispatchEvent('compositionstart', {data: ''});
+  return async (step, text) => {
+    await input.evaluate((el, {step, text, length}) => {
+      el.dispatchEvent(new CompositionEvent('compositionupdate', {data: text, bubbles: true}));
+      if (el instanceof HTMLInputElement) {
+        const caret = el.selectionStart!;
+        el.setRangeText(text, caret - length, caret, 'end');
+      } else {
+        const {anchorNode, anchorOffset} = getSelection()!;
+        if (!(anchorNode instanceof Text)) throw new Error('The caret is not in a text');
+        anchorNode.replaceData(anchorOffset - length, length, text);
+        getSelection()!.collapse(anchorNode, anchorOffset - length + text.length);
+      }
+      el.dispatchEvent(new InputEvent('input', {data: text, inputType: 'insertCompositionText', isComposing: true, bubbles: true}));
+      if (step === 'commit') el.dispatchEvent(new CompositionEvent('compositionend', {data: text, bubbles: true}));
+    }, {step, text, length: composed.length});
+    composed = text;
+  };
+}
+
 for (const text of ['gloss-1', 'definition-1']) {
-  test(`a move waits for the composition in ${text}`, async ({page}) => {
+  test(`a move waits for the composition in ${text}`, async ({page, browserName}) => {
     const input = await field(page, text);
     await input.click();
     await page.keyboard.press('End');
     const before = await savedTexts();
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.imeSetComposition', {text: 'ㅎ', selectionStart: 1, selectionEnd: 1});
-    await changeElsewhere(page, 'first-sense-last');
-    await cdp.send('Input.imeSetComposition', {text: '하', selectionStart: 1, selectionEnd: 1});
-    await cdp.send('Input.insertText', {text: '한'});
-
     const senseTitles = () => page.locator('[data-field-id="gloss"] input').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value).filter((v) => v.startsWith('gloss')));
+    const compose = await startComposition(page, input, browserName);
+    await compose('update', 'ㅎ');
+    await changeElsewhere(page, 'first-sense-last');
+    expect((await senseTitles())[0]).toContain('gloss-1');
+    await compose('update', '하');
+    await compose('commit', '한');
     await expect.poll(async () => (await senseTitles())[0]).toBe('gloss-2');
     await expect(input).toBeFocused();
     await page.keyboard.type('!');
