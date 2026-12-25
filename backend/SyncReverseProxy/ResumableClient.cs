@@ -22,7 +22,15 @@ public static class ResumableClient
     {
         var isPush = IsPushChunk(context.Request);
         if (!isPush && !IsPullChunk(context.Request)) return false;
-        if (!IsRepoMissing(hgResumeResponse) || !IsPastGracePeriod(context)) return false;
+
+        var cache = context.RequestServices.GetRequiredService<IMemoryCache>();
+        var missingSinceKey = $"HgRepoMissingSince|{context.Request.GetProjectCode()}";
+        if (!IsRepoMissing(hgResumeResponse))
+        {
+            cache.Remove(missingSinceKey);
+            return false;
+        }
+        if (!IsPastGracePeriod(context, cache, missingSinceKey)) return false;
 
         if (isPush)
         {
@@ -50,17 +58,15 @@ public static class ResumableClient
         await context.Response.Body.WriteAsync(body, context.RequestAborted);
     }
 
-    private static bool IsPastGracePeriod(HttpContext context)
+    private static bool IsPastGracePeriod(HttpContext context, IMemoryCache cache, string missingSinceKey)
     {
         var now = (context.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
-        var missingSince = context.RequestServices.GetRequiredService<IMemoryCache>().GetOrCreate(
-            $"HgRepoMissingSince|{context.Request.GetProjectCode()}",
-            entry =>
-            {
-                // Longer than the client's pause between two requests, which is its timeout of 30 seconds at most
-                entry.SlidingExpiration = MissingRepoGracePeriod;
-                return now;
-            });
+        var missingSince = cache.GetOrCreate(missingSinceKey, entry =>
+        {
+            // Longer than the client's pause between two requests, which is its timeout of 30 seconds at most
+            entry.SlidingExpiration = MissingRepoGracePeriod;
+            return now;
+        });
         return now - missingSince >= MissingRepoGracePeriod;
     }
 

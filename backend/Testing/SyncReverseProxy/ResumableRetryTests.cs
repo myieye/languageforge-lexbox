@@ -177,6 +177,18 @@ public class ResumableRetryTests : IAsyncLifetime
         _progress.Text.Should().Contain("Finished sending");
     }
 
+    [Fact]
+    public async Task Push_StillRetriesWhenTheRepoIsMissingAgainLater()
+    {
+        _answerTransfer = (context, count) => Answer(context, count == 2 ? 202 : 400, count == 2 ? "RECEIVED" : "UNKNOWNID");
+        await Send(HttpMethod.Post, "pushBundleChunk", Password);
+        await Send(HttpMethod.Post, "pushBundleChunk", Password);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        var response = await Send(HttpMethod.Post, "pushBundleChunk", Password);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     [Theory]
     [InlineData($"/{ProjectCode}/pushBundleChunk")]
     [InlineData($"/api/v03/pushBundleChunk?repoId={OtherProjectCode}")]
