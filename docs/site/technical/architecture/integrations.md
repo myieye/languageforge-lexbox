@@ -14,6 +14,8 @@ FieldWorks Classic (FLEx) sends and receives through Chorus, which is a Mercuria
 | `/{project-code}` or `/hg/{project-code}` | hg Send/Receive. The bare `/{project-code}` form is the URL baked into Chorus clients around the world, so it has the lowest route precedence. |
 | `/api/v03` | hg-resumable Send/Receive |
 
+The resumable client retries most errors forever: a push only stops on a 503 with a text, a pull or clone on a 401. So the proxy answers with those when a user lost access or the project is gone (`ResumableClient.cs`).
+
 Production hostnames all route to `lexbox`: `hg-public.languagedepot.org`, `hg-private.languagedepot.org`, `resumable.languagedepot.org` (and the matching `*.languageforge.org` names). Staging uses `hg-staging.languageforge.org` / `resumable-staging.languagedepot.org`; develop uses `hg.lexbox.dev.languagetechnology.org` / `resumable.lexbox.dev.languagetechnology.org`.
 
 ## Legacy Language Depot API

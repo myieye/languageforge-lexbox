@@ -124,23 +124,32 @@ public static class ProxyKernel
     }
 
     /// <summary>
-    /// this is required because if resumable receives a 403 Forbidden,
-    /// it will retry forever, we must return a 401 Unauthorized instead.
-    /// Must be called after routing but before Auth so it can intercept and change the 403
+    /// Resumable clients retry most errors forever. A pull stops on a 401, but a push only on a 503 with a text.
+    /// Must be called after routing but before Auth so it can intercept and change the 401 or 403
     /// </summary>
     public static void UseResumableStatusHack(this IApplicationBuilder app)
     {
         app.Use(async (context, next) =>
         {
             await next(context);
-            if (context.Response.StatusCode != 403)
+            if (context.Response.StatusCode is not (401 or 403))
             {
                 return;
             }
 
             var hgType = context.GetEndpoint()?.Metadata.OfType<HgType>().FirstOrDefault();
-            if (hgType == HgType.resumable)
-                context.Response.StatusCode = 401;
+            if (hgType != HgType.resumable) return;
+
+            // Without credentials the client must be asked for them: older ones only send them then
+            if (ResumableClient.IsPushChunk(context.Request) &&
+                BasicAuthHeader.IsBasic(context.Request.Headers.Authorization))
+            {
+                await ResumableClient.StopPush(context,
+                    "You may no longer have access to this project, or your password may have changed. Please check both and then Send/Receive again.");
+                return;
+            }
+
+            context.Response.StatusCode = 401;
         });
     }
 }

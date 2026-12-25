@@ -45,4 +45,12 @@ public partial class HgRequestTransformer : HttpTransformer
 
         proxyRequest.RequestUri = builder.Uri;
     }
+
+    public override async ValueTask<bool> TransformResponseAsync(HttpContext httpContext,
+        HttpResponseMessage? proxyResponse,
+        CancellationToken cancellationToken)
+    {
+        if (proxyResponse is not null && await ResumableClient.StopIfProjectIsGone(httpContext, proxyResponse)) return false;
+        return await base.TransformResponseAsync(httpContext, proxyResponse, cancellationToken);
+    }
 }
