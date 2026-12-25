@@ -204,7 +204,7 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
     {
         var folder = Path.Join(project.ProjectsPath, $"pending_merge_outdated_{pendingMerge.Id}_{Guid.NewGuid().ToString("N")[..8]}");
         Directory.Move(Folder(project), folder);
-        logger.LogWarning("The project was synced without the merge {MergeId} from {StartedAt}, so it's not finished any more. It was moved to {Folder}, " +
+        logger.LogWarning("The project was synced without the merge {MergeId} from {StartedAt}, or an admin discarded it, so it's not finished any more. It was moved to {Folder}, " +
             "which can be deleted when the project is fine", pendingMerge.Id, pendingMerge.StartedAt, folder);
     }
 
