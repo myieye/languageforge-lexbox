@@ -372,6 +372,7 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
     [Fact]
     public async Task ASnapshotThatOnlyKnowsFwLite_StillSyncsADeletionInFieldWorks()
     {
+        await NewUnsentRecording();
         var recording = _files.New();
         await _fixture.Services.GetRequiredService<DataModel>().AddChange(Crdt.ProjectData.ClientId, new CreateRemoteResourceChange<LcmFileMetadata>(recording.FileId, recording.FileId.ToString("N")));
         _files.Add(recording);

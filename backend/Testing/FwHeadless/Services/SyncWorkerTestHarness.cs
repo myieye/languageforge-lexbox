@@ -17,6 +17,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MiniLcm;
+using MiniLcm.Project;
 using Moq;
 using SIL.LCModel;
 using static Testing.FwHeadless.Services.SyncStep;
@@ -379,9 +380,8 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Returns(Task.CompletedTask);
         services.AddSingleton(mediaFileService.Object);
 
-        // SyncWorker only passes this through to MediaFileService.
-        services.AddSingleton(_ =>
-            new Mock<LcmCrdt.MediaServer.LcmMediaService>(MockBehavior.Loose, null!, null!, null!, Options.Create(new LcmCrdtConfig()), null!, null!, NullLogger<LcmCrdt.MediaServer.LcmMediaService>.Instance).Object);
+        // The sync asks LcmMediaService which files were never uploaded, but nothing here uploads or downloads
+        services.AddSingleton(Mock.Of<IServerHttpClientProvider>());
     }
 
     private void SetupFwDataProject(ServiceProvider sp, bool createFile = true)
