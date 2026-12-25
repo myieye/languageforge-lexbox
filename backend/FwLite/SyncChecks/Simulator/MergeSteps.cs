@@ -78,7 +78,8 @@ public class ObservedSync(MergeSteps steps, MiniLcmImport import, ILogger<CrdtFw
 }
 
 /// <summary>How the server notes a merge</summary>
-public class ObservedPendingMerges(MergeSteps steps, ProjectSnapshotService snapshots) : PendingMergeService(snapshots)
+public class ObservedPendingMerges(MergeSteps steps, ProjectSnapshotService snapshots, ILogger<PendingMergeService> logger)
+    : PendingMergeService(snapshots, logger)
 {
     public override async Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
     {

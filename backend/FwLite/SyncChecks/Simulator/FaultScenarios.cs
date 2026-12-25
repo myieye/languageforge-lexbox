@@ -233,6 +233,44 @@ public class FaultScenarios : IAsyncLifetime
         await _world.SettleAndJudge(nameof(AnFwLiteEditArrives_BeforeTheServerNotesWhatIsSynced));
     }
 
+    /// <summary>
+    /// A merge isn't finished, and FwHeadless is rolled back to a version that knows nothing about such merges. That one syncs for a while.
+    /// After the next update, the merge is out of date: finishing it would undo newer edits in FwLite.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(CrashPoint.Synced)]
+    [InlineData(CrashPoint.Sent)]
+    [InlineData(CrashPoint.Published)]
+    public async Task TheServerIsRolledBackAndUpdatedAgain_AndTheSameWordIsEdited(CrashPoint? killedAt)
+    {
+        await EditOnBothSides();
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+        if (killedAt is { } point) await _world.CrashDuringMerge(point);
+        else await _world.FailToSend(() => Task.CompletedTask, _world.Simulation.Server.SendReceives.DisconnectHub);
+        var pendingMerge = _world.Simulation.Server.PendingMergeFolder;
+        // The old version would leave the folder where it is
+        Directory.Move(pendingMerge, pendingMerge + "-hidden");
+        await _world.Merge();
+        await _world.EditGloss(FwLite, 0, 0);
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+        await _world.EditGloss(X, 3, 0);
+        await _world.Sync(X);
+        await _world.Merge();
+        Directory.Move(pendingMerge + "-hidden", pendingMerge);
+
+        await _world.Sync(FwLite);
+        var newest = await _world.EditGloss(FwLite, 0, 0);
+        var corrected = await _world.EditGloss(FwLite, 3, 0);
+        await _world.Sync(FwLite);
+        await _world.Merge();
+        await _world.SettleAndJudge($"{nameof(TheServerIsRolledBackAndUpdatedAgain_AndTheSameWordIsEdited)} {killedAt}");
+        _world.Simulation.Server.ReadFlexFiles().Gloss(0, 0).Should().Be(newest);
+        _world.Simulation.Server.ReadFlexFiles().Gloss(3, 0).Should().Be(corrected);
+    }
+
     public static IEnumerable<object[]> CrashPairs() =>
         from first in Enum.GetValues<CrashPoint>() from second in Enum.GetValues<CrashPoint>()
         where first != CrashPoint.HalfNoted && second != CrashPoint.HalfNoted
