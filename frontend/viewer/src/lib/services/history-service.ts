@@ -4,7 +4,9 @@ import {
   type IActivityChangeType,
   type IActivityQuery,
   type IChangeContext,
+  type IDeletedEntry,
   type IProjectActivity,
+  type IRestoredEntry,
 } from '$lib/dotnet-types';
 import type {
   IHistoryServiceJsInvokable
@@ -65,6 +67,16 @@ export class HistoryService {
   async loadChangeContext(commitId: string, changeIndex: number): Promise<IChangeContext> {
     this.ensureLoaded();
     return this.historyApi.loadChangeContext(commitId, changeIndex);
+  }
+
+  /** Undefined when the entry isn't deleted, was never here, or the project has no history (FieldWorks projects). */
+  async getDeletedEntry(entryId: string): Promise<IDeletedEntry | undefined> {
+    return await this.historyApi?.getDeletedEntry(entryId) ?? undefined;
+  }
+
+  async restoreEntry(entryId: string): Promise<IRestoredEntry> {
+    this.ensureLoaded();
+    return this.historyApi.restoreEntry(entryId);
   }
 
   private ensureLoaded(): asserts this is {loaded: true, historyApi: IHistoryServiceJsInvokable} {

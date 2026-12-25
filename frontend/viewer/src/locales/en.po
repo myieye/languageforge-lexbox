@@ -1109,6 +1109,7 @@ msgid "Compares the version right after this change with the last version before
 msgstr "Compares the version right after this change with the last version before deletion."
 
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/use-restore-entry.ts
 msgid "Complex form"
 msgstr "Complex form"
 
@@ -1126,6 +1127,7 @@ msgid "complex form type"
 msgstr "complex form type"
 
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/use-restore-entry.ts
 msgid "Complex form type"
 msgstr "Complex form type"
 
@@ -1162,6 +1164,7 @@ msgstr "component"
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/use-restore-entry.ts
 msgid "Component"
 msgstr "Component"
 
@@ -1833,7 +1836,7 @@ msgstr "Entries, audio, pictures, comments, change history and more"
 
 #. EntryView label for the current dictionary object when FieldWorks Classic is shown
 #: src/lib/activity/ChangeSummary.svelte
-#: src/project/browse/EntryView.svelte
+#: src/lib/restore/DeletedEntryAlert.svelte
 msgid "entry"
 msgstr "entry"
 
@@ -1857,6 +1860,13 @@ msgstr "Entry fields"
 #: src/lib/plugins/PluginsView.svelte
 msgid "Entry menu"
 msgstr "Entry menu"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Word not found"
+#. Shown instead of the entry when a link leads to one that is not in the project
+#: src/project/browse/EntryView.svelte
+msgid "Entry not found"
+msgstr "Entry not found"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Word only"
@@ -2378,6 +2388,7 @@ msgstr "Got it"
 #. Relevant view: Classic
 #. Lite view equivalent: "Part of speech"
 #. Field label: grammatical category (noun, verb, adjective, etc.)
+#: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Grammatical info."
@@ -2476,6 +2487,11 @@ msgstr "ID"
 #: src/project/tasks/TaskList.svelte
 msgid "If there's more than one language, pick one."
 msgstr "If there's more than one language, pick one."
+
+#. Note beside the Restore button of a deleted entry/word, shown when the deletion may already have reached FieldWorks Classic
+#: src/lib/restore/RestoreNote.svelte
+msgid "If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations and variants, may be gone."
+msgstr "If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations and variants, may be gone."
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "If you add it"
@@ -3476,6 +3492,7 @@ msgstr "Part"
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
+#: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 msgid "Part of"
@@ -3491,6 +3508,7 @@ msgstr "part of speech"
 #. Field label: grammatical category (noun, verb, adjective, etc.)
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Part of speech"
@@ -3770,6 +3788,7 @@ msgstr "publication"
 #. Filter option
 #. Publication type/dictionary for entries
 #. Used to organize entries by which publication(s) they should appear in
+#: src/lib/restore/use-restore-entry.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Publication"
 msgstr "Publication"
@@ -4091,9 +4110,31 @@ msgid "Restart"
 msgstr "Restart"
 
 #. Button label to restore a deleted Entry or Word inside EntryView
-#: src/project/browse/EntryView.svelte
+#: src/lib/restore/DeletedEntryAlert.svelte
+#: src/lib/restore/RestoreEntryButton.svelte
+#: src/lib/restore/RestoreEntryButton.svelte
 msgid "Restore"
 msgstr "Restore"
+
+#. Note beside the Restore button of a deleted entry/word in a FieldWorks Classic project, which FieldWorks Lite edits directly. "Restore" is the button's label.
+#: src/lib/restore/RestoreNote.svelte
+msgid "Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
+msgstr "Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
+
+#. Badge on a change in Activity that brought back something that was deleted
+#: src/lib/activity/ActivityChangeHeader.svelte
+msgid "Restored"
+msgstr "Restored"
+
+#. Activity-log line. {0} = "entry" or "word"; its headword follows this text
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Restored {0}"
+msgstr "Restored {0}"
+
+#. Title of a warning after restoring a deleted entry/word; a list like "Publication: Main Dictionary" follows
+#: src/lib/restore/use-restore-entry.ts
+msgid "Restored without these, because they no longer exist:"
+msgstr "Restored without these, because they no longer exist:"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
@@ -4272,6 +4313,7 @@ msgstr "semantic domain"
 #. Semantic categorization system (e.g., "plants", "emotions", "body parts")
 #. Used to organize and filter entries by meaning category
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/use-restore-entry.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Semantic domain"
 msgstr "Semantic domain"
@@ -4871,7 +4913,7 @@ msgid "These guide how the AI writes the plugin. They don't restrict what the fi
 msgstr "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
-#: src/project/browse/EntryView.svelte
+#: src/lib/restore/DeletedEntryAlert.svelte
 msgid "This {0} was deleted"
 msgstr "This {0} was deleted"
 
@@ -5253,6 +5295,7 @@ msgstr "Unsaved changes"
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/components/field-editors/badge-list.svelte
 #: src/lib/components/field-editors/multi-select.svelte
@@ -5261,8 +5304,10 @@ msgstr "Unsaved changes"
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/lib/restore/use-restore-entry.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
+#: src/project/browse/EntryView.svelte
 #: src/project/browse/EntryView.svelte
 msgid "Untitled"
 msgstr "Untitled"
@@ -5515,7 +5560,7 @@ msgstr "With unresolved comments"
 
 #. EntryView label for the current dictionary object when FieldWorks Lite is shown
 #: src/lib/activity/ChangeSummary.svelte
-#: src/project/browse/EntryView.svelte
+#: src/lib/restore/DeletedEntryAlert.svelte
 msgid "word"
 msgstr "word"
 
@@ -5530,6 +5575,13 @@ msgstr "word"
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Word"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Entry not found"
+#. Shown instead of the entry when a link leads to one that is not in the project
+#: src/project/browse/EntryView.svelte
+msgid "Word not found"
+msgstr "Word not found"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"

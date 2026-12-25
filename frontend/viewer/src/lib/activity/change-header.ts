@@ -1,6 +1,7 @@
 import type {IActivityChangeInfo, IChangeEntity} from '$lib/dotnet-types';
 import {formatSenseLabel} from '$lib/entry-editor/sense-ref';
 import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
+import type {AnchorText} from '$lib/entry-editor/diff-view/anchor-text';
 import {isObjectType} from '$lib/entry-editor/diff-view/diff-fields';
 
 /** How the activity preview names a change: each kind gets its own header. */
@@ -27,18 +28,27 @@ export function isReorder(change: IChangeEntity | undefined): boolean {
   return changeTypeKey(change)?.startsWith('SetOrderChange:') ?? false;
 }
 
-export type ChangeBadge = 'added' | 'deleted' | 'removed' | 'moved';
+export type ChangeBadge = 'added' | 'restored' | 'deleted' | 'removed' | 'moved';
 
 /**
- * What a change did to its entity, when that's more than an edit. No before means the change created the entity,
+ * What a change did to its entity, when that's more than an edit. No before means the change created the entity
+ * (again, if it `wasDeleted`),
  * no after means it deleted it. A complex form component is a link, so deleting one removes the link.
  */
-export function changeBadge(kind: ChangeKind, {before, after, reorder}: {before?: object; after?: object; reorder: boolean}): ChangeBadge | undefined {
+export function changeBadge(kind: ChangeKind, {before, after, reorder, wasDeleted = false}: {before?: object; after?: object; reorder: boolean; wasDeleted?: boolean}): ChangeBadge | undefined {
   if (kind === 'unknown') return undefined;
   if (reorder) return 'moved';
-  if (!before && after) return 'added';
+  if (!before && after) return wasDeleted ? 'restored' : 'added';
   if (before && !after) return kind === 'complexFormComponent' ? 'removed' : 'deleted';
   return undefined;
+}
+
+/** Whether the entry is no longer called what the change left it as, or what it was called when the change deleted it. */
+export function headwordMovedOn(anchor: AnchorText, current: AnchorText): boolean {
+  const left = anchor.after === undefined
+    ? {text: anchor.before, homograph: anchor.beforeHomograph}
+    : {text: anchor.after, homograph: anchor.afterHomograph};
+  return (left.text || undefined) !== (current.after || undefined) || (left.homograph ?? 0) !== (current.afterHomograph ?? 0);
 }
 
 /** A parent's current name, as text plus the homograph number of an entry. */

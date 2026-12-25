@@ -8,6 +8,8 @@ export const UNKNOWN_AUTHOR_KEY = '__unknown__';
 export const FIELDWORKS_AUTHOR_KEY = authorFilterKey({authorName: 'FieldWorks'});
 // Mirrors SystemAuthorId in backend/FwLite/LcmCrdt/Utils/CommitHelpers.cs
 export const SYSTEM_AUTHOR_KEY = '00000000-0000-0000-0000-000000000001';
+// Mirrors RestoredEntryProp in backend/FwLite/LcmCrdt/Utils/CommitHelpers.cs
+export const RESTORED_ENTRY_KEY = 'RestoredEntry';
 export const ALL_CHANGE_TYPES = '__all__';
 export const MIN_VISIBLE_FILTERED = 20;
 

@@ -229,7 +229,7 @@
                    onscroll={onListScroll}
                    getKey={row => row.commitId} bufferSize={400}>
               {#snippet children(row)}
-                {@const summary = summarizeActivity(row.changes)}
+                {@const summary = summarizeActivity(row.changes, row.metadata)}
                 <!-- The badge replaces the inline glyph on single-fact rows (it IS that fact's glyph,
                      relocated). Multi-fact commits get no badge — see commitBadge — and keep per-fact glyphs. -->
                 {@const badge = commitBadge(summary)}
