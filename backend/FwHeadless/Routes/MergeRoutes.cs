@@ -4,6 +4,7 @@ using FwLiteProjectSync;
 using LcmCrdt;
 using LcmCrdt.RemoteSync;
 using LexCore.Sync;
+using LexCore.Utils;
 using LexData;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -145,6 +146,8 @@ public static class MergeRoutes
         SnapshotAtCommitService snapshotAtCommitService,
         CrdtProjectsService projectsService,
         CrdtSyncService crdtSyncService,
+        HarmonySyncScheduler harmonySyncScheduler,
+        IServiceProvider services,
         IOptions<FwHeadlessConfig> config,
         // required: the snapshot is the merge base, so it must come from a fixed commit, not the live CRDT copy,
         // which harmony syncs and lexicon API writes change at any time
@@ -170,6 +173,12 @@ public static class MergeRoutes
             return TypedResults.NotFound("Project not found");
         }
 
+        // After the reservation, because no Harmony sync is scheduled while there is one
+        var finishedSentMerge = false;
+        using var uploadSentMerge = Defer.Action(() =>
+        {
+            if (finishedSentMerge) harmonySyncScheduler.RequestSync(projectId);
+        });
         // Until the end, or a sync could leave another pending merge behind, which would be discarded without anyone having asked for it
         using var reservation = syncHostedService.TryReserve(projectId);
         if (reservation is null) return SyncInProgress(activity);
@@ -183,7 +192,17 @@ public static class MergeRoutes
                 "The last merge isn't finished yet. Sync again to finish it, or set discardPendingMerge to replace its snapshot too",
                 statusCode: StatusCodes.Status409Conflict);
         }
-        if (await pendingMergeService.Get(fwDataProject) is { Sent: true } sentMerge)
+        PendingMerge? pendingMerge;
+        try
+        {
+            pendingMerge = await pendingMergeService.Get(fwDataProject);
+        }
+        catch (UnreadablePendingMergeException e)
+        {
+            activity?.AddException(e);
+            return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+        if (pendingMerge is { Sent: true } sentMerge)
         {
             // FW Lite users may already have this merge and may have changed it again. So it's never dropped, but finished here:
             // without it in our own database and in the new snapshot, the next sync would write FieldWorks' values over their changes.
@@ -199,12 +218,21 @@ public static class MergeRoutes
             {
                 await using var fork = await projectsService.OpenFork(new CrdtProject("crdt", PendingMergeService.ForkPath(fwDataProject)));
                 await crdtSyncService.SyncWithFork(fork.Services.GetRequiredService<DataModel>());
+                await SyncWorker.EnsureMergeArrived(sentMerge, fork.Services, services);
+                finishedSentMerge = true;
             }
             catch (Exception e)
             {
                 activity?.AddException(e);
+                if (!await PendingMergeService.IsForkLost(fwDataProject))
+                {
+                    return TypedResults.Problem(
+                        $"The merge {sentMerge.Id} was sent to FieldWorks, but couldn't be finished: {e.GetBaseException().Message}. " +
+                        "The project's pending_merge folder still has it, so keep that. Solve the problem, and call this again or sync the project",
+                        statusCode: StatusCodes.Status500InternalServerError);
+                }
                 return TypedResults.Problem(
-                    $"The merge {sentMerge.Id} was sent to FieldWorks, but the database with FieldWorks' changes can't be read: {e.Message}. " +
+                    $"The merge {sentMerge.Id} was sent to FieldWorks, but the database with FieldWorks' changes is missing or damaged: {e.GetBaseException().Message}. " +
                     "The only way on is to delete the project's pending_merge folder by hand and to call this again. The next sync then takes FieldWorks' " +
                     "values of that merge once more, and writes them over what FW Lite users have changed in the same fields since",
                     statusCode: StatusCodes.Status409Conflict);

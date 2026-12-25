@@ -157,6 +157,15 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     /// <summary>The next merge isn't sent to Lexbox, and nobody notices</summary>
     public bool LoseNextUpload { get; set; }
 
+    /// <summary>The next merge that our own database gets straight from the fork doesn't arrive, and nobody notices</summary>
+    public bool LoseNextSyncWithFork { get; set; }
+
+    /// <summary>Kills the next sync before or after it sets an outdated merge aside</summary>
+    public bool? KillAfterSettingAside { get; set; }
+
+    /// <summary>What the scheduler was asked to do, and whether it could start right then</summary>
+    public List<bool> RequestedHarmonySyncs { get; } = [];
+
     /// <summary>Runs when a pending merge is finished or given up</summary>
     public Action? BeforeRemovingPendingMerge { get; set; }
 
@@ -245,6 +254,8 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             scope.ServiceProvider.GetRequiredService<SnapshotAtCommitService>(),
             scope.ServiceProvider.GetRequiredService<CrdtProjectsService>(),
             scope.ServiceProvider.GetRequiredService<CrdtSyncService>(),
+            FakeScheduler(),
+            scope.ServiceProvider,
             Options.Create(Config),
             lastCommit.Id,
             preserveAllFieldWorksCommits: preserveAllFieldWorksCommits,
@@ -271,6 +282,21 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         await api.UpdateSense(LiteWord.EntryId, LiteWord.SenseId, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], gloss));
     }
 
+    /// <summary>Everything else keeps working: reading that database, and the fork</summary>
+    public Task LetServerDatabaseRefuseCommits() =>
+        ExecuteInServerDatabase("CREATE TRIGGER refuse BEFORE INSERT ON Commits BEGIN SELECT RAISE(ABORT, 'disk is full'); END");
+
+    public Task LetServerDatabaseTakeCommits() => ExecuteInServerDatabase("DROP TRIGGER refuse");
+
+    private async Task ExecuteInServerDatabase(string sql)
+    {
+        await using var connection = new SqliteConnection($"Data Source={ServerProject.DbPath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
     public void EditInFieldWorks(string gloss) => EditInFieldWorks(FieldWorksWord, gloss);
 
     public void EditInFieldWorks(Word word, string gloss) => Hub.EditInFieldWorks(fwdata =>
@@ -279,6 +305,29 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         GlossElement(document, word).Value = gloss;
         return document.Declaration + Environment.NewLine + document;
     });
+
+    private HarmonySyncScheduler FakeScheduler()
+    {
+        var scheduler = new Mock<HarmonySyncScheduler>(null!, SyncHostedService, Options.Create(Config), null!, null!, null!,
+            NullLogger<HarmonySyncScheduler>.Instance);
+        scheduler.Setup(s => s.RequestSync(ProjectId)).Callback(() => RequestedHarmonySyncs.Add(!SyncHostedService.IsJobQueuedOrRunning(ProjectId)));
+        return scheduler.Object;
+    }
+
+    /// <summary>Does what FwHeadless does when it starts, without anyone asking for a sync</summary>
+    public async Task StartFwHeadless()
+    {
+        _killed = false;
+        await using var services = BuildServices();
+        using var service = new SyncHostedService(services, NullLogger<SyncHostedService>.Instance, new MemoryCache(new MemoryCacheOptions()));
+        await service.StartAsync(CancellationToken.None);
+        for (var i = 0; i < 100 && Directory.Exists(PendingMergeFolder); i++) await Task.Delay(20);
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    public Task InLite(Func<IMiniLcmApi, Task> action) => InLexbox((api, _) => action(api));
+    public string PendingMergeFolder => Path.GetDirectoryName(PendingMergeService.ForkPath(FwDataProject))!;
+    public string SnapshotPath => Path.Join(FwDataProject.ProjectsPath, $"{FwDataProject.Name}_snapshot.json");
 
     public Glosses GlossesInFieldWorks() => ReadFwData(Hub.ServerFwData);
     public Glosses GlossesInFwDataFile() => ReadFwData(File.ReadAllText(FwDataProject.FilePath));
@@ -395,7 +444,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         public override Task SyncWithFork(DataModel fork)
         {
             if (simulation._killed) throw new SimulatedCrashException();
-            return base.SyncWithFork(fork);
+            if (!simulation.LoseNextSyncWithFork) return base.SyncWithFork(fork);
+            simulation.LoseNextSyncWithFork = false;
+            return Task.CompletedTask;
         }
 
     }
@@ -421,7 +472,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         }
     }
 
-    private sealed class KillablePendingMerges(SyncSimulation simulation, ProjectSnapshotService snapshots) : PendingMergeService(snapshots)
+    private sealed class KillablePendingMerges(SyncSimulation simulation, ProjectSnapshotService snapshots) : PendingMergeService(snapshots, NullLogger<PendingMergeService>.Instance)
     {
         public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project)
         {
@@ -440,6 +491,22 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         {
             simulation.CrashAt(CrashPoint.BeforeReplacingTheSnapshot);
             base.Finish(project);
+        }
+
+        public override void DeleteUnrecorded(FwDataProject project)
+        {
+            if (simulation._killed) throw new SimulatedCrashException();
+            base.DeleteUnrecorded(project);
+        }
+
+        protected override void SetAside(FwDataProject project, PendingMerge pendingMerge)
+        {
+            var killAfter = simulation.KillAfterSettingAside;
+            simulation.KillAfterSettingAside = null;
+            if (killAfter is not false) base.SetAside(project, pendingMerge);
+            if (killAfter is null) return;
+            simulation._killed = true;
+            throw new SimulatedCrashException();
         }
 
         protected override void Remove(FwDataProject project)
