@@ -256,11 +256,11 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     }
 
     /// <summary>Returns null if the sync was killed</summary>
-    public async Task<SyncJobResult?> SyncUnlessKilled()
+    public async Task<SyncJobResult?> SyncUnlessKilled(bool onlyHarmony = false)
     {
         try
         {
-            return await Sync();
+            return await Sync(onlyHarmony);
         }
         catch (SimulatedCrashException)
         {

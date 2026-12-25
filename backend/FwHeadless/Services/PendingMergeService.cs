@@ -20,7 +20,10 @@ namespace FwHeadless.Services;
 /// would write FieldWorks' values over what they have changed since.
 /// </param>
 /// <param name="BaseSnapshotHash">Of the project's snapshot that the merge started from. Null if an older version recorded the merge.</param>
-public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataWriteTimeBeforeSave, bool Sent = false, string? BaseSnapshotHash = null)
+/// <param name="BaseSnapshotWriteTime">Of the same file. Can be later than <paramref name="StartedAt"/>, if the clock was ahead when it was written.</param>
+/// <param name="FwDataHashBeforeSave">For a copy of the project folder that lost the times</param>
+public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataWriteTimeBeforeSave, bool Sent = false, string? BaseSnapshotHash = null,
+    DateTime BaseSnapshotWriteTime = default, string? FwDataHashBeforeSave = null)
 {
     /// <summary>The project was synced without this merge since. See <see cref="PendingMergeService.SetAside"/>.</summary>
     [JsonIgnore]
@@ -111,7 +114,9 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
         // The time can't be set here instead: liblcm refuses to save a file whose time has changed.
         if (DateTime.UtcNow - File.GetLastWriteTimeUtc(project.FilePath) < TimeSpan.FromSeconds(2)) await Task.Delay(TimeSpan.FromSeconds(2));
         var pendingMerge = new PendingMerge(Guid.NewGuid().ToString("N")[..8], DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(project.FilePath),
-            BaseSnapshotHash: await HashOf(ProjectSnapshotService.SnapshotPath(project)));
+            BaseSnapshotHash: await HashOf(ProjectSnapshotService.SnapshotPath(project)),
+            BaseSnapshotWriteTime: File.GetLastWriteTimeUtc(ProjectSnapshotService.SnapshotPath(project)),
+            FwDataHashBeforeSave: await HashOf(project.FilePath));
         // Written last, so when it exists, the snapshot is complete
         await WriteState(project, pendingMerge);
         return pendingMerge;
@@ -170,9 +175,20 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
         if (pendingMerge.BaseSnapshotHash is not null && pendingMerge.BaseSnapshotHash != await HashOf(projectSnapshot)) return true;
         // The same content can also be a new snapshot, if everything was changed back. And an older version recorded no hash.
         // In a copy of the folder that lost the times, the merge's own snapshot is too new as well, and the times say nothing.
-        return File.GetLastWriteTimeUtc(projectSnapshot) > pendingMerge.StartedAt.UtcDateTime
+        var writeTime = File.GetLastWriteTimeUtc(projectSnapshot);
+        return writeTime > pendingMerge.StartedAt.UtcDateTime
+            // Not !=, because tar keeps only whole seconds
+            && writeTime > pendingMerge.BaseSnapshotWriteTime
             && File.GetLastWriteTimeUtc(SnapshotPath(project)) <= pendingMerge.StartedAt.UtcDateTime;
     }
+
+    /// <summary>
+    /// Whether FwData is still as it was before this merge. Every other uncommitted change would otherwise be committed as this merge,
+    /// and then the merge would seem to have reached FieldWorks.
+    /// </summary>
+    public static async Task<bool> WasNeverSaved(FwDataProject project, PendingMerge pendingMerge) =>
+        !pendingMerge.MayBeSaved(project)
+        || (pendingMerge.FwDataHashBeforeSave is not null && pendingMerge.FwDataHashBeforeSave == await HashOf(project.FilePath));
 
     private static async Task<string?> HashOf(string path)
     {
@@ -206,7 +222,10 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
         Remove(project);
     }
 
-    /// <summary>The merge isn't in FwData (any more): the project's snapshot still fits, and the next merge starts over from it</summary>
+    /// <summary>
+    /// The merge isn't in FwData (any more), or it is there and in hg, and in the project's new snapshot. Not for one that may be uncommitted:
+    /// once the record is gone, nobody would send that. If the project's snapshot was replaced, leave it to <see cref="SetAside"/> then.
+    /// </summary>
     public virtual void Abandon(FwDataProject project) => Remove(project);
 
     protected virtual void Remove(FwDataProject project)
