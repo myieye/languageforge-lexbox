@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Xml.Linq;
 using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using Microsoft.Extensions.DependencyInjection;
@@ -221,17 +222,49 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         var ldml = XDocument.Load(Path.Combine(ldmls, $"{code}.ldml"));
         File.Delete(Path.Combine(ldmls, $"{code}.ldml"));
         var identity = ldml.Root!.Element("identity")!;
-        identity.Elements().Where(e => e.Name.LocalName is "script" or "special").Remove();
+        identity.Elements().Where(e => e.Name.LocalName is "script" or "variant" or "special").Remove();
         identity.Element("language")!.SetAttributeValue("type", "es");
         if (newCode == "es-Latn") identity.Element("language")!.AddAfterSelf(new XElement("script", new XAttribute("type", "Latn")));
-        else identity.Add(new XElement(Sil + "special", new XElement(Sil + "identity", new XAttribute("variantName", "new"))));
-        ldml.Save(Path.Combine(ldmls, $"{newCode}.ldml"));
+        else identity.Element("language")!.AddAfterSelf(new XElement("variant", new XAttribute("type", "x-new")));
+        var newFile = Path.Combine(ldmls, $"{newCode}.ldml");
+        ldml.Save(newFile);
 
         _fixture.FwDataApi = factory.GetFwDataMiniLcmApi(project, false);
         (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", newCode);
+        // liblcm renames a file whose content has another code, and then looks for the code in the SLDR, online
+        File.Exists(newFile).Should().BeTrue();
     }
 
-    private static readonly XNamespace Sil = "urn://www.sil.org/ldml/0.1";
+    /// <summary>liblcm can't always make up for a missing file. Here it takes the listed es-Latn for es, and doesn't find es-Latn.</summary>
+    [Fact]
+    public async Task AWritingSystemWhoseFileIsMissing_StopsTheSyncBeforeItChangesAnything()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("es", "Es"));
+        var entryId = (await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { ["en"] = "a", ["es"] = "text" } })).Id;
+        await EditFieldWorksFiles("es", "es-Latn");
+        await Sync();
+        await _fixture.CrdtApi.CreateEntry(new() { LexemeForm = { ["en"] = "from Lite" } });
+        var project = _fixture.FwDataApi.Project;
+        var factory = _fixture.Services.GetRequiredService<FwDataFactory>();
+        await factory.CloseProjectAsync(project);
+        var file = Path.Combine(project.ProjectFolder, "WritingSystemStore", "es-Latn.ldml");
+        File.Move(file, file + ".bad");
+        _fixture.FwDataApi = factory.GetFwDataMiniLcmApi(project, false);
+        var fwBefore = await File.ReadAllTextAsync(project.FilePath);
+        var crdtBefore = await CrdtContent();
+
+        (await FluentActions.Awaiting(Sync).Should().ThrowAsync<MissingWritingSystemException>()).WithMessage("*'es-Latn'*");
+
+        await factory.CloseProjectAsync(project);
+        (await File.ReadAllTextAsync(project.FilePath)).Should().Be(fwBefore);
+        (await CrdtContent()).Should().Be(crdtBefore);
+
+        File.Move(file + ".bad", file);
+        _fixture.FwDataApi = factory.GetFwDataMiniLcmApi(project, false);
+        await Sync();
+        foreach (var api in new IMiniLcmApi[] { _fixture.FwDataApi, _fixture.CrdtApi })
+            (await api.GetEntry(entryId))!.LexemeForm["es-Latn"].Should().Be("text");
+    }
 
     [Fact]
     public async Task ANewPrivateLanguage_KeepsItsNameInTheFiles()

@@ -1,4 +1,5 @@
 using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
 using FwHeadless.Services;
 using FwLiteProjectSync;
 using LexCore.Sync;
@@ -115,6 +116,19 @@ public class SyncWorkerTests
 
         result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
         result.Error.Should().Contain("'pt-br'").And.Contain("'pt-BR'");
+        h.Steps.Should().NotContain([StartPendingMerge, PostSendReceive, RegenerateSnapshot, MarkSent]);
+    }
+
+    [Fact]
+    public async Task ExecuteSync_MissingWritingSystem_TellsWhichAndSendsNothing()
+    {
+        using var h = new SyncWorkerTestHarness();
+        h.SyncException = new MissingWritingSystemException("es-x-new");
+
+        var result = await h.RunAsync(new SyncResult(CrdtChanges: 1, FwdataChanges: 1));
+
+        result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        result.Error.Should().Contain("'es-x-new'");
         h.Steps.Should().NotContain([StartPendingMerge, PostSendReceive, RegenerateSnapshot, MarkSent]);
     }
 

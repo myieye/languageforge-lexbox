@@ -364,7 +364,7 @@ public class SyncWorker(
                 ? await ImportFwData(miniLcmApi, fwdataApi)
                 : await MergeInFork(crdtProject, fwdataApi, projectSnapshot, projectCode);
         }
-        catch (WritingSystemCodeException e)
+        catch (Exception e) when (e is WritingSystemCodeException or MissingWritingSystemException)
         {
             activity?.SetStatus(ActivityStatusCode.Error, e.Message);
             return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);

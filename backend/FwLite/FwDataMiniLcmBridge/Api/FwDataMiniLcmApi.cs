@@ -120,14 +120,19 @@ public class FwDataMiniLcmApi(
     {
         var writingSystems = new WritingSystems
         {
-            Vernacular = WritingSystemContainer.CurrentVernacularWritingSystems.Select((definition, index) =>
-                FromLcmWritingSystem(definition, WritingSystemType.Vernacular, index)).ToArray(),
-            Analysis = WritingSystemContainer.CurrentAnalysisWritingSystems.Select((definition, index) =>
-                FromLcmWritingSystem(definition, WritingSystemType.Analysis, index)).ToArray()
+            Vernacular = Current(Cache.LangProject.CurVernWss, WritingSystemType.Vernacular),
+            Analysis = Current(Cache.LangProject.CurAnalysisWss, WritingSystemType.Analysis),
         };
         // Not used and not implemented in CRDT (also not done in GetWritingSystem())
         // CompleteExemplars(writingSystems);
         return Task.FromResult(writingSystems);
+
+        // Leaving out one that liblcm couldn't load would make it look removed, and a sync would remove it
+        WritingSystem[] Current(string codes, WritingSystemType type) =>
+            codes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select((code, index) =>
+                Cache.ServiceLocator.WritingSystemManager.TryGet(code, out var ws)
+                    ? FromLcmWritingSystem(ws, type, index)
+                    : throw new MissingWritingSystemException(code)).ToArray();
     }
 
     private WritingSystem FromLcmWritingSystem(CoreWritingSystemDefinition ws, WritingSystemType type, int index = default)
