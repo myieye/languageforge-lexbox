@@ -107,6 +107,19 @@ public abstract class MergeEntriesTestsBase : MiniLcmTestBase
         merged.Senses.Select(s => s.PartOfSpeechId).Should().Equal([Verb.Id, Noun.Id, Noun.Id], "the other senses keep theirs");
     }
 
+    /// <summary>In FieldWorks, senses with the same part of speech share it after a merge</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnotherPartOfSpeech_IsOnlyForItsOwnSense(bool none)
+    {
+        var chosen = none ? null : await Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "test adverb" } } });
+
+        var merged = await Merge(result => (result.Senses[0].PartOfSpeechId, result.Senses[0].PartOfSpeech) = (chosen?.Id, chosen));
+
+        merged.Senses.Select(s => s.PartOfSpeechId).Should().Equal(chosen?.Id, Noun.Id, Noun.Id, Verb.Id);
+    }
+
     [Fact]
     public async Task WhatWasntChosen_IsntFilledIn()
     {
@@ -173,7 +186,9 @@ public abstract class MergeEntriesTestsBase : MiniLcmTestBase
     public async Task LinksOfTheSource_AreLinksOfTheTarget()
     {
         var (component, complexForm, main, variant) = (await CreateEntry("component"), await CreateEntry("complex form"), await CreateEntry("main"), await CreateEntry("variant"));
+        var second = await CreateEntry("second");
         await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(Target, main));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(Target, second));
         await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(Source, component));
         await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, Source, Source.Senses[0].Id));
         await Api.CreateVariant(Variant.FromEntries(Source, main));
@@ -182,7 +197,7 @@ public abstract class MergeEntriesTestsBase : MiniLcmTestBase
 
         var merged = await Merge(null, (Source.Senses[0], Target.Senses[0]));
 
-        merged.Components.Select(c => c.ComponentEntryId).Should().Equal(main.Id, component.Id);
+        merged.Components.Select(c => c.ComponentEntryId).Should().Equal(main.Id, second.Id, component.Id);
         merged.ComplexForms.Should().ContainSingle().Which.Should().Match<ComplexFormComponent>(c =>
             c.ComplexFormEntryId == complexForm.Id && c.ComponentSenseId == Target.Senses[0].Id && c.ComponentHeadword == "target");
         merged.VariantOf.Should().ContainSingle().Which.Key().Should().Be((Target.Id, main.Id, null));
