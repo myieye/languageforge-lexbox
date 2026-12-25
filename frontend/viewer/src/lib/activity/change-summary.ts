@@ -114,10 +114,10 @@ function displayValue(value: unknown): string | undefined {
 }
 
 // An audio writing system stores a media URI (sil-media://…), never human-readable text. Mirrors the
-// backend WritingSystemId.IsAudio rule: script subtag Zxxx + the x-audio private-use variant.
+// backend WritingSystemId.IsAudio rule: script subtag Zxxx + a private-use subtag "audio", e.g. qaa-Zxxx-x-abc-audio.
 function isAudioWs(wsId: string): boolean {
   const id = wsId.toLowerCase();
-  return id.includes('-zxxx-') && id.includes('x-audio');
+  return id.includes('-zxxx-') && /-x-(.+-)?audio(-|$)/.test(id);
 }
 
 /** A media reference stored as a field value (audio recordings, and any other sil-media resource). */
