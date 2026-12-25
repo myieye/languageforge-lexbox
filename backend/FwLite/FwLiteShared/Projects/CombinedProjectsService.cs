@@ -279,7 +279,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         return Task.Run(async () =>
         {
             await startupProjectWarmup.WaitUntilDone();
-            await crdtProjectsService.DeleteProject(code);
+            await crdtProjectsService.DeleteProject(code, project => projectEventBus.PublishEvent(project, new ProjectDeletedEvent()));
         });
     }
 

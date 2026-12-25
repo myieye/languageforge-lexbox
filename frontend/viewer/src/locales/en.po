@@ -1939,10 +1939,12 @@ msgstr "Example fields"
 msgid "Example sentence"
 msgstr "Example sentence"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Example sentences"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
 msgstr "Example translations"
@@ -3493,6 +3495,7 @@ msgstr "part of speech"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "Part of speech"
 
@@ -3771,6 +3774,7 @@ msgstr "publication"
 #. Publication type/dictionary for entries
 #. Used to organize entries by which publication(s) they should appear in
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Publication"
 msgstr "Publication"
 
@@ -4273,6 +4277,7 @@ msgstr "semantic domain"
 #. Used to organize and filter entries by meaning category
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Semantic domain"
 msgstr "Semantic domain"
 
@@ -4331,6 +4336,10 @@ msgstr "Sense fields"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "senses"
 msgstr "senses"
+
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Senses"
+msgstr "Senses"
 
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)

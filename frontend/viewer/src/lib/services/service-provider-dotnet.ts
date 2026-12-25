@@ -53,7 +53,10 @@ export class DotNetServiceProvider {
   }
 }
 
-export function wrapInProxy<K extends ServiceKey>(dotnetObject: DotNet.DotNetObject, serviceName: K): LexboxServiceRegistry[K] {
+/**
+ * @param isGone Once true, calls never settle and don't reach .NET: whoever makes them is about to be torn down.
+ */
+export function wrapInProxy<K extends ServiceKey>(dotnetObject: DotNet.DotNetObject, serviceName: K, isGone?: () => boolean): LexboxServiceRegistry[K] {
   return new Proxy(dotnetObject, {
     get(target: DotNet.DotNetObject, prop: unknown) {
       if (typeof prop !== 'string') return undefined;
@@ -63,6 +66,7 @@ export function wrapInProxy<K extends ServiceKey>(dotnetObject: DotNet.DotNetObj
       if (prop === 'then') return undefined;
       const dotnetMethodName = uppercaseFirstLetter(prop);
       return async function proxyHandler(...args: unknown[]) {
+        if (isGone?.()) return new Promise(() => {});
         console.debug(`[Dotnet Proxy] Calling ${serviceName} method ${dotnetMethodName}`, args);
         args = transformArgs(args);
         try {

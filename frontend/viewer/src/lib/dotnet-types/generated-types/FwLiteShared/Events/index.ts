@@ -7,6 +7,7 @@ export * from './ICommentsChangedEvent';
 export * from './IEntriesChangedEvent';
 export * from './IFwEvent';
 export * from './IJsEventListener';
+export * from './IProjectDeletedEvent';
 export * from './IProjectEvent';
 export * from './IProjectRoleChangedEvent';
 export * from './ISyncEvent';
