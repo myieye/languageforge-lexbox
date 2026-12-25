@@ -7,6 +7,7 @@ export type ChangeType =
   | 'AddComplexFormTypeChange'
   | 'AddEntryComponentChange'
   | 'AddPublicationChange'
+  | 'AddReversalSenseChange'
   | 'AddSemanticDomainChange'
   | 'AddTranslationChange'
   | 'AddVariantChange'
@@ -21,6 +22,7 @@ export type ChangeType =
   | 'CreatePartOfSpeechChange'
   | 'CreatePluginChange'
   | 'CreatePublicationChange'
+  | 'CreateReversalEntryChange'
   | 'CreateSemanticDomainChange'
   | 'CreateSenseChange'
   | 'CreateSensePictureChange'
@@ -37,6 +39,7 @@ export type ChangeType =
   | 'MoveVariantWithSenseChange'
   | 'RemoveComplexFormTypeChange'
   | 'RemovePublicationChange'
+  | 'RemoveReversalSenseChange'
   | 'RemoveSemanticDomainChange'
   | 'RemoveSensePictureChange'
   | 'RemoveTranslationChange'
@@ -52,8 +55,10 @@ export type ChangeType =
   | 'SetMainPublicationChange'
   | 'SetOrderChange:ComplexFormComponent'
   | 'SetOrderChange:ExampleSentence'
+  | 'SetOrderChange:ReversalEntry'
   | 'SetOrderChange:Sense'
   | 'SetOrderChange:WritingSystem'
+  | 'SetParentChange:ReversalEntry'
   | 'SetPartOfSpeechChange'
   | 'UpdateSensePictureChange'
   | 'UpdateTranslationChange'
@@ -70,6 +75,7 @@ export type ChangeType =
   | 'delete:Plugin'
   | 'delete:Publication'
   | 'delete:RemoteResource'
+  | 'delete:ReversalEntry'
   | 'delete:SemanticDomain'
   | 'delete:Sense'
   | 'delete:UserComment'
@@ -82,6 +88,7 @@ export type ChangeType =
   | 'jsonPatch:MorphType'
   | 'jsonPatch:PartOfSpeech'
   | 'jsonPatch:Publication'
+  | 'jsonPatch:ReversalEntry'
   | 'jsonPatch:SemanticDomain'
   | 'jsonPatch:Sense'
   | 'jsonPatch:Variant'
@@ -94,6 +101,7 @@ export const knownChangeTypes = [
   'AddComplexFormTypeChange',
   'AddEntryComponentChange',
   'AddPublicationChange',
+  'AddReversalSenseChange',
   'AddSemanticDomainChange',
   'AddTranslationChange',
   'AddVariantChange',
@@ -108,6 +116,7 @@ export const knownChangeTypes = [
   'CreatePartOfSpeechChange',
   'CreatePluginChange',
   'CreatePublicationChange',
+  'CreateReversalEntryChange',
   'CreateSemanticDomainChange',
   'CreateSenseChange',
   'CreateSensePictureChange',
@@ -124,6 +133,7 @@ export const knownChangeTypes = [
   'MoveVariantWithSenseChange',
   'RemoveComplexFormTypeChange',
   'RemovePublicationChange',
+  'RemoveReversalSenseChange',
   'RemoveSemanticDomainChange',
   'RemoveSensePictureChange',
   'RemoveTranslationChange',
@@ -139,8 +149,10 @@ export const knownChangeTypes = [
   'SetMainPublicationChange',
   'SetOrderChange:ComplexFormComponent',
   'SetOrderChange:ExampleSentence',
+  'SetOrderChange:ReversalEntry',
   'SetOrderChange:Sense',
   'SetOrderChange:WritingSystem',
+  'SetParentChange:ReversalEntry',
   'SetPartOfSpeechChange',
   'UpdateSensePictureChange',
   'UpdateTranslationChange',
@@ -157,6 +169,7 @@ export const knownChangeTypes = [
   'delete:Plugin',
   'delete:Publication',
   'delete:RemoteResource',
+  'delete:ReversalEntry',
   'delete:SemanticDomain',
   'delete:Sense',
   'delete:UserComment',
@@ -169,6 +182,7 @@ export const knownChangeTypes = [
   'jsonPatch:MorphType',
   'jsonPatch:PartOfSpeech',
   'jsonPatch:Publication',
+  'jsonPatch:ReversalEntry',
   'jsonPatch:SemanticDomain',
   'jsonPatch:Sense',
   'jsonPatch:Variant',

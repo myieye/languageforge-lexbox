@@ -111,6 +111,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtCommentApi>();
         services.AddScoped<CrdtPluginApi>();
         services.AddScoped<CrdtCustomFieldApi>();
+        services.AddScoped<CrdtReversalEntryApi>();
 
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
@@ -395,6 +396,15 @@ public static class LcmCrdtKernel
                 builder.Property(p => p.Contexts).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
                 builder.Property(p => p.Requires).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
             })
+            .Add<ReversalEntry>(builder =>
+            {
+                // No foreign keys: the stored parent and senses may be deleted
+                builder.Property(r => r.WritingSystem).UseCollation("NOCASE");
+                builder.Property(r => r.SenseIds)
+                    .HasColumnType("jsonb")
+                    .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => JsonSerializer.Deserialize<List<Guid>>(json, (JsonSerializerOptions?)null) ?? new());
+            })
             .Add<CommentThread>(builder =>
             {
                 builder.HasIndex(t => new { t.SubjectType, t.SubjectId });
@@ -523,7 +533,8 @@ public static class LcmCrdtKernel
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
-            .Add(ComponentLinksModelVersion, "Component links", v => v
+            // Major, because apps with an older version dropped changes that they had received in camelCase. Only a full rebuild brings them back
+            .AddMajor(ComponentLinksModelVersion, "Component links", v => v
                 //a link takes its entry from its sense, and loops through a sense are kept. Only for links added from this version on
                 .Change<AddEntryComponentChange>())
             .Add(4, "Variants", v => v
@@ -545,7 +556,15 @@ public static class LcmCrdtKernel
                 .Change<DeleteChange<CustomFieldDefinition>>()
                 .Change<SetCustomFieldTextChange<Entry>>()
                 .Change<SetCustomFieldTextChange<Sense>>()
-                .Change<SetCustomFieldTextChange<ExampleSentence>>());
+                .Change<SetCustomFieldTextChange<ExampleSentence>>())
+            .Add(6, "Reversal entries", v => v
+                .Change<CreateReversalEntryChange>()
+                .Change<JsonPatchChange<ReversalEntry>>()
+                .Change<DeleteChange<ReversalEntry>>()
+                .Change<SetReversalEntryParentChange>()
+                .Change<Changes.SetOrderChange<ReversalEntry>>()
+                .Change<AddReversalSenseChange>()
+                .Change<RemoveReversalSenseChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

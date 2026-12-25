@@ -106,4 +106,10 @@ public partial class ResumableImportApi(IMiniLcmApi api) : IMiniLcmApi
         var list = await entries.Where(e => !cache.ContainsKey(e.Id.ToString())).ToArrayAsync();
         await _api.BulkCreateEntries(list.ToAsyncEnumerable());
     }
+
+    async Task IMiniLcmWriteApi.CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        var cache = await EnsureCached(nameof(IMiniLcmWriteApi.CreateReversalEntries), _api.GetReversalEntries());
+        await _api.CreateReversalEntries([.. reversalEntries.Where(e => !cache.ContainsKey(e.Id.ToString()))]);
+    }
 }

@@ -83,6 +83,7 @@
       variantTypes: $t`variant types`,
       morphTypes: $t`morph types`,
       writingSystems: $t`writing systems`,
+      reversalEntries: $t`reversal entries`,
       customViews: $t`custom views`,
       customFields: $t`custom fields`,
       plugins: $t`plugins`,
@@ -111,6 +112,7 @@
       writingSystem: $t`writing system`,
       plugin: $t`plugin`,
       morphType: $t`morph type`,
+      reversalEntry: $t`reversal entry`,
       customView: $t`custom view`,
       customFieldDefinition: $t`custom field`,
     };

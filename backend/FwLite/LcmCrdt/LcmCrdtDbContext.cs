@@ -35,6 +35,8 @@ public class LcmCrdtDbContext(
     public IQueryable<Publication> Publications => Set<Publication>().AsNoTracking();
     public IQueryable<CustomView> CustomViews => Set<CustomView>().AsNoTracking();
     public IQueryable<Plugin> Plugins => Set<Plugin>().AsNoTracking();
+    public IQueryable<ReversalEntry> ReversalEntries => Set<ReversalEntry>().AsNoTracking();
+    public IQueryable<ReversalEntrySense> ReversalEntrySenses => Set<ReversalEntrySense>().AsNoTracking();
     public IQueryable<CommentThread> CommentThreads => Set<CommentThread>().AsNoTracking();
     public IQueryable<UserComment> UserComments => Set<UserComment>().AsNoTracking();
     public DbSet<UnreadComment> UnreadComments => Set<UnreadComment>();
@@ -51,6 +53,10 @@ public class LcmCrdtDbContext(
 
         var entrySearchModel = modelBuilder.Entity<EntrySearchRecord>();
         entrySearchModel.ToTable(nameof(EntrySearchRecord), tb => tb.ExcludeFromMigrations());
+
+        var reversalEntrySenseModel = modelBuilder.Entity<ReversalEntrySense>();
+        reversalEntrySenseModel.ToTable(nameof(ReversalEntrySense), tb => tb.ExcludeFromMigrations());
+        reversalEntrySenseModel.HasKey(r => new { r.SenseId, r.ReversalEntryId });
 
         var morphTypeModel = modelBuilder.Entity<MorphType>();
         morphTypeModel.HasIndex(m => m.Kind).IsUnique();

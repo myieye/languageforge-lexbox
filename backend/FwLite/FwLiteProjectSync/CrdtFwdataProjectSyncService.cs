@@ -117,7 +117,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot);
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, fwdata);
         syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + repairedLinks };
 
         if (!dryRun)
@@ -182,9 +182,10 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <item>What entries refer to is synced before the entries, and only then are the entries read: deleting a type takes it off them.</item>
     /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
     /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
+    /// <item>Reversal entries come last, one way: by then FieldWorks has unlinked the senses that were deleted in FW Lite.</item>
     /// </list>
     /// </remarks>
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, FwDataMiniLcmApi fwdata)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
@@ -234,6 +235,13 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
         fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(currentFwDataEntries, crdtVariantTypes),
             WithoutOtherVariantTypes(crdtEntries, crdtVariantTypes), fwdataApi);
+
+        // Last and one way, FieldWorks to FW Lite. By now FieldWorks has unlinked the senses that were deleted in FW Lite.
+        // A sense that FW Lite doesn't have, for example in a dry run, would look like a new link at every sync.
+        var crdtSenseIds = crdtEntries.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
+        var fwDataReversalEntries = fwdata.ReadReversalEntries();
+        foreach (var reversalEntry in fwDataReversalEntries.Entries) reversalEntry.SenseIds.RemoveAll(id => !crdtSenseIds.Contains(id));
+        crdtChanges += await ReversalEntrySync.Sync(fwDataReversalEntries.Entries, fwDataReversalEntries.UnreadIds.ToHashSet(), crdtApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
     }

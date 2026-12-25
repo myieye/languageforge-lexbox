@@ -2,6 +2,10 @@ using MiniLcm.Models;
 
 namespace MiniLcm;
 
+/// <param name="ReversalEntries">
+/// Null means not known: the snapshot is from before reversal entries were synced. Nothing reads it from a stored snapshot yet,
+/// because the sync goes one way. It is there so that a sync in both directions can tell on which side an entry changed.
+/// </param>
 public record ProjectSnapshot(
     Entry[] Entries,
     PartOfSpeech[] PartsOfSpeech,
@@ -10,7 +14,8 @@ public record ProjectSnapshot(
     ComplexFormType[] ComplexFormTypes,
     MorphType[] MorphTypes,
     WritingSystems WritingSystems,
-    VariantType[] VariantTypes)
+    VariantType[] VariantTypes,
+    ReversalEntry[]? ReversalEntries = null)
 {
     // Snapshots from before variants have none
     public VariantType[] VariantTypes { get; init; } = VariantTypes ?? [];

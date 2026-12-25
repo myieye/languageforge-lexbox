@@ -16,12 +16,28 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224174825_AddCustomFields";
+    public override string LastMigrationId => "20261225063426_AddReversalEntries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
+
+        modelBuilder.Entity("LcmCrdt.Data.ReversalEntrySense", b =>
+            {
+                b.Property<Guid>("SenseId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ReversalEntryId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("SenseId", "ReversalEntryId");
+
+                b.ToTable("ReversalEntrySense", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
 
         modelBuilder.Entity("LcmCrdt.Data.UnreadComment", b =>
             {
@@ -590,6 +606,48 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Publication");
             });
 
+        modelBuilder.Entity("MiniLcm.Models.ReversalEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Form")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<double>("Order")
+                    .HasColumnType("REAL");
+
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("PartOfSpeechId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("SenseIds")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("WritingSystem")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("ReversalEntry");
+            });
+
         modelBuilder.Entity("MiniLcm.Models.SemanticDomain", b =>
             {
                 b.Property<Guid>("Id")
@@ -1141,6 +1199,14 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.Publication", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.ReversalEntry", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.ReversalEntry", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 

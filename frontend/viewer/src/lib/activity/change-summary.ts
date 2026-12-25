@@ -25,6 +25,7 @@ export type BulkNoun =
   | 'variantTypes'
   | 'morphTypes'
   | 'writingSystems'
+  | 'reversalEntries'
   | 'customViews'
   | 'customFields'
   | 'plugins';
@@ -303,6 +304,10 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateVariantTypeChange: (c) => [{kind: 'createObject', object: 'variantType', label: labelOf(prop(c, 'name'))}],
   CreateWritingSystemChange: (c) => [{kind: 'createObject', object: 'writingSystem', label: labelOf(prop(c, 'name'))}],
   CreateMorphTypeChange: (c) => [{kind: 'createObject', object: 'morphType', label: labelOf(prop(c, 'name'))}],
+  CreateReversalEntryChange: (c) => [{kind: 'createObject', object: 'reversalEntry', label: labelOf(prop(c, 'form'))}],
+  AddReversalSenseChange: () => [{kind: 'editObject', object: 'reversalEntry'}],
+  RemoveReversalSenseChange: () => [{kind: 'editObject', object: 'reversalEntry'}],
+  'SetParentChange:ReversalEntry': () => [{kind: 'editObject', object: 'reversalEntry'}],
   CreateCustomViewChange: (c) => [{kind: 'createObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
   EditCustomViewChange: (c) => [{kind: 'editObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
   CreateCustomFieldDefinitionChange: (c) => [{kind: 'createObject', object: 'customFieldDefinition', label: displayValue(prop(c, 'label'))}],
@@ -374,6 +379,7 @@ export function describeChange(changeEntity: IChangeEntity): ChangeFact[] {
   if (type.startsWith('delete:')) return deleteFacts(type.slice('delete:'.length));
   if (type.startsWith('SetOrderChange:')) {
     const collection = ORDER_COLLECTION[type.slice('SetOrderChange:'.length)];
+    if (type === 'SetOrderChange:ReversalEntry') return [{kind: 'editObject', object: 'reversalEntry'}];
     return collection ? [{kind: 'reorder', collection}] : [{kind: 'unknown'}];
   }
 
@@ -563,6 +569,7 @@ const BULK_CREATE_NOUNS: Record<string, BulkNoun> = {
   CreateVariantTypeChange: 'variantTypes',
   CreateMorphTypeChange: 'morphTypes',
   CreateWritingSystemChange: 'writingSystems',
+  CreateReversalEntryChange: 'reversalEntries',
   CreateCustomViewChange: 'customViews',
   CreateCustomFieldDefinitionChange: 'customFields',
   CreatePluginChange: 'plugins',

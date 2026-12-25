@@ -2912,6 +2912,8 @@ msgstr ""
 #. Short description under a field name in the Tasks list. Neither = neither of the two fields the task is named after.
 #: src/project/tasks/tasks-service.ts
 msgid "For words that have neither yet"
+#: src/lib/entry-editor/diff-view/diff-fields.ts
+msgid "Form"
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -5227,6 +5229,12 @@ msgstr ""
 
 #: src/project/browse/SearchFilter.svelte
 msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
+#: src/lib/activity/ChangeSummary.svelte
+msgid "reversal entries"
+msgstr ""
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "reversal entry"
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -6938,6 +6946,7 @@ msgid "Writing System"
 msgstr "Système d'écriture"
 
 #. Field label in the activity change-preview diff for a writing system. "Writing system code" is the technical identifier (e.g. "en", "fr-Latn"), distinct from its display name.
+#: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Writing system code"
 msgstr ""

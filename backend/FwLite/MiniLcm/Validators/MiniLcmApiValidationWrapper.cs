@@ -756,6 +756,26 @@ public partial class MiniLcmApiValidationWrapper(
 
     #endregion
 
+    #region ReversalEntry
+
+    // Written by the sync only, which passes on what FieldWorks has
+    public Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        return _api.CreateReversalEntries(reversalEntries);
+    }
+
+    public Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
+    {
+        return _api.UpdateReversalEntries(updates);
+    }
+
+    public Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
+    {
+        return _api.DeleteReversalEntries(ids);
+    }
+
+    #endregion
+
     #region Plugin
 
     public async Task<Plugin> CreatePlugin(Plugin plugin)

@@ -47,6 +47,7 @@ internal static class ActivityChangeInfoResolver
         var morphTypeIds = new HashSet<Guid>();
         var customFieldIds = new HashSet<Guid>();
         var writingSystemIds = new HashSet<Guid>();
+        var reversalEntryIds = new HashSet<Guid>();
         var customViewIds = new HashSet<Guid>();
         var pluginIds = new HashSet<Guid>();
         var commentThreadIds = new HashSet<Guid>();
@@ -107,6 +108,7 @@ internal static class ActivityChangeInfoResolver
             f => new CustomFieldDefinition { Id = f.Id, Class = f.Class, Type = f.Type, Name = f.Name, Label = f.Label });
         var writingSystemsById = await LoadNamed<WritingSystem>(db, writingSystemIds,
             w => new WritingSystem { Id = w.Id, WsId = w.WsId, Name = w.Name, Abbreviation = w.Abbreviation, Font = w.Font, Type = w.Type });
+        var reversalEntries = await LoadNamed<ReversalEntry>(db, reversalEntryIds, r => new ReversalEntry { Id = r.Id, WritingSystem = r.WritingSystem, Form = r.Form });
         var customViews = await LoadNamed<CustomView>(db, customViewIds, v => new CustomView { Id = v.Id, Name = v.Name });
         var plugins = await LoadNamed<Plugin>(db, pluginIds, p => new Plugin { Id = p.Id, Name = p.Name, MediaUri = p.MediaUri });
 
@@ -213,6 +215,8 @@ internal static class ActivityChangeInfoResolver
                     return ObjectInfo(CustomFieldLabel(customField));
                 case nameof(WritingSystem) when writingSystemsById.TryGetValue(id, out var ws):
                     return ObjectInfo(NullIfEmpty(ws.Name));
+                case nameof(ReversalEntry) when reversalEntries.TryGetValue(id, out var reversalEntry):
+                    return ObjectInfo(Label(reversalEntry.Form));
                 case nameof(CustomView) when customViews.TryGetValue(id, out var view):
                     return ObjectInfo(NullIfEmpty(view.Name));
                 case nameof(Plugin) when plugins.TryGetValue(id, out var plugin):

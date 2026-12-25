@@ -2669,5 +2669,50 @@
       ]
     },
     "EntityId": "3aaedbe0-02a9-93eb-0a4c-2e59f5c15d17"
+  },
+  {
+    "$type": "CreateReversalEntryChange",
+    "WritingSystem": "bnp",
+    "Form": {
+      "gwf": "Executive"
+    },
+    "ParentId": "8b7edfc3-0b2d-d717-df68-fcd4285d133f",
+    "Order": 0.8451008800835473,
+    "PartOfSpeechId": "409b0845-db50-2262-0454-e2a3c43a1e36",
+    "SenseIds": [
+      "83af3f3d-81da-5097-e9bd-3e714c9adb48",
+      "b5a9df06-7a39-01ab-8b26-e7e2c6b94650"
+    ],
+    "EntityId": "e9b3b885-6253-9174-2e68-9dbca4f31890"
+  },
+  {
+    "$type": "jsonPatch:ReversalEntry",
+    "PatchDocument": [],
+    "EntityId": "9535a7a8-0360-fa28-1451-ba804c8ed8df"
+  },
+  {
+    "$type": "delete:ReversalEntry",
+    "EntityId": "9087fc7c-c1d6-5f72-dcf5-a3f443a53c65"
+  },
+  {
+    "$type": "SetParentChange:ReversalEntry",
+    "ParentId": "bb0919f2-1c6a-9303-f7f9-6320d871acc7",
+    "EntityId": "79f2c512-f993-a8f6-0163-f4a0d2f42dd1"
+  },
+  {
+    "$type": "SetOrderChange:ReversalEntry",
+    "Order": 0.9322160769204063,
+    "EntityId": "877c2d86-9971-aba2-0238-9b47c1755c1f"
+  },
+  {
+    "$type": "AddReversalSenseChange",
+    "SenseId": "93de9408-32a6-fc89-2a9d-7ba54f8d3719",
+    "AfterSenseId": "7b833630-5412-13ab-d631-164920a4a09d",
+    "EntityId": "5384fa32-10ad-5ee6-175f-651fe8307b92"
+  },
+  {
+    "$type": "RemoveReversalSenseChange",
+    "SenseId": "75a18dab-505b-e3de-a8e5-0205e1aac692",
+    "EntityId": "889a6a6d-49b5-d241-4a4d-850f8ba9c830"
   }
 ]

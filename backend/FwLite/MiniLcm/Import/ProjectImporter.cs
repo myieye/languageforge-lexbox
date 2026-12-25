@@ -7,7 +7,7 @@ namespace MiniLcm.Import;
 /// <summary>
 /// Populates <paramref name="importTo"/> from a <see cref="ProjectSnapshot"/> in dependency order
 /// (writing systems → parts of speech → publications → complex-form types → variant types →
-/// morph types → semantic domains → entries). Both FwData→CRDT import and template-based project creation funnel
+/// morph types → semantic domains → entries → reversal entries). Both FwData→CRDT import and template-based project creation funnel
 /// through here, so the ordering and the create-vs-update rules live in exactly one place.
 /// </summary>
 public class ProjectImporter(ILogger<ProjectImporter> logger)
@@ -57,6 +57,12 @@ public class ProjectImporter(ILogger<ProjectImporter> logger)
 
         logger.LogInformation("Importing {Count} entries", snapshot.Entries.Length);
         await importTo.BulkCreateEntries(snapshot.Entries.ToAsyncEnumerable());
+
+        if (snapshot.ReversalEntries is { } reversalEntries)
+        {
+            logger.LogInformation("Importing {Count} reversal entries", reversalEntries.Length);
+            await importTo.CreateReversalEntries(reversalEntries);
+        }
 
         logger.LogInformation("Completed project import");
     }

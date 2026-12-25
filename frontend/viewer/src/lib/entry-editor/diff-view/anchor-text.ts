@@ -44,14 +44,15 @@ export function exampleAnchor(ws: WsService, view: View, before?: IExampleSenten
   return {before: sentence(before), after: sentence(after)};
 }
 
-type Named = {name?: IMultiString | string; label?: string; code?: string; wsId?: string};
+type Named = {name?: IMultiString | string; form?: IMultiString; label?: string; code?: string; wsId?: string};
 
-/** One field per object type names it: a semantic domain goes by "code name", a writing system by its name plus its code. */
+/** One field per object type names it: a semantic domain goes by "code name", a writing system by its name plus its code, a reversal entry by its form. */
 export function objectAnchor(ws: WsService, type: ObjectType, before?: object, after?: object): AnchorText {
   function label(object: object | undefined): string | undefined {
     if (!object) return undefined;
-    const {name, label: fieldLabel, code} = object as Named;
+    const {name: ownName, form, label: fieldLabel, code} = object as Named;
     if (type === 'CustomFieldDefinition') return fieldLabel || undefined;
+    const name = type === 'ReversalEntry' ? form : ownName;
     const text = typeof name === 'string' ? name : name && ws.pickBestAlternative(name, 'analysis');
     if (type === 'SemanticDomain') return [code, text].filter(Boolean).join(' ') || undefined;
     return text || undefined;
