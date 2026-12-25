@@ -22,14 +22,14 @@ public class ReversalEntryTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", Cache.ServiceLocator.ActionHandler, action);
     }
 
-    private IReversalIndex NewIndex(string writingSystem)
+    private IReversalIndex NewIndex(string? writingSystem)
     {
         IReversalIndex index = null!;
         Edit(() =>
         {
             index = Cache.ServiceLocator.GetInstance<IReversalIndexFactory>().Create();
             Cache.LangProject.LexDbOA.ReversalIndexesOC.Add(index);
-            index.WritingSystem = writingSystem;
+            if (writingSystem is not null) index.WritingSystem = writingSystem;
         });
         return index;
     }
@@ -149,9 +149,36 @@ public class ReversalEntryTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
         (await Ids("fr")).Should().BeEquivalentTo([french.Guid]);
         (await Ids("de")).Should().BeEmpty();
         (await Ids(null)).Should().BeEquivalentTo([spanish.Guid, moreSpanish.Guid, french.Guid]);
+        (await Api.GetReversalEntries().ToArrayAsync()).Select(e => (e.Id, e.WritingSystem.Code))
+            .Should().BeEquivalentTo([(spanish.Guid, "es-MX"), (moreSpanish.Guid, "es-MX"), (french.Guid, "fr")]);
 
         async Task<Guid[]> Ids(WritingSystemId? writingSystem) =>
             await Api.GetReversalEntries(writingSystem).Select(e => e.Id).ToArrayAsync();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not a code!")]
+    public async Task AnIndexWithoutAValidWritingSystemDoesNotBlockTheOthers(string? damagedCode)
+    {
+        NewReversalEntry(NewIndex(damagedCode), "unreachable");
+        var french = NewReversalEntry(NewIndex("fr"), "fruit");
+
+        (await Api.GetReversalEntries("fr").ToArrayAsync()).Should().ContainSingle().Which.Id.Should().Be(french.Guid);
+
+        // skipping the damaged index here would look like its entries were deleted
+        var readAll = async () => await Api.GetReversalEntries().ToArrayAsync();
+        await readAll.Should().ThrowAsync<ArgumentException>();
+    }
+
+    [Fact]
+    public async Task APartOfSpeechFromTheMainListIsKept()
+    {
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "noun" } } });
+        var entry = NewReversalEntry(NewIndex("es"), "fruit");
+        Edit(() => entry.PartOfSpeechRA = Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(partOfSpeech.Id));
+
+        (await Api.GetReversalEntry(entry.Guid))!.PartOfSpeechId.Should().Be(partOfSpeech.Id);
     }
 
     [Fact]
@@ -175,13 +202,13 @@ public class ReversalEntryTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
         var spanish = NewIndex("es");
         var parent = NewReversalEntry(spanish, "fruit", b);
         var subentry = NewSubentry(parent, "apple", a);
-        var french = NewReversalEntry(NewIndex("fr"), "pomme", b, a);
+        var withoutForm = NewReversalEntry(NewIndex("fr"), form: null, b, a);
 
         var entries = await Api.GetReversalEntriesForSense(a.Guid).ToArrayAsync();
 
         entries.Should().BeEquivalentTo([
             await Api.GetReversalEntry(subentry.Guid),
-            await Api.GetReversalEntry(french.Guid)
+            await Api.GetReversalEntry(withoutForm.Guid)
         ]);
     }
 

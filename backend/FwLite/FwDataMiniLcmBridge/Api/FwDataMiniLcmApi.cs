@@ -732,7 +732,8 @@ public class FwDataMiniLcmApi(
     {
         // LibLCM allows two indexes with the same writing system, so don't stop at the first one
         return Cache.LangProject.LexDbOA.ReversalIndexesOC
-            .Where(index => writingSystem is null || new WritingSystemId(index.WritingSystem) == writingSystem)
+            // compared as text, so that an index with a missing or invalid code doesn't stop the others from being read
+            .Where(index => writingSystem is null || string.Equals(index.WritingSystem, writingSystem.Value.Code, StringComparison.OrdinalIgnoreCase))
             .SelectMany(index => index.EntriesOC)
             .SelectMany(WithSubentries)
             .ToAsyncEnumerable()
