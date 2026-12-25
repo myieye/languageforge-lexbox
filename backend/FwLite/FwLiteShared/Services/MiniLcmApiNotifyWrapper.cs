@@ -285,11 +285,27 @@ public partial class MiniLcmApiNotifyWrapper(
         await using var _ = BeginTrackingChanges();
         var entry = await _api.GetEntry(entryId);
         await _api.DeleteSense(entryId, senseId);
-        NotifyEntriesChanged([
-            entryId,
-            .. (entry?.ComplexForms ?? []).Where(c => c.ComponentSenseId == senseId).Select(c => c.ComplexFormEntryId),
-            .. (entry?.Variants ?? []).Where(v => v.MainSenseId == senseId).Select(v => v.VariantEntryId),
-        ]);
+        NotifyEntriesChanged([entryId, .. EntriesLinkedToSense(entry, senseId)]);
+    }
+
+    private static Guid[] EntriesLinkedToSense(Entry? entry, Guid senseId) =>
+    [
+        .. (entry?.ComplexForms ?? []).Where(c => c.ComponentSenseId == senseId).Select(c => c.ComplexFormEntryId),
+        .. (entry?.Variants ?? []).Where(v => v.MainSenseId == senseId).Select(v => v.VariantEntryId),
+    ];
+
+    Task IMiniLcmWriteApi.MoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind) =>
+        MoveSense(entryId, senseId, kind, () => _api.MoveSense(entryId, senseId, position, kind));
+
+    Task IMiniLcmWriteApi.SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind) =>
+        MoveSense(entryId, senseId, kind, () => _api.SubmitMoveSense(entryId, senseId, position, kind));
+
+    // The entries that link to the sense show the entry it is in
+    private async Task MoveSense(Guid entryId, Guid senseId, MoveKind kind, Func<Task> move)
+    {
+        var from = kind == MoveKind.Reparent && await _api.GetSense(senseId) is { } sense ? await _api.GetEntry(sense.EntryId) : null;
+        await move();
+        NotifyEntriesChanged([entryId, .. from is null ? Array.Empty<Guid>() : [from.Id, .. EntriesLinkedToSense(from, senseId)]]);
     }
 
     async Task IMiniLcmWriteApi.DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)

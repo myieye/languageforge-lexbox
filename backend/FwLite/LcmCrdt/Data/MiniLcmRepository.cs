@@ -83,11 +83,8 @@ public class MiniLcmRepository(
     public IQueryable<Entry> Entries => dbContext.Entries.ToLinqToDB();
     public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents;
     public IQueryable<ComplexFormType> ComplexFormTypes => dbContext.ComplexFormTypes;
-    /// <summary>
-    /// Without links to a sense of the variant itself, which appear when the sense moves there: FieldWorks shows none either.
-    /// Not through EF Core, which can't read <see cref="Variant.MainEntryId"/>
-    /// </summary>
-    public IQueryable<Variant> Variants => dbContext.Variants.ToLinqToDB().Where(v => v.MainEntryId != v.VariantEntryId);
+    /// <summary>Without links to a sense of the variant itself, which appear when the sense moves there: FieldWorks shows none either</summary>
+    public IQueryable<Variant> Variants => dbContext.Variants.Where(v => v.MainEntryId != v.VariantEntryId);
     public IQueryable<VariantType> VariantTypes => dbContext.VariantTypes;
     public IQueryable<MorphType> MorphTypes => dbContext.MorphTypes;
     public IQueryable<Sense> Senses => dbContext.Senses;
@@ -357,7 +354,7 @@ public class MiniLcmRepository(
     public async Task<EntryContents> GetContents(params Guid[] entryIds)
     {
         // Also the variants that are hidden, because they point at a sense of their own
-        var allVariants = dbContext.Variants.ToLinqToDB();
+        var allVariants = dbContext.Variants;
         return await dbContext.Database.InReadTransaction(async () =>
         {
             var senses = await AsyncExtensions.ToArrayAsync(dbContext.Senses.ToLinqToDB().Where(s => entryIds.Contains(s.EntryId)));

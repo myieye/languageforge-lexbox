@@ -1,6 +1,7 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Merging;
 using MiniLcm.Media;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -149,6 +150,13 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         "B#t(a1+late b1#ta:ea:eb+pa+pb) C() D() C>B D~b1",
         "B#t(b1#ta:ea:eb+late+pa+pb) C() D() C>B D~b1");
 
+    [Fact]
+    public async Task OnlyTheMeaningItWasMergedInto_GetsThePictures()
+    {
+        await devices.Ann.Commit(devices.Now(), [Sense("d1", "D"), .. Merge("A", "B", ("a1", "b1")), new TakeMergedChange<Sense>(Id("d1"), Id("a1"))]);
+        (await Result()).Should().Be("B#t(b1#ta:ea:eb+pa+pb) C() D(d1) C>B D~b1");
+    }
+
     /// <summary>
     /// Known limit: what comes after the merge stays with the deleted ones, as an edit of a field does. It is there again after an undo.
     /// </summary>
@@ -182,6 +190,18 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(Next(1), new RemoveSensePictureChange(Id("pa"), Id("b1")));
         await devices.Ben.Commit(Next(2), Merge("A", "B", ("a1", "b1")));
         (await Result()).Should().StartWith("B#t(b1#ta:ea:eb+pb)");
+    }
+
+    /// <summary>A sync with FieldWorks moves a picture by creating it again, with the same id</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APictureThatIsInTheOtherMeaningAlready_IsThereOnce(bool beforeTheMerge)
+    {
+        var (first, second) = (devices.Now(), devices.Now());
+        await devices.Ann.Commit(beforeTheMerge ? second : first, Merge("A", "B", ("a1", "b1")));
+        await devices.Ben.Commit(beforeTheMerge ? first : second, Picture("pa", beforeTheMerge ? "b1" : "a1"));
+        (await Result()).Should().Be("B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
     }
 
     [Fact]
@@ -293,6 +313,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     {
         await OneAfterTheOther([], () => Merge("A", "B", ("a1", "b1")));
         (await devices.Ann.Words()).Examples.Where(e => _names.ContainsKey(e.Id)).OrderBy(e => e.Order).Select(e => _names[e.Id]).Should().Equal("eb", "ea");
+        (await devices.Ann.Latest(Id("b1"))).Should().BeOfType<Sense>().Which.Pictures.OrderBy(p => p.Order).Select(p => _names[p.Id]).Should().Equal("pb", "pa");
     }
 
     [Fact]
@@ -371,6 +392,16 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("b1"), Id("C"), 1), new DeleteChange<Entry>(Id("B")));
         await devices.Ben.Commit(devices.Now(), Picture("late", "a1"));
         (await Result()).Should().StartWith("C(a1+late b1#ta:ea:eb+pa+pb) D()");
+    }
+
+    [Fact]
+    public async Task UndoOfAMeaning_WhoseWordWasMerged_PutsItIntoTheRemainingWord()
+    {
+        await devices.Ann.Commit(devices.Now(), EntryMerge.CombineSenses(_words, Id("a1"), Id("b1")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "C"));
+        await devices.Ann.Commit(devices.Now(), new UndoSenseMergeChange(Id("a1"), Id("A"), Id("b1"), [Id("pa")]), new RemoveSensePictureChange(Id("pa"), Id("b1")));
+        (await Result()).Should().Be("B(b1#ta:ea:eb+pb) C#t(a1+pa) D() D~b1");
     }
 
     [Fact]
