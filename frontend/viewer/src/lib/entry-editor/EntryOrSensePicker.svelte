@@ -217,10 +217,10 @@
       {/if}
     </div>
 
-    <Dialog.Footer class="sticky bottom-0 gap-0 flex-col! items-stretch! bg-background border rounded rounded-b-none border-b-0 scale-[1.02] overflow-x-hidden h-fit">
+    <Dialog.Footer class="sticky bottom-0 -mx-6 gap-0 flex-col! items-stretch! bg-background border-t overflow-x-hidden h-fit">
       {#if !onlyEntries && selectedEntry}
         {@const disabledEntry = disableEntry?.(selectedEntry)}
-        <div class="pointer-events-auto px-2 pt-2 max-w-full max-h-[min(calc(100cqh-13rem),20rem)] overflow-y-auto overscroll-contain">
+        <div class="pointer-events-auto px-6 pt-2 max-w-full max-h-[min(calc(100cqh-13rem),20rem)] overflow-y-auto overscroll-contain">
           <Collapsible.Root bind:open={isEntryOrSenseOpen}>
             <Collapsible.Trigger class={cn(buttonVariants({variant: 'ghost', size: 'sm'}), 'w-full justify-between text-muted-foreground')}>
               <span class="flex items-center gap-1.5 truncate">
@@ -277,7 +277,7 @@
         onCancel={() => open = false}
         onSubmit={onPick}
         submitLabel={$t`Select ${selectedSense ? pt($t`Sense`, $t`Meaning`, viewService.currentView) : pt($t`Entry`, $t`Word`, viewService.currentView)}`}
-        class="p-4"
+        class="px-6 py-4"
       />
 
     </Dialog.Footer>
