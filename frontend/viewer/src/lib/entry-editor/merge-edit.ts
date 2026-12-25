@@ -67,8 +67,11 @@ function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: C
   });
 
   const wasReordered = order(before, after) !== order(after, before);
-  if (wasReordered && order(before, before) === order(current, current)) {
-    return [...after.flatMap((item) => find(merged, item) ?? []), ...merged.filter((item) => !find(after, item))];
+  if (wasReordered && order(before, current) === order(current, before)) {
+    // What only `current` has stays where it is, the rest takes the other places in the new order
+    const positions = after.map(idOf);
+    const reordered = merged.filter((item) => find(after, item)).sort((a, b) => positions.indexOf(idOf(a)) - positions.indexOf(idOf(b)));
+    return merged.map((item) => (find(after, item) ? reordered.shift()! : item));
   }
   if (wasReordered && order(after, current) !== order(current, after)) conflicts.push({texts: [], deleted: false});
   return merged;
@@ -101,7 +104,7 @@ function comparable(value: unknown): string | undefined {
   return JSON.stringify(value, (_key, part: unknown) => {
     if (part === '' || part === null || (isRichString(part) && !asString(part))) return undefined;
     if (!part || typeof part !== 'object' || Array.isArray(part)) return part;
-    if (isComponent(part)) return idOf(part);
+    if (isComponent(part)) return [idOf(part), part.componentEntryId];
     return Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)));
   })?.normalize();
 }
@@ -110,10 +113,13 @@ function find(list: Item[], wanted: Item): Item | undefined {
   return list.find((item) => idOf(item) === idOf(wanted));
 }
 
-/** The backend doesn't return the id of a component, so it is recognised by what it links. */
+/**
+ * The backend doesn't return the id of a component, so it is recognised by what it links. Not by the entry of a linked
+ * sense: the sense can move to another entry, and the link with it.
+ */
 function idOf(item: Item | IComplexFormComponent): string {
   if (!isComponent(item)) return item.id;
-  return [item.complexFormEntryId, item.componentEntryId, item.componentSenseId ?? ''].join();
+  return [item.complexFormEntryId, item.componentSenseId ?? item.componentEntryId].join();
 }
 
 function isComponent(value: object): value is IComplexFormComponent {
