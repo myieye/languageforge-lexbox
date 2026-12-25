@@ -94,6 +94,10 @@ public class FwDataMiniLcmApi(
     {
         if (cacheLazy.Value.IsDisposed) return;
         logger.LogInformation("Saving FW data file {Name}", Cache.ProjectId.Name);
+        // liblcm only does this when it closes the project, but the files can be sent before that. FieldWorks' own dialog saves them at once too.
+        // First, so the project never lists a writing system that has no file
+        var writingSystems = Cache.ServiceLocator.WritingSystemManager;
+        if (writingSystems.WritingSystems.Any(ws => ws.IsChanged)) writingSystems.Save();
         Cache.ActionHandlerAccessor.Commit();
     }
 
