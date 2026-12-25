@@ -106,7 +106,20 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var kept = keptEntries.SelectMany(e => e.Senses.Select(s => s.Id).Append(e.Id)).Concat(keptSenses.Select(s => s.Sense.Id)).ToHashSet();
         var snapshotEntries = snapshot.ToDictionary(e => e.Id);
         return [.. fwData.Select(e => snapshotEntries.TryGetValue(e.Id, out var before) ? WithLinksTo(e, before) : e)
-            .Select(e => e with { Senses = [.. e.Senses, .. keptSenses.Where(s => s.EntryId == e.Id).Select(s => s.Sense)] }), .. keptEntries];
+            .Select(e => keptSenses.Any(s => s.EntryId == e.Id) ? WithKeptSenses(e) : e), .. keptEntries];
+
+        // Each in its place, or the first diff would move it
+        Entry WithKeptSenses(Entry entry)
+        {
+            var senses = entry.Senses.ToList();
+            var order = snapshotEntries[entry.Id].Senses.Select(s => s.Id).ToList();
+            foreach (var (_, sense) in keptSenses.Where(s => s.EntryId == entry.Id))
+            {
+                var before = order[..order.IndexOf(sense.Id)];
+                senses.Insert(senses.FindLastIndex(s => before.Contains(s.Id)) + 1, sense);
+            }
+            return entry with { Senses = senses };
+        }
 
         // FieldWorks deleted these with the entry or sense
         Entry WithLinksTo(Entry entry, Entry before) => entry with
@@ -114,6 +127,39 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             Components = [.. entry.Components, .. before.Components.Where(c => kept.Contains(c.ComponentSenseId ?? c.ComponentEntryId))],
             VariantOf = [.. entry.VariantOf, .. before.VariantOf.Where(v => kept.Contains(v.Ends().TargetId))],
         };
+    }
+
+    /// <summary>
+    /// The first diff as if FieldWorks had made the merges of the CRDT before anything else, before the last sync even. So what FieldWorks changed in a merged entry,
+    /// its links or its senses goes to where they are now. Only a changed text of the merged one itself has nowhere to go.
+    /// </summary>
+    public async Task<(Entry[] Snapshot, Entry[] FwData)> WithMergesOfLite(Entry[] snapshot, Entry[] fwData)
+    {
+        var fwDataIds = Ids(fwData).ToHashSet();
+        // Of what FieldWorks deleted, nothing should be deleted in the other entry
+        var merged = (await crdt.Merges.GetMergedInto(Ids(snapshot))).Where(m => fwDataIds.Contains(m.Key)).ToDictionary();
+        if (merged.Count == 0) return (snapshot, fwData);
+
+        var snapshotIds = Ids(snapshot).ToHashSet();
+        foreach (var id in merged.Values.Where(id => !snapshotIds.Contains(id) && !fwDataIds.Contains(id)).Distinct())
+        {
+            if (await crdt.GetEntry(id) is not { } entry) continue;
+            (snapshot, fwData) = ([.. snapshot, WithoutContents(entry)], [.. fwData, WithoutContents(entry)]);
+        }
+        var bothIds = snapshot.Select(e => e.Id).Intersect(fwData.Select(e => e.Id)).ToHashSet();
+        foreach (var id in merged.Values.Where(id => !snapshotIds.Contains(id) && !fwDataIds.Contains(id)).Distinct())
+        {
+            if (await crdt.GetSense(id) is not { } sense || !bothIds.Contains(sense.EntryId)) continue;
+            (snapshot, fwData) = (WithSense(snapshot, sense), WithSense(fwData, sense));
+        }
+        bothIds = [.. Ids(snapshot).Intersect(Ids(fwData))];
+        var entryIds = snapshot.Select(e => e.Id).ToHashSet();
+        var both = merged.Where(m => bothIds.Contains(m.Key) && bothIds.Contains(m.Value)).ToLookup(m => entryIds.Contains(m.Key));
+        var merges = new MergedEntries(both[true].ToDictionary(), both[false].ToDictionary());
+        return (merges.ApplyTo(snapshot), merges.ApplyTo(fwData));
+
+        static Entry[] WithSense(Entry[] entries, Sense sense) =>
+            [.. entries.Select(e => e.Id == sense.EntryId ? e with { Senses = [.. e.Senses, WithoutContents(sense)] } : e)];
     }
 
     private static Sense WithoutPartsIn(Sense sense, Entry[] fwData)
@@ -131,6 +177,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// Merges that the CRDT has and FieldWorks doesn't. Only what was in the snapshot counts: an entry that came back in FieldWorks after its merge was synced
     /// is wanted there, and so it also comes back in the CRDT.
     /// </summary>
+    /// <param name="snapshot">without the merges of the CRDT</param>
     /// <param name="crdtEntries">with everything that FieldWorks changed</param>
     public async Task<Result> RepeatInFwData(Entry[] snapshot, Entry[] fwData, Entry[] crdtEntries)
     {

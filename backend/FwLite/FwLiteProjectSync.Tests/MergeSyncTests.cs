@@ -256,14 +256,30 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await FwData.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = New("ea2"), Sentence = { { "en", new RichString("x", "en") } } });
         await Edit(FwData, "A", e => e.Senses[1].Gloss["en"] = "edited");
         await Edit(FwData, "B", e => e.CitationForm["en"] = "from FieldWorks");
+        await AddPicture(FwData, "a1", "p");
         await VariantLink(FwData, "C", "A", "a1", "late link", Dialectal);
         await Component(FwData, "C", "A");
 
-        (await SyncTwice()).Should().Be("B(b1:eb:ea:ea2 b2 a2 late:el) C(c1:ec) C>B C~b1");
+        (await SyncTwice()).Should().Be("B(b1:eb:ea:ea2+p b2 a2 late:el) C(c1:ec) C>B C~b1");
         var b = await Entry(FwData, "B");
         b.Note["en"].GetPlainText().Should().Be("chosen");
         b.CitationForm["en"].Should().Be("from FieldWorks");
         b.Senses.Single(s => s.Id == Id("a2")).Gloss["en"].Should().Be("edited");
+    }
+
+    [Fact]
+    public async Task ALinkThatFieldWorksChangedOrRemovedMeanwhile()
+    {
+        await VariantLink(FwData, "C", "A", "a1", null, Dialectal);
+        await Component(FwData, "C", "A");
+        await Sync();
+        await MergeInLite("A", "B", ("a1", "b1"));
+        var link = (await Entry(FwData, "C")).VariantOf.Single();
+        await FwData.UpdateVariant(link, link with { Comment = new() { { "en", new RichString("edited", "en") } } });
+        await FwData.DeleteComplexFormComponent((await Entry(FwData, "C")).Components.Single());
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea b2 a2) C(c1:ec) C~b1");
+        (await Entry(FwData, "C")).VariantOf.Single().Comment["en"].GetPlainText().Should().Be("edited");
     }
 
     /// <summary>An affix can't be merged with a stem in Lite. Refusing it here would stop every later sync</summary>
@@ -322,12 +338,13 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     {
         await AddSense(Crdt, "A", Sense("new", "en"));
         await Crdt.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = New("ea2"), Sentence = { { "en", new RichString("x", "en") } } });
-        await AddPicture(Crdt, "a1", "p");
         await VariantLink(Crdt, "C", "A", "a1", "new link", Dialectal);
         await Component(Crdt, "C", "A");
         MergeInFieldWorks("A", "B", ("a1", "b1"));
 
-        (await SyncTwice()).Should().Be("B(b1:eb:ea:ea2+p b2 a2 new:en) C(c1:ec) C>B C~b1");
+        // FieldWorks gives a word with a new component a type, and the next sync brings that
+        await Sync();
+        (await SyncTwice()).Should().Be("B(b1:eb:ea:ea2 b2 a2 new:en) C(c1:ec) C>B C~b1");
     }
 
     [Fact]
@@ -471,7 +488,10 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         MergeInFieldWorks("B", "A", combine ? [("b1", "a1")] : []);
         await AddSense(FwData, "A", Sense("late"));
 
-        (await SyncTwice()).Should().Be(combine ? "B(b1:eb:ea b2 a2 late) C(c1:ec)" : "B(b1:eb b2 a1:ea a2 late) C(c1:ec)");
+        // In FieldWorks it came after b2, which has other neighbours now
+        var synced = await SyncTwice();
+        synced.Should().Contain("b2 ").And.Contain(" late");
+        synced.Replace(" late", "").Should().Be(combine ? "B(b1:eb:ea b2 a2) C(c1:ec)" : "B(b1:eb b2 a1:ea a2) C(c1:ec)");
         (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Be("chosen");
         LexEntry("B").LexemeFormOA.Form.VernacularDefaultWritingSystem.Text.Should().Be("B");
         Allomorphs(LexEntry("B")).Should().Equal("A");
