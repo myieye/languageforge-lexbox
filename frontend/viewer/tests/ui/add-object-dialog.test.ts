@@ -68,13 +68,14 @@ test.describe('Add sense/example dialog', () => {
     await expectNoSenseAdded();
   });
 
-  test('a pictures-only view can add a blank sense to put a picture on', async ({page}) => {
+  test('a pictures-only view adds a blank sense to put a picture on, without an empty dialog', async ({page}) => {
     await useViewWithSenseFields('Pictures only', 'pictures');
+    const pictureFields = page.locator('[data-field-id="pictures"]');
+    await expect(pictureFields).toHaveCount(initialSenseCount);
 
     await projectPage.entryView.addSenseButton.click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: /add (sense|meaning)/i}).click();
-    await expect(dialog).toBeHidden();
+    await expect(pictureFields).toHaveCount(initialSenseCount + 1);
+    await expect(page.getByRole('dialog')).toBeHidden();
 
     await projectPage.entryView.waitForEntrySaved();
     expect(await projectPage.api.getEntrySenseCount(entryId)).toBe(initialSenseCount + 1);
