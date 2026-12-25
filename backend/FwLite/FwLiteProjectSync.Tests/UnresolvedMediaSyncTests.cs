@@ -9,6 +9,8 @@ using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.Harmony.Resource;
 using SIL.LCModel;
 
 namespace FwLiteProjectSync.Tests;
@@ -321,11 +323,19 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         await SyncShouldDoNothing();
     }
 
-    /// <summary>A snapshot from before this was taken care of, or one that an admin had made again, says that FieldWorks has the recording</summary>
-    [Theory, InlineData(false), InlineData(true)]
-    public async Task ASnapshotThatOnlyKnowsFwLite_DoesNotRemoveARecording(bool arrives)
+    /// <summary>As the app does. Without a usable name the server can't reserve a path for the file.</summary>
+    private async Task<MediaUri> NewUnsentRecording()
     {
         var recording = _files.New();
+        await _fixture.Services.GetRequiredService<DataModel>().AddChange(Crdt.ProjectData.ClientId, new CreateRemoteResourcePendingUploadChange<LcmFileMetadata>(recording.FileId, null));
+        return recording;
+    }
+
+    /// <summary>A snapshot from before this was taken care of, or one that an admin had made again, says that FieldWorks has the recording</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task ASnapshotThatOnlyKnowsFwLite_DoesNotRemoveAnUnsentRecording(bool arrives)
+    {
+        var recording = await NewUnsentRecording();
         await SetMedia(Crdt, recording);
         await Sync();
         await _fixture.RegenerateAndGetSnapshot();
@@ -344,7 +354,7 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
     [Fact]
     public async Task ASnapshotThatOnlyKnowsFwLite_KeepsWhatFieldWorksHas()
     {
-        await SetMedia(Crdt, _files.New());
+        await SetMedia(Crdt, await NewUnsentRecording());
         await Sync();
         await _fixture.RegenerateAndGetSnapshot();
         var fieldWorks = _files.New();
@@ -355,6 +365,25 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
 
         await ShouldHave(Crdt, fieldWorks);
         await ShouldHave(FwData, fieldWorks);
+        await SyncShouldDoNothing();
+    }
+
+    /// <summary>A recording that was uploaded has been in FieldWorks, even if its file is gone now</summary>
+    [Fact]
+    public async Task ASnapshotThatOnlyKnowsFwLite_StillSyncsADeletionInFieldWorks()
+    {
+        var recording = _files.New();
+        await _fixture.Services.GetRequiredService<DataModel>().AddChange(Crdt.ProjectData.ClientId, new CreateRemoteResourceChange<LcmFileMetadata>(recording.FileId, recording.FileId.ToString("N")));
+        _files.Add(recording);
+        await SetMedia(Crdt, recording);
+        await Sync();
+        await _fixture.RegenerateAndGetSnapshot();
+        await SetMedia(FwData, null);
+        _files.Remove(recording);
+
+        await Sync();
+
+        Media((await Crdt.GetEntry(_entry.Id))!)[..9].Should().OnlyContain(text => text == "");
         await SyncShouldDoNothing();
     }
 
