@@ -168,14 +168,15 @@ public class DataModel : ISyncable, IAsyncDisposable
             if (replayWindow.ResumeFrom is null) await repo.CompactDatabase();
             return newCommits;
         }
-        catch (Exception e) when (e is DbUpdateException or DbException) //projection runs raw SQL, so EF doesn't wrap its errors
+        //snapshots and projected rows are written without EF, so their failures arrive as a DbException
+        catch (Exception e) when (e is DbUpdateException or DbException)
         {
             _logger.LogError(e, "Failed to sync commits, check {FailedImportPath} for more details", _crdtConfig.Value.FailedSyncOutputPath);
             await DumpFailedSync(new
             {
                 ExceptionMessage = e.ToString(),
                 Commits = commits.DefaultOrder(),
-                Objects = (e as DbUpdateException)?.Entries.Select(entry => entry.Entity)
+                Objects = (e as DbUpdateException)?.Entries.Select(entry => entry.Entity) ?? []
             });
             throw;
         }
@@ -186,9 +187,18 @@ public class DataModel : ISyncable, IAsyncDisposable
         try
         {
             Directory.CreateDirectory(_crdtConfig.Value.FailedSyncOutputPath);
-            await using var failedImport =
-                File.Create(Path.Combine(_crdtConfig.Value.FailedSyncOutputPath, "last-failed-import.json"));
-            await JsonSerializer.SerializeAsync(failedImport, data, _serializerOptions);
+            var path = Path.Combine(_crdtConfig.Value.FailedSyncOutputPath, "last-failed-import.json");
+            var failedImport = File.Create(path);
+            try
+            {
+                await using (failedImport) await JsonSerializer.SerializeAsync(failedImport, data, _serializerOptions);
+            }
+            catch
+            {
+                //half a file is no use, and on a full disk the next sync needs the space
+                File.Delete(path);
+                throw;
+            }
         }
         catch (Exception e)
         {
