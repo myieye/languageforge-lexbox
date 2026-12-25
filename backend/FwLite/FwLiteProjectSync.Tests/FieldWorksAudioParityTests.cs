@@ -29,14 +29,15 @@ public class FieldWorksAudioParityTests : IAsyncLifetime
     public Task InitializeAsync() => _fixture.InitializeAsync();
     public Task DisposeAsync() => _fixture.DisposeAsync();
 
+    // Languages that no other test uses: liblcm shares writing systems between projects, through a folder of the user
     public static IEnumerable<object[]> Texts =>
     [
-        ["seh", "seh-Zxxx-x-audio"],
-        ["seh-Arab", "seh-Zxxx-x-audio"],
-        ["pt-BR", "pt-Zxxx-BR-x-audio"],
-        ["seh-x-north", "seh-Zxxx-x-north-audio"],
-        ["seh-fonipa-x-etic", "seh-Zxxx-x-audio"],
-        ["qaa-x-abc", "qaa-Zxxx-x-abc-audio"],
+        ["gaa", "gaa-Zxxx-x-audio"],
+        ["gaa-Arab", "gaa-Zxxx-x-audio"],
+        ["gaa-GH", "gaa-Zxxx-GH-x-audio"],
+        ["gaa-x-north", "gaa-Zxxx-x-north-audio"],
+        ["gaa-fonipa-x-etic", "gaa-Zxxx-x-audio"],
+        ["qaa-x-parity", "qaa-Zxxx-x-parity-audio"],
     ];
 
     [Theory]
@@ -81,12 +82,12 @@ public class FieldWorksAudioParityTests : IAsyncLifetime
     [Fact]
     public async Task AudioFromFieldWorks_ArrivesInFwLiteAsIfTurnedOnThere()
     {
-        await AddText("seh");
+        await AddText("gaa");
         await Reopen();
         await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
         await _fixture.RegenerateAndGetSnapshot();
-        var expected = AudioWritingSystems.FindMissing(await _fixture.CrdtApi.GetWritingSystems()).Single(ws => ws.WsId == "seh-Zxxx-x-audio");
-        AddAudioLikeFieldWorks(_fixture.FwDataApi.Cache, "seh");
+        var expected = AudioWritingSystems.FindMissing(await _fixture.CrdtApi.GetWritingSystems()).Single(ws => ws.WsId == "gaa-Zxxx-x-audio");
+        AddAudioLikeFieldWorks(_fixture.FwDataApi.Cache, "gaa");
         await Reopen();
         var file = Read(Project);
 
@@ -95,9 +96,11 @@ public class FieldWorksAudioParityTests : IAsyncLifetime
         (await Sync()).Should().Be((0, 0));
 
         var vernacular = (await _fixture.CrdtApi.GetWritingSystems()).Vernacular;
-        vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "seh", "seh-Zxxx-x-audio");
+        vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "gaa", "gaa-Zxxx-x-audio");
         vernacular[2].Should().BeEquivalentTo(expected, options => options
-            .Excluding(ws => ws.Id).Excluding(ws => ws.MaybeId).Excluding(ws => ws.Order).Excluding(ws => ws.Exemplars));
+            .Excluding(ws => ws.Id).Excluding(ws => ws.MaybeId).Excluding(ws => ws.Order).Excluding(ws => ws.Exemplars)
+            // Comes along when FieldWorks adds it, but is never used
+            .Excluding(ws => ws.IcuCollationRules).Excluding(ws => ws.SystemCollationLocale));
         Read(Project).Should().BeEquivalentTo(file);
     }
 

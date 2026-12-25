@@ -55,6 +55,8 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
     {
         var crdt = (await _fixture.CrdtApi.GetWritingSystems()).Vernacular;
         var fwData = (await _fixture.FwDataApi.GetWritingSystems()).Vernacular;
+        // Only the sorting of texts is synced
+        foreach (var ws in crdt.Concat(fwData).Where(ws => ws.IsAudio)) (ws.IcuCollationRules, ws.SystemCollationLocale) = (null, null);
         crdt.Should().BeEquivalentTo(fwData, options => options.WithStrictOrdering().Excluding(ws => ws.Order).Excluding(ws => ws.Exemplars));
         crdt.Where(ws => ws.IsAudio).Select(ws => ws.WsId.Code).Should().Equal(audioIds);
     }
