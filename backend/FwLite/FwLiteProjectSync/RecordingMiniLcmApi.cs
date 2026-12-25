@@ -467,10 +467,10 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         await _api.SubmitCreateSenseInTree(entryId, sense, siblings);
     }
 
-    public async Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings)
+    public async Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings, MoveKind kind = MoveKind.Reparent)
     {
         RunRecords.Add(new RunRecord(nameof(SubmitMoveSenseInTree), $"Move sense {senseId} in entry {entryId} below {parentSenseId?.ToString() ?? "entry"} {Position(siblings)}"));
-        await _api.SubmitMoveSenseInTree(entryId, senseId, parentSenseId, siblings);
+        await _api.SubmitMoveSenseInTree(entryId, senseId, parentSenseId, siblings, kind);
     }
 
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null)

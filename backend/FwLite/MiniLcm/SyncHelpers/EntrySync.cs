@@ -131,7 +131,39 @@ public static class EntrySync
         IMiniLcmApi api,
         SyncContext context)
     {
-        return await DiffCollection.DiffOrderable(beforeSenses, afterSenses, new SensesDiffApi(api, entryId, context));
+        var beforeById = beforeSenses.ToDictionary(s => s.Id);
+        var afterIds = afterSenses.Select(s => s.Id).ToHashSet();
+        var afterChildren = afterSenses.ToLookup(s => s.ParentSenseId is { } id && afterIds.Contains(id) ? id : (Guid?)null);
+        var changes = await SyncChildrenOf(null);
+        // Deletes are deferred, so subsenses, example sentences and pictures can be moved out before being cascade-deleted.
+        // Subsenses go first: deleting a parent on CRDT keeps them.
+        foreach (var sense in beforeSenses.Reverse().Where(s => !context.StillExists(s)))
+        {
+            changes += await context.HandleDelete(async () =>
+            {
+                // it went along if a sense above it moved to another entry
+                if (await api.GetSense(sense.Id) is not { } current) return 0;
+                await api.DeleteSense(current.EntryId, sense.Id);
+                return 1;
+            });
+        }
+        return changes;
+
+        // From the top down: once everything above a sense is in place, moving it can't put it inside itself.
+        async Task<int> SyncChildrenOf(Guid? parentId)
+        {
+            Sense[] children = [.. afterChildren[parentId]];
+            Sense[] before = parentId is null
+                ? [.. beforeSenses.Where(s => s.ParentSenseId is not { } id || !beforeById.ContainsKey(id))]
+                : [.. context.SubsensesBefore(parentId.Value), .. beforeSenses.Where(s => s.ParentSenseId == parentId && context.ExistedBefore(s) is null)];
+            if (children.Length == 0) return 0;
+            var synced = new HashSet<Guid>();
+            // right after placing a sense, so that the next sibling is placed after its subsenses too
+            var count = await DiffCollection.DiffOrderable(before, children,
+                new SensesDiffApi(api, entryId, parentId, beforeById, context, id => synced.Add(id) ? SyncChildrenOf(id) : Task.FromResult(0)));
+            foreach (var child in children.Where(c => synced.Add(c.Id))) count += await SyncChildrenOf(child.Id);
+            return count;
+        }
     }
 
     public static UpdateObjectInput<Entry>? EntryDiffToUpdate(Entry beforeEntry, Entry afterEntry)
@@ -289,7 +321,9 @@ public static class EntrySync
         }
     }
 
-    internal class SensesDiffApi(IMiniLcmApi api, Guid entryId, SyncContext context) : IOrderableCollectionDiffApi<Sense, Guid>
+    /// <summary>Compares the children of one sense, or the top level senses of the entry.</summary>
+    private class SensesDiffApi(IMiniLcmApi api, Guid entryId, Guid? parentId, IReadOnlyDictionary<Guid, Sense> beforeSenses, SyncContext context, Func<Guid, Task<int>> syncChildrenOf)
+        : IOrderableCollectionDiffApi<Sense, Guid>
     {
         public Guid GetId(Sense sense)
         {
@@ -298,46 +332,32 @@ public static class EntrySync
 
         public async Task<int> Add(Sense sense, BetweenPosition<Sense> between)
         {
-            var position = new BetweenPosition(between.Previous?.Id, between.Next?.Id);
-            // a known id arriving here is a move; its new parent's Add owns it, then a three-way sync applies edits
-            if (context.ExistedBefore(sense) is { } before)
+            var siblings = new BetweenPosition(between.Previous?.Id, between.Next?.Id);
+            // a known id arriving here is a move from another parent or entry; its new parent's Add owns it, then a three-way sync applies edits
+            if ((context.ExistedBefore(sense) ?? beforeSenses.GetValueOrDefault(sense.Id)) is { } before)
             {
-                await api.SubmitMoveSense(entryId, sense.Id, position, MoveKind.Reparent);
-                return 1 + await SenseSync.Sync(entryId, before, sense, api, context);
+                await api.SubmitMoveSenseInTree(entryId, sense.Id, parentId, siblings);
+                return 1 + await SenseSync.Sync(entryId, before, sense, api, context) + await syncChildrenOf(sense.Id);
             }
             // a genuinely new sense whose payload holds a moved-in example or picture: create it without them, then move them in
             if (context.HasMovedInDescendants(sense))
             {
                 var payload = context.WithoutMovedInDescendants(sense);
-                await api.SubmitCreateSense(entryId, payload, position);
-                return 1 + await SenseSync.Sync(entryId, payload, sense, api, context);
+                await api.SubmitCreateSenseInTree(entryId, payload, siblings);
+                return 1 + await SenseSync.Sync(entryId, payload, sense, api, context) + await syncChildrenOf(sense.Id);
             }
-            await api.SubmitCreateSense(entryId, sense, position);
-            return 1;
+            await api.SubmitCreateSenseInTree(entryId, sense, siblings);
+            return 1 + await syncChildrenOf(sense.Id);
         }
 
         public async Task<int> Move(Sense sense, BetweenPosition<Sense> between)
         {
-            // tolerant: the sense may have been deleted on the side we're applying to, making the reorder moot
-            await api.SubmitMoveSense(entryId, sense.Id, new BetweenPosition(between.Previous?.Id, between.Next?.Id));
-            return 1;
+            await api.SubmitMoveSenseInTree(entryId, sense.Id, parentId, new BetweenPosition(between.Previous?.Id, between.Next?.Id), MoveKind.Reorder);
+            return 1 + await syncChildrenOf(sense.Id);
         }
 
-        public Task<int> Remove(Sense sense)
-        {
-            if (context.StillExists(sense))
-            {
-                // it was moved. Add will handle it.
-                return Task.FromResult(0);
-            }
-
-            // defer, so example sentences and pictures can be moved out before being cascade-deleted
-            return context.HandleDelete(async () =>
-            {
-                await api.DeleteSense(entryId, sense.Id);
-                return 1;
-            });
-        }
+        // either it moved, and Add handles it, or SensesSync deletes it at the end
+        public Task<int> Remove(Sense sense) => Task.FromResult(0);
 
         public Task<int> Replace(Sense before, Sense after)
         {

@@ -100,7 +100,8 @@ public interface IMiniLcmWriteApi
     /// <summary>Moves a sense with its subsenses, within its entry or to another one.</summary>
     /// <param name="parentSenseId">null for the top level</param>
     /// <param name="siblings">neighbors with the same parent; without any, it goes after the last one</param>
-    Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings);
+    /// <param name="kind">a reorder is skipped on CRDT if the sense has another parent there by now</param>
+    Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings, MoveKind kind = MoveKind.Reparent);
     Task DeleteSense(Guid entryId, Guid senseId);
     Task AddSemanticDomainToSense(Guid senseId, SemanticDomain semanticDomain);
     Task RemoveSemanticDomainFromSense(Guid senseId, Guid semanticDomainId);

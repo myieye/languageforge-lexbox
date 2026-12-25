@@ -1567,7 +1567,7 @@ public class FwDataMiniLcmApi(
         return Task.CompletedTask;
     }
 
-    public Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings)
+    public Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings, MoveKind kind = MoveKind.Reparent)
     {
         var lexEntry = EntriesRepository.GetObject(entryId);
         var lexSense = SenseRepository.GetObject(senseId);

@@ -426,7 +426,7 @@ public class CrdtMiniLcmApi(
     }
 
     public Task SubmitCreateSenseInTree(Guid entryId, Sense sense, BetweenPosition? siblings = null) => senseApi.SubmitCreateSenseInTree(entryId, sense, siblings);
-    public Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings) => senseApi.SubmitMoveSenseInTree(entryId, senseId, parentSenseId, siblings);
+    public Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings, MoveKind kind = MoveKind.Reparent) => senseApi.SubmitMoveSenseInTree(entryId, senseId, parentSenseId, siblings, kind);
     public Task<int> TidySenseOrders() => senseApi.TidySenseOrders();
 
     public async Task DeleteSense(Guid entryId, Guid senseId)

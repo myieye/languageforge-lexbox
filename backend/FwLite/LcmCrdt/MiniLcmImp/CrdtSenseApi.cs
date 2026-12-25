@@ -102,11 +102,13 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             await repo.GetSenseTree(entryId), sense, entryId, siblings, s => NewSenseChanges(entryId, s)));
     }
 
-    public async Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings)
+    public async Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings, MoveKind kind = MoveKind.Reparent)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         // deleted here in the meantime: delete wins
         if (await repo.GetSense(senseId) is not { } sense) return;
+        // it has another parent on this side: the reorder is moot
+        if (kind == MoveKind.Reorder && (sense.EntryId != entryId || sense.ParentSenseId != parentSenseId)) return;
         var source = await repo.GetSenseTree(sense.EntryId);
         var target = sense.EntryId == entryId ? source : await repo.GetSenseTree(entryId);
         var changes = SenseTreeWriter.Move(source, target, entryId, senseId, parentSenseId, siblings);

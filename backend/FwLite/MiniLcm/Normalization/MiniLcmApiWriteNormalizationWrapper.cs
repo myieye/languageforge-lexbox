@@ -384,9 +384,9 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         await _api.SubmitCreateSenseInTree(entryId, NormalizeSense(sense), siblings);
     }
 
-    public Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings)
+    public Task SubmitMoveSenseInTree(Guid entryId, Guid senseId, Guid? parentSenseId, BetweenPosition siblings, MoveKind kind = MoveKind.Reparent)
     {
-        return _api.SubmitMoveSenseInTree(entryId, senseId, parentSenseId, siblings);
+        return _api.SubmitMoveSenseInTree(entryId, senseId, parentSenseId, siblings, kind);
     }
 
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null)
