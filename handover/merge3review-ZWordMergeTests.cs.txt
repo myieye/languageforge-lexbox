@@ -1,0 +1,76 @@
+using MiniLcm.Models;
+using SIL.LCModel;
+using Xunit.Abstractions;
+
+namespace SyncChecks.Simulator;
+
+public class ZWordMergeTests(ITestOutputHelper output)
+{
+    private static Guid E(int e) => SimulatedProject.EntryId(e);
+    private static Guid S(int e, int s) => SimulatedProject.SenseId(e, s);
+
+    private static async Task MergeInLite(FwLiteUser user, int source, int into, params (int, int)[] combine)
+    {
+        var (a, b) = ((await user.Api.GetEntry(E(source)))!, (await user.Api.GetEntry(E(into)))!);
+        await user.Api.MergeEntries(a, b, b, combine.ToDictionary(c => S(source, c.Item1), c => S(into, c.Item2)));
+    }
+
+    private async Task<string> Show(Simulation sim, string when)
+    {
+        var fwLite = (await sim.Server.ReadFwLite()).Contents.Entries.Where(e => e.Id.ToString().StartsWith("e0000000-0000-4000-8000-00000000000")).OrderBy(e => e.Id).Take(4)
+            .Select(e => $"{Last(e.Id)}[{e.CitationForm.Values.Values.FirstOrDefault()}|{e.Note.Values.FirstOrDefault()}]({string.Join(' ', e.Senses.Select(s => $"{Last(s.Id)}:{s.ExampleSentences.Count}:{s.Gloss["en"]}").Order())})");
+        var hub = sim.ReadHub();
+        var raw = hub.Files.Objects.Values.Where(o => o.Class == "LexEntry" && o.Id.StartsWith("e0000000-0000-4000-8000-00000000000")).OrderBy(o => Guid.Parse(o.Id)).Take(4)
+            .Select(e => $"{Last(Guid.Parse(e.Id))}(" + string.Join(' ', hub.Files.Objects.Values.Where(o => o.Class == "LexSense" && o.OwnerId == e.Id).Select(o => Last(Guid.Parse(o.Id))).Order()) + ") pron " + hub.Files.Objects.Values.Count(o => o.Class == "LexPronunciation" && o.OwnerId == e.Id) + " forms " + hub.Files.Objects.Values.Count(o => o.Class.StartsWith("Mo") && o.Class.EndsWith("Allomorph") && o.OwnerId == e.Id));
+        var text = $"{when}\n  Lite {string.Join(' ', fwLite)}\n  hub  {string.Join(' ', raw)}  notes {hub.ConflictNotes.Count}";
+        output.WriteLine(text);
+        return text;
+        static string Last(Guid id) => id.ToString()[^2..];
+    }
+
+    [Theory]
+    [InlineData("edits A before")]
+    [InlineData("edits A, sends after")]
+    [InlineData("merges A into B, sends after")]
+    [InlineData("merges B into A before")]
+    [InlineData("merges B into A, sends after")]
+    [InlineData("deletes B before")]
+    [InlineData("deletes B, sends after")]
+    [InlineData("merges in FLEx only")]
+    public async Task Merge(string flex)
+    {
+        await using var sim = await Simulation.Start();
+        var lite = await sim.AddFwLiteUser("lite");
+        var user = await sim.AddFlexUser("flex");
+        if (!flex.Contains("only")) await MergeInLite(lite, 0, 1, (0, 0));
+        else await lite.EditSense(0, 0, s => s.Gloss["en"] = "lite edit");
+        await lite.Api.CreateSense(E(1), new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "late" } } });
+        await lite.Sync();
+        user.Edit(cache =>
+        {
+            if (flex.StartsWith("edits"))
+            {
+                cache.SetGloss(0, 0, "flex a0"); cache.SetGloss(0, 1, "flex a1"); cache.AddPronunciation(0, "pron"); cache.AddSense(0, "added", Guid.NewGuid());
+            }
+            else if (flex.StartsWith("merges A") || flex.Contains("only")) { cache.AddPronunciation(0, "pron"); cache.Entry(1).MergeObject(cache.Entry(0), true); cache.Sense(1, 0).MergeObject(cache.Sense(0, 0), true); }
+            else if (flex.StartsWith("merges B")) { cache.AddPronunciation(1, "pron"); cache.Entry(0).MergeObject(cache.Entry(1), true); }
+            else cache.Entry(1).Delete();
+        });
+        if (!flex.Contains("after")) await user.SendReceive();
+        for (var round = 1; round <= 4; round++)
+        {
+            var result = await sim.Server.Merge();
+            output.WriteLine($"round {round}: {result.Status} {result.Error} {result.SyncResult?.CrdtChanges}/{result.SyncResult?.FwdataChanges}");
+            foreach (var error in sim.Server.TakeLoggedErrors()) output.WriteLine("  logged " + error.ToString()![..Math.Min(400, error.ToString()!.Length)]);
+            await Show(sim, "after round " + round);
+            await user.SendReceive();
+            await lite.Sync();
+        }
+        sim.Server.TakeLoggedErrors();
+        var last = await sim.Server.Merge();
+        output.WriteLine($"last: {last.Status} {last.SyncResult?.CrdtChanges}/{last.SyncResult?.FwdataChanges}");
+        await Show(sim, "end");
+        last.SyncResult!.CrdtChanges.Should().Be(0);
+        last.SyncResult!.FwdataChanges.Should().Be(0);
+    }
+}

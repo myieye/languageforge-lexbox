@@ -1,0 +1,539 @@
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
+using FluentAssertions.Execution;
+using FluentValidation;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using MiniLcm;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using MiniLcm.Tests;
+using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.Text;
+using SIL.LCModel.DomainServices;
+using SIL.LCModel.Infrastructure;
+using Xunit.Abstractions;
+
+namespace FwLiteProjectSync.Tests;
+
+public class ZProbeTests(SyncFixture fixture, ITestOutputHelper output) : MergeSyncTestsBase(fixture)
+{
+    public override async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        await CreateEntry(FwData, "A", Sense("a1", "ea"), Sense("a2"));
+        await CreateEntry(FwData, "B", Sense("b1", "eb"), Sense("b2"));
+        await CreateEntry(FwData, "C", Sense("c1", "ec"));
+        await Import();
+    }
+
+    [Fact]
+    public async Task P1_TextsChangedInFw()
+    {
+        await MergeInLite("A", "B", ("a1", "b1"));
+        await Edit(FwData, "A", e =>
+        {
+            e.Note["en"] = new RichString("NEWNOTE", "en");
+            e.Senses[0].Gloss["en"] = "NEWGLOSS";
+            e.Senses[0].Definition["en"] = new RichString("NEWDEF", "en");
+        });
+        await SyncTwice();
+        var b = await Entry(FwData, "B");
+        output.WriteLine($"note={b.Note["en"]?.GetPlainText()} gloss={b.Senses[0].Gloss["en"]} def={b.Senses[0].Definition["en"]?.GetPlainText()}");
+        b.Note.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task P2_PhantomSense()
+    {
+        await CreateEntry(FwData, "X", Sense("x1"));
+        await Component(FwData, "X", "A", "a1");
+        await Sync();
+        await Component(Crdt, "B", "X");
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await Sync();
+        var shown = await SyncTwice();
+        output.WriteLine(shown);
+        shown.Should().NotContain("a1");
+    }
+
+    [Fact]
+    public async Task P4_CameBackWithItsSense()
+    {
+        await MergeInLite("A", "B", ("a1", "b1"));
+        await SyncTwice();
+        await FwData.CreateEntry(new() { Id = Id("A"), LexemeForm = { { "en", "A edited" } }, Senses = [] });
+        await FwData.MoveSense(Id("A"), Id("a2"), new BetweenPosition(null, null), MoveKind.Reparent);
+        await FwData.CreateSense(Id("A"), new() { Id = Id("a1"), Gloss = { { "en", "a1" } } });
+        var shown = await SyncTwice();
+        output.WriteLine(shown);
+        shown.Should().Be("A(a2 a1) B(b1:eb:ea b2) C(c1:ec)");
+    }
+
+    [Fact]
+    public async Task P5_UndoThenMergeAgain()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            await MergeInLite("A", "B", r => r.LexemeForm["en"] = "A", ("a1", "b1"));
+            await SyncTwice();
+            await Crdt.UndoMergeEntries(Id("A"));
+            output.WriteLine(await SyncTwice());
+            output.WriteLine(string.Join(",", Allomorphs(LexEntry("B"))) + "|" + string.Join(",", Allomorphs(LexEntry("A"))));
+        }
+    }
+
+    [Fact]
+    public async Task P6_AddedInLiteToACombinedSenseWithoutExamples()
+    {
+        await Crdt.CreateExampleSentence(Id("A"), Id("a2"), new() { Id = New("late"), Sentence = { { "en", new RichString("x", "en") } } });
+        MergeInFieldWorks("A", "B", ("a2", "b2"));
+        output.WriteLine(await SyncTwice());
+    }
+
+    [Fact]
+    public async Task P7_LiteEditedWhatFwCombined()
+    {
+        await Edit(Crdt, "A", e => { e.Senses[0].Gloss["en"] = "LITEGLOSS"; e.Note["en"] = new RichString("LITENOTE", "en"); });
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await SyncTwice();
+        var b = await Entry(FwData, "B");
+        output.WriteLine($"note={b.Note["en"]?.GetPlainText()} gloss={b.Senses[0].Gloss["en"]}");
+        b.Note.Should().NotBeEmpty();
+    }
+
+    /// <summary>FieldWorks lost the merged entry's last sense meanwhile</summary>
+    [Fact]
+    public async Task P8_FwEmptiedTheWord()
+    {
+        await MergeInLite("A", "B", ("a1", "b1"));
+        await FwData.DeleteSense(Id("A"), Id("a1"));
+        await FwData.DeleteSense(Id("A"), Id("a2"));
+        output.WriteLine(await SyncTwice());
+    }
+}
+
+/// <summary>Merges of words with everything that only FieldWorks knows, and everything that hangs on them</summary>
+public class ZRichRandomTests(SyncFixture fixture, ITestOutputHelper output) : MergeSyncTestsBase(fixture)
+{
+    private static int Env(string name, int other) => int.TryParse(Environment.GetEnvironmentVariable(name), out var v) ? v : other;
+    private Random _random = null!;
+    private readonly List<string> _log = [];
+    private int _n;
+    private Dictionary<string, int> _fields = null!;
+    private readonly Dictionary<string, IWfiMorphBundle> _bundles = [];
+    private readonly Dictionary<string, string> _litePart = [];
+    private readonly HashSet<string> _tokens = [];
+    private readonly HashSet<string> _forms = [];
+    private HashSet<string> _synced = [];
+    private ILookup<string, Guid> _syncedSensesOf = null!;
+    private readonly HashSet<string> _undoable = [];
+    private readonly HashSet<string> _fwCombined = [];
+    private List<Guid> _pos = [], _domains = [];
+    private readonly List<string> _warnings = [];
+    private readonly HashSet<string> _hadMsa = [];
+
+    protected override Guid NewId()
+    {
+        if (_random is null) return Guid.NewGuid();
+        var id = new byte[16];
+        _random.NextBytes(id);
+        return new Guid(id);
+    }
+
+    [Fact]
+    public async Task Random()
+    {
+        _fields = new[] { "LexEntry", "LexSense", "MoForm" }.ToDictionary(n => n, n =>
+            Create<IFwMetaDataCacheManaged>().AddCustomField(n, "Long " + n, CellarPropertyType.OwningAtomic, StTextTags.kClassId));
+        for (var i = 0; i < 3; i++)
+        {
+            var p = Guid.NewGuid(); await FwData.CreatePartOfSpeech(new() { Id = p, Name = { { "en", "pos" + i } } }); _pos.Add(p);
+            var d = Guid.NewGuid(); await FwData.CreateSemanticDomain(new() { Id = d, Name = { { "en", "dom" + i } }, Code = (i + 1).ToString() }); _domains.Add(d);
+            FwData.Do(() => Create<ICmSemanticDomainRepository>().GetObject(d).Abbreviation.set_String(FwData.Cache.DefaultAnalWs, TsStringUtils.MakeString("1" + i, FwData.Cache.DefaultAnalWs)));
+        }
+        FwData.Do(() => FwData.Cache.LangProject.LexDbOA.ReferencesOA ??= Create<ICmPossibilityListFactory>().Create());
+        var failures = 0;
+        var start = Env("Z_START", 0);
+        for (var seed = start; seed < start + Env("Z_COUNT", 5); seed++)
+        {
+            _random = new Random(seed);
+            foreach (var c in new ICollection<string>[] { _log, _tokens, _forms, _synced, _undoable, _fwCombined, _warnings }) c.Clear();
+            _bundles.Clear(); _texts.Clear(); _conflicts.Clear(); _litePart.Clear(); Names.Clear();
+            try { await History(); }
+            catch (Exception e)
+            {
+                failures++;
+                output.WriteLine($"==== seed {seed}: {e.GetType().Name} {string.Join("\n", e.ToString().Split('\n').Take(14))}\n" + string.Join('\n', _log));
+                if (failures > 2) throw;
+                while (FwData.Cache.ActionHandlerAccessor.CurrentDepth > 0) break;
+            }
+            if (_warnings.Count > 0) output.WriteLine($"seed {seed} warnings: " + string.Join("; ", _warnings.Distinct()) + (_warnings.Any(w => w.StartsWith("form") || w.StartsWith("text")) ? "\n" + string.Join('\n', _log) : ""));
+            await DisposeAsync();
+        }
+        failures.Should().Be(0);
+    }
+
+    private T Pick<T>(IReadOnlyList<T> items) => items[_random.Next(items.Count)];
+    private string Token(string p) { var t = $"{p}{++_n}_"; _tokens.Add(t); return t; }
+    private string Next(string p) => p + ++_n;
+    private void Log(string s) => _log.Add(s);
+
+    private void Decorate(string entry)
+    {
+        FwData.Do(() =>
+        {
+            var e = LexEntry(entry);
+            if (_random.Next(2) == 0)
+            {
+                var a = Create<IMoStemAllomorphFactory>().Create();
+                e.AlternateFormsOS.Add(a);
+                a.Form.SetVernacularDefaultWritingSystem(Token("allo"));
+                a.MorphTypeRA = e.LexemeFormOA.MorphTypeRA;
+                if (_random.Next(2) == 0) Text(a, "MoForm");
+            }
+            if (_random.Next(2) == 0) { var p = Create<ILexPronunciationFactory>().Create(); e.PronunciationsOS.Add(p); p.Form.SetVernacularDefaultWritingSystem(Token("pron")); }
+            if (_random.Next(2) == 0) { var p = Create<ILexEtymologyFactory>().Create(); e.EtymologyOS.Add(p); p.Form.SetVernacularDefaultWritingSystem(Token("etym")); }
+            if (_random.Next(2) == 0) Text(e, "LexEntry");
+            if (_random.Next(3) == 0) Text(e.LexemeFormOA, "MoForm");
+            foreach (var s in e.AllSenses.ToArray()) DecorateSense(s);
+        });
+    }
+
+    private void DecorateSense(ILexSense s)
+    {
+        if (_random.Next(2) == 0) Text(s, "LexSense");
+        if (_random.Next(2) == 0)
+        {
+            var pos = Create<IPartOfSpeechRepository>().GetObject(Pick(_pos));
+            s.SandboxMSA = _random.Next(3) switch
+            {
+                0 => new SandboxGenericMSA { MsaType = MsaType.kInfl, MainPOS = pos },
+                1 => new SandboxGenericMSA { MsaType = MsaType.kUnclassified, MainPOS = pos },
+                _ => new SandboxGenericMSA { MsaType = MsaType.kStem, MainPOS = pos },
+            };
+        }
+        var word = Create<IWfiWordformFactory>().Create(TsStringUtils.MakeString(Next("wf"), FwData.Cache.DefaultVernWs));
+        var analysis = Create<IWfiAnalysisFactory>().Create();
+        word.AnalysesOC.Add(analysis);
+        var bundle = Create<IWfiMorphBundleFactory>().Create();
+        analysis.MorphBundlesOS.Add(bundle);
+        bundle.MorphRA = s.Entry.LexemeFormOA;
+        bundle.SenseRA = s;
+        bundle.MsaRA = s.MorphoSyntaxAnalysisRA;
+        if (bundle.MsaRA is not null) _hadMsa.Add(Names[s.Guid]);
+        _bundles[Names[s.Guid]] = bundle;
+    }
+
+    private void Text(ICmObject owner, string cls)
+    {
+        var data = FwData.Cache.DomainDataByFlid;
+        if (data.get_ObjectProp(owner.Hvo, _fields[cls]) != 0) return;
+        var text = (IStText)FwData.Cache.ServiceLocator.GetObject(data.MakeNewObject(StTextTags.kClassId, owner.Hvo, _fields[cls], -2));
+        for (var i = 0; i < 2; i++) text.AddNewTextPara(null).Contents = TsStringUtils.MakeString(Token("para"), FwData.Cache.DefaultAnalWs);
+    }
+
+    private Sense NewSense() => Sense(Next("s"), Next("e"));
+
+    private async Task History()
+    {
+        for (var i = 0; i < 4; i++) await NewWord(FwData, false);
+        await Import();
+        await Synced();
+        for (var round = 0; round < 4; round++)
+        {
+            for (var i = _random.Next(2, 8); i > 0; i--)
+            {
+                if (_random.Next(2) == 0) await Lite(); else await Fw();
+                MsaNote("action");
+            }
+            Log("sync");
+            await Sync();
+            MsaNote("sync 1");
+            await Sync();
+            MsaNote("sync 2");
+            Log("  " + await ShouldBeInSync());
+            await Check();
+            await Synced();
+        }
+    }
+
+    private void MsaNote(string when)
+    {
+        foreach (var e in FwData.EntriesRepository.AllInstances())
+        {
+            foreach (var m in e.MorphoSyntaxAnalysesOC) if (!m.IsValidObject) Log($"!! after {when}: {Names[e.Guid]} has a deleted msa");
+            foreach (var m in e.AllSenses) if (m.MorphoSyntaxAnalysisRA is { IsValidObject: false }) Log($"!! after {when}: {Names[m.Guid]} uses a deleted msa");
+        }
+        foreach (var s in FwData.SenseRepository.AllInstances())
+            if (s.MorphoSyntaxAnalysisRA is { } m && m.Owner != s.Entry) Log($"!! after {when}: msa of {Names[s.Guid]} is in {Names.GetValueOrDefault(m.Owner.Guid)}");
+    }
+
+    private async Task NewWord(IMiniLcmApi api, bool lite)
+    {
+        var name = Next("W");
+        await CreateEntry(api, name, NewSense(), NewSense());
+        _forms.Add(name);
+        if (!lite) Decorate(name);
+        Log($"{(lite ? "Lite" : "FW")} creates {name}");
+    }
+
+    private async Task Synced()
+    {
+        var entries = await FwData.GetAllEntries().ToArrayAsync();
+        _syncedSensesOf = entries.SelectMany(e => e.Senses.Select(s => (Entry: Names[e.Id], s.Id))).ToLookup(s => s.Entry, s => s.Id);
+        _synced = [.. entries.Select(e => Names[e.Id]), .. entries.SelectMany(e => e.Senses).Where(s => s.ExampleSentences.Count > 0).Select(s => Names[s.Id])];
+    }
+
+    private async Task<Entry[]> Entries(IMiniLcmApi api) => [.. (await api.GetAllEntries().ToArrayAsync()).OrderBy(e => Names[e.Id], StringComparer.Ordinal)];
+
+    private async Task<(string Source, string Into, (string, string)[] Combine)?> PickMerge(IMiniLcmApi api)
+    {
+        var entries = await Entries(api);
+        if (entries.Length < 3) return null;
+        var (source, into) = (Pick(entries), Pick(entries));
+        if (source == into) return null;
+        List<(string, string)> combine = [];
+        foreach (var sense in source.Senses)
+            if (into.Senses.Count > 0 && _random.Next(2) == 0) combine.Add((Names[sense.Id], Names[Pick(into.Senses).Id]));
+        return (Names[source.Id], Names[into.Id], [.. combine]);
+    }
+
+    private async Task Lite()
+    {
+        var api = TestMiniLcmWrappers.CreateValidationFactory().Create(Crdt);
+        var entries = await Entries(Crdt);
+        var entry = Pick(entries);
+        switch (_random.Next(12))
+        {
+            case < 4:
+                if (await PickMerge(Crdt) is not var (source, into, combine)) return;
+                var (src, target) = (await Entry(Crdt, source), await Entry(Crdt, into));
+                var result = target.Copy();
+                if (_random.Next(3) == 0) result.LexemeForm["en"] = src.LexemeForm["en"];
+                foreach (var (a, b) in combine)
+                {
+                    if (result.Senses.Find(s => s.Id == Id(b)) is { } r && src.Senses.Single(s => s.Id == Id(a)) is var from && _random.Next(2) == 0) r.PartOfSpeechId = from.PartOfSpeechId;
+                }
+                try { await api.MergeEntries(src, target, result, combine.ToDictionary(c => Id(c.Item1), c => Id(c.Item2))); }
+                catch (ValidationException) { return; }
+                foreach (var (a, b) in combine) _litePart[a] = b;
+                _undoable.Add(source);
+                Log($"Lite merges {source} into {into} [{string.Join(", ", combine)}] form {result.LexemeForm["en"]}");
+                break;
+            case 4:
+                if (_undoable.Count == 0) return;
+                var name = Pick(_undoable.Order().ToArray());
+                _undoable.Remove(name);
+                if (await MergedInto(name) is null) return;
+                await Crdt.UndoMergeEntries(Id(name));
+                Log($"Lite undoes {name}");
+                break;
+            case 5:
+                var subject = Names[entry.Senses.Count > 0 && _random.Next(2) == 0 ? Pick(entry.Senses).Id : entry.Id];
+                await Comment(subject, Next("t"));
+                Log($"Lite comments on {subject}");
+                break;
+            case 6: await NewWord(Crdt, true); break;
+            case 7:
+                var sense = NewSense();
+                await Crdt.CreateSense(entry.Id, sense);
+                Log($"Lite adds {Names[sense.Id]} to {Names[entry.Id]}");
+                break;
+            case 8 when entry.Senses.Count > 0:
+                var s1 = Pick(entry.Senses);
+                await Crdt.SetSensePartOfSpeech(s1.Id, _random.Next(4) == 0 ? null : Pick(_pos));
+                Log($"Lite sets pos of {Names[s1.Id]}");
+                break;
+            case 9 when entry.Senses.Count > 0:
+                var s2 = Pick(entry.Senses);
+                var d = Pick(_domains);
+                if (s2.SemanticDomains.Any(x => x.Id == d)) await Crdt.RemoveSemanticDomainFromSense(s2.Id, d);
+                else await Crdt.AddSemanticDomainToSense(s2.Id, (await Crdt.GetSemanticDomain(d))!);
+                Log($"Lite toggles domain of {Names[s2.Id]}");
+                break;
+            case 10 when entry.Senses.Count > 1:
+                var other = Pick(entries);
+                var s3 = Pick(entry.Senses);
+                if (other == entry) return;
+                await Crdt.MoveSense(other.Id, s3.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+                Log($"Lite moves {Names[s3.Id]} to {Names[other.Id]}");
+                break;
+            case 11 when entry.Senses.Count > 0 && _random.Next(2) == 0: await EditText(Crdt, entry, "Lite"); break;
+            default: await Link(Crdt, api, "Lite"); break;
+        }
+    }
+
+    private readonly Dictionary<string, (string Text, string Who)> _texts = [];
+
+    /// <summary>The newest text of a field, unless both sides changed it since the last sync</summary>
+    private async Task EditText(IMiniLcmApi api, Entry entry, string who)
+    {
+        var note = _random.Next(2) == 0;
+        var key = note ? Names[entry.Id] : Names[Pick(entry.Senses).Id];
+        var text = Next("text");
+        await Edit(api, Names[entry.Id], e =>
+        {
+            if (note) e.Note["en"] = new RichString(text, "en");
+            else e.Senses.Single(s => s.Id == Id(key)).Gloss["en"] = text;
+        });
+        if (_texts.TryGetValue(key, out var old) && old.Who != who) { _texts.Remove(key); _conflicts.Add(key); }
+        else if (!_conflicts.Contains(key)) _texts[key] = (text, who);
+        Log($"{who} writes {text} on {key}");
+    }
+    private readonly HashSet<string> _conflicts = [];
+
+    private async Task Link(IMiniLcmApi read, IMiniLcmApi api, string who)
+    {
+        var entries = await Entries(read);
+        var (a, b) = (Pick(entries), Pick(entries));
+        if (a == b) return;
+        var to = b.Senses.Count > 0 && _random.Next(2) == 0 ? Names[Pick(b.Senses).Id] : null;
+        var variant = _random.Next(2) == 0;
+        try
+        {
+            if (variant) await VariantLink(api, Names[a.Id], Names[b.Id], to, null, LexEntryTypeTags.kguidLexTypSpellingVar);
+            else await Component(api, Names[a.Id], Names[b.Id], to);
+        }
+        catch (Exception e) when (e is ValidationException or InvalidOperationException) { return; }
+        Log($"{who} links {Names[a.Id]}{(variant ? "~" : ">")}{to ?? Names[b.Id]}");
+    }
+
+    private async Task Fw()
+    {
+        var entries = await Entries(FwData);
+        var entry = Pick(entries);
+        var lex = FwData.EntriesRepository.GetObject(entry.Id);
+        switch (_random.Next(12))
+        {
+            case < 3:
+                if (await PickMerge(FwData) is not var (source, into, combine)) return;
+                combine = [.. combine.Where(c => _synced.Contains(c.Item1))];
+                var ok = (await Entry(FwData, source)).Senses.Any(s => _synced.Contains(Names[s.Id]))
+                    && entries.Where(e => e.Id != Id(source) && e.Id != Id(into)).SelectMany(e => e.Senses).All(s => !_syncedSensesOf[source].Contains(s.Id))
+                    // liblcm throws for these texts in FLEx itself
+                    && !HasTexts(LexEntry(source));
+                if (!ok) return;
+                combine = [.. combine.Where(c => !HasText(LexSense(c.Item1), "LexSense") && !IsWithin(LexSense(c.Item2), LexSense(c.Item1)))];
+                try { MergeInFieldWorks(source, into, combine); }
+                catch (ArgumentException) { return; }
+                foreach (var (a, _) in combine) _fwCombined.Add(a);
+                Log($"FW merges {source} into {into} [{string.Join(", ", combine)}]");
+                break;
+            case 3: await NewWord(FwData, false); break;
+            case 4 when entry.Senses.Count > 0:
+                // subsense
+                var owner = FwData.SenseRepository.GetObject(Pick(entry.Senses).Id);
+                var sub = Next("s");
+                FwData.Do(() =>
+                {
+                    var s = Create<ILexSenseFactory>().Create(New(sub), owner);
+                    s.Gloss.set_String(FwData.Cache.DefaultAnalWs, TsStringUtils.MakeString(sub, FwData.Cache.DefaultAnalWs));
+                    var ex = Create<ILexExampleSentenceFactory>().Create(New(Next("e")), s);
+                    ex.Example.SetVernacularDefaultWritingSystem("x");
+                    s.SandboxMSA = new SandboxGenericMSA { MsaType = MsaType.kStem };
+                    DecorateSense(s);
+                });
+                Log($"FW adds subsense {sub} to {Names[owner.Guid]}");
+                break;
+            case 5 when entry.Senses.Count > 1:
+                // nest an existing one
+                var (outer, inner) = (FwData.SenseRepository.GetObject(entry.Senses[0].Id), FwData.SenseRepository.GetObject(entry.Senses[^1].Id));
+                if (IsWithin(outer, inner) || inner.Owner == outer) return;
+                FwData.Do(() => outer.SensesOS.Add(inner));
+                Log($"FW nests {Names[inner.Guid]} in {Names[outer.Guid]}");
+                break;
+            case 6 when entry.Senses.Count > 1:
+                // one grammatical info for two
+                var (one, two) = (FwData.SenseRepository.GetObject(entry.Senses[0].Id), FwData.SenseRepository.GetObject(entry.Senses[^1].Id));
+                FwData.Do(() => two.MorphoSyntaxAnalysisRA = one.MorphoSyntaxAnalysisRA);
+                Log($"FW shares msa of {Names[entry.Id]}");
+                break;
+            case 7 when entry.Senses.Count > 1:
+                var to = Pick(entries);
+                var moved = Pick(entry.Senses);
+                if (to == entry) return;
+                await FwData.MoveSense(to.Id, moved.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+                Log($"FW moves {Names[moved.Id]} to {Names[to.Id]}");
+                break;
+            case 8:
+                if (HasText(lex.LexemeFormOA, "MoForm") || _random.Next(2) == 0) return;
+                var kind = _random.Next(3) switch { 0 => MorphTypeKind.Suffix, 1 => MorphTypeKind.Phrase, _ => MorphTypeKind.Root };
+                await FwData.UpdateEntry(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.MorphType, kind));
+                Log($"FW makes {Names[entry.Id]} a {kind}");
+                break;
+            case 9 when entry.Senses.Count > 0:
+                var ps = Names[Pick(entry.Senses).Id];
+                await AddPicture(FwData, ps, Next("p"));
+                Log($"FW adds a picture to {ps}");
+                break;
+            case 10:
+                Decorate(Names[entry.Id]);
+                Log($"FW decorates {Names[entry.Id]}");
+                break;
+            case 11 when entry.Senses.Count > 0 && _random.Next(2) == 0: await EditText(FwData, entry, "FW"); break;
+            default: await Link(FwData, FwData, "FW"); break;
+        }
+    }
+
+    private static bool IsWithin(ILexSense sense, ILexSense outer)
+    {
+        for (ICmObject o = sense; o is ILexSense; o = o.Owner) if (o == outer) return true;
+        return false;
+    }
+
+    private bool HasText(ICmObject? o, string cls) => o is not null && FwData.Cache.DomainDataByFlid.get_ObjectProp(o.Hvo, _fields[cls]) != 0;
+    private bool HasTexts(ILexEntry e) => HasText(e, "LexEntry") || HasText(e.LexemeFormOA, "MoForm") || e.AlternateFormsOS.Any(f => HasText(f, "MoForm"));
+
+    private async Task Check()
+    {
+        using var _ = new AssertionScope();
+        var lexEntries = FwData.EntriesRepository.AllInstances().ToArray();
+        List<string> all = [];
+        List<string> where = [];
+        foreach (var e in lexEntries)
+        {
+            foreach (var f in e.AllAllomorphs) { all.Add(f.Form.VernacularDefaultWritingSystem.Text); Paragraphs(f, "MoForm"); f.MorphTypeRA.Should().NotBeNull(); }
+            all.AddRange(e.PronunciationsOS.Select(p => p.Form.VernacularDefaultWritingSystem.Text));
+            all.AddRange(e.EtymologyOS.Select(p => p.Form.VernacularDefaultWritingSystem.Text));
+            Paragraphs(e, "LexEntry");
+            foreach (var s in e.AllSenses)
+            {
+                Paragraphs(s, "LexSense");
+                if (s.MorphoSyntaxAnalysisRA is { } msa && !_log.Any(l => l.Contains(" moves ") || l.Contains("undoes"))) msa.Owner.Should().Be(e, "msa of " + Names[s.Guid]);
+            }
+            e.MorphoSyntaxAnalysesOC.Where(m => !m.IsValidObject || !m.ReferringObjects.Any()).Should().BeEmpty("unused msa of " + Names[e.Guid]);
+        }
+        var texts = all.ToHashSet();
+        _tokens.Where(t => !texts.Contains(t)).Should().BeEmpty("only FieldWorks knows these");
+        foreach (var f in _forms.Where(f => !texts.Contains(f))) _warnings.Add("form " + f);
+        all.Where(t => (t.StartsWith("para") && !_log.Any(l => l.Contains(" moves ") || l.Contains("undoes"))) || t.StartsWith("pron") || t.StartsWith("etym")).GroupBy(t => t).Where(g => g.Count() > 1).Select(g => g.Key).SelectMany(g => where.Where(w => w.StartsWith(g))).Should().BeEmpty("twice");
+        var entries = await Entries(Crdt);
+        var there = entries.SelectMany(e => e.Senses.SelectMany(s => s.ExampleSentences.Select(x => x.Id).Concat(s.Pictures.Select(p => p.Id)).Append(s.Id)).Append(e.Id)).Select(id => Names[id]).ToHashSet();
+        foreach (var name in Names.Values)
+        {
+            if (name[0] is 'W' || there.Contains(name)) continue;
+            if (name[0] == 't') { (await SubjectOf(name)).Should().NotBeNull(name).And.Match(x => there.Contains(x), name); continue; }
+            if (name[0] == 's' && (_litePart.ContainsKey(name) || _fwCombined.Contains(name))) continue;
+            name.Should().Be("there");
+        }
+        var written = string.Join("|", entries.SelectMany(e => e.Senses.SelectMany(s => s.Gloss.Values.Values).Concat(e.Note.Values.Select(n => n.GetPlainText()))));
+        foreach (var (key, (text, who)) in _texts) if (!written.Contains(text)) _warnings.Add($"text {text} of {who} on {key}");
+        _texts.Clear(); _conflicts.Clear();
+        foreach (var (name, bundle) in _bundles)
+        {
+            bundle.SenseRA.Should().NotBeNull("text of " + name);
+            bundle.MorphRA.Should().NotBeNull("form in text of " + name);
+            if (bundle.MsaRA is null && _hadMsa.Contains(name) && bundle.SenseRA?.MorphoSyntaxAnalysisRA is not null) _warnings.Add("msa in text of " + name);
+            if (there.Contains(name) && !_litePart.ContainsKey(name)) bundle.SenseRA?.Guid.Should().Be(Id(name));
+        }
+
+        void Paragraphs(ICmObject owner, string cls)
+        {
+            if (!HasText(owner, cls)) return;
+            var t = (IStText)FwData.Cache.ServiceLocator.GetObject(FwData.Cache.DomainDataByFlid.get_ObjectProp(owner.Hvo, _fields[cls]));
+            all.AddRange(t.ParagraphsOS.OfType<IStTxtPara>().Select(p => p.Contents.Text));
+            foreach (var p in t.ParagraphsOS.OfType<IStTxtPara>()) where.Add($"{p.Contents.Text} in {cls} {owner.Hvo} {(owner as IMoForm)?.Form.VernacularDefaultWritingSystem.Text} {Names.GetValueOrDefault(owner.Guid)} text {t.Hvo} owned by {t.Owner?.Hvo}");
+        }
+    }
+}
