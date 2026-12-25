@@ -9,6 +9,7 @@ Tests that syncing FW Lite with FieldWorks loses and damages nothing. They judge
 | `Checks` | Runs one sync the way FwHeadless does, and decides whether what it left behind is right |
 | `Replay` | Syncs what changed between two neighbouring FLEx commits |
 | `Footprint` | Makes one edit, syncs it, and checks that nothing else changed |
+| `Upgrade` | Opens and syncs projects made by old FW Lite releases. [Its own README](Upgrade/README.md) lists what can go wrong in an update. |
 | `GeneratedProjects` | Makes two FLEx projects: one that uses every lexicon property, and one with the oddities of old projects |
 | `Exam` | Past and planted bugs as patches, to prove that the checks still catch them |
 
@@ -78,7 +79,7 @@ Add `--logger "console;verbosity=detailed"` to see what each commit applied and 
 
 ### Add a known failure
 
-Add it to `Replay/ReplayKnownFailures.cs` or `Footprint/FootprintKnownFailures.cs`: the issue number, when it happens, and each finding as printed, with its count for each commit or test. It excuses only that finding, with that count, in those scenarios. This repository is public, so don't include any text from a project.
+Add it to `ReplayKnownFailures.cs`, `FootprintKnownFailures.cs` or `UpgradeKnownFailures.cs`: the issue number, when it happens, and each finding as printed, with its count for each commit or test. It excuses only that finding, with that count, in those scenarios. This repository is public, so don't include any text from a project.
 
 ### Add a past bug to the exam
 

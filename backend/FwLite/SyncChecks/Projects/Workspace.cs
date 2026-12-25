@@ -89,6 +89,14 @@ public sealed class Workspace : IAsyncDisposable
         return await Open(new CrdtProject(original.Api.Project.Name, path));
     }
 
+    /// <summary>Opens a copy of a database that another version of FwLite may have made.</summary>
+    public async Task<FwLiteProject> AddFwLiteProject(string code, string database)
+    {
+        var path = Path.Combine(FwLiteFolder, $"{code}.sqlite");
+        File.Copy(database, path);
+        return await Open(new CrdtProject(code, path));
+    }
+
     /// <summary>Creates an FwLite project from a FLEx project that hasn't been synced before.</summary>
     public async Task<FwLiteProject> Import(FlexProject flex, string code)
     {
