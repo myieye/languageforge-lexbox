@@ -93,10 +93,11 @@ globalThis.webViewComponent = function LexiconSelect({
   );
 
   // Keeps the last-known list when a refresh returns nothing, so the section doesn't vanish.
-  const applyServers = useCallback(
-    (next?: AuthServerStatus[]) => setAuthServers((prev) => next ?? prev),
-    [],
-  );
+  const applyServers = useCallback((next?: AuthServerStatus[]) => {
+    if (!next) return;
+    authServersSeq.current += 1;
+    setAuthServers(next);
+  }, []);
 
   const refreshAuthServers = useCallback(() => {
     authServersSeq.current += 1;
@@ -114,12 +115,19 @@ globalThis.webViewComponent = function LexiconSelect({
     refreshAuthServers();
   }, [refreshAuthServers]);
 
+  // The two lists together: remote projects leave out the local ones, so a lexicon that was downloaded
+  // or deleted elsewhere would otherwise be missing from both or shown in the wrong one.
+  const refreshProjects = useCallback(() => {
+    fetchLexicons();
+    fetchRemoteProjects();
+  }, [fetchLexicons, fetchRemoteProjects]);
+
   useEvent(
     network.getNetworkEvent('lexicon.onAuthenticationChanged'),
     useCallback(() => {
       refreshAuthServers();
-      fetchRemoteProjects();
-    }, [refreshAuthServers, fetchRemoteProjects]),
+      refreshProjects();
+    }, [refreshAuthServers, refreshProjects]),
   );
 
   const login = useCallback(
@@ -176,18 +184,11 @@ globalThis.webViewComponent = function LexiconSelect({
     return projectId;
   }, [lexiconList?.project, webViewId, updateWebViewDefinition, fetchLexicons]);
 
-  // Also after a failed select or delete: the lexicon may have been deleted elsewhere, which can make
-  // it downloadable again.
-  const refreshProjects = useCallback(() => {
-    fetchLexicons();
-    fetchRemoteProjects();
-  }, [fetchLexicons, fetchRemoteProjects]);
-
   const selectLexicon = useCallback(
     async (code: string): Promise<{ cancelled?: boolean }> => {
-      const projectId = await ensureProject();
-      if (!projectId) return { cancelled: true };
       try {
+        const projectId = await ensureProject();
+        if (!projectId) return { cancelled: true };
         const result = await commands.sendCommand('lexicon.selectLexicon', projectId, code);
         if (!result?.success) throw new Error(result?.error || 'Failed to select lexicon');
       } catch (e) {
@@ -203,9 +204,22 @@ globalThis.webViewComponent = function LexiconSelect({
     async (authority: string, code: string): Promise<DownloadAndSelectResult> => {
       const projectId = await ensureProject();
       if (!projectId) return { result: 'Error', success: false, cancelled: true };
-      return commands.sendCommand('lexicon.downloadAndSelectLexicon', projectId, authority, code);
+      let success = false;
+      try {
+        const result = await commands.sendCommand(
+          'lexicon.downloadAndSelectLexicon',
+          projectId,
+          authority,
+          code,
+        );
+        success = result.success;
+        return result;
+      } finally {
+        // It may have been downloaded all the same.
+        if (!success) refreshProjects();
+      }
     },
-    [ensureProject],
+    [ensureProject, refreshProjects],
   );
 
   const deleteLexicon = useCallback(

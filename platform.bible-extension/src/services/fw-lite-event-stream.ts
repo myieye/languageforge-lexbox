@@ -1,6 +1,6 @@
 import papi, { logger } from '@papi/backend';
 import { createParser } from 'eventsource-parser';
-import type { LexiconAuthenticationChanged, LexiconEntriesChanged } from 'lexicon';
+import type { LexiconEntriesChanged } from 'lexicon';
 import { getErrorMessage, wait } from 'platform-bible-utils';
 
 /** How long to wait before reconnecting, e.g. while FW Lite is still starting. */
@@ -14,11 +14,8 @@ interface FwLiteEntriesChangedEvent {
 
 export interface FwLiteEventHandlers {
   onEntriesChanged: (change: LexiconEntriesChanged) => void;
-  /**
-   * Also called without an authority on every connection, since FW Lite doesn't repeat what was
-   * missed.
-   */
-  onAuthenticationChanged: (change: LexiconAuthenticationChanged) => void;
+  /** Also called on every connection, since FW Lite doesn't repeat what was missed. */
+  onAuthenticationChanged: () => void;
 }
 
 /** FW Lite's `ProjectDataFormat`, which it sends as a number. */
@@ -60,11 +57,11 @@ async function followOnce(
           const change = parseEntriesChanged(data);
           if (change) handlers.onEntriesChanged(change);
         } else if (event === 'AuthenticationChanged') {
-          handlers.onAuthenticationChanged(parseAuthenticationChanged(data));
+          handlers.onAuthenticationChanged();
         }
       },
     });
-    handlers.onAuthenticationChanged({});
+    handlers.onAuthenticationChanged();
     reader = response.body.getReader();
     const decoder = new TextDecoder();
     for (;;) {
@@ -95,16 +92,5 @@ function parseEntriesChanged(data: string): LexiconEntriesChanged | undefined {
   } catch (e) {
     logger.warn('Unreadable FW Lite entry change:', getErrorMessage(e));
     return undefined;
-  }
-}
-
-/** Falls back to not naming a server, which readers must handle anyway. */
-function parseAuthenticationChanged(data: string): LexiconAuthenticationChanged {
-  try {
-    const { authority } = JSON.parse(data);
-    return typeof authority === 'string' ? { authority } : {};
-  } catch (e) {
-    logger.warn('Unreadable FW Lite sign-in change:', getErrorMessage(e));
-    return {};
   }
 }

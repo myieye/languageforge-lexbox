@@ -549,7 +549,7 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
   followFwLiteEvents(
     baseUrl,
     {
-      onAuthenticationChanged: (change) => authenticationChangedEmitter.emit(change),
+      onAuthenticationChanged: () => authenticationChangedEmitter.emit(undefined),
       onEntriesChanged: (change) => entriesChangedEmitter.emit(change),
     },
     stopFollowingEvents.signal,

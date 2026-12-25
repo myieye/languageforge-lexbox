@@ -235,11 +235,10 @@ export default function LexiconPicker({
     downloadAndSelect(authority, project.code)
       .then(({ result, success, cancelled, error: failureError }) => {
         if (cancelled) return undefined;
-        if (success) {
-          // The downloaded lexicon is now a local row, whose key is its code.
+        // A downloaded lexicon is now a local row, whose key is its code.
+        if (success || result === 'Success' || result === 'AlreadyDownloaded')
           setPendingKey(project.code);
-          onSaved(name, project.code);
-        }
+        if (success) onSaved(name, project.code);
         // Prefer the backend's own reason (e.g. a sync failure) when it sent one.
         else setError(failureError || messageForFailure(result));
         return undefined;
