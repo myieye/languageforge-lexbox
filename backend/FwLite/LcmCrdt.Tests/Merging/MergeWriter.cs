@@ -17,16 +17,22 @@ internal static class MergeWriter
         {
             // Moved in any case, so that it is with the target when it can't be combined
             changes.Add(new RepointChange<Sense>(sense.Id, source, target, ++order));
-            if (combine?.TryGetValue(sense.Id, out var into) is not true) continue;
-            var exampleOrder = words.Examples.Where(e => e.SenseId == into).Select(e => e.Order).DefaultIfEmpty().Max();
-            changes.AddRange([
-                .. words.Examples.Where(e => e.SenseId == sense.Id).Select(e => new RepointChange<ExampleSentence>(e.Id, sense.Id, into, ++exampleOrder)),
-                .. PointingAt(words, sense.Id, into),
-                new MergeChange<Sense>(sense.Id, into),
-                new TakeMergedChange<Sense>(into, sense.Id)
-            ]);
+            if (combine?.TryGetValue(sense.Id, out var into) is true) changes.AddRange(Combine(words, sense.Id, into));
         }
         return [.. changes, .. PointingAt(words, source, target), new MergeChange<Entry>(source, target), new TakeMergedChange<Entry>(target, source)];
+    }
+
+    /// <summary>One meaning becomes part of another one, wherever the two are</summary>
+    public static IChange[] Combine(Words words, Guid sense, Guid into)
+    {
+        var order = words.Examples.Where(e => e.SenseId == into).Select(e => e.Order).DefaultIfEmpty().Max();
+        return
+        [
+            .. words.Examples.Where(e => e.SenseId == sense).Select(e => new RepointChange<ExampleSentence>(e.Id, sense, into, ++order)),
+            .. PointingAt(words, sense, into),
+            new MergeChange<Sense>(sense, into),
+            new TakeMergedChange<Sense>(into, sense)
+        ];
     }
 
     private static IEnumerable<IChange> PointingAt(Words words, Guid from, Guid into) =>

@@ -3,14 +3,16 @@ using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
 using MiniLcm.Media;
 using MiniLcm.Validators;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using Xunit.Abstractions;
 
 namespace LcmCrdt.Tests.Merging;
 
 /// <summary>
-/// Random merges and edits on three devices that sync now and then, with clocks that are ahead or behind.
-/// Nobody deletes anything, so nothing may be gone.
+/// Random merges and edits on three devices that sync now and then, also in one direction only, with clocks that are ahead or behind.
+/// Nobody deletes anything but pictures, so nothing else may be gone.
 /// </summary>
 public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : IClassFixture<MergeDevices>
 {
@@ -72,6 +74,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
         public List<string> Log { get; } = [];
         private readonly Guid[] _entries = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
         private readonly List<(Guid Source, IChange[] Changes, Words Before)> _merges = [];
+        private readonly HashSet<Guid> _removedPictures = [];
         private readonly Dictionary<MergeDevices.Device, TimeSpan> _clocks = devices.All.ToDictionary(d => d, _ => TimeSpan.FromSeconds(random.Next(-8, 9)));
 
         private T Pick<T>(IReadOnlyList<T> items) => items[random.Next(items.Count)];
@@ -100,6 +103,14 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             }
         }
 
+        /// <summary>The connection breaks after the first half</summary>
+        private async Task SyncOneWay(MergeDevices.Device from, MergeDevices.Device to)
+        {
+            ISyncable source = from.Fixture.DataModel, target = to.Fixture.DataModel;
+            await target.AddRangeFromSync((await source.GetChanges(await target.GetSyncState())).MissingFromClient);
+            to.LastSeen = new[] { from.LastSeen, to.LastSeen }.Max();
+        }
+
         public async Task Run()
         {
             for (var i = 0; i < _entries.Length; i++) Names[_entries[i]] = "ABCD"[i].ToString();
@@ -120,7 +131,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             var senses = words.Senses.OrderBy(s => Names[s.Id], StringComparer.Ordinal).ToArray();
             if (entries.Length == 0) return;
             var (a, b) = (Pick(entries), Pick(entries));
-            var action = random.Next(withDeletes ? 14 : withUndo ? 12 : 10);
+            var action = random.Next(withDeletes ? 17 : withUndo ? 15 : 13);
             switch (action)
             {
                 case 0 or 1 or 2 when a != b:
@@ -164,17 +175,33 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                     Did($"moves {Names[moved]} to {Names[a]}");
                     break;
                 case 8 or 9:
-                    await Sync(device == devices.Server ? devices.Ann : device);
-                    Did("syncs");
+                    var client = device == devices.Server ? devices.Ann : device;
+                    var direction = random.Next(4);
+                    if (direction == 0) await SyncOneWay(client, devices.Server);
+                    else if (direction == 1) await SyncOneWay(devices.Server, client);
+                    else await Sync(client);
+                    Did(direction switch { 0 => "only sends", 1 => "only receives", _ => "syncs" });
                     break;
-                case 10 or 11 when _merges.Count > 0:
+                case 10 or 11 when senses.Length > 0 && merge != MergeWriter.MergeWithOldTypes:
+                    var (combined, into) = (Pick(senses).Id, Pick(senses).Id);
+                    if (combined == into) break;
+                    await Commit(device, MergeWriter.Combine(words, combined, into));
+                    Did($"combines {Names[combined]} into {Names[into]}");
+                    break;
+                case 12 when senses.FirstOrDefault(s => s.Pictures.Count > 0) is { } withPicture:
+                    var removed = Pick(withPicture.Pictures).Id;
+                    _removedPictures.Add(removed);
+                    await Commit(device, new RemoveSensePictureChange(removed, withPicture.Id));
+                    Did($"removes {Names[removed]} from {Names[withPicture.Id]}");
+                    break;
+                case 13 or 14 when _merges.Count > 0:
                     var (source, undone, before) = Pick(_merges);
                     var undo = await device.Latest(source) is Entry { DeletedAt: not null } ? await MergeWriter.Undo(device, before, undone) : [];
                     if (undo.Length == 0) break;
                     await Commit(device, undo);
                     Did($"undoes the merge of {Names[source]}");
                     break;
-                case 12 or 13:
+                case 15 or 16:
                     IChange delete = random.Next(2) == 0 || senses.Length == 0 ? new DeleteChange<Entry>(a) : new DeleteChange<Sense>(Pick(senses).Id);
                     await Commit(device, delete);
                     Did($"deletes {Names[delete.EntityId]}");
@@ -199,7 +226,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             List<string> lost = [];
             foreach (var (id, name) in Names)
             {
-                if (words.Senses.Any(s => s.Pictures.Any(p => p.Id == id))) continue;
+                if (_removedPictures.Contains(id) || words.Senses.Any(s => s.Pictures.Any(p => p.Id == id))) continue;
                 if (!await IsThere(id)) lost.Add(name);
             }
             return [.. lost];
