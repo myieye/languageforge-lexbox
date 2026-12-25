@@ -128,6 +128,19 @@ public class SenseHierarchyTests(ITestOutputHelper output) : IAsyncLifetime
         (await StoredParent(device, _s[3])).Should().Be(_s[2]);
     }
 
+    /// <summary>
+    /// Not covered by the study, and still open: a json patch can write every property of a sense, this one too, and it skips the loop check.
+    /// A real version has to refuse such a patch, both when it is written and when it is applied.
+    /// </summary>
+    [Fact]
+    public async Task PatchOfTheParent_StillMakesALoop()
+    {
+        var api = _devices[0].Api;
+        await api.CreateEntry(new Entry { Id = _a, LexemeForm = { { "en", "A" } }, Senses = [NewSense(1), NewSense(2, _s[1])] });
+        await api.UpdateSense(_a, _s[1], new UpdateObjectInput<Sense>().Set(s => s.ParentSenseId, _s[2]));
+        (await Show(_devices[0], _a)).Should().BeEmpty();
+    }
+
     /// <summary>What a skipped parent does without rule 5: a move that looks fine on the screen is refused.</summary>
     [Theory]
     [InlineData(true, "3(1)")]

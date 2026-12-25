@@ -37,6 +37,8 @@ public static class EntryFakerHelper
         foreach (var sense in entry.Senses)
         {
             sense.EntryId = entry.Id;
+            // a generated id is no sense of this entry, so it wouldn't count
+            sense.ParentSenseId = null;
             if (sense.PartOfSpeech is not null)
             {
                 sense.PartOfSpeechId = sense.PartOfSpeech.Id;

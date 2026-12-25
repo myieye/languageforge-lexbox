@@ -391,6 +391,81 @@ public class SenseHierarchySyncTests(ITestOutputHelper output) : IAsyncLifetime
     }
     #endregion
 
+    /// <summary>Prints size and speed for 10,000 senses. Doesn't assert numbers.</summary>
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData("flat")]
+    [InlineData("half nested")]
+    [InlineData("half nested, filled later")]
+    [InlineData("half nested, filled 100 in a commit later")]
+    public async Task MeasureSizeAndSpeed(string kind)
+    {
+        const int entryCount = 2500;
+        var random = new Random(1);
+        for (var i = 0; i < entryCount; i++)
+        {
+            var senses = Enumerable.Range(0, 4).Select(n => new Sense
+            {
+                Id = Guid.NewGuid(), Gloss = { { "en", $"gloss {random.Next()}" } }, Definition = { { "en", new RichString($"some definition {random.Next()}", "en") } }
+            }).ToList();
+            if (kind != "flat")
+            {
+                senses[1].ParentSenseId = senses[0].Id;
+                senses[2].ParentSenseId = senses[random.Next(2)].Id;
+            }
+            await FwDataApi.CreateEntry(new Entry { LexemeForm = { { "en", $"word {random.Next()}" } }, Senses = senses });
+        }
+        var fill = kind.EndsWith("later");
+        var batched = kind.Contains("100");
+        ProjectSnapshot snapshot;
+        if (fill)
+        {
+            snapshot = await Import();
+            await using (var db = await _fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync())
+            {
+                await AddOldChanges((await db.Senses.Where(s => s.ParentSenseId != null).Select(s => s.Id).ToListAsync()).Select(id => new LcmCrdt.Changes.SetParentChange<Sense>(id, null)));
+            }
+            foreach (var sense in snapshot.Entries.SelectMany(e => e.Senses)) sense.ParentSenseId = null;
+            var before = await Size();
+            var parents = (await FwDataApi.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Senses).Where(s => s.ParentSenseId is not null)
+                .Select(s => new LcmCrdt.Changes.SetParentChange<Sense>(s.Id, s.ParentSenseId)).ToArray();
+            await Time("fill the parents", () => batched ? AddOldChanges(parents) : Sync(snapshot));
+            output.WriteLine($"{kind}: the fill of {parents.Length} added {(await Size() - before) / 1024} KB to the database");
+            await using var after = await _fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+            var last = (await after.Set<Commit>().Include(c => c.ChangeEntities).AsNoTracking().ToListAsync()).MaxBy(c => c.HybridDateTime.DateTime)!;
+            var json = System.Text.Json.JsonSerializer.Serialize(last, _fixture.Services.GetRequiredService<System.Text.Json.JsonSerializerOptions>());
+            output.WriteLine($"{kind}: the last commit is {json.Length} bytes for {last.ChangeEntities.Count} changes when sent");
+            return;
+        }
+        await Time("import", async () => snapshot = await Import());
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+        for (var i = 0; i < 3; i++) await Time("read all entries", async () => await CrdtApi.GetAllEntries().ToArrayAsync());
+        await Time("sync without changes", () => Sync(snapshot));
+        await Time("rebuild all snapshots", () => _fixture.Services.GetRequiredService<DataModel>().RegenerateSnapshots());
+        await Time("check all orders", () => CrdtApi.TidySenseOrders());
+        var some = snapshot.Entries.Take(100).ToArray();
+        await Time("100 moves by an old app", async () => { foreach (var e in some) await CrdtApi.MoveSense(e.Id, e.Senses[3].Id, new(null, e.Senses[0].Id)); });
+        await Time("100 moves below another sense", async () => { foreach (var e in some) await CrdtApi.SubmitMoveSenseInTree(e.Id, e.Senses[3].Id, e.Senses[2].Id, Last); });
+        await Time("100 deletes", async () => { foreach (var e in some) await CrdtApi.DeleteSense(e.Id, e.Senses[0].Id); });
+        var changes = (await ChangeTypes()).OfType<LcmCrdt.Changes.SetParentChange<Sense>>().ToArray();
+        output.WriteLine($"{kind}: database {await Size() / 1024} KB, last sync snapshot {new FileInfo(ProjectSnapshotService.SnapshotPath(FwDataApi.Project)).Length / 1024} KB, {changes.Length} parent changes");
+
+        async Task Time(string what, Func<Task> action)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            await action();
+            output.WriteLine($"{kind}: {what} {watch.ElapsedMilliseconds} ms");
+        }
+
+        // without the free pages
+        async Task<long> Size()
+        {
+            await using var db = await _fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+            await db.Database.ExecuteSqlRawAsync("VACUUM");
+            return (await db.Database.SqlQueryRaw<long>("SELECT page_count * page_size AS Value FROM pragma_page_count(), pragma_page_size()").ToListAsync()).Single();
+        }
+    }
+
     private Task OldDelete(Guid sense) => AddOldChanges([new DeleteChange<Sense>(sense)]);
 
     private async Task AddOldChanges(IEnumerable<IChange> changes) =>
