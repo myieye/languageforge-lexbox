@@ -84,7 +84,7 @@ public static class LexiconProxy
         read.MapGet("/morph-types", ForwardProject).Produces<MorphType[]>().WithDoc(MiniLcmRouteDocs.GetMorphTypes, Experimental);
 
         var write = project.MapGroup("").RequireAuthorization(WritePolicy);
-        write.MapPost("/entry", ForwardProject).Accepts<Entry>("application/json").Produces<Entry>(StatusCodes.Status201Created).WithDoc(MiniLcmRouteDocs.CreateEntry, Experimental);
+        write.MapPost("/entry", ForwardProject).Accepts<Entry>("application/json").Produces<Entry>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status400BadRequest).WithDoc(MiniLcmRouteDocs.CreateEntry, Experimental);
         write.MapPut("/entry/{id:guid}", ForwardItem).Accepts<UpdateEntryRequest>("application/json")
             .Produces<Entry>().ProducesProblem(StatusCodes.Status400BadRequest).WithDoc(MiniLcmRouteDocs.UpdateEntry, Experimental);
         write.MapDelete("/entry/{id:guid}", ForwardItem).Produces(StatusCodes.Status200OK).WithDoc(MiniLcmRouteDocs.DeleteEntry, Experimental);

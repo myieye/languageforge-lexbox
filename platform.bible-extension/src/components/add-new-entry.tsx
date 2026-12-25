@@ -1,7 +1,7 @@
 import { logger } from '@papi/frontend';
 import { useLocalizedStrings } from '@papi/frontend/react';
 import type { LexiconLanguages, PartialEntry } from 'lexicon';
-import { Button, Input, Label } from 'platform-bible-react';
+import { Alert, AlertDescription, Button, Input, Label } from 'platform-bible-react';
 import { getErrorMessage } from 'platform-bible-utils';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { LOCALIZED_STRING_KEYS } from '../types/localized-string-keys';
@@ -25,6 +25,7 @@ export default function AddNewEntry({
   const [localizedStrings] = useLocalizedStrings(LOCALIZED_STRING_KEYS);
 
   const [definition, setDefinition] = useState('');
+  const [error, setError] = useState('');
   const [gloss, setGloss] = useState('');
   const [ready, setReady] = useState(false);
   const [tempHeadword, setTempHeadword] = useState('');
@@ -37,6 +38,7 @@ export default function AddNewEntry({
 
   const clearEntry = useCallback((): void => {
     setDefinition('');
+    setError('');
     setGloss('');
     setTempHeadword(headword || '');
     onCancel?.();
@@ -50,10 +52,13 @@ export default function AddNewEntry({
       gloss.trim(),
       definition.trim(),
     );
+    setError('');
     try {
       if (await addEntry(entry)) clearEntry();
     } catch (e) {
-      logger.error('Error adding entry:', getErrorMessage(e));
+      const message = getErrorMessage(e);
+      logger.error('Error adding entry:', message);
+      setError(message);
     }
   }
 
@@ -90,6 +95,12 @@ export default function AddNewEntry({
             value={definition}
           />
         </div>
+
+        {!!error && (
+          <Alert variant="destructive">
+            <AlertDescription role="alert">{error}</AlertDescription>
+          </Alert>
+        )}
 
         <div className="tw:flex tw:gap-1 tw:mt-2">
           <Button disabled={!ready} onClick={() => onSubmit()}>

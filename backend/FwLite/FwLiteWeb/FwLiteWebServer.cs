@@ -12,6 +12,8 @@ using FwLiteWeb.Routes;
 using FwLiteWeb.Utils;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
+using MiniLcm.Exceptions;
+using MiniLcmWeb;
 using NReco.Logging.File;
 using Scalar.AspNetCore;
 
@@ -62,6 +64,9 @@ public static class FwLiteWebServer
                 });
         }
         builder.Services.AddCors();
+        builder.Services.AddMiniLcmProblemDetails();
+        builder.Services.AddExceptionHandler(options => options.StatusCodeSelector =
+            exception => MiniLcmApiErrors.StatusCodeFor(exception) ?? StatusCodes.Status500InternalServerError);
         builder.Services.AddFwLiteWebServices(builder.Environment);
         builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks();
@@ -87,6 +92,8 @@ public static class FwLiteWebServer
             });
         }
 
+        app.UseWhen(context => context.Request.Path.StartsWithSegments("/api"), api => api.UseExceptionHandler());
+
         app.UseAntiforgery();
 
         app.Use(async (context, next) =>
@@ -101,7 +108,7 @@ public static class FwLiteWebServer
             {
                 var fwDataProjectContext = context.RequestServices.GetRequiredService<FwDataProjectContext>();
                 var fwProjectList = context.RequestServices.GetRequiredService<FieldWorksProjectList>();
-                fwDataProjectContext.Project = fwProjectList.GetProject(fwData) ?? throw new InvalidOperationException($"FwData '{fwData}' not found");
+                fwDataProjectContext.Project = fwProjectList.GetProject(fwData) ?? throw NotFoundException.ForType<FwDataProject>(fwData);
             }
 
             await next(context);
