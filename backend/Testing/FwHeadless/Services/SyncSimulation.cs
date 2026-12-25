@@ -359,7 +359,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         .Single(rt => rt.Attribute("guid")!.Value == word.SenseId.ToString())
         .Element("Gloss")!.Elements("AUni").Single(uni => uni.Attribute("ws")!.Value == "en");
 
-    private async Task InLexbox(Func<IMiniLcmApi, DataModel, Task> action)
+    public async Task InLexbox(Func<IMiniLcmApi, DataModel, Task> action)
     {
         await using var scope = LexboxServices.CreateAsyncScope();
         var api = await scope.ServiceProvider.OpenCrdtProject(_lexboxProject);
@@ -438,9 +438,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     private sealed class KillablePendingMerges(SyncSimulation simulation, ProjectSnapshotService snapshots) : PendingMergeService(snapshots)
     {
-        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project)
+        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataMiniLcmApi fwdataApi)
         {
-            var pendingMerge = await base.Start(fork, project);
+            var pendingMerge = await base.Start(fork, fwdataApi);
             simulation.CrashAt(CrashPoint.BeforeSavingFwData);
             return pendingMerge;
         }

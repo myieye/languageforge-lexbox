@@ -980,6 +980,9 @@ public class FwDataMiniLcmApi(
         return mediaAdapter.MediaUriFromPath(fullFilePath, Cache).ToString();
     }
 
+    /// <summary>Whether there is a path to write for it. The file itself may still be missing.</summary>
+    public bool CanResolve(MediaUri mediaUri) => mediaUri != MediaUri.NotFound && mediaAdapter.PathFromMediaUri(mediaUri, Cache) is not null;
+
     internal string? FromMediaUri(string mediaUriString)
     {
         //path includes `AudioVisual` currently

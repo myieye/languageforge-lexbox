@@ -1,0 +1,299 @@
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.Media;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using Microsoft.Extensions.DependencyInjection;
+using LexCore.Sync;
+using MiniLcm;
+using MiniLcm.Media;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.LCModel;
+
+namespace FwLiteProjectSync.Tests;
+
+/// <summary>
+/// Recordings and pictures from FW Lite that the server can't map to a file yet. FieldWorks doesn't get them,
+/// and that must not look as if somebody had deleted them there.
+/// </summary>
+public class UnresolvedMediaSyncTests : IAsyncLifetime
+{
+    private const string AudioWs = "en-Zxxx-x-audio";
+    private readonly ServerFiles _files = new();
+    private readonly SyncFixture _fixture;
+    private FwDataMiniLcmApi FwData => _fixture.FwDataApi;
+    private CrdtMiniLcmApi Crdt => _fixture.CrdtApi;
+
+    private readonly Entry _entry = new()
+    {
+        Id = Guid.NewGuid(), LexemeForm = { ["en"] = "word" },
+        Senses =
+        [
+            new Sense
+            {
+                Id = Guid.NewGuid(), Gloss = { ["en"] = "gloss" }, Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = MediaUri.NotFound }],
+                ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Translations = [new Translation { Id = Guid.NewGuid(), Text = { ["en"] = new RichString("translation", "en") } }] }]
+            }
+        ]
+    };
+
+    public UnresolvedMediaSyncTests()
+    {
+        _fixture = SyncFixture.Create("unresolved-media-" + Guid.NewGuid().ToString("N")[..8], nameof(UnresolvedMediaSyncTests),
+            services => services.AddSingleton<IMediaAdapter>(_files));
+    }
+
+    /// <summary>Like the server's: what has a row in the Files table has a path, whether the file is there or not</summary>
+    private class ServerFiles : IMediaAdapter
+    {
+        private readonly Dictionary<Guid, string> _paths = [];
+
+        public MediaUri New() => new(Guid.NewGuid(), "lexbox.test");
+        public void Add(MediaUri uri) => _paths[uri.FileId] = $"{uri.FileId:N}.wav";
+        public void Remove(MediaUri uri) => _paths.Remove(uri.FileId);
+
+        public MediaUri MediaUriFromPath(string path, LcmCache cache) =>
+            _paths.FirstOrDefault(p => p.Value == Path.GetFileName(path)).Key is var id && id == default ? MediaUri.NotFound : new MediaUri(id, "lexbox.test");
+
+        public string? PathFromMediaUri(MediaUri mediaUri, LcmCache cache) => _paths.TryGetValue(mediaUri.FileId, out var name)
+            ? Path.Join(cache.LangProject.LinkedFilesRootDir, FwDataMiniLcmApi.AudioVisualFolder, name)
+            : null;
+    }
+
+    public async Task InitializeAsync()
+    {
+        await _fixture.InitializeAsync();
+        await FwData.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = AudioWs, Name = "audio", Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await FwData.CreateEntry(_entry.Copy());
+        await _fixture.SyncService.Import(Crdt, FwData);
+        await _fixture.RegenerateAndGetSnapshot();
+    }
+
+    public Task DisposeAsync() => _fixture.DisposeAsync();
+
+    private async Task<SyncResult> Sync()
+    {
+        var snapshots = _fixture.Services.GetRequiredService<ProjectSnapshotService>();
+        var snapshot = await snapshots.GetProjectSnapshot(FwData.Project);
+        // as PendingMergeService does
+        return await _fixture.SyncService.Sync(Crdt, FwData, snapshot!, beforeSave: () => snapshots.WriteProjectSnapshot(Crdt, ProjectSnapshotService.SnapshotPath(FwData.Project), FwData));
+    }
+
+    private async Task SyncShouldDoNothing()
+    {
+        var result = await Sync();
+        (result.CrdtChanges, result.FwdataChanges).Should().Be((0, 0));
+    }
+
+    private static RichString? Rich(MediaUri? uri) => uri is null ? null : new RichString(uri.Value.ToString(), AudioWs);
+
+    /// <summary>In every place that can have a recording, and the picture</summary>
+    private async Task SetMedia(IMiniLcmApi api, MediaUri? uri)
+    {
+        var before = (await api.GetEntry(_entry.Id))!;
+        var after = before.Copy();
+        var sense = after.Senses[0];
+        var example = sense.ExampleSentences[0];
+        foreach (var texts in new[] { after.LexemeForm, after.CitationForm, sense.Gloss })
+        {
+            if (uri is null) texts.Remove(AudioWs);
+            else texts[AudioWs] = uri.Value.ToString();
+        }
+        foreach (var texts in new[] { after.LiteralMeaning, after.Note, sense.Definition, sense.Pictures[0].Caption, example.Sentence, example.Translations[0].Text })
+        {
+            if (uri is null) texts.Remove(AudioWs);
+            else texts[AudioWs] = Rich(uri)!;
+        }
+        sense.Pictures[0].MediaUri = uri ?? MediaUri.NotFound;
+        await api.UpdateEntry(before, after);
+    }
+
+    private static string[] Media(Entry entry)
+    {
+        var sense = entry.Senses[0];
+        var example = sense.ExampleSentences[0];
+        string Text(MultiString texts) => texts.Values.TryGetValue(AudioWs, out var text) ? text : "";
+        string RichText(RichMultiString texts) => texts.TryGetValue(AudioWs, out var text) ? text.GetPlainText() : "";
+        return
+        [
+            Text(entry.LexemeForm), Text(entry.CitationForm), Text(sense.Gloss),
+            RichText(entry.LiteralMeaning), RichText(entry.Note), RichText(sense.Definition), RichText(sense.Pictures[0].Caption), RichText(example.Sentence), RichText(example.Translations[0].Text),
+            sense.Pictures[0].MediaUri == MediaUri.NotFound ? "" : sense.Pictures[0].MediaUri.ToString()
+        ];
+    }
+
+    private async Task ShouldHave(IMiniLcmApi api, MediaUri? uri, string because = "")
+    {
+        Media((await api.GetEntry(_entry.Id))!).Should().Equal(Enumerable.Repeat(uri?.ToString() ?? "", 10), because);
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AFileThatArrivesLater_IsSyncedThen(bool replacesAnother)
+    {
+        MediaUri? old = null;
+        if (replacesAnother)
+        {
+            _files.Add((old = _files.New()).Value);
+            await SetMedia(FwData, old);
+            await Sync();
+            await ShouldHave(Crdt, old);
+        }
+        var recording = _files.New();
+        await SetMedia(Crdt, recording);
+
+        for (var i = 0; i < 3; i++)
+        {
+            await SyncShouldDoNothing();
+            await ShouldHave(Crdt, recording, "nobody deleted it");
+            await ShouldHave(FwData, old, "it can't have the new one yet");
+        }
+
+        _files.Add(recording);
+        (await Sync()).CrdtChanges.Should().Be(0);
+        await ShouldHave(Crdt, recording);
+        await ShouldHave(FwData, recording);
+        await SyncShouldDoNothing();
+    }
+
+    /// <summary>The usual case: the server reserves a path as soon as it knows the name of the file, see ADR 0001</summary>
+    [Fact]
+    public async Task AFileWithAReservedPath_IsSyncedAtOnce()
+    {
+        var recording = _files.New();
+        _files.Add(recording);
+        await SetMedia(Crdt, recording);
+
+        await Sync();
+
+        await ShouldHave(FwData, recording);
+        await SyncShouldDoNothing();
+        await ShouldHave(Crdt, recording);
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task ARecordingDeletedInFwLiteBeforeItsFileArrives_StaysDeleted(bool arrives)
+    {
+        var recording = _files.New();
+        await SetMedia(Crdt, recording);
+        await Sync();
+        await SetMedia(Crdt, null);
+        if (arrives) _files.Add(recording);
+
+        await SyncShouldDoNothing();
+
+        await ShouldHave(Crdt, null);
+        await ShouldHave(FwData, null);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ADeletionInFieldWorks_IsSynced(bool waitedForItsFile, bool theFileIsGoneToo)
+    {
+        var recording = _files.New();
+        if (!waitedForItsFile) _files.Add(recording);
+        await SetMedia(Crdt, recording);
+        await Sync();
+        _files.Add(recording);
+        await Sync();
+        await ShouldHave(FwData, recording);
+        await SetMedia(FwData, null);
+        if (theFileIsGoneToo) _files.Remove(recording);
+
+        await Sync();
+
+        // FieldWorks can't take the file away from a picture
+        Media((await Crdt.GetEntry(_entry.Id))!)[..9].Should().OnlyContain(text => text == "");
+        await SyncShouldDoNothing();
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task WhatFieldWorksRecordsMeanwhile_Wins(bool inTheSameSync)
+    {
+        await SetMedia(Crdt, _files.New());
+        if (!inTheSameSync) await Sync();
+        var fieldWorks = _files.New();
+        _files.Add(fieldWorks);
+        await SetMedia(FwData, fieldWorks);
+
+        await Sync();
+
+        await ShouldHave(Crdt, fieldWorks);
+        await ShouldHave(FwData, fieldWorks);
+        await SyncShouldDoNothing();
+    }
+
+    [Fact]
+    public async Task ANewWordWithARecordingAndAPicture_KeepsThem()
+    {
+        var recording = _files.New();
+        var word = new Entry
+        {
+            Id = Guid.NewGuid(), LexemeForm = { ["en"] = "new", [AudioWs] = recording.ToString() },
+            Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "new" }, Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = recording }] }]
+        };
+        await Crdt.CreateEntry(word);
+        (await Sync()).FwdataChanges.Should().Be(1);
+        await SyncShouldDoNothing();
+        (await FwData.GetEntry(word.Id))!.LexemeForm.Values.Should().NotContainKey(AudioWs);
+
+        _files.Add(recording);
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var entry = (await api.GetEntry(word.Id))!;
+            entry.LexemeForm[AudioWs].Should().Be(recording.ToString());
+            entry.Senses[0].Pictures[0].MediaUri.Should().Be(recording);
+        }
+        await SyncShouldDoNothing();
+    }
+
+    [Fact]
+    public async Task APictureWithoutAnyRecording_IsKeptToo()
+    {
+        var picture = _files.New();
+        await Crdt.UpdatePicture(_entry.Id, _entry.Senses[0].Id, _entry.Senses[0].Pictures[0].Id, new UpdateObjectInput<Picture>().Set(p => p.MediaUri, picture));
+
+        for (var i = 0; i < 3; i++) await SyncShouldDoNothing();
+
+        (await Crdt.GetEntry(_entry.Id))!.Senses[0].Pictures[0].MediaUri.Should().Be(picture);
+    }
+
+    [Fact]
+    public async Task ASenseThatIsMovedInTheSameSync_KeepsItsRecordings()
+    {
+        var other = await Crdt.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "other" } });
+        await Sync();
+        var recording = _files.New();
+        await SetMedia(Crdt, recording);
+        await Crdt.MoveSense(other.Id, _entry.Senses[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        (await Sync()).FwdataChanges.Should().Be(1, "only the move is new to FieldWorks");
+        await SyncShouldDoNothing();
+
+        (await Crdt.GetEntry(other.Id))!.Senses.Single().Gloss[AudioWs].Should().Be(recording.ToString());
+    }
+
+    /// <summary>What else changes in the same word still goes both ways</summary>
+    [Fact]
+    public async Task OtherEditsOfTheSameWord_AreSynced()
+    {
+        var recording = _files.New();
+        await SetMedia(Crdt, recording);
+        await Crdt.UpdateEntry(_entry.Id, new UpdateObjectInput<Entry>().Set(e => e.CitationForm["en"], "lite"));
+        await FwData.UpdateSense(_entry.Id, _entry.Senses[0].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "fieldworks"));
+
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var entry = (await api.GetEntry(_entry.Id))!;
+            entry.CitationForm["en"].Should().Be("lite");
+            entry.Senses[0].Gloss["en"].Should().Be("fieldworks");
+        }
+        await ShouldHave(Crdt, recording);
+        await SyncShouldDoNothing();
+    }
+}
