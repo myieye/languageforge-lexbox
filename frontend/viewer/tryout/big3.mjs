@@ -1,0 +1,4 @@
+import {start, shot, rows, J} from './lib.mjs';
+const {browser, open} = await start(); const p = await open('/project/big/browse'); p.setDefaultTimeout(9000); await rows(p).first().waitFor({timeout:30000});
+await p.locator('button:has([class*="i-mdi-filter"])').first().click(); await p.getByText('Any part of speech').click(); await p.waitForTimeout(400); const t=Date.now(); await p.getByRole('option').filter({hasText:"Noun"}).first().click(); await p.waitForTimeout(1500); await shot(p,'slow1');
+await p.waitForFunction(()=>{const t=document.querySelector('[role="table"]');return t&&t.getAttribute('aria-busy')!=='true'&&!t.querySelector('[data-skeleton]')&&t.querySelectorAll('[role=row]').length>3},null,{timeout:95000}).catch(e=>J('still loading',0)); J('ui ms',Date.now()-t); await p.keyboard.press('Escape'); await shot(p,'slow2'); J('errs',p.errs); await browser.close();

@@ -1,0 +1,14 @@
+import {start, shot, rows, field, J, type, B, entry} from './lib.mjs';
+const {browser, open} = await start(); const p = await open('/project/big/browse'); p.setDefaultTimeout(9000);
+const step=async(n,f)=>{const t=Date.now(); try{await f(); console.log('ok  ',n,Date.now()-t+'ms');}catch(e){console.log('FAIL',n,e.message.split('\n').slice(0,4).join(' | ')); await shot(p,'fail-big-'+n[0]);} };
+const tbl=p.locator('[role="table"]'); const settled=async()=>{ await p.waitForTimeout(250); await p.waitForFunction(()=>{const t=document.querySelector('[role="table"]');return t&&t.getAttribute('aria-busy')!=='true'&&!t.querySelector('[data-skeleton]')},null,{timeout:30000}); };
+const vis=async()=>tbl.evaluate(t=>{const r=t.getBoundingClientRect();return [...t.querySelectorAll('[role=row]')].filter(x=>{const b=x.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom}).map(x=>x.innerText.replace(/\n+/g,' / '))});
+const search=p.locator('input.real-input').first(); const count=async()=>(await p.locator('text=/^[\\d,.]+ words?$/').allInnerTexts()).join();
+await step('0 load', async()=>{ await rows(p).first().waitFor({timeout:30000}); await settled(); J('',(await vis()).slice(0,8)); await shot(p,'big0'); });
+await step('1 search narrow', async()=>{ await search.fill('mba'); await settled(); J(await count(),(await vis()).slice(0,6)); });
+await step('2 fast typing then clear', async()=>{ await search.fill(''); await search.pressSequentially('gloss 1234',{delay:40}); await settled(); J(await count(),(await vis()).slice(0,6)); await search.fill(''); await settled(); J(await count(),(await vis()).slice(0,3)); });
+await step('3 end of list', async()=>{ await tbl.evaluate(t=>{const v=[...t.querySelectorAll('div')].find(d=>d.scrollHeight>d.clientHeight+500);v.scrollTop=v.scrollHeight}); await p.waitForTimeout(500); await settled(); J('',(await vis()).slice(-6)); await shot(p,'big3'); });
+await step('4 sort menu', async()=>{ await p.getByRole('button',{name:/headword/i}).first().click(); await p.waitForTimeout(400); J('',await p.locator('[role^=menuitem]').allInnerTexts()); await shot(p,'big4'); });
+await step('5 descending', async()=>{ await p.locator('[role^=menuitem]').nth(1).click(); await p.waitForTimeout(600); await settled(); J('',(await vis()).slice(0,6)); });
+await step('6 filters', async()=>{ await p.keyboard.press('Escape'); await p.locator('button:has([class*="i-mdi-filter"])').first().click(); await p.waitForTimeout(500); await shot(p,'big6'); J('',await p.locator('[role=dialog],[data-popover-content]').last().innerText()); });
+J('errs',p.errs); await browser.close();

@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import {start, shot, pick, field, api, T} from './lib.mjs';
+const [,, code='r3', kind='project'] = process.argv; const df = kind==='project'?'Harmony':'FwData';
+const show = async l => console.log(l, (await api(df,code,'entries')).filter(e=>e.senses.some(s=>s.pictures.length)).map(e=>e.lexemeForm.seh+': '+e.senses.flatMap(s=>s.pictures).map(x=>x.mediaUri).join(',')));
+const {browser, open} = await start();
+const p = await open(`/${kind}/${code}/browse`); await p.waitForTimeout(4000); p.setDefaultTimeout(8000);
+await show('before');
+await pick(p,'nyumba'); const f=field(p,'pictures'); await f.getByRole('button',{name:'Picture actions'}).first().click(); await p.getByRole('menuitem',{name:'Edit'}).click(); const d=p.getByRole('dialog').last(); await d.locator('input[type=file]').setInputFiles({name:'second.png',mimeType:'image/png',buffer:fs.readFileSync(T+'/media/second.png')}); await p.waitForTimeout(1500); await d.getByRole('button',{name:'Submit'}).click(); await d.waitFor({state:'hidden'}); await p.waitForTimeout(800);
+await show('after'); await pick(p,'mbuzi'); await field(p,'pictures').scrollIntoViewIfNeeded(); await p.waitForTimeout(1200); await shot(p,'shared-'+code);
+await browser.close();

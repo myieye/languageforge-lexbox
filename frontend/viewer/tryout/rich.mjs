@@ -1,0 +1,10 @@
+import {start, shot, pick, field, api, steps, J} from './lib.mjs';
+const [,, code='r2', kind='project'] = process.argv; const df = kind==='project'?'Harmony':'FwData';
+const {browser, open} = await start(); const p = await open(`/${kind}/${code}/browse`); await p.waitForTimeout(4000); p.setDefaultTimeout(7000);
+const step=steps(p);
+const raw = async w => { const e=(await api(df,code,'entries')).find(e=>e.lexemeForm.seh===w); J(' def', e.senses[0].definition.en); J(' note', e.note.en); J(' ex', e.senses[0].exampleSentences[0].sentence.seh)};
+await step('append', async()=>{ await pick(p,'dzuwa'); await raw('dzuwa'); await shot(p,'rich'); const d=field(p,'definition').locator('[contenteditable="true"]').first(); await d.click(); await p.keyboard.press('ControlOrMeta+End'); await p.keyboard.type(' APPENDED'); await p.keyboard.press('Tab'); await p.waitForTimeout(800);
+ const n=field(p,'note').locator('[contenteditable="true"]').first(); await n.click(); await p.keyboard.press('ControlOrMeta+Home'); await p.keyboard.type('START '); await p.keyboard.press('Tab'); await p.waitForTimeout(600);
+ const x=field(p,'sentence').locator('[contenteditable="true"]').first(); await x.click(); await p.keyboard.press('ControlOrMeta+Home'); for(let i=0;i<15;i++) await p.keyboard.press('ArrowRight'); await p.keyboard.type('XX'); await p.keyboard.press('Tab'); await p.waitForTimeout(800); await raw('dzuwa'); });
+await step('focus only', async()=>{ await pick(p,'mwezi'); for (const f of ['definition','note','sentence']) { await field(p,f).locator('[contenteditable="true"]').first().click(); await p.keyboard.press('End'); await p.keyboard.press('Tab'); await p.waitForTimeout(300);} });
+await browser.close();
