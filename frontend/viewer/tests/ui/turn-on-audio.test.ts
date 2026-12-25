@@ -96,15 +96,20 @@ test('it can be hidden for good, and brought back with Undo', async ({page}) => 
   await expect(dialog(page).getByRole('button', {name: "Don't show this again"})).toHaveCount(0);
 });
 
-test('an editor learns who can turn it on, and what to tell them', async ({page, context}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('an editor learns who can turn it on, and what to tell them', async ({page}) => {
+  // WebKit doesn't let tests read the clipboard
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {writeText: (text: string) => Promise.resolve(void (document.body.dataset.copied = text))},
+    });
+  });
   const word = await openWord(page, {role: UserProjectRole.Editor});
   await microphone(word, 'Ask for audio').click();
   const ask = page.getByRole('dialog', {name: "Audio isn't on for this project"});
   await expect(ask).toContainText('A project manager can turn it on for everyone.');
   await expect(ask.getByRole('button', {name: 'Turn on audio'})).toHaveCount(0);
   await ask.getByRole('button', {name: 'Copy message'}).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('choose “Turn on audio” in the view options');
+  await expect(page.locator('body')).toHaveAttribute('data-copied', /choose “Turn on audio” in the view options/);
   await ask.getByRole('button', {name: "Don't show this again"}).click();
   await expect(microphone(word, 'Ask for audio')).toHaveCount(0);
 
