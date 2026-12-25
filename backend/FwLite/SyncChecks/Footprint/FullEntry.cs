@@ -94,7 +94,9 @@ public class FullEntry(RawProject files)
 
     private static readonly HashSet<string> MayBeEmpty =
         ["DeletedAt", "Order", "HomographNumber", "MorphType", "ComplexForms", "SenseId", "MaybeId", "ComponentSenseId", "ComplexFormHeadword", "ComponentHeadword",
-            "MainSenseId", "MainHeadword", "VariantHeadword"];
+            "MainSenseId", "MainHeadword", "VariantHeadword",
+            // The sync leaves them out until it knows custom fields, so this can't judge them yet
+            nameof(IHasCustomFields.CustomFields)];
 
     /// <summary>Makes a property that is new in FwLite fail here, until this entry has something in it too.</summary>
     private static void AssertNothingIsEmpty(Entry entry)

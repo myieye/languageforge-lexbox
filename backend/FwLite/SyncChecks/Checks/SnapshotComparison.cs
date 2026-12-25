@@ -10,6 +10,8 @@ namespace SyncChecks.Checks;
 /// <summary>
 /// Finds where two copies of the same data differ, as the MiniLcm API reads them.
 /// It goes through every member of <see cref="ProjectSnapshot"/> and every property in it, so a new one is compared without a change here.
+/// Custom fields are only compared where both copies know them: the sync doesn't read them from FLEx yet, and null means that.
+/// Their definitions aren't in <see cref="ProjectSnapshot"/>, so nothing here judges those.
 /// </summary>
 public static class SnapshotComparison
 {
@@ -103,6 +105,7 @@ public static class SnapshotComparison
         void CompareValues(string path, JsonNode? x, JsonNode? y)
         {
             if (JsonNode.DeepEquals(x, y)) return;
+            if (path.EndsWith($".{nameof(IHasCustomFields.CustomFields)}") && (x is null || (y is null && !allowNewProperties))) return;
             if (x is JsonArray xs && y is JsonArray ys) CompareLists(path, xs, ys);
             else if (x is JsonObject xObject && y is JsonObject yObject && !IsText(xObject) && !IsText(yObject))
             {

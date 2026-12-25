@@ -39,6 +39,21 @@ public class SnapshotComparisonTests
     }
 
     [Fact]
+    public void CustomTexts_AreComparedOnlyWhereBothCopiesKnowThem()
+    {
+        var field = Guid.NewGuid();
+        var (known, changed, unknown) = (Entry.Copy(), Entry.Copy(), Entry.Copy());
+        known.CustomFields = new() { Texts = { [field] = new() { ["en"] = new RichString("a", "en") } } };
+        changed.CustomFields = new() { Texts = { [field] = new() { ["en"] = new RichString("b", "en") } } };
+
+        Compare(WithEntry(known), WithEntry(changed)).Should().NotBeEmpty();
+        Compare(WithEntry(known), WithEntry(unknown)).Should().BeEmpty();
+        Compare(WithEntry(unknown), WithEntry(known)).Should().BeEmpty();
+        SnapshotComparison.CompareWithEarlier(FindingKind.DiffersFromImport, SnapshotComparison.ToFullJson(WithEntry(known)), WithEntry(unknown))
+            .Should().NotBeEmpty("a FwLite project that no longer has its custom texts lost them");
+    }
+
+    [Fact]
     public void Publications_MayBeInAnyOrder()
     {
         var entry = Entry.Copy();

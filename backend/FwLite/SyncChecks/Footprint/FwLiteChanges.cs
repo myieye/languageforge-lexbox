@@ -93,7 +93,12 @@ public static partial class FwLiteChanges
         foreach (var (name, value) in item)
         {
             if (name == nameof(Entry.Id) || OwnerIds.Contains(name) || LinkedEntries.Contains(name) || name.StartsWith('$') || value is null) continue;
-            if (value is JsonObject text && SnapshotComparison.IsText(text))
+            if (name == nameof(IHasCustomFields.CustomFields))
+            {
+                foreach (var (field, texts) in value[nameof(CustomFieldValues.Texts)]!.AsObject())
+                    foreach (var (ws, alternative) in texts!.AsObject()) values.Add($"{name}.{field}[{ws}]", Text(alternative, ws));
+            }
+            else if (value is JsonObject text && SnapshotComparison.IsText(text))
                 foreach (var (ws, alternative) in text) values.Add($"{name}[{ws}]", Text(alternative, ws));
             else values.Add(name, value switch
             {

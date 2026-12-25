@@ -29,6 +29,7 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   'delete:Variant': msg`Remove variant`,
   AddVariantTypeChange: msg`Add variant type`,
   RemoveVariantTypeChange: msg`Remove variant type`,
+  'SetCustomFieldText:Entry': vt(msg`Edit custom field of entry`, msg`Edit custom field of word`),
 
   CreateSenseChange: vt(msg`Add sense`, msg`Add meaning`),
   'jsonPatch:Sense': vt(msg`Edit sense`, msg`Edit meaning`),
@@ -43,6 +44,7 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   UpdateSensePictureChange: msg`Edit picture`,
   RemoveSensePictureChange: msg`Remove picture`,
   ReorderSensePictureChange: msg`Reorder pictures`,
+  'SetCustomFieldText:Sense': vt(msg`Edit custom field of sense`, msg`Edit custom field of meaning`),
 
   CreateExampleSentenceChange: msg`Add example`,
   'jsonPatch:ExampleSentence': msg`Edit example`,
@@ -54,6 +56,7 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   RemoveTranslationChange: msg`Remove translation`,
   // Sync repairs old data with it; nobody chose anything
   SetFirstTranslationIdChange: msg`Repair translation`,
+  'SetCustomFieldText:ExampleSentence': msg`Edit custom field of example`,
 
   'create:remote-resource': msg`Add media file`,
   'create:pendingUpload': msg`Add media file to upload later`,
@@ -84,6 +87,9 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   CreateVariantTypeChange: msg`Create variant type`,
   'jsonPatch:VariantType': msg`Edit variant type`,
   'delete:VariantType': msg`Delete variant type`,
+  CreateCustomFieldDefinitionChange: msg`Create custom field`,
+  EditCustomFieldDefinitionChange: msg`Edit custom field`,
+  'delete:CustomFieldDefinition': msg`Delete custom field`,
   CreateMorphTypeChange: msg`Create morph type`,
   'jsonPatch:MorphType': msg`Edit morph type`,
   CreateWritingSystemChange: msg`Create writing system`,

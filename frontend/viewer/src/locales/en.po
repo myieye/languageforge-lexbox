@@ -1605,6 +1605,10 @@ msgstr "Create a new FieldWorks Lite project"
 msgid "Create complex form type"
 msgstr "Create complex form type"
 
+#: src/lib/activity/change-labels.ts
+msgid "Create custom field"
+msgstr "Create custom field"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Create custom view"
@@ -1817,6 +1821,10 @@ msgstr "Delete complex form type"
 #: src/lib/activity/change-labels.ts
 msgid "Delete conversation"
 msgstr "Delete conversation"
+
+#: src/lib/activity/change-labels.ts
+msgid "Delete custom field"
+msgstr "Delete custom field"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -2172,6 +2180,30 @@ msgstr "Edit complex form type"
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Edit component"
 msgstr "Edit component"
+
+#: src/lib/activity/change-labels.ts
+msgid "Edit custom field"
+msgstr "Edit custom field"
+
+#: src/lib/activity/change-labels.ts
+msgid "Edit custom field of entry"
+msgstr "Edit custom field of entry"
+
+#: src/lib/activity/change-labels.ts
+msgid "Edit custom field of example"
+msgstr "Edit custom field of example"
+
+#: src/lib/activity/change-labels.ts
+msgid "Edit custom field of meaning"
+msgstr "Edit custom field of meaning"
+
+#: src/lib/activity/change-labels.ts
+msgid "Edit custom field of sense"
+msgstr "Edit custom field of sense"
+
+#: src/lib/activity/change-labels.ts
+msgid "Edit custom field of word"
+msgstr "Edit custom field of word"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
