@@ -1,5 +1,5 @@
 name: Set up Playwright browsers
-description: Restore cached Playwright browsers and install them (with system deps) on a miss, or only their system deps on a hit.
+description: Restore cached Playwright browsers or install them on a miss, and install their system deps.
 inputs:
   browsers:
     description: 'Space-separated browsers to install, e.g. "chromium webkit"'
@@ -32,11 +32,19 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         BROWSERS: ${{ inputs.browsers }}
-      run: pnpm exec playwright install --with-deps $BROWSERS
+      run: pnpm exec playwright install $BROWSERS
     - name: Install Playwright system deps
-      if: steps.playwright-cache.outputs.cache-hit == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
         BROWSERS: ${{ inputs.browsers }}
-      run: pnpm exec playwright install-deps $BROWSERS
+      # Downloads from the Ubuntu mirror sometimes stall for minutes each. A second attempt gets new connections
+      # and continues with what was already downloaded. All as root, because timeout can't stop sudo from outside.
+      run: |
+        install_deps() { sudo env "PATH=$PATH" "$@" pnpm exec playwright install-deps $BROWSERS; }
+        if ! install_deps timeout --kill-after=10s 5m; then
+          echo "::warning::Installing Playwright's system deps failed or took over 5 minutes, trying once more"
+          # dpkg may still be finishing the package it was at, or miss a dependency that wasn't unpacked yet
+          sudo timeout 2m sh -c 'until dpkg --configure -a || apt-get install --fix-broken -y; do sleep 2; done' || true
+          install_deps
+        fi
