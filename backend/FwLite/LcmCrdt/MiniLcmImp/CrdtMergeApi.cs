@@ -56,7 +56,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         var contents = await repo.GetContents(sourceId, targetId);
         if (sourceId == targetId || contents.Entries.Length != 2) return false;
         var senseIds = contents.Senses.Select(s => s.Id).ToHashSet();
-        var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value) && !combinedSenses.ContainsKey(c.Value)).ToDictionary();
+        var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).ToDictionary();
         await harmonyChangeWriter.AddCommit(EntryMerge.MergeEntries(contents, sourceId, targetId, combined));
         // It stays when one of its links would close a loop. That link must go in any case
         if (await repo.GetEntry(sourceId) is not null) await harmonyChangeWriter.AddChange(new DeleteChange<Entry>(sourceId));

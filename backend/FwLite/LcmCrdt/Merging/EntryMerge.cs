@@ -120,7 +120,7 @@ public class EntryMerge
         if (before.PartOfSpeechId != after.PartOfSpeechId) yield return new SetPartOfSpeechChange(before.Id, after.PartOfSpeechId);
     }
 
-    private static RichMultiString Join(RichMultiString own, RichMultiString other)
+    public static RichMultiString Join(RichMultiString own, RichMultiString other)
     {
         var joined = own.Copy();
         foreach (var (ws, text) in other)

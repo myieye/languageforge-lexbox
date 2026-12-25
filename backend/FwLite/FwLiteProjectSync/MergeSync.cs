@@ -39,6 +39,22 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             var both = existing.Senses.IntersectBy(entry.Senses.Select(s => s.Id), s => s.Id).ExceptBy(knownSenses, s => s.Id);
             snapshot = [.. snapshot, WithoutContents(existing) with { Senses = [.. both] }];
         }
+        knownSenses = [.. snapshot.SelectMany(e => e.Senses).Select(s => s.Id)];
+        foreach (var entry in fwData)
+        {
+            foreach (var sense in entry.Senses.Where(s => !knownSenses.Contains(s.Id) && merges.Senses.Values.Contains(s.Id)))
+            {
+                var index = Array.FindIndex(snapshot, e => e.Id == entry.Id);
+                if (index < 0 || await crdt.GetEntry(entry.Id) is null) continue;
+                if (await crdt.GetSense(sense.Id) is null)
+                {
+                    await crdtApi.CreateSense(entry.Id, WithoutContents(sense));
+                    changes++;
+                }
+                snapshot = [.. snapshot];
+                snapshot[index] = snapshot[index] with { Senses = [.. snapshot[index].Senses, WithoutContents(sense)] };
+            }
+        }
 
         // The CRDT can have merged some of them already: the same way, elsewhere or the other way round. That is then also where the rest goes
         foreach (var (sourceId, targetId) in merges.Entries)
@@ -147,7 +163,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             if (!goneInFwDataOnly.TryGetValue(entry.Id, out var current)) continue;
             var isKept = entriesMergedInto.Contains(entry.Id)
                 // Something that was new in the CRDT isn't in the snapshot
-                || (current.Senses.ExceptBy(entry.Senses.Select(s => s.Id), s => s.Id).Any() && await crdt.Merges.HasMerged(entry.Id));
+                || (Contents(current).Except(Contents(entry)).Any() && await crdt.Merges.HasMerged(entry.Id));
             if (isKept) keptEntries.Add(entry with { Senses = [.. entry.Senses.Where(s => !fwDataSenses.Contains(s.Id))] });
         }
         List<(Guid EntryId, Sense Sense)> keptSenses = [];
@@ -155,7 +171,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         {
             if (await crdt.GetSense(sense.Id) is not { } current) continue;
             var isKept = mergedNow.ContainsValue(sense.Id)
-                || (current.ExampleSentences.ExceptBy(sense.ExampleSentences.Select(e => e.Id), e => e.Id).Any() && await crdt.Merges.HasMerged(sense.Id));
+                || (Parts(current).Except(Parts(sense)).Any() && await crdt.Merges.HasMerged(sense.Id));
             if (isKept) keptSenses.Add((entry.Id, sense));
         }
         if (keptEntries.Count == 0 && keptSenses.Count == 0) return fwData;
@@ -164,6 +180,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var snapshotEntries = snapshot.ToDictionary(e => e.Id);
         return [.. fwData.Select(e => snapshotEntries.TryGetValue(e.Id, out var before) ? WithLinksTo(e, before) : e)
             .Select(e => keptSenses.Any(s => s.EntryId == e.Id) ? WithKeptSenses(e) : e), .. keptEntries];
+
+        static IEnumerable<Guid> Contents(Entry entry) => entry.Senses.SelectMany(s => Parts(s).Prepend(s.Id));
+        static IEnumerable<Guid> Parts(Sense sense) => sense.ExampleSentences.Select(e => e.Id).Concat(sense.Pictures.Select(p => p.Id));
 
         // Each in its place, or the first diff would move it
         Entry WithKeptSenses(Entry entry)
@@ -214,7 +233,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var both = merged.Where(m => bothIds.Contains(m.Value)).ToLookup(m => entryIds.Contains(m.Key));
         var merges = new MergedEntries(both[true].ToDictionary(), both[false].ToDictionary());
         var targets = await crdt.GetEntriesByIds([.. snapshot.Where(e => Ids([e]).Any(id => merges.Entries.Values.Contains(id) || merges.Senses.Values.Contains(id))).Select(e => e.Id)]);
-        return (merges.ApplyTo(snapshot), merges.ApplyTo(WithEditedTexts(snapshot, fwData, [.. targets], fwData, merges)));
+        return (merges.ApplyTo(snapshot, joinVariants: true), merges.ApplyTo(WithEditedTexts(snapshot, fwData, [.. targets], fwData, merges), joinVariants: true));
 
         static Entry[] WithSense(Entry[] entries, Sense sense) =>
             [.. entries.Select(e => e.Id == sense.EntryId ? e with { Senses = [.. e.Senses, WithoutContents(sense)] } : e)];
@@ -245,7 +264,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var left = mergedSenses.ToDictionary();
         HashSet<Guid> refused = [];
         // The one with the chosen headword first: it brings its form along, and the form of the target becomes an allomorph. Later its text would be overwritten
-        foreach (var (sourceId, targetId) in mergedEntries.OrderByDescending(m => target[m.Value].LexemeForm.Values.Intersect(entries[m.Key].LexemeForm.Values).Any()))
+        var headwordWs = (await fwdata.GetWritingSystems()).Vernacular[0].WsId;
+        foreach (var (sourceId, targetId) in mergedEntries.OrderByDescending(m => Form(target[m.Value]) is { } chosen && chosen == Form(entries[m.Key])))
         {
             await CreateMissingEntry(targetId);
             var combined = left.Where(c => IsInOneOfTheTwo(c.Key) && IsInOneOfTheTwo(c.Value)).ToDictionary();
@@ -305,6 +325,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                 .. fwData.Where(e => refused.Contains(e.Id)).Select(e => WithoutContents(e) with { Senses = [.. e.Senses.Where(s => refused.Contains(s.Id)).Select(WithoutContents)] })
             ];
         }
+
+        string? Form(Entry entry) => entry.LexemeForm.Values.TryGetValue(headwordWs, out var form) ? form : null;
 
         async Task CreateMissingEntry(Guid id)
         {

@@ -395,18 +395,59 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SubjectOf("tA")).Should().Be("B");
     }
 
+    /// <summary>Having another writing system in common doesn't count</summary>
+    [Fact]
+    public async Task SeveralWordsWithTheHeadwordOfOne_KeepEveryForm()
+    {
+        if ((await FwData.GetWritingSystems()).Vernacular.All(ws => ws.WsId.Code != "fr"))
+            await FwData.CreateWritingSystem(new() { Id = Guid.NewGuid(), WsId = "fr", Name = "fr", Abbreviation = "fr", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await Edit(FwData, "A", e => e.LexemeForm["fr"] = "same");
+        await Sync();
+        await MergeInLite("A", "C", result => result.LexemeForm["fr"] = "same");
+        await MergeInLite("B", "C", result => result.LexemeForm["en"] = "B");
+
+        await SyncTwice();
+
+        LexEntry("C").LexemeFormOA.Form.VernacularDefaultWritingSystem.Text.Should().Be("B");
+        Allomorphs(LexEntry("C")).Should().BeEquivalentTo("A", "C");
+    }
+
+    /// <summary>Both links become the same one, and FieldWorks changed the one that goes</summary>
+    [Theory]
+    [InlineData("A", "B")]
+    [InlineData("B", "A")]
+    public async Task ARepeatedLink_ThatFieldWorksChangedMeanwhile(string source, string into)
+    {
+        await CreateEntry(FwData, "V");
+        await VariantLink(FwData, "V", "A", null, "from A", Dialectal);
+        await VariantLink(FwData, "V", "B", null, "from B", Spelling);
+        await Sync();
+        await MergeInLite(source, into);
+        var link = (await Entry(FwData, "V")).VariantOf.Single(v => v.MainEntryId == Id("A"));
+        await FwData.UpdateVariant(link, link with { Comment = new() { { "en", new RichString("edited", "en") } } });
+
+        await SyncTwice();
+
+        link = (await Entry(FwData, "V")).VariantOf.Single();
+        link.Types.Select(t => t.Id).Should().BeEquivalentTo([Dialectal, Spelling]);
+        link.Comment["en"].GetPlainText().Split("; ").Should().BeEquivalentTo("edited", "from B");
+    }
+
     /// <summary>liblcm deleted the grammatical info, but left it in the other word, which then had an object that didn't exist</summary>
     [Fact]
     public async Task GrammaticalInfoOfAnotherWord()
     {
+        await AddSense(FwData, "C", Sense("c2"));
+        await Sync();
         FwData.Do(() =>
         {
-            foreach (var name in new[] { "a1", "b1", "c1" }) LexSense(name).SandboxMSA = new SandboxGenericMSA { MsaType = MsaType.kStem };
+            foreach (var name in new[] { "a1", "a2", "b1", "c1" }) LexSense(name).SandboxMSA = new SandboxGenericMSA { MsaType = MsaType.kStem };
             LexSense("b2").MorphoSyntaxAnalysisRA = LexSense("c1").MorphoSyntaxAnalysisRA;
+            LexSense("c2").MorphoSyntaxAnalysisRA = LexSense("a2").MorphoSyntaxAnalysisRA;
             var info = LexSense("a1").MorphoSyntaxAnalysisRA;
             LexEntry("C").MorphoSyntaxAnalysesOC.Add(info);
         });
-        await MergeInLite("A", "B", ("a1", "b2"));
+        await MergeInLite("A", "B", ("a1", "b2"), ("a2", "b1"));
 
         await SyncTwice();
 
@@ -415,8 +456,7 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
             entry.MorphoSyntaxAnalysesOC.Should().OnlyContain(m => m.IsValidObject);
             entry.AllSenses.Where(s => s.MorphoSyntaxAnalysisRA != null).Should().OnlyContain(s => s.MorphoSyntaxAnalysisRA.Owner == entry);
         }
-        LexSense("b2").MorphoSyntaxAnalysisRA.Should().NotBeNull();
-        LexSense("c1").MorphoSyntaxAnalysisRA.Should().NotBeNull();
+        foreach (var name in new[] { "b1", "b2", "c1", "c2" }) LexSense(name).MorphoSyntaxAnalysisRA.Should().NotBeNull();
     }
 
     /// <summary>liblcm never comes back from a loop, and the second merge asks it about links</summary>
@@ -551,6 +591,30 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
             b.LiteralMeaning["en"].GetPlainText().Should().Be("new literal");
             b.Senses[0].Gloss["en"].Should().Be("new b; new a");
         }
+    }
+
+    [Fact]
+    public async Task ATextOfAWordThatLiteDeleted_IsGone()
+    {
+        await Edit(Crdt, "A", e => e.Note["en"] = new RichString("deleted", "en"));
+        await Crdt.DeleteEntry(Id("A"));
+        MergeInFieldWorks("A", "B");
+
+        await SyncTwice();
+
+        (await Entry(FwData, "B")).Note.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CombinedWithAMeaningThatIsNew()
+    {
+        await AddSense(FwData, "B", Sense("n1", "en"));
+        await Crdt.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = New("late"), Sentence = { { "en", new RichString("x", "en") } } });
+        await Comment("a1", "ta1");
+        MergeInFieldWorks("A", "B", ("a1", "n1"));
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2 n1:en:ea:late a2) C(c1:ec)");
+        (await SubjectOf("ta1")).Should().Be("n1");
     }
 
     [Fact]
@@ -740,6 +804,16 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SyncTwice()).Should().Be("B(b1:eb:ea b2 a2) C(c1:ec)");
         (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Be("chosen");
         Allomorphs(LexEntry("B")).Should().Equal("A");
+    }
+
+    [Fact]
+    public async Task FieldWorksDeletedTheRemainingWord_WithWhatCameFromANewOne()
+    {
+        await CreateEntry(Crdt, "N", Sense("n1", "en"));
+        await MergeInLite("N", "B", ("n1", "b1"));
+        await FwData.DeleteEntry(Id("B"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb:en b2) C(c1:ec)");
     }
 
     [Fact]

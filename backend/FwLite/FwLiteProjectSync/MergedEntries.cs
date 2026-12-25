@@ -1,3 +1,4 @@
+using LcmCrdt.Merging;
 using MiniLcm.Models;
 
 namespace FwLiteProjectSync;
@@ -44,7 +45,10 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
     /// <summary>
     /// The entries as if these merges had been made in them. Only what they contain and link to: texts stay as they were.
     /// </summary>
-    public Entry[] ApplyTo(Entry[] entries)
+    /// <param name="joinVariants">
+    /// Whether a repeated variant link gets the types and comments of all, as in the CRDT. FieldWorks leaves both links, and only the first one is read
+    /// </param>
+    public Entry[] ApplyTo(Entry[] entries, bool joinVariants = false)
     {
         if (IsEmpty) return entries;
         var byId = entries.ToDictionary(e => e.Id);
@@ -60,7 +64,7 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
                 : e)
             .ToArray();
         var entryOf = result.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
-        return [.. result.Select(e => WithLinks(e, entryOf, mergedEntries, mergedSenses))];
+        return [.. result.Select(e => WithLinks(e, entryOf, mergedEntries, mergedSenses, joinVariants))];
     }
 
     private static Entry WithAll(Entry entry, IEnumerable<Entry> sources) => entry with
@@ -86,7 +90,7 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
         return copy;
     }
 
-    private static Entry WithLinks(Entry entry, Dictionary<Guid, Guid> entryOf, Dictionary<Guid, Guid> mergedEntries, Dictionary<Guid, Guid> mergedSenses)
+    private static Entry WithLinks(Entry entry, Dictionary<Guid, Guid> entryOf, Dictionary<Guid, Guid> mergedEntries, Dictionary<Guid, Guid> mergedSenses, bool joinVariants)
     {
         var components = entry.Components.Concat(entry.ComplexForms);
         var variants = entry.VariantOf.Concat(entry.Variants);
@@ -114,14 +118,21 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
             }).Where(c => c.ComplexFormEntryId != c.ComponentEntryId).DistinctBy(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId))
         ];
 
+        // The one that stays first, so that they are joined in the same order everywhere
         List<Variant> RepointedVariants(List<Variant> links) =>
         [
-            .. links.Select(link =>
+            .. links.OrderBy(v => joinVariants && IsMerged(v.VariantEntryId, v.MainEntryId, v.MainSenseId)).Select(link =>
             {
                 var (entryId, senseId) = Target(link.MainEntryId, link.MainSenseId);
                 return link with { VariantEntryId = Follow(link.VariantEntryId, mergedEntries), MainEntryId = entryId, MainSenseId = senseId };
-            }).Where(v => v.VariantEntryId != v.MainEntryId).DistinctBy(v => v.Ends())
+            }).Where(v => v.VariantEntryId != v.MainEntryId).GroupBy(v => v.Ends()).Select(same => joinVariants ? same.Aggregate(Joined) : same.First())
         ];
+
+        static Variant Joined(Variant link, Variant other) => link with
+        {
+            Types = [.. link.Types.UnionBy(other.Types, t => t.Id)],
+            Comment = EntryMerge.Join(link.Comment, other.Comment)
+        };
 
         (Guid EntryId, Guid? SenseId) Target(Guid entryId, Guid? senseId)
         {
