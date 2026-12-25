@@ -181,7 +181,7 @@ test('the caret goes to the end of a text that was shortened elsewhere while it 
     const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => e.id === entryId)!;
     const after = structuredClone(entry);
     after.senses.push(after.senses.shift()!);
-    after.senses[2].definition.en!.spans[0].text = 'def';
+    after.senses[2].definition.en.spans[0].text = 'def';
     return api.updateEntry(entry, after);
   }, entryId);
   await expect(input).toHaveText('def');
