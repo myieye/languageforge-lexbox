@@ -603,6 +603,66 @@ test.describe('Sense pictures', () => {
     });
   }
 
+  test('a new picture that got no answer is found again when its file is chosen again, with what others added', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await projectPage.selectEntryByFilter('ambuka');
+    const picturesField = page.locator('[data-field-id="pictures"]').first();
+    const dialog = page.getByRole('dialog');
+    async function choose() {
+      await picturesField.locator('input[type="file"]').setInputFiles({name: 'one.png', mimeType: 'image/png', buffer: TEST_PNG});
+      await expect(dialog).toBeVisible();
+    }
+    await choose();
+    await dialog.locator('.ProseMirror').first().click();
+    await page.keyboard.type('mine');
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const createPicture = api.createPicture.bind(api);
+      api.createPicture = async (...args) => {
+        api.createPicture = createPicture;
+        await createPicture(...args);
+        return new Promise(() => {});
+      };
+    });
+    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(picturesField).toContainText('mine');
+    await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
+    await expect(page.getByText('The change may not have been saved.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.evaluate(async () => {
+      window.dispatchEvent(new Event('fwlite-connection-restored'));
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!;
+      const after = structuredClone(entry);
+      const ws = (await api.getWritingSystems()).analysis.at(-1)!.wsId;
+      after.senses.find((s) => s.pictures.length)!.pictures[0].caption[ws] = {spans: [{text: 'theirs', ws}]};
+      await api.updateEntry(entry, after);
+    });
+    await choose();
+    await expect(dialog.locator('.ProseMirror').first()).toHaveText('mine');
+    await dialog.getByRole('button', {name: 'Submit'}).press('Enter');
+    await expect(dialog).toHaveCount(0);
+    const captions = await page.evaluate(() => (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]})._entries
+      .find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!
+      .senses.flatMap((s) => s.pictures).map((p) => Object.values(p.caption).map((text) => text.spans[0].text).sort()));
+    expect(captions).toEqual([['mine', 'theirs']]);
+  });
+
+  test('a caption takes no typing while it is being saved', async ({page}) => {
+    const {dialog} = await openEditor(page);
+    await page.evaluate(() => {
+      window.__PLAYWRIGHT_UTILS__.demoApi.updatePicture = () => new Promise(() => {});
+    });
+    const caption = dialog.locator('.ProseMirror').first();
+    await caption.click();
+    await page.keyboard.type('sent');
+    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(caption).toHaveAttribute('contenteditable', 'false');
+    await expect(caption).toHaveText('sent');
+  });
+
   test('Submit says so when the picture was deleted elsewhere, and keeps the caption to copy', async ({page}) => {
     const {picturesField, dialog} = await openEditor(page);
     await dialog.locator('.ProseMirror').first().click();

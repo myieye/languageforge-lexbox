@@ -13,7 +13,8 @@
     pictureExtension,
     uniqueUploadFilename,
   } from './picture-formats';
-  import {downloadPictureFile} from './picture-actions';
+  import {downloadPictureFile, mergePicture} from './picture-actions';
+  import {useDrafts} from '../drafts.svelte';
   import {useImageService} from './image-service.svelte';
   import {t} from 'svelte-i18n-lingui';
   import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
@@ -48,7 +49,12 @@
   let editDialogOpen = $state(false);
   const dialogPicture = $derived(draftPicture ?? editingPicture);
   // A new picture isn't kept itself, so its caption comes back only with the same file
-  const draftId = $derived(draftPicture ? [senseId, draftFile?.name, draftFile?.size].join() : (editingPictureId ?? ''));
+  const draftId = $derived(draftPicture ? draftIdOf(draftFile) : (editingPictureId ?? ''));
+  function draftIdOf(file: File | undefined): string {
+    return [senseId, file?.name, file?.size].join();
+  }
+  /** New pictures whose creation got no answer, so they may exist already */
+  const sentPictures = useDrafts<{draftId: string; picture: IPicture}>('sent-picture');
   // Retain the last picture the dialog showed so it stays mounted for its close animation even after
   // that picture is removed from `pictures` (e.g. deleted from within the dialog). The draft is
   // intentionally NOT cleared on close (only overwritten on the next open) so dialogPicture/isNew
@@ -81,7 +87,8 @@
     const mediaUri = imageService.registerLocalPreview(file);
     editingPictureId = undefined;
     draftFile = file;
-    draftPicture = {id: randomId(), mediaUri, caption: {}};
+    const sent = sentPictures.newestFirst.find((s) => s.draftId === draftIdOf(file));
+    draftPicture = {id: sent?.picture.id ?? randomId(), mediaUri, caption: {}};
     editDialogOpen = true;
   }
 
@@ -150,14 +157,13 @@
     return mediaUri;
   }
 
-  /** The new picture whose creation got no answer, so it may exist already */
-  let unansweredId: string | undefined;
   async function createPicture(picture: IPicture): Promise<IPicture> {
-    const existing = unansweredId === picture.id
-      ? (await api.getEntry(entryId))?.senses.find((s) => s.id === senseId)?.pictures.find((p) => p.id === picture.id)
-      : undefined;
-    unansweredId = picture.id;
-    return existing ? api.updatePicture(entryId, senseId, existing, picture) : api.createPicture(entryId, senseId, picture);
+    const sent = sentPictures.get(picture.id)?.picture;
+    const existing = sent
+      && (await api.getEntry(entryId))?.senses.find((s) => s.id === senseId)?.pictures.find((p) => p.id === picture.id);
+    if (sent && existing) return api.updatePicture(entryId, senseId, existing, mergePicture(sent, picture, existing));
+    sentPictures.set(picture.id, {draftId, picture});
+    return api.createPicture(entryId, senseId, picture);
   }
 
   // Upload + create only now. Returns false (dialog stays open) if the upload was rejected.
@@ -170,6 +176,7 @@
       if (!mediaUri) return false; // uploadFile already showed the error notification
       const created = await send(() => createPicture({...after, mediaUri}));
       if (!created) return false;
+      sentPictures.delete(created.id);
       pictures = [...pictures.filter((p) => p.id !== created.id), created];
       return true;
     } finally {
@@ -214,7 +221,9 @@
       // has time to play; harmless when the delete came from the field/menu instead.
       editDialogOpen = false;
       const deleted = await send(() => api.deletePicture(entryId, senseId, pictureId).then(() => true));
-      if (deleted) pictures = pictures.filter((p) => p.id !== pictureId);
+      if (!deleted) return;
+      sentPictures.delete(pictureId); // choosing its file again is a new picture
+      pictures = pictures.filter((p) => p.id !== pictureId);
     } finally {
       busyAction = null;
     }
