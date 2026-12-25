@@ -83,9 +83,10 @@ export function defaultTranslation(): ITranslation {
 
 type Draft = {saveDraft: () => void};
 
-export function draftTranslation(exampleSentence: IExampleSentence): ITranslation & Draft {
+export function draftTranslation(getExample: () => IExampleSentence): ITranslation & Draft {
   const draftTranslation = defaultTranslation() as ITranslation & Draft;
   draftTranslation.saveDraft = () => {
+    const exampleSentence = getExample();
     if (!exampleSentence.translations) {
       exampleSentence.translations = [];
     }
