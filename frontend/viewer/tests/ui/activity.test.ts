@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import {DemoProjectPage} from './demo-project.page';
 
@@ -170,5 +171,47 @@ test.describe('on a phone', () => {
     await expect(clear).toBeInViewport({ratio: 1});
     await clear.click();
     await expect(trigger(page)).toHaveAccessibleName('Activity type');
+  });
+
+  test.describe('by tap, without hovering', () => {
+    test.use({hasTouch: true});
+
+    test('activity shows when a change was made and synced', async ({page}) => {
+      await openDemoWithHistory(page);
+      await page.evaluate(() => {
+        const {activityCommits: [commit]} = window as unknown as {activityCommits: {timestamp: string, metadata: object}[]};
+        commit.timestamp = '2026-01-02T12:34:56Z';
+        commit.metadata = {extraMetadata: Object.fromEntries([['SyncDate', '2026-01-03T12:45:07Z']])};
+      });
+      await page.getByRole('button', {name: /sidebar/i}).first().tap();
+      await page.getByRole('button', {name: 'Activity', exact: true}).tap();
+      await rows(page).first().tap();
+      await expect(page.getByText(/Jan 2, 2026, .*34:56/)).toBeVisible();
+
+      await page.getByRole('button', {name: /^Synced:/}).tap();
+      await expect(page.getByText(/Jan 3, 2026, .*45:07/)).toBeVisible();
+    });
+
+    test('a comment shows when it was written', async ({page}) => {
+      const projectPage = await openDemoWithHistory(page);
+      const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+      await page.evaluate(async (subjectId) => {
+        const {demoApi, setWrite} = window.__PLAYWRIGHT_UTILS__;
+        const features = demoApi.supportedFeatures.bind(demoApi);
+        demoApi.supportedFeatures = async () => ({...await features(), comments: true});
+        const at = {createdAt: '2026-01-04T12:34:00Z', updatedAt: '2026-01-04T12:34:00Z'};
+        await demoApi.createCommentThread(
+          {id: 'thread', subjectId, subjectType: 'Entry', status: 'Open', ...at} as ICommentThread,
+          {id: 'comment', commentThreadId: 'thread', text: 'Is this right?', authorName: 'Example', ...at});
+        await setWrite(true); // refetches the features
+      }, entryId);
+      await projectPage.entriesList.filterByText(headword);
+      await projectPage.entriesList.entryRows.filter({hasText: headword}).first().tap();
+      await page.locator('button').filter({has: page.locator('.i-mdi-comment-text-outline')}).first().tap();
+      const article = page.getByRole('article').filter({hasText: 'Is this right?'});
+      await page.getByRole('button', {name: /Is this right\?/}).tap();
+      await article.getByRole('button', {name: / ago$/}).tap();
+      await expect(page.getByText(/Jan 4, 2026, .*:34/)).toBeVisible();
+    });
   });
 });
