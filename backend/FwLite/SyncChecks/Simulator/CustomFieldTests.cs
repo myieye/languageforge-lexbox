@@ -292,7 +292,7 @@ public class CustomFieldTests(ITestOutputHelper output)
         (await world.Merge()).Error.Should().BeNull();
         await other.Sync();
 
-        world.ServerErrors.Should().ContainSingle().Which.Should().Contain("(");
+        world.ServerErrors.Should().ContainSingle("the server says that the field was lost");
         await world.SettleAndCompare();
         world.FlexText(0, SingleText).Should().Be("en=old");
         world.FlexText(0, MultiText).Should().Be("en=old");
