@@ -9,10 +9,11 @@
   import DeletedEntryAlert from '../DeletedEntryAlert.svelte';
   import RestoreEntryButton from '../RestoreEntryButton.svelte';
 
-  const {restoreEntry, write, deletionSynced}: {
+  const {restoreEntry, write, deletionSynced, projectType}: {
     restoreEntry: IHistoryServiceJsInvokable['restoreEntry'];
     write: boolean;
     deletionSynced: boolean;
+    projectType: 'crdt' | 'fwdata';
   } = $props();
 
   initProjectContext(untrack(() => ({
@@ -20,6 +21,7 @@
     historyService: {restoreEntry} as unknown as IHistoryServiceJsInvokable,
     projectName: 'test-project',
     projectCode: 'test-project',
+    projectType,
   })));
   initProjectStorage('test-project');
   initViewService();
