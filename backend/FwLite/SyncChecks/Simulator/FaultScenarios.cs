@@ -252,6 +252,9 @@ public class FaultScenarios : IAsyncLifetime
         var pendingMerge = _world.Simulation.Server.PendingMergeFolder;
         // The old version would leave the folder where it is
         Directory.Move(pendingMerge, pendingMerge + "-hidden");
+        // It would never send what wasn't committed, unless there is something new
+        await _world.EditGloss(FwLite, 7, 0);
+        await _world.Sync(FwLite);
         await _world.Merge();
         await _world.EditGloss(FwLite, 0, 0);
         await _world.Sync(FwLite);
