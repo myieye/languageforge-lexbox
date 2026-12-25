@@ -433,6 +433,22 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         link.Comment["en"].GetPlainText().Split("; ").Should().BeEquivalentTo("edited", "from B");
     }
 
+    [Fact]
+    public async Task ARepeatedLink_ThatLiteChangedAfterTheMerge()
+    {
+        await CreateEntry(FwData, "V");
+        await VariantLink(FwData, "V", "A", null, "from A", Dialectal);
+        await VariantLink(FwData, "V", "B", null, "from B", Spelling);
+        await Sync();
+        await MergeInLite("A", "B");
+        var link = (await Entry(Crdt, "V")).VariantOf.Single();
+        await Crdt.UpdateVariant(link, link with { Comment = new() { { "en", new RichString("chosen", "en") } } });
+
+        await SyncTwice();
+
+        (await Entry(FwData, "V")).VariantOf.Single().Comment["en"].GetPlainText().Should().Be("chosen");
+    }
+
     /// <summary>liblcm deleted the grammatical info, but left it in the other word, which then had an object that didn't exist</summary>
     [Fact]
     public async Task GrammaticalInfoOfAnotherWord()
