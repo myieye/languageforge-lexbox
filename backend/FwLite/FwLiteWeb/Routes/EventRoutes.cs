@@ -65,9 +65,8 @@ public static class EventRoutes
         return e switch
         {
             ProjectEvent project => Message(project.Event.Type, JsonSerializer.Serialize<IFwEvent>(project, options)),
-            // Only which server and why: this API has no login, so whoever asks can read the stream.
-            AuthenticationChangedEvent auth => Message(auth.Type,
-                JsonSerializer.Serialize(new { Authority = auth.Server.Id, auth.Cause }, options)),
+            // Not which server or why: this API has no login, so whoever asks can read the stream.
+            AuthenticationChangedEvent => Message(e.Type, "{}"),
             _ => null
         };
 

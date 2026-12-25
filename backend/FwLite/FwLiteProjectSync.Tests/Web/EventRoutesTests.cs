@@ -51,15 +51,14 @@ public class EventRoutesTests : IAsyncLifetime
     [InlineData(AuthenticationChangeCause.Login)]
     [InlineData(AuthenticationChangeCause.Logout)]
     [InlineData(AuthenticationChangeCause.SessionExpired)]
-    public async Task SignInChange_SendsOnlyTheServerAndTheCause(AuthenticationChangeCause cause)
+    public async Task SignInChange_SendsNothingAboutIt(AuthenticationChangeCause cause)
     {
         Bus.PublishEvent(new AuthenticationChangedEvent(Server, cause));
 
         var (type, data) = await NextMessage();
 
         type.Should().Be("AuthenticationChanged");
-        data.EnumerateObject().Select(p => (p.Name, p.Value.GetString())).Should()
-            .BeEquivalentTo([("authority", Server.Id), ("cause", cause.ToString())]);
+        data.GetRawText().Should().Be("{}");
     }
 
     [Fact]
