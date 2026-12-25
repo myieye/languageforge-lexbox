@@ -556,7 +556,9 @@ public static class LcmCrdtKernel
             else
                 options.TypeInfoResolver = (options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
                     .WithAddedModifier(Json.ExampleSentenceTranslationModifier);
-            options.TypeInfoResolver = options.TypeInfoResolver.WithAddedModifier(Json.StoredVariantModifier);
+            // This also runs for the options of the viewer and the web API, which are camelCase and need the main entry
+            if (options.PropertyNamingPolicy is null)
+                options.TypeInfoResolver = options.TypeInfoResolver.WithAddedModifier(Json.StoredVariantModifier);
         });
 
         if (addRemoteResourceEntity)
