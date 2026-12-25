@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {untrack, type ComponentProps} from 'svelte';
+  import {onDestroy, untrack, type ComponentProps} from 'svelte';
   import {Input} from '../ui/input';
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
@@ -30,6 +30,8 @@
     // A refresh that removes the field reports its text itself
     onceMoved(() => ref && commitAnyChanges());
   }
+  // Only Chromium blurs a focused field that is removed, e.g. by the browser's Back button
+  onDestroy(onLeavingField);
 
   // A refresh can bring back the same text in another encoding. Writing that to the input being typed in
   // would move the caret and break a composition (e.g. Korean).
