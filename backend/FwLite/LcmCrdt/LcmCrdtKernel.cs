@@ -484,6 +484,9 @@ public static class LcmCrdtKernel
         // options are built.
         config.ConfigureJsonOptions(options =>
         {
+            // The server sends changes in camelCase, and those of a type that an app doesn't know are stored like that.
+            // Once the app knows the type, it reads them from there.
+            options.PropertyNameCaseInsensitive = true;
             // Append to Harmony's existing resolver rather than replacing it (see ConfigureJsonOptions docs).
             if (options.TypeInfoResolver is DefaultJsonTypeInfoResolver resolver)
                 resolver.Modifiers.Add(Json.ExampleSentenceTranslationModifier);
