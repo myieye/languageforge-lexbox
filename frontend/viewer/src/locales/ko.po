@@ -1944,10 +1944,12 @@ msgstr ""
 msgid "Example sentence"
 msgstr "문장 예시"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "예문"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
 msgstr ""
@@ -3498,6 +3500,7 @@ msgstr ""
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "품사"
 
@@ -3776,6 +3779,7 @@ msgstr ""
 #. Publication type/dictionary for entries
 #. Used to organize entries by which publication(s) they should appear in
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Publication"
 msgstr "출판"
 
@@ -4278,6 +4282,7 @@ msgstr ""
 #. Used to organize and filter entries by meaning category
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Semantic domain"
 msgstr "시맨틱 도메인"
 
@@ -4335,6 +4340,10 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "senses"
+msgstr ""
+
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Senses"
 msgstr ""
 
 #. Field label for example text
