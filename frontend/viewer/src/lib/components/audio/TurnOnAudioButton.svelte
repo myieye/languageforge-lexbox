@@ -19,10 +19,10 @@
     icon="i-mdi-microphone-plus"
     onclick={() => {
       onClose?.();
-      void dialogsService.turnOnAudio();
+      void dialogsService.offerAudio();
     }}
   >
-    {audioSetup.isOn ? $t`Add audio for another language` : $t`Turn on audio`}
+    {audioSetup.isOn ? $t`Add audio for another text` : $t`Turn on audio`}
   </Button>
 {:else if audioSetup.isOn === false && !audioSetup.canTurnOn && projectContext.features.write && projectContext.features.audio}
   <p class="text-sm text-muted-foreground">

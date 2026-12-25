@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace MiniLcm.Tests;
 
 public class AudioWritingSystemsTests
@@ -14,29 +16,37 @@ public class AudioWritingSystemsTests
         IcuCollationRules = "&z < a",
     };
 
-    [Theory]
-    [InlineData("seh", "seh-Zxxx-x-audio")]
-    [InlineData("seh-Latn", "seh-Zxxx-x-audio")]
-    [InlineData("pt-BR", "pt-Zxxx-x-audio")]
-    [InlineData("seh-fonipa-x-etic", "seh-Zxxx-x-audio")]
-    [InlineData("seh-x-north", "seh-Zxxx-x-audio")]
-    [InlineData("qaa-x-abc", "qaa-Zxxx-x-abc-audio")]
-    [InlineData("qaa-Latn-x-abc-north", "qaa-Zxxx-x-abc-audio")]
-    // written forms and dialects share one
-    [InlineData("seh,seh-fonipa,seh-Arab", "seh-Zxxx-x-audio")]
-    [InlineData("seh,pt,qaa-x-abc,qaa-x-def", "seh-Zxxx-x-audio,pt-Zxxx-x-audio,qaa-Zxxx-x-abc-audio,qaa-Zxxx-x-def-audio")]
-    // already there
-    [InlineData("seh,seh-Zxxx-x-audio", "")]
-    [InlineData("seh,SEH-zxxx-x-audio", "")]
-    [InlineData("seh,seh-Zxxx-MZ-x-north-audio", "")]
-    [InlineData("qaa-x-abc,qaa-Zxxx-x-abc-audio", "")]
-    [InlineData("qaa-x-abc,qaa-Zxxx-x-def-audio", "qaa-Zxxx-x-abc-audio")]
-    public void FindMissing_GivesEachLanguageOne(string vernacular, string expected)
-    {
-        var missing = AudioWritingSystems.FindMissing(new WritingSystems { Vernacular = [.. vernacular.Split(',').Select(ws => Ws(ws))] });
+    private record Project(string Name, string[] WritingSystems, string[] Missing);
+    private record Cases(Dictionary<string, string> SpokenForms, Dictionary<string, string> AudioIds, Project[] Projects);
 
-        string.Join(",", missing.Select(ws => ws.WsId.Code)).Should().Be(expected);
+    // The viewer reads the same file, so both rules stay the same
+    private static readonly Cases Shared = JsonSerializer.Deserialize<Cases>(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AudioWritingSystemCases.json")), JsonSerializerOptions.Web)!;
+
+    public static IEnumerable<object[]> SpokenForms => Shared.SpokenForms.Select(pair => new object[] { pair.Key, pair.Value });
+    public static IEnumerable<object[]> AudioIds => Shared.AudioIds.Select(pair => new object[] { pair.Key, pair.Value });
+    public static TheoryData<string> Projects => new(Shared.Projects.Select(project => project.Name));
+
+    [Theory]
+    [MemberData(nameof(SpokenForms))]
+    public void SpokenForm(string wsId, string expected) => AudioWritingSystems.SpokenForm(wsId).Should().Be(expected);
+
+    [Theory]
+    [MemberData(nameof(AudioIds))]
+    public void AudioIdFor(string text, string expected) => AudioWritingSystems.AudioIdFor(text)!.Value.Code.Should().Be(expected);
+
+    [Theory]
+    [MemberData(nameof(Projects))]
+    public void FindMissing_OffersOneForEachTextWithout(string name)
+    {
+        var project = Shared.Projects.Single(project => project.Name == name);
+        WritingSystem[] vernacular = [.. project.WritingSystems.Select(ws => Ws(ws))];
+
+        var missing = AudioWritingSystems.FindMissing(new WritingSystems { Vernacular = vernacular });
+
+        missing.Select(ws => ws.WsId.Code).Should().Equal(project.Missing);
         missing.Should().OnlyContain(ws => ws.IsAudio && ws.Type == WritingSystemType.Vernacular);
+        AudioWritingSystems.FindMissing(new WritingSystems { Vernacular = [.. vernacular, .. missing] }).Should().BeEmpty();
     }
 
     [Fact]

@@ -7,6 +7,8 @@ public static class WritingSystemCollationExtractor
 {
     public static (string? IcuCollationRules, string? SystemCollationLocale) Extract(CoreWritingSystemDefinition ws)
     {
+        // FieldWorks copies the sorting of a text to its audio, but nothing sorts by the address of a recording
+        if (ws.IsVoice) return (null, null);
         // null when the writing system's file has no collation
         var cd = ws.DefaultCollation;
         cd?.Validate(out _);

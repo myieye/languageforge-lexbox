@@ -231,7 +231,7 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
         after.WritingSystemFiles.Keys.Should().BeEquivalentTo([.. before.WritingSystemFiles.Keys, "en-Zxxx-x-audio.ldml"]);
         after.WritingSystemFiles.Remove("en-Zxxx-x-audio.ldml");
         after.WritingSystemFiles.Should().BeEquivalentTo(before.WritingSystemFiles);
-        after.Lists.Should().Equal(before.Lists.Select(list => list.EndsWith("VernWss: en fr") ? list + " en-Zxxx-x-audio" : list));
+        after.Lists.Should().Equal(before.Lists.Select(list => list.Replace("VernWss: en fr", "VernWss: en en-Zxxx-x-audio fr")));
         before.Lists.Should().Contain("CurVernWss: en fr").And.HaveCount(4);
         after.Others.Should().Be(before.Others);
 
