@@ -33,7 +33,15 @@ public static class ReversalEntrySync
         }
 
         // Deletes last, because by now a subentry that moved away has its new parent
-        foreach (var id in before.Keys.Except(unreadIds))
+        var deleted = before.Keys.Except(unreadIds).ToHashSet();
+        // A subentry that can't be read has left this parent, or it would be deleted too. The loop check would go on counting its old link
+        foreach (var subentry in before.Values.Where(e => !deleted.Contains(e.Id) && e.ParentId is { } parentId && deleted.Contains(parentId)).ToArray())
+        {
+            await api.UpdateReversalEntry(subentry, subentry with { ParentId = null });
+            changes++;
+        }
+
+        foreach (var id in deleted)
         {
             await api.DeleteReversalEntry(id);
             changes++;

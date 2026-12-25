@@ -403,6 +403,31 @@ public class ReversalEntrySyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater()
+    {
+        var (english, french) = (NewIndex("en"), NewIndex("fr"));
+        var grandparent = NewEntry(english, "g");
+        var parent = NewSubentry(grandparent, "p");
+        var subentry = NewSubentry(parent, "s");
+        await Sync();
+
+        Edit(() =>
+        {
+            french.WritingSystem = "";
+            french.EntriesOC.Add(subentry);
+            parent.Delete();
+        });
+        await Sync();
+        Edit(() => french.WritingSystem = "fr");
+        await Sync();
+        await ShouldBeEqual();
+
+        Edit(() => subentry.SubentriesOS.Add(grandparent));
+        await Sync();
+        await ShouldBeEqual();
+    }
+
+    [Fact]
     public async Task TheSensesOfAnEntryOnlyChangePlaces()
     {
         var entry = NewEntry(NewIndex("en"), "fruit", _senses[0], _senses[1], _senses[2]);
