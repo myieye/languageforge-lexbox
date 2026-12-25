@@ -14,6 +14,8 @@ namespace SyncChecks.Projects;
 /// </summary>
 public sealed class WorkspaceProjectLoader : ProjectLoader, IDisposable
 {
+    // The key liblcm uses. The store in the container can be of a derived class, whose own name would not find it.
+    private static readonly string ContainerKey = typeof(CoreGlobalWritingSystemRepository).FullName!;
     private static readonly ReaderWriterLockSlim ContainerLock = new(LockRecursionPolicy.SupportsRecursion);
 
     private readonly CoreGlobalWritingSystemRepository _sharedWritingSystems;
@@ -46,18 +48,19 @@ public sealed class WorkspaceProjectLoader : ProjectLoader, IDisposable
     public override LcmCache NewProject(FwDataProject project, IReadOnlyList<string> analysisWss, IReadOnlyList<string> vernacularWss, string uiWs = "en")
     {
         // liblcm fills and closes a new project before anyone can reach it, so its folder has to be in the container. No other project may be loaded meanwhile.
+        Init();
         ContainerLock.EnterWriteLock();
         var ofThisProcess = SingletonsContainer.Get<CoreGlobalWritingSystemRepository>();
         try
         {
-            SingletonsContainer.Remove(ofThisProcess);
-            SingletonsContainer.Add(_sharedWritingSystems);
+            SingletonsContainer.Remove(ContainerKey);
+            SingletonsContainer.Add(ContainerKey, _sharedWritingSystems);
             return base.NewProject(project, analysisWss, vernacularWss, uiWs);
         }
         finally
         {
-            SingletonsContainer.Remove(_sharedWritingSystems);
-            SingletonsContainer.Add(ofThisProcess);
+            SingletonsContainer.Remove(ContainerKey);
+            SingletonsContainer.Add(ContainerKey, ofThisProcess);
             ContainerLock.ExitWriteLock();
         }
     }
