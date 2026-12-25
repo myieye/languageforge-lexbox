@@ -130,6 +130,7 @@ public class ResumableRetryTests : IAsyncLifetime
         _transferRequests.Should().Be(2);
         _progress.ErrorEncountered.Should().BeTrue();
         _progress.Text.Should().Contain("no longer have access");
+        _progress.Text.Should().Contain("Your changes were not sent.");
     }
 
     [Theory]
@@ -144,6 +145,7 @@ public class ResumableRetryTests : IAsyncLifetime
 
         _transferRequests.Should().Be(1 + RequestsInGracePeriod);
         _progress.ErrorEncountered.Should().BeTrue();
+        _progress.Text.Should().Contain("Your changes were not sent.");
         _progress.Text.Should().Contain("can't find the data of this project");
     }
 
@@ -159,6 +161,7 @@ public class ResumableRetryTests : IAsyncLifetime
         FluentActions.Invoking(() => Transport(repo).Clone()).Should().Throw<UnauthorizedAccessException>();
 
         _transferRequests.Should().Be(RequestsInGracePeriod);
+        _progress.Text.Should().NotContain("not sent");
         _progress.Text.Should().Contain("can't find the data of this project");
     }
 

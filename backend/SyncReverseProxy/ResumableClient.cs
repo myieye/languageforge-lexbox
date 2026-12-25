@@ -44,12 +44,14 @@ public static class ResumableClient
         return true;
     }
 
-    public static async Task StopPush(HttpContext context, string message)
+    /// <param name="reason">Shown to the user after "Server temporarily unavailable:"</param>
+    public static async Task StopPush(HttpContext context, string reason)
     {
         // An answer that arrives while the client is still sending can look like a lost connection to it, which it retries
         await context.Request.Body.CopyToAsync(Stream.Null, context.RequestAborted);
 
-        var body = Encoding.UTF8.GetBytes(message);
+        // Chorus still ends with "Done" after this, which looks as if everything was sent
+        var body = Encoding.UTF8.GetBytes($"Your changes were not sent. {reason}");
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         context.Response.Headers.Remove(HeaderNames.WWWAuthenticate);
         context.Response.ContentType = "text/plain; charset=utf-8";
