@@ -1,8 +1,11 @@
+using System.Text;
 using FluentAssertions.Execution;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Media;
 using FwLiteProjectSync.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
+using LexCore.Sync;
+using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
 
@@ -19,7 +22,7 @@ public class MediaSyncTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _fixture = SyncFixture.Create();
+        _fixture = SyncFixture.Create("media-sync-" + Guid.NewGuid().ToString("N")[..8], "MediaSync");
         await _fixture.InitializeAsync();
         // Import copies this audio writing system into the CRDT, so both sides can carry an audio-WS value.
         await _fixture.FwDataApi.CreateWritingSystem(new WritingSystem
@@ -110,5 +113,46 @@ public class MediaSyncTests : IAsyncLifetime
             (await fwdataApi.GetEntry(entryId))!.CitationForm.Values.Should().NotContainKey(AudioWs,
                 "the FwData-side removal must not be resurrected by the sync pushing the CRDT value back");
         }
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Sync_ReplacingOneOfTwoPicturesOfTheSameFile_LeavesTheOtherAlone()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var photo = await SavePhoto("photo.png");
+        var replacement = await SavePhoto("replacement.png");
+        await _fixture.SyncService.Import(crdtApi, fwdataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var replaced = await CreateEntryWithPicture(photo);
+        var other = await CreateEntryWithPicture(photo);
+        await _fixture.SyncService.Sync(crdtApi, fwdataApi, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await crdtApi.UpdatePicture(replaced.Id, replaced.Senses[0].Id, replaced.Senses[0].Pictures[0].Id,
+            new UpdateObjectInput<Picture>().Set(p => p.MediaUri, replacement));
+        var sync = await _fixture.SyncService.Sync(crdtApi, fwdataApi, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var nextSync = await _fixture.SyncService.Sync(crdtApi, fwdataApi, snapshot);
+
+        using var _ = new AssertionScope();
+        sync.Should().Be(new SyncResult(CrdtChanges: 0, FwdataChanges: 1));
+        nextSync.Should().Be(new SyncResult(0, 0));
+        foreach (var api in new IMiniLcmApi[] { crdtApi, fwdataApi })
+        {
+            (await api.GetEntry(replaced.Id))!.Senses[0].Pictures[0].MediaUri.Should().Be(replacement);
+            (await api.GetEntry(other.Id))!.Senses[0].Pictures[0].MediaUri.Should().Be(photo);
+        }
+
+        async Task<MediaUri> SavePhoto(string name) =>
+            (await fwdataApi.SaveFile(new MemoryStream(Encoding.UTF8.GetBytes(name)), new LcmFileMetadata(name, "image/png"))).MediaUri!.Value;
+
+        Task<Entry> CreateEntryWithPicture(MediaUri mediaUri) => crdtApi.CreateEntry(new Entry
+        {
+            Id = Guid.NewGuid(),
+            LexemeForm = { ["en"] = "word" },
+            Senses = [new Sense { Id = Guid.NewGuid(), Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = mediaUri }] }]
+        });
     }
 }
