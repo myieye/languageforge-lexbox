@@ -97,8 +97,16 @@ public static class ReplayKnownFailures
             (WrongValue, "LexSense.(owner)", [("46de7b5cf060", 10), ("594857a4001e", 3)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx moved a sense that is used in texts to another entry. When sync moves such a sense, liblcm points the word analysis at an allomorph of the new entry and copies its text.",
-            (Damaged, "WfiMorphBundle.Form", [("46de7b5cf060", 1)])),
+            "FLEx moved a sense that is used in texts to another entry. When sync moves such a sense, liblcm points the word analysis at an allomorph of the new entry and copies its text. It adds the old form as one if none is exactly equal, where the FLEx user had the new entry's own form, which differs only in its recordings.",
+            (Damaged, "WfiMorphBundle.Form", [("46de7b5cf060", 4)]),
+            (WrongValue, "WfiMorphBundle.Morph", [("46de7b5cf060", 3)]),
+            (WrongValue, "LexEntry.AlternateForms", [("46de7b5cf060", 3)]),
+            (Damaged, "MoForm(not the lexeme form).(created)", [("46de7b5cf060", 3)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
+            "Reversal entries only go from FLEx to FwLite, so far. On the way back sync gives FwLite FLEx's old ones again. FwLite users can't edit them yet.",
+            (Echo, "Backward, CreateReversalEntryChange", [("46de7b5cf060", 2)]),
+            (Echo, "Backward, jsonPatch:ReversalEntry", [("cf1566a28cb7", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "A sense got a part of speech, and FLEx used its old, empty grammatical info object for a new sense. Sync puts the part of speech in that object, or deletes it if another one already has the same. The new sense gets no grammatical info. Every sense has the right part of speech.",
