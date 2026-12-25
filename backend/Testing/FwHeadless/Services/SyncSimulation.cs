@@ -151,6 +151,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     public bool LexboxIsDown { get; set; }
 
+    /// <summary>Lexbox hasn't replaced the repository yet</summary>
+    public bool IsBeingReset { get; set; }
+
     /// <summary>How often files were compared, which deletes those that the FieldWorks project doesn't have</summary>
     public int MediaSyncs { get; private set; }
 
@@ -392,7 +395,8 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         services.AddSingleton<ISendReceiveService>(Hub);
         services.AddSingleton(Mock.Of<ISyncJobStatusService>());
         services.AddSingleton<IProjectMetadataService, ProjectMetadataService>();
-        services.AddSingleton(Mock.Of<IProjectLookupService>(s => s.GetProjectCode(ProjectId) == ValueTask.FromResult<string?>(ProjectCode)));
+        services.AddSingleton(Mock.Of<IProjectLookupService>(s => s.GetProjectCode(ProjectId) == ValueTask.FromResult<string?>(ProjectCode)
+            && s.IsBeingReset(ProjectId) == Task.FromResult(IsBeingReset)));
         SyncWorkerTestHarness.AddFakeLexboxConnection(services, Config);
         SyncWorkerTestHarness.AddFakeMedia(services, Config, ProjectId, Hub, _ => MediaSyncs++);
         services.AddScoped<CrdtSyncService>(sp => new FakeLexboxSync(this, sp.GetRequiredService<DataModel>(),

@@ -136,13 +136,24 @@ fail and the route says what to do: delete `pending_merge/` by hand, at the cost
 changed in that merge. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
 
 **A repo that was reset.** An admin's project reset deletes FwHeadless's Mercurial working copy, but not its Harmony database or
-the snapshot. With an older backup in the repo, a merge would take everything newer for deleted in FieldWorks. So the reset
-records the last commit that FwHeadless and Lexbox both had, and the next job only merges if the new clone builds on it. Otherwise the job
-fails with `ProjectIncompatible` and changes nothing. That ends when:
+the snapshot. With an older backup in the repo, a merge would take everything newer for deleted in FieldWorks. So one rule holds
+from the reset on: FwHeadless only merges a repo that has everything from the last merge, unless an admin accepts the repo as it is.
+
+1. **Lexbox marks the project as being reset.** Until the reset is finished, FwHeadless doesn't clone, or it could fetch the old repo
+   and send it to the new one. A project that still has its working copy syncs as usual.
+2. **FwHeadless records the last commit that it and Lexbox both had,** and deletes its working copy. If a sync is running, or the
+   deletion fails, Lexbox takes back the mark, and the admin can try again.
+3. **Lexbox empties the repo.** The admin uploads a backup, or leaves the repo empty. Either one ends the reset. Before a backup
+   replaces the repo, step 2 runs again, because Lexbox may have stopped after step 1.
+4. **The next job clones the repo, and only merges if that builds on the recorded commit.** Otherwise the job fails with
+   `ProjectIncompatible` and changes nothing.
+
+A refused project syncs again when:
 
 - a FieldWorks user who still has that commit does a Send/Receive, or
 - an admin restores a backup that has it, or
-- an admin accepts the repo as it is, with `regenerate-snapshot`. The `commitId` decides what the next merge does with words that the repo
+- an admin accepts the repo as it is, with `regenerate-snapshot`. That answers `409` until a sync has fetched the repo, so
+  it can't accept one that isn't there yet. The `commitId` decides what the next merge does with words that the repo
   doesn't have: at the last Harmony commit from before the backup, it adds them to FwData; at the last commit of the last merge,
   it deletes them in FW Lite.
 

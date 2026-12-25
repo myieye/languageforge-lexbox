@@ -566,6 +566,13 @@ public class SyncWorker(
         }
         else
         {
+            // It may still be the old repository, which the next Send/Receive would bring back into the new one
+            if (await projectLookupService.IsBeingReset(projectId))
+            {
+                throw new InvalidFwDataProjectException(
+                    "Nothing was synced, because this project is being reset on Lexbox. Sync again once a Lexbox admin has finished the reset.",
+                    fwDataProject.FilePath);
+            }
             try
             {
                 var srResult = await srService.Clone(fwDataProject, projectCode);

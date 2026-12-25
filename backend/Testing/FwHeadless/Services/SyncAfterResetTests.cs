@@ -49,6 +49,42 @@ public class SyncAfterResetTests(SyncSimulationTemplate template)
         simulation.GlossesInFieldWorks().Should().Be(new SyncSimulation.Glosses(Initial, Initial), "nothing was sent");
     }
 
+    /// <summary>It would find everything in the old repository, and then send that to the new one</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASyncDuringAReset_LeavesTheOldRepositoryAlone(bool onlyHarmony)
+    {
+        var (simulation, oldBackup, _) = await StartWithBackups();
+        await using var _s = simulation;
+        simulation.IsBeingReset = true;
+        await simulation.ResetProject();
+
+        var result = await simulation.Sync(onlyHarmony);
+
+        result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        result.Error.Should().Contain("being reset");
+        simulation.Hub.Restore(oldBackup);
+        simulation.IsBeingReset = false;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        (await simulation.GlossesInLite()).Should().Be(Synced);
+        simulation.GlossesInFieldWorks().Should().Be(new SyncSimulation.Glosses(Initial, Initial), "the admin chose that backup");
+    }
+
+    /// <summary>Lexbox can stop before it asks for our copy to be deleted, and an admin can leave a reset unfinished for long</summary>
+    [Fact]
+    public async Task AnUnfinishedReset_DoesNotStopAProjectThatStillHasItsRepo()
+    {
+        var (simulation, _, _) = await StartWithBackups();
+        await using var _s = simulation;
+        simulation.IsBeingReset = true;
+        await simulation.EditInLite("newer");
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(Synced with { LiteWord = "newer" });
+    }
+
     [Fact]
     public async Task AnOlderBackup_IsMerged_OnceFieldWorksSentWhatIsMissing()
     {
@@ -129,11 +165,46 @@ public class SyncAfterResetTests(SyncSimulationTemplate template)
         await using var _s = simulation;
         await simulation.ResetProject();
         simulation.Hub.Restore(oldBackup);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
 
         (await simulation.RegenerateSnapshot()).Result.Should().BeOfType<Ok>();
 
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(Initial, Initial));
+    }
+
+    /// <summary>An admin can only accept a repo that they could have looked at</summary>
+    [Fact]
+    public async Task BeforeARepoIsRestored_AnAdminCannotAcceptIt()
+    {
+        var (simulation, oldBackup, _) = await StartWithBackups();
+        await using var _s = simulation;
+        await simulation.ResetProject();
+
+        (await simulation.RegenerateSnapshot()).Result.Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(409);
+
+        simulation.Hub.Restore(oldBackup);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        (await simulation.GlossesInLite()).Should().Be(Synced);
+    }
+
+    /// <summary>A second reset makes it another repo</summary>
+    [Fact]
+    public async Task AcceptingARepo_DoesNotAcceptAnOlderOneAfterALaterReset()
+    {
+        var (simulation, oldBackup, newBackup) = await StartWithBackups();
+        await using var _s = simulation;
+        simulation.DeleteRepo();
+        await simulation.ResetProject();
+        simulation.Hub.Restore(newBackup);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        (await simulation.RegenerateSnapshot()).Result.Should().BeOfType<Ok>();
+
+        await simulation.ResetProject();
+        simulation.Hub.Restore(oldBackup);
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        (await simulation.GlossesInLite()).Should().Be(Synced);
     }
 
     [Fact]
