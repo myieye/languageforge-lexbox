@@ -19,10 +19,11 @@ public static partial class AudioWritingSystems
         var recorded = writingSystems.Vernacular.Where(ws => ws.IsAudio).Select(ws => SpokenForm(ws.WsId)).ToHashSet();
         return [.. writingSystems.Vernacular
             .Where(ws => !ws.IsAudio && !recorded.Contains(SpokenForm(ws.WsId)))
-            .Select(text => (Id: AudioIdFor(text.WsId), Text: text))
-            .Where(missing => missing.Id is not null && !recorded.Contains(SpokenForm(missing.Id.Value)))
-            .DistinctBy(missing => missing.Id)
-            .Select(missing => Create(missing.Id!.Value, missing.Text, writingSystems.Analysis))];
+            .Select(ws => AudioIdFor(ws.WsId))
+            .OfType<WritingSystemId>()
+            .Distinct()
+            .Where(id => !recorded.Contains(SpokenForm(id)))
+            .Select(id => Create(id, FindTextFor(id, writingSystems.Vernacular, ws => ws.WsId)!, writingSystems.Analysis))];
     }
 
     /// <summary>Adds the audio writing system, unless there is already one for the same texts.</summary>
@@ -33,9 +34,9 @@ public static partial class AudioWritingSystems
         if (missing is not null)
         {
             // Where FieldWorks puts it too: right behind its text, so it never becomes the default
-            var texts = writingSystems.Vernacular;
-            var index = Array.FindIndex(texts, ws => !ws.IsAudio && AudioIdFor(ws.WsId) == missing.WsId);
-            return await api.CreateWritingSystem(missing, new(texts[index].WsId, texts.ElementAtOrDefault(index + 1)?.WsId));
+            var all = writingSystems.Vernacular;
+            var index = Array.IndexOf(all, FindTextFor(missing.WsId, all, ws => ws.WsId));
+            return await api.CreateWritingSystem(missing, new(all[index].WsId, all.ElementAtOrDefault(index + 1)?.WsId));
         }
 
         return writingSystems.Vernacular.FirstOrDefault(ws => ws.IsAudio && SpokenForm(ws.WsId) == SpokenForm(audioWsId))
@@ -56,6 +57,14 @@ public static partial class AudioWritingSystems
         string[] privateUse = kept.Contains("x", StringComparer.OrdinalIgnoreCase) ? [] : ["x"];
         string?[] all = [language, WellKnownSubtags.AudioScript, region, .. kept, .. privateUse, WellKnownSubtags.AudioPrivateUse];
         return new WritingSystemId(string.Join('-', all.Where(part => !string.IsNullOrEmpty(part)))).WithStandardCapitals();
+    }
+
+    /// <summary>The text that an audio writing system is made from: the first that isn't IPA, if there is one</summary>
+    public static T? FindTextFor<T>(WritingSystemId audio, IEnumerable<T> all, Func<T, WritingSystemId> getId) where T : class
+    {
+        return all.Where(ws => !getId(ws).IsAudio && AudioIdFor(getId(ws)) == audio)
+            .OrderByDescending(ws => SpokenForm(getId(ws)) == SpokenForm(audio))
+            .FirstOrDefault();
     }
 
     /// <summary>

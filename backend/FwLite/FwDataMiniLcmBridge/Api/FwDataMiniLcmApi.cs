@@ -256,7 +256,7 @@ public class FwDataMiniLcmApi(
         var current = writingSystem.Type == WritingSystemType.Analysis
             ? WritingSystemContainer.CurrentAnalysisWritingSystems
             : WritingSystemContainer.CurrentVernacularWritingSystems;
-        return current.FirstOrDefault(ws => !ws.IsVoice && AudioWritingSystems.AudioIdFor(ws.Id) == writingSystem.WsId);
+        return AudioWritingSystems.FindTextFor(writingSystem.WsId, current, ws => ws.Id);
     }
 
     public async Task<WritingSystem> UpdateWritingSystem(WritingSystemId id, WritingSystemType type, UpdateObjectInput<WritingSystem> update)

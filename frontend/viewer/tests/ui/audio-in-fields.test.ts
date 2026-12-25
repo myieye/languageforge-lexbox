@@ -170,7 +170,7 @@ test.describe('recording', () => {
     expect(Object.keys(lexemeForm).sort()).toEqual(['seh-Latn', 'seh-Zxxx-x-audio']);
   });
 
-  for (const [layout, vernacular, name] of [['in a field', [seh, recording], 'Sen'], ['in its own row', [ipa, recording], 'Rec']] as const) {
+  for (const [layout, vernacular, name] of [['in a field', [seh, recording], 'Sen'], ['in its own row', [written2, recording], 'Rec']] as const) {
     test(`again ${layout} replaces only that recording`, async ({page}) => {
       const id = await openWord(page, [...vernacular], {lexemeForm: {[recording.wsId]: oldRecording}, sentence: {[recording.wsId]: oldRecording}});
       const word = field(page, 'lexemeForm');

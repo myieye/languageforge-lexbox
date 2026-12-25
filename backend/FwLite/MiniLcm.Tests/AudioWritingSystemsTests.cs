@@ -60,6 +60,14 @@ public class AudioWritingSystemsTests
         audio.IcuCollationRules.Should().BeNull();
     }
 
+    [Fact]
+    public void FindMissing_CopiesTheOrdinaryTextThoughIpaComesFirst()
+    {
+        var missing = AudioWritingSystems.FindMissing(new WritingSystems { Vernacular = [Ws("seh-fonipa", name: "IPA"), Ws("seh", name: "Sena")] });
+
+        missing.Should().ContainSingle().Which.Name.Should().Be("Sena");
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("qaa-x-abc")]

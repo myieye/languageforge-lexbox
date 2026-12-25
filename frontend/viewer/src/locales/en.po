@@ -426,6 +426,7 @@ msgstr "Add audio"
 msgid "Add audio ({0})"
 msgstr "Add audio ({0})"
 
+#. "Text" is a way in which the word is written, e.g. another language, dialect or region of the project
 #: src/lib/components/audio/TurnOnAudioButton.svelte
 msgid "Add audio for another text"
 msgstr "Add audio for another text"
@@ -744,6 +745,8 @@ msgstr "Ask a project manager if you need edit access."
 msgid "Ask AI"
 msgstr "Ask AI"
 
+#. Tooltip and screen-reader name of a small microphone in the word's text field, in a project without audio.
+#. Seen by people who can't turn on audio themselves. Opens a dialog with a message for the project manager
 #: src/lib/components/audio/OfferAudioButton.svelte
 msgid "Ask for audio"
 msgstr "Ask for audio"
@@ -2474,6 +2477,8 @@ msgstr "Hasn't asked to join"
 msgid "Headword"
 msgstr "Headword"
 
+#. A message that a team member can copy and send to the project manager. {0} is the project name
+#. “Turn on audio” must be the same as the translation of that button
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Hello! Please turn on audio for the project {0}, so that we can record how words sound. In FieldWorks Lite, choose “Turn on audio” in the view options above the word list."
 msgstr "Hello! Please turn on audio for the project {0}, so that we can record how words sound. In FieldWorks Lite, choose “Turn on audio” in the view options above the word list."
@@ -2959,6 +2964,7 @@ msgstr "Media Manager"
 msgid "Microphone"
 msgstr "Microphone"
 
+#. Toast after choosing "Don't show this again". The microphone is a button in the word's text field
 #: src/lib/components/audio/OfferAudioButton.svelte
 msgid "Microphone hidden on this device"
 msgstr "Microphone hidden on this device"
@@ -5315,6 +5321,7 @@ msgstr "Try one of the examples below on your own data, or make a new plugin wit
 msgid "Turn analytics back on"
 msgstr "Turn analytics back on"
 
+#. Button and tooltip: adds recording to the whole project. Seen by project managers
 #: src/lib/components/audio/OfferAudioButton.svelte
 #: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/lib/components/audio/TurnOnAudioButton.svelte
@@ -5683,6 +5690,7 @@ msgstr "What it asks for"
 msgid "What the example sentence means"
 msgstr "What the example sentence means"
 
+#. Heading above a choice of languages or dialects
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "What will you record?"
 msgstr "What will you record?"

@@ -431,13 +431,14 @@ msgstr "오디오 추가"
 msgid "Add audio ({0})"
 msgstr "오디오 추가 ({0})"
 
+#. "Text" is a way in which the word is written, e.g. another language, dialect or region of the project
 #: src/lib/components/audio/TurnOnAudioButton.svelte
 msgid "Add audio for another text"
-msgstr ""
+msgstr "다른 텍스트의 오디오 추가"
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Add audio for another text?"
-msgstr ""
+msgstr "다른 텍스트의 오디오를 추가할까요?"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Add part of"
@@ -749,9 +750,11 @@ msgstr ""
 msgid "Ask AI"
 msgstr ""
 
+#. Tooltip and screen-reader name of a small microphone in the word's text field, in a project without audio.
+#. Seen by people who can't turn on audio themselves. Opens a dialog with a message for the project manager
 #: src/lib/components/audio/OfferAudioButton.svelte
 msgid "Ask for audio"
-msgstr ""
+msgstr "오디오 요청"
 
 #. Button description
 #: src/lib/about/FeedbackDialog.svelte
@@ -785,15 +788,15 @@ msgstr "보내기 및 받기에 포함되지 않은 오디오 파일"
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Audio is on for {0}"
-msgstr ""
+msgstr "{0}의 오디오가 켜졌습니다"
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Audio isn't on for this project"
-msgstr ""
+msgstr "이 프로젝트에는 오디오가 켜져 있지 않습니다"
 
 #: src/lib/components/audio/TurnOnAudioButton.svelte
 msgid "Audio isn't turned on for this project. Ask a project manager to turn it on."
-msgstr ""
+msgstr "이 프로젝트에는 오디오가 켜져 있지 않습니다. 프로젝트 관리자에게 켜 달라고 요청하세요."
 
 #. Tooltip and screen-reader name for the menu button next to a field's audio player (replace, remove or save the audio).
 #: src/lib/components/field-editors/audio-input.svelte
@@ -1256,7 +1259,7 @@ msgstr "클립보드에 복사"
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Copy message"
-msgstr ""
+msgstr "메시지 복사"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
@@ -1638,7 +1641,7 @@ msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Don't show this again"
-msgstr ""
+msgstr "다시 표시하지 않기"
 
 #. Tab label
 #. Also in the Tasks list: status label on a field whose task is complete.
@@ -1973,7 +1976,7 @@ msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Everyone who works on it can then record, also in FieldWorks Classic after a sync. It can't be removed in FieldWorks Lite."
-msgstr ""
+msgstr "이 프로젝트에서 작업하는 모든 사람이 녹음할 수 있으며, 동기화한 후에는 FieldWorks Classic에서도 가능합니다. FieldWorks Lite에서는 제거할 수 없습니다."
 
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
@@ -2479,9 +2482,11 @@ msgstr ""
 msgid "Headword"
 msgstr "헤드워드"
 
+#. A message that a team member can copy and send to the project manager. {0} is the project name
+#. “Turn on audio” must be the same as the translation of that button
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Hello! Please turn on audio for the project {0}, so that we can record how words sound. In FieldWorks Lite, choose “Turn on audio” in the view options above the word list."
-msgstr ""
+msgstr "안녕하세요! 단어의 소리를 녹음할 수 있도록 {0} 프로젝트의 오디오를 켜 주세요. FieldWorks Lite의 단어 목록 위 보기 옵션에서 “오디오 켜기”를 선택하면 됩니다."
 
 #. Tooltip on a small question-mark icon next to a field label; opens that field's help page
 #: src/lib/entry-editor/FieldHelpIcon.svelte
@@ -2661,7 +2666,7 @@ msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Language: {0}"
-msgstr ""
+msgstr "언어: {0}"
 
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
@@ -2964,9 +2969,10 @@ msgstr "미디어 매니저"
 msgid "Microphone"
 msgstr ""
 
+#. Toast after choosing "Don't show this again". The microphone is a button in the word's text field
 #: src/lib/components/audio/OfferAudioButton.svelte
 msgid "Microphone hidden on this device"
-msgstr ""
+msgstr "이 기기에서 마이크를 숨겼습니다"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Missing Citation form {0}"
@@ -3404,7 +3410,7 @@ msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Not now"
-msgstr ""
+msgstr "나중에"
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
@@ -5049,7 +5055,7 @@ msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "The view {0} doesn't show it. Change the view to see it."
-msgstr ""
+msgstr "{0} 보기에는 표시되지 않습니다. 보려면 보기를 바꾸세요."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry's main form, for entries that have none yet"
@@ -5084,7 +5090,7 @@ msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "This changes the project for everyone."
-msgstr ""
+msgstr "모든 사람의 프로젝트가 변경됩니다."
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "This computer couldn't create a Wi-Fi network. Share on a network it's already on instead."
@@ -5097,7 +5103,7 @@ msgstr "이 날짜 #와 이 이모티콘 #은 스니펫입니다."
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "This device can't record, but you can choose sound files."
-msgstr ""
+msgstr "이 기기로는 녹음할 수 없지만 소리 파일을 선택할 수 있습니다."
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "This device is sharing {0}. Stop sharing it to share this project."
@@ -5320,15 +5326,16 @@ msgstr ""
 msgid "Turn analytics back on"
 msgstr "분석 기능을 다시 켜기"
 
+#. Button and tooltip: adds recording to the whole project. Seen by project managers
 #: src/lib/components/audio/OfferAudioButton.svelte
 #: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/lib/components/audio/TurnOnAudioButton.svelte
 msgid "Turn on audio"
-msgstr ""
+msgstr "오디오 켜기"
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Turn on audio for this project?"
-msgstr ""
+msgstr "이 프로젝트의 오디오를 켤까요?"
 
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's a Vernacular or Analysis writing system.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -5410,7 +5417,7 @@ msgstr "사진을 업로드할 수 없습니다."
 
 #: src/lib/components/audio/OfferAudioButton.svelte
 msgid "Undo"
-msgstr ""
+msgstr "실행 취소"
 
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
@@ -5688,9 +5695,10 @@ msgstr ""
 msgid "What the example sentence means"
 msgstr ""
 
+#. Heading above a choice of languages or dialects
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "What will you record?"
-msgstr ""
+msgstr "무엇을 녹음하시겠습니까?"
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "What would you like to see here?"
@@ -5726,7 +5734,7 @@ msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "With audio, your team can record how words and example sentences sound. A project manager can turn it on for everyone."
-msgstr ""
+msgstr "오디오를 켜면 팀이 단어와 예문의 소리를 녹음할 수 있습니다. 프로젝트 관리자가 모두를 위해 켤 수 있습니다."
 
 #. Option in the entry-list "Comments" filter: entries that have any comment threads.
 #: src/project/browse/filter/CommentSelect.svelte
@@ -5871,7 +5879,7 @@ msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "You can send your manager this message:"
-msgstr ""
+msgstr "관리자에게 이 메시지를 보낼 수 있습니다:"
 
 #. Permission error
 #: src/home/Server.svelte
@@ -5891,7 +5899,7 @@ msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "You'll be able to record words and example sentences, or choose sound files."
-msgstr ""
+msgstr "단어와 예문을 녹음하거나 소리 파일을 선택할 수 있게 됩니다."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "You'll see the words that need it, a few at a time. Fill them in or skip them."
@@ -5909,7 +5917,7 @@ msgstr ""
 
 #: src/lib/components/audio/OfferAudioButton.svelte
 msgid "You'll still find audio in the view options."
-msgstr ""
+msgstr "오디오는 보기 옵션에서 계속 찾을 수 있습니다."
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 msgid "You're offline"
