@@ -100,7 +100,7 @@ public class FullEntry(RawProject files)
         .. entry.Senses.SelectMany(s => s.ExampleSentences).SelectMany(e => e.Translations),
     ];
 
-    private static IEnumerable<(object Item, PropertyInfo Property)> TextsOf(Entry entry) =>
+    internal static IEnumerable<(object Item, PropertyInfo Property)> TextsOf(Entry entry) =>
         Items(entry).SelectMany(i => i.GetType().GetProperties().Where(p => p.CanWrite).Select(p => (i, p)));
 
     /// <summary>In every text, changes one writing system and adds others.</summary>

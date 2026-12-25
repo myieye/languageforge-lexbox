@@ -79,6 +79,10 @@ public enum FindingKind
     WrongAuthor,
     /// <summary>What FwHeadless reports about a sync isn't what happened.</summary>
     WrongReport,
+    /// <summary>FieldWorks' own code found something wrong with the project that wasn't wrong before the sync.</summary>
+    RejectedByFlex,
+    /// <summary>An edit from FwLite left something else in FLEx than the same edit made with FLEx's own code.</summary>
+    DiffersFromFlex,
 }
 
 /// <param name="Subject">What is affected, usually <c>Class.Property</c>. Never project content, because it ends up in public CI logs.</param>

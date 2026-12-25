@@ -9,13 +9,13 @@ namespace SyncChecks.Projects;
 public class ProjectHistory(string repository)
 {
     // FLEx Bridge keeps the model version and custom fields of the project it is building in static state
-    private static readonly Lock ReassembleLock = new();
+    public static readonly Lock FlexBridgeLock = new();
 
     /// <summary>Writes the project as it was at <paramref name="revision"/>, without media files.</summary>
     public void CheckOut(string revision, FwDataProject project)
     {
         MercurialTestHelper.HgArchive(repository, revision, project.ProjectFolder, exclude: "LinkedFiles");
-        lock (ReassembleLock)
+        lock (FlexBridgeLock)
         {
             FlexBridgeMetadataCache.Reset();
             LfMergeBridge.LfMergeBridge.ReassembleFwdataFile(new NullProgress(), false, project.FilePath);

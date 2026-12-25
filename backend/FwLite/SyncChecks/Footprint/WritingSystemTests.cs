@@ -111,6 +111,20 @@ public class WritingSystemTests(ITestOutputHelper output) : FootprintTests(outpu
     }, $"WritingSystem_CreatedInFwLite({type})");
 
     [Fact]
+    public Task PrivateWritingSystem_AddedInFwLite() => Check(SyncedProject.Untidy, files => new()
+    {
+        InFwLite = api => api.CreateWritingSystem(new() { Id = Guid.NewGuid(), WsId = "qaa-x-new", Name = "New", Abbreviation = "New", Font = "Arial", Type = WritingSystemType.Vernacular }),
+        Edited = null,
+        Expected =
+        [
+            new(files.LangProject.Id, "LangProject.CurVernWss", $"{string.Join(' ', files.Vernacular)} qaa-x-new"),
+            new(files.LangProject.Id, "LangProject.VernWss", string.Join(' ', files.LangProject.Value("VernWss").Split(' ').Append("qaa-x-new").Order(StringComparer.Ordinal))),
+            new("new (writing system file)", "(writing system file).(created)", ""),
+            new("new (shared settings)", "(shared settings).(created)", ""),
+        ],
+    });
+
+    [Fact]
     public Task WritingSystem_HiddenInFlex() => Check(SyncedProject.Untidy, files => new()
     {
         InFlex = Hide(files.Vernacular[1]),
