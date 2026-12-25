@@ -175,6 +175,15 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return new SyncResult(entryCount, 0);
     }
 
+    /// <remarks>
+    /// The order matters:
+    /// <list type="bullet">
+    /// <item>Per collection, FieldWorks's changes go to the CRDT first. The CRDT is read again after that, or the second diff would undo them.</item>
+    /// <item>What entries refer to is synced before the entries, and only then are the entries read: deleting a type takes it off them.</item>
+    /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
+    /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
+    /// </list>
+    /// </remarks>
     private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
