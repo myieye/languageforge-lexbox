@@ -3303,6 +3303,18 @@ msgstr "Note"
 msgid "Nothing to copy"
 msgstr "Nothing to copy"
 
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Nothing to redo"
+msgstr "Nothing to redo"
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Nothing to undo"
+msgstr "Nothing to undo"
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Nothing was changed, because someone else has changed this since."
+msgstr "Nothing was changed, because someone else has changed this since."
+
 #. Short description under the field name in the Tasks list. Same in both views. Describes Part of speech (Lite) / Grammatical info. (Classic).
 #: src/project/tasks/tasks-service.ts
 msgid "Noun, verb and so on"
@@ -3394,6 +3406,10 @@ msgstr "Only change these when support asks you to."
 #: src/lib/plugins/PluginsView.svelte
 msgid "Only if editing was turned on for it, and only with your approval"
 msgstr "Only if editing was turned on for it, and only with your approval"
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Only partly done. Someone else has changed the rest, so it was left as it is."
+msgstr "Only partly done. Someone else has changed the rest, so it was left as it is."
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
@@ -3928,6 +3944,22 @@ msgstr "Recording isn't available on this device."
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "Records from the microphone"
 msgstr "Records from the microphone"
+
+#: src/lib/activity/ActivityView.svelte
+msgid "Redid an earlier change:"
+msgstr "Redid an earlier change:"
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Redo"
+msgstr "Redo"
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Redone"
+msgstr "Redone"
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Redone in {0}"
+msgstr "Redone in {0}"
 
 #. Field label for citation source
 #. Source attribution for an example sentence (book title, page, URL, etc.)
@@ -5229,6 +5261,26 @@ msgstr "Unable to open in FieldWorks"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to upload the picture"
 msgstr "Unable to upload the picture"
+
+#: src/lib/activity/ActivityView.svelte
+msgid "Undid an earlier change:"
+msgstr "Undid an earlier change:"
+
+#: src/project/browse/EntryView.svelte
+msgid "Undo"
+msgstr "Undo"
+
+#: src/project/browse/EntryView.svelte
+msgid "Undo the last change"
+msgstr "Undo the last change"
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Undone"
+msgstr "Undone"
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Undone in {0}"
+msgstr "Undone in {0}"
 
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte

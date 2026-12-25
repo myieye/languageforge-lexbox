@@ -32,6 +32,7 @@
   import ReadonlyChip from './ReadonlyChip.svelte';
   import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
   import {useRestoreEntry} from '$lib/restore/use-restore-entry';
+  import type {Undo} from '$lib/undo/use-undo.svelte';
   import {useHistoryService} from '$lib/services/history-service';
 
   type DictionaryPreviewMode = 'show' | 'hide' | 'sticky';
@@ -48,11 +49,13 @@
     onClose,
     showClose = false,
     showComments = $bindable(false),
+    undo,
   }: {
     entryId: string;
     onClose?: () => void;
     showClose?: boolean;
     showComments?: boolean;
+    undo?: Undo;
   } = $props();
 
   // Reactive firewall:
@@ -211,6 +214,19 @@
         </h2>
         <div class="flex shrink-0">
           <ReadonlyChip />
+          {#if undo?.available}
+            <!-- aria-disabled, so that the last undo doesn't take the focus away -->
+            <Button
+              variant="ghost"
+              size="icon"
+              icon="i-mdi-undo"
+              aria-label={$t`Undo`}
+              title={$t`Undo the last change`}
+              aria-disabled={!undo.canUndo}
+              class={cn(!undo.canUndo && 'opacity-50')}
+              onclick={() => void undo.undo(() => editor?.commit())}
+            />
+          {/if}
           {#if features.comments}
             <div class="relative">
               <Button

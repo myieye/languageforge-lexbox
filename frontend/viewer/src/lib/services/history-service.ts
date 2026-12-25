@@ -7,6 +7,8 @@ import {
   type IDeletedEntry,
   type IProjectActivity,
   type IRestoredEntry,
+  type IUndoDepth,
+  type IUndoResult,
 } from '$lib/dotnet-types';
 import type {
   IHistoryServiceJsInvokable
@@ -77,6 +79,21 @@ export class HistoryService {
   async restoreEntry(entryId: string): Promise<IRestoredEntry> {
     this.ensureLoaded();
     return this.historyApi.restoreEntry(entryId);
+  }
+
+  async undo(): Promise<IUndoResult> {
+    this.ensureLoaded();
+    return this.historyApi.undo();
+  }
+
+  async redo(): Promise<IUndoResult> {
+    this.ensureLoaded();
+    return this.historyApi.redo();
+  }
+
+  async getUndoDepth(): Promise<IUndoDepth> {
+    this.ensureLoaded();
+    return this.historyApi.getUndoDepth();
   }
 
   private ensureLoaded(): asserts this is {loaded: true, historyApi: IHistoryServiceJsInvokable} {

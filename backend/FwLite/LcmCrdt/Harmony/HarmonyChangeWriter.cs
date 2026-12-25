@@ -11,10 +11,12 @@ public class HarmonyChangeWriter(
     CommitMetadataInterceptor commitMetadataInterceptor,
     IOptions<LcmCrdtConfig> config,
     CurrentProjectService projectService,
-    CurrentAuthorService currentAuthorService
+    CurrentAuthorService currentAuthorService,
+    EditRecorder editRecorder
 )
 {
     // read on use, not at construction, so services that inject this writer can be built before the project context is set
+    private const int ChangesPerCommit = 100;
     private Guid ClientId => projectService.ProjectData.ClientId;
     public ProjectData ProjectData => projectService.ProjectData;
 
@@ -43,22 +45,33 @@ public class HarmonyChangeWriter(
     {
         AssertWritable();
         var commit = await dataModel.AddChange(ClientId, change, commitMetadata: NewMetadata());
+        editRecorder.Add(commit.Id);
         return commit;
     }
 
     public async Task AddChanges(IEnumerable<IChange> changes)
     {
         AssertWritable();
-        await dataModel.AddManyChanges(ClientId, changes, commitMetadata: NewMetadata);
+        var all = changes as IReadOnlyCollection<IChange> ?? changes.ToArray();
+        if (all.Count == 0) return;
+        if (all.Count <= ChangesPerCommit)
+        {
+            var commit = await dataModel.AddChanges(ClientId, all, NewMetadata());
+            editRecorder.Add(commit.Id);
+            return;
+        }
+        // Harmony doesn't say which commits it made
+        editRecorder.MarkIncomplete();
+        await dataModel.AddManyChanges(ClientId, all, commitMetadata: NewMetadata, ChangesPerCommit);
     }
 
     /// <summary>Writes all changes in one commit, however many there are.</summary>
-    public async Task AddCommit(IEnumerable<IChange> changes, Action<CommitMetadata> label)
+    public async Task<Commit> AddCommit(IEnumerable<IChange> changes, Action<CommitMetadata> label)
     {
         AssertWritable();
         var metadata = NewMetadata();
         label(metadata);
-        await dataModel.AddChanges(ClientId, changes, metadata);
+        return await dataModel.AddChanges(ClientId, changes, metadata);
     }
 
     /// <summary>

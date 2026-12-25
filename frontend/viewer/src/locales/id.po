@@ -3308,6 +3308,18 @@ msgstr "Catatan"
 msgid "Nothing to copy"
 msgstr "Tidak ada yang perlu disalin"
 
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Nothing to redo"
+msgstr ""
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Nothing to undo"
+msgstr ""
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Nothing was changed, because someone else has changed this since."
+msgstr ""
+
 #. Short description under the field name in the Tasks list. Same in both views. Describes Part of speech (Lite) / Grammatical info. (Classic).
 #: src/project/tasks/tasks-service.ts
 msgid "Noun, verb and so on"
@@ -3398,6 +3410,10 @@ msgstr ""
 #. Small note under the list item "Add and change entries" (heading "A plugin can"). "it" is the plugin.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Only if editing was turned on for it, and only with your approval"
+msgstr ""
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Only partly done. Someone else has changed the rest, so it was left as it is."
 msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
@@ -3932,6 +3948,22 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "Records from the microphone"
+msgstr ""
+
+#: src/lib/activity/ActivityView.svelte
+msgid "Redid an earlier change:"
+msgstr ""
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Redo"
+msgstr ""
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Redone"
+msgstr ""
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Redone in {0}"
 msgstr ""
 
 #. Field label for citation source
@@ -5234,6 +5266,26 @@ msgstr "Tidak dapat dibuka di FieldWorks"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to upload the picture"
 msgstr "Tidak dapat mengunggah gambar"
+
+#: src/lib/activity/ActivityView.svelte
+msgid "Undid an earlier change:"
+msgstr ""
+
+#: src/project/browse/EntryView.svelte
+msgid "Undo"
+msgstr ""
+
+#: src/project/browse/EntryView.svelte
+msgid "Undo the last change"
+msgstr ""
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Undone"
+msgstr ""
+
+#: src/lib/undo/use-undo.svelte.ts
+msgid "Undone in {0}"
+msgstr ""
 
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
