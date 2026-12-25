@@ -3,6 +3,7 @@ import type {
   IEntry,
   IEntryQuery,
   IEntryService,
+  IMorphType,
   ISense,
   IWritingSystems,
   PartialEntry,
@@ -73,6 +74,11 @@ export class EntryService implements IEntryService {
   async getWritingSystems(lexiconCode: string): Promise<IWritingSystems | undefined> {
     if (!lexiconCode) return;
     return readingLexicon(() => this.fwLiteApi.getWritingSystems(lexiconCode));
+  }
+
+  async getMorphTypes(lexiconCode: string): Promise<IMorphType[] | undefined> {
+    if (!lexiconCode) return;
+    return readingLexicon(() => this.fwLiteApi.getMorphTypes(lexiconCode));
   }
 
   async addEntry(lexiconCode: string, entry: PartialEntry): Promise<IEntry | undefined> {
