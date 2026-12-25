@@ -150,6 +150,21 @@ public class FwDataFactorySaveTests : IDisposable
     }
 
     [Fact]
+    public async Task CloseSavedProject_ReportsASaveThatFailsWhileClosingRatherThanTheWritingSystems()
+    {
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        _ = api.Cache;
+        BlockWritingSystemSave();
+        Directory.CreateDirectory(SaveBlocker);
+        // Still queued when closing starts
+        await SaveNewEntry(api, "lost");
+
+        var act = () => _factory.CloseSavedProjectAsync(_project);
+
+        (await act.Should().ThrowAsync<FwDataSaveException>()).Which.Message.Should().NotContain("writing systems");
+    }
+
+    [Fact]
     public async Task AfterAFailedSave_TheProjectLoadsAndSavesAgain()
     {
         Directory.CreateDirectory(SaveBlocker);
