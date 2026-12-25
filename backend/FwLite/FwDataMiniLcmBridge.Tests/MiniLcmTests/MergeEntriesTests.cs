@@ -146,6 +146,52 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         links.Single(v => v.MainEntryId == other.Id).Types.Should().ContainSingle().Which.Id.Should().Be(LexEntryTypeTags.kguidLexTypSpellingVar);
     }
 
+    /// <summary>Texts point to a form, a sense and its grammatical info</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LinksFromTexts_GoAlong(bool otherClassOfForm)
+    {
+        await Api.UpdateEntry(Source.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "target"));
+        IWfiMorphBundle bundle = null!;
+        FwDataApi.Do(() =>
+        {
+            if (otherClassOfForm)
+            {
+                var suffix = Create<IMoAffixAllomorphFactory>().Create();
+                Lex(Source).LexemeFormOA = suffix;
+                suffix.Form.SetVernacularDefaultWritingSystem("target");
+                suffix.MorphTypeRA = Create<IMoMorphTypeRepository>().GetObject(MoMorphTypeTags.kguidMorphSuffix);
+            }
+            var word = Create<IWfiWordformFactory>().Create(TsStringUtils.MakeString("target", Cache.DefaultVernWs));
+            var analysis = Create<IWfiAnalysisFactory>().Create();
+            word.AnalysesOC.Add(analysis);
+            bundle = Create<IWfiMorphBundleFactory>().Create();
+            analysis.MorphBundlesOS.Add(bundle);
+            bundle.MorphRA = Lex(Source).LexemeFormOA;
+            bundle.SenseRA = Lex(Source.Senses[1]);
+            bundle.MsaRA = Lex(Source.Senses[1]).MorphoSyntaxAnalysisRA;
+        });
+
+        await FwDataApi.MergeEntries(Source, Target, Target, new Dictionary<Guid, Guid> { [Source.Senses[1].Id] = Target.Senses[0].Id });
+
+        bundle.SenseRA.Should().Be(Lex(Target.Senses[0]));
+        bundle.MsaRA.Should().NotBeNull().And.Be(Lex(Target.Senses[0]).MorphoSyntaxAnalysisRA);
+        bundle.MorphRA.Should().NotBeNull();
+        bundle.MorphRA!.Owner.Should().Be(Lex(Target));
+    }
+
+    [Fact]
+    public async Task HomographNumbers_AreRightAfterTheHeadwordIsSwapped()
+    {
+        var (before, after) = (await CreateEntry("target"), await CreateEntry("source"));
+
+        await Merge(result => result.LexemeForm["en"] = "source");
+
+        Lex(before).HomographNumber.Should().Be(0);
+        new[] { Lex(Target).HomographNumber, Lex(after).HomographNumber }.Should().BeEquivalentTo([1, 2]);
+    }
+
     [Fact]
     public async Task Undo_IsntSupported()
     {

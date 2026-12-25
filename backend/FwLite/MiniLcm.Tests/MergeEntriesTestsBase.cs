@@ -120,6 +120,18 @@ public abstract class MergeEntriesTestsBase : MiniLcmTestBase
         merged.Senses.Select(s => s.PartOfSpeechId).Should().Equal(chosen?.Id, Noun.Id, Noun.Id, Verb.Id);
     }
 
+    /// <summary>The sharing also counts for a later edit</summary>
+    [Fact]
+    public async Task ALaterPartOfSpeech_IsOnlyForItsOwnSense()
+    {
+        await Merge();
+
+        await Api.SetSensePartOfSpeech(Target.Senses[0].Id, Verb.Id);
+        await Api.SetSensePartOfSpeech(Source.Senses[0].Id, null);
+
+        (await Api.GetEntry(Target.Id))!.Senses.Select(s => s.PartOfSpeechId).Should().Equal(Verb.Id, Noun.Id, null, Verb.Id);
+    }
+
     [Fact]
     public async Task WhatWasntChosen_IsntFilledIn()
     {

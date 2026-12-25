@@ -24,6 +24,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         JoinRepeatedVariantsOf(source, target);
         JoinRepeatedVariantLinks(source, target);
         if (IsHeadwordOfSource(source, target, result)) SwapLexemeForms(source, target);
+        // MergeObject deletes it when only the texts are the same, and links from texts with it
+        if (source.LexemeFormOA is { } form && target.LexemeFormOA is { } other && form.ClassID != other.ClassID) target.AlternateFormsOS.Add(form);
         MoveCustomTexts(source, target);
         MoveCustomTextsOfForms(source, target);
         var complexFormTypes = source.ComplexFormEntryRefs.Concat(target.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
@@ -50,7 +52,11 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         if (partOfSpeechId is not null && sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() == partOfSpeechId
             && into.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() != partOfSpeechId)
             into.MorphoSyntaxAnalysisRA = sense.MorphoSyntaxAnalysisRA;
+        // Texts name both a sense and its grammatical info, which MergeObject deletes when no other sense has it
+        var grammaticalInfo = sense.MorphoSyntaxAnalysisRA;
+        var linksFromTexts = sense.ReferringObjects.OfType<IWfiMorphBundle>().Where(b => b.SenseRA == sense && b.MsaRA == grammaticalInfo).ToArray();
         into.MergeObject(sense, true);
+        foreach (var link in linksFromTexts) link.MsaRA = into.MorphoSyntaxAnalysisRA;
     }
 
     /// <summary>A sense gets the subsenses of the one that is merged into it, so it can't be one of them</summary>

@@ -1904,21 +1904,8 @@ public class FwDataMiniLcmApi(
             if (entry.Senses.Find(s => s.Id == lexSense.Guid) is not { } sense) continue;
             var senseNow = FromLexSense(lexSense);
             SenseSync.SenseDiffToUpdate(senseNow, sense)?.Apply(new UpdateSenseProxy(lexSense, this));
-            if (senseNow.PartOfSpeechId != sense.PartOfSpeechId) SetOwnPartOfSpeech(lexSense, sense.PartOfSpeechId);
+            if (senseNow.PartOfSpeechId != sense.PartOfSpeechId) SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
         }
-    }
-
-    /// <summary>Senses can share their grammatical info, and do when their entries were merged. The others must not change.</summary>
-    private void SetOwnPartOfSpeech(ILexSense lexSense, Guid? partOfSpeechId)
-    {
-        var isShared = lexSense.Entry.AllSenses.Any(s => s != lexSense && s.MorphoSyntaxAnalysisRA == lexSense.MorphoSyntaxAnalysisRA);
-        if (!isShared || lexSense.MorphoSyntaxAnalysisRA is null)
-        {
-            SetSensePartOfSpeech(lexSense, partOfSpeechId);
-            return;
-        }
-        var partOfSpeech = partOfSpeechId is null ? null : PartOfSpeechRepository.GetObject(partOfSpeechId.Value);
-        lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
     }
 
     internal void CreateSense(ILexEntry lexEntry, Sense sense, BetweenPosition? between = null)
@@ -2154,23 +2141,21 @@ public class FwDataMiniLcmApi(
 
     private void SetSensePartOfSpeech(ILexSense lexSense, Guid? partOfSpeechId)
     {
-        if (partOfSpeechId.HasValue)
+        IPartOfSpeech? partOfSpeech = null;
+        if (partOfSpeechId.HasValue && !PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out partOfSpeech))
+            throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
+        if (lexSense.MorphoSyntaxAnalysisRA is not { } grammaticalInfo)
         {
-            if (!PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out var partOfSpeech))
-                throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
-            if (lexSense.MorphoSyntaxAnalysisRA == null)
-            {
-                lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
-            }
-            else
-            {
-                lexSense.MorphoSyntaxAnalysisRA.SetMsaPartOfSpeech(partOfSpeech);
-            }
+            if (partOfSpeech is not null) lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
+        }
+        // Senses can share it, and do when their entries were merged. The others must not change
+        else if (lexSense.Entry.AllSenses.Any(s => s != lexSense && s.MorphoSyntaxAnalysisRA == grammaticalInfo))
+        {
+            lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
         }
         else
         {
-            // if it's null already (?.), do nothing
-            lexSense.MorphoSyntaxAnalysisRA?.SetMsaPartOfSpeech(null);
+            grammaticalInfo.SetMsaPartOfSpeech(partOfSpeech);
         }
     }
 
