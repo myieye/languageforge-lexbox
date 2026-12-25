@@ -235,13 +235,13 @@ public class OutdatedMergeTests(SyncSimulationTemplate template)
     }
 
     [Fact]
-    public async Task RegeneratingTheSnapshot_NeedsNoDiscard()
+    public async Task RegeneratingTheSnapshot_KeepsItAside()
     {
         await using var simulation = await template.StartSimulation();
         await LeaveAMerge(simulation, SendReceiveFault.PushFails);
         await WhileRolledBack(simulation, () => SyncSuccessfully(simulation));
 
-        (await simulation.RegenerateSnapshot()).Result.Should().BeOfType<Ok>();
+        (await simulation.RegenerateSnapshot(discardPendingMerge: true)).Result.Should().BeOfType<Ok>();
 
         SetAside(simulation).Should().ContainSingle();
     }

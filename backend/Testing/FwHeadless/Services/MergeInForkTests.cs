@@ -3,7 +3,6 @@ using LcmCrdt.Utils;
 using LexCore.Sync;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Data.Sqlite;
 
 namespace Testing.FwHeadless.Services;
 
@@ -322,7 +321,7 @@ public class MergeInForkTests(SyncSimulationTemplate template)
         if (damage == ForkDamage.EmptyAndOpenedSince)
         {
             // Opening creates the tables, but this process remembers that it has done that for this path
-            await using var connection = new SqliteConnection($"Data Source={fork};Pooling=False");
+            await using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={fork};Pooling=False");
             await connection.OpenAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = "PRAGMA foreign_keys = OFF; DELETE FROM ProjectData; DELETE FROM Commits;";

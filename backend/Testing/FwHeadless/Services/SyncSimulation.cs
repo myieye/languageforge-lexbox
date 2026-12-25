@@ -262,25 +262,6 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             discardPendingMerge: discardPendingMerge);
     }
 
-    private HarmonySyncScheduler FakeScheduler()
-    {
-        var scheduler = new Mock<HarmonySyncScheduler>(null!, SyncHostedService, Options.Create(Config), null!, null!, null!,
-            NullLogger<HarmonySyncScheduler>.Instance);
-        scheduler.Setup(s => s.RequestSync(ProjectId)).Callback(() => RequestedHarmonySyncs.Add(!SyncHostedService.IsJobQueuedOrRunning(ProjectId)));
-        return scheduler.Object;
-    }
-
-    /// <summary>Does what FwHeadless does when it starts, without anyone asking for a sync</summary>
-    public async Task StartFwHeadless()
-    {
-        _killed = false;
-        await using var services = BuildServices();
-        using var service = new SyncHostedService(services, NullLogger<SyncHostedService>.Instance, new MemoryCache(new MemoryCacheOptions()));
-        await service.StartAsync(CancellationToken.None);
-        for (var i = 0; i < 100 && Directory.Exists(PendingMergeFolder); i++) await Task.Delay(20);
-        await service.StopAsync(CancellationToken.None);
-    }
-
     /// <summary>What an admin does to a broken repository</summary>
     public void DeleteRepo() => Directory.Delete(FwDataProject.ProjectFolder, recursive: true);
 
@@ -324,6 +305,29 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         GlossElement(document, word).Value = gloss;
         return document.Declaration + Environment.NewLine + document;
     });
+
+    private HarmonySyncScheduler FakeScheduler()
+    {
+        var scheduler = new Mock<HarmonySyncScheduler>(null!, SyncHostedService, Options.Create(Config), null!, null!, null!,
+            NullLogger<HarmonySyncScheduler>.Instance);
+        scheduler.Setup(s => s.RequestSync(ProjectId)).Callback(() => RequestedHarmonySyncs.Add(!SyncHostedService.IsJobQueuedOrRunning(ProjectId)));
+        return scheduler.Object;
+    }
+
+    /// <summary>Does what FwHeadless does when it starts, without anyone asking for a sync</summary>
+    public async Task StartFwHeadless()
+    {
+        _killed = false;
+        await using var services = BuildServices();
+        using var service = new SyncHostedService(services, NullLogger<SyncHostedService>.Instance, new MemoryCache(new MemoryCacheOptions()));
+        await service.StartAsync(CancellationToken.None);
+        for (var i = 0; i < 100 && Directory.Exists(PendingMergeFolder); i++) await Task.Delay(20);
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    public Task InLite(Func<IMiniLcmApi, Task> action) => InLexbox((api, _) => action(api));
+    public string PendingMergeFolder => Path.GetDirectoryName(PendingMergeService.ForkPath(FwDataProject))!;
+    public string SnapshotPath => Path.Join(FwDataProject.ProjectsPath, $"{FwDataProject.Name}_snapshot.json");
 
     public Glosses GlossesInFieldWorks() => ReadFwData(Hub.ServerFwData);
     public Glosses GlossesInFwDataFile() => ReadFwData(File.ReadAllText(FwDataProject.FilePath));
@@ -388,10 +392,6 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     private static XElement GlossElement(XDocument fwdata, Word word) => fwdata.Root!.Elements("rt")
         .Single(rt => rt.Attribute("guid")!.Value == word.SenseId.ToString())
         .Element("Gloss")!.Elements("AUni").Single(uni => uni.Attribute("ws")!.Value == "en");
-
-    public Task InLite(Func<IMiniLcmApi, Task> action) => InLexbox((api, _) => action(api));
-    public string PendingMergeFolder => Path.GetDirectoryName(PendingMergeService.ForkPath(FwDataProject))!;
-    public string SnapshotPath => Path.Join(FwDataProject.ProjectsPath, $"{FwDataProject.Name}_snapshot.json");
 
     private async Task InLexbox(Func<IMiniLcmApi, DataModel, Task> action)
     {

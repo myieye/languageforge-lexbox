@@ -184,6 +184,14 @@ public static class MergeRoutes
         if (reservation is null) return SyncInProgress(activity);
 
         var fwDataProject = config.Value.GetFwDataProject(projectId);
+        var hasPendingMerge = PendingMergeService.Exists(fwDataProject);
+        if (hasPendingMerge && !discardPendingMerge)
+        {
+            activity?.SetStatus(ActivityStatusCode.Ok, "A merge is pending");
+            return TypedResults.Problem(
+                "The last merge isn't finished yet. Sync again to finish it, or set discardPendingMerge to replace its snapshot too",
+                statusCode: StatusCodes.Status409Conflict);
+        }
         PendingMerge? pendingMerge;
         try
         {
@@ -193,13 +201,6 @@ public static class MergeRoutes
         {
             activity?.AddException(e);
             return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
-        }
-        if (pendingMerge is not null && !discardPendingMerge)
-        {
-            activity?.SetStatus(ActivityStatusCode.Ok, "A merge is pending");
-            return TypedResults.Problem(
-                "The last merge isn't finished yet. Sync again to finish it, or set discardPendingMerge to replace its snapshot too",
-                statusCode: StatusCodes.Status409Conflict);
         }
         if (pendingMerge is { Sent: true } sentMerge)
         {
@@ -241,7 +242,7 @@ public static class MergeRoutes
         {
             return TypedResults.NotFound($"Commit {commitId} not found");
         }
-        if (pendingMerge is not null) pendingMergeService.Abandon(fwDataProject);
+        if (hasPendingMerge) pendingMergeService.Abandon(fwDataProject);
         return TypedResults.Ok();
     }
 
