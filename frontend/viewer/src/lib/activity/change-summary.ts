@@ -36,7 +36,7 @@ export type BulkNoun =
 export type ChangeFact =
   | {kind: 'create'; entity: SummaryEntity; label?: string; audioOnly?: boolean}
   | {kind: 'delete'; entity: SummaryEntity}
-  // A whole commit that brought a deleted entry back
+  // A change, or a whole commit, that brought a deleted entry back
   | {kind: 'restoreEntry'}
   // `audio` marks a media value (a recording): the value/ws are dropped and the summary shows an audio marker.
   | {kind: 'setField'; entity: SummaryEntity; fieldId: FieldId; ws?: string; value: string; audio?: boolean}
@@ -311,10 +311,16 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
 /** The `$type`s with a purpose-built handler — exported so the coverage test can assert each is a real generated change type (a handler must not outlive the backend type it decodes). */
 export const explicitlyHandledChangeTypes: readonly string[] = Object.keys(TYPED_HANDLERS);
 
+// See Undelete.cs: a deleted entry is brought back by a patch that clears DeletedAt
+function undeletes(op: unknown): boolean {
+  return prop(op, 'path') === '/DeletedAt' && (prop(op, 'value') ?? null) === null;
+}
+
 function jsonPatchFacts(suffix: string, change: unknown): ChangeFact[] {
   const entity = mainEntity(suffix);
   if (entity) {
     const operations = prop(change, 'patchDocument');
+    if (entity === 'entry' && Array.isArray(operations) && operations.some(undeletes)) return [{kind: 'restoreEntry'}];
     const facts = Array.isArray(operations)
       ? operations.map((op) => patchOpToFact(entity, op)).filter((f): f is ChangeFact => f !== undefined)
       : [];
