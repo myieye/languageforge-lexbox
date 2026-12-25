@@ -261,6 +261,12 @@ declare module 'papi-shared-types' {
 
   export interface NetworkEvents {
     /**
+     * Emitted when the user signs in to or out of a Lexbox server, when a session expires, and each
+     * time FW Lite is connected to, since a change may have been missed. Tells the lexicon picker
+     * to read `lexicon.authServers` again.
+     */
+    'lexicon.onAuthenticationChanged': undefined;
+    /**
      * Emitted when entries of a lexicon change, so that what was read through
      * `lexicon.entryService` can be read again.
      */

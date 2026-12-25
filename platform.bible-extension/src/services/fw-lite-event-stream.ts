@@ -12,22 +12,28 @@ interface FwLiteEntriesChangedEvent {
   event: { changedEntryIds: string[]; deletedEntryIds: string[] };
 }
 
+export interface FwLiteEventHandlers {
+  onEntriesChanged: (change: LexiconEntriesChanged) => void;
+  /** Also called on every connection, since FW Lite doesn't repeat what was missed. */
+  onAuthenticationChanged: () => void;
+}
+
 /** FW Lite's `ProjectDataFormat`, which it sends as a number. */
 const lexiconTypeByDataFormat = ['Harmony', 'FwData'] as const;
 
 /**
- * Follows FW Lite's event stream until `signal` aborts, calling `onChange` for each entry change.
- * Reconnects whenever the stream fails or ends; changes made while disconnected are not reported.
+ * Follows FW Lite's event stream until `signal` aborts. Reconnects whenever the stream fails or
+ * ends; entry changes made while disconnected are not reported.
  */
-export async function followEntriesChanged(
+export async function followFwLiteEvents(
   baseUrl: string,
-  onChange: (change: LexiconEntriesChanged) => void,
+  handlers: FwLiteEventHandlers,
   signal: AbortSignal,
 ): Promise<void> {
   while (!signal.aborted) {
     // One connection at a time, so each is meant to finish before the next starts.
     // eslint-disable-next-line no-await-in-loop
-    await followOnce(baseUrl, onChange, signal);
+    await followOnce(baseUrl, handlers, signal);
     // eslint-disable-next-line no-await-in-loop
     if (!signal.aborted) await wait(RECONNECT_DELAY_MS);
   }
@@ -36,7 +42,7 @@ export async function followEntriesChanged(
 /** Follows one connection to the stream until it fails or ends. */
 async function followOnce(
   baseUrl: string,
-  onChange: (change: LexiconEntriesChanged) => void,
+  handlers: FwLiteEventHandlers,
   signal: AbortSignal,
 ): Promise<void> {
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
@@ -47,11 +53,15 @@ async function followOnce(
     }
     const parser = createParser({
       onEvent: ({ event, data }) => {
-        if (event !== 'EntriesChanged') return;
-        const change = parseEntriesChanged(data);
-        if (change) onChange(change);
+        if (event === 'EntriesChanged') {
+          const change = parseEntriesChanged(data);
+          if (change) handlers.onEntriesChanged(change);
+        } else if (event === 'AuthenticationChanged') {
+          handlers.onAuthenticationChanged();
+        }
       },
     });
+    handlers.onAuthenticationChanged();
     reader = response.body.getReader();
     const decoder = new TextDecoder();
     for (;;) {
@@ -62,7 +72,7 @@ async function followOnce(
       parser.feed(decoder.decode(value, { stream: true }));
     }
   } catch (e) {
-    if (!signal.aborted) logger.debug('Not following FW Lite entry changes:', getErrorMessage(e));
+    if (!signal.aborted) logger.debug('Not following FW Lite events:', getErrorMessage(e));
   } finally {
     // Closes the connection when an error left it open.
     reader?.cancel().catch(() => {});

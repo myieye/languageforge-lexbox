@@ -4,8 +4,8 @@ import { ChildProcessByStdio } from 'child_process';
 import type { BrowseWebViewOptions } from 'lexicon';
 import { getErrorMessage } from 'platform-bible-utils';
 import { Stream } from 'stream';
-import { followEntriesChanged } from './services/entries-changed-stream';
 import { EntryService } from './services/entry-service';
+import { followFwLiteEvents } from './services/fw-lite-event-stream';
 import { WebViewType } from './types/enums';
 import {
   type DownloadResult,
@@ -72,8 +72,8 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
   const baseUrl = launchFwLite(context);
   const fwLiteApi = new FwLiteApi(baseUrl);
   // Nothing relaunches FW Lite, so once it exits there is nothing to reconnect to.
-  const stopFollowingEntries = new AbortController();
-  fwLiteProcess.once('exit', () => stopFollowingEntries.abort());
+  const stopFollowingEvents = new AbortController();
+  fwLiteProcess.once('exit', () => stopFollowingEvents.abort());
 
   /* Set network services */
 
@@ -81,6 +81,10 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
     'lexicon.entryService',
     new EntryService(baseUrl),
     'lexicon.IEntryService',
+  );
+
+  const authenticationChangedEmitterPromise = papi.network.createNetworkEventEmitterAsync(
+    'lexicon.onAuthenticationChanged',
   );
 
   const entriesChangedEmitterPromise = papi.network.createNetworkEventEmitterAsync(
@@ -538,16 +542,20 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
     await entryService,
   );
 
-  /* Follow entry changes (after the registrations above, so a failure here still disposes them) */
+  /* Follow FW Lite's events (after the registrations above, so a failure here still disposes them) */
 
+  const authenticationChangedEmitter = await authenticationChangedEmitterPromise;
   const entriesChangedEmitter = await entriesChangedEmitterPromise;
-  followEntriesChanged(
+  followFwLiteEvents(
     baseUrl,
-    (change) => entriesChangedEmitter.emit(change),
-    stopFollowingEntries.signal,
+    {
+      onAuthenticationChanged: () => authenticationChangedEmitter.emit(undefined),
+      onEntriesChanged: (change) => entriesChangedEmitter.emit(change),
+    },
+    stopFollowingEvents.signal,
   );
-  context.registrations.add(entriesChangedEmitter, async () => {
-    stopFollowingEntries.abort();
+  context.registrations.add(authenticationChangedEmitter, entriesChangedEmitter, async () => {
+    stopFollowingEvents.abort();
     return true;
   });
 
