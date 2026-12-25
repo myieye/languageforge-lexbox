@@ -97,7 +97,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
 
     /// <summary>What Ann chose for b1 can't follow b1 to where Ben merged it, so a1 stays, to be merged again</summary>
     [Theory]
-    [InlineData(true, "B#t() C(b1#ta:ea+pa+pb c1:eb) D() C>B D~b1(in B)")]
+    [InlineData(true, "B#t() C(b1#ta:ea+pa+pb c1:eb) D() C>B D~b1")]
     [InlineData(false, "A() C#t(a1+pa c1#ta:ea:eb+pb) D() D~c1")]
     public async Task AChain_ThatCombinesTheMeanings(bool annIsFirst, string expected)
     {
@@ -119,10 +119,11 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("B#t(b1#ta:ea:eb+pa+pb) C() D(d1) C>B D~b1");
     }
 
+    /// <summary>The apps hide a variant of a meaning that is in the variant itself, as FieldWorks does</summary>
     [Fact]
     public Task TheSameWordIntoTwoOthers_AllGoesToTheFirst() => Both(() => Merge("A", "B"), () => Merge("A", "D"),
         "B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1",
-        "B(b1:eb+pb) C() D#t(a1#ta:ea+pa) C>D");
+        "B(b1:eb+pb) C() D#t(a1#ta:ea+pa) C>D D~a1");
 
     [Fact]
     public Task AMeaningAdded_GoesAlongOrKeepsTheWord() => Both(() => Merge("A", "B"), () => [Sense("late", "A")],
@@ -221,8 +222,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         () => Merge("A", "B", ("a1", "b1")),
         () => [Component("D", "A"), new AddVariantChange(Id("C~a1"), Id("C"), Id("A"), Id("a1"))],
         "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D>B C~b1 D~b1",
-        // The link to the meaning names its old word until the next sync with FieldWorks repairs it
-        "A() B#t(a1+pa b1#ta:ea:eb+pb) C() D() C>B D>A C~a1(in A) D~b1");
+        "A() B#t(a1+pa b1#ta:ea:eb+pb) C() D() C>B D>A C~a1 D~b1");
 
     /// <summary>Whoever links them saw two different words. A link that comes later has nothing left to link.</summary>
     [Fact]
@@ -248,7 +248,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
 
     [Fact]
     public Task AMeaningThatSomebodyMovedElsewhere_StaysThere() => Both(() => Merge("A", "B"),
-        () => [new MoveSenseToEntryChange(Id("a1"), Id("C"), 1), new MoveVariantWithSenseChange(Id("D~a1"))],
+        () => [new MoveSenseToEntryChange(Id("a1"), Id("C"), 1)],
         "B#t(b1:eb+pb) C(a1#ta:ea+pa) D() C>B D~a1");
 
     [Fact]
@@ -394,7 +394,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     public async Task ALinkFromBeforeModelVersion3_FollowsTheMeaning()
     {
         await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
-        await devices.Ann.Commit(devices.Now(), Entry("E"), new MoveSenseToEntryChange(Id("b1"), Id("E"), 1), new MoveVariantWithSenseChange(Id("D~a1")));
+        await devices.Ann.Commit(devices.Now(), Entry("E"), new MoveSenseToEntryChange(Id("b1"), Id("E"), 1));
         var link = Utils.SyncedCommit.Create(devices.Now(), new AddEntryComponentChange(Id("old"), 1, Id("C"), Id("A"), Id("a1")));
         await ((SIL.Harmony.ISyncable)devices.Ann.Fixture.DataModel).AddRangeFromSync([link]);
         (await Result()).Should().Be("B#t() C() D() E(b1#ta:ea:eb+pa+pb) C>B C>b1 D~b1");

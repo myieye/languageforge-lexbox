@@ -142,7 +142,7 @@ public class MovedSenseLinksTests : IAsyncLifetime
     {
         await MoveOnlyTheSense(_entryA);
 
-        (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(2);
+        (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(1, "a variant link needs no move");
         (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(0);
 
         await _devices.Sync();
@@ -171,7 +171,8 @@ public class MovedSenseLinksTests : IAsyncLifetime
         (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(0);
 
         await _devices.Sync();
-        await ShouldBothHaveLinksTo(_oldOwner);
+        await _devices.ShouldBothHave(async d => (await d.Api.GetEntry(_linked.Id))!.Components.Select(c => c.ComponentEntryId).ToArray(), _oldOwner.Id);
+        await _devices.ShouldBothHave(async d => (await d.Api.GetEntry(_linked.Id))!.VariantOf.ToArray());
     }
 
     /// <summary>

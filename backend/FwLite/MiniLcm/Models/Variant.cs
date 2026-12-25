@@ -5,7 +5,7 @@ namespace MiniLcm.Models;
 
 /// <summary>
 /// One link from a variant entry to its main entry, or to a sense of it.
-/// The key is (<see cref="VariantEntryId"/>, <see cref="MainEntryId"/>, <see cref="MainSenseId"/>): links from FwData have no id.
+/// It is identified by <see cref="Ends"/>: links from FwData have no id. A sense keeps its id when it moves, so the link stays the same.
 /// </summary>
 public record Variant : IObjectWithId<Variant>, IRepointable
 {
@@ -45,8 +45,19 @@ public record Variant : IObjectWithId<Variant>, IRepointable
     public DateTimeOffset? DeletedAt { get; set; }
     public virtual required Guid VariantEntryId { get; set; }
     public string? VariantHeadword { get; set; }
+    /// <summary>For a link to a sense, the CRDT doesn't store this: it is read from the sense, and empty on a stored object</summary>
     public virtual required Guid MainEntryId { get; set; }
     public virtual Guid? MainSenseId { get; set; }
+    /// <summary>What the CRDT stores of <see cref="MainEntryId"/>: nothing beside a sense</summary>
+    [MiniLcmInternal]
+    public Guid? LinkedEntryId
+    {
+        get => MainSenseId is null ? MainEntryId : null;
+        set
+        {
+            if (value is { } entryId) MainEntryId = entryId;
+        }
+    }
     public string? MainHeadword { get; set; }
     /// <summary>A set: the order means nothing here. FieldWorks has an order, which the sync neither reads nor changes</summary>
     public virtual List<VariantTypeRef> Types { get; set; } = [];
@@ -54,23 +65,23 @@ public record Variant : IObjectWithId<Variant>, IRepointable
     public virtual bool HideMinorEntry { get; set; }
     public virtual RichMultiString Comment { get; set; } = new();
 
+    public (Guid VariantEntryId, Guid TargetId) Ends() => (VariantEntryId, MainSenseId ?? MainEntryId);
+
     public (Guid VariantEntryId, Guid MainEntryId, Guid? MainSenseId) Key() => (VariantEntryId, MainEntryId, MainSenseId);
 
     public Guid[] GetReferences()
     {
-        Span<Guid> senseId = (MainSenseId.HasValue ? [MainSenseId.Value] : []);
         return
         [
             VariantEntryId,
-            MainEntryId,
-            ..senseId,
+            MainSenseId ?? MainEntryId,
             ..Types.Select(t => t.Id)
         ];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
-        if (VariantEntryId == id || MainEntryId == id || MainSenseId == id)
+        if (VariantEntryId == id || (MainSenseId ?? MainEntryId) == id)
             DeletedAt = time;
         else
             Types = [..Types.Where(t => t.Id != id)];

@@ -159,8 +159,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                     await Commit(device,
                     [
                         new MoveSenseToEntryChange(moved, a, 3),
-                        .. words.Components.Where(c => c.ComponentSenseId == moved).Select(c => new MoveComponentWithSenseChange(c.Id)),
-                        .. words.Variants.Where(v => v.MainSenseId == moved).Select(v => new MoveVariantWithSenseChange(v.Id))
+                        .. words.Components.Where(c => c.ComponentSenseId == moved).Select(c => new MoveComponentWithSenseChange(c.Id))
                     ]);
                     Did($"moves {Names[moved]} to {Names[a]}");
                     break;

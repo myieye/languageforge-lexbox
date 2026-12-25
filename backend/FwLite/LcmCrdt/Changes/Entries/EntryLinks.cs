@@ -22,7 +22,7 @@ internal static class EntryLinks
     /// <inheritdoc cref="IsDuplicate(IChangeContext, ComplexFormComponent)"/>
     public static ValueTask<bool> IsDuplicate(this IChangeContext context, Variant variant) =>
         context.GetObjectsReferencing(variant.VariantEntryId).OfType<Variant>()
-            .AnyAsync(v => v.DeletedAt is null && v.Id != variant.Id && v.Key() == variant.Key());
+            .AnyAsync(v => v.DeletedAt is null && v.Id != variant.Id && v.Ends() == variant.Ends());
 
     public static ValueTask<bool> WouldCreateLoop(this IChangeContext context, LinkGraph.Link candidate)
     {

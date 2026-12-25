@@ -1,5 +1,6 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Tests.Utils;
+using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -89,7 +90,7 @@ public class MergeDevices : IAsyncLifetime
                 await db.Senses.AsNoTracking().ToArrayAsync(),
                 await db.ExampleSentences.AsNoTracking().ToArrayAsync(),
                 await db.ComplexFormComponents.AsNoTracking().ToArrayAsync(),
-                await db.Variants.AsNoTracking().ToArrayAsync(),
+                await db.Variants.ToLinqToDB().ToArrayAsyncLinqToDB(),
                 await db.CommentThreads.AsNoTracking().ToArrayAsync());
         }
     }

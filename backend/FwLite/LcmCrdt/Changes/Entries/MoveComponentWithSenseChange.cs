@@ -4,7 +4,10 @@ using SIL.Harmony.Entities;
 
 namespace LcmCrdt.Changes.Entries;
 
-/// <inheritdoc cref="MoveVariantWithSenseChange"/>
+/// <summary>
+/// Puts a link to a sense on the entry the sense is in when this is replayed. The link stays the same object,
+/// so edits from other devices still reach it, and moves from several devices end in the same link.
+/// </summary>
 public class MoveComponentWithSenseChange(Guid entityId) : EditChange<ComplexFormComponent>(entityId), ISelfNamedType<MoveComponentWithSenseChange>
 {
     public override async ValueTask ApplyChange(ComplexFormComponent entity, IChangeContext context)

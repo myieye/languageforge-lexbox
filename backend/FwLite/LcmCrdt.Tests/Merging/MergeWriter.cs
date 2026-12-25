@@ -33,7 +33,7 @@ internal static class MergeWriter
     [
         .. words.Components.Where(c => c.ComplexFormEntryId == from || c.ComponentEntryId == from || c.ComponentSenseId == from)
             .Select(c => new RepointChange<ComplexFormComponent>(c.Id, from, into)),
-        .. words.Variants.Where(v => v.VariantEntryId == from || v.MainEntryId == from || v.MainSenseId == from)
+        .. words.Variants.Where(v => v.VariantEntryId == from || (v.MainSenseId ?? v.MainEntryId) == from)
             .Select(v => new RepointChange<Variant>(v.Id, from, into)),
         .. words.Threads.Where(t => t.SubjectId == from).Select(t => new RepointChange<CommentThread>(t.Id, from, into)),
     ];
@@ -46,8 +46,7 @@ internal static class MergeWriter
         {
             changes.AddRange([
                 new MoveSenseToEntryChange(sense.Id, target, 2),
-                .. words.Components.Where(c => c.ComponentSenseId == sense.Id).Select(c => new MoveComponentWithSenseChange(c.Id)),
-                .. words.Variants.Where(v => v.MainSenseId == sense.Id).Select(v => new MoveVariantWithSenseChange(v.Id))
+                .. words.Components.Where(c => c.ComponentSenseId == sense.Id).Select(c => new MoveComponentWithSenseChange(c.Id))
             ]);
             if (combine?.TryGetValue(sense.Id, out var into) is not true) continue;
             changes.AddRange([
@@ -134,7 +133,7 @@ internal static class MergeWriter
             }
             foreach (var old in before.Variants)
             {
-                if (old.VariantEntryId != id && old.MainEntryId != id && old.MainSenseId != id) continue;
+                if (old.VariantEntryId != id && (old.MainSenseId ?? old.MainEntryId) != id) continue;
                 if (now.Variants.SingleOrDefault(v => v.Id == old.Id) is not { } current) changes.Add(new AddVariantChange(old));
                 else if (old.VariantEntryId == id) changes.Add(new RepointChange<Variant>(old.Id, current.VariantEntryId, id));
                 else if (old.MainSenseId == id) changes.Add(new RepointChange<Variant>(old.Id, current.MainSenseId!.Value, id));

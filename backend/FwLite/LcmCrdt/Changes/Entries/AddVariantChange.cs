@@ -9,7 +9,8 @@ namespace LcmCrdt.Changes.Entries;
 public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariantChange>
 {
     public Guid VariantEntryId { get; }
-    public Guid MainEntryId { get; }
+    /// <summary>Null when the link is to a sense, which can move to another entry</summary>
+    public Guid? MainEntryId { get; }
     public Guid? MainSenseId { get; }
     public VariantTypeRef[] Types { get; }
     public bool HideMinorEntry { get; }
@@ -18,14 +19,14 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
     [JsonConstructor]
     public AddVariantChange(Guid entityId,
         Guid variantEntryId,
-        Guid mainEntryId,
+        Guid? mainEntryId,
         Guid? mainSenseId = null,
         VariantTypeRef[]? types = null,
         bool hideMinorEntry = false,
         RichMultiString? comment = null) : base(entityId)
     {
         VariantEntryId = variantEntryId;
-        MainEntryId = mainEntryId;
+        MainEntryId = mainSenseId is null ? mainEntryId : null;
         MainSenseId = mainSenseId;
         Types = types ?? [];
         HideMinorEntry = hideMinorEntry;
@@ -34,7 +35,7 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
 
     public AddVariantChange(Variant variant) : this(variant.MaybeId ?? Guid.NewGuid(),
         variant.VariantEntryId,
-        variant.MainEntryId,
+        variant.LinkedEntryId,
         variant.MainSenseId,
         [..variant.Types.Select(t => t.Copy())],
         variant.HideMinorEntry,
@@ -48,15 +49,14 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
         var variantEntry = await context.GetCurrent<Entry>(variantEntryId);
         Guid? mainSenseId = MainSenseId is null ? null : await context.FollowMerges(MainSenseId.Value);
         var mainSense = mainSenseId is null ? null : await context.GetCurrent<Sense>(mainSenseId.Value);
-        // Same as for a component: in FieldWorks the entry is always the sense's owner
-        var mainEntryId = mainSense?.EntryId ?? await context.FollowMerges(MainEntryId);
-        var mainEntry = await context.GetCurrent<Entry>(mainEntryId);
+        Guid? mainEntryId = mainSense?.EntryId ?? (MainEntryId is null ? null : await context.FollowMerges(MainEntryId.Value));
+        var mainEntry = mainEntryId is null ? null : await context.GetCurrent<Entry>(mainEntryId.Value);
         var variant = new Variant
         {
             Id = EntityId,
             VariantEntryId = variantEntryId,
             VariantHeadword = variantEntry?.Headword(),
-            MainEntryId = mainEntryId,
+            MainEntryId = mainEntry?.Id ?? default,
             MainSenseId = mainSenseId,
             MainHeadword = mainEntry?.Headword(),
             Types = await TypesToKeep(context),
