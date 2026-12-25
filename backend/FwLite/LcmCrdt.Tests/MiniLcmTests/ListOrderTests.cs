@@ -5,7 +5,7 @@ public class ListOrderTests : IAsyncLifetime
     private static readonly Guid LowId = new("00000000-0000-0000-0000-0000000000a1");
     private static readonly Guid HighId = new("00000000-0000-0000-0000-0000000000a2");
 
-    // The same name twice, a name only in the second analysis writing system, and one without a name
+    // The same name twice, a name only in the second analysis writing system and a vernacular one, and one without a name
     private static readonly (Guid Id, MultiString Name)[] ExpectedOrder =
     [
         (Guid.NewGuid(), []),
@@ -13,7 +13,7 @@ public class ListOrderTests : IAsyncLifetime
         (Guid.NewGuid(), new() { { "en", "Banana" } }),
         (LowId, new() { { "en", "cherry" } }),
         (HighId, new() { { "en", "cherry" } }),
-        (Guid.NewGuid(), new() { { "en", "" }, { "fr", "datte" } }),
+        (Guid.NewGuid(), new() { { "en", "" }, { "fr", "datte" }, { "seh", "zebra" } }),
         (Guid.NewGuid(), new() { { "en", "elder" } }),
     ];
 
@@ -25,6 +25,15 @@ public class ListOrderTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _fixture.InitializeAsync();
+        await Api.CreateWritingSystem(new WritingSystem
+        {
+            Id = Guid.NewGuid(),
+            WsId = "seh",
+            Type = WritingSystemType.Vernacular,
+            Name = "Sena",
+            Abbreviation = "seh",
+            Font = "Arial"
+        });
         await Api.CreateWritingSystem(new WritingSystem
         {
             Id = Guid.NewGuid(),
@@ -73,6 +82,24 @@ public class ListOrderTests : IAsyncLifetime
 
         var domains = await Api.GetSemanticDomains().ToArrayAsync();
         domains.Select(d => d.Id).Where(id => expected.Any(e => e.Id == id)).Should().Equal(expected.Select(e => e.Id));
+    }
+
+    [Fact]
+    public async Task ListsAreReadableWithoutWritingSystems()
+    {
+        var fixture = MiniLcmApiFixture.Create(seedWs: false);
+        await fixture.InitializeAsync();
+        try
+        {
+            await fixture.Api.CreatePartOfSpeech(new PartOfSpeech { Id = HighId, Name = { { "en", "a" } } });
+            await fixture.Api.CreatePartOfSpeech(new PartOfSpeech { Id = LowId, Name = { { "en", "b" } } });
+
+            (await fixture.Api.GetPartsOfSpeech().ToArrayAsync()).Select(p => p.Id).Should().Equal(LowId, HighId);
+        }
+        finally
+        {
+            await fixture.DisposeAsync();
+        }
     }
 
     private static async Task CreateAll(Func<Guid, MultiString, Task> create)
