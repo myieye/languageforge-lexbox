@@ -375,6 +375,12 @@ public class MiniLcmRepository(
     public async Task<Guid[]> GetThreadIds(IReadOnlyCollection<Guid> subjectIds) =>
         await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => subjectIds.Contains(t.SubjectId)).Select(t => t.Id));
 
+    public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
+        dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
+
+    public async Task<bool> HasChange(Guid entityId, Func<IChange, bool> predicate) =>
+        (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == entityId))).Any(c => predicate(c.Change));
+
     public async Task<Guid[]> GetChangedIds(Guid commitId) =>
         await EntityFrameworkQueryableExtensions.ToArrayAsync(
             dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());

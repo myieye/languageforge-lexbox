@@ -1,3 +1,4 @@
+using LcmCrdt.Changes;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Merging;
@@ -42,6 +43,56 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             if (target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id) is not { } before) continue;
             foreach (var change in EntryMerge.Edits(before, sense)) yield return change;
         }
+    }
+
+    /// <summary>
+    /// The same merge as somebody made it in FieldWorks: without checks or chosen values, because the sync brings those.
+    /// Only when both entries exist here, and with those combined senses that do.
+    /// </summary>
+    /// <returns>whether there was anything to merge</returns>
+    public async Task<bool> SubmitMergeEntries(Guid sourceId, Guid targetId, IReadOnlyDictionary<Guid, Guid> combinedSenses)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var contents = await repo.GetContents(sourceId, targetId);
+        if (sourceId == targetId || contents.Entries.Length != 2) return false;
+        var senseIds = contents.Senses.Select(s => s.Id).ToHashSet();
+        var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value) && !combinedSenses.ContainsKey(c.Value)).ToDictionary();
+        await harmonyChangeWriter.AddCommit(EntryMerge.MergeEntries(contents, sourceId, targetId, combined));
+        // It stays when one of its links would close a loop. That link must go in any case
+        if (await repo.GetEntry(sourceId) is not null) await harmonyChangeWriter.AddChange(new DeleteChange<Entry>(sourceId));
+        return true;
+    }
+
+    /// <inheritdoc cref="SubmitMergeEntries"/>
+    public async Task<bool> SubmitCombineSenses(Guid senseId, Guid intoId)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        if (senseId == intoId || await repo.GetSense(senseId) is not { } sense || await repo.GetSense(intoId) is not { } into) return false;
+        await harmonyChangeWriter.AddCommit(EntryMerge.CombineSenses(await repo.GetContents(sense.EntryId, into.EntryId), senseId, intoId));
+        return true;
+    }
+
+    /// <summary>Where each of these entries and senses that was merged is now. That can be deleted too.</summary>
+    public async Task<Dictionary<Guid, Guid>> GetMergedInto(IEnumerable<Guid> ids)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var existing = (await repo.GetEntryAndSenseIds()).ToHashSet();
+        Dictionary<Guid, Guid> merged = [];
+        foreach (var id in ids)
+        {
+            if (existing.Contains(id)) continue;
+            var intoId = id;
+            while (await dataModel.GetLatest<IObjectWithId>(intoId) is IMergeable { DeletedAt: not null, MergedIntoId: { } next }) intoId = next;
+            if (intoId != id) merged[id] = intoId;
+        }
+        return merged;
+    }
+
+    /// <summary>Whether an entry or sense was ever merged into this one</summary>
+    public async Task<bool> HasMerged(Guid id)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.HasChange(id, change => change is TakeMergedChange<Entry> or TakeMergedChange<Sense>);
     }
 
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)

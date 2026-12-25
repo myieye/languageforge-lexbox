@@ -28,7 +28,9 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         if (source.LexemeFormOA is { } form && target.LexemeFormOA is { } other && form.ClassID != other.ClassID) target.AlternateFormsOS.Add(form);
         MoveCustomTexts(source, target);
         MoveCustomTextsOfForms(source, target);
+        MergeAllomorphIntoHeadword(source, target);
         var complexFormTypes = source.ComplexFormEntryRefs.Concat(target.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
+        RemoveLinksThatCloseALoop(source, target);
         target.MergeObject(source, true);
         // MergeObject deletes a ref without components, and its types with it
         foreach (var type in complexFormTypes.Except(target.ComplexFormEntryRefs.SelectMany(r => r.ComplexEntryTypesRS)))
@@ -43,7 +45,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         api.WriteTexts(target, result);
     }
 
-    private void CombineSenses(ILexSense sense, ILexSense into, Guid? partOfSpeechId)
+    /// <summary>must be called as part of an lcm action, with two senses of the same entry. The texts of the remaining one are written afterwards</summary>
+    public void CombineSenses(ILexSense sense, ILexSense into, Guid? partOfSpeechId)
     {
         JoinRepeatedVariantLinks(sense, into);
         MoveCustomTexts(sense, into);
@@ -90,6 +93,43 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         source.LexemeFormOA = form;
     }
 
+    /// <summary>Such an allomorph comes from an earlier merge the other way round. MergeObject would keep the form twice.</summary>
+    private void MergeAllomorphIntoHeadword(ILexEntry source, ILexEntry target)
+    {
+        if (target.LexemeFormOA is not { } headword || TextOf(headword) is not { } text) return;
+        foreach (var same in source.AlternateFormsOS.Where(f => f.ClassID == headword.ClassID && f.MorphTypeRA == headword.MorphTypeRA && TextOf(f) == text).ToArray())
+        {
+            MoveCustomTexts(same, headword);
+            headword.MergeObject(same, true);
+        }
+    }
+
+    /// <summary>
+    /// liblcm throws for a loop that a link to the source would close, and never returns when it later finds one that the source's own links closed.
+    /// </summary>
+    private static void RemoveLinksThatCloseALoop(ILexEntry source, ILexEntry target)
+    {
+        foreach (var link in source.ReferringObjects.OfType<ILexEntryRef>().Where(r => r.OwningEntry != target).ToArray())
+        {
+            if (FwDataMiniLcmApi.FieldWorksRefusesLink(link.OwningEntry, target)) Remove(link, source);
+        }
+        foreach (var link in source.EntryRefsOS.ToArray())
+        {
+            foreach (var component in link.ComponentLexemesRS.Distinct().ToArray())
+            {
+                var entry = component as ILexEntry ?? ((ILexSense)component).Entry;
+                // liblcm drops links between the two itself
+                if (entry != target && FwDataMiniLcmApi.FieldWorksRefusesLink(target, component)) Remove(link, component);
+            }
+        }
+
+        static void Remove(ILexEntryRef link, ICmObject component)
+        {
+            FwDataMiniLcmApi.RemoveAll(link.ComponentLexemesRS, component);
+            FwDataMiniLcmApi.DeleteIfEmpty(link);
+        }
+    }
+
     /// <summary>
     /// Appends the paragraphs of each custom field with formatted text. MergeObject can't do it: it throws when the other object has no such text yet,
     /// and also when both have one, because it then deletes an object whose text it has just deleted.
@@ -130,9 +170,9 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         {
             foreach (var repeated in same.Skip(1).ToArray()) MoveCustomTexts(repeated, same.First());
         }
-
-        static string? TextOf(IMoForm form) => form.Form.VernacularDefaultWritingSystem?.Text;
     }
+
+    private static string? TextOf(IMoForm form) => form.Form.VernacularDefaultWritingSystem?.Text;
 
     /// <summary>Entries or senses that both entries are a variant of</summary>
     private void JoinRepeatedVariantsOf(ILexEntry source, ILexEntry target)
