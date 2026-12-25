@@ -82,7 +82,7 @@ public class SyncController(
     /// </param>
     /// <param name="discardPendingMerge">
     /// Optional. Normally this is refused while the project's last merge waits for its Send/Receive, because the next sync finishes that merge
-    /// and replaces the snapshot. If true, the merge is forgotten: the next sync compares both sides with the snapshot generated here.
+    /// and replaces the snapshot. If true, the merge is never finished: the next sync compares both sides with the snapshot generated here.
     /// A merge that FieldWorks already has is never forgotten, but finished. That needs preserveAllFieldWorksCommits too, or the new snapshot would lack it.
     /// </param>
     [HttpPost("regenerate-snapshot/{projectId}")]

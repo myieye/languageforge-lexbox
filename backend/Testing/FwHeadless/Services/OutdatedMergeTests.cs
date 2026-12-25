@@ -361,4 +361,169 @@ public class OutdatedMergeTests(SyncSimulationTemplate template)
         await SyncSuccessfully(simulation);
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "fieldworks one"));
     }
+
+    /// <summary>The last sync wrote the project's snapshot on a computer whose clock was ahead, or before the clock was corrected</summary>
+    [Theory]
+    [InlineData(CrashPoint.AfterSendReceive)]
+    [InlineData(CrashPoint.BeforeUpload)]
+    [InlineData(CrashPoint.BeforeReplacingTheSnapshot)]
+    public async Task ASnapshotFromAClockThatWasAhead_DoesNotOutdateTheMerge(CrashPoint crash)
+    {
+        await using var simulation = await template.StartSimulation();
+        File.SetLastWriteTimeUtc(simulation.SnapshotPath, DateTime.UtcNow.AddMinutes(5));
+        await LeaveAMerge(simulation, fault: null, crash);
+        await simulation.EditInLite("two");
+        await simulation.EditInLite(simulation.FieldWorksWord, "corrected in lite");
+
+        await SyncSuccessfully(simulation);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "corrected in lite"));
+        SetAside(simulation).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// The admin's snapshot ends the merge, but FwData still has something of it that was never committed. Uncommitted changes aren't counted,
+    /// so nothing else would send them.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatADiscardedMergeLeftUncommitted_IsSent(bool deleteRepoLater)
+    {
+        await using var simulation = await template.StartSimulation();
+        await simulation.EditInLite("one");
+        simulation.Hub.NextFault = SendReceiveFault.PullFails;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        (await simulation.RegenerateSnapshot(discardPendingMerge: true)).Result.Should().BeOfType<Ok>();
+
+        await SyncSuccessfully(simulation, times: 1);
+        if (deleteRepoLater)
+        {
+            simulation.DeleteRepo();
+            await SyncSuccessfully(simulation, times: 1);
+        }
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("one", Initial));
+    }
+
+    /// <summary>A copy of the folder without the times makes FwData look saved, and what else is uncommitted would then be committed as this merge</summary>
+    [Fact]
+    public async Task AMergeThatWasNeverSaved_IsRecognized_EvenIfTheFileTimesAreLost()
+    {
+        await using var simulation = await template.StartSimulation();
+        var fwDataFile = simulation.FwDataProject.FilePath;
+        await File.WriteAllTextAsync(fwDataFile, (await File.ReadAllTextAsync(fwDataFile))
+            .Replace("""<DoNotUseForParsing val="False" />""", """<DoNotUseForParsing val="True" />"""));
+        await simulation.EditInLite("one");
+        simulation.NextCrash = CrashPoint.BeforeSavingFwData;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        await LoseFileTimes(simulation);
+
+        await SyncSuccessfully(simulation);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("one", Initial));
+    }
+
+    /// <summary>
+    /// Random edits, faults, rollbacks and copies of the folder. Nobody edits a word before they have its latest gloss,
+    /// so the result has to be the one of a run in which nothing goes wrong: the last edit of each word.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public async Task RandomSequence(int seed)
+    {
+        var random = new Random(seed);
+        await using var simulation = await template.StartSimulation();
+        var expected = new SyncSimulation.Glosses(Initial, Initial);
+        var log = new List<string>();
+        for (var i = 0; i < 25; i++)
+        {
+            switch (random.Next(10))
+            {
+                case < 4:
+                    await Edit(i);
+                    break;
+                case < 8:
+                    simulation.Hub.NextFault = random.Next(2) == 0 ? RandomValue<SendReceiveFault>() : null;
+                    simulation.NextCrash = random.Next(2) == 0 ? RandomValue<CrashPoint>() : null;
+                    if (random.Next(4) == 0) simulation.KillAfterSettingAside = random.Next(2) == 0;
+                    log.Add($"sync with {simulation.Hub.NextFault}, {simulation.NextCrash}, {simulation.KillAfterSettingAside}");
+                    await simulation.SyncUnlessKilled();
+                    simulation.KillAfterSettingAside = null;
+                    break;
+                case 8 when PendingMergeService.Exists(simulation.FwDataProject):
+                    simulation.Hub.NextFault = null;
+                    simulation.NextCrash = null;
+                    log.Add("rollback");
+                    await WhileRolledBack(simulation, async () =>
+                    {
+                        // Before its first sync has finished, FwData can have something that the older version takes for edits in FieldWorks.
+                        // That is what pending merges are for.
+                        await SyncSuccessfully(simulation);
+                        for (var j = random.Next(3); j > 0; j--)
+                        {
+                            await Edit(100 * i + j);
+                            await SyncSuccessfully(simulation, random.Next(1, 3));
+                        }
+                    });
+                    log.Add("forward");
+                    break;
+                case 9:
+                    var what = random.Next(5);
+                    log.Add($"something else {what}");
+                    if (what == 0) await LoseFileTimes(simulation);
+                    if (what == 1) RoundFileTimes(simulation);
+                    if (what == 2) await simulation.StartFwHeadless();
+                    if (what == 3 && Directory.Exists(simulation.FwDataProject.ProjectFolder)) await simulation.SyncUnlessKilled(onlyHarmony: true);
+                    if (what == 4) File.SetLastWriteTimeUtc(simulation.SnapshotPath, File.GetLastWriteTimeUtc(simulation.SnapshotPath).AddMinutes(1));
+                    break;
+            }
+        }
+        simulation.Hub.NextFault = null;
+        simulation.NextCrash = null;
+
+        await SyncSuccessfully(simulation);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(expected, "the steps were: {0}", string.Join(", ", log));
+        (await simulation.Sync()).Should().Be(new SyncJobResult(new SyncResult(0, 0)));
+
+        T RandomValue<T>() where T : struct, Enum => Enum.GetValues<T>()[random.Next(Enum.GetValues<T>().Length)];
+
+        async Task Edit(int number)
+        {
+            switch (random.Next(3))
+            {
+                case 0:
+                    await simulation.EditInLite($"lite{number}");
+                    expected = expected with { LiteWord = $"lite{number}" };
+                    break;
+                case 1 when (await simulation.GlossesInLite()).FieldWorksWord == expected.FieldWorksWord:
+                    await simulation.EditInLite(simulation.FieldWorksWord, $"corrected{number}");
+                    expected = expected with { FieldWorksWord = $"corrected{number}" };
+                    break;
+                case 2 when simulation.GlossesInFieldWorks().FieldWorksWord == expected.FieldWorksWord:
+                    simulation.EditInFieldWorks($"fieldworks{number}");
+                    expected = expected with { FieldWorksWord = $"fieldworks{number}" };
+                    break;
+                default:
+                    return;
+            }
+            log.Add($"{expected}");
+        }
+    }
+
+    /// <summary>What tar does</summary>
+    private static void RoundFileTimes(SyncSimulation simulation)
+    {
+        foreach (var file in Directory.GetFiles(simulation.FwDataProject.ProjectsPath, "*", SearchOption.AllDirectories))
+        {
+            var time = File.GetLastWriteTimeUtc(file);
+            File.SetLastWriteTimeUtc(file, new DateTime(time.Ticks - time.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc));
+        }
+    }
 }

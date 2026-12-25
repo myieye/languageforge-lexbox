@@ -202,8 +202,9 @@ public static class MergeRoutes
             activity?.AddException(e);
             return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
         }
-        // The next sync ends that one, after it has sent what is left of it
-        if (pendingMerge?.IsOutdated is true) hasPendingMerge = false;
+        // The next sync ends that one, after it has sent what is left of it. The new snapshot makes it outdated if it isn't yet.
+        if (pendingMerge?.IsOutdated is true || (pendingMerge?.Sent is false && !await PendingMergeService.WasNeverSaved(fwDataProject, pendingMerge)))
+            hasPendingMerge = false;
         if (pendingMerge is { Sent: true, IsOutdated: false } sentMerge)
         {
             // FW Lite users may already have this merge and may have changed it again. So it's never dropped, but finished here:
