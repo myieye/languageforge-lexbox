@@ -1,6 +1,6 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 
-import type {IEntry} from '$lib/dotnet-types';
+import type {IEntry, IPicture} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 // A valid 96x96 PNG, used to exercise the upload flow without a real image file. It has real
@@ -551,6 +551,57 @@ test.describe('Sense pictures', () => {
     await expect(dialog.locator('.ProseMirror').first()).toHaveText('mine');
     await expect(dialog.locator('.ProseMirror').filter({hasText: 'theirs'})).toHaveCount(1);
   });
+
+  for (const isNew of [false, true]) {
+    test(`a ${isNew ? 'new' : 'changed'} picture can be submitted again after the connection was lost`, async ({page}) => {
+      const projectPage = new DemoProjectPage(page);
+      await projectPage.goto();
+      await projectPage.selectEntryByFilter('ambuka');
+      const picturesField = page.locator('[data-field-id="pictures"]').first();
+      const dialog = page.getByRole('dialog');
+      const submit = dialog.getByRole('button', {name: 'Submit'});
+      async function choose() {
+        await picturesField.locator('input[type="file"]').setInputFiles({name: 'one.png', mimeType: 'image/png', buffer: TEST_PNG});
+        await expect(dialog).toBeVisible();
+      }
+      await choose();
+      if (!isNew) {
+        await submit.click();
+        await expect(dialog).toHaveCount(0);
+        await openPictureMenu(page, picturesField);
+        await page.getByRole('menuitem', {name: 'Edit'}).click();
+      }
+      await dialog.locator('.ProseMirror').first().click();
+      await page.keyboard.type('sent twice');
+      // Blazor never settles a call whose connection drops, though the backend may have done it
+      await page.evaluate((method) => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const send = api[method] as (...args: unknown[]) => Promise<IPicture>;
+        Object.assign(api, {
+          [method]: async (...args: unknown[]) => {
+            Object.assign(api, {[method]: send});
+            await send.apply(api, args);
+            return new Promise(() => {});
+          },
+        });
+      }, isNew ? 'createPicture' as const : 'updatePicture' as const);
+      await submit.click();
+      await expect(submit).toBeDisabled();
+      await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
+      await expect(page.getByText('The change may not have been saved.')).toBeVisible();
+      await expect(submit).toBeEnabled();
+      await expect(dialog.locator('.ProseMirror').first()).toHaveText('sent twice');
+      await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
+      await submit.press('Enter'); // the message is in front of the button
+      await expect(dialog).toHaveCount(0);
+      await expect(picturesField).toContainText('sent twice');
+      await expect(picturesField.locator('img')).toHaveCount(1);
+      const stored = await page.evaluate(() => (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]})._entries
+        .find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!
+        .senses.flatMap((s) => s.pictures).length);
+      expect(stored).toBe(1);
+    });
+  }
 
   test('Submit says so when the picture was deleted elsewhere, and keeps the caption to copy', async ({page}) => {
     const {picturesField, dialog} = await openEditor(page);

@@ -16,6 +16,7 @@
   import {downloadPictureFile} from './picture-actions';
   import {useImageService} from './image-service.svelte';
   import {t} from 'svelte-i18n-lingui';
+  import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {AppNotification} from '$lib/notifications/notifications';
@@ -105,8 +106,20 @@
     }
   }
 
+  /** Undefined when the connection was lost before an answer came */
+  async function send<T>(call: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await unlessConnectionLost(call);
+    } catch (error) {
+      if (!(error instanceof ConnectionLostError)) throw error;
+      AppNotification.display($t`The change may not have been saved. Try again when the connection is back.`, {type: 'warning', timeout: 'long'});
+      return undefined;
+    }
+  }
+
   async function uploadFile(file: File): Promise<string | null> {
-    const response = await api.saveFile(file, {filename: uniqueUploadFilename(file.name), mimeType: file.type, extraFields: {}});
+    const response = await send(() => api.saveFile(file, {filename: uniqueUploadFilename(file.name), mimeType: file.type, extraFields: {}}));
+    if (!response) return null;
     switch (response.result) {
       case UploadFileResult.SavedLocally:
       case UploadFileResult.SavedToLexbox:
@@ -137,6 +150,16 @@
     return mediaUri;
   }
 
+  /** The new picture whose creation got no answer, so it may exist already */
+  let unansweredId: string | undefined;
+  async function createPicture(picture: IPicture): Promise<IPicture> {
+    const existing = unansweredId === picture.id
+      ? (await api.getEntry(entryId))?.senses.find((s) => s.id === senseId)?.pictures.find((p) => p.id === picture.id)
+      : undefined;
+    unansweredId = picture.id;
+    return existing ? api.updatePicture(entryId, senseId, existing, picture) : api.createPicture(entryId, senseId, picture);
+  }
+
   // Upload + create only now. Returns false (dialog stays open) if the upload was rejected.
   async function submitNewPicture(after: IPicture): Promise<boolean> {
     const file = draftFile; // capture before any await; draft state may change later
@@ -145,8 +168,9 @@
     try {
       const mediaUri = await uploadFile(file);
       if (!mediaUri) return false; // uploadFile already showed the error notification
-      const created = await api.createPicture(entryId, senseId, {...after, mediaUri});
-      pictures = [...pictures, created];
+      const created = await send(() => createPicture({...after, mediaUri}));
+      if (!created) return false;
+      pictures = [...pictures.filter((p) => p.id !== created.id), created];
       return true;
     } finally {
       busyAction = null;
@@ -173,7 +197,8 @@
     }
     busyAction = 'edit';
     try {
-      const newPicture = await api.updatePicture(entryId, senseId, before, after);
+      const newPicture = await send(() => api.updatePicture(entryId, senseId, before, after));
+      if (!newPicture) return false;
       pictures = pictures.map((p) => (p.id === after.id ? newPicture : p));
       return true;
     } finally {
@@ -188,8 +213,8 @@
       // Close the edit dialog (if open on this picture) *before* deleting so its close animation
       // has time to play; harmless when the delete came from the field/menu instead.
       editDialogOpen = false;
-      await api.deletePicture(entryId, senseId, pictureId);
-      pictures = pictures.filter((p) => p.id !== pictureId);
+      const deleted = await send(() => api.deletePicture(entryId, senseId, pictureId).then(() => true));
+      if (deleted) pictures = pictures.filter((p) => p.id !== pictureId);
     } finally {
       busyAction = null;
     }
