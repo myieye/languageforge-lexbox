@@ -172,7 +172,8 @@ public class RandomCustomFieldSyncTests(SyncSimulationTemplate template, ITestOu
             _deviceProject = await simulation.AddDevice();
             foreach (var (time, change) in changes) _device[time] = change;
 
-            for (var i = random.Next(1, 3); i > 0; i--) EditFields();
+            for (var i = random.Next(1, 5); i > 0; i--) EditFields();
+            EditInFieldWorks(AddExample);
             for (var round = 0; round < 3; round++)
             {
                 for (var i = random.Next(2, 6); i > 0; i--)
@@ -197,6 +198,8 @@ public class RandomCustomFieldSyncTests(SyncSimulationTemplate template, ITestOu
             }
             await SyncDevice();
             await Sync();
+            // If a word was deleted, FieldWorks renumbers its homographs, and FW Lite gets that only now
+            await simulation.Sync();
             (await simulation.Sync()).Should().Be(new SyncJobResult(new SyncResult(0, 0)), "nothing may go back and forth");
             await SyncDevice();
             await Check("the device", _deviceProject.Api, _deviceProject.Services.GetRequiredService<DataModel>());
@@ -256,13 +259,15 @@ public class RandomCustomFieldSyncTests(SyncSimulationTemplate template, ITestOu
         private static bool IsField(XElement element, Field field) => element.Attribute("name")!.Value == field.Name
             && element.Attribute("class")!.Value == field.Class && element.Attribute("type")!.Value == field.Type;
 
-        private void EditInFieldWorks()
+        private const int AddExample = 2;
+
+        private void EditInFieldWorks(int? kind = null)
         {
             var state = _world.FieldWorks;
             simulation.Hub.EditInFieldWorks(fwdata => EditXml(fwdata, document =>
             {
                 XElement Rt(Guid id) => document.Root!.Elements("rt").Single(rt => Guid.Parse(rt.Attribute("guid")!.Value) == id);
-                var what = random.Next(12);
+                var what = kind ?? random.Next(12);
                 if (what == 0 && state.Objects.Contains(simulation.LiteWord.EntryId))
                 {
                     CopyEntry(document, state, simulation.LiteWord.EntryId);
@@ -280,7 +285,7 @@ public class RandomCustomFieldSyncTests(SyncSimulationTemplate template, ITestOu
                     MoveSense(from, to, Rt(sense));
                     return;
                 }
-                if (what == 2)
+                if (what == AddExample)
                 {
                     var sense = Pick(state.Objects.Where(o => _classes[o] == CustomFieldClass.Sense));
                     if (sense == default) return;
