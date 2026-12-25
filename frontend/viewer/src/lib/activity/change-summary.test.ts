@@ -72,6 +72,14 @@ describe('describeChange', () => {
     expect(facts).toEqual([{kind: 'setField', entity: 'example', fieldId: 'sentence', value: '', audio: true}]);
   });
 
+  it.each(['qaa-Zxxx-x-abc-audio', 'qaa-Zxxx-x-audio-abc'])('knows %s is audio', (ws) => {
+    const facts = describeChange(changeEntity({
+      '$type': 'jsonPatch:ExampleSentence',
+      PatchDocument: [{op: 'remove', path: `/Sentence/${ws}`}],
+    }));
+    expect(facts).toEqual([{kind: 'clearField', entity: 'example', fieldId: 'sentence', audio: true}]);
+  });
+
   it('clears an audio ws without showing the raw audio ws code', () => {
     const facts = describeChange(changeEntity({
       '$type': 'jsonPatch:ExampleSentence',

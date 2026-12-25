@@ -9,7 +9,7 @@
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {UploadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/UploadFileResult';
   import {AppNotification} from '$lib/notifications/notifications';
-  import type {Snippet} from 'svelte';
+  import {tick, type Snippet} from 'svelte';
   import {cn} from '$lib/utils';
   import {generatedMediaFilename} from '$lib/utils/media-filename';
 
@@ -19,6 +19,8 @@
     fieldId = undefined,
     wsId = undefined,
     onSubmit = () => {},
+    canSave = true,
+    getFocusTarget = undefined,
     children = undefined,
   }: {
     open: boolean;
@@ -26,6 +28,10 @@
     fieldId?: string;
     wsId?: string;
     onSubmit?: (audioId: string) => void;
+    /** False once the field is read-only or gone. The dialog stays, so the audio can still be downloaded */
+    canSave?: boolean;
+    /** Gets the focus when the dialog closes. Without it nothing does, because the record button takes it too early */
+    getFocusTarget?: () => HTMLElement | null;
     children?: Snippet;
   } = $props();
   useBackHandler({addToStack: () => open, onBack: () => (open = false), key: 'audio-dialog'});
@@ -65,15 +71,19 @@
   }
 
   async function submitAudio() {
-    if (!selectedFile) throw new Error('No audio to upload');
+    const file = selectedFile;
+    if (!file) throw new Error('No audio to upload');
+    // Someone can cancel during the upload, and even open the dialog again for another field
+    const isCurrent = () => selectedFile === file;
 
     submitting = true;
     try {
       const audioId = await uploadAudio();
+      if (!isCurrent() || !canSave) return;
       onSubmit(audioId);
       close();
     } finally {
-      submitting = false;
+      if (isCurrent()) submitting = false;
     }
   }
 
@@ -142,6 +152,11 @@
     return 'bin';
   }
 
+  async function returnFocus() {
+    await tick(); // the field swaps its button when it gets audio
+    getFocusTarget?.()?.focus();
+  }
+
   function onDiscard() {
     selectedFile = undefined;
   }
@@ -150,10 +165,16 @@
 <Dialog.Root bind:open>
   <Dialog.DialogContent
     onOpenAutoFocus={(e) => e.preventDefault()}
+    onCloseAutoFocus={returnFocus}
     class={cn('sm:min-h-[min(calc(100%-16px),30rem)]', children ? 'grid-rows-[auto_auto_1fr]' : 'grid-rows-[auto_1fr]')}
   >
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{title || $t`Add audio`}</Dialog.DialogTitle>
+      {#if !canSave}
+        <p class="text-destructive" role="alert">
+          {$t`This can't be changed any more, so the audio can't be saved here. Download it to keep it.`}
+        </p>
+      {/if}
     </Dialog.DialogHeader>
     {#if children}
       <!-- Ensure children only occupy 1 grid row -->
@@ -168,7 +189,7 @@
       {/if}
       <Dialog.DialogFooter>
         <Button onclick={() => (open = false)} variant="secondary">{$t`Cancel`}</Button>
-        <Button onclick={() => submitAudio()} disabled={tooBig || !finalAudio} loading={submitting}>
+        <Button onclick={() => submitAudio()} disabled={tooBig || !finalAudio || !canSave} loading={submitting}>
           {$t`Save audio`}
         </Button>
       </Dialog.DialogFooter>
