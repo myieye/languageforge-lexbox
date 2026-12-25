@@ -46,6 +46,8 @@
   let draftFile = $state<File>();
   let editDialogOpen = $state(false);
   const dialogPicture = $derived(draftPicture ?? editingPicture);
+  // A new picture isn't kept itself, so its caption comes back only with the same file
+  const draftId = $derived(draftPicture ? [senseId, draftFile?.name, draftFile?.size].join() : (editingPictureId ?? ''));
   // Retain the last picture the dialog showed so it stays mounted for its close animation even after
   // that picture is removed from `pictures` (e.g. deleted from within the dialog). The draft is
   // intentionally NOT cleared on close (only overwritten on the next open) so dialogPicture/isNew
@@ -163,13 +165,14 @@
     }
   }
 
-  async function submitEdits(after: IPicture): Promise<void> {
+  async function submitEdits(after: IPicture): Promise<boolean> {
     const before = editingPicture ? $state.snapshot(editingPicture) : undefined;
-    if (!before) return;
+    if (!before) return false;
     busyAction = 'edit';
     try {
       const newPicture = await api.updatePicture(entryId, senseId, before, after);
       pictures = pictures.map((p) => (p.id === after.id ? newPicture : p));
+      return true;
     } finally {
       busyAction = null;
     }
@@ -314,9 +317,10 @@
   <EditPictureDialog
     bind:open={editDialogOpen}
     picture={dialogPicture ?? lastDialogPicture}
+    {draftId}
     isNew={!!draftPicture}
     onUploadReplacement={(file) => (draftPicture ? Promise.resolve(replaceDraftFile(file)) : uploadReplacement(file))}
-    onSubmit={(after) => (draftPicture ? submitNewPicture(after) : (void submitEdits(after), true))}
+    onSubmit={(after) => (draftPicture ? submitNewPicture(after) : submitEdits(after))}
     onDelete={() => (draftPicture ? Promise.resolve() : deleteEditingPicture())}
   />
 {/if}
