@@ -19,15 +19,18 @@ for (const viewport of [{width: 1100, height: 560}, {width: 390, height: 640}]) 
     await expect
       .poll(() =>
         dialog.evaluate((el) => {
-          const footer = el.querySelector('[data-slot=dialog-footer]')!.getBoundingClientRect();
+          const footerElement = el.querySelector('[data-slot=dialog-footer]')!;
+          const footer = footerElement.getBoundingClientRect();
           const content = el.getBoundingClientRect();
           return {
             left: Math.round(footer.left - content.left - el.clientLeft),
             right: Math.round(content.left + el.clientLeft + el.clientWidth - footer.right),
+            bottom: Math.round(content.top + el.clientTop + el.clientHeight - footer.bottom),
+            seeThrough: getComputedStyle(footerElement).backgroundColor !== getComputedStyle(el).backgroundColor,
             scrollsSideways: el.scrollWidth > el.clientWidth,
           };
         }),
       )
-      .toEqual({left: 0, right: 0, scrollsSideways: false});
+      .toEqual({left: 0, right: 0, bottom: 0, seeThrough: false, scrollsSideways: false});
   });
 }
