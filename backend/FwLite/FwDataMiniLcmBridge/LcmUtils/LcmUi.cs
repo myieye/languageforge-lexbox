@@ -14,6 +14,10 @@ public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
     /// </summary>
     public string? SaveError { get; private set; }
 
+    /// <summary>The error's own message can contain the project's path, so it's left out</summary>
+    public void WritingSystemsNotSaved(Exception error) =>
+        SaveError ??= $"The writing systems couldn't be saved ({error.GetType().Name})";
+
     public void DisplayCircularRefBreakerReport(string msg, string caption)
     {
         Console.WriteLine(msg);

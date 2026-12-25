@@ -44,6 +44,15 @@ public class FwDataFactorySaveTests : IDisposable
         return entry.Id;
     }
 
+    // A folder in place of the file makes liblcm fail to save the writing systems, which it does first when it closes a project
+    private void BlockWritingSystemSave()
+    {
+        var file = Path.Combine(_project.ProjectFolder, LcmFileHelper.ksWritingSystemsDir, "en.ldml");
+        File.Exists(file).Should().BeTrue();
+        File.Delete(file);
+        Directory.CreateDirectory(file);
+    }
+
     // Lets liblcm finish its queued writes without closing the project
     private static async Task WaitForSaveError(FwDataMiniLcmApi api)
     {
@@ -106,6 +115,38 @@ public class FwDataFactorySaveTests : IDisposable
 
         await act.Should().ThrowAsync<FwDataSaveException>();
         (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(saved.ToString()).And.NotContain(lost.ToString());
+    }
+
+    [Fact]
+    public async Task CloseSavedProject_FinishesClosingWhenTheWritingSystemsCantBeSaved()
+    {
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        var lcmCache = api.Cache;
+        BlockWritingSystemSave();
+        var id = await SaveNewEntry(api, "saved");
+
+        var act = () => _factory.CloseSavedProjectAsync(_project);
+
+        await act.Should().ThrowAsync<FwDataSaveException>();
+        lcmCache.IsDisposed.Should().BeTrue();
+        File.Exists(_project.FilePath + ".lock").Should().BeFalse("FieldWorks can't open the project while it's locked");
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(id.ToString());
+    }
+
+    [Fact]
+    public async Task CloseSavedProject_ReportsTheFailedSaveWhenTheWritingSystemsCantBeSavedEither()
+    {
+        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        var ui = (LfLcmUi)api.Cache.ServiceLocator.GetInstance<ILcmUI>();
+        BlockWritingSystemSave();
+        Directory.CreateDirectory(SaveBlocker);
+        await SaveNewEntry(api, "lost");
+        await WaitForSaveError(api);
+        var saveError = ui.SaveError!;
+
+        var act = () => _factory.CloseSavedProjectAsync(_project);
+
+        (await act.Should().ThrowAsync<FwDataSaveException>()).Which.Message.Should().Contain(saveError);
     }
 
     [Fact]

@@ -206,7 +206,20 @@ public class FwDataFactory(
     private void DisposeCache(LcmCache lcmCache, string filePath)
     {
         var lcmUi = GetLcmUi(lcmCache);
-        lcmCache.Dispose();
+        var services = lcmCache.ServiceLocator as IDisposable;
+        try
+        {
+            lcmCache.Dispose();
+        }
+        catch (Exception e)
+        {
+            // liblcm saves the writing systems first. If that throws, it hasn't waited for the last changes or unlocked
+            // the project, and disposing the cache again skips that part.
+            logger.LogError(e, "Failed to save the writing systems of FW Data Project {ProjectFileName}", filePath);
+            services?.Dispose();
+            lcmCache.Dispose();
+            lcmUi?.WritingSystemsNotSaved(e);
+        }
         if (lcmUi?.SaveError is { } error)
             logger.LogError("Changes to FW Data Project {ProjectFileName} were not saved: {SaveError}", filePath, error);
     }
