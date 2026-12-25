@@ -35,7 +35,7 @@ public class LexboxDb(DbContextOptions<LexBoxDbContext> options) : LexBoxDbConte
             modelBuilder.Ignore(set.PropertyType.GetGenericArguments()[0]);
         modelBuilder.Entity<Project>(project =>
         {
-            foreach (var property in typeof(Project).GetProperties().Where(p => p.Name is not (nameof(Project.Id) or nameof(Project.Code) or nameof(Project.Name))))
+            foreach (var property in typeof(Project).GetProperties().Where(p => p.Name is not (nameof(Project.Id) or nameof(Project.Code) or nameof(Project.Name) or nameof(Project.ResetStatus))))
                 project.Ignore(property.Name);
         });
         new MediaFileEntityConfiguration().Configure(modelBuilder.Entity<MediaFile>());
