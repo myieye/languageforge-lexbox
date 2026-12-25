@@ -248,4 +248,41 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
                     .ToDictionary(file => Path.GetFileName(file), File.ReadAllText));
         }
     }
+
+    [Fact]
+    public async Task ASync_SavesNewAndChangedWritingSystemsBeforeTheProjectIsClosed()
+    {
+        // The server sends the files while the project is still open. Without its own file, FieldWorks makes up a writing system for the code.
+        var fixture = SyncFixture.Create("audio-ws-open-" + Guid.NewGuid().ToString("N")[..8], realFwFiles: true);
+        await fixture.InitializeAsync();
+        try
+        {
+            await fixture.SyncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+            var snapshot = await fixture.RegenerateAndGetSnapshot();
+            await fixture.CrdtApi.TurnOnAudio("en-Zxxx-x-audio");
+            var english = (await fixture.CrdtApi.GetWritingSystem("en", WritingSystemType.Vernacular))!;
+            var renamed = english.Copy();
+            renamed.Abbreviation = "Renamed";
+            await fixture.CrdtApi.UpdateWritingSystem(english, renamed);
+
+            await fixture.SyncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
+
+            var file = fixture.FwDataApi.Project.FilePath;
+            var folder = Path.GetDirectoryName(file)!;
+            var whileOpen = ReadAll(folder);
+            whileOpen.Should().ContainKey("en-Zxxx-x-audio.ldml");
+            whileOpen["LexiconSettings.plsx"].Should().Contain("Renamed");
+            await fixture.Services.GetRequiredService<FwDataFactory>().CloseProjectAsync(fixture.FwDataApi.Project);
+            ReadAll(folder).Should().BeEquivalentTo(whileOpen);
+            File.ReadAllText(file).Should().Contain("<Uni>en en-Zxxx-x-audio</Uni>");
+        }
+        finally
+        {
+            await fixture.DisposeAsync();
+        }
+
+        static Dictionary<string, string> ReadAll(string folder) =>
+            Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Where(path => Path.GetExtension(path) is ".ldml" or ".plsx")
+                .ToDictionary(path => Path.GetFileName(path), File.ReadAllText);
+    }
 }
