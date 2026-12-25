@@ -84,6 +84,20 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateEntry_WithTheHeadwordOfALoneEntry_ReportsBothEntries()
+    {
+        var first = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coat" } } });
+
+        Entry second = null!;
+        var changes = await PublishedBy(async () => second = await _api.CreateEntry(new() { LexemeForm = { { "en", "coat" } } }));
+
+        (await _fixture.Api.GetEntry(first.Id))!.HomographNumber.Should().Be(1);
+        var change = changes.Should().ContainSingle().Subject;
+        change.ChangedEntryIds.Should().BeEquivalentTo([first.Id, second.Id]);
+        change.DeletedEntryIds.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task UpdateEntry_AddingAComponent_ReportsBothEntries()
     {
         var (complexForm, _, _) = await CreateLinkedEntries();
