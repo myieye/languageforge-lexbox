@@ -76,6 +76,17 @@ public sealed class SharedWritingSystemStoreTests : IDisposable
     }
 
     [Fact]
+    public void AWritingSystemThatIsNotInTheStoreAfterwardsStillFails()
+    {
+        _shared.Set(new CoreWritingSystemDefinition(_tag) { Id = _tag });
+        var renamed = new CoreWritingSystemDefinition(_tag) { Id = $"{_tag}-old" };
+
+        var act = () => _shared.Set(renamed);
+
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
     public void RegisteringKeepsAStoreThatIsAlreadyInUse()
     {
         SharedWritingSystemStore.Register();
