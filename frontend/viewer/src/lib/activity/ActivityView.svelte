@@ -23,8 +23,10 @@
     emptyActivityLoad,
     hasActiveServerSideFilters,
     MIN_VISIBLE_FILTERED,
+    REDO_KEY,
     serverQueryKey,
     toServerQuery,
+    UNDO_KEY,
     type ActivityFilters,
     type ActivityLoad,
   } from './utils';
@@ -237,6 +239,11 @@
                   onclick={() => select(row.commitId)}
                   selected={selectedRow?.commitId === row.commitId}
                   class="mb-2 relative overflow-hidden">
+                  {#if row.metadata.extraMetadata[UNDO_KEY]}
+                    <div class="mb-1 text-sm font-semibold">{$t`Undid an earlier change:`}</div>
+                  {:else if row.metadata.extraMetadata[REDO_KEY]}
+                    <div class="mb-1 text-sm font-semibold">{$t`Redid an earlier change:`}</div>
+                  {/if}
                   {#if summary.entries.length === 0}
                     <span>{row.changeName}</span>
                   {:else}

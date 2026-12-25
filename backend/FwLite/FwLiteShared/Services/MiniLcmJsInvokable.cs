@@ -16,7 +16,8 @@ public class MiniLcmJsInvokable(
     IProjectIdentifier project,
     ILogger<MiniLcmJsInvokable> logger,
     MiniLcmApiNotifyWrapperFactory notificationWrapperFactory,
-    MiniLcmApiUserFacingWrappers userFacingWrappers
+    MiniLcmApiUserFacingWrappers userFacingWrappers,
+    EditUndoService? undoService = null
     ) : IDisposable
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
@@ -35,6 +36,10 @@ public class MiniLcmJsInvokable(
     private bool CanWrite => api is not CrdtMiniLcmApi crdtApi || !crdtApi.ProjectData.IsReadonly;
     private bool CanComment => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanComment;
     private bool CanSyncFieldWorks => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanSyncFieldWorks;
+
+    /// <summary>One edit by the user, which is undone as a whole.</summary>
+    private Task<T> Edit<T>(Func<Task<T>> edit) => SupportsSync && undoService is not null ? undoService.Edit(edit) : edit();
+    private Task Edit(Func<Task> edit) => Edit(async () => { await edit(); return true; });
 
     //todo move info notify wrapper factory
     private void OnDataChanged()
@@ -433,7 +438,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions options)
     {
-        var createdEntry = await Task.Run(async () => await _wrappedApi.CreateEntry(entry, options));
+        var createdEntry = await Edit(() => Task.Run(() => _wrappedApi.CreateEntry(entry, options)));
         OnDataChanged();
         return createdEntry;
     }
@@ -441,7 +446,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<Entry> UpdateEntry(Entry before, Entry after)
     {
-        var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
+        var result = await Edit(() => Task.Run(() => _wrappedApi.UpdateEntry(before, after)));
         OnDataChanged();
         return result;
     }
@@ -449,14 +454,14 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task DeleteEntry(Guid id)
     {
-        await Task.Run(async () => await _wrappedApi.DeleteEntry(id));
+        await Edit(() => Task.Run(() => _wrappedApi.DeleteEntry(id)));
         OnDataChanged();
     }
 
     [JSInvokable]
     public async Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        var createdComplexFormComponent = await _wrappedApi.CreateComplexFormComponent(complexFormComponent);
+        var createdComplexFormComponent = await Edit(() => _wrappedApi.CreateComplexFormComponent(complexFormComponent));
         OnDataChanged();
         return createdComplexFormComponent;
     }
@@ -464,28 +469,28 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        await _wrappedApi.DeleteComplexFormComponent(complexFormComponent);
+        await Edit(() => _wrappedApi.DeleteComplexFormComponent(complexFormComponent));
         OnDataChanged();
     }
 
     [JSInvokable]
     public async Task AddComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
-        await _wrappedApi.AddComplexFormType(entryId, complexFormTypeId);
+        await Edit(() => _wrappedApi.AddComplexFormType(entryId, complexFormTypeId));
         OnDataChanged();
     }
 
     [JSInvokable]
     public async Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
-        await _wrappedApi.RemoveComplexFormType(entryId, complexFormTypeId);
+        await Edit(() => _wrappedApi.RemoveComplexFormType(entryId, complexFormTypeId));
         OnDataChanged();
     }
 
     [JSInvokable]
     public async Task<Sense> CreateSense(Guid entryId, Sense sense)
     {
-        var createdSense = await _wrappedApi.CreateSense(entryId, sense);
+        var createdSense = await Edit(() => _wrappedApi.CreateSense(entryId, sense));
         OnDataChanged();
         return createdSense;
     }
@@ -493,7 +498,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after)
     {
-        var updatedSense = await _wrappedApi.UpdateSense(entryId, before, after);
+        var updatedSense = await Edit(() => _wrappedApi.UpdateSense(entryId, before, after));
         OnDataChanged();
         return updatedSense;
     }
@@ -501,28 +506,28 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task DeleteSense(Guid entryId, Guid senseId)
     {
-        await _wrappedApi.DeleteSense(entryId, senseId);
+        await Edit(() => _wrappedApi.DeleteSense(entryId, senseId));
         OnDataChanged();
     }
 
     [JSInvokable]
     public async Task AddSemanticDomainToSense(Guid senseId, SemanticDomain semanticDomain)
     {
-        await _wrappedApi.AddSemanticDomainToSense(senseId, semanticDomain);
+        await Edit(() => _wrappedApi.AddSemanticDomainToSense(senseId, semanticDomain));
         OnDataChanged();
     }
 
     [JSInvokable]
     public async Task RemoveSemanticDomainFromSense(Guid senseId, Guid semanticDomainId)
     {
-        await _wrappedApi.RemoveSemanticDomainFromSense(senseId, semanticDomainId);
+        await Edit(() => _wrappedApi.RemoveSemanticDomainFromSense(senseId, semanticDomainId));
         OnDataChanged();
     }
 
     [JSInvokable]
     public async Task<ExampleSentence> CreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence)
     {
-        var createdExampleSentence = await _wrappedApi.CreateExampleSentence(entryId, senseId, exampleSentence);
+        var createdExampleSentence = await Edit(() => _wrappedApi.CreateExampleSentence(entryId, senseId, exampleSentence));
         OnDataChanged();
         return createdExampleSentence;
     }
@@ -530,7 +535,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<ExampleSentence> UpdateExampleSentence(Guid entryId, Guid senseId, ExampleSentence before, ExampleSentence after)
     {
-        var updatedExampleSentence = await _wrappedApi.UpdateExampleSentence(entryId, senseId, before, after);
+        var updatedExampleSentence = await Edit(() => _wrappedApi.UpdateExampleSentence(entryId, senseId, before, after));
         OnDataChanged();
         return updatedExampleSentence;
     }
@@ -538,14 +543,14 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)
     {
-        await _wrappedApi.DeleteExampleSentence(entryId, senseId, exampleSentenceId);
+        await Edit(() => _wrappedApi.DeleteExampleSentence(entryId, senseId, exampleSentenceId));
         OnDataChanged();
     }
 
     [JSInvokable]
     public async Task<Picture> CreatePicture(Guid entryId, Guid senseId, Picture picture)
     {
-        var createdPicture = await _wrappedApi.CreatePicture(entryId, senseId, picture);
+        var createdPicture = await Edit(() => _wrappedApi.CreatePicture(entryId, senseId, picture));
         OnDataChanged();
         return createdPicture;
     }
@@ -553,7 +558,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public async Task<Picture> UpdatePicture(Guid entryId, Guid senseId, Picture before, Picture after)
     {
-        var updatedPicture = await _wrappedApi.UpdatePicture(entryId, senseId, before, after);
+        var updatedPicture = await Edit(() => _wrappedApi.UpdatePicture(entryId, senseId, before, after));
         OnDataChanged();
         return updatedPicture;
     }
@@ -562,14 +567,14 @@ public class MiniLcmJsInvokable(
     // previousPictureId and nextPictureId represent the target position, where the picture should end up after being moved
     public async Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, Guid? previousPictureId = null, Guid? nextPictureId = null)
     {
-        await _wrappedApi.MovePicture(entryId, senseId, pictureId, new MiniLcm.SyncHelpers.BetweenPosition(previousPictureId, nextPictureId));
+        await Edit(() => _wrappedApi.MovePicture(entryId, senseId, pictureId, new MiniLcm.SyncHelpers.BetweenPosition(previousPictureId, nextPictureId)));
         OnDataChanged();
     }
 
     [JSInvokable]
     public async Task DeletePicture(Guid entryId, Guid senseId, Guid pictureId)
     {
-        await _wrappedApi.DeletePicture(entryId, senseId, pictureId);
+        await Edit(() => _wrappedApi.DeletePicture(entryId, senseId, pictureId));
         OnDataChanged();
     }
 

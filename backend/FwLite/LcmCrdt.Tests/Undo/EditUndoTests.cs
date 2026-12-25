@@ -253,7 +253,7 @@ public class EditUndoTests : IAsyncLifetime
         await Edit(Edits[name]);
         await _theirs.Api.DeleteEntry(_entry.Id);
         if (arrivesBeforeTheUndo) await Sync();
-        await Service.Undo();
+        (await Service.Undo()).Outcome.Should().Be(arrivesBeforeTheUndo ? UndoOutcome.ChangedSince : UndoOutcome.Done);
         await Sync();
 
         (await _mine.Api.GetEntry(_entry.Id)).Should().BeNull();

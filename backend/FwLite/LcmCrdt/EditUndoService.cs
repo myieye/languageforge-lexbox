@@ -47,9 +47,20 @@ public class EditUndoService(
 
     public UndoDepth Depth => new(_undo.Count, _redo.Count);
 
-    /// <summary>Everything written inside <paramref name="edit"/> is undone together.</summary>
+    /// <summary>After the edits that are being saved.</summary>
+    public async Task<UndoDepth> GetDepth()
+    {
+        await _lock.WaitAsync();
+        _lock.Release();
+        return Depth;
+    }
+
+    /// <summary>
+    /// Everything written inside <paramref name="edit"/> is undone together. An undo waits for the edits before it.
+    /// </summary>
     public async Task<T> Edit<T>(Func<Task<T>> edit)
     {
+        await _lock.WaitAsync();
         using var recording = recorder.Start();
         try
         {
@@ -58,25 +69,18 @@ public class EditUndoService(
         finally
         {
             // also when it failed halfway: what was written can be undone
-            await Remember(recording);
+            Remember(recording);
+            _lock.Release();
         }
     }
 
-    private async Task Remember(EditRecorder.Recording recording)
+    private void Remember(EditRecorder.Recording recording)
     {
         if (recording.CommitIds is [] && !recording.IsIncomplete) return;
-        await _lock.WaitAsync();
-        try
-        {
-            _redo.Clear();
-            // undoing an older edit instead would surprise
-            if (recording.IsIncomplete) _undo.Clear();
-            else Push(_undo, [.. recording.CommitIds]);
-        }
-        finally
-        {
-            _lock.Release();
-        }
+        _redo.Clear();
+        // undoing an older edit instead would surprise
+        if (recording.IsIncomplete) _undo.Clear();
+        else Push(_undo, [.. recording.CommitIds]);
     }
 
     public Task<UndoResult> Undo() => Revert(_undo, _redo, CommitHelpers.UndoProp);

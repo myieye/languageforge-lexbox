@@ -2,6 +2,7 @@ using FwLiteShared.Events;
 using FwLiteShared.Sync;
 using LcmCrdt;
 using Microsoft.JSInterop;
+using MiniLcm;
 using MiniLcm.Models;
 using SIL.Harmony.Db;
 
@@ -10,6 +11,8 @@ namespace FwLiteShared.Services;
 public class HistoryServiceJsInvokable(
     HistoryService historyService,
     EntryRestoreService restoreService,
+    EditUndoService undoService,
+    IMiniLcmApi api,
     IBackgroundSyncService backgroundSyncService,
     ProjectEventBus eventBus,
     IProjectIdentifier project)
@@ -81,5 +84,29 @@ public class HistoryServiceJsInvokable(
         ], []);
         backgroundSyncService.TriggerSync(project);
         return restored;
+    }
+
+    /// <summary>Undoes the last edit made in this window.</summary>
+    [JSInvokable]
+    public Task<UndoResult> Undo() => Revert(undoService.Undo);
+
+    [JSInvokable]
+    public Task<UndoResult> Redo() => Revert(undoService.Redo);
+
+    [JSInvokable]
+    public Task<UndoDepth> GetUndoDepth() => undoService.GetDepth();
+
+    private async Task<UndoResult> Revert(Func<Task<UndoResult>> revert)
+    {
+        var (result, changed, deleted) = await Task.Run(async () =>
+        {
+            var result = await revert();
+            var changed = new List<Guid>();
+            foreach (var id in result.EntryIds) if (await api.GetEntry(id) is not null) changed.Add(id);
+            return (result, changed, result.EntryIds.Except(changed).ToArray());
+        });
+        eventBus.PublishEntriesChanged(project, [.. changed], deleted);
+        backgroundSyncService.TriggerSync(project);
+        return result;
     }
 }
