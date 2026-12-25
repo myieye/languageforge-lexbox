@@ -1,3 +1,6 @@
+import {DotnetService} from '$lib/dotnet-types';
+import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+
 /**
  * Mac Catalyst's WKWebView never loads media from blob: URLs (readyState stays 0 and play() never settles),
  * while data: URLs play fine. Probe once with a tiny in-memory WAV and fall back to data: URLs where blobs don't load.
@@ -5,7 +8,7 @@
 let blobMediaWorks: Promise<boolean> | undefined;
 
 export function blobMediaUrlsWork(): Promise<boolean> {
-  return (blobMediaWorks ??= probeBlobMedia());
+  return (blobMediaWorks ??= isMacApp() ? Promise.resolve(false) : probeBlobMedia());
 }
 
 /** A URL an <audio> element can play. Revoking it with URL.revokeObjectURL is safe either way (a no-op for data: URLs). */
@@ -17,6 +20,11 @@ export async function createMediaUrl(blob: Blob): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error('Failed to read audio blob'));
     reader.readAsDataURL(blob);
   });
+}
+
+/** The probe can't fail there, only time out, so the first recording of every session would start late. */
+function isMacApp(): boolean {
+  return window.lexbox?.ServiceProvider.tryGetService(DotnetService.FwLiteConfig)?.os === FwLitePlatform.Mac;
 }
 
 function probeBlobMedia(timeoutMs = 1500): Promise<boolean> {
