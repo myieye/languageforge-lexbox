@@ -19,9 +19,11 @@ public class CustomFieldUpgradeTests : IAsyncLifetime
         Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { { "en", headword } } }]
     });
 
-    /// <summary>An app at version 2 stores custom field changes, but can't apply them. Its own edits to the same words work</summary>
-    [Fact]
-    public async Task CustomFieldChangesStoredByVersion2_AreAppliedAfterTheUpgrade()
+    /// <summary>An app from before custom fields stores their changes, but can't apply them. Its own edits to the same words work</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public async Task CustomFieldChangesStoredByAnOlderVersion_AreAppliedAfterTheUpgrade(int version)
     {
         var entry = await CreateEntry("word");
         var sense = entry.Senses[0];
@@ -43,21 +45,21 @@ public class CustomFieldUpgradeTests : IAsyncLifetime
         async Task<string[]> Stored() => [.. (await Task.WhenAll(types.Select(SnapshotRows))).SelectMany(r => r)];
         var expected = await Stored();
 
-        // What version 2 has: every commit, but objects without the property and without references to fields
+        // What the older version has: every commit, but objects without the property and without references to fields
         await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"CustomFieldDefinition\"");
         await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"Snapshots\" WHERE \"TypeName\" = 'CustomFieldDefinition'");
         await _fixture.DbContext.Database.ExecuteSqlAsync($"UPDATE \"Snapshots\" SET \"Entity\" = json_remove(\"Entity\", '$.Obj.CustomFields') WHERE \"TypeName\" IN ('Entry', 'Sense', 'ExampleSentence')");
         foreach (var table in new[] { "Entry", "Sense", "ExampleSentence" })
             await _fixture.DbContext.Database.ExecuteSqlRawAsync($"UPDATE \"{table}\" SET \"CustomFields\" = '{{{{}}}}'");
         await _fixture.DbContext.Database.ExecuteSqlAsync($"""
-            UPDATE "ChangeEntities" SET "AuthoredModelVersion" = 2 WHERE json_extract("Change", '$."$type"') NOT LIKE '%CustomField%'
+            UPDATE "ChangeEntities" SET "AuthoredModelVersion" = {version} WHERE json_extract("Change", '$."$type"') NOT LIKE '%CustomField%'
             """);
-        await StoreModelVersion(2);
+        await StoreModelVersion(version);
         (await _fixture.Api.GetEntry(entry.Id))!.CustomFields!.Texts.Should().BeEmpty();
 
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
-        result.StoredVersion.Should().Be(2);
+        result.StoredVersion.Should().Be(version);
         result.FullRegeneration.Should().BeFalse();
         var upgraded = (await _fixture.Api.GetEntry(entry.Id))!;
         upgraded.CustomFields!.Texts.Keys.Should().Equal(onEntry.EntityId);

@@ -103,6 +103,21 @@ public class EntryRestoreTests : IAsyncLifetime
         AssertSame(await Api.GetEntry(before.Id), before);
     }
 
+    [Fact]
+    public async Task ACustomFieldDeletedInTheMeantime_DoesNotStopTheRestore()
+    {
+        var before = await CreateFullEntry();
+        await Api.DeleteEntry(before.Id);
+        await Api.DeleteCustomFieldDefinition(before.CustomFields!.Texts.Keys.Single());
+
+        await Service.RestoreEntry(before.Id);
+
+        before.CustomFields = new();
+        AssertSame(await Api.GetEntry(before.Id), before);
+        await _fixture.DataModel.RegenerateSnapshots();
+        AssertSame(await Api.GetEntry(before.Id), before);
+    }
+
     private async Task<Entry> CreateFullEntry()
     {
         var complexForm = await CreateEntry("complex form");

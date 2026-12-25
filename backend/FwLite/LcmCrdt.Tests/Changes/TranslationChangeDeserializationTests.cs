@@ -101,6 +101,7 @@ public class TranslationChangeDeserializationTests
         }, _options);
         var mockContext = new Mock<IChangeContext>(MockBehavior.Strict);
         mockContext.Setup(c => c.IsObjectDeleted(It.IsAny<Guid>())).ReturnsAsync(false);
+        mockContext.Setup(c => c.GetSnapshot(It.IsAny<Guid>())).ReturnsAsync((SIL.Harmony.Core.IObjectSnapshot?)null);
 
         var change = JsonSerializer.Deserialize<IChange>(stored, _options).Should().BeOfType<CreateExampleSentenceChange>().Subject;
         var exampleSentence = await change.NewEntity(null!, mockContext.Object);
