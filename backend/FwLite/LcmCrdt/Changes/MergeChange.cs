@@ -6,8 +6,9 @@ namespace LcmCrdt.Changes;
 
 /// <summary>
 /// Deletes an object whose content was moved to another one of its kind (<see cref="RepointChange{T}"/>), and remembers where that is.
-/// The pictures of a sense follow with <see cref="TakeMergedSensePicturesChange"/>. Does nothing if that would lose something: when the other object is gone,
-/// or when something still points at this one, which the author of the merge can't have known. Then both stay, and can be merged again.
+/// What is stored inside it follows with <see cref="TakeMergedChange{T}"/>. Does nothing if that would lose something: when the other object is gone,
+/// also when it was merged itself, because the chosen values were written to it; or when something still points at this one,
+/// which the author of the merge can't have known. Then both stay, and can be merged again.
 /// </summary>
 public class MergeChange<T>(Guid entityId, Guid intoId) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
@@ -19,14 +20,11 @@ public class MergeChange<T>(Guid entityId, Guid intoId) : EditChange<T>(entityId
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
     {
         if (entity.DeletedAt is not null) return;
-        var into = await context.GetSnapshot(await context.FollowMerges(IntoId));
-        if (into is not { EntityIsDeleted: false, Entity.DbObject: T target } || target.Id == entity.Id) return;
-        // Its pictures can only go to the sense that was named, see TakeMergedSensePicturesChange
-        if (entity is Sense { Pictures.Count: > 0 } && target.Id != IntoId) return;
+        if (IntoId == EntityId || await context.GetSnapshot(IntoId) is not { EntityIsDeleted: false, Entity.DbObject: T }) return;
         if (await StillHasSomething(entity, context)) return;
 
         entity.DeletedAt = context.Commit.DateTime;
-        entity.MergedIntoId = target.Id;
+        entity.MergedIntoId = IntoId;
     }
 
     private static async ValueTask<bool> StillHasSomething(T entity, IChangeContext context)
@@ -47,5 +45,33 @@ internal static class Merges
     {
         while ((await context.GetSnapshot(id))?.Entity.DbObject is IMergeable { DeletedAt: not null, MergedIntoId: { } intoId }) id = intoId;
         return id;
+    }
+
+    /// <summary>
+    /// Makes a merged sense live again, without its pictures: those are in the sense it was merged into, or wherever they went from there.
+    /// Only when that one is gone, they come back too.
+    /// </summary>
+    /// <returns>false if the entry it should be in is gone</returns>
+    public static async ValueTask<bool> BringBack(this IChangeContext context, Sense sense, Guid entryId)
+    {
+        entryId = await context.FollowMerges(entryId);
+        if (await context.IsObjectDeleted(entryId)) return false;
+        if (await context.GetCurrent<Sense>(await context.FollowMerges(sense.Id)) is { DeletedAt: null }) sense.Pictures = [];
+        sense.EntryId = entryId;
+        sense.DeletedAt = null;
+        return true;
+    }
+
+    /// <summary>Adds those it doesn't have yet, after its own</summary>
+    public static void TakePictures(this Sense sense, IEnumerable<Picture> pictures)
+    {
+        var order = sense.Pictures.Select(p => p.Order).DefaultIfEmpty().Max();
+        foreach (var picture in pictures.Order(Comparer<Picture>.Create(Picture.ComparePictures)))
+        {
+            if (sense.Pictures.Any(p => p.Id == picture.Id)) continue;
+            var copy = picture.Copy();
+            copy.Order = ++order;
+            sense.Pictures.Add(copy);
+        }
     }
 }

@@ -190,8 +190,11 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         foreach (var move in moves) yield return new ChangeWithDependencies(move, created);
         var mergeSense = new MergeChange<Sense>(sourceSense.Id, targetSense.Id);
         yield return new ChangeWithDependencies(mergeSense, moves);
-        yield return new ChangeWithDependencies(new TakeMergedSensePicturesChange(targetSense.Id, sourceSense.Id), [mergeSense]);
-        yield return new ChangeWithDependencies(new MergeChange<Entry>(source.Id, target.Id), [mergeSense]);
+        yield return new ChangeWithDependencies(new TakeMergedChange<Sense>(targetSense.Id, sourceSense.Id), [mergeSense]);
+        yield return new ChangeWithDependencies(new UndoSenseMergeChange(sourceSense.Id, source.Id, targetSense.Id, [Guid.NewGuid()]), [mergeSense]);
+        var mergeEntry = new MergeChange<Entry>(source.Id, target.Id);
+        yield return new ChangeWithDependencies(mergeEntry, [mergeSense]);
+        yield return new ChangeWithDependencies(new TakeMergedChange<Entry>(target.Id, source.Id), [mergeEntry]);
     }
 
     private static IEnumerable<ChangeWithDependencies> GetAllChanges()

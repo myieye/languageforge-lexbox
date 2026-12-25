@@ -89,16 +89,16 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     public Task OneCombinesTheMeanings_TheOtherOnlyMerges() => Both(() => Merge("A", "B", ("a1", "b1")), () => Merge("A", "B"),
         "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
 
-    /// <summary>B can't go when it got something that Ben didn't know about</summary>
+    /// <summary>B can't go when it got something that Ben didn't know about, and A can't when what Ann chose for B is lost with B. Both can be merged again</summary>
     [Fact]
     public Task AChain() => Both(() => Merge("A", "B"), () => Merge("B", "C"),
         "B#t(a1#ta:ea+pa) C(b1:eb+pb) D() C>B D~a1",
-        "C#t(a1#ta:ea+pa b1:eb+pb) D() D~a1");
+        "A() C#t(a1#ta:ea+pa b1:eb+pb) D() D~a1");
 
-    /// <summary>The pictures of a1 can't follow b1 to where Ben merged it, so a1 stays, to be merged again</summary>
+    /// <summary>What Ann chose for b1 can't follow b1 to where Ben merged it, so a1 stays, to be merged again</summary>
     [Theory]
     [InlineData(true, "B#t() C(b1#ta:ea+pa+pb c1:eb) D() C>B D~b1(in B)")]
-    [InlineData(false, "C#t(a1+pa c1#ta:ea:eb+pb) D() D~c1")]
+    [InlineData(false, "A() C#t(a1+pa c1#ta:ea:eb+pb) D() D~c1")]
     public async Task AChain_ThatCombinesTheMeanings(bool annIsFirst, string expected)
     {
         await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
@@ -115,7 +115,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     public async Task PicturesGoOnlyWhereTheMeaningWent()
     {
         await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
-        await devices.Ben.Commit(devices.Now(), Sense("d1", "D"), new MergeChange<Sense>(Id("a1"), Id("d1")), new TakeMergedSensePicturesChange(Id("d1"), Id("a1")));
+        await devices.Ben.Commit(devices.Now(), Sense("d1", "D"), new MergeChange<Sense>(Id("a1"), Id("d1")), new TakeMergedChange<Sense>(Id("d1"), Id("a1")));
         (await Result()).Should().Be("B#t(b1#ta:ea:eb+pa+pb) C() D(d1) C>B D~b1");
     }
 
@@ -146,6 +146,70 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     public Task APictureAddedToACombinedMeaning() => Both(() => Merge("A", "B", ("a1", "b1")), () => [Picture("late", "a1")],
         "B#t(a1+late b1#ta:ea:eb+pa+pb) C() D() C>B D~b1",
         "B#t(b1#ta:ea:eb+late+pa+pb) C() D() C>B D~b1");
+
+    /// <summary>
+    /// Known limit: what comes after the merge stays with the deleted ones, as an edit of a field does. It is there again after an undo.
+    /// </summary>
+    [Fact]
+    public async Task ADomainAPublicationAndATypeAdded_GoAlongWhenTheyWereAddedBefore()
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        var publication = new Publication { Id = Id("publication"), Name = { { "en", "publication" } } };
+        var type = new ComplexFormType { Id = Id("type"), Name = new() { { "en", "type" } } };
+        await devices.Ann.Commit(devices.Now(), new CreateSemanticDomainChange(domain), new CreatePublicationChange(publication.Id, publication.Name),
+            new CreateComplexFormType(type.Id, type.Name));
+        await devices.SyncAll();
+        var (first, second, third) = (devices.Now(), devices.Now(), devices.Now());
+        IChange[] added = [new AddSemanticDomainChange(domain, Id("a1")), new AddPublicationChange(Id("A"), publication), new AddComplexFormTypeChange(Id("A"), type)];
+        await devices.Ben.Commit(first, added);
+        await devices.Ann.Commit(second, Merge("A", "B", ("a1", "b1")));
+        (await Result()).Should().Be("B[publication type]#t(b1[domain]#ta:ea:eb+pa+pb) C() D() C>B D~b1");
+
+        await devices.Ann.Commit(third, await MergeWriter.Undo(devices.Ann, _words, Merge("A", "B")));
+        (await Result()).Should().StartWith("A[publication type]#t(a1[domain]#ta:ea+pa) B(b1:eb+pb)");
+    }
+
+    [Fact]
+    public async Task APictureThatWasRemoved_DoesntComeBackWithTheSameMergeBySomebodyElse()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(devices.Now(), new RemoveSensePictureChange(Id("pa"), Id("b1")));
+        await devices.Ben.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        (await Result()).Should().StartWith("B#t(b1#ta:ea:eb+pb)");
+    }
+
+    [Fact]
+    public async Task UndoWithoutKnowingAllPictures_LeavesTheOthersWhereTheyAre()
+    {
+        var (first, second, third) = (devices.Now(), devices.Now(), devices.Now());
+        var merge = Merge("A", "B", ("a1", "b1"));
+        await devices.Ben.Commit(first, Picture("late", "a1"));
+        await devices.Ann.Commit(second, merge);
+        await devices.Ann.Commit(third, await MergeWriter.Undo(devices.Ann, _words, merge));
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+late+pb) C() D() C>A D~a1");
+    }
+
+    /// <summary>The meaning a1 went into was merged itself, so a1's picture is in c1 by now</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndoOfTheFirstOfTwoMerges(bool known)
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        _words = await devices.Ann.Words();
+        var merge = Merge("A", "B", ("a1", "b1"));
+        await devices.Ann.Commit(devices.Now(), merge);
+        await devices.SyncAll();
+        var before = _words;
+        _words = await devices.Ben.Words();
+        await devices.Ben.Commit(devices.Now(), Merge("B", "C", ("b1", "c1")));
+        if (known) await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, before, merge));
+        (await Result()).Should().Be(known
+            ? "A#t(a1#ta:ea+pa) C(c1:eb+pb) D() C>A D~a1"
+            : "A(a1) C#t(c1#ta:ea:eb+pa+pb) D() D~c1");
+    }
 
     [Fact]
     public Task ACommentAdded() => Both(() => Merge("A", "B", ("a1", "b1")), () => [Thread("late", "A", SubjectType.Entry), Thread("late2", "a1", SubjectType.Sense)],
@@ -219,7 +283,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             new RepointChange<Sense>(Id("a1"), Guid.NewGuid(), Id("B")),
             new RepointChange<Variant>(Id("D~a1"), Id("a1"), Id("B")),
             // the pictures stay with a meaning that wasn't merged
-            new TakeMergedSensePicturesChange(Id("b1"), Id("a1")),
+            new TakeMergedChange<Sense>(Id("b1"), Id("a1")),
             new MergeChange<Entry>(Id("C"), Guid.NewGuid()),
             new MergeChange<Entry>(Id("C"), Id("b1")),
             new MergeChange<Entry>(Id("C"), Id("C")),
@@ -300,6 +364,49 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
 
         kinds.Should().BeEquivalentTo([typeof(Sense), typeof(ExampleSentence), typeof(ComplexFormComponent), typeof(Variant), typeof(CommentThread)]);
         kinds.Should().OnlyContain(kind => kind.IsAssignableTo(typeof(IRepointable)));
+    }
+
+    /// <summary>
+    /// Fails for a new change that names another object. When that is an entry or a sense, the change needs <see cref="Merges.FollowMerges"/>
+    /// and a case above, or what someone adds with it offline is lost when that entry or sense was merged. Then add it to the first list.
+    /// </summary>
+    [Fact]
+    public void EveryChangeThatNamesAnEntryOrSense_FollowsMerges()
+    {
+        string[] followsMerges =
+        [
+            "CreateSenseChange.EntryId", "MoveSenseToEntryChange.EntryId",
+            "CreateExampleSentenceChange.SenseId", "MoveExampleSentenceToSenseChange.SenseId",
+            "AddEntryComponentChange.ComplexFormEntryId", "AddEntryComponentChange.ComponentEntryId", "AddEntryComponentChange.ComponentSenseId",
+            "AddVariantChange.VariantEntryId", "AddVariantChange.MainEntryId", "AddVariantChange.MainSenseId",
+            "CreateCommentThreadChange.SubjectId",
+        ];
+        string[] partOfAMerge =
+        [
+            "Merge:Entry.IntoId", "Merge:Sense.IntoId", "TakeMerged:Entry.FromId", "TakeMerged:Sense.FromId",
+            .. from kind in new[] { "Sense", "ExampleSentence", "CommentThread", "ComplexFormComponent", "Variant" }
+               from end in new[] { "FromId", "IntoId" }
+               select $"Repoint:{kind}.{end}",
+            "UndoSenseMergeChange.EntryId", "UndoSenseMergeChange.FromId",
+        ];
+        string[] namesSomethingElse =
+        [
+            "SetPartOfSpeechChange.PartOfSpeechId", "CreateSenseChange.PartOfSpeechId",
+            "RemoveSemanticDomainChange.SemanticDomainId", "ReplaceSemanticDomainChange.OldSemanticDomainId",
+            "RemovePublicationChange.PublicationId", "ReplacePublicationChange.OldPublicationId",
+            "RemoveComplexFormTypeChange.ComplexFormTypeId", "AddVariantTypeChange.VariantTypeId", "RemoveVariantTypeChange.VariantTypeId",
+            "RemoveTranslationChange.TranslationId", "UpdateTranslationChange.TranslationId", "SetFirstTranslationIdChange.TranslationId",
+            "CreateSensePictureChange.PictureId", "UpdateSensePictureChange.PictureId", "ReorderSensePictureChange.PictureId",
+            "RemoveSensePictureChange.PictureId", "UndoSenseMergeChange.PictureIds",
+            "CreateUserCommentChange.CommentThreadId", "CreateUserCommentChange.PreviousCommentId",
+        ];
+
+        LcmCrdtKernel.AllRegisteredChanges()
+            .SelectMany(change => change.Type.GetProperties()
+                .Where(p => p.Name != nameof(IChange.EntityId))
+                .Where(p => p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
+                .Select(p => $"{change.Discriminator}.{p.Name}"))
+            .Should().BeEquivalentTo([.. followsMerges, .. partOfAMerge, .. namesSomethingElse]);
     }
 
     private async Task OneAfterTheOther(IChange[] first, Func<IChange[]> merge)

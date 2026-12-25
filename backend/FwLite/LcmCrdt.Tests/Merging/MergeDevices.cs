@@ -106,7 +106,7 @@ public record Words(
 {
     /// <summary>
     /// For example <c>A#t(a1:e+p) B() B>A B~a1</c>: word A has comment t and meaning a1 with an example and a picture,
-    /// B is a complex form of A and a variant of a1
+    /// B is a complex form of A and a variant of a1. Publications, complex form types and semantic domains look like <c>[a word's] a1[a meaning's]</c>
     /// </summary>
     public string Show(IReadOnlyDictionary<Guid, string> names)
     {
@@ -115,7 +115,7 @@ public record Words(
         Senses.Where(s => names.ContainsKey(s.Id)).SelectMany(s => s.Pictures.Select(p => names[p.Id]))
             .Should().OnlyHaveUniqueItems("a picture is in one meaning");
         return string.Join(' ', [
-            .. entries.Select(e => $"{names[e.Id]}{Comments(e.Id)}({string.Join(' ', Named(Senses.Where(s => s.EntryId == e.Id), s => s.Id).Select(ShowSense))})"),
+            .. entries.Select(e => $"{names[e.Id]}{Set([.. e.PublishIn, .. e.ComplexFormTypes])}{Comments(e.Id)}({string.Join(' ', Named(Senses.Where(s => s.EntryId == e.Id), s => s.Id).Select(ShowSense))})"),
             .. Components.Where(c => names.ContainsKey(c.ComplexFormEntryId))
                 .Select(c => $"{names[c.ComplexFormEntryId]}>{End(c.ComponentEntryId, c.ComponentSenseId)}").Order(StringComparer.Ordinal),
             .. Variants.Where(v => names.ContainsKey(v.VariantEntryId))
@@ -124,7 +124,8 @@ public record Words(
 
         IEnumerable<T> Named<T>(IEnumerable<T> items, Func<T, Guid> id) => items.OrderBy(i => names[id(i)], StringComparer.Ordinal);
         string Comments(Guid id) => string.Concat(Named(Threads.Where(t => t.SubjectId == id), t => t.Id).Select(t => "#" + names[t.Id]));
-        string ShowSense(Sense s) => names[s.Id] + Comments(s.Id)
+        string Set(IEnumerable<IObjectWithId> items) => items.Any() ? $"[{string.Join(' ', Named(items, i => i.Id).Select(i => names[i.Id]))}]" : "";
+        string ShowSense(Sense s) => names[s.Id] + Set(s.SemanticDomains) + Comments(s.Id)
             + string.Concat(Named(Examples.Where(e => e.SenseId == s.Id), e => e.Id).Select(e => ":" + names[e.Id]))
             + string.Concat(Named(s.Pictures, p => p.Id).Select(p => "+" + names[p.Id]));
         string End(Guid entryId, Guid? senseId)

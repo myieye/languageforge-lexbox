@@ -23,10 +23,10 @@ internal static class MergeWriter
                 .. words.Examples.Where(e => e.SenseId == sense.Id).Select(e => new RepointChange<ExampleSentence>(e.Id, sense.Id, into, ++exampleOrder)),
                 .. PointingAt(words, sense.Id, into),
                 new MergeChange<Sense>(sense.Id, into),
-                new TakeMergedSensePicturesChange(into, sense.Id)
+                new TakeMergedChange<Sense>(into, sense.Id)
             ]);
         }
-        return [.. changes, .. PointingAt(words, source, target), new MergeChange<Entry>(source, target)];
+        return [.. changes, .. PointingAt(words, source, target), new MergeChange<Entry>(source, target), new TakeMergedChange<Entry>(target, source)];
     }
 
     private static IEnumerable<IChange> PointingAt(Words words, Guid from, Guid into) =>
@@ -78,19 +78,33 @@ internal static class MergeWriter
     /// <summary>Puts back what a merge moved, from how it was before and how it is now. Later edits stay.</summary>
     public static async Task<IChange[]> Undo(MergeDevices.Device device, Words before, IChange[] merge)
     {
-        var entryId = merge[^1].EntityId;
-        if (await device.Latest(entryId) is not Entry { DeletedAt: not null, MergedIntoId: not null }) return [];
+        var entryId = merge.OfType<MergeChange<Entry>>().Single().EntityId;
+        if (await device.Latest(entryId) is not Entry { DeletedAt: not null, MergedIntoId: { } entryInto } merged) return [];
         var now = await device.Words();
         List<IChange> changes = [new JsonPatchChange<Entry>(entryId, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null))];
+        if (now.Entries.SingleOrDefault(e => e.Id == entryInto) is { } remaining)
+        {
+            var had = before.Entries.Single(e => e.Id == entryInto);
+            changes.AddRange(merged.PublishIn.IntersectBy(remaining.PublishIn.Select(p => p.Id), p => p.Id).ExceptBy(had.PublishIn.Select(p => p.Id), p => p.Id)
+                .Select(p => new RemovePublicationChange(entryInto, p.Id)));
+            changes.AddRange(merged.ComplexFormTypes.IntersectBy(remaining.ComplexFormTypes.Select(t => t.Id), t => t.Id).ExceptBy(had.ComplexFormTypes.Select(t => t.Id), t => t.Id)
+                .Select(t => new RemoveComplexFormTypeChange(entryInto, t.Id)));
+        }
         foreach (var old in before.Senses.Where(s => s.EntryId == entryId))
         {
             if (await device.Latest(old.Id) is not Sense sense) continue;
             if (sense.DeletedAt is null) changes.Add(new RepointChange<Sense>(sense.Id, sense.EntryId, entryId, old.Order));
             else if (sense.MergedIntoId is { } into)
             {
-                changes.Add(new JsonPatchChange<Sense>(sense.Id,
-                    new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null).Replace(s => s.EntryId, entryId)));
-                changes.AddRange(sense.Pictures.Select(p => new RemoveSensePictureChange(p.Id, into)));
+                while (await device.Latest(into) is Sense { MergedIntoId: { } next }) into = next;
+                var other = now.Senses.SingleOrDefault(s => s.Id == into);
+                var pictures = sense.Pictures.Select(p => p.Id).Where(id => other?.Pictures.Any(p => p.Id == id) is true).ToArray();
+                var had = before.Senses.SingleOrDefault(s => s.Id == into)?.SemanticDomains ?? [];
+                changes.AddRange([
+                    new UndoSenseMergeChange(sense.Id, entryId, into, pictures),
+                    .. pictures.Select(id => new RemoveSensePictureChange(id, into)),
+                    .. sense.SemanticDomains.ExceptBy(had.Select(d => d.Id), d => d.Id).Select(d => new RemoveSemanticDomainChange(d.Id, into))
+                ]);
             }
             else continue;
             foreach (var example in before.Examples.Where(e => e.SenseId == sense.Id))

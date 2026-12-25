@@ -284,7 +284,9 @@ describe('describeChange', () => {
     'Repoint:ExampleSentence',
     'Repoint:Sense',
     'Repoint:Variant',
-    'TakeMergedSensePicturesChange',
+    'TakeMerged:Entry',
+    'TakeMerged:Sense',
+    'UndoSenseMergeChange',
   ]);
 
   it('handles every backend change type (generated list) or allows it as intentionally generic', () => {

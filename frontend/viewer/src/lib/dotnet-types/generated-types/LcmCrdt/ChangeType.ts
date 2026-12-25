@@ -57,7 +57,9 @@ export type ChangeType =
   | 'SetOrderChange:Sense'
   | 'SetOrderChange:WritingSystem'
   | 'SetPartOfSpeechChange'
-  | 'TakeMergedSensePicturesChange'
+  | 'TakeMerged:Entry'
+  | 'TakeMerged:Sense'
+  | 'UndoSenseMergeChange'
   | 'UpdateSensePictureChange'
   | 'UpdateTranslationChange'
   | 'create:pendingUpload'
@@ -146,7 +148,9 @@ export const knownChangeTypes = [
   'SetOrderChange:Sense',
   'SetOrderChange:WritingSystem',
   'SetPartOfSpeechChange',
-  'TakeMergedSensePicturesChange',
+  'TakeMerged:Entry',
+  'TakeMerged:Sense',
+  'UndoSenseMergeChange',
   'UpdateSensePictureChange',
   'UpdateTranslationChange',
   'create:pendingUpload',

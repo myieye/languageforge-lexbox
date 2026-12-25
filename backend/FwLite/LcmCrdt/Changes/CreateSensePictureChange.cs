@@ -55,12 +55,6 @@ public class CreateSensePictureChange: EditChange<Sense>, ISelfNamedType<CreateS
     {
         var mergedInto = await context.GetCurrent<Sense>(await context.FollowMerges(sense.Id));
         if (mergedInto is not { DeletedAt: null } || mergedInto.Pictures.Any(pic => pic.Id == PictureId)) return false;
-        var entryId = await context.FollowMerges(sense.EntryId);
-        if (await context.IsObjectDeleted(entryId)) return false;
-        sense.EntryId = entryId;
-        sense.DeletedAt = null;
-        // the rest is in the sense it was merged into, or still comes with this one
-        sense.Pictures = [.. sense.Pictures.Where(pic => mergedInto.Pictures.All(taken => taken.Id != pic.Id))];
-        return true;
+        return await context.BringBack(sense, sense.EntryId);
     }
 }
