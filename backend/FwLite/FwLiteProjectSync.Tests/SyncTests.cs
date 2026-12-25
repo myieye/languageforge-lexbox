@@ -165,6 +165,39 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task ListsInAnotherOrderAreNotAnEdit()
+    {
+        await using var fixture = SyncFixture.Create();
+        await fixture.InitializeAsync();
+        var crdtApi = fixture.CrdtApi;
+        var fwdataApi = fixture.FwDataApi;
+        foreach (var code in (string[])["1", "2"])
+        {
+            await fwdataApi.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", code } } });
+            await fwdataApi.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { { "en", code } } });
+            await fwdataApi.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = code, Name = { { "en", code } } });
+        }
+        await fixture.SyncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await fixture.RegenerateAndGetSnapshot();
+        projectSnapshot.SemanticDomains.Should().HaveCountGreaterThan(1);
+        projectSnapshot.ComplexFormTypes.Should().HaveCountGreaterThan(1);
+        // Snapshots saved by older versions have the lists in whatever order the rows had
+        var reordered = projectSnapshot with
+        {
+            PartsOfSpeech = [.. projectSnapshot.PartsOfSpeech.Reverse()],
+            Publications = [.. projectSnapshot.Publications.Reverse()],
+            SemanticDomains = [.. projectSnapshot.SemanticDomains.Reverse()],
+            ComplexFormTypes = [.. projectSnapshot.ComplexFormTypes.Reverse()],
+        };
+
+        var sync = await fixture.SyncService.Sync(crdtApi, fwdataApi, reordered);
+
+        sync.CrdtChanges.Should().Be(0);
+        sync.FwdataChanges.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task SyncFailsWithMismatchedProjectIds()
     {
         var fixture = SyncFixture.Create();

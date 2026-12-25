@@ -51,8 +51,8 @@ public class MiniLcmRepository(
 {
     public EntrySearchService? SearchService { get; } = entrySearchService;
 
-    // Complex forms sort with the same collation as the entry list
-    private IComparer<string> ComplexFormComparer(WritingSystem? writingSystem) =>
+    // The same collation as the entry list
+    private IComparer<string> TextComparer(WritingSystem? writingSystem) =>
         writingSystem is null
             ? cultureProvider.GetCompareInfo(null).GetStringComparer(CompareOptions.IgnoreCase)
             : collatorProvider.GetCollator(writingSystem);
@@ -113,6 +113,24 @@ public class MiniLcmRepository(
         return await AsyncExtensions.FirstOrDefaultAsync(WritingSystemsOrdered, ws => ws.WsId == id && ws.Type == type);
     }
 
+    /// <summary>
+    /// Sorts by the name in the first analysis writing system that has one, then by id.
+    /// Row order isn't stable: it changes when snapshots are regenerated.
+    /// </summary>
+    public async Task<T[]> SortByName<T>(IQueryable<T> items, Func<T, MultiString> getName) where T : IObjectWithId
+    {
+        var analysis = await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            WritingSystemsOrdered.Where(ws => ws.Type == WritingSystemType.Analysis));
+        var all = await EntityFrameworkQueryableExtensions.ToArrayAsync(items);
+        return [.. all
+            .OrderBy(item => BestName(getName(item)), TextComparer(analysis.FirstOrDefault()))
+            .ThenBy(item => item.Id)];
+
+        string BestName(MultiString name) => analysis
+            .Select(ws => name.Values.TryGetValue(ws.WsId, out var text) ? text : null)
+            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? string.Empty;
+    }
+
     public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(
         ComplexFormComponent complexFormComponent,
         BetweenPosition? between = null)
@@ -153,7 +171,7 @@ public class MiniLcmRepository(
         (queryable, options) = await FilterAndSortEntries(query, options ?? QueryOptions.Default);
 
         queryable = options.ApplyPaging(queryable);
-        var complexFormComparer = ComplexFormComparer(await GetWritingSystem(default, WritingSystemType.Vernacular));
+        var complexFormComparer = TextComparer(await GetWritingSystem(default, WritingSystemType.Vernacular));
         await EnsureConnectionOpen();//sometimes there can be a race condition where the collations arent setup
         //separate statements for the entries and their children, so one snapshot keeps the graph consistent for sync.
         //Held while the caller consumes the stream: in WAL mode that only delays checkpoints
@@ -280,7 +298,7 @@ public class MiniLcmRepository(
         if (entry is not null)
         {
             var sortWs = await GetWritingSystem(WritingSystemId.Default, WritingSystemType.Vernacular);
-            var complexFormComparer = ComplexFormComparer(sortWs);
+            var complexFormComparer = TextComparer(sortWs);
             entry.Finalize(complexFormComparer);
         }
 
@@ -295,7 +313,7 @@ public class MiniLcmRepository(
             await LoadEntryChildren(loaded);
             return loaded;
         });
-        var complexFormComparer = ComplexFormComparer(await GetWritingSystem(WritingSystemId.Default, WritingSystemType.Vernacular));
+        var complexFormComparer = TextComparer(await GetWritingSystem(WritingSystemId.Default, WritingSystemType.Vernacular));
         foreach (var entry in entries) entry.Finalize(complexFormComparer);
         return [..entries];
     }

@@ -14,7 +14,7 @@ public class CrdtSemanticDomainsApi(MiniLcmRepositoryFactory repoFactory, Harmon
     public async IAsyncEnumerable<SemanticDomain> GetSemanticDomains()
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        await foreach (var semanticDomain in repo.SemanticDomains.AsAsyncEnumerable())
+        await foreach (var semanticDomain in repo.SemanticDomains.OrderBy(d => d.Code).ThenBy(d => d.Id).AsAsyncEnumerable())
         {
             yield return semanticDomain;
         }
