@@ -20,23 +20,20 @@ public static class ResumableClient
     /// <returns>false if hgresume's answer is fine to pass on</returns>
     public static async Task<bool> StopIfRepoStaysMissing(HttpContext context, HttpResponseMessage hgResumeResponse)
     {
+        var isPush = IsPushChunk(context.Request);
+        if (!isPush && !IsPullChunk(context.Request)) return false;
         if (!IsRepoMissing(hgResumeResponse) || !IsPastGracePeriod(context)) return false;
 
-        if (IsPushChunk(context.Request))
+        if (isPush)
         {
             await StopPush(context, RepoMissing);
             return true;
         }
 
-        if (IsPullChunk(context.Request))
-        {
-            // Not a 503: the client would take that as a finished clone of an empty project
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.Headers["X-HgR-Note"] = RepoMissing;
-            return true;
-        }
-
-        return false;
+        // Not a 503: the client would take that as a finished clone of an empty project
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        context.Response.Headers["X-HgR-Note"] = RepoMissing;
+        return true;
     }
 
     public static async Task StopPush(HttpContext context, string message)

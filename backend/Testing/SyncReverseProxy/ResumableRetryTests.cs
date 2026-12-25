@@ -28,6 +28,7 @@ namespace Testing.SyncReverseProxy;
 public class ResumableRetryTests : IAsyncLifetime
 {
     private const string ProjectCode = "test-project";
+    private const string OtherProjectCode = "other-project";
     private const string User = "user";
     private const string Password = "pass";
     private const int LoopLimit = 10;
@@ -76,13 +77,13 @@ public class ResumableRetryTests : IAsyncLifetime
                 Locale = "en"
             });
         var permissionService = new Mock<IPermissionService>();
-        permissionService.Setup(s => s.CanSyncProject(ProjectCode)).ReturnsAsync(() =>
+        permissionService.Setup(s => s.CanSyncProject(It.IsAny<string>())).ReturnsAsync(() =>
         {
             if (!_canSync && Interlocked.Increment(ref _transferRequests) >= LoopLimit) _progress.CancelRequested = true;
             return _canSync;
         });
         var sendReceiveService = new Mock<ISendReceiveService>();
-        sendReceiveService.Setup(s => s.BeginSendReceive(ProjectCode)).ReturnsAsync(Mock.Of<IDisposable>());
+        sendReceiveService.Setup(s => s.BeginSendReceive(It.IsAny<string>())).ReturnsAsync(Mock.Of<IDisposable>());
 
         _proxy = await Start(services =>
         {
@@ -174,6 +175,19 @@ public class ResumableRetryTests : IAsyncLifetime
 
         _transferRequests.Should().Be(3);
         _progress.Text.Should().Contain("Finished sending");
+    }
+
+    [Theory]
+    [InlineData($"/{ProjectCode}/pushBundleChunk")]
+    [InlineData($"/api/v03/pushBundleChunk?repoId={OtherProjectCode}")]
+    public async Task Push_StillRetriesWhenOnlySomethingElseWasMissing(string otherUrl)
+    {
+        _answerTransfer = (context, _) => Answer(context, 400, "UNKNOWNID");
+        await SendTo(otherUrl, HttpMethod.Post, Password);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        var response = await Send(HttpMethod.Post, "pushBundleChunk", Password);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
