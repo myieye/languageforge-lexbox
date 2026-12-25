@@ -96,7 +96,9 @@ FieldWorks, comments and new senses in FieldWorks Lite.
   in one other entry, and a sense when its examples and pictures are in one other sense.
 - When both merged the same two in opposite directions, the entry that FieldWorks Lite kept stays.
 - When FieldWorks deleted an entry or sense that something was merged into in FieldWorks Lite, it is kept and created again in FieldWorks.
-- A changed text of the merged entry or sense itself isn't carried over.
+- When the other side changed a note, literal meaning, gloss or definition of a merged entry or sense since the last sync, the new text takes
+  the place of the old one in the remaining entry or sense, or comes after its text. A changed headword or citation form isn't carried over.
+- When FieldWorks can't make a merge, the senses still move. The rest of the entry stays in FieldWorks and comes back in FieldWorks Lite.
 
 ### Variants
 

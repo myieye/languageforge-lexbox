@@ -324,6 +324,20 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         }
     }
 
+    /// <summary>It was the other one's text too, and nobody changed that</summary>
+    [Fact]
+    public async Task ATextThatBothHad_StaysWhenFieldWorksChangedOne()
+    {
+        await Edit(FwData, "A", e => e.Senses[0].Gloss["en"] = "b1");
+        await Sync();
+        await MergeInLite("A", "B", ("a1", "b1"));
+        await Edit(FwData, "A", e => e.Senses[0].Gloss["en"] = "new");
+
+        await SyncTwice();
+
+        (await Entry(FwData, "B")).Senses[0].Gloss["en"].Should().Be("b1; new");
+    }
+
     [Fact]
     public async Task ATextThatFieldWorksChangedInBothMeanwhile()
     {
@@ -726,6 +740,33 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SyncTwice()).Should().Be("B(b1:eb:ea b2 a2) C(c1:ec)");
         (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Be("chosen");
         Allomorphs(LexEntry("B")).Should().Equal("A");
+    }
+
+    [Fact]
+    public async Task FieldWorksDeletedTheRemainingWord_AfterItsMeaningsWentToTwoWords()
+    {
+        await CreateEntry(FwData, "D", Sense("d1"));
+        await Sync();
+        await MergeInLite("A", "B");
+        await FwData.MoveSense(Id("C"), Id("b1"), new BetweenPosition(null, null), MoveKind.Reparent);
+        await FwData.MoveSense(Id("D"), Id("b2"), new BetweenPosition(null, null), MoveKind.Reparent);
+        await FwData.DeleteEntry(Id("B"));
+
+        (await SyncTwice()).Should().Be("B(a1:ea a2) C(c1:ec b1:eb) D(d1 b2)");
+    }
+
+    /// <summary>
+    /// This can't be told from a merge after which a meaning was deleted, and then everything has to go to the third word.
+    /// So nothing is lost, but it isn't where Lite had it.
+    /// </summary>
+    [Fact]
+    public async Task FieldWorksDeletedTheRemainingWord_AfterOneMeaningWentElsewhere_LooksLikeAMerge()
+    {
+        await MergeInLite("A", "B");
+        await FwData.MoveSense(Id("C"), Id("b2"), new BetweenPosition(null, null), MoveKind.Reparent);
+        await FwData.DeleteEntry(Id("B"));
+
+        (await SyncTwice()).Should().Be("C(c1:ec b2 a1:ea a2)");
     }
 
     [Fact]
