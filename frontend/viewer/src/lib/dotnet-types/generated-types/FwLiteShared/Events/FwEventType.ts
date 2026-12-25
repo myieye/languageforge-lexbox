@@ -13,6 +13,7 @@ export enum FwEventType {
 	AppUpdate = "AppUpdate",
 	AppUpdateProgress = "AppUpdateProgress",
 	UserNotification = "UserNotification",
-	ProjectRoleChanged = "ProjectRoleChanged"
+	ProjectRoleChanged = "ProjectRoleChanged",
+	ProjectDeleted = "ProjectDeleted"
 }
 /* eslint-enable */

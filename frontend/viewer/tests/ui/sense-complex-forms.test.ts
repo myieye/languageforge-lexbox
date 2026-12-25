@@ -91,6 +91,66 @@ test.describe('Sense complex forms', () => {
     }, seeded.componentId)).toEqual([null, seeded.senseIds[1]]);
   });
 
+  test('a word created from the link dialog is highlighted as the selected one', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const seeded = await seed(page);
+    await projectPage.selectEntryByFilter(`cfpart${seeded.entryLinked.slice(-6)}`);
+
+    const [entryField] = await complexFormFields(page);
+    await entryField.getByRole('button', {name: 'Part of'}).click();
+    const picker = page.getByRole('dialog').first();
+    const headword = `cfadded${seeded.entryLinked.slice(-6)}`;
+    await picker.getByPlaceholder('Find word...').fill(headword);
+    await picker.getByRole('button', {name: 'Add new word'}).click();
+    const newWord = page.getByRole('dialog', {name: 'New Word'});
+    await newWord.getByRole('button', {name: 'Add Word'}).click();
+    await expect(newWord).toBeHidden();
+
+    await expect(picker.getByRole('button', {name: 'Select Word'})).toBeEnabled();
+    await expect(picker.getByRole('row', {name: headword})).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('a search that finishes after the word was created does not list it twice', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const seeded = await seed(page);
+    await projectPage.selectEntryByFilter(`cfpart${seeded.entryLinked.slice(-6)}`);
+
+    const [entryField] = await complexFormFields(page);
+    await entryField.getByRole('button', {name: 'Part of'}).click();
+    const picker = page.getByRole('dialog').first();
+    const headword = `cflate${seeded.entryLinked.slice(-6)}`;
+    // Results to start from, as the button to add a word is hidden while there are none and a search runs
+    await picker.getByPlaceholder('Find word...').fill(seeded.unlinked);
+    await expect(picker.getByRole('row', {name: seeded.unlinked})).toBeVisible();
+    await page.evaluate((held) => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const search = demoApi.searchEntries.bind(demoApi);
+      const released = new Promise<void>(resolve => Object.assign(window, {releaseSearch: resolve}));
+      demoApi.searchEntries = async (query, options) => {
+        if (query === held) {
+          Object.assign(window, {searchHeld: true});
+          await released;
+        }
+        return search(query, options);
+      };
+    }, headword);
+    await picker.getByPlaceholder('Find word...').fill(headword);
+    await page.waitForFunction(() => 'searchHeld' in window);
+    await picker.getByRole('button', {name: 'Add new word'}).click();
+    const newWord = page.getByRole('dialog', {name: 'New Word'});
+    await newWord.getByRole('button', {name: 'Add Word'}).click();
+    await expect(newWord).toBeHidden();
+    await expect(picker.getByRole('row', {name: headword})).toHaveCount(1);
+
+    await page.evaluate(() => (window as unknown as {releaseSearch: () => void}).releaseSearch());
+
+    await expect(picker.getByRole('row', {name: seeded.unlinked})).toHaveCount(0);
+    await expect(picker.getByRole('row', {name: headword})).toHaveCount(1);
+    await expect(picker.getByRole('row', {name: headword})).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('a custom view shows the sense field with the entry field', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();

@@ -100,4 +100,15 @@ test.describe('Missing filter', () => {
 
     await expect(entryRow(headword)).toHaveCount(0);
   });
+
+  test('the options and the chosen one follow the language', async () => {
+    const {page} = projectPage;
+    await page.evaluate(() => localStorage.setItem('locale', 'fr'));
+    await page.reload();
+    await page.getByRole('button', {name: 'Basculer les filtres'}).click();
+    await page.getByRole('button', {name: 'Entrées manquantes...'}).click();
+    await expect(page.getByRole('option', {name: 'Semantic domain'})).toHaveCount(0);
+    await page.getByRole('option', {name: 'Domaine sémantique'}).click();
+    await expect(page.getByRole('button', {name: /Domaine sémantique/})).toBeVisible();
+  });
 });

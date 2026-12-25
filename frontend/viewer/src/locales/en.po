@@ -2548,10 +2548,12 @@ msgstr "Example fields"
 msgid "Example sentence"
 msgstr "Example sentence"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Example sentences"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
 msgstr "Example translations"
@@ -4390,6 +4392,7 @@ msgstr "part of speech"
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "Part of speech"
 
@@ -4715,6 +4718,7 @@ msgstr "publication"
 #. Used to organize entries by which publication(s) they should appear in
 #: src/lib/restore/use-restore-entry.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Publication"
 msgstr "Publication"
 
@@ -5412,6 +5416,7 @@ msgstr "semantic domain"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/restore/use-restore-entry.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Semantic domain"
 msgstr "Semantic domain"
 
@@ -5474,6 +5479,7 @@ msgstr "senses"
 
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Senses"
 msgstr "Senses"
 

@@ -493,11 +493,13 @@ public partial class CrdtProjectsService(
 
     private static string SanitizeForLog(string value) => value.ReplaceLineEndings(string.Empty);
 
-    public async Task DeleteProject(string code)
+    /// <param name="onDeleted">Called once the database is gone, even if deleting the media then fails</param>
+    public async Task DeleteProject(string code, Action<CrdtProject>? onDeleted = null)
     {
         var project = GetProject(code) ?? throw new InvalidOperationException($"Project '{code}' not found");
         // db first: if it can't be deleted, the project stays usable with its not-yet-uploaded media
         await EnsureDeleteProject(project.DbPath);
+        onDeleted?.Invoke(project);
         var projectResourceCachePath = config.Value.ProjectResourceCachePath(project.Name);
         if (Directory.Exists(projectResourceCachePath)) Directory.Delete(projectResourceCachePath, true);
         DeleteProjectFolderIfEmpty(project);

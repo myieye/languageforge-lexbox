@@ -2553,10 +2553,12 @@ msgstr ""
 msgid "Example sentence"
 msgstr "Contoh kalimat"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Contoh kalimat"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
 msgstr ""
@@ -4395,6 +4397,7 @@ msgstr ""
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "Bagian dari pidato"
 
@@ -4720,6 +4723,7 @@ msgstr ""
 #. Used to organize entries by which publication(s) they should appear in
 #: src/lib/restore/use-restore-entry.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Publication"
 msgstr "Publikasi"
 
@@ -5417,6 +5421,7 @@ msgstr ""
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/restore/use-restore-entry.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Semantic domain"
 msgstr "Domain semantik"
 
@@ -5479,6 +5484,7 @@ msgstr ""
 
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Senses"
 msgstr ""
 
