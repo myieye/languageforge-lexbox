@@ -90,6 +90,7 @@ public class ReversalEntryTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
             Id = entry.Guid,
             WritingSystem = "es",
             ParentId = parent.Guid,
+            Order = 1,
             Form = { { "en", "apple" }, { "es", "manzana" } },
             PartOfSpeechId = posId,
             SenseIds = [b.Guid, a.Guid]
@@ -133,6 +134,7 @@ public class ReversalEntryTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
             (apple.Guid, fruit.Guid),
             (redApple.Guid, apple.Guid),
             (fig.Guid, fruit.Guid));
+        entries.Select(e => e.Order).Should().Equal(0, 1, 2, 1, 3);
         entries.Should().OnlyContain(e => e.WritingSystem == "es");
     }
 
@@ -161,14 +163,29 @@ public class ReversalEntryTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
     [InlineData("not a code!")]
     public async Task AnIndexWithoutAValidWritingSystemDoesNotBlockTheOthers(string? damagedCode)
     {
-        NewReversalEntry(NewIndex(damagedCode), "unreachable");
+        var unread = NewReversalEntry(NewIndex(damagedCode), "unreachable");
+        var unreadSubentry = NewSubentry(unread, "unreachable too");
         var french = NewReversalEntry(NewIndex("fr"), "fruit");
 
         (await Api.GetReversalEntries("fr").ToArrayAsync()).Should().ContainSingle().Which.Id.Should().Be(french.Guid);
+        (await Api.GetReversalEntries().ToArrayAsync()).Should().ContainSingle().Which.Id.Should().Be(french.Guid);
 
-        // skipping the damaged index here would look like its entries were deleted
-        var readAll = async () => await Api.GetReversalEntries().ToArrayAsync();
-        await readAll.Should().ThrowAsync<ArgumentException>();
+        // otherwise skipping the index would look to a sync like its entries were deleted
+        ((FwDataMiniLcmApi)BaseApi).ReadReversalEntries().UnreadIds.Should().BeEquivalentTo([unread.Guid, unreadSubentry.Guid]);
+    }
+
+    [Fact]
+    public async Task WritingIsNotSupported()
+    {
+        var entry = NewReversalEntry(NewIndex("es"), "fruit");
+        var read = (await Api.GetReversalEntry(entry.Guid))!;
+
+        await ShouldNotBeSupported(() => Api.CreateReversalEntries([read]));
+        await ShouldNotBeSupported(() => Api.UpdateReversalEntry(read, read with { PartOfSpeechId = Guid.NewGuid() }));
+        await ShouldNotBeSupported(() => Api.DeleteReversalEntry(read.Id));
+
+        static async Task ShouldNotBeSupported(Func<Task> write) =>
+            await write.Should().ThrowAsync<NotSupportedException>().WithMessage("Reversal entries*");
     }
 
     [Fact]

@@ -1,4 +1,17 @@
 ﻿Model: 
+  EntityType: ReversalEntrySense
+    Properties: 
+      SenseId (Guid) Required PK AfterSave:Throw
+      ReversalEntryId (Guid) Required PK AfterSave:Throw
+    Keys: 
+      SenseId, ReversalEntryId PK
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: ReversalEntrySense
+      Relational:ViewName: 
+      Relational:ViewSchema: 
   EntityType: UnreadComment
     Properties: 
       CommentId (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
@@ -354,6 +367,34 @@
       Relational:Schema: 
       Relational:SqlQuery: 
       Relational:TableName: Publication
+      Relational:ViewName: 
+      Relational:ViewSchema: 
+  EntityType: ReversalEntry
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      DeletedAt (DateTimeOffset?)
+      Form (MultiString) Required
+        Annotations: 
+          Relational:ColumnType: jsonb
+      Order (double) Required
+      ParentId (Guid?)
+      PartOfSpeechId (Guid?)
+      SenseIds (List<Guid>) Required
+        Annotations: 
+          Relational:ColumnType: jsonb
+      SnapshotId (no field, Guid?) Shadow FK Index
+      WritingSystem (WritingSystemId) Required
+    Keys: 
+      Id PK
+    Foreign keys: 
+      ReversalEntry {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+    Indexes: 
+      SnapshotId Unique
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: ReversalEntry
       Relational:ViewName: 
       Relational:ViewSchema: 
   EntityType: SemanticDomain

@@ -108,7 +108,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     internal static void AssertSnapshotsAreEquivalent(ProjectSnapshot expected, ProjectSnapshot actual)
     {
-        var excludeOrderTypes = new[] { typeof(Sense), typeof(ExampleSentence), typeof(Picture), typeof(ComplexFormComponent), typeof(WritingSystem) };
+        var excludeOrderTypes = new[] { typeof(Sense), typeof(ExampleSentence), typeof(Picture), typeof(ComplexFormComponent), typeof(WritingSystem), typeof(ReversalEntry) };
         var excludeIds = new[] { typeof(ComplexFormComponent), typeof(WritingSystem) };
         actual.Should().BeEquivalentTo(expected,
             options =>
@@ -119,6 +119,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
                     .WithoutStrictOrderingFor(x => x.SemanticDomains)
                     .WithoutStrictOrderingFor(x => x.ComplexFormTypes)
                     .WithoutStrictOrderingFor(x => x.MorphTypes)
+                    .WithoutStrictOrderingFor(x => x.ReversalEntries)
                     //when excluding properties consider https://github.com/sillsdev/languageforge-lexbox/issues/1912
                     .Using<double>(Exclude)
                     .When(info => info.RuntimeType == typeof(double) && info.Path.EndsWith(".Order") && excludeOrderTypes.Contains(info.ParentType))

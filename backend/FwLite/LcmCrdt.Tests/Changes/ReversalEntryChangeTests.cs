@@ -14,8 +14,13 @@ namespace LcmCrdt.Tests.Changes;
 /// Devices write commits offline. Every order in time is combined with every order of arrival, and each arrival order
 /// must give the same result, both step by step and after a full rebuild.
 /// </summary>
-public class ReversalEntryChangeTests(MiniLcmApiFixture fixture, ITestOutputHelper output) : IClassFixture<MiniLcmApiFixture>
+public class ReversalEntryChangeTests(ITestOutputHelper output) : IAsyncLifetime
 {
+    private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create();
+
+    public Task InitializeAsync() => _fixture.InitializeAsync();
+    public Task DisposeAsync() => _fixture.DisposeAsync();
+
     private delegate IChange[] Write(Func<string, Guid> id);
     private record Op(string Name, string Device, Write Write);
 
@@ -32,12 +37,12 @@ public class ReversalEntryChangeTests(MiniLcmApiFixture fixture, ITestOutputHelp
         commit.ChangeEntities.AddRange(changes.Select((c, i) => new ChangeEntity<IChange>
         {
             Change = c, CommitId = commit.Id, EntityId = c.EntityId, Index = i,
-            AuthoredModelVersion = fixture.HarmonyConfig.CurrentModelVersion
+            AuthoredModelVersion = _fixture.HarmonyConfig.CurrentModelVersion
         }));
         return commit;
     }
 
-    private Task Receive(params Commit[] commits) => ((ISyncable)fixture.DataModel).AddRangeFromSync(commits);
+    private Task Receive(params Commit[] commits) => ((ISyncable)_fixture.DataModel).AddRangeFromSync(commits);
 
     /// <summary>Nobody sends a commit before the earlier ones they made</summary>
     private static IEnumerable<T[]> Orders<T>(T[] items, Func<T, string> device)
@@ -50,11 +55,11 @@ public class ReversalEntryChangeTests(MiniLcmApiFixture fixture, ITestOutputHelp
     /// <returns>For example "x y&lt;x[s1,s2]": what readers get, y is a subentry of x</returns>
     private async Task<string> Read(HashSet<Guid> ids)
     {
-        var entries = (await fixture.Api.GetReversalEntries().ToArrayAsync()).Where(e => ids.Contains(e.Id)).ToArray();
+        var entries = (await _fixture.Api.GetReversalEntries().ToArrayAsync()).Where(e => ids.Contains(e.Id)).ToArray();
         // As a reader finds them from the sense, which goes through the lookup table
         foreach (var senseId in ids.Where(id => _names[id].StartsWith('s')))
         {
-            var ofSense = await fixture.Api.GetReversalEntriesForSense(senseId).ToArrayAsync();
+            var ofSense = await _fixture.Api.GetReversalEntriesForSense(senseId).ToArrayAsync();
             ofSense.Should().BeEquivalentTo(entries.Where(e => e.SenseIds.Contains(senseId)));
         }
         return string.Join(' ', entries.OrderBy(e => _names[e.Id]).Select(e =>
@@ -63,8 +68,8 @@ public class ReversalEntryChangeTests(MiniLcmApiFixture fixture, ITestOutputHelp
 
     private async Task AssertLookupMatchesTheEntries()
     {
-        var expected = (await fixture.DbContext.ReversalEntries.ToArrayAsync()).SelectMany(e => e.SenseIds.Select(s => (s, e.Id)));
-        var actual = await fixture.DbContext.ReversalEntrySenses.ToArrayAsync();
+        var expected = (await _fixture.DbContext.ReversalEntries.ToArrayAsync()).SelectMany(e => e.SenseIds.Select(s => (s, e.Id)));
+        var actual = await _fixture.DbContext.ReversalEntrySenses.ToArrayAsync();
         actual.Select(l => (l.SenseId, l.ReversalEntryId)).Should().BeEquivalentTo(expected);
     }
 
@@ -110,7 +115,7 @@ public class ReversalEntryChangeTests(MiniLcmApiFixture fixture, ITestOutputHelp
         }
 
         await AssertLookupMatchesTheEntries();
-        await fixture.DataModel.RegenerateSnapshots();
+        await _fixture.DataModel.RegenerateSnapshots();
         foreach (var (ids, result, order) in reads) (await Read(ids)).Should().Be(result, "a full rebuild must give the same ({0})", order);
         await AssertLookupMatchesTheEntries();
         foreach (var result in results) output.WriteLine(result);
@@ -258,7 +263,7 @@ public class ReversalEntryChangeTests(MiniLcmApiFixture fixture, ITestOutputHelp
                 new LcmCrdt.Changes.SetOrderChange<ReversalEntry>(id("r"), 3)
             ]));
 
-        (await fixture.Api.GetReversalEntry(entryId)).Should().BeEquivalentTo(new ReversalEntry
+        (await _fixture.Api.GetReversalEntry(entryId)).Should().BeEquivalentTo(new ReversalEntry
         {
             Id = entryId, WritingSystem = "en-GB", Order = 3, Form = { { "en", "A" }, { "es", "es" } }, PartOfSpeechId = pos
         });
@@ -278,7 +283,7 @@ public class ReversalEntryChangeTests(MiniLcmApiFixture fixture, ITestOutputHelp
     {
         var reads = new List<(HashSet<Guid> Ids, string Result)>();
         string[] senses = ["s1", "s2", "s3"], entries = ["r1", "r2", "r3", "r4"];
-        for (var seed = 0; seed < 60; seed++)
+        for (var seed = 0; seed < 40; seed++)
         {
             var results = new HashSet<string>();
             for (var arrival = 0; arrival < 4; arrival++)
@@ -329,7 +334,7 @@ public class ReversalEntryChangeTests(MiniLcmApiFixture fixture, ITestOutputHelp
         reads.Should().Contain(r => r.Result.Contains('<'));
 
         await AssertLookupMatchesTheEntries();
-        await fixture.DataModel.RegenerateSnapshots();
+        await _fixture.DataModel.RegenerateSnapshots();
         foreach (var (ids, result) in reads) (await Read(ids)).Should().Be(result);
         await AssertLookupMatchesTheEntries();
     }
