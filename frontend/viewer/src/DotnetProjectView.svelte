@@ -42,9 +42,15 @@
   let projectName = $state<string>(code);
   let projectScope: IProjectScope;
   let serviceLoaded = $state(false);
-  // e.g. the saved last page points at a project that was deleted
+  // e.g. the saved last page points at a project that was deleted, or another window deletes it while it's open here
   let notFound = $state(false);
   let destroyed = false;
+  let deleted = false;
+  if (untrack(() => projectType) === 'crdt') onDestroy(useEventBus().onProjectDeleted(code, () => {
+    // The editor saves unsaved text when it closes, and SQLite would create an empty project file for that
+    deleted = true;
+    notFound = true;
+  }));
   let endOpeningNotice: (() => void) | undefined;
   onMount(async () => {
     console.debug('ProjectView mounted');
@@ -77,17 +83,17 @@
     }
     let historyService: IHistoryServiceJsInvokable | undefined = undefined;
     if (projectScope.historyService) {
-      historyService = wrapInProxy(projectScope.historyService, DotnetService.HistoryService);
+      historyService = wrapInProxy(projectScope.historyService, DotnetService.HistoryService, () => deleted);
     }
     let syncService: ISyncServiceJsInvokable | undefined = undefined;
     if (projectScope.syncService) {
-      syncService = wrapInProxy(projectScope.syncService, DotnetService.SyncService);
+      syncService = wrapInProxy(projectScope.syncService, DotnetService.SyncService, () => deleted);
     }
     let mediaFilesService: IMediaFilesServiceJsInvokable | undefined = undefined;
     if (projectScope.mediaFilesService) {
-      mediaFilesService = wrapInProxy(projectScope.mediaFilesService, DotnetService.MediaFilesService);
+      mediaFilesService = wrapInProxy(projectScope.mediaFilesService, DotnetService.MediaFilesService, () => deleted);
     }
-    const api = wrapInProxy(projectScope.miniLcm, DotnetService.MiniLcmApi);
+    const api = wrapInProxy(projectScope.miniLcm, DotnetService.MiniLcmApi, () => deleted);
     projectContext.setup({
       api,
       historyService,

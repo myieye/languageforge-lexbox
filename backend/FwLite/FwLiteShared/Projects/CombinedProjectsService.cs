@@ -279,7 +279,9 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         return Task.Run(async () =>
         {
             await startupProjectWarmup.WaitUntilDone();
+            var project = crdtProjectsService.GetProject(code) ?? throw new InvalidOperationException($"Project '{code}' not found");
             await crdtProjectsService.DeleteProject(code);
+            projectEventBus.PublishEvent(project, new ProjectDeletedEvent());
         });
     }
 

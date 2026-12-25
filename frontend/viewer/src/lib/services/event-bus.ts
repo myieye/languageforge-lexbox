@@ -108,6 +108,15 @@ export class EventBus {
     });
   }
 
+  /** Not tied to a component's lifecycle: the caller must call the returned unsubscribe. Only CRDT projects can be deleted. */
+  public onProjectDeleted(projectCode: string, callback: () => void): () => void {
+    return this.onEvent(event => {
+      if (isProjectEvent(event) && event.project.name === projectCode && event.event.type === FwEventType.ProjectDeleted) {
+        callback();
+      }
+    });
+  }
+
   public getLastEvent<T extends IFwEvent>(projectCode: string, eventType: FwEventType): T | undefined {
     return this._lastEventCache[projectCode]?.[eventType] as T;
   }
