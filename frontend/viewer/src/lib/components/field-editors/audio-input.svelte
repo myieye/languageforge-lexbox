@@ -43,9 +43,8 @@
   const missingDuration = $derived(zeroDuration.replaceAll('0', '‒')); // <=  this "figure dash" is supposed to be the dash closest to the width of a number
   export const LOADER_ERROR_HANDLED = Symbol();
 
-  /** For the parent of a text input and a compact AudioInput: the text stops before the buttons */
-  export const fieldWithAudioClass =
-    'relative min-w-0 [&:has(>[data-audio-buttons="1"])_:is(input,.ProseMirror)]:pe-11 [&:has(>[data-audio-buttons="2"])_:is(input,.ProseMirror)]:pe-19';
+  /** Lab: the recording sits beside the texts, so the texts leave room for it */
+  export const fieldWithAudioClass = 'relative min-w-0';
 </script>
 
 <script lang="ts">
@@ -386,7 +385,7 @@
     </div>
   {:else if compact}
     {#if audioId || !readonly}
-      <div data-audio-buttons={audioId ? 2 : 1} class="absolute end-1 top-1 flex gap-0.5">
+      <div data-audio-buttons={audioId ? 2 : 1} class="absolute start-full ms-4 top-1 flex gap-0.5">
         <!-- One button for all states, so the focus stays when a recording is saved, loaded or removed -->
         <Button
           bind:ref={mainButton}

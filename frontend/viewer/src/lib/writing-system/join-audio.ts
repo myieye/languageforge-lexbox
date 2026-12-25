@@ -10,7 +10,7 @@ export type AudioTarget<T extends WritingSystem> = {
 };
 
 export type FieldRow<T extends WritingSystem> =
-  | {kind: 'text'; ws: T; /** Belongs to this text only */ audio?: AudioTarget<T>}
+  | {kind: 'text'; ws: T; /** Belongs to this text only */ audio?: AudioTarget<T>; bracket?: 'start' | 'middle' | 'end' | 'passing'}
   | {kind: 'audio'; ws: T; audio: AudioTarget<T>};
 
 /**
@@ -56,4 +56,25 @@ export function joinAudio<T extends WritingSystem>(shown: readonly T[]): FieldRo
 /** What to call it: a recording that is shown inside a text goes by the name of the text */
 export function audioLabel<T extends WritingSystem & {readonly abbreviation: string}>({ws, writtenAs}: AudioTarget<T>) {
   return (writtenAs.length === 1 ? writtenAs[0] : ws).abbreviation;
+}
+
+/** Lab version 2: a recording of several texts sits beside them, at the first one, with a bracket down to the last */
+export function besideAudio<T extends WritingSystem>(rows: FieldRow<T>[]): FieldRow<T>[] {
+  let result = rows;
+  for (const shared of rows) {
+    if (shared.kind !== 'audio' || !shared.audio.writtenAs.length) continue;
+    const texts = shared.audio.writtenAs;
+    const first = rows.findIndex((row) => row.ws === texts[0]);
+    const last = rows.findIndex((row) => row.ws === texts.at(-1));
+    result = result
+      .map((row): FieldRow<T> => {
+        const index = rows.findIndex((other) => other.ws === row.ws);
+        if (row.kind !== 'text' || index < first || index > last) return row;
+        if (index === first) return {...row, audio: shared.audio, bracket: 'start'};
+        if (index === last) return {...row, bracket: 'end'};
+        return {...row, bracket: texts.includes(row.ws) ? 'middle' : 'passing'};
+      })
+      .filter((row) => row.ws !== shared.ws);
+  }
+  return result;
 }
