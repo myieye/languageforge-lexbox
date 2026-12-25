@@ -1727,6 +1727,11 @@ public class FwDataMiniLcmApi(
                 {
                     foreach (var subsense in lexSense.SensesOS) _separatedParents[subsense.Guid] = lexSense.Guid;
                     PromoteSubsenses(lexSense);
+                    // LibLCM gives the words of texts a form of the new entry only if the sense goes
+                    // straight from the top level of one entry to that of another
+                    var oldSenses = lexSense.Entry.SensesOS;
+                    if (lexSense.Owner is ILexSense) oldSenses.Insert(oldSenses.Count, lexSense);
+                    lexEntry.SensesOS.Insert(0, lexSense);
                 }
                 InsertSense(lexEntry, lexSense, between);
             });
