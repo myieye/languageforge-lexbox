@@ -89,6 +89,30 @@ public class HistoryServiceChangeContextTests(ITestOutputHelper output) : Histor
     }
 
     [Fact]
+    public async Task HistoryOfAVariantOfASense_HasTheEntryTheSenseWasInThen()
+    {
+        var variantId = await CreateEntry("colour");
+        var mainId = await CreateEntry("color");
+        var laterId = await CreateEntry("hue");
+        var senseId = await CreateSense(mainId, "hue", 1);
+        var linkId = Guid.NewGuid();
+        var add = await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, null, senseId), Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, laterId, 1), Meta());
+        var edit = await DataModel.AddChange(ClientId, new JsonPatchChange<Variant>(linkId, new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true)), Meta());
+
+        var added = await Service.LoadChangeContext(add.Id, 0);
+        ((Variant)added.Snapshot!).MainEntryId.Should().Be(mainId);
+        ((Variant)added.CurrentSnapshot!).MainEntryId.Should().Be(laterId);
+        ((Variant)(await Service.LoadChangeContext(edit.Id, 0)).PreviousSnapshot!).MainEntryId.Should().Be(laterId);
+        ((Variant)await Service.GetObject(add.Id, linkId)).MainEntryId.Should().Be(mainId);
+        ((Variant)await Service.GetObject(edit.Id, linkId)).MainEntryId.Should().Be(laterId);
+        var history = await Service.GetHistory(linkId).ToArrayAsync();
+        history.Select(h => ((Variant?)h.Entity)?.MainEntryId).OfType<Guid>().Should().Equal(mainId, laterId);
+        foreach (var item in history.Where(h => h.SnapshotId is not null))
+            ((Variant)(await Service.GetSnapshot(item.SnapshotId!.Value))!.Entity.DbObject).MainEntryId.Should().Be(((Variant)item.Entity!).MainEntryId);
+    }
+
+    [Fact]
     public async Task LoadChangeContext_EditedSince_CurrentSnapshotHasTheLaterValue()
     {
         var entryId = await CreateEntry("run");
