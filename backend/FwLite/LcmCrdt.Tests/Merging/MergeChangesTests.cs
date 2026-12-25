@@ -3,6 +3,7 @@ using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
 using MiniLcm.Media;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using SystemTextJsonPatch;
 
 namespace LcmCrdt.Tests.Merging;
@@ -170,12 +171,16 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().StartWith("A[publication type]#t(a1[domain]#ta:ea+pa) B(b1:eb+pb)");
     }
 
-    [Fact]
-    public async Task APictureThatWasRemoved_DoesntComeBackWithTheSameMergeBySomebodyElse()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APictureThatWasRemoved_DoesntComeBackWithTheSameMergeBySomebodyElse(bool sameTime)
     {
-        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
-        await devices.Ann.Commit(devices.Now(), new RemoveSensePictureChange(Id("pa"), Id("b1")));
-        await devices.Ben.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        var time = devices.Now();
+        HybridDateTime Next(int counter) => sameTime ? new(time, counter) : new(devices.Now(), 0);
+        await devices.Ann.Commit(Next(0), Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(Next(1), new RemoveSensePictureChange(Id("pa"), Id("b1")));
+        await devices.Ben.Commit(Next(2), Merge("A", "B", ("a1", "b1")));
         (await Result()).Should().StartWith("B#t(b1#ta:ea:eb+pb)");
     }
 

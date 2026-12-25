@@ -21,7 +21,7 @@ public class TakeMergedChange<T>(Guid entityId, Guid fromId) : EditChange<T>(ent
     {
         if (entity.DeletedAt is not null) return;
         if (await context.GetSnapshot(FromId) is not { Entity.DbObject: T merged }) return;
-        if (merged.MergedIntoId != entity.Id || merged.DeletedAt != context.Commit.DateTime) return;
+        if (merged.MergedIntoId != entity.Id || merged.MergedInCommitId != context.Commit.Id) return;
         switch (entity, merged)
         {
             case (Sense sense, Sense from):

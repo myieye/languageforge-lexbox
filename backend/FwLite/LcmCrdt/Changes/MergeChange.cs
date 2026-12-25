@@ -25,6 +25,7 @@ public class MergeChange<T>(Guid entityId, Guid intoId) : EditChange<T>(entityId
 
         entity.DeletedAt = context.Commit.DateTime;
         entity.MergedIntoId = IntoId;
+        entity.MergedInCommitId = context.Commit.Id;
     }
 
     private static async ValueTask<bool> StillHasSomething(T entity, IChangeContext context)

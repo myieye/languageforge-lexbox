@@ -68,7 +68,9 @@ public class MergeDevices : IAsyncLifetime
         /// <summary>The latest commit this device has seen in the tests that simulate clocks</summary>
         public DateTimeOffset LastSeen { get; set; } = Start;
 
-        public async Task Commit(DateTimeOffset time, params IChange[] changes)
+        public Task Commit(DateTimeOffset time, params IChange[] changes) => Commit(new HybridDateTime(time, 0), changes);
+
+        public async Task Commit(HybridDateTime time, params IChange[] changes)
         {
             var commit = SyncedCommit.Create(time, changes);
             var version = Fixture.HarmonyConfig.ModelVersionBuilder.Versions[^1].Number;

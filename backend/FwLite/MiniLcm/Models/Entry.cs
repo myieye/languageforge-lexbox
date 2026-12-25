@@ -14,11 +14,13 @@ public record Entry : IObjectWithId<Entry>, IMergeable
         set
         {
             field = value;
-            if (value is null) MergedIntoId = null;
+            if (value is null) MergedIntoId = MergedInCommitId = null;
         }
     }
     [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? MergedIntoId { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? MergedInCommitId { get; set; }
 
     public virtual MultiString LexemeForm { get; set; } = new();
 
@@ -101,6 +103,7 @@ public record Entry : IObjectWithId<Entry>, IMergeable
             Id = Id,
             DeletedAt = DeletedAt,
             MergedIntoId = MergedIntoId,
+            MergedInCommitId = MergedInCommitId,
             LexemeForm = LexemeForm.Copy(),
             CitationForm = CitationForm.Copy(),
             LiteralMeaning = LiteralMeaning.Copy(),

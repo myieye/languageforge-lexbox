@@ -257,7 +257,7 @@ public static class LcmCrdtKernel
             .CustomAdapter<IObjectWithId, MiniLcmCrdtAdapter>()
             .Add<Entry>(builder =>
             {
-                builder.Ignore(e => e.MergedIntoId); // only a deleted entry has it, and those have no row
+                builder.Ignore(e => e.MergedIntoId).Ignore(e => e.MergedInCommitId); // only a deleted entry has them, and those have no row
                 builder.HasMany(e => e.Components)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
@@ -291,7 +291,7 @@ public static class LcmCrdtKernel
             })
             .Add<Sense>(builder =>
             {
-                builder.Ignore(s => s.MergedIntoId);
+                builder.Ignore(s => s.MergedIntoId).Ignore(s => s.MergedInCommitId);
                 builder.HasMany<ComplexFormComponent>()
                     .WithOne()
                     .HasForeignKey(c => c.ComponentSenseId)

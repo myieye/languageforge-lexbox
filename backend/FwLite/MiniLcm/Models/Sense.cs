@@ -16,11 +16,13 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IMergeable, IRepointable
         set
         {
             field = value;
-            if (value is null) MergedIntoId = null;
+            if (value is null) MergedIntoId = MergedInCommitId = null;
         }
     }
     [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? MergedIntoId { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? MergedInCommitId { get; set; }
     public Guid EntryId { get; set; }
     public virtual RichMultiString Definition { get; set; } = new();
     public virtual MultiString Gloss { get; set; } = new();
@@ -66,6 +68,7 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IMergeable, IRepointable
             Order = Order,
             DeletedAt = DeletedAt,
             MergedIntoId = MergedIntoId,
+            MergedInCommitId = MergedInCommitId,
             Definition = Definition.Copy(),
             Gloss = Gloss.Copy(),
             PartOfSpeech = PartOfSpeech?.Copy(),
