@@ -49,6 +49,26 @@ public interface IMiniLcmReadApi
     {
         return Task.FromResult(new ReadFileResponse(ReadFileResult.NotSupported));
     }
+    /// <summary>
+    /// Streams the reversal entries of one index, or of every index. A subentry comes after its parent, and the
+    /// subentries of one parent come in their stored order. Top-level entries have no stored order.
+    /// </summary>
+    IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
+    {
+        throw new NotSupportedException("Reversal entries are only supported by FieldWorks projects");
+    }
+    Task<ReversalEntry?> GetReversalEntry(Guid id)
+    {
+        throw new NotSupportedException("Reversal entries are only supported by FieldWorks projects");
+    }
+    /// <summary>
+    /// The reversal entries that lead to the sense, from every index, each once and in no particular order.
+    /// Empty if there is no such sense.
+    /// </summary>
+    IAsyncEnumerable<ReversalEntry> GetReversalEntriesForSense(Guid senseId)
+    {
+        throw new NotSupportedException("Reversal entries are only supported by FieldWorks projects");
+    }
     IAsyncEnumerable<CustomView> GetCustomViews()
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
