@@ -3,6 +3,7 @@
   import * as Alert from '$lib/components/ui/alert';
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
+  import {useProjectContext} from '$project/project-context.svelte';
   import {useFeatures} from '$lib/services/feature-service';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
@@ -13,8 +14,12 @@
     restore: () => Promise<void>;
   } = $props();
 
+  const projectContext = useProjectContext();
   const features = useFeatures();
   const viewService = useViewService();
+  // FieldWorks projects have no history: the entry is created again from what FieldWorks Lite knows of it
+  const recreates = $derived(projectContext.projectType === 'fwdata');
+  const showNote = $derived(recreates || deletionSynced);
   const entity = $derived(pt($t`entry`, $t`word`, viewService.currentView));
   const noteId = $props.id();
   let restoring = $state(false);
@@ -38,13 +43,13 @@
       </span>
       {#if features.write}
         <Button size="sm" variant="secondary" loading={restoring} onclick={onRestore}
-                aria-describedby={deletionSynced ? noteId : undefined}>
+                aria-describedby={showNote ? noteId : undefined}>
           {$t`Restore`}
         </Button>
       {/if}
     </div>
-    {#if deletionSynced && features.write}
-      <RestoreNote id={noteId} />
+    {#if showNote && features.write}
+      <RestoreNote id={noteId} {recreates} />
     {/if}
   </Alert.Description>
 </Alert.Root>

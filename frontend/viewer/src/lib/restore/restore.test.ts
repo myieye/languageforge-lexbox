@@ -23,10 +23,15 @@ describe('restoring a deleted entry', () => {
     vi.restoreAllMocks();
   });
 
-  async function show({write = true, deletionSynced = false, leftOut = [] as IRestoredEntry['leftOut']} = {}) {
+  async function show({write = true, deletionSynced = false, projectType = 'crdt', leftOut = []}: {
+    write?: boolean;
+    deletionSynced?: boolean;
+    projectType?: 'crdt' | 'fwdata';
+    leftOut?: IRestoredEntry['leftOut'];
+  } = {}) {
     const restoreEntry = vi.fn((_: string) => Promise.resolve({entry: {} as IEntry, leftOut}));
     const host = (await import('./test/RestoreHost.svelte')).default;
-    app = mount(host, {target: document.body, props: {restoreEntry, write, deletionSynced}});
+    app = mount(host, {target: document.body, props: {restoreEntry, write, deletionSynced, projectType}});
     flushSync();
     return restoreEntry;
   }
@@ -64,11 +69,26 @@ describe('restoring a deleted entry', () => {
     expect(document.body.textContent).not.toContain('may be gone');
   });
 
+  it('says beside the button what cannot come back in a FieldWorks project', async () => {
+    await show({projectType: 'fwdata'});
+    await vi.waitFor(() => expect(button('Restore')).toBeDefined());
+    const describedby = button('Restore')!.getAttribute('aria-describedby');
+    expect(describedby).toBeTruthy();
+    expect(document.getElementById(describedby!)?.textContent).toContain("can't come back");
+    expect(document.body.textContent).not.toContain('may be gone');
+  });
+
   it('says the entry was deleted without offering Restore to people who cannot edit', async () => {
     await show({write: false, deletionSynced: true});
     await vi.waitFor(() => expect(document.body.textContent).toMatch(/This \w+ was deleted/));
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(button('Restore')).toBeUndefined();
     expect(document.body.textContent).not.toContain('may be gone');
+    await unmount(app!);
+    document.body.innerHTML = '';
+    await show({write: false, projectType: 'fwdata'});
+    await vi.waitFor(() => expect(document.body.textContent).toMatch(/This \w+ was deleted/));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(document.body.textContent).not.toContain("can't come back");
   });
 });

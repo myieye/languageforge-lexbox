@@ -4121,6 +4121,11 @@ msgstr "다시 시작"
 msgid "Restore"
 msgstr "복원"
 
+#. Note beside the Restore button of a deleted entry/word in a FieldWorks Classic project, which FieldWorks Lite edits directly. "Restore" is the button's label.
+#: src/lib/restore/RestoreNote.svelte
+msgid "Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
+msgstr ""
+
 #. Badge on a change in Activity that brought back something that was deleted
 #: src/lib/activity/ActivityChangeHeader.svelte
 msgid "Restored"

@@ -70,6 +70,12 @@ Some things may not come back:
 - A meaning, example sentence or link that someone added to the word while offline, if it reaches you
   only after you restored the word. Ask them to add it again.
 
+If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
+You can only choose **Restore** while the deleted word is still open. It adds the word again with
+what FieldWorks Lite shows. Everything that only FieldWorks Classic knows is lost, such as
+pronunciations, grammar notes, the creation date and links from texts. To get
+that back, use a FieldWorks backup from before the deletion.
+
 ## Is my work safe if my phone or computer breaks?
 
 Anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,
