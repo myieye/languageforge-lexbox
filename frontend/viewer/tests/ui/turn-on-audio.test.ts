@@ -123,6 +123,22 @@ test('there is one quiet microphone, on the word itself', async ({page}) => {
   await expect(page.locator('main, body').first().getByRole('button', {name: 'Turn on audio', exact: true})).toHaveCount(1);
 });
 
+for (const width of [320, 1280]) {
+  test(`long text stops before the microphone at ${width} pixels`, async ({page}) => {
+    await page.setViewportSize({width, height: 800});
+    const word = await openWord(page);
+    const input = word.getByRole('textbox').first();
+    await input.fill('a long text that goes on '.repeat(10));
+    const place = (await microphone(word).boundingBox())!;
+    const field = (await input.boundingBox())!;
+    const padding = await input.evaluate((element) => parseFloat(getComputedStyle(element).paddingRight));
+    expect(place.x).toBeGreaterThanOrEqual(field.x + field.width - padding);
+    expect(place.x + place.width).toBeLessThanOrEqual(field.x + field.width);
+    expect(place.y).toBeGreaterThanOrEqual(field.y);
+    expect(place.y + place.height).toBeLessThanOrEqual(field.y + field.height);
+  });
+}
+
 test('nobody is asked in a read-only project, or while adding a word', async ({page}) => {
   const word = await openWord(page);
   await expect(microphone(word)).toHaveCount(1);
