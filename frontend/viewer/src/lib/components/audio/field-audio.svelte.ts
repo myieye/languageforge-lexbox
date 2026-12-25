@@ -1,5 +1,4 @@
 import {onDestroy} from 'svelte';
-import {tryUseFieldBody} from '$lib/components/editor/field/field-root.svelte';
 import type {IEntry, IExampleSentence, ISense, IWritingSystem} from '$lib/dotnet-types';
 import {useSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
 import {useDialogsService} from '$lib/services/dialogs-service';
@@ -21,6 +20,7 @@ export interface FieldAudioRequest {
 }
 
 interface FieldAudioOptions {
+  field?: {fieldId?: FieldId; label?: string};
   readonly readonly: boolean;
   onSubmit: (wsId: string, audioId: string) => void;
 }
@@ -31,7 +31,6 @@ interface FieldAudioOptions {
  */
 export function useFieldAudio(options: FieldAudioOptions) {
   const dialogsService = useDialogsService();
-  const fieldProps = tryUseFieldBody();
   const subject = useSubjectContext();
   let gone = $state(false);
   onDestroy(() => (gone = true));
@@ -40,8 +39,8 @@ export function useFieldAudio(options: FieldAudioOptions) {
     dialogsService.addFieldAudio({
       // Fixed when the dialog opens: a sync can also change the rows and what belongs to what
       target,
-      fieldId: fieldProps?.fieldId,
-      fieldLabel: fieldProps?.label,
+      fieldId: options.field?.fieldId,
+      fieldLabel: options.field?.label,
       get subject() {
         return gone ? undefined : subject?.current;
       },

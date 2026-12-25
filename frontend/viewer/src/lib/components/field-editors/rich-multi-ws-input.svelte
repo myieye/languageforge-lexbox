@@ -54,6 +54,7 @@
   const rows = $derived(joinAudio(visibleWritingSystems));
 
   const addAudio = useFieldAudio({
+    field: fieldBodyProps,
     get readonly() {
       return readonly;
     },

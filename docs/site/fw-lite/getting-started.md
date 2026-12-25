@@ -73,6 +73,8 @@ save the recording. A recording has its own row instead when it is for several s
 then names, or when your view hides the text it belongs to. If there is no microphone, your
 project has no language for audio yet. You can add one in FieldWorks Classic.
 
+If someone else deletes the word or meaning while you record, you can still download the recording.
+
 :::tip[Used FieldWorks Classic before?]
 FieldWorks Lite says *word* and *meaning* where FieldWorks Classic says *entry* and
 *sense*, and its default view hides some fields. To see more fields, with their FieldWorks
