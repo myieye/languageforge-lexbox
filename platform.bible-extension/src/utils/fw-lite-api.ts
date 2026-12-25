@@ -5,6 +5,7 @@ import type {
   IEntry,
   IEntryFieldFilter,
   IEntryQuery,
+  IMorphType,
   IProjectModel,
   ISense,
   IWritingSystems,
@@ -238,6 +239,11 @@ export class FwLiteApi {
     const { code, type } = await this.checkLexiconCode(lexiconCode);
     const path = `mini-lcm/${type}/${code}/entry/${sanitizeUrlComponent(id)}`;
     return (await this.fetchPath(path)) as IEntry;
+  }
+
+  async getMorphTypes(lexiconCode?: string): Promise<IMorphType[]> {
+    const { code, type } = await this.checkLexiconCode(lexiconCode);
+    return (await this.fetchPath(`mini-lcm/${type}/${code}/morph-types`)) as IMorphType[];
   }
 
   async getSense(id: string, lexiconCode?: string): Promise<ISense> {

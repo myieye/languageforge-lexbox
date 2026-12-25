@@ -13,6 +13,7 @@ declare module 'lexicon' {
   /* eslint-disable @typescript-eslint/no-shadow */
 
   export type IEntry = import('@dotnet-types').IEntry;
+  export type IMorphType = import('@dotnet-types').IMorphType;
   export type IMultiString = import('@dotnet-types').IMultiString;
   export type IPartOfSpeech = import('@dotnet-types').IPartOfSpeech;
   export type IProjectModel = import('@dotnet-types').IProjectModel;
@@ -125,6 +126,16 @@ declare module 'lexicon' {
      *   lexicon's own order, or `undefined` when the lexicon is missing.
      */
     getWritingSystems(lexiconCode: string): Promise<IWritingSystems | undefined>;
+    /**
+     * The markers to put around a form, like the hyphen of a suffix. They can differ per lexicon.
+     *
+     * In each writing system, FW Lite's headword is the citation form as it is or, without one, the
+     * lexeme form between the `prefix` and `postfix` of the morph type whose `kind` is the entry's
+     * `morphType`.
+     *
+     * @returns Every morph type of the lexicon, or `undefined` when the lexicon is missing.
+     */
+    getMorphTypes(lexiconCode: string): Promise<IMorphType[] | undefined>;
     /**
      * @returns The created entry, including any IDs minted by the lexicon, or `undefined` when the
      *   lexicon is missing. Rejects when the backend refuses the entry.
