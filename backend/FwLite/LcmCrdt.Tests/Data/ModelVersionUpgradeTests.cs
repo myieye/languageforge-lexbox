@@ -4,6 +4,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using MiniLcm.Media;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
@@ -234,7 +235,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
 
     /// <summary>
     /// An app at version 4 keeps both words, and adds things to the one that a newer app merged. After its upgrade it has what
-    /// the newer app has all along.
+    /// the newer app has all along. It stores the changes it doesn't know in camelCase, as they came from the server.
     /// </summary>
     [Fact]
     public async Task AMergeStoredByVersion4_IsAppliedAfterTheUpgrade()
@@ -243,8 +244,21 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         await AddLink(other, source);
         await Apply(
             new RepointChange<Sense>(source.Senses[0].Id, source.Id, target.Id, 2),
-            new RepointChange<ComplexFormComponent>((await _fixture.DbContext.ComplexFormComponents.SingleAsync()).Id, source.Id, target.Id),
-            new MergeChange<Entry>(source.Id, target.Id));
+            new RepointChange<ComplexFormComponent>((await _fixture.DbContext.ComplexFormComponents.SingleAsync()).Id, source.Id, target.Id));
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Entry>(source.Id, target.Id), new TakeMergedChange<Entry>(target.Id, source.Id)]);
+        // Two of main's three senses are merged into the third, and one of those comes back
+        var (kept, merged, undone) = (main.Senses[0].Id, Guid.NewGuid(), Guid.NewGuid());
+        var (picture, undonePicture, example) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await Apply(
+            new CreateSenseChange(new Sense { Id = merged }, main.Id),
+            new CreateSenseChange(new Sense { Id = undone }, main.Id),
+            new CreateSensePictureChange(new Picture { Id = picture, MediaUri = new MediaUri(picture, "test") }, merged),
+            new CreateSensePictureChange(new Picture { Id = undonePicture, MediaUri = new MediaUri(undonePicture, "test") }, undone),
+            new CreateExampleSentenceChange(new ExampleSentence { Id = example }, merged),
+            new RepointChange<ExampleSentence>(example, merged, kept));
+        foreach (var id in new[] { merged, undone })
+            await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Sense>(id, kept), new TakeMergedChange<Sense>(kept, id)]);
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new UndoSenseMergeChange(undone, main.Id, kept, [undonePicture]), new RemoveSensePictureChange(undonePicture, kept)]);
         var (lateSense, lateVariant) = (Guid.NewGuid(), Guid.NewGuid());
         await Apply(
             new CreateSenseChange(new Sense { Id = lateSense }, source.Id),
@@ -254,21 +268,26 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         await using var device = MiniLcmApiFixture.Create(seedWs: false, projectId: _fixture.GetService<CurrentProjectService>().ProjectData.Id);
         await device.InitializeAsync();
         var commits = (await _fixture.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
-        List<ChangeEntity<IChange>> unknown = [];
+        var readUnknown = OldApp(4);
+        List<(ChangeEntity<IChange> Change, string Stored)> unknown = [];
         foreach (var commit in commits)
         {
             foreach (var change in commit.ChangeEntities.Where(c => c.EntityId == lateSense || c.EntityId == lateVariant)) change.AuthoredModelVersion = 4;
             // An app that doesn't know a change stores it, but applies nothing
-            var newKinds = commit.ChangeEntities.Where(c => c.Change is MergeChange<Entry> or RepointChange<Sense> or RepointChange<ComplexFormComponent>).ToArray();
-            unknown.AddRange(newKinds);
-            foreach (var change in newKinds) commit.ChangeEntities.Remove(change);
+            foreach (var change in commit.ChangeEntities.ToArray())
+            {
+                if (readUnknown(change.Change) is not { } stored) continue;
+                unknown.Add((change, stored));
+                commit.ChangeEntities.Remove(change);
+            }
         }
-        unknown.Should().HaveCount(3);
+        unknown.Should().HaveCount(10);
         await ((ISyncable)device.DataModel).AddRangeFromSync(commits);
         (await device.Api.GetEntry(source.Id))!.Senses.Should().HaveCount(2);
         device.DbContext.ChangeTracker.Clear();
-        device.DbContext.AddRange(unknown);
+        device.DbContext.AddRange(unknown.Select(u => u.Change));
         await device.DbContext.SaveChangesAsync();
+        foreach (var (change, stored) in unknown) await StoreChange(device, change, stored);
         await StoreModelVersion(device.DataModel, 4);
 
         var result = await device.DataModel.ReconcileModelVersions();
@@ -280,6 +299,8 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         upgraded.Senses.Select(s => s.Id).Should().BeEquivalentTo([target.Senses[0].Id, source.Senses[0].Id, lateSense]);
         upgraded.ComplexForms.Should().ContainSingle();
         upgraded.VariantOf.Should().ContainSingle();
+        (await device.Api.GetEntry(main.Id))!.Senses.Select(s => (s.Id, s.Pictures.SingleOrDefault()?.Id, s.ExampleSentences.Count)).Should()
+            .BeEquivalentTo([(kept, (Guid?)picture, 1), (undone, undonePicture, 0)]);
         (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
         await device.DataModel.RegenerateSnapshots();
         (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
@@ -310,28 +331,42 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             """);
         await Execute($"""UPDATE "ComplexFormComponents" SET "ComponentEntryId" = {componentEntry.Id} WHERE "Id" = {component}""");
 
-        var versions = _fixture.HarmonyConfig.ModelVersions;
-        var known = versions.Where(v => v.Number <= version).SelectMany(v => v.Changes).Select(c => c.ChangeType).ToHashSet();
-        var oldApp = new HarmonyConfig { UnknownChangeHandling = UnknownChangeHandling.Fallback }.JsonSerializerOptions;
+        var readUnknown = OldApp(version);
         var unread = 0;
         foreach (var commit in (await _fixture.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient)
         {
             foreach (var entity in commit.ChangeEntities)
             {
-                var received = JsonSerializer.Serialize(entity.Change, TestJsonOptions.Sync());
-                if (known.Contains(JsonNode.Parse(received)!["$type"]!.GetValue<string>()))
+                if (readUnknown(entity.Change) is not { } stored)
                 {
                     await Execute($"""UPDATE "ChangeEntities" SET "AuthoredModelVersion" = {version} WHERE "CommitId" = {commit.Id} AND "Index" = {entity.Index}""");
                     continue;
                 }
-                var stored = JsonSerializer.Serialize(JsonSerializer.Deserialize<IChange>(received, oldApp), oldApp);
-                stored.Should().Contain("\"entityId\"");
-                await Execute($"""UPDATE "ChangeEntities" SET "Change" = {stored} WHERE "CommitId" = {commit.Id} AND "Index" = {entity.Index}""");
+                await StoreChange(_fixture, entity, stored);
                 unread++;
             }
         }
         unread.Should().BeGreaterThan(10);
     }
+
+    /// <returns>what an app at this version stores for a change it receives and doesn't know, or null if it knows it</returns>
+    private Func<IChange, string?> OldApp(int version)
+    {
+        var known = _fixture.HarmonyConfig.ModelVersions.Where(v => v.Number <= version).SelectMany(v => v.Changes).Select(c => c.ChangeType).ToHashSet();
+        var options = new HarmonyConfig { UnknownChangeHandling = UnknownChangeHandling.Fallback }.JsonSerializerOptions;
+        return change =>
+        {
+            var received = JsonSerializer.Serialize(change, TestJsonOptions.Sync());
+            if (known.Contains(JsonNode.Parse(received)!["$type"]!.GetValue<string>())) return null;
+            var stored = JsonSerializer.Serialize(JsonSerializer.Deserialize<IChange>(received, options), options);
+            stored.Should().Contain("\"entityId\"");
+            return stored;
+        };
+    }
+
+    private static async Task StoreChange(MiniLcmApiFixture device, ChangeEntity<IChange> change, string json) =>
+        (await device.DbContext.Database.ExecuteSqlAsync($"""UPDATE "ChangeEntities" SET "Change" = {json} WHERE "CommitId" = {change.CommitId} AND "Index" = {change.Index}"""))
+        .Should().Be(1);
 
     private static string Upper(Guid id) => id.ToString().ToUpperInvariant();
 
