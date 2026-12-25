@@ -161,12 +161,13 @@
     // A field that was removed never says that its composition ended
     refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
     if (refreshAfterComposition) return;
-    if (shownSnapshot?.id === id && entry?.id === id) { // not while still switching to another entry
-      const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(shownSnapshot, entry, refreshed);
-      const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
-      if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
-    }
+    const [shown, edited] = [shownSnapshot, entry];
     keepFocus(() => setEntry(refreshed));
+    if (shown?.id !== id || edited?.id !== id) return; // was still switching to another entry
+    // Only now, because a removed first translation joins its example on blur
+    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry> | undefined>(shown, edited, shownSnapshot);
+    const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
+    if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
   }
 
   eventBus.onEntryDeleted(id => {

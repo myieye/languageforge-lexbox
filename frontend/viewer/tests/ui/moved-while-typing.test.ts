@@ -251,6 +251,24 @@ test.describe('a first translation being typed', () => {
     });
   }
 
+  for (const deleted of ['example', 'sense'] as const) {
+    test(`is shown to copy after its ${deleted} was deleted elsewhere`, async ({page}) => {
+      await page.evaluate(({entryId, deleted}) => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => e.id === entryId)!;
+        const after = structuredClone(entry);
+        if (deleted === 'sense') after.senses.shift();
+        else after.senses[0].exampleSentences.shift();
+        return api.updateEntry(entry, after);
+      }, {entryId, deleted});
+      const message = page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'});
+      await expect(message).toHaveCount(1);
+      await expect(message).toContainText('new-tAB');
+      expect(JSON.stringify(await getEntry())).not.toContain('new-tAB');
+      expect(pageErrors).toEqual([]);
+    });
+  }
+
   test('is saved beside one added elsewhere', async ({page}) => {
     await page.evaluate(({entryId, exampleId}) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
