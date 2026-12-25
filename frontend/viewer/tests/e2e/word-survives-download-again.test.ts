@@ -27,7 +27,7 @@ test('Download again: a word added before the local copy was deleted is still th
   await homePage.openLocalProject(projectCode);
   await projectPage.waitFor();
 
-  await projectPage.selectEntryByFilter(word);
-  await expect(await projectPage.entryView.getLexemeInput()).toHaveValue(word);
-  await expect(await projectPage.entryView.getGlossInput(0, 'Eng')).toHaveValue(gloss);
+  await projectPage.entriesList.filterByText(word);
+  // With the gloss, because an empty result offers the searched word itself as a new entry
+  await expect(projectPage.entriesList.entryWithText(word).filter({hasText: gloss})).toBeVisible();
 });
