@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Gridify;
 using LcmCrdt.Data;
 using LinqToDB;
 using MiniLcm.Filtering;
@@ -34,7 +35,12 @@ public class EntryFilterMapProvider : EntryFilterMapProvider<Entry>
     public override Expression<Func<Entry, object?>> EntrySensesPictures =>
         e => e.Senses.Select(s => Sql.Property<List<Picture>>(s, nameof(Sense.Pictures)));
     public override Func<string, object>? EntrySensesPicturesConverter => EntryFilter.NormalizeEmptyToEmptyList<Picture>;
-    public override Expression<Func<Entry, object?>> EntrySensesPartOfSpeechId => e => e.Senses.Select(s => s.PartOfSpeechId);
+    //with 15,000 entries, using the index on part of speech for each entry took over 30 seconds
+    public override Expression<Func<Entry, object?>> EntrySensesPartOfSpeechId => e => e.Senses.Select(s => SqlHelpers.StoredIdWithoutIndex(s.PartOfSpeechId));
+    public override Func<string, object>? EntrySensesPartOfSpeechIdConverter =>
+        value => Guid.TryParse(value, out var id) ? SqlHelpers.StoredId(id)
+            : value is "" ? value
+            : throw new GridifyFilteringException($"'{value}' is not the id of a part of speech");
     public override Expression<Func<Entry, object?>> EntrySenses => e => e.Senses;
 
     public override Expression<Func<Entry, string, object>> EntrySensesGloss =>
