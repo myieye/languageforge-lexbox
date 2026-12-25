@@ -51,6 +51,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         JoinRepeatedVariantLinks(sense, into);
         MoveCustomTexts(sense, into);
         MoveOutOf(sense, into);
+        RemoveRefusedLinks(sense, into);
         // Inflection class and the like come with the part of speech
         if (partOfSpeechId is not null && sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() == partOfSpeechId
             && into.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() != partOfSpeechId)
@@ -109,10 +110,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     /// </summary>
     private static void RemoveLinksThatCloseALoop(ILexEntry source, ILexEntry target)
     {
-        foreach (var link in source.ReferringObjects.OfType<ILexEntryRef>().Where(r => r.OwningEntry != target).ToArray())
-        {
-            if (FwDataMiniLcmApi.FieldWorksRefusesLink(link.OwningEntry, target)) Remove(link, source);
-        }
+        RemoveRefusedLinks(source, target);
         foreach (var link in source.EntryRefsOS.ToArray())
         {
             foreach (var component in link.ComponentLexemesRS.Distinct().ToArray())
@@ -123,11 +121,21 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
             }
         }
 
-        static void Remove(ILexEntryRef link, ICmObject component)
+    }
+
+    /// <summary>Links that FieldWorks accepts to one object, but not to the other one</summary>
+    private static void RemoveRefusedLinks(ICmObject from, ICmObject into)
+    {
+        foreach (var link in from.ReferringObjects.OfType<ILexEntryRef>().ToArray())
         {
-            FwDataMiniLcmApi.RemoveAll(link.ComponentLexemesRS, component);
-            FwDataMiniLcmApi.DeleteIfEmpty(link);
+            if (FwDataMiniLcmApi.FieldWorksRefusesLink(link.OwningEntry, into)) Remove(link, from);
         }
+    }
+
+    private static void Remove(ILexEntryRef link, ICmObject component)
+    {
+        FwDataMiniLcmApi.RemoveAll(link.ComponentLexemesRS, component);
+        FwDataMiniLcmApi.DeleteIfEmpty(link);
     }
 
     /// <summary>

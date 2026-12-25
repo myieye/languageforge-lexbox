@@ -357,6 +357,23 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(Crdt, "C")).VariantOf.Single().Comment["en"].GetPlainText().Should().Be("a comment");
     }
 
+    /// <summary>FieldWorks then has two links, and reads only the comment of the first</summary>
+    [Theory]
+    [InlineData("A", "B")]
+    [InlineData("B", "A")]
+    public async Task ALinkRepeatedInFieldWorks_GetsTheTypesOfBoth(string source, string into)
+    {
+        await CreateEntry(FwData, "V");
+        await VariantLink(FwData, "V", "A", null, "from A", Dialectal);
+        await VariantLink(FwData, "V", "B", null, "from B", Spelling);
+        await Sync();
+
+        MergeInFieldWorks(source, into);
+        await SyncTwice();
+
+        (await Entry(FwData, "V")).VariantOf.Single().Types.Select(t => t.Id).Should().BeEquivalentTo([Dialectal, Spelling]);
+    }
+
     [Fact]
     public async Task WhatLiteAddedMeanwhile_GoesAlong()
     {
@@ -678,11 +695,23 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         var noun = await FwData.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "noun" } } });
         await FwData.SetSensePartOfSpeech(Id("a1"), noun.Id);
         await Sync();
-        await MergeInLite("A", "B", result => result.Senses[0].PartOfSpeechId = noun.Id, ("a1", "b1"));
+        await MergeInLite("A", "B", ("a1", "b1"));
         await FwData.MoveSense(Id("C"), Id("a1"), new BetweenPosition(null, null), MoveKind.Reparent);
 
         (await SyncTwice()).Should().Be("B(b1:eb:ea b2 a2) C(c1:ec)");
         LexSense("b1").MorphoSyntaxAnalysisRA.Owner.Should().Be(LexEntry("B"), "grammatical info belongs to an entry");
+    }
+
+    /// <summary>liblcm throws when a word would become a variant of its own meaning</summary>
+    [Fact]
+    public async Task FieldWorksMovedAMeaningAway_ThatWasCombinedInItsVariant()
+    {
+        await VariantLink(FwData, "C", "A", "a1");
+        await Sync();
+        await MergeInLite("A", "C", ("a1", "c1"));
+        await FwData.MoveSense(Id("B"), Id("a1"), new BetweenPosition(null, null), MoveKind.Reparent);
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2) C(c1:ec:ea a2)");
     }
 
     [Fact]
