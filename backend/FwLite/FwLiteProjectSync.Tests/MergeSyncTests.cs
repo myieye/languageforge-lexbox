@@ -291,6 +291,22 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         b.Senses.Single(s => s.Id == Id("a2")).Gloss["en"].Should().Be("edited");
     }
 
+    /// <summary>liblcm never comes back from a loop, and the second merge asks it about links</summary>
+    [Fact]
+    public async Task ALinkMadeInFieldWorksMeanwhile_ClosesALoop_BeforeAnotherMerge()
+    {
+        await CreateEntry(FwData, "D", Sense("d1"));
+        await CreateEntry(FwData, "V", Sense("v1"));
+        await Component(FwData, "V", "D");
+        await Component(FwData, "C", "B");
+        await Sync();
+        await MergeInLite("A", "B");
+        await MergeInLite("D", "B");
+        await Component(FwData, "A", "C");
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2 a1:ea a2 d1) C(c1:ec) V(v1) C>B V>B");
+    }
+
     [Fact]
     public async Task ALinkThatFieldWorksChangedOrRemovedMeanwhile()
     {
@@ -694,6 +710,7 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     {
         var noun = await FwData.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "noun" } } });
         await FwData.SetSensePartOfSpeech(Id("a1"), noun.Id);
+        FwData.Do(() => LexSense("b1").MorphoSyntaxAnalysisRA = null);
         await Sync();
         await MergeInLite("A", "B", ("a1", "b1"));
         await FwData.MoveSense(Id("C"), Id("a1"), new BetweenPosition(null, null), MoveKind.Reparent);
