@@ -183,24 +183,29 @@ public class ProjectService(
     {
         var projectId = await LookupProjectId(input.Code);
         if (projectId is null) throw new NotFoundException($"project {input.Code} not found", nameof(Project));
-        // Not in a transaction with the rest: FwHeadless has to see it, so that it doesn't clone the old repo again after deleting its copy
-        var rowsAffected = await dbContext.Projects.Where(p => p.Id == projectId.Value && p.ResetStatus == ResetStatus.None)
-            .ExecuteUpdateAsync(u => u.SetProperty(p => p.ResetStatus, ResetStatus.InProgress));
-        if (rowsAffected == 0) throw new NotFoundException($"project {input.Code} not ready for reset or already reset", nameof(Project));
+        var project = dbContext.Projects.Where(p => p.Id == projectId.Value);
+        // Saved before the transaction, so that FwHeadless sees it, and doesn't clone the old repo again after deleting its copy
+        await project.Where(p => p.ResetStatus == ResetStatus.None)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.ResetStatus, ResetStatus.Starting));
         try
         {
-            await fwHeadless.DeleteRepo(projectId.Value);
-            await hgService.ResetRepo(input.Code);
-            await ResetLexEntryCount(input.Code);
-            await dbContext.Projects.Where(p => p.Id == projectId.Value)
+            await using var transaction = await dbContext.Database.BeginTransactionAsync();
+            // Makes another reset wait here until this one is done
+            var rowsAffected = await project.Where(p => p.ResetStatus == ResetStatus.Starting)
                 .ExecuteUpdateAsync(u => u
+                    .SetProperty(p => p.ResetStatus, ResetStatus.InProgress)
                     .SetProperty(p => p.RepoSizeInKb, 0)
                     .SetProperty(p => p.LastCommit, null as DateTimeOffset?));
+            if (rowsAffected == 0) throw new NotFoundException($"project {input.Code} not ready for reset or already reset", nameof(Project));
+            await fwHeadless.DeleteRepo(projectId.Value);
+            await ResetLexEntryCount(input.Code);
+            await hgService.ResetRepo(input.Code);
+            await transaction.CommitAsync();
         }
         catch
         {
-            // Then the admin can try again, and a sync that was in the way can go on
-            await dbContext.Projects.Where(p => p.Id == projectId.Value)
+            // So that a sync that was in the way can go on
+            await project.Where(p => p.ResetStatus == ResetStatus.Starting)
                 .ExecuteUpdateAsync(u => u.SetProperty(p => p.ResetStatus, ResetStatus.None));
             throw;
         }
@@ -213,8 +218,6 @@ public class ProjectService(
         if (project.ResetStatus != ResetStatus.InProgress) throw ProjectResetException.ResetNotStarted(code);
         if (zipFile is not null)
         {
-            // There still is a copy of the old repo if the reset was interrupted before it was deleted
-            await fwHeadless.DeleteRepo(project.Id);
             await hgService.FinishReset(code, zipFile);
             await UpdateProjectMetadata(project);
         }

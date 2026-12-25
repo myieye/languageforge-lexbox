@@ -36,7 +36,7 @@ public class ProjectLookupService(LexBoxDbContext dbContext) : IProjectLookupSer
 
     public virtual async Task<bool> IsBeingReset(Guid projectId)
     {
-        return await dbContext.Projects.AnyAsync(p => p.Id == projectId && p.ResetStatus == ResetStatus.InProgress);
+        return await dbContext.Projects.AnyAsync(p => p.Id == projectId && p.ResetStatus != ResetStatus.None);
     }
 
     public virtual async Task<Guid?> GetProjectId(string projectCode)

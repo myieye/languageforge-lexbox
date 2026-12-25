@@ -141,10 +141,9 @@ from the reset on: FwHeadless only merges a repo that has everything from the la
 
 1. **Lexbox marks the project as being reset.** Until the reset is finished, FwHeadless doesn't clone, or it could fetch the old repo
    and send it to the new one. A project that still has its working copy syncs as usual.
-2. **FwHeadless records the last commit that it and Lexbox both had,** and deletes its working copy. If a sync is running, or the
-   deletion fails, Lexbox takes back the mark, and the admin can try again.
-3. **Lexbox empties the repo.** The admin uploads a backup, or leaves the repo empty. Either one ends the reset. Before a backup
-   replaces the repo, step 2 runs again, because Lexbox may have stopped after step 1.
+2. **FwHeadless records the last commit that it and Lexbox both had,** and deletes its working copy.
+3. **Lexbox empties the repo.** Only then can the admin upload a backup, or leave the repo empty. Either one ends the reset. If a sync is
+   running, or something fails before that, Lexbox takes back the mark. In either case, and also if Lexbox stops halfway, the admin can start again.
 4. **The next job clones the repo, and only merges if that builds on the recorded commit.** Otherwise the job fails with
    `ProjectIncompatible` and changes nothing.
 

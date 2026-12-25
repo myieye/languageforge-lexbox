@@ -31,21 +31,26 @@ public class ProjectResetTests : IDisposable
     private readonly ProjectService _projectService;
     private readonly List<(string Step, ResetStatus Status)> _steps = [];
     private string? _failingStep;
+    private Action? _duringRepoReset;
+    private readonly TestingServicesFixture _testing;
 
     public ProjectResetTests(TestingServicesFixture testing)
     {
+        _testing = testing;
         _services = testing.ConfigureServices();
         _fwHeadlessServices = testing.ConfigureServices();
         _hgService.Setup(h => h.ResetRepo(It.IsAny<ProjectCode>())).Returns(() => Step("reset repo"));
         _hgService.Setup(h => h.FinishReset(It.IsAny<ProjectCode>(), It.IsAny<Stream>())).Returns(() => Step("replace repo"));
-        _projectService = new ProjectService(_services.GetDbContext(),
-            _hgService.Object,
-            _services.GetRequiredService<IOptions<HgConfig>>(),
-            new MemoryCache(new MemoryCacheOptions()),
-            Mock.Of<IEmailService>(),
-            new FwHeadlessClient(new HttpClient(new FakeFwHeadless(this)) { BaseAddress = new Uri("http://fwheadless/") },
-                NullLogger<FwHeadlessClient>.Instance));
+        _projectService = CreateProjectService(_services);
     }
+
+    private ProjectService CreateProjectService(ServiceProvider services) => new(services.GetDbContext(),
+        _hgService.Object,
+        services.GetRequiredService<IOptions<HgConfig>>(),
+        new MemoryCache(new MemoryCacheOptions()),
+        Mock.Of<IEmailService>(),
+        new FwHeadlessClient(new HttpClient(new FakeFwHeadless(this)) { BaseAddress = new Uri("http://fwheadless/") },
+            NullLogger<FwHeadlessClient>.Instance));
 
     public void Dispose()
     {
@@ -56,6 +61,7 @@ public class ProjectResetTests : IDisposable
     private async Task Step(string step)
     {
         _steps.Add((step, (await GetProject()).ResetStatus));
+        if (step == "reset repo") _duringRepoReset?.Invoke();
         if (step == _failingStep) throw new HttpRequestException($"{step} failed");
     }
 
@@ -93,10 +99,8 @@ public class ProjectResetTests : IDisposable
         await _projectService.FinishReset(_code, new MemoryStream());
 
         _steps.Should().Equal(
-            ("delete copy", ResetStatus.InProgress),
-            ("reset repo", ResetStatus.InProgress),
-            // Again, because there may be one from before the reset, if that was interrupted
-            ("delete copy", ResetStatus.InProgress),
+            ("delete copy", ResetStatus.Starting),
+            ("reset repo", ResetStatus.Starting),
             ("replace repo", ResetStatus.InProgress));
         (await GetProject()).ResetStatus.Should().Be(ResetStatus.None);
     }
@@ -122,15 +126,38 @@ public class ProjectResetTests : IDisposable
         (await GetProject()).ResetStatus.Should().Be(ResetStatus.InProgress);
     }
 
+    /// <summary>Lexbox was stopped while the old repo may still have been there</summary>
     [Fact]
-    public async Task ASecondReset_DoesNotEndTheFirst()
+    public async Task AnInterruptedReset_CannotBeFinished_ButRepeated()
     {
         await CreateProject();
+        await _services.GetDbContext().Projects.Where(p => p.Code == _code)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.ResetStatus, ResetStatus.Starting));
+
+        var leaveEmpty = () => _projectService.FinishReset(_code);
+        await leaveEmpty.Should().ThrowAsync<ProjectResetException>("the old repo would stay");
+        ForgetEntities();
+
         await _projectService.ResetProject(new(_code));
-
-        var again = () => _projectService.ResetProject(new(_code));
-
-        await again.Should().ThrowAsync<NotFoundException>();
+        _steps.Select(s => s.Step).Should().Equal("delete copy", "reset repo");
         (await GetProject()).ResetStatus.Should().Be(ResetStatus.InProgress);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASecondReset_DoesNothing(bool atTheSameTime)
+    {
+        await CreateProject();
+        using var otherRequest = _testing.ConfigureServices();
+        Task? second = null;
+        if (atTheSameTime) _duringRepoReset = () => second = CreateProjectService(otherRequest).ResetProject(new(_code));
+        await _projectService.ResetProject(new(_code));
+        second ??= CreateProjectService(otherRequest).ResetProject(new(_code));
+
+        var waitForSecond = () => second.WaitAsync(TimeSpan.FromSeconds(30));
+        await waitForSecond.Should().ThrowAsync<NotFoundException>();
+        (await GetProject()).ResetStatus.Should().Be(ResetStatus.InProgress);
+        _steps.Select(s => s.Step).Should().Equal("delete copy", "reset repo");
     }
 }
