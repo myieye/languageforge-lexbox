@@ -122,11 +122,24 @@ public class FwDataMiniLcmApi(
 
         // Leaving out one that liblcm couldn't load would make it look removed, and a sync would remove it
         WritingSystem[] Current(string codes, WritingSystemType type) =>
-            codes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select((code, index) =>
-                Cache.ServiceLocator.WritingSystemManager.TryGet(code, out var ws)
-                    ? FromLcmWritingSystem(ws, type, index)
-                    : throw new MissingWritingSystemException(code)).ToArray();
+            SplitCodes(codes).Select((code, index) => FromLcmWritingSystem(LoadedWritingSystem(code), type, index)).ToArray();
     }
+
+    /// <summary>
+    /// The codes of all writing systems of the project, also of those that are hidden in FieldWorks.
+    /// Throws if one couldn't be loaded, because its text is then missing from everything we read.
+    /// </summary>
+    public string[] GetAllWritingSystemCodes()
+    {
+        var project = Cache.LangProject;
+        return [.. SplitCodes($"{project.CurVernWss} {project.CurAnalysisWss} {project.VernWss} {project.AnalysisWss}")
+            .Distinct().Select(code => LoadedWritingSystem(code).Id)];
+    }
+
+    private static string[] SplitCodes(string codes) => codes.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    private CoreWritingSystemDefinition LoadedWritingSystem(string code) =>
+        Cache.ServiceLocator.WritingSystemManager.TryGet(code, out var ws) ? ws : throw new MissingWritingSystemException(code);
 
     private WritingSystem FromLcmWritingSystem(CoreWritingSystemDefinition ws, WritingSystemType type, int index = default)
     {

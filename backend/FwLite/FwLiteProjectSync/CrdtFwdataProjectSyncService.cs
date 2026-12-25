@@ -69,7 +69,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             throw new InvalidOperationException("Project sync state does not match presence of snapshot.");
         }
 
-        await VerifyWritingSystemCodes(crdtApi, fwdataApi, projectSnapshot);
+        await VerifyWritingSystemCodes(crdtApi, fwdata, projectSnapshot);
 
         await using var crdtCopy = dryRun ? await crdtProjectsService.OpenTempProjectCopy(crdt.Project) : null;
         if (dryRun)
@@ -125,15 +125,17 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <summary>
     /// Text is looked up by the exact code, so where FieldWorks has pt-BR and we have pt-br, text from FieldWorks looks missing and can be overwritten.
     /// </summary>
-    private static async Task VerifyWritingSystemCodes(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot? projectSnapshot)
+    private static async Task VerifyWritingSystemCodes(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot? projectSnapshot)
     {
+        // Also when nothing is spelled differently: this throws if FieldWorks' text in a writing system can't be read
+        var allFwCodes = fwdataApi.GetAllWritingSystemCodes();
         var fwCodes = Codes(await fwdataApi.GetWritingSystems()).ToHashSet();
         var syncedCodes = projectSnapshot is null ? [] : Codes(projectSnapshot.WritingSystems).ToHashSet();
         foreach (var code in Codes(await crdtApi.GetWritingSystems()))
         {
             if (fwCodes.Contains(code)) continue;
             // One that FieldWorks doesn't have yet would get FieldWorks' own spelling
-            var fwCode = fwCodes.FirstOrDefault(c => c.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? IetfLanguageTag.Canonicalize(code);
+            var fwCode = allFwCodes.FirstOrDefault(c => c != code && c.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? IetfLanguageTag.Canonicalize(code);
             // FieldWorks had this old code and removed it. If only capitals differ, it can still have the text, in a hidden writing system.
             if (syncedCodes.Contains(code) && !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;
             if (fwCode != code) throw new WritingSystemCodeException(code, fwCode);
