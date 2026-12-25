@@ -1,6 +1,7 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
+import type {IEntry} from '$lib/dotnet-types';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 
 import {DemoProjectPage} from './demo-project.page';
@@ -78,7 +79,8 @@ async function openWord(page: Page, vernacular: Ws[], word: {lexemeForm?: Record
           complexFormTypes: [],
           publishIn: [],
           homographNumber: 0,
-        },
+          // Other branches add fields, which don't matter here
+        } as Partial<IEntry> as IEntry,
         {includeComplexFormsAndComponents: true, autoAddMainPublication: false},
       );
       return id;
