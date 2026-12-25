@@ -261,7 +261,7 @@ test.describe('a first translation being typed', () => {
         else after.senses[0].exampleSentences.shift();
         return api.updateEntry(entry, after);
       }, {entryId, deleted});
-      const message = page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'});
+      const message = page.locator('[data-sonner-toast]').filter({hasText: 'was removed or moved'});
       await expect(message).toHaveCount(1);
       await expect(message).toContainText('new-tAB');
       expect(JSON.stringify(await getEntry())).not.toContain('new-tAB');
