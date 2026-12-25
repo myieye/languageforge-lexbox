@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
+using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -215,7 +216,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         result.StoredVersion.Should().Be(version);
         result.FullRegeneration.Should().Be(version < LcmCrdtKernel.ComponentLinksModelVersion);
         (await ComponentEntries(main)).Should().BeEquivalentTo([entries["x"].Id, entries["moved to"].Id]);
-        var links = await _fixture.DbContext.Variants.ToArrayAsync();
+        var links = await _fixture.DbContext.Variants.ToLinqToDB().ToArrayAsyncLinqToDB();
         links.Select(v => v.Key()).Should().BeEquivalentTo([
             (variant.Id, main.Id, (Guid?)main.Senses[0].Id),
             (entries["x"].Id, entries["y"].Id, null)

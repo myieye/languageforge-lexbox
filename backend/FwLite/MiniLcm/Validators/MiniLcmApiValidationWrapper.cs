@@ -298,9 +298,9 @@ public partial class MiniLcmApiValidationWrapper(
         await validators.ValidateAndThrow(after);
         // Only new links: an existing one may point at a sense that has since moved to another entry.
         var existing = before.Components.Concat(before.ComplexForms).Select(ComponentKey).ToHashSet();
-        var existingVariants = before.VariantOf.Concat(before.Variants).Select(v => v.Key()).ToHashSet();
+        var existingVariants = before.VariantOf.Concat(before.Variants).Select(v => v.Ends()).ToHashSet();
         ComplexFormComponent[] newComponents = [..after.Components.Concat(after.ComplexForms).Where(c => !existing.Contains(ComponentKey(c)))];
-        Variant[] newVariants = [..after.VariantOf.Concat(after.Variants).Where(v => !existingVariants.Contains(v.Key()))];
+        Variant[] newVariants = [..after.VariantOf.Concat(after.Variants).Where(v => !existingVariants.Contains(v.Ends()))];
         await ThrowIfComponentSenseNotInEntry(after, newComponents);
         await ThrowIfMainSenseNotInEntry(after, newVariants);
         await ThrowIfCreatesLoop(ToLinks(after, newComponents, newVariants), removed: [..ToLinks(before).Except(ToLinks(after))]);
@@ -466,7 +466,7 @@ public partial class MiniLcmApiValidationWrapper(
     public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
     {
         await validators.ValidateAndThrow(after);
-        if (before.Key() != after.Key())
+        if (before.Ends() != after.Ends())
             throw new ValidationException("A variant can't be changed to another entry or sense: delete it and create a new one.");
         return await _api.UpdateVariant(before, after, api ?? this);
     }
