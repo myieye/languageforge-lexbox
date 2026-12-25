@@ -38,7 +38,7 @@ export type BulkNoun =
 export type ChangeFact =
   | {kind: 'create'; entity: SummaryEntity; label?: string; audioOnly?: boolean}
   | {kind: 'delete'; entity: SummaryEntity}
-  // A whole commit that brought a deleted entry back
+  // A change, or a whole commit, that brought a deleted entry back
   | {kind: 'restoreEntry'}
   // A patch whose fields aren't in any view
   | {kind: 'edit'; entity: SummaryEntity}
@@ -325,6 +325,10 @@ function jsonPatchFacts(suffix: string, change: unknown): ChangeFact[] {
   const entity = mainEntity(suffix);
   if (entity) {
     const operations = prop(change, 'patchDocument');
+    // Undelete.cs brings a deleted entry back by clearing DeletedAt
+    if (entity === 'entry' && Array.isArray(operations) && operations.some((op) => prop(op, 'path') === '/DeletedAt' && !prop(op, 'value'))) {
+      return [{kind: 'restoreEntry'}];
+    }
     const facts = Array.isArray(operations)
       ? operations.map((op) => patchOpToFact(entity, op)).filter((f): f is ChangeFact => f !== undefined)
       : [];

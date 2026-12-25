@@ -553,6 +553,21 @@ describe('subjectLead', () => {
   });
 });
 
+describe('describeChange of a restore', () => {
+  it('says that the entry was restored, not which fields the patch sets', () => {
+    const patchDocument = [{op: 'replace', path: '/DeletedAt', value: null}, {op: 'replace', path: '/HomographNumber', value: 2}];
+    expect(describeChange(changeEntity({$type: 'jsonPatch:Entry', patchDocument}))).toEqual([{kind: 'restoreEntry'}]);
+  });
+
+  it.each([
+    ['setting the deleted mark', 'Entry', '2026-01-02T00:00:00Z'],
+    ['restoring only a sense', 'Sense', null],
+  ])('does not call %s a restored entry', (_, type, value) => {
+    const patchDocument = [{op: 'replace', path: '/DeletedAt', value}];
+    expect(describeChange(changeEntity({$type: `jsonPatch:${type}`, patchDocument}))).not.toContainEqual({kind: 'restoreEntry'});
+  });
+});
+
 describe('summarizeActivity of a restore', () => {
   const info = {entry: entryName('e', 'apple')};
   const changes = ['CreateEntryChange', 'CreateSenseChange'].map((type) => ({entity: changeEntity({$type: type}), info}));
