@@ -6,6 +6,10 @@ using SIL.Harmony.Changes;
 
 namespace LcmCrdt.MiniLcmImp;
 
+/// <param name="Ids">Values of other fields are left out, because they wouldn't be applied</param>
+/// <param name="BeforeDelete">By object id. Creating a deleted object again brings these texts back</param>
+public record KnownCustomFields(IReadOnlySet<Guid> Ids, IReadOnlyDictionary<Guid, CustomFieldValues> BeforeDelete);
+
 public class CrdtCustomFieldApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
 {
     public async IAsyncEnumerable<CustomFieldDefinition> GetCustomFieldDefinitions()
@@ -54,11 +58,11 @@ public class CrdtCustomFieldApi(MiniLcmRepositoryFactory repoFactory, HarmonyCha
     /// <summary>
     /// Values go in changes of their own, beside the one that creates the object: an older app would drop them from a change it knows.
     /// </summary>
-    /// <param name="knownFields">Values of other fields are left out, because they wouldn't be applied</param>
-    internal static IEnumerable<IChange> NewObjectChanges<T>(Guid objectId, T obj, IReadOnlySet<Guid> knownFields) where T : class, IHasCustomFields
+    internal static IEnumerable<IChange> NewObjectChanges<T>(Guid objectId, T obj, KnownCustomFields known) where T : class, IHasCustomFields
     {
-        return CustomFieldValues.All(obj.CustomFields)
-            .Where(t => knownFields.Contains(t.FieldId))
+        var leftOut = CustomFieldValues.Diff(known.BeforeDelete.GetValueOrDefault(objectId), obj.CustomFields).Where(t => t.Text is null);
+        return leftOut.Concat(CustomFieldValues.All(obj.CustomFields))
+            .Where(t => known.Ids.Contains(t.FieldId))
             .Select(t => new SetCustomFieldTextChange<T>(objectId, t.FieldId, t.Ws, t.Text));
     }
 }

@@ -3,6 +3,7 @@ using System.Data;
 using Gridify;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.FullTextSearch;
+using LcmCrdt.MiniLcmImp;
 using LcmCrdt.Utils;
 using LinqToDB;
 using LinqToDB.Async;
@@ -440,6 +441,26 @@ public class MiniLcmRepository(
     public async Task<HashSet<Guid>> GetCustomFieldIds()
     {
         return [.. await AsyncExtensions.ToArrayAsync(CustomFieldDefinitions.Select(f => f.Id))];
+    }
+
+    /// <param name="newObjects">The objects that are about to be created, to look up what the deleted ones among them had</param>
+    public async Task<KnownCustomFields> GetKnownCustomFields(params IEnumerable<IObjectWithId> newObjects)
+    {
+        var fieldIds = await GetCustomFieldIds();
+        var beforeDelete = new Dictionary<Guid, CustomFieldValues>();
+        if (fieldIds.Count == 0) return new(fieldIds, beforeDelete);
+        foreach (var obj in newObjects)
+        {
+            if (obj is not IHasCustomFields { CustomFields: not null }) continue;
+            var latest = await ((ICrdtDbContext)dbContext).Snapshots.AsNoTracking()
+                .Where(s => s.EntityId == obj.Id)
+                .OrderByDescending(s => s.Commit.HybridDateTime.DateTime)
+                .ThenByDescending(s => s.Commit.HybridDateTime.Counter)
+                .ThenByDescending(s => s.Commit.Id)
+                .FirstOrDefaultAsyncEF();
+            if (latest is { EntityIsDeleted: true, Entity.DbObject: IHasCustomFields { CustomFields: { } texts } }) beforeDelete[obj.Id] = texts;
+        }
+        return new(fieldIds, beforeDelete);
     }
 
     public Task<Publication?> GetMainPublication()
