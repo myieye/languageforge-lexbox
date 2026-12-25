@@ -137,7 +137,7 @@ public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisp
     }
 
     [Fact]
-    public async Task TextAnalysisThatLiblcmClearsStaysEmpty()
+    public async Task TextAnalysisWithTheFormOfAVariantKeepsItsFormAndGetsTheMovedMsa()
     {
         var oldEntry = await CreateEntry(await CreatePartOfSpeech("noun"));
         var newEntry = await CreateEntry(await CreatePartOfSpeech("verb"));
@@ -148,10 +148,11 @@ public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisp
 
         await _api.MoveSense(newEntry.Guid, moved.Guid, new BetweenPosition(newEntry.SensesOS[0].Guid, null), MoveKind.Reparent);
 
-        // liblcm does this when the word form is a variant of the old entry: grammatical info alone would be a leftover
-        bundle.MorphRA.Should().BeNull();
-        bundle.SenseRA.Should().BeNull();
-        bundle.MsaRA.Should().BeNull();
+        // liblcm clears all three when the word form is a variant of the old entry
+        bundle.MorphRA.Should().BeSameAs(variant.LexemeFormOA);
+        bundle.SenseRA.Should().BeSameAs(moved);
+        bundle.MsaRA.Should().BeSameAs(moved.MorphoSyntaxAnalysisRA);
+        moved.MorphoSyntaxAnalysisRA.Owner.Should().BeSameAs(newEntry);
     }
 
     [Fact]

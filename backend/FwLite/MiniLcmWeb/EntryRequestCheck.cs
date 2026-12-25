@@ -35,6 +35,11 @@ internal static class EntryRequestCheck
             if (await api.GetComplexFormType(id) is null) return $"The project has no complex form type '{id}'";
         }
 
+        foreach (var id in VariantTypeIds(entry).Except(before is null ? [] : VariantTypeIds(before)))
+        {
+            if (await api.GetVariantType(id) is null) return $"The project has no variant type '{id}'";
+        }
+
         foreach (var id in Ids(entry.PublishIn).Except(Ids(before?.PublishIn)))
         {
             if (await api.GetPublication(id) is null) return $"The project has no publication '{id}'";
@@ -75,6 +80,10 @@ internal static class EntryRequestCheck
     private static IEnumerable<Guid> PartOfSpeechIds(Entry entry) =>
         entry.Senses.Select(s => s.PartOfSpeechId ?? s.PartOfSpeech?.Id).OfType<Guid>();
 
+    private static IEnumerable<Variant> VariantLinks(Entry entry) => entry.VariantOf.Concat(entry.Variants);
+
+    private static IEnumerable<Guid> VariantTypeIds(Entry entry) => VariantLinks(entry).SelectMany(v => v.Types).Select(t => t.Id);
+
     private static IEnumerable<WritingSystemId> WritingSystemIds(Entry entry)
     {
         return
@@ -83,6 +92,7 @@ internal static class EntryRequestCheck
             ..entry.CitationForm.Values.Keys,
             ..Used(entry.LiteralMeaning),
             ..Used(entry.Note),
+            ..VariantLinks(entry).SelectMany(v => Used(v.Comment)),
             ..entry.Senses.SelectMany(sense => (IEnumerable<WritingSystemId>)
             [
                 ..sense.Gloss.Values.Keys,

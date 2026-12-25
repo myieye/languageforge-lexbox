@@ -32,7 +32,9 @@ public class LocalApiErrorTests(TwoKindsLocalApiFixture server) : IClassFixture<
         ($$$"""{"lexemeForm":{"en":"new"},"senses":[{"gloss":{"en":"new"},"partOfSpeechId":"{{{NewId}}}"}]}""", "no part of speech"),
         ($$$"""{"lexemeForm":{"en":"new"},"senses":[{"gloss":{"en":"new"},"partOfSpeech":{"id":"{{{NewId}}}","name":{"en":"new"}} }]}""", "no part of speech"),
         ($$$"""{"lexemeForm":{"en":"new"},"publishIn":[{"id":"{{{NewId}}}","name":{"en":"new"}}]}""", "no publication"),
-        ($$$"""{"lexemeForm":{"en":"new"},"complexFormTypes":[{"id":"{{{NewId}}}","name":{"en":"new"}}]}""", "no complex form type"));
+        ($$$"""{"lexemeForm":{"en":"new"},"complexFormTypes":[{"id":"{{{NewId}}}","name":{"en":"new"}}]}""", "no complex form type"),
+        ($$$"""{"lexemeForm":{"en":"new"},"variantOf":[{"variantEntryId":"{{{NewId}}}","mainEntryId":"{{{NewId}}}","types":[{"id":"{{{NewId}}}"}]}]}""", "no variant type"),
+        ($$$"""{"lexemeForm":{"en":"new"},"variantOf":[{"variantEntryId":"{{{NewId}}}","mainEntryId":"{{{NewId}}}","comment":{"en":{"spans":[{"text":"new","ws":"qaa"}]}}}]}""", "no writing system 'qaa'"));
 
     public static TheoryData<string, string, string> BadQueries => ForBothKinds(
         ("sortWritingSystem=qaa", "qaa"),

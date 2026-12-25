@@ -65,7 +65,7 @@ public static class MorphoSyntaxExtensions
         // liblcm clears the MSA of text analyses without a sense when it deletes an unused one
         foreach (var (bundle, bundleSense, user) in textAnalyses)
         {
-            // it also clears the whole bundle if the word form is a variant of the old entry
+            // left alone if the move cleared the whole bundle: grammatical info alone would be a leftover
             if (bundle.SenseRA == bundleSense) bundle.MsaRA ??= user.MorphoSyntaxAnalysisRA;
         }
     }
