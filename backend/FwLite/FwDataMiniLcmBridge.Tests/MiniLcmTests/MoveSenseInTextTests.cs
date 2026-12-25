@@ -31,25 +31,92 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
     [InlineData(Target.AmongItsSubsenses)]
     public async Task TheTextPointsToAFormOfTheEntryTheSenseIsIn(Target where)
     {
-        var source = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "old" } }, Senses = [new Sense { Gloss = { { "en", "moved" } } }] });
-        var senses = where == Target.WithoutSenses ? new List<Sense>() : [new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "present" } } }];
-        var target = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "new" } }, Senses = senses });
-        var sense = Cache.ServiceLocator.GetInstance<ILexSenseRepository>().GetObject(source.Senses[0].Id);
+        var (sense, targetId, position) = await MovableSense("old", "new", where);
         var wordInText = AnalyseWordAs(sense);
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        sense.Entry.Guid.Should().Be(targetId);
+        wordInText.SenseRA.Should().BeSameAs(sense);
+        wordInText.MorphRA.Should().NotBeNull();
+        wordInText.MorphRA.Owner.Guid.Should().Be(targetId);
+    }
+
+    [Theory]
+    [InlineData(Target.WithoutSenses)]
+    [InlineData(Target.AfterItsSense)]
+    [InlineData(Target.AmongItsSubsenses)]
+    public async Task ASubsenseOfTheOldEntry(Target where)
+    {
+        var (sense, targetId, position) = await MovableSense("old", "new", where);
+        var parent = await Api.CreateSense(sense.Entry.Guid, new Sense { Gloss = { { "en", "parent" } } });
+        Edit(() => Senses.GetObject(parent.Id).SensesOS.Add(sense));
+        var wordInText = AnalyseWordAs(sense);
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        wordInText.SenseRA.Should().BeSameAs(sense);
+        wordInText.MorphRA.Owner.Guid.Should().Be(targetId);
+    }
+
+    [Theory]
+    [InlineData(Target.WithoutSenses)]
+    [InlineData(Target.BeforeItsSense)]
+    [InlineData(Target.AfterItsSense)]
+    [InlineData(Target.AmongItsSubsenses)]
+    public async Task UsesTheFormThatTheNewEntryAlreadyHas(Target where)
+    {
+        var (sense, targetId, position) = await MovableSense("same", "same", where);
+        var wordInText = AnalyseWordAs(sense);
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        sense.Entry.AlternateFormsOS.Should().BeEmpty();
+        wordInText.MorphRA.Should().BeSameAs(sense.Entry.LexemeFormOA);
+    }
+
+    [Theory]
+    [InlineData(Target.WithoutSenses)]
+    [InlineData(Target.BeforeItsSense)]
+    [InlineData(Target.AfterItsSense)]
+    [InlineData(Target.AmongItsSubsenses)]
+    public async Task ASenseThatNoTextUsesBringsNoForm(Target where)
+    {
+        var (sense, targetId, position) = await MovableSense("old", "new", where);
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        sense.Entry.Guid.Should().Be(targetId);
+        sense.Entry.AlternateFormsOS.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TwoWordsOfTheSameFormGetOneCopy()
+    {
+        var (sense, targetId, position) = await MovableSense("old", "new", Target.WithoutSenses);
+        var words = new[] { AnalyseWordAs(sense), AnalyseWordAs(sense) };
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        var copy = sense.Entry.AlternateFormsOS.Should().ContainSingle().Subject;
+        words.Should().OnlyContain(word => word.MorphRA == copy);
+    }
+
+    private ILexSenseRepository Senses => Cache.ServiceLocator.GetInstance<ILexSenseRepository>();
+
+    private async Task<(ILexSense Sense, Guid TargetId, BetweenPosition Position)> MovableSense(string from, string to, Target where)
+    {
+        var source = await Api.CreateEntry(new Entry { LexemeForm = { { "en", from } }, Senses = [new Sense { Gloss = { { "en", "moved" } } }] });
+        List<Sense> senses = where == Target.WithoutSenses ? [] : [new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "present" } } }];
+        var target = await Api.CreateEntry(new Entry { LexemeForm = { { "en", to } }, Senses = senses });
         var present = senses.FirstOrDefault()?.Id;
         if (where == Target.AmongItsSubsenses) AddSubsense(present!.Value);
-
-        await Api.MoveSense(target.Id, sense.Guid, where switch
+        return (Senses.GetObject(source.Senses[0].Id), target.Id, where switch
         {
             Target.BeforeItsSense => new BetweenPosition(null, present),
             Target.WithoutSenses => new BetweenPosition(null, null),
             _ => new BetweenPosition(present, null),
-        }, MoveKind.Reparent);
-
-        sense.Entry.Guid.Should().Be(target.Id);
-        wordInText.SenseRA.Should().BeSameAs(sense);
-        wordInText.MorphRA.Should().NotBeNull();
-        wordInText.MorphRA.Owner.Guid.Should().Be(target.Id);
+        });
     }
 
     private IWfiMorphBundle AnalyseWordAs(ILexSense sense)
@@ -58,7 +125,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         Edit(() =>
         {
             var services = Cache.ServiceLocator;
-            var word = services.GetInstance<IWfiWordformFactory>().Create(TsStringUtils.MakeString("old", Cache.DefaultVernWs));
+            var word = services.GetInstance<IWfiWordformFactory>().Create(TsStringUtils.MakeString(sense.Entry.LexemeFormOA.Form.VernacularDefaultWritingSystem.Text, Cache.DefaultVernWs));
             var analysis = services.GetInstance<IWfiAnalysisFactory>().Create();
             word.AnalysesOC.Add(analysis);
             bundle = services.GetInstance<IWfiMorphBundleFactory>().Create();
