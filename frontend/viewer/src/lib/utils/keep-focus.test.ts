@@ -43,6 +43,13 @@ describe('keepFocus', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('leaves the focus where the blur puts it', () => {
+    const other = document.body.appendChild(document.createElement('input'));
+    input.addEventListener('blur', () => other.focus(), {once: true});
+    keepFocus(move);
+    expect(document.activeElement).toBe(other);
+  });
+
   it('leaves an element alone that stays, is removed or hands its focus on', () => {
     keepFocus(() => {});
     expect(onblur).not.toHaveBeenCalled();

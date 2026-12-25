@@ -32,4 +32,12 @@ describe('StompSafeInput', () => {
     expect(document.querySelector('input')).toBeNull();
     expect(onchange).not.toHaveBeenCalled();
   });
+
+  it('leaves it to that refresh too where the browser sends a blur', () => {
+    keepFocus(() => {
+      document.querySelector('input')!.blur(); // Chromium does it while removing
+      host.remove();
+    });
+    expect(onchange).not.toHaveBeenCalled();
+  });
 });
