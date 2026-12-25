@@ -110,7 +110,8 @@ async function record(page: Page) {
   await expect(dialog.locator('.i-mdi-stop')).toBeVisible();
   await page.waitForTimeout(300);
   await dialog.locator('button:has(.i-mdi-stop)').click();
-  await expect(button(page, 'Save audio')).toBeEnabled();
+  // The first recording on a fresh dev server waits for the converter to load
+  await expect(button(page, 'Save audio')).toBeEnabled({timeout: 15_000});
 }
 
 async function save(page: Page) {
