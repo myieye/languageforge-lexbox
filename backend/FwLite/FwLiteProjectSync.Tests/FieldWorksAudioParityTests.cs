@@ -80,6 +80,85 @@ public class FieldWorksAudioParityTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TurningOnAudio_LeavesTheSameWritingSystemOfOtherProjectsAlone()
+    {
+        const string audioId = "gaa-Zxxx-x-audio";
+        await AddText("gaa");
+        await Reopen();
+        _fixture.FwDataApi.Save();
+        await Factory.CloseProjectAsync(Project);
+        var other = CopyProject();
+        using (var fieldWorks = Factory.GetFwDataMiniLcmApi(other, false))
+        {
+            AddAudioLikeFieldWorks(fieldWorks.Cache, "gaa");
+            SetDetails(fieldWorks.Cache.ServiceLocator.WritingSystemManager.Get(audioId));
+            fieldWorks.Save();
+        }
+        await Factory.CloseProjectAsync(other);
+        var before = Read(other);
+        _fixture.FwDataApi = Factory.GetFwDataMiniLcmApi(Project, false);
+
+        await _fixture.FwDataApi.TurnOnAudio(audioId);
+        await Reopen();
+
+        // Nor does it take over the details of the other project
+        _fixture.FwDataApi.Cache.ServiceLocator.WritingSystemManager.Get(audioId).DefaultFontName.Should().Be("Andika");
+        using (var fieldWorks = Factory.GetFwDataMiniLcmApi(other, false))
+        {
+            await fieldWorks.GetWritingSystems();
+            fieldWorks.Save();
+        }
+        await Factory.CloseProjectAsync(other);
+        Read(other).Should().BeEquivalentTo(before);
+    }
+
+    [Theory]
+    [InlineData(true)] // hidden in the vernacular list
+    [InlineData(false)] // only in the analysis list
+    public async Task TurningOnAudio_KeepsTheDefinitionThatTheProjectAlreadyHas(bool hidden)
+    {
+        const string audioId = "gaa-Zxxx-x-audio";
+        await AddText("gaa");
+        AddAudioLikeFieldWorks(_fixture.FwDataApi.Cache, "gaa");
+        NonUndoableUnitOfWorkHelper.Do(_fixture.FwDataApi.Cache.ActionHandlerAccessor, () =>
+        {
+            var container = _fixture.FwDataApi.Cache.ServiceLocator.WritingSystems;
+            var audio = container.VernacularWritingSystems.Single(ws => ws.Id == audioId);
+            SetDetails(audio);
+            container.CurrentVernacularWritingSystems.Remove(audio);
+            if (hidden) return;
+            container.VernacularWritingSystems.Remove(audio);
+            container.AddToCurrentAnalysisWritingSystems(audio);
+        });
+        await Reopen();
+        await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        await _fixture.RegenerateAndGetSnapshot();
+        var before = WritingSystemFiles();
+
+        await _fixture.CrdtApi.TurnOnAudio(audioId);
+        (await Sync()).FwData.Should().Be(1);
+        await Reopen();
+        await Sync();
+        await Reopen();
+        (await Sync()).Should().Be((0, 0));
+
+        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Should().Contain(ws => ws.WsId == audioId);
+        WritingSystemFiles().Should().BeEquivalentTo(before);
+
+        Dictionary<string, string> WritingSystemFiles() =>
+            Read(Project).Where(file => !file.Key.EndsWith(".fwdata")).ToDictionary(file => file.Key, file => file.Value);
+    }
+
+    private static void SetDetails(CoreWritingSystemDefinition ws)
+    {
+        ws.Abbreviation = "Theirs";
+        ws.DefaultFont = new FontDefinition("Awami Nastaliq");
+        ws.Keyboard = "en-US_Theirs";
+        ws.SpellCheckingId = "their_spelling";
+        ws.DefaultCollation = new IcuRulesCollationDefinition("standard") { IcuRules = "&z < a" };
+    }
+
+    [Fact]
     public async Task AudioFromFieldWorks_ArrivesInFwLiteAsIfTurnedOnThere()
     {
         await AddText("gaa");
