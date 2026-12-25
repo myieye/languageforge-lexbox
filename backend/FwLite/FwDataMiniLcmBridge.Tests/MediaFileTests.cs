@@ -201,6 +201,42 @@ public class MediaFileTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReplacingASharedPictureFile_IsRolledBackWhenTheRestOfTheUpdateFails()
+    {
+        var replaced = await AddPictureOf(await SavePicture("shared.png"));
+        var other = await AddPictureOf(await SavePicture("shared.png"));
+        var newUri = await SavePicture("replacement.png");
+        var sharedFile = other.PictureFileRA;
+        var sense = (ILexSense)replaced.Owner;
+
+        var failing = new UpdateObjectInput<Picture>().Set(p => p.MediaUri, newUri).Set(p => p.Id, Guid.NewGuid());
+        var update = () => _api.UpdatePicture(sense.Entry.Guid, sense.Guid, replaced.Guid, failing);
+        (await update.Should().ThrowAsync<Exception>()).Which.ToString().Should().Contain(nameof(NotImplementedException));
+
+        replaced.PictureFileRA.Should().Be(sharedFile);
+        sharedFile.ReferringObjects.Should().BeEquivalentTo([replaced, other]);
+        await ReplaceFile(replaced, newUri);
+        replaced.PictureFileRA.InternalPath.Should().EndWith("replacement.png");
+        other.PictureFileRA.InternalPath.Should().EndWith("shared.png");
+    }
+
+    [Fact]
+    public async Task ReplacingASharedPictureFile_CanBeUndone()
+    {
+        var replaced = await AddPictureOf(await SavePicture("shared.png"));
+        var other = await AddPictureOf(await SavePicture("shared.png"));
+        await ReplaceFile(replaced, await SavePicture("replacement.png"));
+
+        _api.Cache.ServiceLocator.ActionHandler.Undo();
+        replaced.PictureFileRA.Should().Be(other.PictureFileRA);
+        other.PictureFileRA.InternalPath.Should().EndWith("shared.png");
+
+        _api.Cache.ServiceLocator.ActionHandler.Redo();
+        replaced.PictureFileRA.InternalPath.Should().EndWith("replacement.png");
+        other.PictureFileRA.InternalPath.Should().EndWith("shared.png");
+    }
+
+    [Fact]
     public async Task GetEntry_MissingPictureOutsideLinkedFilesWorks()
     {
         var entryId = await AddPictureDirectly(Path.Combine(Path.GetTempPath(), "lexbox-out-of-tree-media", "missing.jpg"));
