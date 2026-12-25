@@ -10,7 +10,7 @@
   import {Label} from '../ui/label';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
   import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
-  import FieldAudioDialog from './field-audio-dialog.svelte';
+  import {useFieldAudio} from '$lib/components/audio/field-audio.svelte';
   import {audioLabel, joinAudio, textLabels} from '$lib/writing-system/join-audio';
   import {useProjectContext} from '$project/project-context.svelte';
   import {cn} from '$lib/utils';
@@ -37,7 +37,15 @@
 
   const rows = $derived(joinAudio(visibleWritingSystems));
 
-  let audioDialog = $state<FieldAudioDialog>();
+  const addAudio = useFieldAudio({
+    get readonly() {
+      return readonly;
+    },
+    onSubmit: (wsId, audioId) => {
+      value[wsId] = audioId;
+      onchange?.(wsId, audioId, value);
+    },
+  });
 
   const rootId = $props.id();
 </script>
@@ -73,7 +81,7 @@
           <AudioInput
             bind:audioId={value[audio.ws.wsId]}
             onchange={() => onchange?.(audio.ws.wsId, value[audio.ws.wsId], value)}
-            onrecord={(getFocusTarget) => audioDialog?.record(audio, getFocusTarget)}
+            onrecord={(getFocusTarget) => addAudio(audio, getFocusTarget)}
             wsLabel={audioLabel(audio)}
             {readonly}
             compact
@@ -83,7 +91,7 @@
         <AudioInput
           bind:audioId={value[audio.ws.wsId]}
           onchange={() => onchange?.(audio.ws.wsId, value[audio.ws.wsId], value)}
-          onrecord={(getFocusTarget) => audioDialog?.record(audio, getFocusTarget)}
+          onrecord={(getFocusTarget) => addAudio(audio, getFocusTarget)}
           wsLabel={audioLabel(audio)}
           {readonly}
         />
@@ -106,13 +114,3 @@
     </div>
   {/each}
 </div>
-
-{#if supportsAudio && !readonly}
-  <FieldAudioDialog
-    bind:this={audioDialog}
-    onSubmit={(wsId, audioId) => {
-      value[wsId] = audioId;
-      onchange?.(wsId, audioId, value);
-    }}
-  />
-{/if}

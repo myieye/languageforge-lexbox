@@ -1,6 +1,7 @@
 <script lang="ts">
   import NewEntryDialog from '$lib/entry-editor/NewEntryDialog.svelte';
   import DeleteDialog from '$lib/entry-editor/DeleteDialog.svelte';
+  import FieldAudioDialog from '$lib/components/audio/FieldAudioDialog.svelte';
   import ManageCustomViewsDialog from '$lib/views/custom/ManageCustomViewsDialog.svelte';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {useProjectContext} from '$project/project-context.svelte';
@@ -10,6 +11,11 @@
   $effect(() => {
     dialogsService.invokeDeleteDialog = deleteDialog?.prompt;
   })
+
+  let fieldAudioDialog = $state<FieldAudioDialog>();
+  $effect(() => {
+    dialogsService.invokeFieldAudioDialog = fieldAudioDialog?.add;
+  });
 
   let manageCustomViewsOpen = $state(false);
   $effect(() => {
@@ -21,4 +27,5 @@
   <NewEntryDialog/>
 {/if}
 <DeleteDialog bind:this={deleteDialog}/>
+<FieldAudioDialog bind:this={fieldAudioDialog} />
 <ManageCustomViewsDialog bind:open={manageCustomViewsOpen} />

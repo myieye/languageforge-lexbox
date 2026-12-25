@@ -3445,7 +3445,7 @@ msgid "One FieldWorks Classic commit may consist of changes to multiple entries 
 msgstr "Un commit FieldWorks Classic peut contenir des modifications à plusieurs entrées ou champs. D'un autre côté, un commit ne peut affecter que les données qui ne sont pas synchronisées avec FieldWorks Lite."
 
 #. In the recording dialog, when the recording belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
-#: src/lib/components/field-editors/field-audio-dialog.svelte
+#: src/lib/components/audio/FieldAudioDialog.svelte
 msgid "One recording for: {0}"
 msgstr "Un seul enregistrement pour : {0}"
 
@@ -5013,6 +5013,10 @@ msgstr ""
 #: src/project/browse/EntryView.svelte
 msgid "This {0} was deleted"
 msgstr "Cet {0} a été supprimé"
+
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "This can't be changed any more, so the audio can't be saved here. Download it to keep it."
+msgstr ""
 
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte

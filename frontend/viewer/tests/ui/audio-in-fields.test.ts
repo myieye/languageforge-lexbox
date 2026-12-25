@@ -114,6 +114,15 @@ async function record(page: Page) {
   await expect(button(page, 'Save audio')).toBeEnabled({timeout: 15_000});
 }
 
+async function chooseFile(page: Page) {
+  const silence = Buffer.alloc(8044, 128);
+  silence.write('RIFF', 0); silence.writeUInt32LE(8036, 4); silence.write('WAVEfmt ', 8); silence.writeUInt32LE(16, 16);
+  silence.writeUInt16LE(1, 20); silence.writeUInt16LE(1, 22); silence.writeUInt32LE(8000, 24); silence.writeUInt32LE(8000, 28);
+  silence.writeUInt16LE(1, 32); silence.writeUInt16LE(8, 34); silence.write('data', 36); silence.writeUInt32LE(8000, 40);
+  await page.locator('input[type="file"][accept*="audio"]').setInputFiles({name: 'word.wav', mimeType: 'audio/wav', buffer: silence});
+  await expect(button(page, 'Save audio')).toBeEnabled({timeout: 15_000});
+}
+
 async function save(page: Page) {
   await button(page, 'Save audio').click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -229,6 +238,114 @@ test.describe('recording', () => {
   });
 });
 
+/** What a sync or another window can do to the field while someone records */
+const changes: Record<string, (page: Page, id: string) => Promise<unknown>> = {
+  'the word is deleted': (page, id) => page.evaluate((id) => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(id), id),
+  'the meaning is deleted': (page, id) => page.evaluate(async (id) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    await api.deleteSense(id, (await api.getEntry(id))!.senses[0].id);
+  }, id),
+  // The dialog covers the list, so a real click can't reach it
+  'another word opens': (page) => new DemoProjectPage(page).entriesList.entryRows.first().dispatchEvent('click'),
+};
+const setWrite = (page: Page, write: boolean) => page.evaluate((write) => window.__PLAYWRIGHT_UTILS__.setWrite(write), write);
+const cannotSave = (page: Page) => page.getByRole('dialog').getByRole('alert').filter({hasText: 'Download it to keep it'});
+
+test.describe('while someone adds audio', () => {
+  for (const [change, happen] of Object.entries(changes)) {
+    test(`and ${change}, the audio can still be downloaded`, async ({page}) => {
+      const errors: Error[] = [];
+      page.on('pageerror', (error) => errors.push(error));
+      const id = await openWord(page, [seh, recording]);
+      await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+      await chooseFile(page);
+
+      await happen(page, id);
+
+      await expect(cannotSave(page)).toBeVisible();
+      await expect(button(page, 'Save audio')).toBeDisabled();
+      const download = page.waitForEvent('download');
+      await button(page, 'Download').click();
+      expect((await download).suggestedFilename()).toContain('word');
+      await button(page, 'Cancel').click();
+      await expect(page.getByRole('dialog')).toBeHidden();
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('and the field turns read-only, saving waits until it can be edited again', async ({page}) => {
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
+    await chooseFile(page);
+
+    await setWrite(page, false);
+    await expect(cannotSave(page)).toBeVisible();
+    await expect(button(page, 'Save audio')).toBeDisabled();
+    await setWrite(page, true);
+    await expect(cannotSave(page)).toBeHidden();
+    await save(page);
+
+    expect(Object.keys((await savedEntry(page, id)).lexemeForm)).toEqual([recording.wsId]);
+  });
+
+  test('and the field turns read-only during the upload, nothing is written and the audio stays', async ({page}) => {
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
+    await chooseFile(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const saveFile = api.saveFile.bind(api);
+      api.saveFile = async (...args) => {
+        await new Promise<void>((resolve) => ((window as unknown as {finishUpload: () => void}).finishUpload = resolve));
+        return saveFile(...args);
+      };
+    });
+    await button(page, 'Save audio').click();
+
+    await setWrite(page, false);
+    await expect(cannotSave(page)).toBeVisible();
+    await page.evaluate(() => (window as unknown as {finishUpload: () => void}).finishUpload());
+
+    await expect(page.locator('[data-sonner-toast]')).toBeVisible(); // the upload is done
+    await expect(button(page, 'Download')).toBeVisible();
+    expect((await savedEntry(page, id)).lexemeForm).toEqual({});
+  });
+
+  test('and meanwhile the word changes elsewhere, both are kept', async ({page}) => {
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+    await chooseFile(page);
+    await page.evaluate(async (id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = structuredClone((await api.getEntry(id))!);
+      const [sense] = entry.senses;
+      entry.lexemeForm = {seh: 'changed elsewhere'};
+      entry.senses = [{...structuredClone(sense), id: crypto.randomUUID(), gloss: {en: 'new first'}, exampleSentences: []}, {...sense, gloss: {en: 'changed gloss'}}];
+      await api.updateEntry(entry, entry);
+    }, id);
+    await expect(page.getByText('changed elsewhere').first()).toBeAttached();
+    await save(page);
+
+    const {lexemeForm, senses} = await page.evaluate(async (id) => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!, id);
+    expect(lexemeForm).toEqual({seh: 'changed elsewhere'});
+    expect(senses.map((s) => [s.gloss['en'], Object.keys(s.definition)])).toEqual([['new first', []], ['changed gloss', [englishRecording.wsId]]]);
+  });
+
+  test('a running recording goes on when the meaning is deleted', async ({page, browserName}) => {
+    test.skip(browserName !== 'chromium', 'WebKit on Linux has no recorder');
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+    await page.getByRole('dialog').locator('button:has(.i-mdi-microphone)').click();
+    await expect(page.getByRole('dialog').locator('.i-mdi-stop')).toBeVisible();
+
+    await changes['the meaning is deleted'](page, id);
+
+    await expect(cannotSave(page)).toBeVisible();
+    await page.getByRole('dialog').locator('button:has(.i-mdi-stop)').click();
+    await expect(button(page, 'Download')).toBeVisible({timeout: 15_000});
+  });
+});
+
 test('a view that hides the text gives the recording its own row', async ({page}) => {
   await openWord(page, [seh, recording], {lexemeForm: {seh: 'tone', [recording.wsId]: oldRecording}});
   await expect(field(page, 'lexemeForm').locator('label')).toHaveText(['Sen']);
@@ -271,6 +388,35 @@ test('read-only fields only offer recordings that exist', async ({page}) => {
   await expect(page.getByText('No audio')).toHaveCount(0);
   await button(page, 'Audio options (Word: Sen)').click();
   await expect(page.getByRole('menuitem')).toHaveText(['Save As', 'Show player']);
+});
+
+test('a recording that is replaced while it loads is not played as the new one', async ({page}) => {
+  const id = await openWord(page, [seh, recording], {lexemeForm: {[recording.wsId]: 'old'}});
+  // The old one takes until finishOld() to load
+  await page.evaluate(() => {
+    const state = window as unknown as {asked: string[]; finishOld: () => void};
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const old = new Promise<void>((resolve) => (state.finishOld = resolve));
+    state.asked = [];
+    api.getFileStream = async (mediaUri) => {
+      state.asked.push(mediaUri);
+      if (mediaUri === 'old') await old;
+      return {result: 'Success', stream: {stream: () => Promise.resolve(new Blob(['audio']).stream())}} as unknown as Awaited<ReturnType<typeof api.getFileStream>>;
+    };
+  });
+  const word = field(page, 'lexemeForm');
+  await button(word, 'Play audio (Word: Sen)').click();
+  await page.evaluate(async ({id, wsId}) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const entry = structuredClone((await api.getEntry(id))!);
+    entry.lexemeForm = {[wsId]: 'new', seh: 'synced'};
+    await api.updateEntry(entry, entry);
+  }, {id, wsId: recording.wsId});
+  await expect(word.getByRole('textbox')).toHaveValue('synced');
+
+  await page.evaluate(() => (window as unknown as {finishOld: () => void}).finishOld());
+
+  await expect.poll(() => page.evaluate(() => (window as unknown as {asked: string[]}).asked)).toEqual(['old', 'new']);
 });
 
 for (const width of [360, 1280]) {

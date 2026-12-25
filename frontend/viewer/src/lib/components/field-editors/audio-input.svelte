@@ -127,14 +127,15 @@
     return {stream: await file.stream.stream(), filename: file.fileName ?? ''};
   }
 
-  async function load() {
-    if (!audio || loadedAudioId === audioId || !audioId) return !!audioId;
+  async function load(): Promise<boolean | undefined> {
+    const id = audioId;
+    if (!audio || loadedAudioId === id || !id) return !!id;
     playerState = 'loading';
     try {
-      const result = await loader(audioId);
+      const result = await loader(id);
       if (result === LOADER_ERROR_HANDLED) return false;
       if (!result) {
-        AppNotification.error(`Failed to load audio ${audioId}`);
+        AppNotification.error(`Failed to load audio ${id}`);
         return;
       }
       // Response(stream).blob() drops Content-Type, and WebKit refuses to play an untyped blob (NotSupportedError)
@@ -145,12 +146,17 @@
         URL.revokeObjectURL(url);
         return false;
       }
+      if (audioId !== id) {
+        // Replaced or removed meanwhile. The old recording must not play as the new one
+        URL.revokeObjectURL(url);
+        return await load();
+      }
       if (audio.src) URL.revokeObjectURL(audio.src);
       loadedAudioId = undefined;
       audio.src = url;
       loadedBlob = blob;
       filename = result.filename;
-      loadedAudioId = audioId;
+      loadedAudioId = id;
       return true;
     } finally {
       // some general resetting

@@ -1,6 +1,7 @@
 import {useProjectContext} from '$project/project-context.svelte';
 import type {IEntry} from '$lib/dotnet-types';
 import {useWritingSystemService, type WritingSystemService} from '$project/data';
+import type {FieldAudioRequest} from '$lib/components/audio/field-audio.svelte';
 import type {DeleteDialogOptions} from '$lib/entry-editor/DeleteDialog.svelte';
 import type {EntryTemplate, SenseTemplate} from '$lib/entry-editor/NewEntryDialog.svelte';
 
@@ -25,6 +26,11 @@ export class DialogsService {
     this.#invokeNewEntryDialog = dialog;
   }
 
+  #invokeFieldAudioDialog: undefined | ((request: FieldAudioRequest) => void);
+  set invokeFieldAudioDialog(dialog: ((request: FieldAudioRequest) => void) | undefined) {
+    this.#invokeFieldAudioDialog = dialog;
+  }
+
   #invokeManageCustomViews: undefined | (() => void);
   set invokeManageCustomViews(dialog: (() => void) | undefined) {
     this.#invokeManageCustomViews = dialog;
@@ -46,6 +52,11 @@ export class DialogsService {
   async promptDelete(subject: string, subjectDescription?: string, options?: DeleteDialogOptions): Promise<boolean> {
     if (!this.#invokeDeleteDialog) throw new Error('No delete dialog');
     return this.#invokeDeleteDialog(subject, subjectDescription, options);
+  }
+
+  addFieldAudio(request: FieldAudioRequest): void {
+    if (!this.#invokeFieldAudioDialog) throw new Error('No audio dialog');
+    this.#invokeFieldAudioDialog(request);
   }
 
   openManageCustomViews(): void {
