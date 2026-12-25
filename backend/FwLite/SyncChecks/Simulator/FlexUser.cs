@@ -17,6 +17,8 @@ public class FlexUser(string name, string folder, HgHub hub, IProjectLoader load
 {
     private readonly FwDataProject _project = new(SimulatedProject.Code, folder);
 
+    public string Folder => _project.ProjectFolder;
+
     public async Task Clone()
     {
         Directory.CreateDirectory(folder);
