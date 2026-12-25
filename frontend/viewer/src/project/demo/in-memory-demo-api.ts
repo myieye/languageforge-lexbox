@@ -3,6 +3,8 @@
 import {
   DotnetService,
   type IAllomorph,
+  type IMultiString,
+  AllomorphKind,
   type IComplexFormComponent,
   type IComplexFormType,
   type ICreateEntryOptions,
@@ -381,6 +383,16 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   getAllomorphs(entryId: string): Promise<IAllomorph[]> {
     if (!this.#allomorphs) return Promise.reject(new Error('Allomorphs are only supported by FieldWorks projects'));
     return Promise.resolve(this.#allomorphs.filter(a => a.entryId === entryId));
+  }
+
+  addAllomorph(entryId: string, id: string, form: IMultiString, morphType: MorphTypeKind): Promise<IAllomorph> {
+    const entry = this._entries.find(e => e.id === entryId);
+    if (!this.#allomorphs || !entry) return Promise.reject(new Error('Can\'t add an allomorph'));
+    const kind = [MorphTypeKind.Prefix, MorphTypeKind.Suffix].includes(morphType) ? AllomorphKind.Affix : AllomorphKind.Stem;
+    const allomorph: IAllomorph = {id, entryId, isLexemeForm: false, form, morphType, kind, isAbstract: false, environments: []};
+    this.#allomorphs = [...this.#allomorphs, allomorph];
+    this.#projectEventBus.notifyEntryUpdated(entry);
+    return Promise.resolve(allomorph);
   }
 
   supportedFeatures() {
