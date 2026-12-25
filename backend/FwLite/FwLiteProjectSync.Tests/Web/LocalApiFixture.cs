@@ -1,9 +1,12 @@
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.LcmUtils;
 using FwLiteShared.Sync;
 using FwLiteWeb;
 using LcmCrdt;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using MiniLcm.Models;
 
 namespace FwLiteProjectSync.Tests.Web;
@@ -21,12 +24,13 @@ public class LocalApiFixture : IAsyncLifetime
     public Uri Url { get; private set; } = null!;
     public HttpClient Client { get; private set; } = null!;
 
-    public async Task InitializeAsync()
+    public virtual async Task InitializeAsync()
     {
         _app = FwLiteWebServer.SetupAppServer(new()
         {
             Args =
             [
+                "--Analytics:Enabled=false",
                 "--FwLiteWeb:EnableFileLogging=false",
                 "--FwLite:UpdateCheckCondition=Never",
                 "--FwLite:UseDevAssets=false",
@@ -52,6 +56,18 @@ public class LocalApiFixture : IAsyncLifetime
         if (_app is not null) await _app.DisposeAsync();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+    }
+}
+
+/// <summary>The same server with a FieldWorks project that has the same code as the FW Lite one.</summary>
+public class TwoKindsLocalApiFixture : LocalApiFixture
+{
+    public override async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        var folder = Services.GetRequiredService<IOptions<FwDataBridgeConfig>>().Value.ProjectsFolder;
+        Directory.CreateDirectory(folder);
+        Services.GetRequiredService<IProjectLoader>().NewProject(new FwDataProject(ProjectCode, folder), "en", "en").Dispose();
     }
 }
 
