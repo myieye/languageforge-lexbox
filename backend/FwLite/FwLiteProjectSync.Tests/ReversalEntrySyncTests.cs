@@ -401,4 +401,16 @@ public class ReversalEntrySyncTests : IAsyncLifetime
 
         await ShouldBeEqual();
     }
+
+    [Fact]
+    public async Task TheSensesOfAnEntryOnlyChangePlaces()
+    {
+        var entry = NewEntry(NewIndex("en"), "fruit", _senses[0], _senses[1], _senses[2]);
+        await Sync();
+
+        Edit(() => entry.SensesRS.Replace(0, 3, [_senses[2], _senses[0], _senses[1]]));
+        (await Sync()).Should().Be((1, 0));
+        await ShouldBeEqual();
+        (await CrdtApi.GetReversalEntry(entry.Guid))!.SenseIds.Should().Equal(_senses[2].Guid, _senses[0].Guid, _senses[1].Guid);
+    }
 }

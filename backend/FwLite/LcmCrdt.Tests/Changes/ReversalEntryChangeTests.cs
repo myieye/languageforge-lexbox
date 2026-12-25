@@ -301,7 +301,7 @@ public class ReversalEntryChangeTests(ITestOutputHelper output) : IAsyncLifetime
                 var commits = Enumerable.Range(0, 16).Select(i =>
                 {
                     var (r, s) = (Pick(entries), Pick(senses));
-                    IChange[] changes = random.Next(12) switch
+                    IChange[] changes = random.Next(13) switch
                     {
                         0 or 1 => [new AddReversalSenseChange(Id(r), Id(s), random.Next(2) == 0 ? null : Id(Pick(senses)))],
                         2 => [new RemoveReversalSenseChange(Id(r), Id(s))],
@@ -312,6 +312,7 @@ public class ReversalEntryChangeTests(ITestOutputHelper output) : IAsyncLifetime
                         8 => [Undelete<ReversalEntry>(Id(r))],
                         9 => [new MoveSenseToEntryChange(Id(s), Id(Pick(["e1", "e2"])), i)],
                         10 => [i % 2 == 0 ? new DeleteChange<Entry>(Id("e2")) : Undelete<Entry>(Id("e2"))],
+                        11 => [new JsonPatchChange<ReversalEntry>(Id(r), new JsonPatchDocument<ReversalEntry>().Replace(e => e.WritingSystem, (WritingSystemId)Pick(["en", "fr"])))],
                         _ => [Create(Id, r, Pick(entries), s)]
                     };
                     return (Device: "ABC"[i % 3].ToString(), Commit: NewCommit("ABC"[i % 3].ToString(), changes));
