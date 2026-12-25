@@ -3,9 +3,13 @@
   import type {ReadonlyDeep} from 'type-fest';
   import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
+  import {t} from 'svelte-i18n-lingui';
   import {Label} from '../ui/label';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
-  import AudioInput from '$lib/components/field-editors/audio-input.svelte';
+  import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
+  import FieldAudioDialog from './field-audio-dialog.svelte';
+  import {audioLabel, joinAudio, textLabels} from '$lib/writing-system/join-audio';
+  import {cn} from '$lib/utils';
   import {useProjectContext} from '$project/project-context.svelte';
 
   const projectContext = useProjectContext();
@@ -47,19 +51,28 @@
     onchange?.(wsId, richString, value);
   }
 
+  const rows = $derived(joinAudio(visibleWritingSystems));
+
+  let audioDialog = $state<FieldAudioDialog>();
+
   const rootId = $props.id();
 </script>
 
 <div class="grid grid-cols-subgrid col-span-full gap-y-2">
-  {#each visibleWritingSystems as ws, i (ws.wsId)}
+  {#each rows as row, i (row.ws.wsId)}
+    {@const ws = row.ws}
+    {@const audio = row.audio}
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}
     <div
-      class="grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline"
+      class={cn(
+        'grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline',
+        row.kind === 'text' && audio && rowWithAudioClass,
+      )}
       title={`${ws.name} (${ws.wsId})`}
     >
       <Label id={labelId} for={inputId}>{ws.abbreviation}</Label>
-      {#if !ws.isAudio}
+      {#if row.kind === 'text'}
         <StompSafeLcmRichTextEditor
           bind:value={value[ws.wsId]}
           normalWs={ws.wsId}
@@ -70,14 +83,31 @@
           onchange={() => onRichTextChange(ws.wsId)}
           aria-label={ws.abbreviation}
         />
-      {:else}
+        {#if audio}
+          <AudioInput
+            bind:audioId={() => getAudioId(value[audio.ws.wsId]), (audioId) => setAudioId(audioId, audio.ws.wsId)}
+            onrecord={(getFocusTarget) => audioDialog?.record(audio, getFocusTarget)}
+            wsLabel={audioLabel(audio)}
+            {readonly}
+            compact
+          />
+        {/if}
+      {:else if audio}
         <AudioInput
-          bind:audioId={() => getAudioId(value[ws.wsId]), (audioId) => setAudioId(audioId, ws.wsId)}
-          wsId={ws.wsId}
-          wsLabel={ws.abbreviation}
+          bind:audioId={() => getAudioId(value[audio.ws.wsId]), (audioId) => setAudioId(audioId, audio.ws.wsId)}
+          onrecord={(getFocusTarget) => audioDialog?.record(audio, getFocusTarget)}
+          wsLabel={audioLabel(audio)}
           {readonly}
         />
+        {#if audio.writtenAs.length}
+          {@const writtenAs = textLabels(audio.writtenAs)}
+          <p class="text-sm text-muted-foreground @lg/editor:col-start-2">{$t`For ${writtenAs}`}</p>
+        {/if}
       {/if}
     </div>
   {/each}
 </div>
+
+{#if supportsAudio && !readonly}
+  <FieldAudioDialog bind:this={audioDialog} onSubmit={(wsId, audioId) => setAudioId(audioId, wsId)} />
+{/if}

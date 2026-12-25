@@ -422,8 +422,13 @@ msgstr ""
 #. Action: Opens file picker to upload MP3/WAV/etc
 #: src/lib/components/audio/AudioDialog.svelte
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/field-editors/audio-input.svelte
 msgid "Add audio"
 msgstr "Tambah audio"
+
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Add audio ({0})"
+msgstr "Tambah audio ({0})"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Add part of"
@@ -2288,6 +2293,12 @@ msgstr ""
 msgid "Font"
 msgstr ""
 
+#. Small text below a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "For Lat, Cyr"
+#: src/lib/components/field-editors/multi-ws-input.svelte
+#: src/lib/components/field-editors/rich-multi-ws-input.svelte
+msgid "For {0}"
+msgstr "Untuk {0}"
+
 #. Contact information in feedback dialog
 #: src/lib/about/FeedbackDialog.svelte
 msgid "For any other inquiries, feel free to send us an email."
@@ -2442,6 +2453,11 @@ msgstr "Bantuan & Lain-lain"
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Hide"
 msgstr "Sembunyi"
+
+#. Menu item, opposite of "Show player"
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Hide player"
+msgstr "Sembunyikan pemain"
 
 #. Button in the activity view's change preview. It hides again the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -3427,6 +3443,11 @@ msgstr ""
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "Satu komit FieldWorks Classic mungkin terdiri daripada perubahan pada berbilang entri atau medan. Sebaliknya, satu komit mungkin hanya menjejaskan data yang tidak diselaraskan ke FieldWorks Lite."
+
+#. In the recording dialog, when the recording belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
+#: src/lib/components/field-editors/field-audio-dialog.svelte
+msgid "One recording for: {0}"
+msgstr "Satu rakaman untuk: {0}"
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
@@ -4552,6 +4573,11 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Show or hide captions"
 msgstr "Tunjukkan atau sembunyikan kapsyen"
+
+#. Menu item that shows a time slider below the text field, to jump within a recording
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Show player"
+msgstr "Tunjukkan pemain"
 
 #. Floating button over the entries list, shown when the selected entry is off screen. Scrolls back to it.
 #: src/project/browse/ShowSelectedButton.svelte

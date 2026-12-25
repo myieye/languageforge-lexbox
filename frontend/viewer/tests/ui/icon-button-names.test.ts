@@ -48,8 +48,8 @@ test('entry editor buttons and boxes have accessible names', async ({page}) => {
   }
   await expect(page.getByRole('button', {name: 'View options', exact: true})).toHaveCount(2);
   await expect(page.getByRole('button', {name: 'More options', exact: true})).toBeVisible();
-  await expect(page.getByRole('button', {name: 'Play audio (Word: seh)', exact: true})).toBeVisible();
-  await expect(page.getByRole('button', {name: 'Audio options (Word: seh)', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Play audio (Word: Sen)', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Audio options (Word: Sen)', exact: true})).toBeVisible();
   // the field and the value
   await expect(page.getByRole('combobox', {name: 'Part of speech None'})).toHaveCount(2);
   await expect(page.getByRole('combobox', {name: 'Semantic domains None'})).toHaveCount(2);
