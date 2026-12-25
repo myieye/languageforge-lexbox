@@ -6,6 +6,12 @@
     "lwl-Latn-x-majority": "lwl-x-majority",
     "lwl-Latn": "lwl",
     "seh": "seh",
+    "seh-Qaaa": "seh",
+    "seh-Qaaa-x-Kala": "seh",
+    "seh-Qaaa-x-Kala-north": "seh-x-north",
+    "seh-Qaaa-x-north": "seh-x-north",
+    "seh-x-Kala": "seh-x-kala",
+    "qaa-Qaaa-x-abc-Kala": "qaa-x-abc",
     "PT-br": "pt-br",
     "pt-Zxxx-BR-x-audio": "pt-br",
     "zh-Hant-TW": "zh-tw",
@@ -19,6 +25,12 @@
   },
   "audioIds": {
     "seh": "seh-Zxxx-x-audio",
+    "seh-Qaaa": "seh-Zxxx-x-audio",
+    "seh-Qaaa-x-Kala": "seh-Zxxx-x-audio",
+    "seh-Qaaa-BR-x-Kala-north": "seh-Zxxx-BR-x-north-audio",
+    "seh-Qaaa-fonipa-x-Kala-etic": "seh-Zxxx-x-audio",
+    "qaa-Qaaa-x-abc-Kala": "qaa-Zxxx-x-abc-audio",
+    "qaa-Qaaa-x-Kala": "qaa-Zxxx-x-Kala-audio",
     "SEH-latn": "seh-Zxxx-x-audio",
     "pt-BR": "pt-Zxxx-BR-x-audio",
     "pt-br": "pt-Zxxx-BR-x-audio",
@@ -36,6 +48,12 @@
     "qaa-Latn-x-abc-north": "qaa-Zxxx-x-abc-north-audio"
   },
   "projects": [
+    {
+      "name": "a script of its own, which has its name behind the x",
+      "writingSystems": ["seh", "seh-Qaaa-x-Kala", "seh-Zxxx-x-audio"],
+      "rows": ["seh", "seh-Qaaa-x-Kala", "seh-Zxxx-x-audio (seh,seh-Qaaa-x-Kala)"],
+      "missing": []
+    },
     {
       "name": "one text",
       "writingSystems": ["seh"],

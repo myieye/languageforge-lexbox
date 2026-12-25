@@ -49,9 +49,9 @@ public static partial class AudioWritingSystems
     /// </summary>
     public static WritingSystemId? AudioIdFor(WritingSystemId text)
     {
-        if (text == WritingSystemId.Default || !IetfLanguageTag.TryGetParts(text.Code, out var language, out _, out var region, out var variants)
+        if (text == WritingSystemId.Default || !IetfLanguageTag.TryGetParts(text.Code, out var language, out var script, out var region, out var variants)
             || string.IsNullOrEmpty(language)) return null;
-        var parts = variants?.Split('-') ?? [];
+        var parts = WithoutScriptName(language, script, variants?.Split('-') ?? []);
         var isIpa = parts.Contains(WellKnownSubtags.IpaVariant, StringComparer.OrdinalIgnoreCase);
         string[] kept = isIpa ? [.. parts.Where(part => part.ToLowerInvariant() is not ("fonipa" or "etic" or "emic"))] : parts;
         string[] privateUse = kept.Contains("x", StringComparer.OrdinalIgnoreCase) ? [] : ["x"];
@@ -75,10 +75,24 @@ public static partial class AudioWritingSystems
     {
         var match = PrivateUseRegex().Match(wsId.Code.ToLowerInvariant());
         var withoutScript = ScriptRegex().Replace(match.Groups[1].Value, "$1");
-        var privateParts = match.Groups[2].Value.Split('-', StringSplitOptions.RemoveEmptyEntries)
+        var script = match.Groups[1].Value.Split('-').Contains("qaaa") ? "qaaa" : null;
+        var parts = WithoutScriptName(withoutScript.Split('-')[0], script, ["x", .. match.Groups[2].Value.Split('-', StringSplitOptions.RemoveEmptyEntries)])
             .Where(part => part != WellKnownSubtags.AudioPrivateUse).ToArray();
-        string[] all = [withoutScript, .. privateParts is [] ? privateParts : ["x", .. privateParts]];
+        string[] all = [withoutScript, .. parts is ["x"] ? [] : parts];
         return string.Join('-', all.Where(part => part != ""));
+    }
+
+    /// <summary>
+    /// FieldWorks writes a script that has no code as Qaaa, with a name of four letters behind the x: seh-Qaaa-x-Kala.
+    /// An unlisted language has its own name there first: qaa-Qaaa-x-abc-Kala.
+    /// </summary>
+    private static string[] WithoutScriptName(string language, string? script, string[] variants)
+    {
+        if (!"Qaaa".Equals(script, StringComparison.OrdinalIgnoreCase)) return variants;
+        var index = Array.FindIndex(variants, part => part is "x" or "X") + ("qaa".Equals(language, StringComparison.OrdinalIgnoreCase) ? 2 : 1);
+        return index > 0 && variants.ElementAtOrDefault(index) is { Length: 4 } name && name.All(char.IsAsciiLetter)
+            ? [.. variants[..index], .. variants[(index + 1)..]]
+            : variants;
     }
 
     private static WritingSystem Create(WritingSystemId wsId, WritingSystem text, WritingSystem[] analysis)

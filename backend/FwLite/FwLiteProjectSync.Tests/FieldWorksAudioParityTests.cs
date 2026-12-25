@@ -38,6 +38,7 @@ public class FieldWorksAudioParityTests : IAsyncLifetime
         ["gaa-x-north", "gaa-Zxxx-x-north-audio"],
         ["gaa-fonipa-x-etic", "gaa-Zxxx-x-audio"],
         ["qaa-x-parity", "qaa-Zxxx-x-parity-audio"],
+        ["gaa-Qaaa-x-Kala", "gaa-Zxxx-x-audio"],
     ];
 
     [Theory]

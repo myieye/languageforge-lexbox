@@ -22,7 +22,13 @@ export function spokenForm(wsId: string): string {
   const [, language, privateUse] = /^(.*?)(?:(?:^|-)x-(.*))?$/.exec(wsId.toLowerCase())!;
   // The script comes right after the language, which can have extensions, e.g. zh-yue-hant
   const withoutScript = language.replace(/^([a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})-[a-z]{4}(?=-|$)/, '$1');
-  const privateParts = (privateUse?.split('-') ?? []).filter((part) => part !== 'audio');
+  const allPrivateParts = privateUse?.split('-') ?? [];
+  // FieldWorks writes a script that has no code as Qaaa, with its name behind the x, or behind the name of an unlisted language
+  if (language.split('-').includes('qaaa')) {
+    const index = language.startsWith('qaa-') ? 1 : 0;
+    if (/^[a-z]{4}$/.test(allPrivateParts[index] ?? '')) allPrivateParts.splice(index, 1);
+  }
+  const privateParts = allPrivateParts.filter((part) => part !== 'audio');
   return [withoutScript, ...(privateParts.length ? ['x', ...privateParts] : [])].filter(Boolean).join('-');
 }
 
