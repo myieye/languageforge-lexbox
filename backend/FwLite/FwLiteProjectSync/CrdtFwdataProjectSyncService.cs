@@ -130,6 +130,15 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return new SyncResult(entryCount, 0);
     }
 
+    /// <remarks>
+    /// The order matters:
+    /// <list type="bullet">
+    /// <item>Per collection, FieldWorks's changes go to the CRDT first. The CRDT is read again after that, or the second diff would undo them.</item>
+    /// <item>What entries refer to is synced before the entries, and only then are the entries read: deleting a type takes it off them.</item>
+    /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
+    /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
+    /// </list>
+    /// </remarks>
     private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
@@ -186,24 +195,19 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     {
         var fwDataEntries = fwData.Where(e => e.VariantOf.Count > 0).ToDictionary(e => e.Id);
         if (fwDataEntries.Count == 0) return snapshot;
-        var crdtLinks = (await crdtApi.GetEntriesByIds(fwDataEntries.Keys)).SelectMany(e => e.VariantOf).DistinctBy(Target).ToDictionary(Target);
+        var crdtLinks = (await crdtApi.GetEntriesByIds(fwDataEntries.Keys)).SelectMany(e => e.VariantOf).ToDictionary(v => v.Ends());
         return [.. snapshot.Select(entry =>
         {
             if (!fwDataEntries.TryGetValue(entry.Id, out var fwDataEntry)) return entry;
-            // A second link to a sense, under its old entry, is out of date
-            var links = entry.VariantOf
-                .OrderByDescending(v => crdtLinks.GetValueOrDefault(Target(v))?.MainEntryId == v.MainEntryId)
-                .DistinctBy(Target).ToDictionary(Target);
+            var links = entry.VariantOf.ToDictionary(v => v.Ends());
             foreach (var fwDataLink in fwDataEntry.VariantOf)
             {
-                if (!crdtLinks.TryGetValue(Target(fwDataLink), out var crdtLink)) continue;
-                if (links.TryGetValue(Target(fwDataLink), out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;
-                links[Target(fwDataLink)] = VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink);
+                if (!crdtLinks.TryGetValue(fwDataLink.Ends(), out var crdtLink)) continue;
+                if (links.TryGetValue(fwDataLink.Ends(), out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;
+                links[fwDataLink.Ends()] = VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink);
             }
             return entry with { VariantOf = [.. links.Values] };
         })];
-
-        static (Guid, Guid) Target(Variant link) => VariantSync.Target(link);
     }
 
     private static VariantType[] WithTypesAddedOnBothSides(VariantType[] snapshot, VariantType[] fwData, VariantType[] crdt)

@@ -5,7 +5,7 @@ namespace MiniLcm.SyncHelpers;
 
 public static class VariantSync
 {
-    /// <summary>Both must have the same <see cref="Variant.Key"/>: a link to another entry is a new link</summary>
+    /// <summary>Both must have the same <see cref="Variant.Ends"/>: a link to another entry is a new link</summary>
     public static async Task<int> Sync(Variant before, Variant after, IMiniLcmApi api)
     {
         var changes = 0;
@@ -16,9 +16,6 @@ public static class VariantSync
         }
         return changes + await DiffCollection.Diff(before.Types, after.Types, new VariantTypesDiffApi(api, after));
     }
-
-    /// <summary>The ends of the link, without the entry of the sense: it differs while a move isn't synced</summary>
-    public static (Guid VariantEntryId, Guid TargetId) Target(Variant link) => (link.VariantEntryId, link.MainSenseId ?? link.MainEntryId);
 
     /// <summary>
     /// Stands in for the last synced link when that isn't known. As the before of a sync from <paramref name="source"/>,
