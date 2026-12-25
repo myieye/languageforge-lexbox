@@ -81,6 +81,22 @@ test.describe('Add sense/example dialog', () => {
     expect(await projectPage.api.getEntrySenseCount(entryId)).toBe(initialSenseCount + 1);
   });
 
+  test('a double tap adds only one blank sense', async ({page}) => {
+    await useViewWithSenseFields('Pictures only', 'pictures');
+    await page.setViewportSize({width: 390, height: 800});
+
+    const addSenseFab = page.getByRole('button', {name: /^(sense|meaning)$/i});
+    await addSenseFab.click();
+    await addSenseFab.click();
+    await projectPage.entryView.waitForEntrySaved();
+    expect(await projectPage.api.getEntrySenseCount(entryId)).toBe(initialSenseCount + 1);
+
+    // the button works again once the new sense is no longer highlighted
+    await expect(page.locator('.highlight')).toHaveCount(0);
+    await addSenseFab.click();
+    await expect(page.locator('[data-field-id="pictures"]')).toHaveCount(initialSenseCount + 2);
+  });
+
   const cancelPaths: Record<string, (dialog: Locator) => Promise<void>> = {
     'clicking Cancel': (dialog) => dialog.getByRole('button', {name: 'Cancel'}).click(),
     // the gloss input still has focus, so it commits while the dialog closes

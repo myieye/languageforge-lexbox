@@ -75,10 +75,14 @@
   const draftSenseFields = $derived(viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures'));
 
   function addSense() {
-    draftSense = defaultSense(entry.id);
     // e.g. a pictures-only view: the dialog would be empty
-    if (hasVisibleFields(draftSenseFields)) senseDialogOpen = true;
-    else createSense();
+    const skipDialog = !hasVisibleFields(draftSenseFields);
+    // no dialog catches the second tap of a double tap
+    if (skipDialog && draftSense && draftSense.id === highlighted?.entity.id) return;
+
+    draftSense = defaultSense(entry.id);
+    if (skipDialog) createSense();
+    else senseDialogOpen = true;
   }
 
   function createSense() {
