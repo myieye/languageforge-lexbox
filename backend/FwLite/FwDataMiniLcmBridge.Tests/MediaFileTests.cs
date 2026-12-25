@@ -125,6 +125,81 @@ public class MediaFileTests : IAsyncLifetime
         (await ReadFile(entry!.Senses[0].Pictures[0].MediaUri)).Should().Be("outside contents");
     }
 
+    private async Task<ICmPicture> AddPictureOf(MediaUri mediaUri)
+    {
+        var entry = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "test" }, Senses = [new Sense { Pictures = [new Picture { MediaUri = mediaUri }] }] });
+        return _api.EntriesRepository.GetObject(entry.Id).SensesOS[0].PicturesOS[0];
+    }
+
+    private async Task<MediaUri> SavePicture(string fileName) =>
+        (await _api.SaveFile(new MemoryStream(Encoding.UTF8.GetBytes(fileName)), new LcmFileMetadata(fileName, "image/png"))).MediaUri!.Value;
+
+    private async Task ReplaceFile(ICmPicture picture, MediaUri mediaUri)
+    {
+        var sense = (ILexSense)picture.Owner;
+        await _api.UpdatePicture(sense.Entry.Guid, sense.Guid, picture.Guid, new UpdateObjectInput<Picture>().Set(p => p.MediaUri, mediaUri));
+    }
+
+    private void EditFieldWorks(Action action) =>
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Edit", "Undo edit", _api.Cache.ServiceLocator.ActionHandler, action);
+
+    [Fact]
+    public async Task ReplacingASharedPictureFile_LeavesTheFileAndItsCopyrightToTheOtherPicture()
+    {
+        var oldUri = await SavePicture("shared.png");
+        var newUri = await SavePicture("replacement.png");
+        var replaced = await AddPictureOf(oldUri);
+        var other = await AddPictureOf(oldUri);
+        var sharedFile = other.PictureFileRA;
+        replaced.PictureFileRA.Should().Be(sharedFile, "otherwise this tests nothing");
+        var oldPath = sharedFile.InternalPath;
+        EditFieldWorks(() => sharedFile.Copyright.SetAnalysisDefaultWritingSystem("a photographer"));
+
+        await ReplaceFile(replaced, newUri);
+
+        other.PictureFileRA.Should().Be(sharedFile);
+        sharedFile.InternalPath.Should().Be(oldPath);
+        sharedFile.Copyright.AnalysisDefaultWritingSystem.Text.Should().Be("a photographer");
+        replaced.PictureFileRA.InternalPath.Should().EndWith("replacement.png");
+        replaced.PictureFileRA.Copyright.AnalysisDefaultWritingSystem.Text.Should().BeNull("it is about the other photo");
+        (await ReadFile(oldUri)).Should().Be("shared.png");
+    }
+
+    [Fact]
+    public async Task ReplacingAPictureFileThatFieldWorksMediaUse_LeavesItToThem()
+    {
+        var picture = await AddPictureOf(await SavePicture("shared.png"));
+        var newUri = await SavePicture("replacement.png");
+        var file = picture.PictureFileRA;
+        var oldPath = file.InternalPath;
+        EditFieldWorks(() =>
+        {
+            var pronunciation = _api.Cache.ServiceLocator.GetInstance<ILexPronunciationFactory>().Create();
+            ((ILexSense)picture.Owner).Entry.PronunciationsOS.Add(pronunciation);
+            var media = _api.Cache.ServiceLocator.GetInstance<ICmMediaFactory>().Create();
+            pronunciation.MediaFilesOS.Add(media);
+            media.MediaFileRA = file;
+        });
+
+        await ReplaceFile(picture, newUri);
+
+        file.InternalPath.Should().Be(oldPath);
+        picture.PictureFileRA.InternalPath.Should().EndWith("replacement.png");
+    }
+
+    [Fact]
+    public async Task ReplacingAPictureFileThatNothingElseUses_ChangesItInPlaceLikeFieldWorks()
+    {
+        var picture = await AddPictureOf(await SavePicture("single.png"));
+        var newUri = await SavePicture("replacement.png");
+        var file = picture.PictureFileRA;
+
+        await ReplaceFile(picture, newUri);
+
+        picture.PictureFileRA.Should().Be(file);
+        file.InternalPath.Should().EndWith("replacement.png");
+    }
+
     [Fact]
     public async Task GetEntry_MissingPictureOutsideLinkedFilesWorks()
     {

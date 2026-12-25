@@ -2020,9 +2020,11 @@ public class FwDataMiniLcmApi(
 
     internal void SetLcmPictureFile(ICmPicture lcmPicture, MediaUri mediaUri)
     {
-        if (mediaUri == MediaUri.NotFound) return;
+        if (mediaUri == MediaUri.NotFound || mediaUri == MediaUriFromLcmPicture(lcmPicture)) return;
         var fullPath = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
         if (fullPath is null) return;
+        // Pictures of the same file share a CmFile, and UpdatePicture would change its path for all of them
+        if (lcmPicture.PictureFileRA?.ReferringObjects.Count > 1) lcmPicture.PictureFileRA = null;
         // Passing 0 as writing system to UpdatePicture means "don't update caption, only file"
         lcmPicture.UpdatePicture(fullPath, null, CmFolderTags.LocalPictures, 0);
     }
