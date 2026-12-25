@@ -4,6 +4,7 @@ using FwDataMiniLcmBridge.LcmUtils;
 using Microsoft.Extensions.Options;
 using SIL.LCModel;
 using SIL.LCModel.Core.WritingSystems;
+using SIL.LCModel.Utils;
 
 namespace SyncChecks.Projects;
 
@@ -13,6 +14,10 @@ namespace SyncChecks.Projects;
 /// </summary>
 public sealed class WorkspaceProjectLoader : ProjectLoader, IDisposable
 {
+    // The key liblcm uses. The store in the container can be of a derived class, whose own name would not find it.
+    private static readonly string ContainerKey = typeof(CoreGlobalWritingSystemRepository).FullName!;
+    private static readonly ReaderWriterLockSlim ContainerLock = new(LockRecursionPolicy.SupportsRecursion);
+
     private readonly CoreGlobalWritingSystemRepository _sharedWritingSystems;
 
     public WorkspaceProjectLoader(IOptions<FwDataBridgeConfig> config) : base(config)
@@ -25,10 +30,39 @@ public sealed class WorkspaceProjectLoader : ProjectLoader, IDisposable
 
     public override LcmCache LoadCache(FwDataProject project)
     {
-        var cache = base.LoadCache(project);
         // liblcm takes the folder from a static container while it loads a project, and only starts to use it afterwards
+        LcmCache cache;
+        ContainerLock.EnterReadLock();
+        try
+        {
+            cache = base.LoadCache(project);
+        }
+        finally
+        {
+            ContainerLock.ExitReadLock();
+        }
         UseSharedWritingSystems(cache.ServiceLocator.WritingSystemManager.WritingSystemStore);
         return cache;
+    }
+
+    public override LcmCache NewProject(FwDataProject project, IReadOnlyList<string> analysisWss, IReadOnlyList<string> vernacularWss, string uiWs = "en")
+    {
+        // liblcm fills and closes a new project before anyone can reach it, so its folder has to be in the container. No other project may be loaded meanwhile.
+        Init();
+        ContainerLock.EnterWriteLock();
+        var ofThisProcess = SingletonsContainer.Get<CoreGlobalWritingSystemRepository>();
+        try
+        {
+            SingletonsContainer.Remove(ContainerKey);
+            SingletonsContainer.Add(ContainerKey, _sharedWritingSystems);
+            return base.NewProject(project, analysisWss, vernacularWss, uiWs);
+        }
+        finally
+        {
+            SingletonsContainer.Remove(ContainerKey);
+            SingletonsContainer.Add(ContainerKey, ofThisProcess);
+            ContainerLock.ExitWriteLock();
+        }
     }
 
     private void UseSharedWritingSystems(object store)

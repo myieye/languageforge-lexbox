@@ -15,12 +15,15 @@ public class ReferencedMediaAdapter : IMediaAdapter
     private static readonly Guid Namespace = new("0b2b6d7e-6c0f-4a35-9d0c-5b2f3d1a7c11");
     private readonly ConcurrentDictionary<Guid, string> _paths = [];
 
+    /// <param name="relativePath">The path in the project's folder for linked files</param>
+    public static MediaUri UriOf(string relativePath) => new(Uuid.NewNameBased(Namespace, relativePath), "sync-checks");
+
     public MediaUri MediaUriFromPath(string path, LcmCache cache)
     {
         var relativePath = Path.GetRelativePath(cache.LangProject.LinkedFilesRootDir, path);
-        var id = Uuid.NewNameBased(Namespace, relativePath);
-        _paths.TryAdd(id, relativePath);
-        return new MediaUri(id, "sync-checks");
+        var uri = UriOf(relativePath);
+        _paths.TryAdd(uri.FileId, relativePath);
+        return uri;
     }
 
     public string? PathFromMediaUri(MediaUri mediaUri, LcmCache cache) =>
