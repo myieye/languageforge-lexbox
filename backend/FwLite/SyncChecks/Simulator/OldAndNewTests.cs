@@ -5,7 +5,7 @@ namespace SyncChecks.Simulator;
 
 /// <summary>
 /// Custom fields beside an app and a server from before them. The steps run in turn, some in the other build, and pass on their files with
-/// SYNC_CHECKS_EXCHANGE: 1 here, AnOldApp there, 2 here, 3 here, AnOldServer there, 4 here
+/// SYNC_CHECKS_EXCHANGE. The other build is claude/atomic-sync-real-send-receive with Exchange.cs and OldBuildTests.cs.txt. In turn: 1 here, AnOldApp there, 2 here, 3 here, AnOldServer there, 4 here
 /// </summary>
 public class OldAndNewTests(ITestOutputHelper output)
 {

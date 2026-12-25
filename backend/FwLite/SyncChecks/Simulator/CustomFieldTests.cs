@@ -104,8 +104,9 @@ public class CustomFieldTests(ITestOutputHelper output)
             dates.X.Edit(cache => SetSingle(cache, 1, $"flex {i}"));
             texts.Simulation.Server.Steps.At(MergeStep.Synced, texts.X.SendReceive);
             dates.Simulation.Server.Steps.At(MergeStep.Synced, dates.X.SendReceive);
-            var results = await Task.WhenAll(texts.Merge(), dates.Merge());
-            results.Should().OnlyContain(r => r.Error == null);
+            // In turn, as in FwHeadless. At the same time, FLEx Bridge checks one project with the fields of the other and takes the commit back
+            (await texts.Merge()).Error.Should().BeNull();
+            (await dates.Merge()).Error.Should().BeNull();
         }
         await texts.SettleAndCompare();
         await dates.SettleAndCompare();

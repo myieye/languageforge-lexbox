@@ -135,7 +135,7 @@ public static class MergeRoutes
             statusCode: StatusCodes.Status409Conflict);
     }
 
-    internal static async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateProjectSnapshot(
+    public static async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateProjectSnapshot(
         Guid projectId,
         CurrentProjectService projectContext,
         IProjectLookupService projectLookupService,

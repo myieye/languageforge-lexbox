@@ -1,0 +1,47 @@
+using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.Core.Text;
+using Xunit.Abstractions;
+
+namespace SyncChecks.Simulator;
+
+public class OldBuildTests(ITestOutputHelper output)
+{
+    /// <summary>An old app beside a new server and app: it downloads and edits a project with custom fields</summary>
+    [Fact]
+    public async Task AnOldApp()
+    {
+        await using var simulation = await Simulation.Import();
+        var old = await simulation.AddFwLiteUser("old");
+        await old.SetGloss(0, 0, "old app 0");
+        await old.MoveSense(2, 0, 3);
+        await old.Delete(4);
+        await old.Api.DeleteSense(SimulatedProject.EntryId(1), SimulatedProject.SenseId(1, 0));
+        // As an old app restores
+        await old.Api.CreateSense(SimulatedProject.EntryId(1), new Sense { Id = SimulatedProject.SenseId(1, 0), Gloss = { ["en"] = "restored" } });
+        await old.Sync();
+        old.TakeLoggedErrors().Should().BeEmpty();
+        await simulation.Export("old");
+    }
+
+    /// <summary>The server was rolled back, or not updated yet, while apps are new</summary>
+    [Fact]
+    public async Task AnOldServer()
+    {
+        await using var simulation = await Simulation.Import();
+        var flex = await simulation.AddFlexUser("flex");
+        flex.Edit(cache =>
+        {
+            cache.SetGloss(5, 0, "flex beside the old server");
+            var field = cache.MetaDataCacheAccessor.GetFieldId("LexSense", "Parsing Note", true);
+            cache.DomainDataByFlid.SetString(cache.Sense(3, 0).Hvo, field, TsStringUtils.MakeString("flex beside the old server", cache.DefaultAnalWs));
+        });
+        await flex.SendReceive();
+        var result = await simulation.Server.Merge();
+        output.WriteLine($"{result}");
+        result.Error.Should().BeNull();
+        result = await simulation.Server.Merge();
+        output.WriteLine($"{result}");
+        await simulation.Export();
+    }
+}
