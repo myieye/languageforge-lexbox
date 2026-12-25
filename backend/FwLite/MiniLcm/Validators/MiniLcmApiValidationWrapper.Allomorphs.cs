@@ -9,16 +9,15 @@ public partial class MiniLcmApiValidationWrapper
 {
     public async Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
     {
+        // first, because Lite projects don't support them
+        var existing = await ReadApi.GetAllomorphs(entryId).ToArrayAsync();
         var entry = await ReadApi.GetEntry(entryId) ?? throw NotFoundException.ForType<Entry>(entryId);
         if (id == Guid.Empty) throw new ValidationException("An allomorph needs an id");
         if (!entry.MorphType.AllomorphTypes(entry.Components.Count > 0).Contains(morphType))
             throw new ValidationException($"Cannot add an allomorph of type {morphType} to an entry of type {entry.MorphType}. Add it in FieldWorks instead.");
         await ValidateAllomorphForm(entry, form);
-        await foreach (var existing in ReadApi.GetAllomorphs(entryId))
-        {
-            if (existing.MorphType == morphType && IsSameForm(existing.Form, form))
-                throw new ValidationException("The entry already has this form with this morph type");
-        }
+        if (existing.Any(a => a.MorphType == morphType && IsSameForm(a.Form, form)))
+            throw new ValidationException("The entry already has this form with this morph type");
         return await _api.AddAllomorph(entryId, id, form, morphType);
     }
 
