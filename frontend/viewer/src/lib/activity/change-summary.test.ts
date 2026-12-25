@@ -276,6 +276,14 @@ describe('describeChange', () => {
     'delete:Variant',
     'AddVariantTypeChange',
     'RemoveVariantTypeChange',
+    // Nothing merges words yet
+    'Merge:Entry',
+    'Merge:Sense',
+    'Repoint:CommentThread',
+    'Repoint:ComplexFormComponent',
+    'Repoint:ExampleSentence',
+    'Repoint:Sense',
+    'Repoint:Variant',
   ]);
 
   it('handles every backend change type (generated list) or allows it as intentionally generic', () => {
