@@ -106,7 +106,7 @@ declare module 'lexicon' {
    *
    * Record-returning methods resolve `undefined` when the lexicon or record is missing and reject
    * only for backend faults or other unknown failures. `deleteEntry` is the exception: a missing
-   * lexicon rejects because there is no meaningful absence value to return.
+   * lexicon or entry rejects because there is no meaningful absence value to return.
    *
    * IDs are GUIDs minted by the lexicon; any other shape is treated as not found rather than as a
    * fault.

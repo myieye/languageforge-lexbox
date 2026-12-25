@@ -19,6 +19,11 @@ public class LocalApiErrorTests(TwoKindsLocalApiFixture server) : IClassFixture<
         ("""{"lexemeForm":{"en":"new"},"senses":[{"gloss":{"qaa":"new"}}]}""", "no writing system 'qaa'"),
         ("""{"lexemeForm":{"en":"new"},"note":{"qaa":{"spans":[{"text":"new","ws":"qaa"}]}}}""", "no writing system 'qaa'"),
         ("""{"lexemeForm":{"en":"new"},"note":{"en":{"spans":[{"text":"new","ws":"qaa"}]}}}""", "no writing system 'qaa'"),
+        ("""{"lexemeForm":{"en":"new"},"senses":[{"definition":{"en":{"spans":[{"text":"new","ws":"qaa"}]}}}]}""", "no writing system 'qaa'"),
+        ("""{"lexemeForm":{"en":"new"},"senses":[{"exampleSentences":[{"sentence":{"qaa":{"spans":[{"text":"new","ws":"qaa"}]}}}]}]}""", "no writing system 'qaa'"),
+        ("""{"lexemeForm":{"en":"new"},"senses":[{"exampleSentences":[{"translations":[{"text":{"qaa":{"spans":[{"text":"new","ws":"qaa"}]}}}]}]}]}""", "no writing system 'qaa'"),
+        ("""{"lexemeForm":{"en":"new"},"senses":[{"pictures":[{"caption":{"qaa":{"spans":[{"text":"new","ws":"qaa"}]}}}]}]}""", "no writing system 'qaa'"),
+        ("""{"lexemeForm":{"default":"new"}}""", "no writing system 'default'"),
         ("""{"lexemeForm":{"not a language":"new"}}""", "Invalid writing system ID 'not a language'"),
         ("""{"lexemeForm":{"":"new"}}""", "Invalid writing system ID ''"),
         ($$$"""{"id":"{{{NewId}}}","lexemeForm":{"en":"new"},"senses":[{"id":"{{{NewId}}}","gloss":{"en":"new"}}]}""", "used more than once"),
@@ -70,6 +75,16 @@ public class LocalApiErrorTests(TwoKindsLocalApiFixture server) : IClassFixture<
         await ShouldBeProblem(response, HttpStatusCode.BadRequest, message);
         (await server.Client.GetStringAsync($"{Api(kind)}/entries/count")).Should().Be(before);
         server.Sync.Triggered.Should().BeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public async Task TextWithoutItsOwnWritingSystemTakesTheFieldsOne(string kind)
+    {
+        using var response = await Post(kind, """{"lexemeForm":{"en":"new"},"note":{"en":{"spans":[{"text":"new"},{"text":"er","ws":"default"}]}}}""");
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await response.Content.ReadFromJsonAsync<JsonObject>())!["note"]!["en"]!["spans"]!.AsArray()
+            .Should().OnlyContain(span => span!["ws"]!.GetValue<string>() == "en");
     }
 
     [Theory]

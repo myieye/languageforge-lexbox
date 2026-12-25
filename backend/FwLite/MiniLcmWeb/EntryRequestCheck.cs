@@ -21,7 +21,8 @@ internal static class EntryRequestCheck
 
         foreach (var ws in WritingSystemIds(entry).Except(before is null ? [] : WritingSystemIds(before)))
         {
-            if (!await HasWritingSystem(api, ws)) return $"The project has no writing system '{ws.Code}'";
+            // Text saved under "default" is never shown, and FieldWorks projects fail on it
+            if (ws == default || !await HasWritingSystem(api, ws)) return $"The project has no writing system '{ws.Code}'";
         }
 
         foreach (var id in PartOfSpeechIds(entry).Except(before is null ? [] : PartOfSpeechIds(before)))
