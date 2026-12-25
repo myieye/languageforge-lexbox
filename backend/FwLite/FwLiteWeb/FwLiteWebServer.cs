@@ -157,8 +157,8 @@ public static class FwLiteWebServer
     /// <summary>
     /// Creates the project and auth-cache directories up front, the way the MAUI host already does
     /// (see <c>FwLiteMauiKernel</c>). FwLiteWeb never did, which was harmless while the paths defaulted
-    /// to the working directory (always present), but a host can point <c>LcmCrdt:ProjectPath</c> /
-    /// <c>Auth:CacheFileName</c> at a per-user location that doesn't exist yet — the Platform.Bible
+    /// to the working directory (always present), but a host can point <c>FwLiteWeb:BaseDataDir</c>
+    /// (or <c>LcmCrdt:ProjectPath</c> / <c>Auth:CacheFileName</c>) at a per-user location that doesn't exist yet — the Platform.Bible
     /// extension does, and it can't create the directory itself. Without this, a missing directory makes
     /// project listing (<see cref="Directory.EnumerateFiles(string, string)"/>), project creation
     /// (SQLite can't open a file under a missing directory), and MSAL cache init all fail.
