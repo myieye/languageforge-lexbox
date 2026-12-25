@@ -1204,6 +1204,7 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/activity/ChangeSummary.svelte
 msgid "Changed {0}"
 msgstr ""
 
@@ -1303,6 +1304,7 @@ msgid "Clear filters"
 msgstr ""
 
 #. Activity-log line. {0} = field label (e.g. "Gloss", "Definition"). Means the field's value was erased.
+#: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Cleared {0}"
@@ -1731,6 +1733,15 @@ msgstr "현재 단어"
 msgid "Custom"
 msgstr "사용자 지정"
 
+#: src/lib/activity/ChangeSummary.svelte
+#: src/lib/activity/ChangeSummary.svelte
+msgid "custom field"
+msgstr ""
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "custom fields"
+msgstr ""
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom view"
@@ -1945,6 +1956,7 @@ msgstr ""
 msgid "Describe your plugin"
 msgstr ""
 
+#: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
@@ -3756,6 +3768,7 @@ msgstr "내 사용자 지정 보기..."
 
 #. Field label for the custom view name input.
 #: src/home/CreateProjectDialog.svelte
+#: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts

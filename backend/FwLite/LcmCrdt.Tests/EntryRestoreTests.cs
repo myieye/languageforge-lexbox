@@ -72,6 +72,7 @@ public class EntryRestoreTests : IAsyncLifetime
         [typeof(SemanticDomain)] = "belongs to the project",
         [typeof(ComplexFormType)] = "belongs to the project",
         [typeof(VariantType)] = "belongs to the project",
+        [typeof(CustomFieldDefinition)] = "belongs to the project",
         [typeof(MorphType)] = "belongs to the project",
         [typeof(WritingSystem)] = "belongs to the project",
         [typeof(CustomView)] = "belongs to the project",
@@ -114,6 +115,10 @@ public class EntryRestoreTests : IAsyncLifetime
         var mainEntry = await CreateEntry("main entry", NewSense("main sense"));
         VariantType[] variantTypes = [await CreateVariantType("Spelling"), await CreateVariantType("Dialectal")];
         RichMultiString Rich(string text) => new() { ["en"] = new RichString(text, "en") };
+        var entryField = await CreateCustomField(CustomFieldClass.Entry);
+        var senseField = await CreateCustomField(CustomFieldClass.Sense);
+        var exampleField = await CreateCustomField(CustomFieldClass.ExampleSentence);
+        CustomFieldValues CustomText(Guid fieldId, string text) => new() { Texts = { [fieldId] = Rich(text) } };
         var id = Guid.NewGuid();
         var sense = new Sense
         {
@@ -124,6 +129,7 @@ public class EntryRestoreTests : IAsyncLifetime
             PartOfSpeechId = partOfSpeech.Id,
             SemanticDomains = [domain],
             Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "test"), Caption = Rich("caption") }],
+            CustomFields = CustomText(senseField, "custom sense text"),
             ExampleSentences =
             [
                 new ExampleSentence
@@ -132,12 +138,14 @@ public class EntryRestoreTests : IAsyncLifetime
                     Sentence = Rich("sentence"),
                     Translations = [new Translation { Id = Guid.NewGuid(), Text = Rich("translation") }],
                     Reference = new RichString("reference", "en"),
+                    CustomFields = CustomText(exampleField, "custom example text"),
                 }
             ],
         };
         await Api.CreateEntry(new Entry
         {
             Id = id,
+            CustomFields = CustomText(entryField, "custom entry text"),
             LexemeForm = { ["en"] = "lexeme" },
             CitationForm = { ["en"] = "citation" },
             LiteralMeaning = Rich("literal"),
@@ -174,6 +182,20 @@ public class EntryRestoreTests : IAsyncLifetime
         };
     }
 
+    private async Task<Guid> CreateCustomField(string @class)
+    {
+        var id = CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, "Test");
+        await Api.CreateCustomFieldDefinition(new CustomFieldDefinition
+        {
+            Id = id,
+            Class = @class,
+            Type = CustomFieldType.PlainMultiText,
+            Name = "Test",
+            Label = "Test",
+        });
+        return id;
+    }
+
     private async Task<VariantType> CreateVariantType(string name) =>
         await Api.CreateVariantType(new VariantType { Id = Guid.NewGuid(), Name = new() { ["en"] = name } });
 
@@ -189,6 +211,7 @@ public class EntryRestoreTests : IAsyncLifetime
                 {
                     null => false,
                     System.Collections.IEnumerable items => items.Cast<object>().Any(),
+                    CustomFieldValues values => values.Texts.Count > 0,
                     _ => !value.Equals(property.PropertyType.IsValueType ? Activator.CreateInstance(property.PropertyType) : null),
                 };
                 isSet.Should().BeTrue($"{obj.GetType().Name}.{property.Name} must be set in {nameof(CreateFullEntry)}, so that this test shows it is restored");

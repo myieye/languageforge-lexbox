@@ -26,6 +26,7 @@ export type BulkNoun =
   | 'morphTypes'
   | 'writingSystems'
   | 'customViews'
+  | 'customFields'
   | 'plugins';
 
 /**
@@ -58,6 +59,8 @@ export type ChangeFact =
   | {kind: 'variantLink'; action: 'add' | 'remove' | 'change'}
   // A type of a variant link, named by the target
   | {kind: 'variantType'; action: 'add' | 'remove'}
+  // A text in a custom field, named by the target
+  | {kind: 'customFieldText'; action: 'set' | 'clear'; ws?: string}
   | {kind: 'setDefaultTranslation'}
   // A sense picture (a develop feature): added/removed/updated one, or reordered the list. Subject is the sense.
   | {kind: 'sensePicture'; action: 'add' | 'remove' | 'update' | 'reorder'}
@@ -302,12 +305,21 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateMorphTypeChange: (c) => [{kind: 'createObject', object: 'morphType', label: labelOf(prop(c, 'name'))}],
   CreateCustomViewChange: (c) => [{kind: 'createObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
   EditCustomViewChange: (c) => [{kind: 'editObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
+  CreateCustomFieldDefinitionChange: (c) => [{kind: 'createObject', object: 'customFieldDefinition', label: displayValue(prop(c, 'label'))}],
+  EditCustomFieldDefinitionChange: (c) => [{kind: 'editObject', object: 'customFieldDefinition', label: displayValue(prop(c, 'label'))}],
+  'SetCustomFieldText:Entry': customFieldTextFact,
+  'SetCustomFieldText:Sense': customFieldTextFact,
+  'SetCustomFieldText:ExampleSentence': customFieldTextFact,
   CreatePluginChange: (c) => [{kind: 'createObject', object: 'plugin', label: labelOf(prop(c, 'name'))}],
   EditPluginChange: (c) => [{kind: 'editObject', object: 'plugin', label: labelOf(prop(c, 'name'))}],
 };
 
 /** The `$type`s with a purpose-built handler — exported so the coverage test can assert each is a real generated change type (a handler must not outlive the backend type it decodes). */
 export const explicitlyHandledChangeTypes: readonly string[] = Object.keys(TYPED_HANDLERS);
+
+function customFieldTextFact(change: unknown): ChangeFact[] {
+  return [{kind: 'customFieldText', action: displayValue(prop(change, 'text')) ? 'set' : 'clear', ws: displayValue(prop(change, 'ws'))}];
+}
 
 function jsonPatchFacts(suffix: string, change: unknown): ChangeFact[] {
   const entity = mainEntity(suffix);
@@ -488,6 +500,8 @@ export function factCategory(fact: ChangeFact): FactCategory {
       return fact.action === 'add' ? 'added' : fact.action === 'remove' ? 'removed' : 'changed';
     case 'comment':
       return fact.action === 'add' ? 'added' : fact.action === 'delete' ? 'removed' : 'changed';
+    case 'customFieldText':
+      return fact.action === 'clear' ? 'removed' : 'changed';
     case 'commentThread':
       return fact.action === 'delete' ? 'removed' : 'changed';
     case 'variantType':
@@ -546,6 +560,7 @@ const BULK_CREATE_NOUNS: Record<string, BulkNoun> = {
   CreateMorphTypeChange: 'morphTypes',
   CreateWritingSystemChange: 'writingSystems',
   CreateCustomViewChange: 'customViews',
+  CreateCustomFieldDefinitionChange: 'customFields',
   CreatePluginChange: 'plugins',
 };
 

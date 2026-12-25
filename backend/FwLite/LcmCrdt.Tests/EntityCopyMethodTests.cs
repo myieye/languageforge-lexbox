@@ -11,7 +11,7 @@ namespace LcmCrdt.Tests;
 
 public class EntityCopyMethodTests
 {
-    private static readonly AutoFaker AutoFaker = new(AutoFakerDefault.Config);
+    private static readonly AutoFaker AutoFaker = new(AutoFakerDefault.MakeConfig(customFieldValues: true));
 
     public static IEnumerable<object[]> GetEntityTypes()
     {

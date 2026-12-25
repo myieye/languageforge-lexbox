@@ -82,6 +82,7 @@ public class MiniLcmRepository(
     public IQueryable<ComplexFormType> ComplexFormTypes => dbContext.ComplexFormTypes;
     public IQueryable<Variant> Variants => dbContext.Variants;
     public IQueryable<VariantType> VariantTypes => dbContext.VariantTypes;
+    public IQueryable<CustomFieldDefinition> CustomFieldDefinitions => dbContext.CustomFieldDefinitions;
     public IQueryable<MorphType> MorphTypes => dbContext.MorphTypes;
     public IQueryable<Sense> Senses => dbContext.Senses;
     public IQueryable<ExampleSentence> ExampleSentences => dbContext.ExampleSentences;
@@ -434,6 +435,11 @@ public class MiniLcmRepository(
         // connection may have been opened before the writing systems existed (see EnsureConnectionOpen).
         await EnsureConnectionOpen();
         return (queryable, queryOptions.Order);
+    }
+
+    public async Task<HashSet<Guid>> GetCustomFieldIds()
+    {
+        return [.. await AsyncExtensions.ToArrayAsync(CustomFieldDefinitions.Select(f => f.Id))];
     }
 
     public Task<Publication?> GetMainPublication()

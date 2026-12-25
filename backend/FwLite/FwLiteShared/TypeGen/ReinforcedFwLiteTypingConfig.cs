@@ -100,6 +100,7 @@ public static class ReinforcedFwLiteTypingConfig
 
                 typeof(Picture),
                 typeof(VariantTypeRef),
+                typeof(CustomFieldValues),
                 typeof(MediaFile),
                 typeof(LcmFileMetadata),
                 typeof(ViewField),

@@ -6,7 +6,7 @@ using SystemTextJsonPatch;
 
 namespace MiniLcm;
 
-public interface IMiniLcmWriteApi
+public partial interface IMiniLcmWriteApi
 {
     #region WritingSystem
 

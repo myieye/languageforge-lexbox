@@ -84,6 +84,7 @@
       morphTypes: $t`morph types`,
       writingSystems: $t`writing systems`,
       customViews: $t`custom views`,
+      customFields: $t`custom fields`,
       plugins: $t`plugins`,
     };
     return nouns[noun];
@@ -111,6 +112,7 @@
       plugin: $t`plugin`,
       morphType: $t`morph type`,
       customView: $t`custom view`,
+      customFieldDefinition: $t`custom field`,
     };
     return nouns[object];
   }
@@ -225,6 +227,9 @@
   {#if fact.action === 'add'}{$t`Linked as a variant of`}{:else if fact.action === 'remove'}{$t`Unlinked as a variant of`}{:else}{$t`Edited the link as a variant of`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}&nbsp;–{/if}
 {:else if fact.kind === 'variantType'}
   {#if fact.action === 'add'}{$t`Added variant type`}{:else}{$t`Removed variant type`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
+{:else if fact.kind === 'customFieldText'}
+  {@const label = info?.target?.text ?? $t`custom field`}
+  {fact.action === 'clear' ? $t`Cleared ${label}` : $t`Changed ${label}`}{#if fact.ws}{@render wsAbbr(fact.ws)}{/if}
 {:else if fact.kind === 'setDefaultTranslation'}
   {$t`Repaired translation`}
 {:else if fact.kind === 'createObject'}

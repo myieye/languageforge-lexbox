@@ -2556,5 +2556,118 @@
   {
     "$type": "MoveComponentWithSenseChange",
     "EntityId": "b7a4c9d2-63f1-4e0a-8a57-2f3c1e9d4b22"
+  },
+  {
+    "$type": "CreateCustomFieldDefinitionChange",
+    "Class": "Georgia",
+    "Type": "India",
+    "Name": "forecast",
+    "Label": "Global",
+    "Help": "circuit",
+    "WsSelector": -838511145,
+    "ValuesAreSynced": true,
+    "EntityId": "6d1bc43c-bdcb-2173-68a8-26a2b537a3d4"
+  },
+  {
+    "$type": "EditCustomFieldDefinitionChange",
+    "Label": "concept",
+    "Help": "Crossing",
+    "WsSelector": -1511122560,
+    "ValuesAreSynced": true,
+    "EntityId": "9b5529b2-8c72-3dab-8d6c-8d4c041d3817"
+  },
+  {
+    "$type": "delete:CustomFieldDefinition",
+    "EntityId": "f77bf4b7-4500-ccda-3f3f-9daecf8f53f6"
+  },
+  {
+    "$type": "SetCustomFieldText:Entry",
+    "FieldId": "c43e7c98-f3c3-6c37-79eb-db502c282bc1",
+    "Ws": "fos",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "Health \u0026 Jewelery",
+          "Ws": "noz",
+          "Bold": "Invert",
+          "FontSize": -1245597368,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "2ce56eb0-4895-fc7e-0406-e382d261543c"
+          ]
+        },
+        {
+          "Text": "Clothing \u0026 Baby",
+          "Ws": "thx",
+          "Bold": "On",
+          "FontSize": 2091831949,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "e29475f1-3d4d-89c1-8258-f27cadf35a49"
+          ]
+        }
+      ]
+    },
+    "EntityId": "31c50da2-41dc-9afa-0a32-ac79af40eaf1"
+  },
+  {
+    "$type": "SetCustomFieldText:Sense",
+    "FieldId": "6a2672aa-d604-7a78-63be-9c313d62b758",
+    "Ws": "wsk",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "backing up",
+          "Ws": "ypm",
+          "Bold": "On",
+          "FontSize": -1485886421,
+          "ForeColor": "#0000FF",
+          "Tags": [
+            "22ef2f46-0c7a-5fa7-1a26-a63f0d759a07"
+          ]
+        },
+        {
+          "Text": "Handmade Concrete Shirt",
+          "Ws": "mfc",
+          "Bold": "Off",
+          "FontSize": -1562517964,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "03ec29e0-68dc-16f6-0156-99b0f248df8d"
+          ]
+        }
+      ]
+    },
+    "EntityId": "4a56e1bc-c61e-caad-b902-78ebbca0d046"
+  },
+  {
+    "$type": "SetCustomFieldText:ExampleSentence",
+    "FieldId": "ada42344-81d6-98c0-6f09-212f088d7777",
+    "Ws": "uli",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "Brooks",
+          "Ws": "goy",
+          "Bold": "Off",
+          "FontSize": 1358802009,
+          "ForeColor": "#00000000",
+          "Tags": [
+            "a26ddf17-e5ec-5827-421d-3bd19b699163"
+          ]
+        },
+        {
+          "Text": "South Dakota",
+          "Ws": "knj",
+          "Bold": "Invert",
+          "FontSize": 470609397,
+          "ForeColor": "#00FFFF",
+          "Tags": [
+            "26d06cc6-13d5-e4dc-5adc-06ec5c31e764"
+          ]
+        }
+      ]
+    },
+    "EntityId": "3aaedbe0-02a9-93eb-0a4c-2e59f5c15d17"
   }
 ]

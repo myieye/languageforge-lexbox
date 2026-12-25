@@ -27,7 +27,7 @@ public static class EntryOwnership
             SubjectType.ExampleSentence => [(typeof(ExampleSentence), thread.SubjectId)],
             _ => [],
         },
-        WritingSystem or PartOfSpeech or Publication or SemanticDomain or ComplexFormType or VariantType or MorphType or CustomView or Plugin => [],
+        WritingSystem or PartOfSpeech or Publication or SemanticDomain or ComplexFormType or VariantType or CustomFieldDefinition or MorphType or CustomView or Plugin => [],
         _ => throw new ArgumentException($"{obj.GetType().Name} has no answer to which entries it belongs to", nameof(obj)),
     };
 

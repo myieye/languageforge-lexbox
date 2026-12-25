@@ -17,18 +17,19 @@ public class MiniLcmApiValidationWrapperFactory(MiniLcmValidators validators) : 
 
     /// <summary>
     /// The sync carries over changes that were already made elsewhere,
-    /// so it must accept morph type changes that users can't make here.
+    /// so it must accept morph type changes that users can't make here,
+    /// and write what only FieldWorks may change.
     /// </summary>
     public IMiniLcmApi CreateForSync(IMiniLcmApi api)
     {
-        return new MiniLcmApiValidationWrapper(api, validators, allowAnyMorphTypeChange: true);
+        return new MiniLcmApiValidationWrapper(api, validators, isSync: true);
     }
 }
 
 public partial class MiniLcmApiValidationWrapper(
     IMiniLcmApi api,
     MiniLcmValidators validators,
-    bool allowAnyMorphTypeChange = false) : IMiniLcmApi
+    bool isSync = false) : IMiniLcmApi
 {
     private readonly IMiniLcmApi _api = api;
 
@@ -290,18 +291,21 @@ public partial class MiniLcmApiValidationWrapper(
             await ThrowIfMainSenseNotInEntry(entry, [..entry.VariantOf, ..entry.Variants]);
             await ThrowIfCreatesLoop(ToLinks(entry));
         }
+        entry = await ValidateNewCustomFieldTexts(entry);
         return await _api.CreateEntry(entry, options);
     }
 
     public async Task<Entry> UpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {
         await ValidateMorphTypeChange(id, update);
+        ThrowIfPatchesCustomFields(update);
         return await _api.UpdateEntry(id, update);
     }
 
     public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {
         await ValidateMorphTypeChange(id, update);
+        ThrowIfPatchesCustomFields(update);
         await _api.SubmitUpdateEntry(id, update);
     }
 
@@ -317,6 +321,7 @@ public partial class MiniLcmApiValidationWrapper(
         await ThrowIfComponentSenseNotInEntry(after, newComponents);
         await ThrowIfMainSenseNotInEntry(after, newVariants);
         await ThrowIfCreatesLoop(ToLinks(after, newComponents, newVariants), removed: [..ToLinks(before).Except(ToLinks(after))]);
+        await ValidateCustomFieldTextChanges(before, after);
         return await _api.UpdateEntry(before, after, api ?? this);
     }
 
@@ -397,7 +402,7 @@ public partial class MiniLcmApiValidationWrapper(
     private async Task ValidateMorphTypeChange(Guid entryId, UpdateObjectInput<Entry> update)
     {
         // Saves loading the entry for updates that leave the morph type alone
-        if (allowAnyMorphTypeChange || !update.Patch.Operations.Any(op =>
+        if (isSync || !update.Patch.Operations.Any(op =>
                 op.Path?.Contains(nameof(Entry.MorphType), StringComparison.OrdinalIgnoreCase) is true)) return;
         var current = await ReadApi.GetEntry(entryId);
         if (current is null) return;
@@ -408,7 +413,7 @@ public partial class MiniLcmApiValidationWrapper(
 
     private async Task ValidateMorphTypeChange(Entry before, Entry after)
     {
-        if (allowAnyMorphTypeChange || before.MorphType == after.MorphType) return;
+        if (isSync || before.MorphType == after.MorphType) return;
         // before may be out of date
         var current = await ReadApi.GetEntry(after.Id);
         if (current is not null) ThrowIfMorphTypeChangeNotAllowed(current, after);
@@ -542,28 +547,33 @@ public partial class MiniLcmApiValidationWrapper(
     public async Task<Sense> CreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
     {
         await validators.ValidateAndThrow(sense);
+        sense = await ValidateNewCustomFieldTexts(sense);
         return await _api.CreateSense(entryId, sense, between);
     }
 
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null)
     {
         await validators.ValidateAndThrow(sense);
+        sense = await ValidateNewCustomFieldTexts(sense);
         await _api.SubmitCreateSense(entryId, sense, position);
     }
 
-    public Task<Sense> UpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
+    public async Task<Sense> UpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
     {
-        return _api.UpdateSense(entryId, senseId, update);
+        ThrowIfPatchesCustomFields(update);
+        return await _api.UpdateSense(entryId, senseId, update);
     }
 
-    public Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
+    public async Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
     {
-        return _api.SubmitUpdateSense(entryId, senseId, update);
+        ThrowIfPatchesCustomFields(update);
+        await _api.SubmitUpdateSense(entryId, senseId, update);
     }
 
     public async Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after, IMiniLcmApi? api = null)
     {
         await validators.ValidateAndThrow(after);
+        await ValidateCustomFieldTextChanges(before, after);
         return await _api.UpdateSense(entryId, before, after, api ?? this);
     }
 
@@ -603,23 +613,27 @@ public partial class MiniLcmApiValidationWrapper(
         BetweenPosition? between = null)
     {
         await validators.ValidateAndThrow(exampleSentence);
+        exampleSentence = await ValidateNewCustomFieldTexts(exampleSentence);
         return await _api.CreateExampleSentence(entryId, senseId, exampleSentence, between);
     }
 
     public async Task SubmitCreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence, BetweenPosition? position = null)
     {
         await validators.ValidateAndThrow(exampleSentence);
+        exampleSentence = await ValidateNewCustomFieldTexts(exampleSentence);
         await _api.SubmitCreateExampleSentence(entryId, senseId, exampleSentence, position);
     }
 
-    public Task<ExampleSentence> UpdateExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, UpdateObjectInput<ExampleSentence> update)
+    public async Task<ExampleSentence> UpdateExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, UpdateObjectInput<ExampleSentence> update)
     {
-        return _api.UpdateExampleSentence(entryId, senseId, exampleSentenceId, update);
+        ThrowIfPatchesCustomFields(update);
+        return await _api.UpdateExampleSentence(entryId, senseId, exampleSentenceId, update);
     }
 
-    public Task SubmitUpdateExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, UpdateObjectInput<ExampleSentence> update)
+    public async Task SubmitUpdateExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, UpdateObjectInput<ExampleSentence> update)
     {
-        return _api.SubmitUpdateExampleSentence(entryId, senseId, exampleSentenceId, update);
+        ThrowIfPatchesCustomFields(update);
+        await _api.SubmitUpdateExampleSentence(entryId, senseId, exampleSentenceId, update);
     }
 
     public async Task<ExampleSentence> UpdateExampleSentence(Guid entryId,
@@ -629,6 +643,7 @@ public partial class MiniLcmApiValidationWrapper(
         IMiniLcmApi? api = null)
     {
         await validators.ValidateAndThrow(after);
+        await ValidateCustomFieldTextChanges(before, after);
         return await _api.UpdateExampleSentence(entryId, senseId, before, after, api ?? this);
     }
 

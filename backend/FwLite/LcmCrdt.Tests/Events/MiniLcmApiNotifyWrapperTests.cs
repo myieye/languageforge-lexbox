@@ -264,4 +264,14 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         await _api.DeletePartOfSpeech(noun.Id);
         changes.Should().HaveCount(4);
     }
+
+    [Fact]
+    public async Task SetCustomFieldTexts_ReportsTheEntry()
+    {
+        var entry = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coat" } }, Senses = [new() { Id = Guid.NewGuid() }] });
+
+        var changes = await PublishedBy(() => _api.SetCustomFieldTexts<Sense>(entry.Id, entry.Senses[0].Id, [new(Guid.NewGuid(), "en", new RichString("text"))]));
+
+        changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+    }
 }

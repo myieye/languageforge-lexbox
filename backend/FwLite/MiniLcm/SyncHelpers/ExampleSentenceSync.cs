@@ -31,7 +31,8 @@ public static class ExampleSentenceSync
         var translationChanges = await DiffCollection.Diff(beforeExampleSentence.Translations,
             afterExampleSentence.Translations,
             new TranslationDiffApi(api, entryId, senseId, beforeExampleSentence.Id));
-        return (updateObjectInput is not null ? 1 : 0) + translationChanges;
+        var customFieldChanges = await CustomFieldValuesSync.Sync(entryId, beforeExampleSentence.Id, beforeExampleSentence, afterExampleSentence, api);
+        return (updateObjectInput is not null ? 1 : 0) + translationChanges + customFieldChanges;
     }
 
     /// <summary>

@@ -287,6 +287,25 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         yield return new ChangeWithDependencies(new MoveVariantWithSenseChange(variant.Id), [addVariantChange, setSenseEntryChange]);
         yield return new ChangeWithDependencies(new MoveComponentWithSenseChange(complexFormComponent.Id), [createComplexFormComponentChange, setSenseEntryChange]);
+        var customFieldChanges = new Dictionary<string, CreateCustomFieldDefinitionChange>();
+        foreach (var @class in new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence })
+        {
+            var id = CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, "Test");
+            customFieldChanges[@class] = new CreateCustomFieldDefinitionChange(id, @class, CustomFieldType.PlainMultiText, "Test", "Test", null, -3, true);
+            yield return new ChangeWithDependencies(customFieldChanges[@class]);
+        }
+        yield return new ChangeWithDependencies(
+            new EditCustomFieldDefinitionChange(customFieldChanges[CustomFieldClass.Entry].EntityId, "Renamed", "help", -4, true),
+            [customFieldChanges[CustomFieldClass.Entry]]);
+        yield return new ChangeWithDependencies(
+            new SetCustomFieldTextChange<Entry>(entry.Id, customFieldChanges[CustomFieldClass.Entry].EntityId, "en", new RichString("test", "en")),
+            [createEntryChange, customFieldChanges[CustomFieldClass.Entry]]);
+        yield return new ChangeWithDependencies(
+            new SetCustomFieldTextChange<Sense>(sense.Id, customFieldChanges[CustomFieldClass.Sense].EntityId, "en", new RichString("test", "en")),
+            [createSenseChange, customFieldChanges[CustomFieldClass.Sense]]);
+        yield return new ChangeWithDependencies(
+            new SetCustomFieldTextChange<ExampleSentence>(exampleSentence.Id, customFieldChanges[CustomFieldClass.ExampleSentence].EntityId, "en", new RichString("test", "en")),
+            [createExampleSentenceChange, customFieldChanges[CustomFieldClass.ExampleSentence]]);
 
         var setSenseOrderChange = new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 10);
         yield return new ChangeWithDependencies(setSenseOrderChange, [createSenseChange]);

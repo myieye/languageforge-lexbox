@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using SIL.Harmony.Config;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -242,6 +244,44 @@ public partial class MigrationTests : IAsyncLifetime
 
         (await dbContext.Senses.SingleAsync(s => s.Id == sense.Id)).EntryId.Should().Be(newEntry.Id);
         (await dbContext.ExampleSentences.AnyAsync(e => e.Id == example.Id)).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(RegressionTestHelper.RegressionVersion.v1)]
+    [InlineData(RegressionTestHelper.RegressionVersion.v2)]
+    public async Task ObjectsFromBeforeCustomFields_HaveAnEmptyMapAndCanBeEdited(RegressionTestHelper.RegressionVersion regressionVersion)
+    {
+        await _helper.InitializeAsync(regressionVersion);
+        await using var dbContext = await CreateDbContext();
+        // Goes back and up again: opening a scripted db also regenerates its snapshots, which would hide rows with the column's default
+        var migrator = dbContext.GetService<IMigrator>();
+        await migrator.MigrateAsync("NativeCommitIndexes");
+        await dbContext.Database.ExecuteSqlAsync($"UPDATE \"Snapshots\" SET \"Entity\" = json_remove(\"Entity\", '$.Obj.CustomFields')");
+        await migrator.MigrateAsync();
+        foreach (var table in new[] { "Entry", "Sense", "ExampleSentence" })
+        {
+            var values = await dbContext.Database.SqlQueryRaw<string>($"SELECT DISTINCT \"CustomFields\" AS \"Value\" FROM \"{table}\"").ToArrayAsync();
+            values.Should().Equal(["{}"], table);
+        }
+
+        var api = _helper.Services.GetRequiredService<IMiniLcmApi>();
+        var entry = (await api.GetAllEntries().ToArrayAsync()).First(e => e.Senses.Any(s => s.ExampleSentences.Count > 0));
+        var sense = entry.Senses.First(s => s.ExampleSentences.Count > 0);
+        entry.CustomFields!.Texts.Should().BeEmpty();
+        var field = new CustomFieldDefinition
+        {
+            Id = CustomFieldDefinition.MakeId(CustomFieldClass.Sense, CustomFieldType.SingleText, "Test"),
+            Class = CustomFieldClass.Sense, Type = CustomFieldType.SingleText, Name = "Test", Label = "Test"
+        };
+        await api.CreateCustomFieldDefinition(field);
+        await api.SetCustomFieldTexts<Sense>(entry.Id, sense.Id, [new(field.Id, "en", new RichString("text"))]);
+        await api.UpdateEntry(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.CitationForm["en"], "edited"));
+        await api.UpdateExampleSentence(entry.Id, sense.Id, sense.ExampleSentences[0].Id, new UpdateObjectInput<ExampleSentence>().Set(e => e.Reference, new RichString("edited", "en")));
+
+        var updated = (await api.GetEntry(entry.Id))!;
+        updated.CitationForm["en"].Should().Be("edited");
+        updated.CustomFields!.Texts.Should().BeEmpty();
+        updated.Senses.Single(s => s.Id == sense.Id).CustomFields!.Texts.Keys.Should().Equal(field.Id);
     }
 
     [Theory]

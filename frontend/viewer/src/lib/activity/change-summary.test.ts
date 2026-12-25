@@ -162,6 +162,14 @@ describe('describeChange', () => {
     expect(facts.map(([fact]) => factCategory(fact))).toEqual(['added', 'removed', 'changed', 'added', 'removed']);
   });
 
+  it('describes a text in a custom field, named by the resolved target', () => {
+    const text = {Spans: [{Text: 'x', Ws: 'en'}]};
+    for (const type of ['SetCustomFieldText:Entry', 'SetCustomFieldText:Sense', 'SetCustomFieldText:ExampleSentence']) {
+      expect(describeChange(changeEntity({'$type': type, FieldId: 'f', Ws: 'en', Text: text}))).toEqual([{kind: 'customFieldText', action: 'set', ws: 'en'}]);
+      expect(describeChange(changeEntity({'$type': type, FieldId: 'f', Ws: 'en', Text: null}))).toEqual([{kind: 'customFieldText', action: 'clear', ws: 'en'}]);
+    }
+  });
+
   it('describes removing a publication without a label (id only)', () => {
     expect(describeChange(changeEntity({'$type': 'RemovePublicationChange', PublicationId: 'p', EntityId: 'e'})))
       .toEqual([{kind: 'removeItem', entity: 'entry', fieldId: 'publishIn'}]);

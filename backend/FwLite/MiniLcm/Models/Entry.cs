@@ -1,7 +1,7 @@
 
 namespace MiniLcm.Models;
 
-public record Entry : IObjectWithId<Entry>
+public record Entry : IObjectWithId<Entry>, IHasCustomFields
 {
     public Guid Id { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
@@ -40,6 +40,8 @@ public record Entry : IObjectWithId<Entry>
     public virtual List<Variant> Variants { get; set; } = [];
 
     public virtual List<Publication> PublishIn { get; set; } = [];
+
+    public virtual CustomFieldValues? CustomFields { get; set; }
 
     public const string UnknownHeadword = "(Unknown)";
 
@@ -107,16 +109,18 @@ public record Entry : IObjectWithId<Entry>
             ],
             VariantOf = [..VariantOf.Select(v => v.Copy())],
             Variants = [..Variants.Select(v => v.Copy())],
-            PublishIn = [ ..PublishIn.Select(p => p.Copy())]
+            PublishIn = [ ..PublishIn.Select(p => p.Copy())],
+            CustomFields = CustomFields?.Copy()
         };
     }
 
     public Guid[] GetReferences()
     {
-        return [];
+        return CustomFields?.GetReferences() ?? [];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
+        CustomFields?.RemoveReference(id);
     }
 }
