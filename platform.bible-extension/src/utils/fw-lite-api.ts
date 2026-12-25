@@ -19,6 +19,7 @@ import type {
 import { getErrorMessage } from 'platform-bible-utils';
 import { GridifyConditionalOperator } from '../types/enums';
 import { HttpStatusError } from './http-status-error';
+import { formatLexiconId, lexiconIdOf, parseLexiconId, splitByKind } from './lexicon-id';
 
 // Local aliases for the FW Lite backend's generated API types (type-only via @dotnet-types).
 export type LexboxServer = ILexboxServer;
@@ -170,8 +171,10 @@ async function fetchUrl(input: string, init?: RequestInit): Promise<unknown> {
 }
 
 export class FwLiteApi {
+  // What a code without a kind means, for settings saved by older versions. An FW Lite lexicon comes
+  // before a FieldWorks one, as it did in those versions.
   // Shared across all instances (EntryService, main) — all talk to the same backend process.
-  private static readonly projectTypeByCode = new Map<string, 'FwData' | 'Harmony'>();
+  private static readonly projectTypeByCode = new Map<string, LexiconRef['type']>();
 
   private readonly baseUrl: string;
 
@@ -243,21 +246,33 @@ export class FwLiteApi {
     return (await this.fetchPath(path)) as ISense;
   }
 
+  /** Local lexicons. Two with the same code are two projects here, each of one kind. */
   async getProjects(): Promise<IProjectModel[]> {
     const projects = (await this.fetchPath('localProjects')) as IProjectModel[];
     projects.forEach((p) => FwLiteApi.projectTypeByCode.set(p.code, p.crdt ? 'Harmony' : 'FwData'));
-    return projects;
+    return projects.flatMap(splitByKind);
+  }
+
+  /**
+   * The lexicon's id with its kind, also when given a code on its own. `undefined` when there is no
+   * such code; rejects when the backend can't say.
+   */
+  async findLexiconId(lexiconId: string): Promise<string | undefined> {
+    const { code, type } = parseLexiconId(lexiconId);
+    if (type) return lexiconId;
+    const foundType = await this.findProjectType(code);
+    return foundType && formatLexiconId({ code, type: foundType });
   }
 
   /**
    * Local projects filtered to `langTag`. `filtered` = a real subset came back; `noMatch` = a
-   * language was given but nothing matched (so all are returned). `keepCodes` are kept regardless
-   * of language (the current lexicon + any applied this session) so a just-replaced one doesn't
+   * language was given but nothing matched (so all are returned). `keepIds` are kept regardless of
+   * language (the current lexicon + any applied this session) so a just-replaced one doesn't
    * vanish.
    */
   async getProjectsMatchingLanguage(
     langTag?: string,
-    keepCodes?: string[],
+    keepIds?: string[],
   ): Promise<LocalLexiconsMatch> {
     const projects = await this.getProjects();
     if (!langTag?.trim()) return { projects, filtered: false, noMatch: false };
@@ -266,7 +281,7 @@ export class FwLiteApi {
     // drops that project from consideration.
     const results = await Promise.allSettled(
       projects.map(async (p) =>
-        (await this.doesProjectMatchLangTag(p.code, langTag)) ? p : undefined,
+        (await this.doesProjectMatchLangTag(lexiconIdOf(p), langTag)) ? p : undefined,
       ),
     );
     results.forEach((result, i) => {
@@ -287,9 +302,9 @@ export class FwLiteApi {
     if (!matches.length) return { projects, filtered: false, noMatch: true };
 
     // Retain the kept lexicons regardless of language, keeping original order and no duplicate.
-    const keep = new Set(matches.map((p) => p.code));
-    keepCodes?.forEach((c) => keep.add(c));
-    const kept = projects.filter((p) => keep.has(p.code));
+    const keep = new Set(matches.map(lexiconIdOf));
+    keepIds?.forEach((id) => keep.add(id));
+    const kept = projects.filter((p) => keep.has(lexiconIdOf(p)));
     if (kept.length === projects.length) return { projects, filtered: false, noMatch: false };
     return { projects: kept, filtered: true, noMatch: false };
   }
@@ -389,9 +404,9 @@ export class FwLiteApi {
   /* eslint-enable no-type-assertion/no-type-assertion */
 
   async getBrowseUrl(lexiconCode: string, entryId?: string): Promise<string> {
-    const type = await this.resolveProjectType(lexiconCode);
+    const { code, type } = await this.checkLexiconCode(lexiconCode);
     const segment = type === 'Harmony' ? 'project' : 'fwdata';
-    let url = `${this.baseUrl}/paratext/${segment}/${sanitizeUrlComponent(lexiconCode)}`;
+    let url = `${this.baseUrl}/paratext/${segment}/${code}`;
     if (entryId) url += `/browse?entryId=${validateUrlComponent(entryId)}&entryOpen=true`;
     return url;
   }
@@ -431,24 +446,27 @@ export class FwLiteApi {
   }
 
   private async checkLexiconCode(lexiconCode?: string): Promise<LexiconRef> {
-    const rawCode = lexiconCode || this.lexiconCode;
-    const code = sanitizeUrlComponent(rawCode);
-    const type = await this.resolveProjectType(rawCode ?? '');
-    return { code, type };
+    const { code, type } = parseLexiconId(lexiconCode || this.lexiconCode || '');
+    const urlCode = sanitizeUrlComponent(code);
+    return { code: urlCode, type: type ?? (await this.resolveProjectType(code)) };
   }
 
   /**
-   * Looks up a project's API type. The cache is in-memory only (empty after a restart), so a miss
-   * repopulates it from the backend rather than guessing — a wrong guess could misroute a Harmony
-   * project to the FwData endpoints and break every operation on it. If `getProjects` itself
-   * throws, propagate rather than default; only default to 'FwData' when the backend answered but
-   * the code was unrecognized.
+   * Looks up the API type of a code without a kind. The cache is in-memory only (empty after a
+   * restart), so a miss repopulates it from the backend rather than guessing — a wrong guess could
+   * misroute a Harmony project to the FwData endpoints and break every operation on it. If
+   * `getProjects` itself throws, propagate rather than default; only default to 'FwData' when the
+   * backend answered but the code was unrecognized.
    */
-  private async resolveProjectType(code: string): Promise<'FwData' | 'Harmony'> {
+  private async resolveProjectType(code: string): Promise<LexiconRef['type']> {
+    return (await this.findProjectType(code)) ?? 'FwData';
+  }
+
+  private async findProjectType(code: string): Promise<LexiconRef['type'] | undefined> {
     const cached = FwLiteApi.projectTypeByCode.get(code);
     if (cached) return cached;
     await this.getProjects();
-    return FwLiteApi.projectTypeByCode.get(code) ?? 'FwData';
+    return FwLiteApi.projectTypeByCode.get(code);
   }
 
   private getUrl(path: string): string {
