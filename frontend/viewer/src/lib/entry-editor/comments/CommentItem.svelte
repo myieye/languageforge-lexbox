@@ -66,6 +66,8 @@
           smallestUnit="minutes"
           options={{style: 'narrow'}}
           live={30_000}
+          showActualDate
+          actualDateOptions={{dateStyle: 'medium', timeStyle: 'short'}}
         />
         {#if isEdited}
           {#if features.history}
