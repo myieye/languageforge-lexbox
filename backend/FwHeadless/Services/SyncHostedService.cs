@@ -337,6 +337,10 @@ public class SyncWorker(
             result.CrdtChanges,
             result.FwdataChanges);
 
+        // Save only queues the write. Closing waits for it, so that Send/Receive doesn't read or replace a file that is still being written.
+        // Throws if saving failed: then nothing may be sent, and the snapshot must stay as it was.
+        await fwDataFactory.CloseSavedProjectAsync(fwDataProject);
+
         if (result.FwdataChanges == 0)
         {
             logger.LogInformation("No Send/Receive needed after CRDT sync as no FW changes were made by the sync");
