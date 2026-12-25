@@ -89,10 +89,14 @@ public static partial class AudioWritingSystems
     private static string[] WithoutScriptName(string language, string? script, string[] variants)
     {
         if (!"Qaaa".Equals(script, StringComparison.OrdinalIgnoreCase)) return variants;
-        var index = Array.FindIndex(variants, part => part is "x" or "X") + ("qaa".Equals(language, StringComparison.OrdinalIgnoreCase) ? 2 : 1);
-        return index > 0 && variants.ElementAtOrDefault(index) is { Length: 4 } name && name.All(char.IsAsciiLetter)
+        var index = Array.FindIndex(variants, part => part is "x" or "X") + 1;
+        if (index == 0) return variants;
+        if ("qaa".Equals(language, StringComparison.OrdinalIgnoreCase) && IsName(variants.ElementAtOrDefault(index), 2, 8)) index++;
+        return IsName(variants.ElementAtOrDefault(index), 4, 4)
             ? [.. variants[..index], .. variants[(index + 1)..]]
             : variants;
+
+        static bool IsName(string? part, int min, int max) => part is not null && part.Length >= min && part.Length <= max && part.All(char.IsAsciiLetter);
     }
 
     private static WritingSystem Create(WritingSystemId wsId, WritingSystem text, WritingSystem[] analysis)

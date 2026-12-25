@@ -25,7 +25,7 @@ export function spokenForm(wsId: string): string {
   const allPrivateParts = privateUse?.split('-') ?? [];
   // FieldWorks writes a script that has no code as Qaaa, with its name behind the x, or behind the name of an unlisted language
   if (language.split('-').includes('qaaa')) {
-    const index = language.startsWith('qaa-') ? 1 : 0;
+    const index = language.startsWith('qaa-') && /^[a-z]{2,8}$/.test(allPrivateParts[0] ?? '') ? 1 : 0;
     if (/^[a-z]{4}$/.test(allPrivateParts[index] ?? '')) allPrivateParts.splice(index, 1);
   }
   const privateParts = allPrivateParts.filter((part) => part !== 'audio');
