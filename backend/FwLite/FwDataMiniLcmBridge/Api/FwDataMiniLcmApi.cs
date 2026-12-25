@@ -65,6 +65,7 @@ public class FwDataMiniLcmApi(
     private ICmPictureFactory LcmPictureFactory => Cache.ServiceLocator.GetInstance<ICmPictureFactory>();
     private IMoMorphTypeRepository MorphTypeRepository => Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>();
     private IPartOfSpeechRepository PartOfSpeechRepository => Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>();
+    private IReversalIndexEntryRepository ReversalIndexEntryRepository => Cache.ServiceLocator.GetInstance<IReversalIndexEntryRepository>();
     private ILexEntryTypeRepository LexEntryTypeRepository => Cache.ServiceLocator.GetInstance<ILexEntryTypeRepository>();
     private ICmSemanticDomainRepository SemanticDomainRepository => Cache.ServiceLocator.GetInstance<ICmSemanticDomainRepository>();
     private ICmTranslationFactory CmTranslationFactory => Cache.ServiceLocator.GetInstance<ICmTranslationFactory>();
@@ -724,6 +725,53 @@ public class FwDataMiniLcmApi(
             Name = FromLcmMultiString(lcmPos.Name),
             // TODO: Abreviation = FromLcmMultiString(partOfSpeech.Abreviation),
             Predefined = CanonicalGuidsPartOfSpeech.CanonicalPosGuids.Contains(lcmPos.Guid),
+        };
+    }
+
+    public IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
+    {
+        // LibLCM allows two indexes with the same writing system, so don't stop at the first one
+        return Cache.LangProject.LexDbOA.ReversalIndexesOC
+            // compared as text, so that an index with a missing or invalid code doesn't stop the others from being read
+            .Where(index => writingSystem is null || string.Equals(index.WritingSystem, writingSystem.Value.Code, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(index => index.EntriesOC)
+            .SelectMany(WithSubentries)
+            .ToAsyncEnumerable()
+            .Select(FromLcmReversalEntry);
+
+        static IEnumerable<IReversalIndexEntry> WithSubentries(IReversalIndexEntry entry)
+        {
+            return entry.SubentriesOS.SelectMany(WithSubentries).Prepend(entry);
+        }
+    }
+
+    public Task<ReversalEntry?> GetReversalEntry(Guid id)
+    {
+        return Task.FromResult(ReversalIndexEntryRepository.TryGetObject(id, out var entry)
+            ? FromLcmReversalEntry(entry)
+            : null);
+    }
+
+    public IAsyncEnumerable<ReversalEntry> GetReversalEntriesForSense(Guid senseId)
+    {
+        if (!SenseRepository.TryGetObject(senseId, out var sense)) return AsyncEnumerable.Empty<ReversalEntry>();
+        return sense.ReferringReversalIndexEntries
+            .Distinct()
+            .ToAsyncEnumerable()
+            .Select(FromLcmReversalEntry);
+    }
+
+    private ReversalEntry FromLcmReversalEntry(IReversalIndexEntry entry)
+    {
+        return new ReversalEntry
+        {
+            Id = entry.Guid,
+            WritingSystem = entry.ReversalIndex.WritingSystem,
+            ParentId = (entry.Owner as IReversalIndexEntry)?.Guid,
+            Form = FromLcmMultiString(entry.ReversalForm),
+            PartOfSpeechId = entry.PartOfSpeechRA?.Guid,
+            // merging two senses in FieldWorks can leave the surviving sense in the list twice
+            SenseIds = [.. entry.SensesRS.Select(s => s.Guid).Distinct()],
         };
     }
 
