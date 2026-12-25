@@ -17,7 +17,8 @@ export class ProjectPage {
 
   async waitFor() {
     await this.page.waitForLoadState('load');
-    await this.page.locator('.i-mdi-loading').waitFor({state: 'detached'});
+    // Right after a download, the project and its sync status can both show one
+    await expect(this.page.locator('.i-mdi-loading')).toHaveCount(0, {timeout: 30_000});
     await this.page.waitForFunction(() => document.fonts.ready);
     await expect(this.page.locator('.animate-pulse')).toHaveCount(0);
     await expect(this.page.getByRole('textbox', {name: 'Filter'})).toBeVisible();
