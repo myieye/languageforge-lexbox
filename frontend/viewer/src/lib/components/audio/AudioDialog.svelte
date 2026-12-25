@@ -1,6 +1,7 @@
 <script lang="ts">
   import {t} from 'svelte-i18n-lingui';
   import {Button} from '$lib/components/ui/button';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import * as Dialog from '$lib/components/ui/dialog';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import {watch} from 'runed';
@@ -28,13 +29,28 @@
     onSubmit?: (audioId: string) => void;
     children?: Snippet;
   } = $props();
-  useBackHandler({addToStack: () => open, onBack: () => (open = false), key: 'audio-dialog'});
   const api = useMiniLcmApi();
 
   let submitting = $state(false);
+  let recording = $state(false);
   let selectedFile = $state<File>();
   let finalAudio = $state<File>();
   const tooBig = $derived((finalAudio?.size ?? 0) > 10 * 1024 * 1024);
+
+  let confirmingDiscard = $state(false);
+  // Back takes this dialog off the back stack, so it has to go on again if the user stays
+  useBackHandler({addToStack: () => open && !confirmingDiscard, onBack: leave, key: 'audio-dialog'});
+  useBackHandler({
+    addToStack: () => confirmingDiscard,
+    onBack: () => (confirmingDiscard = false),
+    key: 'discard-audio-dialog',
+  });
+
+  /** Leaving without pressing a button can be a slip, and a recording can't be typed again */
+  function leave() {
+    if ((selectedFile || recording) && !submitting) confirmingDiscard = true;
+    else open = false;
+  }
 
   watch(
     () => open,
@@ -62,6 +78,8 @@
   function clearAudio() {
     selectedFile = undefined;
     submitting = false;
+    recording = false;
+    confirmingDiscard = false;
   }
 
   async function submitAudio() {
@@ -147,7 +165,15 @@
   }
 </script>
 
-<Dialog.Root bind:open>
+<Dialog.Root
+  bind:open={
+    () => open,
+    (value) => {
+      if (value) open = true;
+      else leave();
+    }
+  }
+>
   <Dialog.DialogContent
     onOpenAutoFocus={(e) => e.preventDefault()}
     class={cn('sm:min-h-[min(calc(100%-16px),30rem)]', children ? 'grid-rows-[auto_auto_1fr]' : 'grid-rows-[auto_1fr]')}
@@ -160,7 +186,7 @@
       <div>{@render children?.()}</div>
     {/if}
     {#if !selectedFile}
-      <AudioProvider {onFileSelected} {onRecordingComplete} />
+      <AudioProvider {onFileSelected} {onRecordingComplete} bind:recording />
     {:else}
       <AudioEditor audio={selectedFile} bind:finalAudio {onDiscard} />
       {#if tooBig}
@@ -175,3 +201,16 @@
     {/if}
   </Dialog.DialogContent>
 </Dialog.Root>
+
+<AlertDialog.Root bind:open={confirmingDiscard}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>{$t`Discard this audio?`}</AlertDialog.Title>
+    </AlertDialog.Header>
+    <AlertDialog.Description>{$t`It hasn't been saved yet.`}</AlertDialog.Description>
+    <AlertDialog.Footer>
+      <Button onclick={() => (confirmingDiscard = false)} variant="secondary">{$t`Don't discard`}</Button>
+      <Button onclick={() => (open = false)} variant="destructive">{$t`Discard`}</Button>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>
