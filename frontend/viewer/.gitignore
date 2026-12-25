@@ -31,3 +31,4 @@ __screenshots__/
 eslint_report.json
 .eslintcache
 **/*-html-report
+dist-merge-lab

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Merge words prototype</title>
+  <meta name="claude:search" content="A clickable prototype of merging two words in a dictionary app. It opens the app's demo project with made-up example words and two designs to compare: one page that shows the result first, and two columns of cards. Nothing is saved.">
+  <style>
+    html, body {margin: 0; height: 100%;}
+    #lab-bar {height: 46px; overflow: hidden;}
+    /* The app takes the whole window, and the bar above it needs some of that. The transform keeps its fixed sidebar below the bar. */
+    #svelte-app {height: calc(100dvh - 46px); overflow: hidden; transform: translate(0);}
+    #svelte-app .h-screen {height: calc(100dvh - 46px);}
+    #svelte-app .min-h-svh {min-height: 0; height: 100%;}
+    #svelte-app .h-svh {height: 100%;}
+    #lab-status {padding: 24px; font: 16px/1.5 system-ui, sans-serif;}
+  </style>
+</head>
+<body>
+<div id="lab-bar"></div>
+<div id="svelte-app"><p id="lab-status">Loading the demo project...</p></div>
+<script type="module" src="./src/lib/merge/lab-main.ts"></script>
+</body>
+</html>

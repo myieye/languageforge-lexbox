@@ -1,0 +1,55 @@
+<script lang="ts">
+  import * as RadioGroup from '$lib/components/ui/radio-group';
+  import {cn} from '$lib/utils';
+  import {t} from 'svelte-i18n-lingui';
+  import type {Keep, MergeConflict} from './merge-plan';
+  import {useMergeLabels} from './merge-labels';
+
+  const {conflict, targetName, sourceName, onchoose}: {
+    conflict: MergeConflict;
+    /** Whose value it is, e.g. "nyumba₁" */
+    targetName: string;
+    sourceName: string;
+    onchoose: (key: string, keep: Keep) => void;
+  } = $props();
+
+  const labels = useMergeLabels();
+  const id = $props.id();
+  const options = $derived([
+    ...conflict.both === undefined ? [] : [{keep: 'both' as const, text: conflict.both, from: $t`Keep both`}],
+    {keep: 'target' as const, text: labels.value(conflict, 'target'), from: targetName},
+    {keep: 'source' as const, text: labels.value(conflict, 'source'), from: sourceName},
+  ]);
+  function isLost(keep: Keep): boolean {
+    return keep !== 'both' && conflict.keep !== 'both' && conflict.keep !== keep && !!conflict[keep];
+  }
+</script>
+
+<div class="space-y-1.5" data-testid="merge-choice">
+  <p id="{id}-label" class="text-sm font-medium">
+    {labels.field(conflict)}
+    {#if conflict.wsId}<span class="font-normal text-muted-foreground">{labels.writingSystem(conflict.wsId)}</span>{/if}
+  </p>
+  <RadioGroup.Root aria-labelledby="{id}-label" class="@container"
+    bind:value={() => conflict.keep, (keep) => onchoose(conflict.key, keep)}>
+    <div class="grid gap-2 @lg:grid-cols-2">
+      {#each options as {keep, text, from} (keep)}
+        <label
+          class={cn(
+            'flex min-h-11 cursor-pointer items-start gap-3 rounded-md border bg-background px-3 py-2.5 hover:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50',
+            conflict.keep === keep && 'border-primary bg-primary/10 hover:bg-primary/10',
+            keep === 'both' && '@lg:col-span-2',
+          )}
+        >
+          <RadioGroup.Item value={keep} class="mt-0.5" />
+          <span class="min-w-0 grow">
+            <span class={cn('block wrap-anywhere', isLost(keep) && 'line-through decoration-destructive')} lang={conflict.wsId} data-ws={conflict.wsId}>{text}</span>
+            <span class="block text-xs text-muted-foreground">
+              {from}{#if isLost(keep)}<span class="text-destructive"> · {$t`Won't be kept`}</span>{/if}
+            </span>
+          </span>
+        </label>
+      {/each}
+    </div>
+  </RadioGroup.Root>
+</div>

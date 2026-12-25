@@ -71,6 +71,7 @@ import {useCustomViewService} from '$project/data/custom-view-service.svelte';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
 import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
 import type {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
+import type {MergePlan} from '$lib/merge/merge-plan';
 import type {ThreadStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ThreadStatus';
 
 function pickWs(ws: string, defaultWs: string): string {
@@ -752,6 +753,48 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   #withLinksOf(links: IVariant[], isOfEntry: (link: IVariant) => boolean, current: IVariant[]): IVariant[] {
     return [...links.filter(link => !isOfEntry(link)), ...current];
+  }
+
+  /** Prototype of merging, see lib/merge/merge-service.ts. Undo puts back every word that the merge changed. */
+  async labMerge(plan: MergePlan, before: {target: IEntry; source: IEntry}): Promise<{undo: () => Promise<void>}> {
+    await delay(300);
+    const {target, source} = before;
+    const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+    const tops = new Map([...plan.groups].flatMap(([top, group]) => group.map(id => [id, top] as const)));
+    const moved = new Set(plan.target.senses.flatMap(sense => plan.groups.get(sense.id) ?? [sense.id]));
+    // A link to a meaning follows it. One to the whole word follows only when that is merged.
+    const follow = (entryId: string, senseId?: string) => senseId && moved.has(senseId)
+      ? {entryId: target.id, senseId: tops.get(senseId)}
+      : {entryId: entryId === source.id && !plan.source ? target.id : entryId, senseId};
+    const repointed = this._entries.map(entry => {
+      if (entry.id === target.id) return clone(plan.target);
+      if (entry.id === source.id) return plan.source && clone(plan.source);
+      const components = entry.components.map(c => {
+        const to = follow(c.componentEntryId, c.componentSenseId);
+        return {...c, componentEntryId: to.entryId, componentSenseId: to.senseId};
+      });
+      const variantOf = entry.variantOf.map(v => {
+        const to = follow(v.mainEntryId, v.mainSenseId);
+        return {...v, mainEntryId: to.entryId, mainSenseId: to.senseId};
+      });
+      const complexForms = entry.complexForms.map(c => ({...c, complexFormEntryId: follow(c.complexFormEntryId).entryId}));
+      const variants = entry.variants.map(v => ({...v, variantEntryId: follow(v.variantEntryId).entryId}));
+      return {...entry, components, variantOf, complexForms, variants};
+    });
+    const old = new Map(this._entries.map(entry => [entry.id, clone(entry)]));
+    const changed = repointed.filter(entry => !!entry).filter(entry => JSON.stringify(entry) !== JSON.stringify(old.get(entry.id))).map(({id}) => id);
+    this._entries.splice(0, this._entries.length, ...repointed.filter(entry => !!entry));
+    if (!plan.source) this.#projectEventBus.notifyEntryDeleted(source.id);
+    changed.forEach(id => this.#projectEventBus.notifyEntryUpdated(this._entries.find(entry => entry.id === id)!));
+
+    return {undo: async () => {
+      await delay(300);
+      for (const id of new Set([...changed, target.id, source.id])) {
+        const index = this._entries.findIndex(entry => entry.id === id);
+        this._entries.splice(index < 0 ? this._entries.length : index, index < 0 ? 0 : 1, old.get(id)!);
+        this.#projectEventBus.notifyEntryUpdated(old.get(id)!);
+      }
+    }};
   }
 
   createSense(entryGuid: string, sense: ISense): Promise<ISense> {

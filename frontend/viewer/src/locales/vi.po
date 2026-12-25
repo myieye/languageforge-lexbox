@@ -174,6 +174,14 @@ msgstr ""
 msgid "{0} is already on this device, so it was opened without syncing."
 msgstr ""
 
+#: src/lib/merge/CardColumns.svelte
+msgid "{0} is empty now and will be merged."
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "{0} is now a variant of {1}"
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "{0} is required"
 msgstr ""
@@ -219,6 +227,14 @@ msgstr "{0} đã giải quyết"
 msgid "{0} Server"
 msgstr "Máy chủ {0}"
 
+#: src/lib/merge/ResultFirst.svelte
+msgid "{0} will be merged into {1}"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "{0} will be merged into {1}."
+msgstr ""
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -237,8 +253,20 @@ msgstr ""
 msgid "{num, plural, one {# change} other {# changes}}"
 msgstr "{num, plural, other {# thay đổi}}"
 
+#: src/lib/merge/ResultFirst.svelte
+msgid "{num, plural, one {# combined} other {# combined}}"
+msgstr ""
+
 #: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "{num, plural, one {# comment marked as read} other {# comments marked as read}}"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "{num, plural, one {# complex form} other {# complex forms}}"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "{num, plural, one {# component} other {# components}}"
 msgstr ""
 
 #: src/project/tasks/DoneView.svelte
@@ -250,6 +278,16 @@ msgstr "{num, plural, one {Còn # mục} other {Còn # mục}}"
 #. How many entries the entry list shows, in the FieldWorks Classic view. The FieldWorks Lite view says "# words"
 #: src/project/browse/EntriesList.svelte
 msgid "{num, plural, one {# entry} other {# entries}}"
+msgstr ""
+
+#: src/lib/merge/MeaningSummary.svelte
+#: src/lib/merge/MergePicker.svelte
+msgid "{num, plural, one {# example} other {# examples}}"
+msgstr ""
+
+#: src/lib/merge/MergePicker.svelte
+#: src/lib/merge/MergeView.svelte
+msgid "{num, plural, one {# meaning} other {# meanings}}"
 msgstr ""
 
 #: src/project/browse/EntriesList.svelte
@@ -272,14 +310,35 @@ msgstr "{num, plural, other {# commit FieldWorks Classic mới}}"
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, other {# commit FieldWorks Lite mới}}"
 
+#: src/lib/merge/MeaningSummary.svelte
+#: src/lib/merge/MergePicker.svelte
+msgid "{num, plural, one {# picture} other {# pictures}}"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "{num, plural, one {# publication} other {# publications}}"
+msgstr ""
+
 #: src/project/browse/EntriesList.svelte
 msgid "{num, plural, one {# result} other {# results}}"
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "{num, plural, one {# sense} other {# senses}}"
 msgstr ""
 
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 #: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# bình luận chưa đọc} other {# bình luận chưa đọc}}"
+
+#: src/lib/merge/MergeView.svelte
+msgid "{num, plural, one {# value won't be kept} other {# values won't be kept}}"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "{num, plural, one {# variant} other {# variants}}"
+msgstr ""
 
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
@@ -296,6 +355,10 @@ msgstr ""
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "{num, plural, one {Show # more...} other {Show # more...}}"
 msgstr "{num, plural, one {Xem thêm #...} other {Xem thêm #...}}"
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "{num, plural, one {variant of # word} other {variant of # words}}"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "You filled in # word"
@@ -825,6 +888,10 @@ msgstr ""
 msgid "Already linked"
 msgstr ""
 
+#: src/lib/merge/ResultFirst.svelte
+msgid "Also moved: {0}"
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Also on this network"
 msgstr ""
@@ -1125,6 +1192,10 @@ msgstr ""
 msgid "Can't link {0}, because it would make a circle: an entry can't be a variant or component of itself, also not through other entries."
 msgstr ""
 
+#: src/lib/merge/MergePicker.svelte
+msgid "Can't merge a stem and an affix"
+msgstr ""
+
 #: src/home/RetryMessage.svelte
 msgid "Can't reach {0}. Check your internet connection, or try again later."
 msgstr ""
@@ -1150,6 +1221,8 @@ msgstr ""
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/entry-editor/object-editors/AddObjectDialog.svelte
+#: src/lib/merge/MergeView.svelte
+#: src/lib/merge/MergeView.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
@@ -1347,6 +1420,26 @@ msgstr ""
 #: src/lib/components/ThemePicker.svelte
 msgid "Color"
 msgstr "Màu sắc"
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "Combine"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Combine with"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Combined"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Combined from"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "Combined into {0}"
+msgstr ""
 
 #. Noun: one comment
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -1742,6 +1835,10 @@ msgstr "Tùy chỉnh"
 msgid "custom field"
 msgstr ""
 
+#: src/lib/merge/merge-labels.ts
+msgid "Custom field"
+msgstr ""
+
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom fields"
 msgstr ""
@@ -2008,8 +2105,21 @@ msgstr "Xem trước từ điển"
 msgid "different app version"
 msgstr ""
 
+#: src/lib/merge/CardColumns.svelte
+#: src/lib/merge/ResultFirst.svelte
+msgid "Different in the two"
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "different project"
+msgstr ""
+
+#: src/lib/merge/MergePicker.svelte
+msgid "Differs only in case or accents"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "Direction"
 msgstr ""
 
 #. Button to discard audio changes
@@ -2380,6 +2490,10 @@ msgstr ""
 msgid "Empty comment"
 msgstr "Bình luận trống"
 
+#: src/lib/merge/CardColumns.svelte
+msgid "Empty. Its notes, links and pictures go to {0}. Drag a card here to keep {1} after all."
+msgstr ""
+
 #. Filter operator
 #. Search operator: matches fields ending with the search term
 #. Related operators: "Starts with", "Contains", "Equals"
@@ -2517,6 +2631,10 @@ msgstr "Mỗi từ đều đã được điền sẵn vào trường này."
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "Everyone on this project will see it under Plugins. You can change or remove it later."
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "everything is kept"
 msgstr ""
 
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
@@ -2843,6 +2961,7 @@ msgstr ""
 #. Lite view equivalent: "Find word..."
 #. Search field placeholder in picker
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Find entry..."
 msgstr "Tìm mục..."
 
@@ -2860,6 +2979,7 @@ msgstr ""
 #. Classic view equivalent: "Find entry..."
 #. Search field placeholder in picker
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Find word..."
 msgstr "Tìm từ..."
 
@@ -2867,6 +2987,11 @@ msgstr "Tìm từ..."
 #: src/project/tasks/ReviewList.svelte
 msgid "Finish"
 msgstr "Hoàn tất"
+
+#: src/lib/merge/CardColumns.svelte
+#: src/lib/merge/ResultFirst.svelte
+msgid "first"
+msgstr ""
 
 #: src/project/sync/FolderPicker.svelte
 msgid "Folder path"
@@ -2910,6 +3035,11 @@ msgstr ""
 #. Short description under a field name in the Tasks list. Neither = neither of the two fields the task is named after.
 #: src/project/tasks/tasks-service.ts
 msgid "For words that have neither yet"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+#: src/lib/merge/ResultFirst.svelte
+msgid "from {0}"
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -3028,6 +3158,10 @@ msgstr "Chuyển đến từ"
 #. Menu option on a change in the activity view; leaves the activity view and opens the changed word in the dictionary
 #: src/lib/activity/EntryActionsButton.svelte
 msgid "Go to Word"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Goes away once it has no meanings left"
 msgstr ""
 
 #. Button that closes the "How tasks work" help card in the Tasks list.
@@ -3227,6 +3361,10 @@ msgstr "Đang cài đặt bản cập nhật..."
 msgid "Internet"
 msgstr ""
 
+#: src/lib/merge/ResultFirst.svelte
+msgid "Is one a form of the other, like a plural? Then keep both and link them."
+msgstr ""
+
 #. Warning in the dialog that confirms deleting an entry or one of its senses. {0} = headwords of its variants, separated by commas
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/entry-editor/variant-links.ts
@@ -3260,6 +3398,10 @@ msgstr ""
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "just now"
 msgstr "vừa nãy"
+
+#: src/lib/merge/MergeChoice.svelte
+msgid "Keep both"
+msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Keep editing"
@@ -3306,6 +3448,10 @@ msgstr "Tìm hiểu thêm"
 #: src/lib/plugins/studio/LeaveDialog.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Leave"
+msgstr ""
+
+#: src/lib/merge/merge-labels.ts
+msgid "Leave blank"
 msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -3356,6 +3502,10 @@ msgstr "Sáng"
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Linked as a variant of"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "Links from other words to {0} will point to {1}."
 msgstr ""
 
 #. Section header in the entry list view options popup. Controls whether the entry list shows simple rows or a preview. Options below it: "Simple" and "Preview".
@@ -3492,6 +3642,10 @@ msgstr "Đăng xuất"
 msgid "Logs and settings"
 msgstr ""
 
+#: src/lib/merge/ResultFirst.svelte
+msgid "Looks like the same as {0}."
+msgstr ""
+
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Louw-Nida codes"
 msgstr ""
@@ -3517,6 +3671,14 @@ msgstr ""
 #. Why a word can't be picked as a variant: the current word is already a variant of it
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "Main word"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "Make {0} a variant"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Make {0} a variant instead"
 msgstr ""
 
 #. Button label in the Feedback & Support dialog. Opens an external link to submit a feature suggestion.
@@ -3582,6 +3744,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/merge/ResultFirst.svelte
 #: src/lib/views/entity-config.ts
 msgid "Meaning"
 msgstr "Ý nghĩa"
@@ -3607,6 +3770,7 @@ msgstr ""
 
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/lib/merge/ResultFirst.svelte
 msgid "Meanings"
 msgstr ""
 
@@ -3623,6 +3787,28 @@ msgstr "Chi tiết tệp phương tiện"
 #: src/project/ProjectSidebar.svelte
 msgid "Media Manager"
 msgstr "Trình quản lý phương tiện"
+
+#: src/lib/merge/MergePicker.svelte
+msgid "Merge {0} with..."
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+#: src/lib/merge/MergeView.svelte
+msgid "Merge entries"
+msgstr ""
+
+#: src/project/browse/EntryMenu.svelte
+msgid "Merge with..."
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+#: src/lib/merge/MergeView.svelte
+msgid "Merge words"
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "Merged {0} into {1}"
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
@@ -3738,6 +3924,18 @@ msgstr "Di chuyển"
 msgid "Move {0}"
 msgstr ""
 
+#: src/lib/merge/CardColumns.svelte
+msgid "Move a meaning to the other word, or drop it on another meaning to combine the two. Each card's menu does the same."
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Move all"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Move back to {0}"
+msgstr ""
+
 #. Tooltip on a small arrow button on the divider between two side-by-side panels: shrinks or hides the left panel
 #: src/lib/components/ui/resizable/resizable-handle.svelte
 msgid "Move divider left"
@@ -3768,9 +3966,17 @@ msgstr ""
 msgid "Move meaning to another word"
 msgstr ""
 
+#: src/lib/merge/MergeView.svelte
+msgid "Move meanings"
+msgstr ""
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move sense to another entry"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Move to {0}"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -3791,6 +3997,18 @@ msgstr ""
 
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Moved from another sense"
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "Moved meanings from {0} to {1}"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Moved to {0}"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Moved to {0}. {1} is empty now and will be merged."
 msgstr ""
 
 #. Placeholder text in the name input of the custom view form.
@@ -3818,6 +4036,14 @@ msgstr "Tên là trường thông tin bắt buộc"
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Needs {0}, which this project doesn't support, so it may not work properly"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "Neither entry has senses."
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "Neither word has meanings."
 msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
@@ -3954,6 +4180,7 @@ msgstr "Không tìm thấy từ điển nào"
 #. Relevant view: Classic
 #. Lite view equivalent: "No words found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "No entries found"
 msgstr "Không tìm thấy mục nào"
@@ -3962,6 +4189,10 @@ msgstr "Không tìm thấy mục nào"
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "No file to upload"
 msgstr "Không có tệp để tải lên"
+
+#: src/lib/merge/MeaningSummary.svelte
+msgid "No gloss or definition"
+msgstr ""
 
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
@@ -3999,6 +4230,10 @@ msgstr ""
 
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "No matching activity types"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "No meanings yet"
 msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
@@ -4051,12 +4286,20 @@ msgstr "Chưa cấu hình máy chủ"
 msgid "No similar entries found"
 msgstr "Không tìm thấy mục nào tương tự"
 
+#: src/lib/merge/MergePicker.svelte
+msgid "No similar entries found. Search for the one to merge with."
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "No similar entries found"
 #. Status line in the New Word dialog: the duplicate check found no existing words like the one being typed
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "No similar words found"
 msgstr "Không tìm thấy từ nào tương tự"
+
+#: src/lib/merge/MergePicker.svelte
+msgid "No similar words found. Search for the one to merge with."
+msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."
@@ -4071,6 +4314,7 @@ msgstr ""
 #. Relevant view: Lite
 #. Classic view equivalent: "No entries found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "No words found"
 msgstr "Không tìm thấy từ nào"
@@ -4129,6 +4373,10 @@ msgstr "Chưa đồng bộ"
 #: src/lib/views/entity-config.ts
 msgid "Note"
 msgstr "Ghi chú"
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "nothing else"
+msgstr ""
 
 #. Error tooltip/message on the copy button when there is no text content available to copy to the clipboard.
 #: src/lib/components/ui/button/copy-button.svelte
@@ -4240,6 +4488,18 @@ msgstr ""
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "Một commit của FieldWorks Classic có thể gồm các thay đổi trên nhiều mục hoặc trường. Ngược lại, một commit có thể chỉ ảnh hưởng tới dữ liệu không được đồng bộ tới FieldWorks Lite."
 
+#: src/lib/merge/MergeView.svelte
+msgid "One is a stem and the other an affix, so they can't be merged."
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "One of the entries no longer exists, so there is nothing to merge."
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "One of the words no longer exists, so there is nothing to merge."
+msgstr ""
+
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
 msgstr ""
@@ -4326,6 +4586,10 @@ msgstr ""
 #: src/lib/about/PrivacyDialog.svelte
 msgid "Opt out of analytics"
 msgstr "Từ chối tham gia phân tích"
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Options for {0}"
+msgstr ""
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -4750,6 +5014,14 @@ msgstr ""
 msgid "Publish Word in"
 msgstr "Xuất bản Từ trong"
 
+#: src/lib/merge/CardColumns.svelte
+msgid "Put {0} first"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+msgid "Put first"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Read this project's dictionary"
@@ -4850,6 +5122,10 @@ msgstr "Ghi lại Hiển thị dưới dạng"
 #: src/project/tasks/tasks-service.ts
 msgid "Record Word or Display as"
 msgstr "Ghi lại từ hoặc hiển thị dưới dạng"
+
+#: src/lib/merge/merge-labels.ts
+msgid "Recording"
+msgstr ""
 
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
@@ -5221,6 +5497,10 @@ msgstr ""
 msgid "Restored without these, because they no longer exist:"
 msgstr ""
 
+#: src/lib/merge/MergePicker.svelte
+msgid "Results"
+msgstr ""
+
 #: src/project/browse/SearchFilter.svelte
 msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
 msgstr ""
@@ -5263,15 +5543,24 @@ msgstr ""
 msgid "Runs in a sandbox, separate from the app"
 msgstr ""
 
+#: src/lib/merge/CardColumns.svelte
+msgid "Same as \"{0}\"? Combine"
+msgstr ""
+
 #. Hint after a disabled custom view checkbox (e.g. "Part of" in the Meaning panel) that is always ticked the same as a checkbox in another panel. {0} is that panel (e.g. "Word" or "Entry"), {1} is the checkbox (e.g. "Part of" or "Complex forms")
 #: src/lib/views/custom/CustomViewEntityFields.svelte
 msgid "Same as {0} › {1}"
+msgstr ""
+
+#: src/lib/merge/ResultFirst.svelte
+msgid "Same as..."
 msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Same word"
 #. Badge on a possible-duplicate result: its headword is identical to the one being typed in the New Entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Same headword"
 msgstr "Cùng từ đầu mục"
 
@@ -5287,6 +5576,7 @@ msgstr "Cùng hình thức lexeme"
 #. Badge on a possible-duplicate result: it is spelled exactly like the word being typed in the New Word dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Same word"
 msgstr "Cùng một từ"
 
@@ -5359,6 +5649,11 @@ msgstr ""
 
 #: src/project/browse/EntriesList.svelte
 msgid "Searching..."
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+#: src/lib/merge/ResultFirst.svelte
+msgid "second"
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -5450,6 +5745,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/merge/ResultFirst.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 msgid "Sense"
@@ -5479,6 +5775,7 @@ msgstr ""
 
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/lib/merge/ResultFirst.svelte
 msgid "Senses"
 msgstr ""
 
@@ -5492,6 +5789,21 @@ msgstr "Câu"
 
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Sentence is required"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+#: src/lib/merge/ResultFirst.svelte
+msgid "Separate"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+#: src/lib/merge/ResultFirst.svelte
+msgid "Separate {0}"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+#: src/lib/merge/ResultFirst.svelte
+msgid "Separated"
 msgstr ""
 
 #. Activity-log line. {0} = field label; used when the new value is an audio recording (an audio marker chip follows instead of a text value). Compare "Set {0} to", which shows a text value chip.
@@ -5620,6 +5932,7 @@ msgstr "Đã có các mục tương tự"
 #. Lite view equivalent: "Similar meaning"
 #. Badge on a possible-duplicate result: one of its glosses matches the gloss being typed in the New Entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Similar gloss"
 msgstr "Ghi chú tương tự"
 
@@ -5627,6 +5940,7 @@ msgstr "Ghi chú tương tự"
 #. Lite view equivalent: "Similar word"
 #. Badge on a possible-duplicate result: its headword partly matches the one being typed in the New Entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Similar headword"
 msgstr "Từ đầu mục tương tự"
 
@@ -5634,6 +5948,7 @@ msgstr "Từ đầu mục tương tự"
 #. Classic view equivalent: "Similar gloss"
 #. Badge on a possible-duplicate result: one of its meanings matches the meaning being typed in the New Word dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Similar meaning"
 msgstr "Ý nghĩa tương tự"
 
@@ -5641,6 +5956,7 @@ msgstr "Ý nghĩa tương tự"
 #. Classic view equivalent: "Similar headword"
 #. Badge on a possible-duplicate result: it is spelled almost like the word being typed in the New Word dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Similar word"
 msgstr "Từ tương tự"
 
@@ -5777,6 +6093,11 @@ msgstr "Gửi"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Support files"
+msgstr ""
+
+#: src/lib/merge/CardColumns.svelte
+#: src/lib/merge/ResultFirst.svelte
+msgid "Swap"
 msgstr ""
 
 #. Button or tab label
@@ -5954,6 +6275,10 @@ msgstr ""
 msgid "The entry you select becomes a variant of {0}."
 msgstr ""
 
+#: src/lib/merge/ResultFirst.svelte
+msgid "The link between {0} and {1} goes away."
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
 msgstr ""
@@ -6068,6 +6393,10 @@ msgstr "Những thay đổi này chưa được tải lên. Hãy đảm bảo b�
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr ""
 
+#: src/lib/merge/MergeView.svelte
+msgid "They can't be merged, because one is linked to the other through another word. Remove one of those links first."
+msgstr ""
+
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
 #: src/lib/restore/DeletedEntryAlert.svelte
 msgid "This {0} was deleted"
@@ -6101,6 +6430,10 @@ msgstr ""
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This entry may already exist"
 msgstr "Mục này có thể đã tồn tại"
+
+#: src/lib/merge/CardColumns.svelte
+msgid "This entry stays"
+msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "This example doesn't exist."
@@ -6223,6 +6556,10 @@ msgstr ""
 msgid "This was cleared somewhere else. Your text is kept."
 msgstr ""
 
+#: src/lib/merge/MergeView.svelte
+msgid "This was just changed somewhere else. Please check again before you merge."
+msgstr ""
+
 #. Description of sync operation
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
@@ -6234,6 +6571,10 @@ msgstr "Điều này sẽ đồng bộ các bản sao FieldWorks Lite và FieldW
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "Từ này có thể đã tồn tại rồi"
+
+#: src/lib/merge/CardColumns.svelte
+msgid "This word stays"
+msgstr ""
 
 #: src/project/sync/NotOnLexbox.svelte
 msgid "To work with others, download a project from Lexbox on the home page. What you did in this project won't be copied to it."
@@ -6416,6 +6757,7 @@ msgstr "Không thể mở trong FieldWorks"
 msgid "Unable to upload the picture"
 msgstr "Không thể tải ảnh lên"
 
+#: src/lib/merge/MergeView.svelte
 #: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "Undo"
 msgstr ""
@@ -6431,6 +6773,7 @@ msgstr ""
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
 #: src/lib/activity/utils.ts
+#: src/lib/merge/merge-labels.ts
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Unknown"
@@ -6518,6 +6861,10 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/entry-editor/link-loops.ts
+#: src/lib/merge/CardColumns.svelte
+#: src/lib/merge/ResultFirst.svelte
+#: src/lib/merge/ResultFirst.svelte
+#: src/lib/merge/merge-labels.ts
 #: src/lib/restore/use-restore-entry.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
@@ -6789,6 +7136,10 @@ msgstr ""
 msgid "What would you like to see here?"
 msgstr "Bạn muốn xem gì ở đây?"
 
+#: src/lib/merge/ResultFirst.svelte
+msgid "What you get"
+msgstr ""
+
 #. Help text under the "Match diacritics exactly" switch. You may replace the example letters with ones that fit your language.
 #: src/project/browse/SearchFilter.svelte
 msgid "When off, a, á, à and ã count as the same letter."
@@ -6817,6 +7168,10 @@ msgstr ""
 msgid "Wi-Fi QR code"
 msgstr ""
 
+#: src/lib/merge/CardColumns.svelte
+msgid "Will be merged into {0}"
+msgstr ""
+
 #. Option in the entry-list "Comments" filter: entries that have any comment threads.
 #: src/project/browse/filter/CommentSelect.svelte
 msgid "With comments"
@@ -6835,6 +7190,10 @@ msgstr ""
 #. Option in the entry-list "Comments" filter: entries with comment threads not yet marked resolved.
 #: src/project/browse/filter/CommentSelect.svelte
 msgid "With unresolved comments"
+msgstr ""
+
+#: src/lib/merge/MergeChoice.svelte
+msgid "Won't be kept"
 msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Lite is shown
@@ -6910,6 +7269,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Works on phones"
+msgstr ""
+
+#: src/lib/merge/MergePicker.svelte
+msgid "Would make a circle of links"
 msgstr ""
 
 #. Standalone singular noun used as {0} in "Reordered {0}" when naming one item, e.g. "Reordered writing system" plus a chip with its name. Paired with plural "writing systems".

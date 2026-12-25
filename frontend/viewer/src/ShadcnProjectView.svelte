@@ -19,6 +19,7 @@
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePartsOfSpeech} from '$project/data';
   import {useProjectContext} from '$project/project-context.svelte';
+  import MergeView from '$lib/merge/MergeView.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
   import WritingSystemFonts from '$lib/writing-system/WritingSystemFonts.svelte';
@@ -87,6 +88,11 @@
       <Route path="/dashboard">
         <DashboardView/>
       </Route>
+      {#if features.write}
+        <Route path="/merge">
+          <MergeView/>
+        </Route>
+      {/if}
       <Route path="/activity">
         <ActivityView />
       </Route>

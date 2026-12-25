@@ -11,6 +11,7 @@
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useFeatures} from '$lib/services/feature-service';
+  import MergePicker from '$lib/merge/MergePicker.svelte';
   import HistoryView from '$lib/history/HistoryView.svelte';
   import * as ResponsiveMenu from '$lib/components/responsive-menu';
   import {useAppLauncherService} from '$lib/services/app-launcher-service';
@@ -48,6 +49,7 @@
 
   const features = useFeatures();
   let showHistoryView = $state(false);
+  let showMergePicker = $state(false);
   const appLauncher = useAppLauncherService();
   // Without a launcher the page itself follows a link to FieldWorks. The apps that embed us block that, after the project was closed.
   const canOpenInFieldWorks = $derived(features.openWithFlex && (appLauncher || (!IsMobile.value && !isEmbeddedInAnotherApp())));
@@ -68,10 +70,17 @@
   <HistoryView bind:open={showHistoryView} id={entry.id} hideEntryActions/>
 {/if}
 
+{#if features.write}
+  <MergePicker bind:open={showMergePicker} {entry} onpick={(other) => navigate(`${$base.uri}/merge?entryId=${entry.id}&otherId=${other.id}`)}/>
+{/if}
+
 <ResponsiveMenu.Root {contextMenu} bind:open>
   <ResponsiveMenu.Trigger {children} />
   <ResponsiveMenu.Content>
     {#if features.write}
+      <ResponsiveMenu.Item icon="i-mdi-call-merge" onSelect={() => showMergePicker = true}>
+        {$t`Merge with...`}
+      </ResponsiveMenu.Item>
       <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={onDelete}>
         {pt($t`Delete Entry`, $t`Delete Word`, viewService.currentView)}
       </ResponsiveMenu.Item>
