@@ -63,6 +63,27 @@ public static class MorphTypeKindExtensions
         return from.IsAffix() == to.IsAffix();
     }
 
+    /// <summary>
+    /// The morph types an allomorph can be added with to an entry of this type. Only what needs no more than a text:
+    /// infixes need a position, and FieldWorks refuses a circumfix that isn't a lexeme form.
+    /// Mirrored in the viewer: allomorph-types.ts
+    /// </summary>
+    public static MorphTypeKind[] AllomorphTypes(this MorphTypeKind entryType, bool hasComponents)
+    {
+        MorphTypeKind[] stems = [MorphTypeKind.Stem, MorphTypeKind.BoundStem];
+        return entryType switch
+        {
+            // FieldWorks turns the roots of a complex form into stems
+            MorphTypeKind.Root or MorphTypeKind.BoundRoot or MorphTypeKind.Stem or MorphTypeKind.BoundStem =>
+                hasComponents ? stems : [.. stems, MorphTypeKind.Root, MorphTypeKind.BoundRoot],
+            MorphTypeKind.Circumfix => [MorphTypeKind.Prefix, MorphTypeKind.Suffix],
+            MorphTypeKind.Prefix or MorphTypeKind.Suffix
+                or MorphTypeKind.Particle or MorphTypeKind.Phrase
+                or MorphTypeKind.Clitic or MorphTypeKind.Enclitic or MorphTypeKind.Proclitic => [entryType],
+            _ => [],
+        };
+    }
+
     public static bool IsRoot(this MorphTypeKind kind) => kind is MorphTypeKind.Root or MorphTypeKind.BoundRoot;
 }
 

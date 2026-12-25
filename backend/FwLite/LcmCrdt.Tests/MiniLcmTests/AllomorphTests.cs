@@ -22,6 +22,7 @@ public class AllomorphTests : MiniLcmTestBase
     {
         await ShouldNotBeSupported(async () => await Api.GetAllomorphs(Guid.NewGuid()).ToArrayAsync());
         await ShouldNotBeSupported(async () => await Api.GetAllomorph(Guid.NewGuid()));
+        await ShouldNotBeSupported(async () => await Api.AddAllomorph(Guid.NewGuid(), Guid.NewGuid(), new MultiString { { "en", "form" } }, MorphTypeKind.Stem));
 
         static async Task ShouldNotBeSupported(Func<Task> read) =>
             await read.Should().ThrowAsync<NotSupportedException>().WithMessage("Allomorphs*");
