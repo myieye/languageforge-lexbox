@@ -174587,6 +174587,7 @@
       }
     ]
   },
+  "ReversalEntries": [],
   "VariantTypes": [
     {
       "Id": "024b62c9-93b3-41a0-ab19-587a0030219a",
@@ -174672,6 +174673,5 @@
       },
       "DeletedAt": null
     }
-  ],
-  "ReversalEntries": []
+  ]
 }

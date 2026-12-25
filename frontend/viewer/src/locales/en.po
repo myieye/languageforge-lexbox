@@ -580,6 +580,10 @@ msgstr "Add meaning"
 msgid "Add Meaning"
 msgstr "Add Meaning"
 
+#: src/lib/activity/change-labels.ts
+msgid "Add meaning to reversal entry"
+msgstr "Add meaning to reversal entry"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Add media file"
@@ -644,6 +648,10 @@ msgstr "Add sense"
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add Sense"
 msgstr "Add Sense"
+
+#: src/lib/activity/change-labels.ts
+msgid "Add sense to reversal entry"
+msgstr "Add sense to reversal entry"
 
 #: src/project/tasks/TaskList.svelte
 msgid "Add some entries first."
@@ -1652,6 +1660,10 @@ msgstr "Create part of speech"
 msgid "Create publication"
 msgstr "Create publication"
 
+#: src/lib/activity/change-labels.ts
+msgid "Create reversal entry"
+msgstr "Create reversal entry"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Create semantic domain"
@@ -1876,6 +1888,10 @@ msgstr "Delete plugin"
 #: src/lib/activity/change-labels.ts
 msgid "Delete publication"
 msgstr "Delete publication"
+
+#: src/lib/activity/change-labels.ts
+msgid "Delete reversal entry"
+msgstr "Delete reversal entry"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -2284,6 +2300,10 @@ msgstr "Edit plugin"
 #: src/lib/activity/change-labels.ts
 msgid "Edit publication"
 msgstr "Edit publication"
+
+#: src/lib/activity/change-labels.ts
+msgid "Edit reversal entry"
+msgstr "Edit reversal entry"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -2902,12 +2922,13 @@ msgstr "For entries that have neither yet"
 msgid "For morph type {0}, type \"{1}\"."
 msgstr "For morph type {0}, type \"{1}\"."
 
-#. Relevant view: Lite
-#. Classic view equivalent: "For entries that have neither yet"
-#. Short description under a field name in the Tasks list. Neither = neither of the two fields the task is named after.
 #: src/project/tasks/tasks-service.ts
 msgid "For words that have neither yet"
 msgstr "For words that have neither yet"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "For entries that have neither yet"
+#. Short description under a field name in the Tasks list. Neither = neither of the two fields the task is named after.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Form"
 msgstr "Form"
@@ -3768,6 +3789,10 @@ msgstr "Move example to another sense"
 msgid "Move meaning to another word"
 msgstr "Move meaning to another word"
 
+#: src/lib/activity/change-labels.ts
+msgid "Move reversal entry"
+msgstr "Move reversal entry"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move sense to another entry"
@@ -4509,6 +4534,7 @@ msgstr "Picture not found"
 
 #. Sense-level field label in the entry editor for the FieldWorks Pictures field (attached images)
 #: src/lib/views/entity-config.ts
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Pictures"
 msgstr "Pictures"
 
@@ -4950,6 +4976,10 @@ msgstr "Remove from project"
 msgid "Remove meaning"
 msgstr "Remove meaning"
 
+#: src/lib/activity/change-labels.ts
+msgid "Remove meaning from reversal entry"
+msgstr "Remove meaning from reversal entry"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Remove picture"
@@ -4966,6 +4996,10 @@ msgstr "Remove semantic domain"
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Remove sense"
 msgstr "Remove sense"
+
+#: src/lib/activity/change-labels.ts
+msgid "Remove sense from reversal entry"
+msgstr "Remove sense from reversal entry"
 
 #: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
 msgid "Remove the components first"
@@ -5072,6 +5106,10 @@ msgstr "Reorder meanings"
 #: src/lib/activity/change-labels.ts
 msgid "Reorder pictures"
 msgstr "Reorder pictures"
+
+#: src/lib/activity/change-labels.ts
+msgid "Reorder reversal entries"
+msgstr "Reorder reversal entries"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -5226,6 +5264,7 @@ msgstr "Restored without these, because they no longer exist:"
 #: src/project/browse/SearchFilter.svelte
 msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
 msgstr "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
+
 #: src/lib/activity/ChangeSummary.svelte
 msgid "reversal entries"
 msgstr "reversal entries"

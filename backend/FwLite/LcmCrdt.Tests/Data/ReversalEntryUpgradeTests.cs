@@ -14,9 +14,11 @@ public class ReversalEntryUpgradeTests : IAsyncLifetime
     public Task InitializeAsync() => _fixture.InitializeAsync();
     public Task DisposeAsync() => _fixture.DisposeAsync();
 
-    /// <summary>An app or FwHeadless at version 2 stores the changes, but can't apply them. Its own edits to the linked sense work</summary>
-    [Fact]
-    public async Task ReversalEntriesStoredByVersion2_AreThereAfterTheUpgrade()
+    /// <summary>An app or FwHeadless at an older version stores the changes, but can't apply them. Its own edits to the linked sense work</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    public async Task ReversalEntriesStoredByAnOlderVersion_AreThereAfterTheUpgrade(int version)
     {
         var entry = await _fixture.Api.CreateEntry(new()
         {
@@ -39,19 +41,19 @@ public class ReversalEntryUpgradeTests : IAsyncLifetime
         var expected = await Read();
         expected.Should().HaveCount(2);
 
-        // What version 2 has: every commit, but no reversal entries
+        // What the older version has: every commit, but no reversal entries
         await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"ReversalEntry\"");
         await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"Snapshots\" WHERE \"TypeName\" = 'ReversalEntry'");
         await _fixture.DbContext.Database.ExecuteSqlAsync($"""
-            UPDATE "ChangeEntities" SET "AuthoredModelVersion" = 2 WHERE json_extract("Change", '$."$type"') NOT LIKE '%Reversal%'
+            UPDATE "ChangeEntities" SET "AuthoredModelVersion" = {version} WHERE json_extract("Change", '$."$type"') NOT LIKE '%Reversal%'
             """);
-        await StoreModelVersion(2);
+        await StoreModelVersion(version);
         (await Read()).Should().BeEmpty();
 
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
-        result.StoredVersion.Should().Be(2);
-        result.FullRegeneration.Should().BeFalse();
+        result.StoredVersion.Should().Be(version);
+        result.FullRegeneration.Should().Be(version < LcmCrdtKernel.ComponentLinksModelVersion, "version 3 is a major one");
         (await Read()).Should().BeEquivalentTo(expected);
         var upgraded = await _fixture.Api.GetReversalEntriesForSense(sense.Id).SingleAsync();
         upgraded.Should().BeEquivalentTo(new ReversalEntry

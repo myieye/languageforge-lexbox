@@ -27,7 +27,8 @@ describe('changeTypeLabel', () => {
   });
 
   it('uses the words of the view', () => {
-    expect(knownChangeTypes.map((type) => pt(changeTypeLabel(type), FW_LITE_VIEW)).filter((label) => /\b(entry|entries|senses?)\b/i.test(label))).toEqual([]);
+    // a reversal entry isn't a word of the dictionary
+    expect(knownChangeTypes.map((type) => pt(changeTypeLabel(type), FW_LITE_VIEW).replace(/reversal entr(y|ies)/, '')).filter((label) => /\b(entry|entries|senses?)\b/i.test(label))).toEqual([]);
     expect(knownChangeTypes.map((type) => pt(changeTypeLabel(type), FW_CLASSIC_VIEW)).filter((label) => /\b(words?|meanings?)\b/i.test(label))).toEqual([]);
   });
 

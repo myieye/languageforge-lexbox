@@ -23,6 +23,7 @@ public static class SnapshotComparison
         [(typeof(Picture), nameof(Picture.Order))] = OrderReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.Order))] = OrderReason,
         [(typeof(WritingSystem), nameof(WritingSystem.Order))] = OrderReason,
+        [(typeof(ReversalEntry), nameof(ReversalEntry.Order))] = ReversalOrderReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.Id))] = IdReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.MaybeId))] = IdReason,
         [(typeof(Variant), nameof(Variant.Id))] = IdReason,
@@ -32,6 +33,7 @@ public static class SnapshotComparison
     };
 
     private const string OrderReason = "Only the order it results in matters, and lists are compared in order";
+    private const string ReversalOrderReason = "FwLite keeps numbers of its own. The order of subentries isn't judged here: the snapshot has all of them in one list";
     private const string IdReason = "FLEx has no id for it, so each FwLite project makes up its own";
 
     /// <summary>

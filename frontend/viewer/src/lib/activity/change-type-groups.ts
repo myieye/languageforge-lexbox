@@ -34,6 +34,7 @@ const SUFFIX_SECTIONS: Record<string, ChangeTypeSection> = {
   ComplexFormType: 'vocabulary',
   VariantType: 'vocabulary',
   CustomFieldDefinition: 'vocabulary',
+  ReversalEntry: 'vocabulary',
   MorphType: 'vocabulary',
   WritingSystem: 'vocabulary',
   CustomView: 'vocabulary',
@@ -86,6 +87,9 @@ const TYPED_SECTIONS: Record<string, ChangeTypeSection> = {
   CreateVariantTypeChange: 'vocabulary',
   CreateCustomFieldDefinitionChange: 'vocabulary',
   EditCustomFieldDefinitionChange: 'vocabulary',
+  CreateReversalEntryChange: 'vocabulary',
+  AddReversalSenseChange: 'vocabulary',
+  RemoveReversalSenseChange: 'vocabulary',
   CreateMorphTypeChange: 'vocabulary',
   CreateWritingSystemChange: 'vocabulary',
   CreateCustomViewChange: 'vocabulary',
@@ -103,7 +107,7 @@ export const explicitlyGroupedChangeTypes: readonly string[] = Object.keys(TYPED
 
 /** Undefined for a type this version does not know. A test fails for a generated type without a section. */
 export function changeTypeSection(key: string): ChangeTypeSection | undefined {
-  for (const prefix of ['jsonPatch:', 'delete:', 'SetOrderChange:', 'SetCustomFieldText:', 'uploaded:']) {
+  for (const prefix of ['jsonPatch:', 'delete:', 'SetOrderChange:', 'SetParentChange:', 'SetCustomFieldText:', 'uploaded:']) {
     if (key.startsWith(prefix)) return SUFFIX_SECTIONS[key.slice(prefix.length)];
   }
   return TYPED_SECTIONS[key];

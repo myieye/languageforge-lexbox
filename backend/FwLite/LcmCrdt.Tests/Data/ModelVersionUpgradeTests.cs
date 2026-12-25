@@ -143,7 +143,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
         result.StoredVersion.Should().Be(2);
-        result.FullRegeneration.Should().BeFalse();
+        result.FullRegeneration.Should().BeTrue("version 3 is a major one");
         result.OldestInvalidatedCommit.Should().NotBeNull();
         (await ComponentEntries(other)).Should().BeEquivalentTo([a.Id, b.Id, c.Id]);
         (await ComponentEntries(c)).Should().Equal(a.Id);

@@ -73,6 +73,7 @@ public class EntryRestoreTests : IAsyncLifetime
         [typeof(ComplexFormType)] = "belongs to the project",
         [typeof(VariantType)] = "belongs to the project",
         [typeof(CustomFieldDefinition)] = "belongs to the project",
+        [typeof(ReversalEntry)] = "keeps the ids of deleted senses, so a restored one is linked again",
         [typeof(MorphType)] = "belongs to the project",
         [typeof(WritingSystem)] = "belongs to the project",
         [typeof(CustomView)] = "belongs to the project",

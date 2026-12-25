@@ -1,6 +1,7 @@
 using FwLiteShared.Events;
 using FwLiteShared.Projects;
 using FwLiteShared.Services;
+using FwLiteShared.Sync;
 using LcmCrdt;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,7 +30,9 @@ public class DeleteProjectTests : IDisposable
         _projects = new CombinedProjectsService(lexboxProjectService: null!, _crdtProjects, [],
             oAuthClientFactory: null!, folderProjectOpener: null!, keepAwake: null!,
             new ProjectEventBus(_globalBus, NullLogger<ProjectEventBus>.Instance),
-            new StartupProjectWarmup(_services, _crdtProjects, NullLogger<StartupProjectWarmup>.Instance), _services);
+            new StartupProjectWarmup(_services, _crdtProjects, NullLogger<StartupProjectWarmup>.Instance),
+            cache: null!, new ProjectSaveQueue(),
+            new BackgroundSyncService(_crdtProjects, NullLogger<BackgroundSyncService>.Instance, _services), _services);
     }
 
     public void Dispose()

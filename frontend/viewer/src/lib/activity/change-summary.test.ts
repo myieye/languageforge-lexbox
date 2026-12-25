@@ -124,7 +124,7 @@ describe('describeChange', () => {
   });
 
   it('describes a patch of a field that no view has as an edit', () => {
-    expect(describeChange(changeEntity({'$type': 'jsonPatch:Entry', PatchDocument: [{op: 'replace', path: '/DeletedAt', value: null}]})))
+    expect(describeChange(changeEntity({'$type': 'jsonPatch:Entry', PatchDocument: [{op: 'replace', path: '/SomeFutureField', value: null}]})))
       .toEqual([{kind: 'edit', entity: 'entry'}]);
   });
 
@@ -239,7 +239,7 @@ describe('describeChange', () => {
       expect(describeChange(changeEntity({'$type': type, EntityId: 'r'}))).toEqual([{kind: 'editObject', object: 'reversalEntry'}]);
     }
     expect(describeChange(changeEntity({'$type': 'jsonPatch:ReversalEntry', PatchDocument: [{op: 'replace', path: '/Form/en', value: 'fig'}], EntityId: 'r'})))
-      .toEqual([{kind: 'editObjectField', object: 'reversalEntry', field: 'Form', ws: 'en', value: 'fig'}]);
+      .toEqual([{kind: 'editObjectField', object: 'reversalEntry', field: 'form', ws: 'en', value: 'fig'}]);
   });
 
   it('labels an edited custom view with its name, like the create does', () => {

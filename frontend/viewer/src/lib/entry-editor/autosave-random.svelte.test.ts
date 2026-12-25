@@ -282,7 +282,8 @@ async function run(seed: number, {refusals, losses}: {refusals: boolean; losses:
             }
             log.push(`saved ${backend.written.slice(-1).map((w) => `${w.path}=${w.text}`).join()}`);
             events++;
-            answers.push(() => resolve(undefined));
+            const saved = copy(backend.entry);
+            answers.push(() => resolve(saved));
           });
         }),
         onNotSaved: (_, texts) => report(texts),

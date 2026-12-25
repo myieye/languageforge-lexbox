@@ -144,6 +144,7 @@ internal static class ActivityChangeInfoResolver
             nameof(CustomFieldDefinition) => customFieldIds,
             nameof(MorphType) => morphTypeIds,
             nameof(WritingSystem) => writingSystemIds,
+            nameof(ReversalEntry) => reversalEntryIds,
             nameof(CustomView) => customViewIds,
             nameof(Plugin) => pluginIds,
             nameof(CommentThread) => commentThreadIds,

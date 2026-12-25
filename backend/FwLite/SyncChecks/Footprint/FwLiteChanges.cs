@@ -59,6 +59,7 @@ public static partial class FwLiteChanges
         AddAll(nameof(ComplexFormType), snapshot.ComplexFormTypes);
         AddAll(nameof(VariantType), snapshot.VariantTypes);
         AddAll(nameof(MorphType), snapshot.MorphTypes);
+        AddAll(nameof(ReversalEntry), snapshot.ReversalEntries ?? []);
         AddWritingSystems(nameof(WritingSystems.Vernacular), snapshot.WritingSystems.Vernacular);
         AddWritingSystems(nameof(WritingSystems.Analysis), snapshot.WritingSystems.Analysis);
         return objects;

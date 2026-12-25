@@ -60,7 +60,7 @@ public class CustomFieldUpgradeTests : IAsyncLifetime
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
         result.StoredVersion.Should().Be(version);
-        result.FullRegeneration.Should().BeFalse();
+        result.FullRegeneration.Should().Be(version < LcmCrdtKernel.ComponentLinksModelVersion, "version 3 is a major one");
         var upgraded = (await _fixture.Api.GetEntry(entry.Id))!;
         upgraded.CustomFields!.Texts.Keys.Should().Equal(onEntry.EntityId);
         upgraded.Senses[0].CustomFields!.Texts.Keys.Should().Equal(onSense.EntityId);

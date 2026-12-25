@@ -94,6 +94,7 @@ public static class FwLiteSupport
     ];
 
     private const string GrammaticalInfo = "Grammatical info. FwLite syncs only its part of speech, compared as LexSense.(part of speech).";
+    private const string ReversalIndexes = "Reversal indexes. FwLite only reads them, so nothing of it writes them.";
 
     private const string PossibilityField = "A field that all list items have";
 
@@ -148,9 +149,9 @@ public static class FwLiteSupport
         ["LexExampleSentence.LiftResidue"] = "Left over from a LIFT import",
 
         ["LexSense.ExtendedNote"] = "Extended notes",
-        ["LexSense.ReversalEntries"] = "Reversal indexes",
+        ["LexSense.ReversalEntries"] = ReversalIndexes,
 
-        ["LexDb.ReversalIndexes"] = "Reversal indexes",
+        ["LexDb.ReversalIndexes"] = ReversalIndexes,
         ["LangProject.AnalysisWss"] = "Includes hidden writing systems, which FwLite doesn't sync",
         ["LangProject.TranslatedScripture"] = "Scripture",
         ["LangProject.VernWss"] = "Includes hidden writing systems, which FwLite doesn't sync",
@@ -220,8 +221,8 @@ public static class FwLiteSupport
         ["LexExtendedNote"] = "Extended notes",
         ["LexReference"] = "Lexical relations",
         ["LexRefType"] = "Lexical relations",
-        ["ReversalIndex"] = "Reversal indexes",
-        ["ReversalIndexEntry"] = "Reversal indexes",
+        ["ReversalIndex"] = ReversalIndexes,
+        ["ReversalIndexEntry"] = ReversalIndexes,
         ["CmPossibility"] = "Items of many lists. Publications have a class of their own here.",
         ["CmPossibilityList"] = "The lists themselves",
         ["CmCustomItem"] = "Items of custom lists",
