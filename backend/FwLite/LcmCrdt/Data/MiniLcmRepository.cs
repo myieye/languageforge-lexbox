@@ -3,6 +3,7 @@ using System.Data;
 using Gridify;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.FullTextSearch;
+using LcmCrdt.Merging;
 using LcmCrdt.Utils;
 using LinqToDB;
 using LinqToDB.Async;
@@ -14,6 +15,8 @@ using MiniLcm.Culture;
 using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using SIL.Harmony.Db;
 
 namespace LcmCrdt.Data;
@@ -350,6 +353,34 @@ public class MiniLcmRepository(
             entry.Variants = [..variants[entry.Id]];
         }
     }
+
+    public async Task<EntryContents> GetContents(params Guid[] entryIds)
+    {
+        // Also the variants that are hidden, because they point at a sense of their own
+        var allVariants = dbContext.Variants.ToLinqToDB();
+        return await dbContext.Database.InReadTransaction(async () =>
+        {
+            var senses = await AsyncExtensions.ToArrayAsync(dbContext.Senses.ToLinqToDB().Where(s => entryIds.Contains(s.EntryId)));
+            var senseIds = senses.Select(s => s.Id).ToArray();
+            Guid[] ids = [.. entryIds, .. senseIds];
+            return new EntryContents(
+                await AsyncExtensions.ToArrayAsync(Entries.Where(e => entryIds.Contains(e.Id))),
+                senses,
+                await AsyncExtensions.ToArrayAsync(dbContext.ExampleSentences.ToLinqToDB().Where(e => senseIds.Contains(e.SenseId))),
+                await AsyncExtensions.ToArrayAsync(dbContext.ComplexFormComponents.ToLinqToDB().Where(c =>
+                    entryIds.Contains(c.ComplexFormEntryId) || entryIds.Contains(c.ComponentEntryId) || senseIds.Contains(c.ComponentSenseId!.Value))),
+                await AsyncExtensions.ToArrayAsync(allVariants.Where(v =>
+                    entryIds.Contains(v.VariantEntryId) || entryIds.Contains(v.LinkedEntryId!.Value) || senseIds.Contains(v.MainSenseId!.Value))),
+                await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => ids.Contains(t.SubjectId))));
+        });
+    }
+
+    public async Task<Guid[]> GetThreadIds(IReadOnlyCollection<Guid> subjectIds) =>
+        await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => subjectIds.Contains(t.SubjectId)).Select(t => t.Id));
+
+    public async Task<Guid[]> GetChangedIds(Guid commitId) =>
+        await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());
 
     public async Task<Guid?> GetSenseEntryId(Guid senseId)
     {

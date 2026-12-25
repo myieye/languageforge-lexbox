@@ -177,6 +177,18 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         await _api.DeleteEntry(id);
     }
 
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        RunRecords.Add(new RunRecord(nameof(MergeEntries), $"Merge entry {source.Id} into {target.Id}, senses: {string.Join(", ", (combinedSenses ?? new Dictionary<Guid, Guid>()).Select(c => $"{c.Key} into {c.Value}"))}"));
+        return await _api.MergeEntries(source, target, result, combinedSenses);
+    }
+
+    public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        RunRecords.Add(new RunRecord(nameof(UndoMergeEntries), $"Undo the merge of entry {mergedEntryId}"));
+        return await _api.UndoMergeEntries(mergedEntryId);
+    }
+
     public async Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
         RunRecords.Add(new RunRecord(nameof(RemoveComplexFormType), $"Remove complex form type {complexFormTypeId} from entry {entryId}"));

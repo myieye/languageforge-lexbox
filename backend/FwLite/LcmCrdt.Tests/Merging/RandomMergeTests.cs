@@ -1,6 +1,7 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Merging;
 using MiniLcm.Media;
 using MiniLcm.Validators;
 using SIL.Harmony;
@@ -73,9 +74,11 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
         public Dictionary<Guid, string> Names { get; } = [];
         public List<string> Log { get; } = [];
         private readonly Guid[] _entries = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
-        private readonly List<(Guid Source, IChange[] Changes, Words Before)> _merges = [];
+        private readonly HashSet<Guid> _merged = [];
         private readonly HashSet<Guid> _removedPictures = [];
-        private readonly Dictionary<MergeDevices.Device, TimeSpan> _clocks = devices.All.ToDictionary(d => d, _ => TimeSpan.FromSeconds(random.Next(-8, 9)));
+        // Never the same time on two devices: then the random ids of the commits would decide, and a seed wouldn't always give the same history
+        private readonly Dictionary<MergeDevices.Device, TimeSpan> _clocks = devices.All.Index()
+            .ToDictionary(d => d.Item, d => TimeSpan.FromSeconds(random.Next(-8, 9) + d.Index / 10d));
 
         private T Pick<T>(IReadOnlyList<T> items) => items[random.Next(items.Count)];
 
@@ -139,7 +142,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                     var combine = senses.Where(s => s.EntryId == a && targets.Length > 0 && random.Next(2) == 0).ToDictionary(s => s.Id, _ => Pick(targets));
                     var changes = merge(words, a, b, combine);
                     await Commit(device, changes);
-                    _merges.Add((a, changes, words));
+                    _merged.Add(a);
                     Did($"merges {Names[a]} into {Names[b]} [{string.Join(", ", combine.Select(c => $"{Names[c.Key]} into {Names[c.Value]}"))}]");
                     break;
                 case 3:
@@ -185,7 +188,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                 case 10 or 11 when senses.Length > 0 && merge != MergeWriter.MergeWithOldTypes:
                     var (combined, into) = (Pick(senses).Id, Pick(senses).Id);
                     if (combined == into) break;
-                    await Commit(device, MergeWriter.Combine(words, combined, into));
+                    await Commit(device, EntryMerge.CombineSenses(words, combined, into));
                     Did($"combines {Names[combined]} into {Names[into]}");
                     break;
                 case 12 when senses.FirstOrDefault(s => s.Pictures.Count > 0) is { } withPicture:
@@ -194,11 +197,10 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                     await Commit(device, new RemoveSensePictureChange(removed, withPicture.Id));
                     Did($"removes {Names[removed]} from {Names[withPicture.Id]}");
                     break;
-                case 13 or 14 when _merges.Count > 0:
-                    var (source, undone, before) = Pick(_merges);
-                    var undo = await device.Latest(source) is Entry { DeletedAt: not null } ? await MergeWriter.Undo(device, before, undone) : [];
-                    if (undo.Length == 0) break;
-                    await Commit(device, undo);
+                case 13 or 14 when _merged.Count > 0:
+                    var source = Pick([.. _merged]);
+                    if (await device.Latest(source) is not Entry { MergedIntoId: not null }) break;
+                    await Commit(device, await MergeWriter.Undo(device, source));
                     Did($"undoes the merge of {Names[source]}");
                     break;
                 case 15 or 16:
@@ -238,9 +240,11 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                 ExampleSentence example => words.Examples.Any(e => e.Id == example.Id),
                 CommentThread thread => IsLive(thread.SubjectId),
                 ComplexFormComponent c => words.Components.Any(o => o.Id == c.Id)
+                    || await LinkedAnEntryToItself(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId, c.DeletedAt)
                     || await IsSaidByAnother(c.ToLink(), c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId,
                         words.Components.Select(o => (o.ComplexFormEntryId, o.ComponentEntryId, o.ComponentSenseId))),
                 Variant v => words.Variants.Any(o => o.Id == v.Id)
+                    || await LinkedAnEntryToItself(v.VariantEntryId, v.MainEntryId, v.MainSenseId, v.DeletedAt)
                     || await IsSaidByAnother(v.ToLink(), v.VariantEntryId, v.MainEntryId, v.MainSenseId, words.Variants.Select(o => o.Key())),
                 _ => false
             };
@@ -251,6 +255,13 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             {
                 while (await device.Latest(id) is IMergeable { DeletedAt: not null, MergedIntoId: { } into }) id = into;
                 return id;
+            }
+
+            // Even if somebody moved the sense elsewhere later
+            async Task<bool> LinkedAnEntryToItself(Guid from, Guid to, Guid? toSense, DateTimeOffset? deletedAt)
+            {
+                if (toSense is null || deletedAt is null) return from == to;
+                return (await device.Fixture.DataModel.GetAtTime<Sense>(deletedAt.Value, toSense.Value)).EntryId == from;
             }
 
             // A link may only go when it linked a word to itself, repeats another link, or closes a loop

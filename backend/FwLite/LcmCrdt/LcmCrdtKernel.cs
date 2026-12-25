@@ -103,6 +103,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtVariantTypesApi>();
         services.AddScoped<CrdtVariantApi>();
         services.AddScoped<CrdtEntryApi>();
+        services.AddScoped<CrdtMergeApi>();
         services.AddScoped<CrdtSenseApi>();
         services.AddScoped<CrdtExampleSentenceApi>();
         services.AddScoped<CrdtPictureApi>();

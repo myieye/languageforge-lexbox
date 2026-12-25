@@ -1,4 +1,5 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Merging;
 using LcmCrdt.Tests.Utils;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -105,7 +106,7 @@ public record Words(
     ExampleSentence[] Examples,
     ComplexFormComponent[] Components,
     Variant[] Variants,
-    CommentThread[] Threads)
+    CommentThread[] Threads) : EntryContents(Entries, Senses, Examples, Components, Variants, Threads)
 {
     /// <summary>
     /// For example <c>A#t(a1:e+p) B() B>A B~a1</c>: word A has comment t and meaning a1 with an example and a picture,

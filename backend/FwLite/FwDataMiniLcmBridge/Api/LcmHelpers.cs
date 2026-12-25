@@ -236,29 +236,9 @@ internal static class LcmHelpers
     internal static IMoForm CreateLexemeForm(this LcmCache cache, MorphTypeKind morphType)
     {
         return
-            IsAffixMorphType(morphType)
+            morphType.IsAffix()
             ? cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create()
             : cache.ServiceLocator.GetInstance<IMoStemAllomorphFactory>().Create();
-    }
-
-    internal static bool IsAffixMorphType(MorphTypeKind morphType)
-    {
-        return morphType switch
-        {
-            // Affixes of all types should use the Affix morph type factory
-            MorphTypeKind.Circumfix => true,
-            MorphTypeKind.Infix => true,
-            MorphTypeKind.Prefix => true,
-            MorphTypeKind.Simulfix => true,
-            MorphTypeKind.Suffix => true,
-            MorphTypeKind.Suprafix => true,
-            MorphTypeKind.InfixingInterfix => true,
-            MorphTypeKind.PrefixingInterfix => true,
-            MorphTypeKind.SuffixingInterfix => true,
-
-            // Everything else should use the Stem morph type factory
-            _ => false,
-        };
     }
 
     internal static ILexEntry CreateEntry(this LcmCache cache, Guid id, MorphTypeKind morphType)

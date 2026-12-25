@@ -52,6 +52,13 @@ public class HarmonyChangeWriter(
         await dataModel.AddManyChanges(ClientId, changes, commitMetadata: NewMetadata);
     }
 
+    /// <summary>For changes that only work together: <see cref="AddChanges"/> makes several commits of more than 100</summary>
+    public async Task<Commit> AddCommit(IReadOnlyCollection<IChange> changes)
+    {
+        AssertWritable();
+        return await dataModel.AddChanges(ClientId, changes, NewMetadata());
+    }
+
     /// <summary>
     /// For comment changes, which roles that can't edit the project (Commenter) may still make.
     /// </summary>
