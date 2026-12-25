@@ -435,6 +435,103 @@ public class CustomFieldSyncTests : IAsyncLifetime
         await SecondSyncShouldDoNothing();
     }
 
+    /// <summary>The texts that come back have to find their sense wherever it is now</summary>
+    [Theory]
+    [InlineData("moved in FW Lite")]
+    [InlineData("moved in FieldWorks")]
+    [InlineData("deleted in FW Lite")]
+    [InlineData("deleted in FieldWorks")]
+    [InlineData("deleted and restored in FW Lite")]
+    public async Task AFieldDeletedInLite_ComesBack_WhenItsSenseWas(string change)
+    {
+        AddFields();
+        await SetTexts(FwData, "text");
+        var other = await FwData.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "other" } });
+        await Import();
+        var sense = _entry.Senses[0];
+        var start = new BetweenPosition(null, null);
+        if (change == "deleted and restored in FW Lite") await Crdt.DeleteSense(_entry.Id, sense.Id);
+        foreach (var @class in Classes.Keys)
+        foreach (var type in TextTypes) await Crdt.DeleteCustomFieldDefinition(Id(@class, type.ToString()));
+        switch (change)
+        {
+            case "moved in FW Lite": await Crdt.MoveSense(other.Id, sense.Id, start, MoveKind.Reparent); break;
+            case "moved in FieldWorks": await FwData.SubmitMoveSense(other.Id, sense.Id, start, MoveKind.Reparent); break;
+            case "deleted in FW Lite": await Crdt.DeleteSense(_entry.Id, sense.Id); break;
+            case "deleted in FieldWorks": await FwData.DeleteSense(_entry.Id, sense.Id); break;
+            case "deleted and restored in FW Lite": await Crdt.CreateSense(_entry.Id, sense.Copy()); break;
+        }
+
+        await Sync();
+
+        var (here, there) = change[..5] == "moved" ? (3, 6) : change.StartsWith("deleted in") ? (3, 0) : (9, 0);
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            (await Texts(api, _entry.Id)).Should().Equal(Enumerable.Repeat("en: text", here));
+            (await Texts(api, other.Id)).Should().Equal(Enumerable.Repeat("en: text", there));
+        }
+        await SecondSyncShouldDoNothing();
+    }
+
+    /// <summary>
+    /// After a project reset an admin can restore an older backup, and take the snapshot from that time so that newer words go back to FieldWorks.
+    /// FW Lite can't create a field there, but its texts must not go the other way and disappear
+    /// </summary>
+    [Fact]
+    public async Task ABackupFromBeforeAField_StopsTheSyncUntilTheFieldIsCreatedAgain()
+    {
+        await Import();
+        var snapshotOfTheBackup = _snapshot;
+        AddFields();
+        await SetTexts(FwData, "text");
+        await Sync();
+        DeleteTextFields();
+        FwData.Save();
+        _snapshot = snapshotOfTheBackup;
+
+        for (var i = 0; i < 2; i++)
+        {
+            await this.Invoking(t => t._fixture.SyncService.Sync(Crdt, FwData, _snapshot)).Should().ThrowAsync<InvalidOperationException>()
+                .WithMessage("*'LexSense/MultiUnicode/MultiUnicode'*");
+            FwDataHasUnsavedChanges.Should().BeFalse();
+            (await Texts(Crdt)).Should().Equal(Nine("en: text"));
+        }
+
+        foreach (var @class in Classes.Keys)
+        foreach (var type in TextTypes)
+            AddField(@class, type);
+        (await Sync()).Should().Be((0, 3));
+        await ShouldHaveTexts(Nine("en: text"));
+        await SecondSyncShouldDoNothing();
+    }
+
+    [Fact]
+    public async Task ABackupFromBeforeAFieldWithoutTexts_DeletesTheField()
+    {
+        await Import();
+        var snapshotOfTheBackup = _snapshot;
+        AddFields();
+        await Sync();
+        DeleteTextFields();
+        _snapshot = snapshotOfTheBackup;
+
+        (await Sync()).Should().Be((9, 0));
+
+        (await Crdt.GetCustomFieldDefinitions().CountAsync()).Should().Be(3);
+        await SecondSyncShouldDoNothing();
+    }
+
+    private void DeleteTextFields()
+    {
+        foreach (var @class in Classes.Keys)
+        foreach (var type in TextTypes)
+        {
+            var field = FieldInFieldWorks(@class, type.ToString());
+            field.MarkForDeletion = true;
+            Do(field.UpdateCustomField);
+        }
+    }
+
     [Fact]
     public async Task AFieldDeletedOnBothSides_StopsNothing()
     {
