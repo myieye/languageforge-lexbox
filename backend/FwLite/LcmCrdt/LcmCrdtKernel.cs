@@ -469,7 +469,8 @@ public static class LcmCrdtKernel
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
-            .Add(3, "Custom fields", v => v
+            // major, because edits that an earlier version stored but couldn't read only come back when everything is rebuilt
+            .AddMajor(3, "Custom fields", v => v
                 .Change<CreateCustomFieldDefinitionChange>()
                 .Change<EditCustomFieldDefinitionChange>()
                 .Change<DeleteChange<CustomFieldDefinition>>()
