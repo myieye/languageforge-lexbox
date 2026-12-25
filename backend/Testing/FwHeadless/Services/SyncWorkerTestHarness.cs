@@ -49,6 +49,8 @@ internal sealed class SyncWorkerTestHarness : IDisposable
     public Mock<ISyncJobStatusService> SyncJobStatusMock { get; } = new();
     public Mock<IProjectMetadataService> MetadataServiceMock { get; } = new();
 
+    public Exception? SyncException { get; set; }
+
     public FwHeadlessConfig Config { get; }
 
     public string ProjectFolder => Config.GetProjectFolder(ProjectCode, ProjectId);
@@ -298,6 +300,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false))
             .Callback(() =>
             {
+                if (SyncException is not null) throw SyncException;
                 _didCrdtSyncOrImport = true;
                 Steps.Add(Sync);
             })

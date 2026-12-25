@@ -31,8 +31,11 @@ public class CrdtWritingSystemApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
         await using var repo = await repoFactory.CreateRepoAsync();
         var entityId = writingSystem.MaybeId ?? Guid.NewGuid();
         var wsType = writingSystem.Type;
-        var existing = await repo.GetWritingSystem(writingSystem.WsId, wsType);
-        if (existing is not null) throw new DuplicateObjectException($"Writing system '{writingSystem.WsId.Code}' ({wsType}) already exists");
+        // In memory, because capitals make a difference in SQLite
+        var existing = (await repo.WritingSystems.ToArrayAsync()).Where(ws => ws.WsId == writingSystem.WsId).ToArray();
+        if (existing.Any(ws => ws.Type == wsType)) throw new DuplicateObjectException($"Writing system '{writingSystem.WsId.Code}' ({wsType}) already exists");
+        if (Array.Find(existing, ws => ws.WsId.Code != writingSystem.WsId.Code) is { } other)
+            throw new DuplicateObjectException($"Writing system '{writingSystem.WsId.Code}' already exists as '{other.WsId.Code}'");
         var betweenIds = between is null ? null : await between.MapAsync(async wsId => wsId is null ? null : (await repo.GetWritingSystem(wsId.Value, wsType))?.Id);
         var order = await OrderPicker.PickOrder(repo.WritingSystems.Where(ws => ws.Type == wsType), betweenIds);
         await harmonyChangeWriter.AddChange(new CreateWritingSystemChange(writingSystem, entityId, order));

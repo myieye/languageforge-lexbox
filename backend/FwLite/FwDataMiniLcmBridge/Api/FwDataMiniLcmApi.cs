@@ -113,15 +113,33 @@ public class FwDataMiniLcmApi(
     {
         var writingSystems = new WritingSystems
         {
-            Vernacular = WritingSystemContainer.CurrentVernacularWritingSystems.Select((definition, index) =>
-                FromLcmWritingSystem(definition, WritingSystemType.Vernacular, index)).ToArray(),
-            Analysis = WritingSystemContainer.CurrentAnalysisWritingSystems.Select((definition, index) =>
-                FromLcmWritingSystem(definition, WritingSystemType.Analysis, index)).ToArray()
+            Vernacular = Current(Cache.LangProject.CurVernWss, WritingSystemType.Vernacular),
+            Analysis = Current(Cache.LangProject.CurAnalysisWss, WritingSystemType.Analysis),
         };
         // Not used and not implemented in CRDT (also not done in GetWritingSystem())
         // CompleteExemplars(writingSystems);
         return Task.FromResult(writingSystems);
+
+        // Leaving out one that liblcm couldn't load would make it look removed, and a sync would remove it
+        WritingSystem[] Current(string codes, WritingSystemType type) =>
+            SplitCodes(codes).Select((code, index) => FromLcmWritingSystem(LoadedWritingSystem(code), type, index)).ToArray();
     }
+
+    /// <summary>
+    /// The codes of all writing systems of the project, also of those that are hidden in FieldWorks.
+    /// Throws if one couldn't be loaded, because its text is then missing from everything we read.
+    /// </summary>
+    public string[] GetAllWritingSystemCodes()
+    {
+        var project = Cache.LangProject;
+        return [.. SplitCodes($"{project.CurVernWss} {project.CurAnalysisWss} {project.VernWss} {project.AnalysisWss}")
+            .Distinct().Select(code => LoadedWritingSystem(code).Id)];
+    }
+
+    private static string[] SplitCodes(string codes) => codes.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    private CoreWritingSystemDefinition LoadedWritingSystem(string code) =>
+        Cache.ServiceLocator.WritingSystemManager.TryGet(code, out var ws) ? ws : throw new MissingWritingSystemException(code);
 
     private WritingSystem FromLcmWritingSystem(CoreWritingSystemDefinition ws, WritingSystemType type, int index = default)
     {
@@ -194,8 +212,7 @@ public class FwDataMiniLcmApi(
                 // One FieldWorks already has (in the other list, or hidden) keeps its details
                 if (isNew) ws.Abbreviation = writingSystem.Abbreviation;
                 // FieldWorks only knows the names of registered languages, not of private-use ones.
-                // The code stands in for a missing name, so it isn't one.
-                if (isNew && !string.IsNullOrEmpty(writingSystem.Name) && writingSystem.Name != writingSystem.WsId.Code) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
+                if (isNew && writingSystem.HasName()) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
                 // An audio one takes the font of its written language, as a copy made in FieldWorks does
                 if (isNew && writingSystem.IsAudio && !string.IsNullOrEmpty(writingSystem.Font)) ws.DefaultFont = new FontDefinition(writingSystem.Font);
                 // writingSystem.Font is intentionally not applied: we want to default to liblcm's per-language default.

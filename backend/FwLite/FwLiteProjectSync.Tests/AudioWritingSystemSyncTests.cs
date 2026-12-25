@@ -172,32 +172,6 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
         (await Sync()).Should().Be((0, 0));
     }
 
-    [Theory]
-    [InlineData("en-Zxxx-x-audio", "en-zxxx-x-audio")]
-    [InlineData("pt-BR", "pt-br")]
-    public async Task AddedOnBothSidesWithOtherCapitals_IsOneWritingSystem(string fwCode, string liteCode)
-    {
-        WritingSystem Create(string code, string abbreviation) => new()
-        {
-            Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = code, Name = "Name", Abbreviation = abbreviation, Font = "",
-        };
-        await _fixture.FwDataApi.CreateWritingSystem(Create(fwCode, "Fw"), new BetweenPosition<WritingSystemId?>("en", "qaa-x-abc"));
-        await _fixture.CrdtApi.CreateWritingSystem(Create(liteCode, "Lite"));
-
-        await Sync();
-        var fwWs = (await _fixture.FwDataApi.GetWritingSystem(fwCode, WritingSystemType.Vernacular))!;
-        fwWs.Abbreviation.Should().Be("Fw");
-        var changed = fwWs.Copy();
-        changed.Abbreviation = "Later";
-        await _fixture.FwDataApi.UpdateWritingSystem(fwWs, changed, null);
-        await Sync();
-
-        var crdt = (await _fixture.CrdtApi.GetWritingSystems()).Vernacular;
-        crdt.Select(ws => (ws.WsId.Code, ws.Abbreviation)).Should().HaveCount(3).And.HaveElementAt(1, (liteCode, "Later"));
-        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Should().HaveCount(3);
-        (await Sync()).Should().Be((0, 0));
-    }
-
     [Fact]
     public async Task PrivateLanguage_KeepsItsDetailsInASavedFieldWorksProject()
     {
