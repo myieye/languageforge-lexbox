@@ -146,6 +146,21 @@ public class RemoveDeletedSettingsTests : IAsyncLifetime
         Settings().Should().BeEquivalentTo(Kept, Deleted);
     }
 
+    /// <summary>Windows can't check out two names that differ only in case, so nobody there could Send/Receive any more</summary>
+    [Fact]
+    public async Task RemovesANameThatDiffersOnlyInCase_WhenTheOtherOneIsThereToo()
+    {
+        var renamed = Kept.Replace("Root", "root");
+        DeleteTracked(Kept);
+        await AddTracked(renamed);
+        Commit("added with other case");
+
+        await Remove();
+
+        var left = Settings().Should().ContainSingle(file => file.Equals(Kept, StringComparison.OrdinalIgnoreCase)).Subject;
+        (await File.ReadAllTextAsync(PathOf($"ConfigurationSettings/{left}"))).Should().Contain(renamed);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

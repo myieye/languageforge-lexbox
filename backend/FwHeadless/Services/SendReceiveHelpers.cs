@@ -264,19 +264,20 @@ public static class SendReceiveHelpers
             if (!Directory.Exists(settingsFolder) || !Directory.Exists(Path.Join(projectFolder, ".hg"))) return;
 
             var tracked = await ListLines($"hg files -r . -T \"{{path}}\\n\" \"path:{TrackedSettingsFolder}\"", projectFolder, progress, noneExitCode: 1);
-            // A name that differs only in case could be the same file
-            var trackedIgnoringCase = tracked.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var untracked = Directory.EnumerateFiles(settingsFolder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
-                .Select(file => Path.GetRelativePath(settingsFolder, file).Replace(Path.DirectorySeparatorChar, '/'))
-                .Where(file => !trackedIgnoringCase.Contains($"{TrackedSettingsFolder}/{file}"))
-                .ToArray();
+            var files = Directory.EnumerateFiles(settingsFolder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
+                .Select(file => $"{TrackedSettingsFolder}/{Path.GetRelativePath(settingsFolder, file).Replace(Path.DirectorySeparatorChar, '/')}")
+                .ToHashSet();
+            // A name that differs only in case could be the same file, unless both are there. Sending both would keep everyone
+            // on Windows from getting anything, because Mercurial can't write both there.
+            var maybeSameFile = tracked.Where(file => !files.Contains(file)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var untracked = files.Where(file => !tracked.Contains(file) && !maybeSameFile.Contains(file)).ToArray();
             if (untracked.Length == 0) return;
 
             // An interrupted merge. The next Send/Receive has to sort that out first.
             if ((await ListLines("hg log -r \"parents()\" -T \"{node}\\n\"", projectFolder, progress)).Count != 1) return;
 
             var deleted = await ListLines($"hg log -r \"ancestors(.) and removes('glob:{TrackedSettingsFolder}/**')\" -T \"{{file_dels % '{{file}}\\n'}}\"", projectFolder, progress);
-            foreach (var file in untracked.Where(file => deleted.Contains($"{TrackedSettingsFolder}/{file}")))
+            foreach (var file in untracked.Where(deleted.Contains).Select(file => file[(TrackedSettingsFolder.Length + 1)..]))
             {
                 File.Delete(Path.Join(settingsFolder, file));
                 progress.WriteMessage("Removed {0}/{1}, because it was deleted in FieldWorks", SettingsFolder, file);
