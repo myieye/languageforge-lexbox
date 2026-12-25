@@ -1,4 +1,6 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
+
+import type {IEntry, IPicture} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 // A valid 96x96 PNG, used to exercise the upload flow without a real image file. It has real
@@ -442,6 +444,306 @@ test.describe('Sense pictures', () => {
 
     // Identical object URL => the cache served the image rather than re-fetching it.
     await expect(viewer.locator('img')).toHaveAttribute('src', thumbnailSrc ?? '', {timeout: 5000});
+  });
+
+  test('a caption being typed is there again after Escape and a hidden page, but not after Cancel', async ({page}) => {
+    const {picturesField, dialog} = await openEditor(page);
+    const caption = dialog.locator('.ProseMirror').first();
+    async function reopen() {
+      await openPictureMenu(page, picturesField);
+      await page.getByRole('menuitem', {name: 'Edit'}).click();
+    }
+    await caption.click();
+    await page.keyboard.type('half a caption');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    expect(await page.evaluate(() => JSON.stringify({...sessionStorage}))).toContain('half a caption');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    await reopen();
+    await expect(caption).toHaveText('half a caption');
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toHaveCount(0);
+
+    await reopen();
+    await expect(dialog.locator('.ProseMirror').first()).toHaveText('');
+  });
+
+  test('a caption of a new picture comes back with the same file only', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await projectPage.selectEntryByFilter('ambuka');
+    async function choose(name: string) {
+      await page.locator('[data-field-id="pictures"]').first().locator('input[type="file"]')
+        .setInputFiles({name, mimeType: 'image/png', buffer: TEST_PNG});
+    }
+    const dialog = page.getByRole('dialog');
+    const caption = dialog.locator('.ProseMirror').first();
+    await choose('one.png');
+    await caption.click();
+    await page.keyboard.type('caption one');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await choose('two.png');
+    await expect(caption).toHaveText('');
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toHaveCount(0);
+    await choose('one.png');
+    await expect(caption).toHaveText('caption one');
+  });
+
+  test('a caption stays in the dialog when the backend refuses it', async ({page}) => {
+    const {dialog} = await openEditor(page);
+    await page.evaluate(() => {
+      window.__PLAYWRIGHT_UTILS__.demoApi.updatePicture = () => Promise.reject(new Error('Simulated refusal'));
+    });
+    const caption = dialog.locator('.ProseMirror').first();
+    await caption.click();
+    await page.keyboard.type('refused caption');
+    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(page.getByText('Simulated refusal').first()).toBeVisible();
+    await page.waitForTimeout(500); // by now a closing dialog would be gone
+    await expect(caption).toHaveText('refused caption');
+  });
+
+  test('a kept caption does not replace one that was changed elsewhere, but is shown to copy', async ({page}) => {
+    const {picturesField, dialog} = await openEditor(page);
+    await dialog.locator('.ProseMirror').first().click();
+    await page.keyboard.type('mine');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.evaluate(async () => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!;
+      const after = structuredClone(entry);
+      const {analysis, vernacular} = await api.getWritingSystems();
+      after.senses[0].pictures[0].caption = Object.fromEntries(
+        [...analysis, ...vernacular].map(({wsId}) => [wsId, {spans: [{text: 'theirs', ws: wsId}]}]));
+      await api.updateEntry(entry, after);
+    });
+    await expect(picturesField).toContainText('theirs');
+    await openPictureMenu(page, picturesField);
+    await page.getByRole('menuitem', {name: 'Edit'}).click();
+    await expect(dialog.locator('.ProseMirror').first()).toHaveText('theirs');
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'})).toContainText('mine');
+  });
+
+  test('Submit keeps what changed in another language elsewhere while the dialog was open', async ({page}) => {
+    const {picturesField, dialog} = await openEditor(page);
+    await dialog.locator('.ProseMirror').first().click();
+    await page.keyboard.type('mine');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    expect(await page.evaluate(() => JSON.stringify({...sessionStorage}))).toContain('mine');
+    await page.evaluate(async () => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!;
+      const after = structuredClone(entry);
+      const ws = (await api.getWritingSystems()).analysis.at(-1)!.wsId;
+      after.senses.find((s) => s.pictures.length)!.pictures[0].caption = {[ws]: {spans: [{text: 'theirs', ws}]}};
+      await api.updateEntry(entry, after);
+    });
+    await expect(picturesField).toContainText('theirs');
+    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.stringify({...sessionStorage}))).not.toContain('mine');
+    await openPictureMenu(page, picturesField);
+    await page.getByRole('menuitem', {name: 'Edit'}).click();
+    await expect(dialog.locator('.ProseMirror').first()).toHaveText('mine');
+    await expect(dialog.locator('.ProseMirror').filter({hasText: 'theirs'})).toHaveCount(1);
+  });
+
+  for (const isNew of [false, true]) {
+    test(`a ${isNew ? 'new' : 'changed'} picture can be submitted again after the connection was lost`, async ({page}) => {
+      const projectPage = new DemoProjectPage(page);
+      await projectPage.goto();
+      await projectPage.selectEntryByFilter('ambuka');
+      const picturesField = page.locator('[data-field-id="pictures"]').first();
+      const dialog = page.getByRole('dialog');
+      const submit = dialog.getByRole('button', {name: 'Submit'});
+      async function choose() {
+        await picturesField.locator('input[type="file"]').setInputFiles({name: 'one.png', mimeType: 'image/png', buffer: TEST_PNG});
+        await expect(dialog).toBeVisible();
+      }
+      await choose();
+      if (!isNew) {
+        await submit.click();
+        await expect(dialog).toHaveCount(0);
+        await openPictureMenu(page, picturesField);
+        await page.getByRole('menuitem', {name: 'Edit'}).click();
+      }
+      await dialog.locator('.ProseMirror').first().click();
+      await page.keyboard.type('sent twice');
+      // Blazor never settles a call whose connection drops, though the backend may have done it
+      await page.evaluate((method) => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const send = api[method] as (...args: unknown[]) => Promise<IPicture>;
+        Object.assign(api, {
+          [method]: async (...args: unknown[]) => {
+            Object.assign(api, {[method]: send});
+            await send.apply(api, args);
+            return new Promise(() => {});
+          },
+        });
+      }, isNew ? 'createPicture' as const : 'updatePicture' as const);
+      await submit.click();
+      await expect(submit).toBeDisabled();
+      await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
+      await expect(page.getByText('The change may not have been saved.')).toBeVisible();
+      await expect(submit).toBeEnabled();
+      await expect(dialog.locator('.ProseMirror').first()).toHaveText('sent twice');
+      await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
+      await submit.press('Enter'); // the message is in front of the button
+      await expect(dialog).toHaveCount(0);
+      await expect(picturesField).toContainText('sent twice');
+      await expect(picturesField.locator('img')).toHaveCount(1);
+      const stored = await page.evaluate(() => (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]})._entries
+        .find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!
+        .senses.flatMap((s) => s.pictures).length);
+      expect(stored).toBe(1);
+    });
+  }
+
+  /** Submits a new picture of "ambuka" that is saved, but whose answer never comes. */
+  async function addWithoutAnswer(page: Page, caption: string) {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await projectPage.selectEntryByFilter('ambuka');
+    const picturesField = page.locator('[data-field-id="pictures"]').first();
+    const dialog = page.getByRole('dialog');
+    async function choose() {
+      await picturesField.locator('input[type="file"]').setInputFiles({name: 'one.png', mimeType: 'image/png', buffer: TEST_PNG});
+      await expect(dialog).toBeVisible();
+    }
+    await choose();
+    await dialog.locator('.ProseMirror').first().click();
+    await page.keyboard.type(caption);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const createPicture = api.createPicture.bind(api);
+      api.createPicture = async (...args) => {
+        api.createPicture = createPicture;
+        await createPicture(...args);
+        return new Promise(() => {});
+      };
+    });
+    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(picturesField).toContainText(caption);
+    await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
+    await expect(page.getByText('The change may not have been saved.')).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
+    return {projectPage, picturesField, dialog, choose};
+  }
+
+  for (const close of ['Escape', 'Cancel']) test(`a new picture that got no answer is found again when its file is chosen again after ${close}, with what others added`, async ({page}) => {
+    const {dialog, choose} = await addWithoutAnswer(page, 'mine');
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else await dialog.getByRole('button', {name: 'Cancel'}).press('Enter');
+    await expect(dialog).toHaveCount(0);
+    await page.evaluate(async () => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!;
+      const after = structuredClone(entry);
+      const ws = (await api.getWritingSystems()).analysis.at(-1)!.wsId;
+      after.senses.find((s) => s.pictures.length)!.pictures[0].caption[ws] = {spans: [{text: 'theirs', ws}]};
+      await api.updateEntry(entry, after);
+    });
+    await choose();
+    await expect(dialog.locator('.ProseMirror').first()).toHaveText('mine');
+    await dialog.getByRole('button', {name: 'Submit'}).press('Enter');
+    await expect(dialog).toHaveCount(0);
+    const captions = await page.evaluate(() => (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]})._entries
+      .find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!
+      .senses.flatMap((s) => s.pictures).map((p) => Object.values(p.caption).map((text) => text.spans[0].text).sort()));
+    expect(captions).toEqual([['mine', 'theirs']]);
+  });
+
+  test('the file of a new picture that got no answer makes another picture in another word, or once that one is deleted', async ({page}) => {
+    const {projectPage, picturesField, dialog, choose} = await addWithoutAnswer(page, 'first');
+    await dialog.getByRole('button', {name: 'Cancel'}).press('Enter');
+    await expect(dialog).toHaveCount(0);
+    const submit = dialog.getByRole('button', {name: 'Submit'});
+    function idsOf(word: string) {
+      return page.evaluate((text) => (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]})._entries
+        .find((e) => Object.values(e.lexemeForm).includes(text) || Object.values(e.citationForm).includes(text))!
+        .senses.flatMap((s) => s.pictures ?? []).map((p) => p.id), word);
+    }
+    const [first] = await idsOf('ambuka');
+
+    await projectPage.selectEntryByFilter('nyumba');
+    await expect(picturesField).toContainText('A traditional house');
+    await choose();
+    await submit.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    const others = await idsOf('nyumba');
+    expect(others).toHaveLength(3);
+    expect(others).not.toContain(first);
+
+    await projectPage.selectEntryByFilter('ambuka');
+    await expect(picturesField).toContainText('first');
+    await openPictureMenu(page, picturesField);
+    await page.getByRole('menuitem', {name: 'Delete'}).click();
+    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete Picture', exact: true}).click();
+    await expect(picturesField.locator('figure')).toHaveCount(0);
+    await choose();
+    await submit.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    const again = await idsOf('ambuka');
+    expect(again).toHaveLength(1);
+    expect(again).not.toContain(first);
+  });
+
+  test('a caption takes no typing while it is being saved', async ({page}) => {
+    const {dialog} = await openEditor(page);
+    await page.evaluate(() => {
+      window.__PLAYWRIGHT_UTILS__.demoApi.updatePicture = () => new Promise(() => {});
+    });
+    const caption = dialog.locator('.ProseMirror').first();
+    await caption.click();
+    await page.keyboard.type('sent');
+    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(caption).toHaveAttribute('contenteditable', 'false');
+    await expect(caption).toHaveText('sent');
+  });
+
+  test('Submit says so when the picture was deleted elsewhere, and keeps the caption to copy', async ({page}) => {
+    const {picturesField, dialog} = await openEditor(page);
+    await dialog.locator('.ProseMirror').first().click();
+    await page.keyboard.type('late caption');
+    await page.evaluate(async () => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!;
+      const sense = entry.senses.find((s) => s.pictures.length)!;
+      await api.deletePicture(entry.id, sense.id, sense.pictures[0].id);
+    });
+    await expect(picturesField.locator('img')).toHaveCount(0);
+    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'This picture was deleted'})).toBeVisible();
+    await expect(dialog.locator('.ProseMirror').first()).toHaveText('late caption');
+  });
+
+  test('Cancel also discards a caption that was kept before the new picture was replaced', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await projectPage.selectEntryByFilter('ambuka');
+    const dialog = page.getByRole('dialog');
+    const caption = dialog.locator('.ProseMirror').first();
+    async function choose(within: Locator, name: string) {
+      await within.locator('input[type="file"]').setInputFiles({name, mimeType: 'image/png', buffer: TEST_PNG});
+    }
+    const field = page.locator('[data-field-id="pictures"]').first();
+    await choose(field, 'one.png');
+    await caption.click();
+    await page.keyboard.type('discarded');
+    // Android hides the page while its file picker is open
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    expect(await page.evaluate(() => JSON.stringify({...sessionStorage}))).toContain('discarded');
+    const preview = await dialog.locator('img').getAttribute('src');
+    await choose(dialog, 'two.png');
+    await expect(dialog.locator('img')).not.toHaveAttribute('src', preview ?? '');
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toHaveCount(0);
+    await choose(field, 'one.png');
+    await expect(caption).toHaveText('');
   });
 
   test('loading a remote-only picture from inside the edit dialog updates the field thumbnail', async ({page}) => {

@@ -81,23 +81,25 @@
                      onSelectEntry={e => entry = e} selectedEntryId={entry?.id}/>
         <Button onclick={onDone}>{$t`Done`}</Button>
         {#if projectContext.maybeApi}
-          <SubjectPopup
-            bind:entry
-            {task}
-            completed={completedSubjects.length}
-            total={TASK_SUBJECT_COUNT}
-            onNextEntry={async () => {
-              const next = await entriesList?.selectNextEntry();
-              if (!next) await onDone();
-            }}
-            onCompletedSubject={subject => {
-              completedSubjects.push(subject);
-              allCompletedSubjects.push(subject);
-              if (completedSubjects.length === TASK_SUBJECT_COUNT) {
-                void onDone();
-              }
-            }}
-          />
+          {#key task.id}
+            <SubjectPopup
+              bind:entry
+              {task}
+              completed={completedSubjects.length}
+              total={TASK_SUBJECT_COUNT}
+              onNextEntry={async () => {
+                const next = await entriesList?.selectNextEntry();
+                if (!next) await onDone();
+              }}
+              onCompletedSubject={subject => {
+                completedSubjects.push(subject);
+                allCompletedSubjects.push(subject);
+                if (completedSubjects.length === TASK_SUBJECT_COUNT) {
+                  void onDone();
+                }
+              }}
+            />
+          {/key}
         {/if}
       </div>
     {:else}
