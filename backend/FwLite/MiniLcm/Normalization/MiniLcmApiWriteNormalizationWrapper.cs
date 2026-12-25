@@ -613,6 +613,26 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
 
     #endregion
 
+    #region ReversalEntry
+
+    // Written by the sync only, which passes on what FieldWorks has
+    public Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        return _api.CreateReversalEntries(reversalEntries);
+    }
+
+    public Task UpdateReversalEntry(ReversalEntry before, ReversalEntry after)
+    {
+        return _api.UpdateReversalEntry(before, after);
+    }
+
+    public Task DeleteReversalEntry(Guid id)
+    {
+        return _api.DeleteReversalEntry(id);
+    }
+
+    #endregion
+
     #region Plugin
 
     // Plugin metadata (name, description, manifest tokens) is not user-entered linguistic text, so no normalization is applied.

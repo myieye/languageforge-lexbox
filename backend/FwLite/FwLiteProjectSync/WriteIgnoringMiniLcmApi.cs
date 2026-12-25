@@ -409,4 +409,19 @@ public partial class WriteIgnoringMiniLcmApi(IMiniLcmReadApi api) : IMiniLcmApi
         return Task.CompletedTask;
     }
     #endregion
+
+    public Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateReversalEntry(ReversalEntry before, ReversalEntry after)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteReversalEntry(Guid id)
+    {
+        return Task.CompletedTask;
+    }
 }

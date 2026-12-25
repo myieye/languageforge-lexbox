@@ -514,6 +514,30 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
     }
     #endregion
 
+    public async Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        RunRecords.AddRange(reversalEntries.Select(e => new RunRecord(nameof(CreateReversalEntries), $"Create reversal entry {ReversalEntryName(e)}")));
+        await _api.CreateReversalEntries(reversalEntries);
+    }
+
+    public async Task UpdateReversalEntry(ReversalEntry before, ReversalEntry after)
+    {
+        RunRecords.Add(new RunRecord(nameof(UpdateReversalEntry), $"Update reversal entry {ReversalEntryName(before)} to {ReversalEntryName(after)}"));
+        await _api.UpdateReversalEntry(before, after);
+    }
+
+    public async Task DeleteReversalEntry(Guid id)
+    {
+        RunRecords.Add(new RunRecord(nameof(DeleteReversalEntry), $"Delete reversal entry {id}"));
+        await _api.DeleteReversalEntry(id);
+    }
+
+    private static string ReversalEntryName(ReversalEntry entry)
+    {
+        return $"{entry.Form} ({entry.Id}, {entry.WritingSystem}, parent {OrNull(entry.ParentId)}, order {entry.Order}, " +
+            $"part of speech {OrNull(entry.PartOfSpeechId)}, senses [{string.Join(", ", entry.SenseIds)}])";
+    }
+
     // One component is joined to several complex forms, so it takes both entries to identify a link
     // (fwdata components carry no link id).
     private static string ComplexFormLink(ComplexFormComponent component)

@@ -175,6 +175,22 @@ public interface IMiniLcmWriteApi
     Task SubmitUpdateComplexFormType(Guid id, UpdateObjectInput<ComplexFormType> update);
     #endregion
 
+    #region ReversalEntry (only the sync with FieldWorks writes them, and only to CRDT projects)
+    /// <summary>Parents have to come before their subentries</summary>
+    Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        throw new NotSupportedException("Reversal entries of FieldWorks projects are read-only");
+    }
+    Task UpdateReversalEntry(ReversalEntry before, ReversalEntry after)
+    {
+        throw new NotSupportedException("Reversal entries of FieldWorks projects are read-only");
+    }
+    Task DeleteReversalEntry(Guid id)
+    {
+        throw new NotSupportedException("Reversal entries of FieldWorks projects are read-only");
+    }
+    #endregion
+
     #region CustomView
     Task<CustomView> CreateCustomView(CustomView customView)
     {

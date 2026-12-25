@@ -50,25 +50,17 @@ public interface IMiniLcmReadApi
         return Task.FromResult(new ReadFileResponse(ReadFileResult.NotSupported));
     }
     /// <summary>
-    /// Streams the reversal entries of one index, or of every index. A subentry comes after its parent, and the
+    /// The reversal entries of one index, or of every index. A subentry comes after its parent, and the
     /// subentries of one parent come in their stored order. Top-level entries have no stored order.
+    /// Leaves out a FieldWorks index that can't be read, for example because its writing system isn't valid.
     /// </summary>
-    IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
-    {
-        throw new NotSupportedException("Reversal entries are only supported by FieldWorks projects");
-    }
-    Task<ReversalEntry?> GetReversalEntry(Guid id)
-    {
-        throw new NotSupportedException("Reversal entries are only supported by FieldWorks projects");
-    }
+    IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null);
+    Task<ReversalEntry?> GetReversalEntry(Guid id);
     /// <summary>
     /// The reversal entries that lead to the sense, from every index, each once and in no particular order.
     /// Empty if there is no such sense.
     /// </summary>
-    IAsyncEnumerable<ReversalEntry> GetReversalEntriesForSense(Guid senseId)
-    {
-        throw new NotSupportedException("Reversal entries are only supported by FieldWorks projects");
-    }
+    IAsyncEnumerable<ReversalEntry> GetReversalEntriesForSense(Guid senseId);
     IAsyncEnumerable<CustomView> GetCustomViews()
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
