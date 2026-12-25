@@ -189,6 +189,18 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
         (await Api.CountEntries(null, new(Filter: new() { GridifyFilter = $"Senses.PartOfSpeechId={noun.Id}" }))).Should().Be(2);
     }
 
+    [Theory]
+    [InlineData("Senses.PartOfSpeechId=Noun")]
+    [InlineData("Senses.PartOfSpeechId!=Noun")]
+    [InlineData("Senses.PartOfSpeechId!=null")]
+    [InlineData("Senses.PartOfSpeechId=*4d2")]
+    public async Task FilterByPartOfSpeech_RefusesWhatIsNotAnId(string filter)
+    {
+        var query = async () => await Api.GetEntries(new(Filter: new() { GridifyFilter = filter })).ToArrayAsync();
+
+        await query.Should().ThrowAsync<Gridify.GridifyFilteringException>();
+    }
+
     [Fact]
     public async Task CanFilterToMissingPartOfSpeech()
     {
