@@ -107,6 +107,23 @@ public class VariantToSenseTests
         await s.Devices.ShouldBothHave(async d => (await d.Api.GetEntry(s.Mains[2].Id))!.Variants.Select(v => v.VariantEntryId).ToArray(), s.Variant.Id);
     }
 
+    /// <summary>Each add makes a link with an id of its own, so the late delete is only for the first one</summary>
+    [Fact]
+    public async Task ALinkAddedAgain_SurvivesALateDeleteOfTheFirst()
+    {
+        await using var s = await Setup.Create();
+        var link = MiniLcm.Models.Variant.FromEntries(s.Variant, s.Mains[0], s.Senses[0]);
+        await s.Devices.First.Api.CreateVariant(link);
+        await s.Devices.Sync();
+        await s.Devices.First.Api.DeleteVariant(link);
+        await s.Devices.First.Api.CreateVariant(link);
+        await s.Devices.Second.Api.DeleteVariant(link);
+
+        await s.Devices.Sync();
+
+        await s.Devices.ShouldBothHave(async d => (await d.Api.GetEntry(s.Variant.Id))!.VariantOf.Select(v => v.MainSenseId).ToArray(), s.Senses[0]);
+    }
+
     /// <summary>Into the linking entry and out again. The link isn't shown meanwhile, and nothing of it is lost</summary>
     [Fact]
     public async Task ASenseThatMovesIntoTheVariantAndOutAgain_KeepsTheLink()
