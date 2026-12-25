@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -70,6 +71,21 @@ public class HistoryServiceChangeContextTests(ITestOutputHelper output) : Histor
         context.EntityType.Should().Be(nameof(Sense));
         ((Sense)context.PreviousSnapshot!).Gloss["en"].Should().Be("move fast");
         ((Sense)context.Snapshot!).Gloss["en"].Should().Be("go quickly");
+    }
+
+    /// <summary>A link to a sense doesn't store the entry</summary>
+    [Fact]
+    public async Task LoadChangeContext_VariantOfASense_HasTheEntryOfTheSense()
+    {
+        var variantId = await CreateEntry("colour");
+        var mainId = await CreateEntry("color");
+        var senseId = await CreateSense(mainId, "hue", 1);
+        var add = await DataModel.AddChange(ClientId, new AddVariantChange(Guid.NewGuid(), variantId, mainId, senseId), Meta());
+
+        var context = await Service.LoadChangeContext(add.Id, 0);
+
+        ((Variant)context.Snapshot!).MainEntryId.Should().Be(mainId);
+        context.AffectedEntries.Select(e => e.Id).Should().BeEquivalentTo([variantId, mainId]);
     }
 
     [Fact]
