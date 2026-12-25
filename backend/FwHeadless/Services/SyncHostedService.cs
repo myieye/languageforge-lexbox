@@ -324,7 +324,9 @@ public class SyncWorker(
         }
         await using var deferCloseFwData = fwDataFactory.DeferCloseAsync(fwDataProject);
         //always do this as existing projects need to run this even if they didn't S&R due to no pending changes
-        await mediaFileService.SyncMediaFiles(fwdataApi.Cache);
+        //except in a Harmony sync after a reset: a repo that wasn't checked yet may be older, and files that it doesn't have would be deleted for everyone
+        var syncMedia = !onlyHarmony || await metadataService.GetRepoResetAsync(projectId) is null;
+        if (syncMedia) await mediaFileService.SyncMediaFiles(fwdataApi.Cache);
 
         var crdtProject = await SetupCrdtProject(crdtFile,
             projectLookupService,
@@ -347,7 +349,7 @@ public class SyncWorker(
         {
             if (await PublishAndFinish(sentMerge, fwDataProject) is { } failure) return failure;
         }
-        await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
+        if (syncMedia) await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
 
         if (onlyHarmony)
         {
@@ -363,6 +365,31 @@ public class SyncWorker(
 
         activity?.SetStatus(result.Error is null ? ActivityStatusCode.Ok : ActivityStatusCode.Error, result.Error ?? "Sync finished");
         return result;
+    }
+
+    /// <summary>
+    /// After a reset, the project's snapshot is still the one of the last merge. If the FieldWorks project that is there now is older than that,
+    /// the merge would take every newer word for a deleted one, and delete it for everyone who uses FW Lite.
+    /// </summary>
+    private async Task CheckRepoAfterReset(FwDataProject fwDataProject)
+    {
+        if (await metadataService.GetRepoResetAsync(projectId) is not { } reset) return;
+        if (await srService.BuildsOn(fwDataProject, reset.LastCommits))
+        {
+            await metadataService.ClearRepoResetAsync(projectId);
+            return;
+        }
+        logger.LogError("Refusing to merge: the project was reset at {ResetAt}, and doesn't build on {LastCommits}", reset.ResetAt, reset.LastCommits);
+        const string adminHelp = "ask a Lexbox admin, who can check the project and accept it as it is.";
+        throw new InvalidFwDataProjectException(
+            "Nothing was synced, to protect the newest words. This project was reset on Lexbox, and " +
+            (reset.LastCommits is []
+                ? "we can't tell whether the FieldWorks project that is there now has everything from the last FieldWorks Lite sync. " +
+                  $"If not, syncing would delete what is missing from FieldWorks Lite. Please {adminHelp}"
+                : "the FieldWorks project that is there now doesn't have everything from the last FieldWorks Lite sync. " +
+                  "Syncing would delete what is missing from FieldWorks Lite. Send/Receive from a computer that has the newest FieldWorks project and then sync again. " +
+                  $"If that doesn't help, {adminHelp}"),
+            fwDataProject.FilePath);
     }
 
     /// <summary>
@@ -539,6 +566,13 @@ public class SyncWorker(
         }
         else
         {
+            // It may still be the old repository, which the next Send/Receive would bring back into the new one
+            if (await projectLookupService.IsBeingReset(projectId))
+            {
+                throw new InvalidFwDataProjectException(
+                    "Nothing was synced, because this project is being reset on Lexbox. Sync again once a Lexbox admin has finished the reset.",
+                    fwDataProject.FilePath);
+            }
             try
             {
                 var srResult = await srService.Clone(fwDataProject, projectCode);
@@ -581,6 +615,9 @@ public class SyncWorker(
             }
         }
 
+        // A Harmony sync merges nothing, and is part of repairing such a project.
+        // Before a pending merge is given up: it may be in the newest repo, which can still come back
+        if (!onlyHarmony) await CheckRepoAfterReset(fwDataProject);
         if (pendingMerge is not null && !leavePendingMerge) await MarkSentOrAbandon(pendingMerge, fwDataProject);
 
         var fwdataApi = fwDataFactory.GetFwDataMiniLcmApi(fwDataProject, true);

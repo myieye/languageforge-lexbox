@@ -4,7 +4,10 @@ using FwDataMiniLcmBridge;
 using FwHeadless;
 using FwHeadless.Services;
 using FwLiteProjectSync;
+using FwHeadless.Routes;
+using LcmCrdt;
 using LexCore.Sync;
+using Microsoft.AspNetCore.Http;
 using LexCore.Utils;
 using LexData;
 using Microsoft.Data.Sqlite;
@@ -100,6 +103,27 @@ public sealed class HeadlessServer : IAsyncDisposable
         (await _services.GetRequiredService<IProjectMetadataService>().GetSyncBlockedInfoAsync(SimulatedProject.Id))?.IsBlocked ?? false;
 
     public Task Unblock() => _services.GetRequiredService<IProjectMetadataService>().UnblockFromSyncAsync(SimulatedProject.Id);
+
+    /// <summary>The server's part of a project reset</summary>
+    public async Task DeleteRepo()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        (await ActivatorUtilities.CreateInstance<ProjectDeletionService>(scope.ServiceProvider, _syncs).DeleteRepo(SimulatedProject.Id)).Should().BeTrue();
+    }
+
+    /// <summary>What the route regenerate-snapshot does</summary>
+    public async Task<IResult> AcceptRepo(Guid commitId)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var project = services.GetRequiredService<CurrentProjectService>();
+        await project.SetupProjectContext(new CrdtProject("crdt", services.GetRequiredService<IOptions<FwHeadlessConfig>>().Value.GetCrdtFile(SimulatedProject.Code, SimulatedProject.Id)));
+        return (await MergeRoutes.RegenerateProjectSnapshot(SimulatedProject.Id, project,
+            services.GetRequiredService<IProjectLookupService>(), services.GetRequiredService<ProjectSnapshotService>(),
+            services.GetRequiredService<PendingMergeService>(), _syncs, services.GetRequiredService<IProjectMetadataService>(),
+            services.GetRequiredService<SnapshotAtCommitService>(), services.GetRequiredService<CrdtProjectsService>(),
+            services.GetRequiredService<CrdtSyncService>(), services.GetRequiredService<IOptions<FwHeadlessConfig>>(), commitId)).Result;
+    }
 
     private FwDataProject FlexProject => _services.GetRequiredService<IOptions<FwHeadlessConfig>>().Value.GetFwDataProject(SimulatedProject.Code, SimulatedProject.Id);
 

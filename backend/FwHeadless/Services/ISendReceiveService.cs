@@ -14,6 +14,10 @@ public interface ISendReceiveService
     /// Only about the local copy, so do a Send/Receive or a clone first.
     /// </summary>
     Task<bool> ContainsCommit(FwDataProject project, string commitMessage);
+    /// <summary>The newest commits of the local copy that Lexbox has too. Normally one, and more if they were never merged.</summary>
+    Task<string[]> GetSharedHeads(FwDataProject project);
+    /// <summary>Whether what is checked out in the local copy builds on all of these commits</summary>
+    Task<bool> BuildsOn(FwDataProject project, string[] commits);
     Task CommitFile(string filePath, string commitMessage);
     Task InitRepo(string folder);
     Task SwitchBranch(string folder, string branchName, bool createBranch = true, string commitMessage = "");

@@ -173,6 +173,12 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     public bool LexboxIsDown { get; set; }
 
+    /// <summary>Lexbox hasn't replaced the repository yet</summary>
+    public bool IsBeingReset { get; set; }
+
+    /// <summary>How often files were compared, which deletes those that the FieldWorks project doesn't have</summary>
+    public int MediaSyncs { get; private set; }
+
     /// <summary>The next upload of a merge works, and then Lexbox can't be reached</summary>
     public bool LoseLexboxAfterUpload { get; set; }
 
@@ -260,7 +266,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     }
 
     public async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateSnapshot(bool discardPendingMerge = false, bool whileSyncing = false,
-        bool preserveAllFieldWorksCommits = false)
+        bool preserveAllFieldWorksCommits = false, Guid? commitId = null)
     {
         _killed = false;
         await using var services = BuildServices();
@@ -276,11 +282,12 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             scope.ServiceProvider.GetRequiredService<ProjectSnapshotService>(),
             scope.ServiceProvider.GetRequiredService<PendingMergeService>(),
             SyncHostedService,
+            scope.ServiceProvider.GetRequiredService<IProjectMetadataService>(),
             scope.ServiceProvider.GetRequiredService<SnapshotAtCommitService>(),
             scope.ServiceProvider.GetRequiredService<CrdtProjectsService>(),
             scope.ServiceProvider.GetRequiredService<CrdtSyncService>(),
             Options.Create(Config),
-            lastCommit.Id,
+            commitId ?? lastCommit.Id,
             preserveAllFieldWorksCommits: preserveAllFieldWorksCommits,
             discardPendingMerge: discardPendingMerge);
     }
@@ -303,6 +310,13 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             }
         }
         await File.WriteAllTextAsync(path, json.ToJsonString());
+    }
+
+    /// <summary>What Lexbox's project reset does here</summary>
+    public async Task ResetProject()
+    {
+        await using var services = BuildServices();
+        (await ActivatorUtilities.CreateInstance<ProjectDeletionService>(services, SyncHostedService).DeleteRepo(ProjectId)).Should().BeTrue();
     }
 
     /// <summary>What an admin does to a broken repository</summary>
@@ -463,10 +477,11 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         services.AddScoped<PendingMergeService>(sp => new KillablePendingMerges(this, sp.GetRequiredService<ProjectSnapshotService>()));
         services.AddSingleton<ISendReceiveService>(Hub);
         services.AddSingleton(Mock.Of<ISyncJobStatusService>());
-        services.AddSingleton(Mock.Of<IProjectMetadataService>());
-        services.AddSingleton(Mock.Of<IProjectLookupService>(s => s.GetProjectCode(ProjectId) == ValueTask.FromResult<string?>(ProjectCode)));
+        services.AddSingleton<IProjectMetadataService, ProjectMetadataService>();
+        services.AddSingleton(Mock.Of<IProjectLookupService>(s => s.GetProjectCode(ProjectId) == ValueTask.FromResult<string?>(ProjectCode)
+            && s.IsBeingReset(ProjectId) == Task.FromResult(IsBeingReset)));
         SyncWorkerTestHarness.AddFakeLexboxConnection(services, Config);
-        SyncWorkerTestHarness.AddFakeMedia(services, Config, ProjectId, Hub);
+        SyncWorkerTestHarness.AddFakeMedia(services, Config, ProjectId, Hub, _ => MediaSyncs++);
         services.AddScoped<CrdtSyncService>(sp => new FakeLexboxSync(this, sp.GetRequiredService<DataModel>(),
             isUpload: sp.GetRequiredService<CurrentProjectService>().Project.DbPath != ServerProject.DbPath));
         return services.BuildServiceProvider(validateScopes: true);
