@@ -1,5 +1,9 @@
+using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
+using LexCore.Sync;
+using LexCore.Utils;
+using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
 using SIL.LCModel;
@@ -521,6 +525,48 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     }
 
     [Fact]
+    public async Task FieldWorksDeletedTheRemainingWord_ItsLinksStay()
+    {
+        await VariantLink(FwData, "C", "B", "b1", "a comment", Dialectal);
+        await Component(FwData, "C", "B");
+        await Component(FwData, "A", "C");
+        await Sync();
+        await CreateEntry(FwData, "D", Sense("d1"));
+        await VariantLink(FwData, "B", "D", null, null, Spelling);
+        await Sync();
+        await MergeInLite("D", "B");
+        await FwData.DeleteEntry(Id("B"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb b2 d1) C(c1:ec) A>C C>B C~b1");
+        (await Entry(FwData, "C")).VariantOf.Single().Comment["en"].GetPlainText().Should().Be("a comment");
+    }
+
+    [Fact]
+    public async Task FieldWorksDeletedTheRemainingMeaning_AfterItsExamplesWentElsewhere()
+    {
+        await FwData.CreateExampleSentence(Id("B"), Id("b1"), new() { Id = New("eb2"), Sentence = { { "en", new RichString("x", "en") } } });
+        await Sync();
+        await MergeInLite("A", "B", ("a1", "b1"));
+        FwData.Do(() =>
+        {
+            LexSense("b2").ExamplesOS.Add(LexSense("b1").ExamplesOS[1]);
+            LexSense("c1").ExamplesOS.Add(LexSense("b1").ExamplesOS[0]);
+        });
+        await FwData.DeleteSense(Id("B"), Id("b1"));
+
+        (await SyncTwice()).Should().Be("B(b1:ea b2:eb2 a2) C(c1:ec:eb)");
+    }
+
+    [Fact]
+    public async Task ARemainingWordThatLiteDeleted_IsDeletedWithTheMergedOne()
+    {
+        await MergeInLite("A", "B", ("a1", "b1"));
+        await Crdt.DeleteEntry(Id("B"));
+
+        (await SyncTwice()).Should().Be("C(c1:ec)");
+    }
+
+    [Fact]
     public async Task FieldWorksDeletedTheRemainingMeaning()
     {
         await MergeInLite("A", "B", ("a1", "b1"));
@@ -599,6 +645,31 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Be("chosen");
     }
 
+    /// <summary>Someone who hadn't got the merge yet edited the word, and Send/Receive kept that edit</summary>
+    [Fact]
+    public async Task AMergedWordThatCameBackInFieldWorks_IsBackInLite()
+    {
+        await MergeInLite("A", "B");
+        await SyncTwice();
+        var id = Id("A");
+        await FwData.CreateEntry(new() { Id = id, LexemeForm = { { "en", "A edited" } }, Senses = [Sense("a3")] });
+
+        (await SyncTwice()).Should().Be("A(a3) B(b1:eb b2 a1:ea a2) C(c1:ec)");
+        (await Entry(Crdt, "A")).LexemeForm["en"].Should().Be("A edited");
+    }
+
+    /// <summary>Lite has only one level</summary>
+    [Fact]
+    public async Task ASubsense_StaysOne()
+    {
+        FwData.Do(() => LexSense("a1").SensesOS.Add(LexSense("a2")));
+        await Sync();
+        await MergeInLite("A", "B");
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2 a1:ea a2) C(c1:ec)");
+        LexSense("a2").Owner.Should().Be(LexSense("a1"));
+    }
+
     [Fact]
     public async Task FieldWorksMergedIntoAWordThatLiteMerged()
     {
@@ -619,6 +690,42 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     }
 
     #endregion
+
+    /// <summary>The other tests keep the project in memory</summary>
+    [Fact]
+    public async Task AProjectOnDisk_IsTheSameAfterItIsOpenedAgain()
+    {
+        var fixture = SyncFixture.Create(projectFolder: "MergeSyncOnDisk", mockFwProjectLoader: false);
+        await fixture.InitializeAsync();
+        await using var _ = Defer.Async(fixture.DisposeAsync);
+        var (crdt, fwData) = (fixture.CrdtApi, fixture.FwDataApi);
+        Entry[] words = [.. new[] { "A", "B", "C" }.Select(name => new Entry
+        {
+            Id = Guid.NewGuid(),
+            LexemeForm = { { "en", name } },
+            Senses = [Sense(name + "1", name + "e"), Sense(name + "2")]
+        })];
+        foreach (var word in words) await fwData.CreateEntry(word);
+        await fixture.SyncService.Import(crdt, fwData);
+        var snapshot = await fixture.RegenerateAndGetSnapshot();
+
+        var target = (await crdt.GetEntry(words[1].Id))!;
+        await crdt.MergeEntries((await crdt.GetEntry(words[0].Id))!, target, target, new Dictionary<Guid, Guid> { [Id("A1")] = Id("B1") });
+        fwData.Do(() => fwData.EntriesRepository.GetObject(target.Id).MergeObject(fwData.EntriesRepository.GetObject(words[2].Id), true));
+        await fixture.SyncService.Sync(crdt, fwData, snapshot);
+        snapshot = await fixture.RegenerateAndGetSnapshot();
+
+        var factory = fixture.Services.GetRequiredService<FwDataFactory>();
+        await factory.CloseProjectAsync(fwData.Project);
+        fwData = factory.GetFwDataMiniLcmApi(fwData.Project, false);
+
+        SyncTests.AssertSnapshotsAreEquivalent(await fwData.TakeProjectSnapshot(), await crdt.TakeProjectSnapshot());
+        var entry = await fwData.GetAllEntries().SingleAsync();
+        entry.Senses.Select(s => Names[s.Id]).Should().BeEquivalentTo("B1", "B2", "C1", "C2", "A2");
+        entry.Senses[0].ExampleSentences.Select(e => Names[e.Id]).Should().Equal("Be", "Ae");
+        Allomorphs(fwData.EntriesRepository.GetObject(target.Id)).Should().BeEquivalentTo("A", "C");
+        (await fixture.SyncService.Sync(crdt, fwData, snapshot)).Should().Be(new SyncResult(0, 0));
+    }
 
     #region Killed halfway
 

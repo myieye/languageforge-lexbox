@@ -72,8 +72,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         if (goneEntries.Length == 0 && goneSenses.Length == 0) return fwData;
 
         var mergedNow = await crdt.Merges.GetMergedInto(Ids(snapshot));
-        var crdtEntryOf = (await crdt.GetEntriesByIds([.. goneEntries.Select(e => e.Id)]))
-            .SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
+        var goneInFwDataOnly = (await crdt.GetEntriesByIds([.. goneEntries.Select(e => e.Id)])).ToDictionary(e => e.Id);
+        var crdtEntryOf = goneInFwDataOnly.Values.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
         // Merging senses of one entry adds nothing to that entry
         var entriesMergedInto = mergedNow.Values.ToHashSet();
         foreach (var entry in snapshot)
@@ -88,7 +88,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         List<Entry> keptEntries = [];
         foreach (var entry in goneEntries)
         {
-            if (await crdt.GetEntry(entry.Id) is not { } current) continue;
+            if (!goneInFwDataOnly.TryGetValue(entry.Id, out var current)) continue;
             var isKept = entriesMergedInto.Contains(entry.Id)
                 // Something that was new in the CRDT isn't in the snapshot
                 || (current.Senses.ExceptBy(entry.Senses.Select(s => s.Id), s => s.Id).Any() && await crdt.Merges.HasMerged(entry.Id));

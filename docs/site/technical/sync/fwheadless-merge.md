@@ -85,6 +85,19 @@ variant types and morph types are synced before entries, because entries referen
 are two-phase for the same reason: links between entries come last, and removed links go before new ones. Before the diff, component links whose sense was moved on another device are put on the sense's current entry, so that deleting the old entry doesn't take them along. A variant link to a sense stores only the sense, so it needs no such step. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
+### Merged entries and senses
+
+When somebody merged two entries or senses, the same merge is made on the other side, instead of moves and a delete.
+Otherwise whatever only the other side knows about would be deleted: allomorphs, pronunciations and links from texts in
+FieldWorks, comments and new senses in FieldWorks Lite.
+
+- From FieldWorks Lite, step 2 starts with FieldWorks's own merge. The values that were chosen in FieldWorks Lite are written after it.
+- FieldWorks keeps no record of a merge. An entry that is gone counts as merged when all of its senses that still exist are
+  in one other entry, and a sense when its examples and pictures are in one other sense.
+- When both merged the same two in opposite directions, the entry that FieldWorks Lite kept stays.
+- When FieldWorks deleted an entry or sense that something was merged into in FieldWorks Lite, it is kept and created again in FieldWorks.
+- A changed text of the merged entry or sense itself isn't carried over.
+
 ### Variants
 
 FieldWorks keeps "variant of" on the variant entry, in a reference that can name several main entries or senses at
