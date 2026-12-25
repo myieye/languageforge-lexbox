@@ -1,0 +1,290 @@
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Comments;
+using LcmCrdt.Changes.Entries;
+using MiniLcm.Media;
+using SIL.Harmony.Changes;
+using SystemTextJsonPatch;
+
+namespace LcmCrdt.Tests.Merging;
+
+/// <summary>Two people change the same words offline, and at least one of them merges them</summary>
+public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevices>, IAsyncLifetime
+{
+    private const string Before = "A#t(a1#ta:ea+pa) B(b1:eb+pb) C() D() C>A D~a1";
+    private readonly Dictionary<Guid, string> _names = [];
+    private Words _words = null!;
+
+    private Guid Id(string name)
+    {
+        var known = _names.FirstOrDefault(n => n.Value == name).Key;
+        if (known != default) return known;
+        var id = Guid.NewGuid();
+        _names[id] = name;
+        return id;
+    }
+
+    public async Task InitializeAsync()
+    {
+        await devices.Server.Commit(devices.Now(),
+        [
+            Entry("A"), Entry("B"), Entry("C"), Entry("D"),
+            Sense("a1", "A"), Sense("b1", "B"), Example("ea", "a1"), Example("eb", "b1"), Picture("pa", "a1"), Picture("pb", "b1"),
+            Component("C", "A"), new AddVariantChange(Id("D~a1"), Id("D"), Id("A"), Id("a1")),
+            Thread("t", "A", SubjectType.Entry), Thread("ta", "a1", SubjectType.Sense)
+        ]);
+        await devices.SyncAll();
+        _words = await devices.Server.Words();
+        _words.Show(_names).Should().Be(Before);
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private IChange Entry(string name) => new CreateEntryChange(new Entry { Id = Id(name), LexemeForm = { { "en", name } } });
+    private IChange Sense(string name, string entry) => new CreateSenseChange(new Sense { Id = Id(name), Gloss = { { "en", name } }, Order = 1 }, Id(entry));
+    private IChange Example(string name, string sense) => new CreateExampleSentenceChange(new ExampleSentence { Id = Id(name), Order = 1 }, Id(sense));
+    private IChange Picture(string name, string sense) => new CreateSensePictureChange(new Picture { Id = Id(name), MediaUri = new MediaUri(Id(name), "test") }, Id(sense));
+    private IChange Component(string from, string to) => new AddEntryComponentChange(Id($"{from}>{to}"), 1, Id(from), Id(to));
+    private IChange Thread(string name, string subject, SubjectType type) => new CreateCommentThreadChange(new CommentThread { Id = Id(name), SubjectId = Id(subject), SubjectType = type });
+    private IChange[] Merge(string source, string target, params (string From, string Into)[] combine) =>
+        MergeWriter.Merge(_words, Id(source), Id(target), combine.ToDictionary(c => Id(c.From), c => Id(c.Into)));
+
+    /// <summary>Both write before they know of the other. In every order of their clocks and of their syncs.</summary>
+    private async Task Both(Func<IChange[]> ann, Func<IChange[]> ben, string whenAnnIsFirst, string whenBenIsFirst)
+    {
+        foreach (var (annIsFirst, annSyncsFirst) in new[] { (true, true), (true, false), (false, true), (false, false) })
+        {
+            var (first, second) = (devices.Now(), devices.Now());
+            await devices.Ann.Commit(annIsFirst ? first : second, ann());
+            await devices.Ben.Commit(annIsFirst ? second : first, ben());
+            await devices.SyncAll(annSyncsFirst);
+            var result = await devices.ShouldAgree(async device => (await device.Words()).Show(_names));
+            result.Should().Be(annIsFirst ? whenAnnIsFirst : whenBenIsFirst, $"ann's clock {(annIsFirst ? "is" : "isn't")} first, and ann {(annSyncsFirst ? "syncs" : "doesn't sync")} first");
+            if (!annSyncsFirst && !annIsFirst) return;
+            _names.Clear();
+            await InitializeAsync();
+        }
+    }
+
+    private Task Both(Func<IChange[]> ann, Func<IChange[]> ben, string always) => Both(ann, ben, always, always);
+
+    [Fact]
+    public Task TheSameMergeTwice() => Both(() => Merge("A", "B"), () => Merge("A", "B"),
+        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1");
+
+    [Fact]
+    public Task TheSameMergeTwice_ThatCombinesTheMeanings() => Both(() => Merge("A", "B", ("a1", "b1")), () => Merge("A", "B", ("a1", "b1")),
+        "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
+
+    [Fact]
+    public Task OppositeMerges() => Both(() => Merge("A", "B"), () => Merge("B", "A"),
+        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1",
+        "A#t(a1#ta:ea+pa b1:eb+pb) C() D() C>A D~a1");
+
+    [Fact]
+    public Task OppositeMerges_ThatCombineTheMeanings() => Both(() => Merge("A", "B", ("a1", "b1")), () => Merge("B", "A", ("b1", "a1")),
+        "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1",
+        "A#t(a1#ta:ea:eb+pa+pb) C() D() C>A D~a1");
+
+    [Fact]
+    public Task OneCombinesTheMeanings_TheOtherOnlyMerges() => Both(() => Merge("A", "B", ("a1", "b1")), () => Merge("A", "B"),
+        "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
+
+    /// <summary>B can't go when it got something that Ben didn't know about</summary>
+    [Fact]
+    public Task AChain() => Both(() => Merge("A", "B"), () => Merge("B", "C"),
+        "B#t(a1#ta:ea+pa) C(b1:eb+pb) D() C>B D~a1",
+        "C#t(a1#ta:ea+pa b1:eb+pb) D() D~a1");
+
+    [Fact]
+    public Task TheSameWordIntoTwoOthers_AllGoesToTheFirst() => Both(() => Merge("A", "B"), () => Merge("A", "D"),
+        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1",
+        "B(b1:eb+pb) C() D#t(a1#ta:ea+pa) C>D");
+
+    [Fact]
+    public Task AMeaningAdded_GoesAlongOrKeepsTheWord() => Both(() => Merge("A", "B"), () => [Sense("late", "A")],
+        "B#t(a1#ta:ea+pa b1:eb+pb late) C() D() C>B D~a1",
+        "A(late) B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1");
+
+    [Fact]
+    public Task AnExampleAddedToACombinedMeaning() => Both(() => Merge("A", "B", ("a1", "b1")), () => [Example("late", "a1")],
+        "B#t(b1#ta:ea:eb:late+pa+pb) C() D() C>B D~b1",
+        "B#t(a1:late+pa b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
+
+    [Fact]
+    public Task AMeaningAndAnExampleMovedToWhatWasMerged() => Both(
+        () => Merge("A", "B", ("a1", "b1")),
+        () => [new MoveSenseToEntryChange(Id("b1"), Id("A"), 2), new MoveExampleSentenceToSenseChange(Id("eb"), Id("a1"), 2)],
+        "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1",
+        "A(b1#ta:ea+pa+pb) B#t(a1:eb+pa) C() D() C>B D~b1");
+
+    /// <summary>A picture is part of its meaning, so the meaning comes back for one that was added later</summary>
+    [Fact]
+    public Task APictureAddedToACombinedMeaning() => Both(() => Merge("A", "B", ("a1", "b1")), () => [Picture("late", "a1")],
+        "B#t(a1+late b1#ta:ea:eb+pa+pb) C() D() C>B D~b1",
+        "B#t(a1+late+pa b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
+
+    [Fact]
+    public Task ACommentAdded() => Both(() => Merge("A", "B", ("a1", "b1")), () => [Thread("late", "A", SubjectType.Entry), Thread("late2", "a1", SubjectType.Sense)],
+        "B#late#t(b1#late2#ta:ea:eb+pa+pb) C() D() C>B D~b1",
+        "A#late() B#t(a1#late2+pa b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
+
+    [Fact]
+    public Task LinksAdded() => Both(
+        () => Merge("A", "B", ("a1", "b1")),
+        () => [Component("D", "A"), new AddVariantChange(Id("C~a1"), Id("C"), Id("A"), Id("a1"))],
+        "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D>B C~b1 D~b1",
+        // The link to the meaning names its old word until the next sync with FieldWorks repairs it
+        "A() B#t(a1+pa b1#ta:ea:eb+pa+pb) C() D() C>B D>A C~a1(in A) D~b1");
+
+    /// <summary>Whoever links them saw two different words. A link that comes later has nothing left to link.</summary>
+    [Fact]
+    public Task TheTwoAreLinked() => Both(() => Merge("A", "B"), () => [Component("A", "B")],
+        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1",
+        "A() B#t(a1#ta:ea+pa b1:eb+pb) C() D() A>B C>B D~a1");
+
+    /// <summary>Known limit: whoever deletes the remaining word later doesn't know what it has by then</summary>
+    [Fact]
+    public Task TheRemainingWordIsDeleted() => Both(() => Merge("A", "B", ("a1", "b1")), () => [new DeleteChange<Entry>(Id("B"))],
+        "C() D()",
+        Before.Replace(" B(b1:eb+pb)", ""));
+
+    [Fact]
+    public Task TheMergedWordIsDeleted() => Both(() => Merge("A", "B"), () => [new DeleteChange<Entry>(Id("A"))],
+        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1",
+        "B(b1:eb+pb) C() D()");
+
+    [Fact]
+    public Task TheRemainingMeaningIsDeleted() => Both(() => Merge("A", "B", ("a1", "b1")), () => [new DeleteChange<Sense>(Id("b1"))],
+        "B#t() C() D() C>B",
+        "B#t(a1#ta:ea+pa) C() D() C>B D~a1");
+
+    [Fact]
+    public Task AMeaningThatSomebodyMovedElsewhere_StaysThere() => Both(() => Merge("A", "B"),
+        () => [new MoveSenseToEntryChange(Id("a1"), Id("C"), 1), new MoveVariantWithSenseChange(Id("D~a1"))],
+        "B#t(b1:eb+pb) C(a1#ta:ea+pa) D() C>B D~a1");
+
+    [Fact]
+    public async Task LinksThatWouldBeThereTwice_AppearOnce()
+    {
+        IChange[] links = [Component("C", "B"), Component("A", "B"), new AddVariantChange(Id("D~b1"), Id("D"), Id("B"), Id("b1"))];
+        await OneAfterTheOther(links, () => Merge("A", "B", ("a1", "b1")));
+        (await Result()).Should().Be("B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
+    }
+
+    /// <summary>The screen refuses such a pair, but two people can still bring it about</summary>
+    [Fact]
+    public async Task ALinkThatWouldCloseALoop_StaysWithTheWord()
+    {
+        await OneAfterTheOther([Component("B", "C")], () => Merge("A", "B"));
+        (await Result()).Should().Be("A() B#t(a1#ta:ea+pa b1:eb+pb) C() D() B>C C>A D~a1");
+    }
+
+    [Fact]
+    public async Task WhatIsMovedKeepsItsOrder_AfterWhatIsThere()
+    {
+        await OneAfterTheOther([], () => Merge("A", "B", ("a1", "b1")));
+        (await devices.Ann.Words()).Examples.Where(e => _names.ContainsKey(e.Id)).OrderBy(e => e.Order).Select(e => _names[e.Id]).Should().Equal("eb", "ea");
+    }
+
+    [Fact]
+    public async Task AMergeOfWhatIsMissingOrOfAnotherKind_DoesNothing()
+    {
+        await devices.Ann.Commit(devices.Now(),
+            new RepointChange<Sense>(Id("a1"), Id("A"), Guid.NewGuid()),
+            new RepointChange<Sense>(Id("a1"), Id("A"), Id("b1")),
+            new RepointChange<Sense>(Id("a1"), Guid.NewGuid(), Id("B")),
+            new RepointChange<Variant>(Id("D~a1"), Id("a1"), Id("B")),
+            new MergeChange<Entry>(Id("C"), Guid.NewGuid()),
+            new MergeChange<Entry>(Id("C"), Id("b1")),
+            new MergeChange<Entry>(Id("C"), Id("C")),
+            new MergeChange<Entry>(Id("A"), Id("B")));
+        (await Result()).Should().Be(Before);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undo_PutsBackWhatWasMoved_AndKeepsWhatCameLater(bool combined)
+    {
+        var merge = combined ? Merge("A", "B", ("a1", "b1")) : Merge("A", "B");
+        await devices.Ann.Commit(devices.Now(), merge);
+        await devices.SyncAll();
+        await devices.Ben.Commit(devices.Now(), Example("late", combined ? "b1" : "a1"), Sense("b2", "B"));
+        var undo = await MergeWriter.Undo(devices.Ben, _words, merge);
+        await devices.Ben.Commit(devices.Now(), undo);
+        // Ann undoes it too, before she sees that Ben did
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, _words, merge));
+        await devices.SyncAll();
+
+        (await Result()).Should().Be(combined
+            ? "A#t(a1#ta:ea+pa) B(b1:eb:late+pb b2) C() D() C>A D~a1"
+            : "A#t(a1#ta:ea:late+pa) B(b1:eb+pb b2) C() D() C>A D~a1");
+    }
+
+    /// <summary>However a merged word comes back, nothing is passed on any more, also when it is deleted again</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWordThatCameBack_IsAnOrdinaryOneAgain(bool createdAgain)
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), createdAgain
+            ? Entry("A")
+            : new JsonPatchChange<Entry>(Id("A"), new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)));
+        await devices.Ann.Commit(devices.Now(), Sense("a2", "A"));
+        (await Result()).Should().StartWith("A(a2) B#t(a1#ta:ea+pa b1:eb+pb)");
+
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("A")));
+        await devices.Ann.Commit(devices.Now(), Sense("a3", "A"));
+        (await Result()).Should().StartWith("B#t(a1#ta:ea+pa b1:eb+pb) C()");
+    }
+
+    [Fact]
+    public async Task AWordMergedTwice_PassesThingsOnToTheLastOne()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("B", "C"));
+        await devices.Ben.Commit(devices.Now(), Sense("late", "A"));
+        await devices.SyncAll();
+        (await Result()).Should().Be("C#t(a1#ta:ea+pa b1:eb+pb late) D() D~a1");
+    }
+
+    /// <summary>Such a link keeps the entry it names, but the merged meaning isn't in that one</summary>
+    [Fact]
+    public async Task ALinkFromBeforeModelVersion3_FollowsTheMeaning()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        var link = Utils.SyncedCommit.Create(devices.Now(), new AddEntryComponentChange(Id("old"), 1, Id("C"), Id("A"), Id("a1")));
+        await ((SIL.Harmony.ISyncable)devices.Ann.Fixture.DataModel).AddRangeFromSync([link]);
+        (await Result()).Should().Be("B#t(b1#ta:ea:eb+pa+pb) C() D() C>B C>b1 D~b1");
+    }
+
+    /// <summary>
+    /// A new kind of object that names an entry or a sense needs a rule for merges. Without one, it is left at the merged word,
+    /// or keeps the word from being merged at all when the id is in <see cref="IObjectWithId.GetReferences"/>.
+    /// </summary>
+    [Fact]
+    public void EveryKindThatNamesAnEntryOrSense_CanBeRepointed()
+    {
+        var kinds = LcmCrdtKernel.AllObjectTypes().Where(type => type.GetProperties().Any(p =>
+            (p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
+            && (p.Name.Contains("Entry") || p.Name.Contains("Sense") || p.Name == nameof(CommentThread.SubjectId)))).ToArray();
+
+        kinds.Should().BeEquivalentTo([typeof(Sense), typeof(ExampleSentence), typeof(ComplexFormComponent), typeof(Variant), typeof(CommentThread)]);
+        kinds.Should().OnlyContain(kind => kind.IsAssignableTo(typeof(IRepointable)));
+    }
+
+    private async Task OneAfterTheOther(IChange[] first, Func<IChange[]> merge)
+    {
+        if (first.Length > 0) await devices.Ann.Commit(devices.Now(), first);
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), merge());
+    }
+
+    private async Task<string> Result()
+    {
+        await devices.SyncAll();
+        return await devices.ShouldAgree(async device => (await device.Words()).Show(_names));
+    }
+}

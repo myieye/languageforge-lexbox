@@ -14,9 +14,9 @@ public class MoveSenseToEntryChange(Guid entityId, Guid entryId, double order) :
 
     public override async ValueTask ApplyChange(Sense sense, IChangeContext context)
     {
-        sense.EntryId = EntryId;
+        sense.EntryId = await context.FollowMerges(EntryId);
         sense.Order = Order;
-        if (sense.DeletedAt == null && await context.IsObjectDeleted(EntryId))
+        if (sense.DeletedAt == null && await context.IsObjectDeleted(sense.EntryId))
         {
             sense.DeletedAt = context.Commit.DateTime;
         }

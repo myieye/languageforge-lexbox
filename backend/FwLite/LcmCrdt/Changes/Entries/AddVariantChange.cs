@@ -44,18 +44,20 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
 
     public override async ValueTask<Variant> NewEntity(Commit commit, IChangeContext context)
     {
-        var variantEntry = await context.GetCurrent<Entry>(VariantEntryId);
-        var mainSense = MainSenseId is null ? null : await context.GetCurrent<Sense>(MainSenseId.Value);
+        var variantEntryId = await context.FollowMerges(VariantEntryId);
+        var variantEntry = await context.GetCurrent<Entry>(variantEntryId);
+        Guid? mainSenseId = MainSenseId is null ? null : await context.FollowMerges(MainSenseId.Value);
+        var mainSense = mainSenseId is null ? null : await context.GetCurrent<Sense>(mainSenseId.Value);
         // Same as for a component: in FieldWorks the entry is always the sense's owner
-        var mainEntryId = mainSense?.EntryId ?? MainEntryId;
+        var mainEntryId = mainSense?.EntryId ?? await context.FollowMerges(MainEntryId);
         var mainEntry = await context.GetCurrent<Entry>(mainEntryId);
         var variant = new Variant
         {
             Id = EntityId,
-            VariantEntryId = VariantEntryId,
+            VariantEntryId = variantEntryId,
             VariantHeadword = variantEntry?.Headword(),
             MainEntryId = mainEntryId,
-            MainSenseId = MainSenseId,
+            MainSenseId = mainSenseId,
             MainHeadword = mainEntry?.Headword(),
             Types = await TypesToKeep(context),
             HideMinorEntry = HideMinorEntry,
@@ -64,7 +66,7 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
         var isMissingAnEnd = variantEntry is null or { DeletedAt: not null }
                              || mainEntry is null or { DeletedAt: not null }
                              || (MainSenseId is not null && mainSense is null or { DeletedAt: not null });
-        if (isMissingAnEnd || await IsDuplicate(variant, context) || await context.WouldCreateLoop(variant.ToLink()))
+        if (isMissingAnEnd || await context.IsDuplicate(variant) || await context.WouldCreateLoop(variant.ToLink()))
         {
             variant.DeletedAt = commit.DateTime;
         }
@@ -81,12 +83,5 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
             if (await context.GetSnapshot(type.Id) is not { EntityIsDeleted: true }) types.Add(type.Copy());
         }
         return types;
-    }
-
-    private static async ValueTask<bool> IsDuplicate(Variant variant, IChangeContext context)
-    {
-        return await context.GetObjectsReferencing(variant.VariantEntryId)
-            .OfType<Variant>()
-            .AnyAsync(v => v.DeletedAt is null && v.Id != variant.Id && v.Key() == variant.Key());
     }
 }

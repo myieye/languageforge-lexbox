@@ -223,6 +223,59 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         (await AllSnapshots()).Should().BeEquivalentTo(expected);
     }
 
+    /// <summary>
+    /// An app at version 4 keeps both words, and adds things to the one that a newer app merged. After its upgrade it has what
+    /// the newer app has all along.
+    /// </summary>
+    [Fact]
+    public async Task AMergeStoredByVersion4_IsAppliedAfterTheUpgrade()
+    {
+        var (source, target, other, main) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"), await CreateEntry("main"));
+        await AddLink(other, source);
+        await Apply(
+            new RepointChange<Sense>(source.Senses[0].Id, source.Id, target.Id, 2),
+            new RepointChange<ComplexFormComponent>((await _fixture.DbContext.ComplexFormComponents.SingleAsync()).Id, source.Id, target.Id),
+            new MergeChange<Entry>(source.Id, target.Id));
+        var (lateSense, lateVariant) = (Guid.NewGuid(), Guid.NewGuid());
+        await Apply(
+            new CreateSenseChange(new Sense { Id = lateSense }, source.Id),
+            new AddVariantChange(lateVariant, source.Id, main.Id));
+        var expected = await LatestSnapshots(_fixture);
+
+        await using var device = MiniLcmApiFixture.Create(seedWs: false, projectId: _fixture.GetService<CurrentProjectService>().ProjectData.Id);
+        await device.InitializeAsync();
+        var commits = (await _fixture.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
+        List<ChangeEntity<IChange>> unknown = [];
+        foreach (var commit in commits)
+        {
+            foreach (var change in commit.ChangeEntities.Where(c => c.EntityId == lateSense || c.EntityId == lateVariant)) change.AuthoredModelVersion = 4;
+            // An app that doesn't know a change stores it, but applies nothing
+            var newKinds = commit.ChangeEntities.Where(c => c.Change is MergeChange<Entry> or RepointChange<Sense> or RepointChange<ComplexFormComponent>).ToArray();
+            unknown.AddRange(newKinds);
+            foreach (var change in newKinds) commit.ChangeEntities.Remove(change);
+        }
+        unknown.Should().HaveCount(3);
+        await ((ISyncable)device.DataModel).AddRangeFromSync(commits);
+        (await device.Api.GetEntry(source.Id))!.Senses.Should().HaveCount(2);
+        device.DbContext.ChangeTracker.Clear();
+        device.DbContext.AddRange(unknown);
+        await device.DbContext.SaveChangesAsync();
+        await StoreModelVersion(4, device);
+
+        var result = await device.DataModel.ReconcileModelVersions();
+
+        result.StoredVersion.Should().Be(4);
+        result.FullRegeneration.Should().BeFalse();
+        (await device.Api.GetEntry(source.Id)).Should().BeNull();
+        var upgraded = (await device.Api.GetEntry(target.Id))!;
+        upgraded.Senses.Select(s => s.Id).Should().BeEquivalentTo([target.Senses[0].Id, source.Senses[0].Id, lateSense]);
+        upgraded.ComplexForms.Should().ContainSingle();
+        upgraded.VariantOf.Should().ContainSingle();
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+        await device.DataModel.RegenerateSnapshots();
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+    }
+
     private async Task Apply(params IChange[] changes)
     {
         foreach (var change in changes) await _fixture.DataModel.AddChange(Guid.NewGuid(), change);
@@ -252,13 +305,14 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
     private async Task Execute(FormattableString sql) =>
         (await _fixture.DbContext.Database.ExecuteSqlAsync(sql)).Should().Be(1);
 
-    private async Task StoreModelVersion(int version)
+    private async Task StoreModelVersion(int version, MiniLcmApiFixture? device = null)
     {
-        var stored = (await _fixture.DataModel.GetLocalState<JsonNode>(ModelVersionsKey))!;
+        var dataModel = (device ?? _fixture).DataModel;
+        var stored = (await dataModel.GetLocalState<JsonNode>(ModelVersionsKey))!;
         var versions = stored["Versions"]!.AsArray();
         while (versions.Count > version + 1) versions.RemoveAt(versions.Count - 1);
         stored["Version"] = version;
-        await _fixture.DataModel.SetLocalState(ModelVersionsKey, stored);
+        await dataModel.SetLocalState(ModelVersionsKey, stored);
     }
 
     /// <summary>
@@ -278,9 +332,17 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         ..await SnapshotRows("Variant"), ..await SnapshotRows("VariantType")
     ];
 
-    private async Task<string[]> SnapshotRows(string typeName)
+    private static async Task<string[]> LatestSnapshots(MiniLcmApiFixture device) =>
+    [
+        ..await SnapshotRows("Entry", device), ..await SnapshotRows("Sense", device),
+        ..await SnapshotRows("ComplexFormComponent", device), ..await SnapshotRows("Variant", device)
+    ];
+
+    private Task<string[]> SnapshotRows(string typeName) => SnapshotRows(typeName, _fixture);
+
+    private static async Task<string[]> SnapshotRows(string typeName, MiniLcmApiFixture device)
     {
-        return await _fixture.DbContext.Database.SqlQuery<string>($"""
+        return await device.DbContext.Database.SqlQuery<string>($"""
             SELECT "EntityId" || ' ' || "CommitId" || ' ' || "EntityIsDeleted" || ' ' || "References" || ' ' || "Entity" AS "Value"
             FROM (
                 SELECT s.*, row_number() OVER (PARTITION BY s."EntityId" ORDER BY c."DateTime" DESC, c."Counter" DESC, c."Id" DESC) AS "Rank"

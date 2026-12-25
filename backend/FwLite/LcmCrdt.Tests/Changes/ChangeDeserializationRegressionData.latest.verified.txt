@@ -2556,5 +2556,50 @@
   {
     "$type": "MoveComponentWithSenseChange",
     "EntityId": "b7a4c9d2-63f1-4e0a-8a57-2f3c1e9d4b22"
+  },
+  {
+    "$type": "Merge:Entry",
+    "IntoId": "7d1cdcba-cee4-8a96-e0f0-fd035919078f",
+    "EntityId": "1dcfd416-7dad-3273-5fe5-adb295bc52b2"
+  },
+  {
+    "$type": "Merge:Sense",
+    "IntoId": "fea2a1ef-d8fc-bc1b-dace-f7a2ebf7e0de",
+    "EntityId": "799fb660-2dc3-93d6-689a-5797ce60c3bf"
+  },
+  {
+    "$type": "Repoint:Sense",
+    "FromId": "c4a739db-ff27-0b2f-97b6-c90db7c11094",
+    "IntoId": "5be6046f-ba99-e2b8-35da-7385e0447b88",
+    "Order": 0.22034041195815757,
+    "EntityId": "17139e2b-b744-be0b-9795-22a4717cbe25"
+  },
+  {
+    "$type": "Repoint:ExampleSentence",
+    "FromId": "956b7728-bed9-e65d-eec8-952cc494c214",
+    "IntoId": "0ea2460f-2d8c-f213-e5f0-a23f384c0683",
+    "Order": 0.6984978598362573,
+    "EntityId": "67f4e861-357a-afe8-a207-19364704ece5"
+  },
+  {
+    "$type": "Repoint:ComplexFormComponent",
+    "FromId": "6776c325-e319-9159-6058-6a26ff980963",
+    "IntoId": "42b14e9a-73ef-5d9d-83c0-1eec3be0cb34",
+    "Order": 0.5667934003184095,
+    "EntityId": "44f25f19-8c35-6ce7-519c-68327d55e2d3"
+  },
+  {
+    "$type": "Repoint:Variant",
+    "FromId": "46f5382a-634d-f84b-ef2d-fd42e9c16631",
+    "IntoId": "6b8c8dce-dd28-8b91-8a6c-280b12368cdb",
+    "Order": 0.8002146085808501,
+    "EntityId": "0ea517ae-fbd0-2657-15ef-d081fbbe815c"
+  },
+  {
+    "$type": "Repoint:CommentThread",
+    "FromId": "f0c9482e-6816-f3bb-1921-303b4145b017",
+    "IntoId": "842027ca-5c9b-6b4d-187f-e197fededd2e",
+    "Order": 0.7558394420574988,
+    "EntityId": "4932e744-8bda-51b3-744a-586d600f59f2"
   }
 ]

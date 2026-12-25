@@ -17,8 +17,6 @@ public class MoveVariantWithSenseChange(Guid entityId) : EditChange<Variant>(ent
         if (sense.EntryId == entity.MainEntryId || sense.EntryId == entity.VariantEntryId) return;
         entity.MainEntryId = sense.EntryId;
         entity.MainHeadword = (await context.GetCurrent<Entry>(sense.EntryId))?.Headword();
-        var isDuplicate = await context.GetObjectsReferencing(entity.VariantEntryId).OfType<Variant>()
-            .AnyAsync(v => v.DeletedAt is null && v.Id != entity.Id && v.Key() == entity.Key());
-        if (isDuplicate) entity.DeletedAt ??= context.Commit.DateTime;
+        if (await context.IsDuplicate(entity)) entity.DeletedAt ??= context.Commit.DateTime;
     }
 }

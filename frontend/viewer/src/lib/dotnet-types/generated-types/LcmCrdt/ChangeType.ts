@@ -29,6 +29,8 @@ export type ChangeType =
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
+  | 'Merge:Entry'
+  | 'Merge:Sense'
   | 'MoveComponentWithSenseChange'
   | 'MoveExampleSentenceToSenseChange'
   | 'MoveSenseToEntryChange'
@@ -42,6 +44,11 @@ export type ChangeType =
   | 'ReorderSensePictureChange'
   | 'ReplacePublicationChange'
   | 'ReplaceSemanticDomainChange'
+  | 'Repoint:CommentThread'
+  | 'Repoint:ComplexFormComponent'
+  | 'Repoint:ExampleSentence'
+  | 'Repoint:Sense'
+  | 'Repoint:Variant'
   | 'SetCommentThreadStatusChange'
   | 'SetFirstTranslationIdChange'
   | 'SetMainPublicationChange'
@@ -110,6 +117,8 @@ export const knownChangeTypes = [
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
+  'Merge:Entry',
+  'Merge:Sense',
   'MoveComponentWithSenseChange',
   'MoveExampleSentenceToSenseChange',
   'MoveSenseToEntryChange',
@@ -123,6 +132,11 @@ export const knownChangeTypes = [
   'ReorderSensePictureChange',
   'ReplacePublicationChange',
   'ReplaceSemanticDomainChange',
+  'Repoint:CommentThread',
+  'Repoint:ComplexFormComponent',
+  'Repoint:ExampleSentence',
+  'Repoint:Sense',
+  'Repoint:Variant',
   'SetCommentThreadStatusChange',
   'SetFirstTranslationIdChange',
   'SetMainPublicationChange',

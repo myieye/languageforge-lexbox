@@ -255,6 +255,7 @@ public static class LcmCrdtKernel
             .CustomAdapter<IObjectWithId, MiniLcmCrdtAdapter>()
             .Add<Entry>(builder =>
             {
+                builder.Ignore(e => e.MergedIntoId); // only a deleted entry has it, and those have no row
                 builder.HasMany(e => e.Components)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
@@ -288,6 +289,7 @@ public static class LcmCrdtKernel
             })
             .Add<Sense>(builder =>
             {
+                builder.Ignore(s => s.MergedIntoId);
                 builder.HasMany<ComplexFormComponent>()
                     .WithOne()
                     .HasForeignKey(c => c.ComponentSenseId)
@@ -520,7 +522,25 @@ public static class LcmCrdtKernel
                 .Change<MoveVariantWithSenseChange>()
                 .Change<MoveComponentWithSenseChange>()
                 //its loop check now also follows variants
-                .Change<AddEntryComponentChange>());
+                .Change<AddEntryComponentChange>())
+            .Add(5, "Merge entries and senses", v => v
+                .Change<MergeChange<Entry>>()
+                .Change<MergeChange<Sense>>()
+                .Change<RepointChange<Sense>>()
+                .Change<RepointChange<ExampleSentence>>()
+                .Change<RepointChange<ComplexFormComponent>>()
+                .Change<RepointChange<Variant>>()
+                .Change<RepointChange<CommentThread>>()
+                //what these add to a merged entry or sense goes where it was merged. That also holds for changes from
+                //older apps, which don't know about the merge. It changes nothing in a history without one
+                .Change<CreateSenseChange>()
+                .Change<MoveSenseToEntryChange>()
+                .Change<CreateExampleSentenceChange>()
+                .Change<MoveExampleSentenceToSenseChange>()
+                .Change<CreateSensePictureChange>()
+                .Change<AddEntryComponentChange>()
+                .Change<AddVariantChange>()
+                .Change<CreateCommentThreadChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

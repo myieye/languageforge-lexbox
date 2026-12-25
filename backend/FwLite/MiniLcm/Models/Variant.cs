@@ -7,7 +7,7 @@ namespace MiniLcm.Models;
 /// One link from a variant entry to its main entry, or to a sense of it.
 /// The key is (<see cref="VariantEntryId"/>, <see cref="MainEntryId"/>, <see cref="MainSenseId"/>): links from FwData have no id.
 /// </summary>
-public record Variant : IObjectWithId<Variant>
+public record Variant : IObjectWithId<Variant>, IRepointable
 {
     public static Variant FromEntries(Entry variantEntry, Entry mainEntry, Guid? mainSenseId = null)
     {
@@ -74,6 +74,15 @@ public record Variant : IObjectWithId<Variant>
             DeletedAt = time;
         else
             Types = [..Types.Where(t => t.Id != id)];
+    }
+
+    public bool Repoint(Guid fromId, Guid intoId)
+    {
+        if (VariantEntryId != fromId && MainEntryId != fromId && MainSenseId != fromId) return false;
+        if (VariantEntryId == fromId) VariantEntryId = intoId;
+        if (MainEntryId == fromId) MainEntryId = intoId;
+        if (MainSenseId == fromId) MainSenseId = intoId;
+        return true;
     }
 
     public Variant Copy()

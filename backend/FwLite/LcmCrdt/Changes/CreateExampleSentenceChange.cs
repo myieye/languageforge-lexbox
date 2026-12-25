@@ -44,15 +44,16 @@ public class CreateExampleSentenceChange: CreateChange<ExampleSentence>, ISelfNa
             ? [MiniLcm.Models.Translation.FromMultiString(Translation)]
             : []);
 #pragma warning restore CS0618 // Type or member is obsolete
+        var senseId = await context.FollowMerges(SenseId);
         return new ExampleSentence
         {
             Id = EntityId,
-            SenseId = SenseId,
+            SenseId = senseId,
             Order = Order,
             Sentence = Sentence ?? new(),
             Translations = translations,
             Reference = Reference,
-            DeletedAt = await context.IsObjectDeleted(SenseId) ? commit.DateTime : (DateTime?)null
+            DeletedAt = await context.IsObjectDeleted(senseId) ? commit.DateTime : (DateTime?)null
         };
     }
 }
