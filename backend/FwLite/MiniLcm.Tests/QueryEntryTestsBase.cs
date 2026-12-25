@@ -174,6 +174,22 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CanFilterByPartOfSpeech()
+    {
+        var noun = await Api.GetPartsOfSpeech().SingleAsync(p => p.Name["en"] == "Noun");
+        async Task<string[]> Filter(string filter) =>
+            await Api.GetEntries(new(Filter: new() { GridifyFilter = filter })).Select(e => e.LexemeForm["en"]).ToArrayAsync();
+
+        (await Filter($"Senses.PartOfSpeechId={noun.Id}")).Should().BeEquivalentTo(Banana, Kiwi);
+        (await Filter($"Senses.PartOfSpeechId={noun.Id.ToString().ToUpperInvariant()}")).Should().BeEquivalentTo(Banana, Kiwi);
+        (await Filter($"Senses.PartOfSpeechId!={noun.Id}")).Should().BeEquivalentTo(Peach);
+        (await Filter($"Senses.PartOfSpeechId={Guid.NewGuid()}")).Should().BeEmpty();
+        (await Filter("Senses.PartOfSpeechId=")).Should().BeEquivalentTo(Peach);
+        (await Filter("Senses.PartOfSpeechId!=")).Should().BeEquivalentTo(Banana, Kiwi);
+        (await Api.CountEntries(null, new(Filter: new() { GridifyFilter = $"Senses.PartOfSpeechId={noun.Id}" }))).Should().Be(2);
+    }
+
+    [Fact]
     public async Task CanFilterToMissingPartOfSpeech()
     {
         var results = await Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.PartOfSpeechId=" })).ToArrayAsync();

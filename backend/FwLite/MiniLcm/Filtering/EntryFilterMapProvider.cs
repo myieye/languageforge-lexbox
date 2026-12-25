@@ -17,6 +17,7 @@ public abstract class EntryFilterMapProvider<T>
     public const string TranslationSeparator = "";
     public abstract Expression<Func<T, string, object>> EntrySensesExampleSentencesTranslationsText { get; }
     public abstract Expression<Func<T, object?>> EntrySensesPartOfSpeechId { get; }
+    public virtual Func<string, object>? EntrySensesPartOfSpeechIdConverter { get; } = null;
     public abstract Expression<Func<T, object?>> EntrySenses { get; }
     public abstract Expression<Func<T, string, object>> EntrySensesGloss { get; }
     public abstract Expression<Func<T, string, object>> EntrySensesDefinition { get; }
