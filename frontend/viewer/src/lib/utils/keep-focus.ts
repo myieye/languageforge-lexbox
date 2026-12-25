@@ -52,6 +52,11 @@ function rememberSelection(element: Element | null): () => void {
   const {anchorNode, anchorOffset, focusNode, focusOffset} = selection;
   return () => {
     if (!anchorNode?.isConnected || !focusNode?.isConnected || !element?.contains(anchorNode)) return;
-    selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+    // The change may have shortened the text
+    selection.setBaseAndExtent(anchorNode, offsetIn(anchorNode, anchorOffset), focusNode, offsetIn(focusNode, focusOffset));
   };
+}
+
+function offsetIn(node: Node, offset: number): number {
+  return Math.min(offset, node instanceof Text ? node.length : node.childNodes.length);
 }
