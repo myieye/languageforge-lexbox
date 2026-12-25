@@ -84,9 +84,12 @@
     });
   }, {initialValue: [], debounce: DEFAULT_DEBOUNCE_TIME});
   const displayedEntries = $derived(searchResource.current?.slice(0, displayCount) ?? []);
-  $effect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-    searchResource.current;
+  // A search that finishes after the word was added can include it
+  const listedEntries = $derived([
+    ...displayedEntries,
+    ...addedEntries.filter(added => !displayedEntries.some(entry => entry.id === added.id)),
+  ]);
+  watch(() => search, () => {
     addedEntries = [];
   });
 
@@ -171,7 +174,7 @@
     </Dialog.Header>
 
     <div class="space-y-2">
-      {#each [...displayedEntries, ...addedEntries] as entry (entry.id)}
+      {#each listedEntries as entry (entry.id)}
         {@const disabledEntry = disableEntry?.(entry)}
         <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry?.id === entry.id} onclick={() => select(entry)}>
           {#snippet badge()}
