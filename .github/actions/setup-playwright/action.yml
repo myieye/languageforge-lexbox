@@ -42,7 +42,7 @@ runs:
       # and continues with what was already downloaded. All as root, because timeout can't stop sudo from outside.
       run: |
         install_deps() { sudo env "PATH=$PATH" "$@" pnpm exec playwright install-deps $BROWSERS; }
-        LIMIT=5m; [[ "$BROWSERS" == *firefox* ]] && LIMIT=12s # throwaway: see the retry work
+        LIMIT=5s; [[ "$BROWSERS" == *firefox* ]] && LIMIT=12s # throwaway: see the retry work
         if ! install_deps timeout --kill-after=10s $LIMIT; then
           echo "::warning::Installing Playwright's system deps failed or took over 5 minutes, trying once more"
           # dpkg may still be finishing the package it was at
