@@ -25,6 +25,7 @@
   import {on} from 'svelte/events';
   import {same} from '$lib/entry-editor/merge-edit';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
+  import {isGivingFocusBack} from '$lib/utils/keep-focus';
   import {findNextTabbable} from '$lib/utils/tabbable';
   import {inputVariants} from '../ui/input/input.svelte';
 
@@ -133,7 +134,7 @@
           setTimeout(() => (pointerDown = false), 100); // yes, apparently we need a decently high timeout value
         },
         focus(editor) {
-          onfocus(editor, !pointerDown);
+          if (!isGivingFocusBack()) onfocus(editor, !pointerDown);
         },
         // Removing the focused editor from the DOM fires blur synchronously (in Chromium), inside the
         // {#if}/{#each} update that removed it. Svelte forbids writing state there unless untracked.

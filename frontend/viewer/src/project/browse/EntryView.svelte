@@ -21,6 +21,7 @@
   import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
+  import {keepFocus} from '$lib/utils/keep-focus';
   import {findFirstTabbable} from '$lib/utils/tabbable';
   import {useFeatures} from '$lib/services/feature-service';
   import type {ReadonlyDeep} from 'type-fest';
@@ -142,6 +143,14 @@
   // changes from elsewhere were missed meanwhile
   onConnectionRestored(() => void refresh());
 
+  // Moving a field in the page would end a composition (e.g. Korean) in it
+  let composingIn: EventTarget | null = null;
+  let refreshAfterComposition = false;
+  function onCompositionEnd() {
+    composingIn = null;
+    if (refreshAfterComposition) void refresh();
+  }
+
   let lastLoad = 0;
   async function refresh() {
     const id = entryId;
@@ -149,12 +158,15 @@
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
     if (id !== entryId || thisLoad !== lastLoad || !refreshed || autosave.hasUnsaved(id)) return;
+    // A field that was removed never says that its composition ended
+    refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
+    if (refreshAfterComposition) return;
     if (shownSnapshot?.id === id && entry?.id === id) { // not while still switching to another entry
       const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(shownSnapshot, entry, refreshed);
       const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
       if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
     }
-    setEntry(refreshed);
+    keepFocus(() => setEntry(refreshed));
   }
 
   eventBus.onEntryDeleted(id => {
@@ -223,6 +235,8 @@
     if (platform.features.hasHardwareKeyboard) findFirstTabbable(editorRef)?.focus();
   });
 </script>
+
+<svelte:document oncompositionstart={(e) => composingIn = e.target} oncompositionend={onCompositionEnd} />
 
 {#snippet preview(entry: IEntry)}
   <div class="md:pb-3">
