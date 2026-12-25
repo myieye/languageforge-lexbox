@@ -1885,22 +1885,20 @@ public class FwDataMiniLcmApi(
     }
 
     /// <param name="result">the texts and part of speech that the remaining sense gets</param>
-    public Task CombineSenses(Guid senseId, Guid intoId, Sense result)
+    public async Task CombineSenses(Guid senseId, Guid intoId, Sense result)
     {
         var (sense, into) = (SenseRepository.GetObject(senseId), SenseRepository.GetObject(intoId));
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge Senses",
+        await Cache.DoUsingNewOrCurrentUOW("Merge Senses",
             "Revert merge",
-            Cache.ServiceLocator.ActionHandler,
-            () =>
+            async () =>
             {
                 LexEntryMerge.KeepGrammaticalInfoWithinEntry(sense.Entry);
-                if (sense.Entry != into.Entry) InsertSense(into.Entry, sense);
+                if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
                 // liblcm only takes it along when neither is a subsense
                 LexEntryMerge.KeepGrammaticalInfoWithinEntry(into.Entry);
                 new LexEntryMerge(this).CombineSenses(sense, into, result.PartOfSpeechId);
                 WriteTexts(into, result);
             });
-        return Task.CompletedTask;
     }
 
     public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)

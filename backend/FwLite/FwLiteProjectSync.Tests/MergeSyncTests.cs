@@ -441,7 +441,8 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await Sync();
         FwData.Do(() =>
         {
-            foreach (var name in new[] { "a1", "a2", "b1", "c1" }) LexSense(name).SandboxMSA = new SandboxGenericMSA { MsaType = MsaType.kStem };
+            foreach (var name in new[] { "a1", "b1", "c1" }) LexSense(name).SandboxMSA = new SandboxGenericMSA { MsaType = MsaType.kStem };
+            LexSense("a2").SandboxMSA = new SandboxGenericMSA { MsaType = MsaType.kUnclassified };
             LexSense("b2").MorphoSyntaxAnalysisRA = LexSense("c1").MorphoSyntaxAnalysisRA;
             LexSense("c2").MorphoSyntaxAnalysisRA = LexSense("a2").MorphoSyntaxAnalysisRA;
             var info = LexSense("a1").MorphoSyntaxAnalysisRA;
@@ -605,15 +606,20 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(FwData, "B")).Note.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task CombinedWithAMeaningThatIsNew()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CombinedWithAMeaningThatIsNew(bool isKilled)
     {
         await AddSense(FwData, "B", Sense("n1", "en"));
         await Crdt.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = New("late"), Sentence = { { "en", new RichString("x", "en") } } });
         await Comment("a1", "ta1");
+        await AddPicture(FwData, "n1", "p");
         MergeInFieldWorks("A", "B", ("a1", "n1"));
+        // Before the snapshot
+        if (isKilled) await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
 
-        (await SyncTwice()).Should().Be("B(b1:eb b2 n1:en:ea:late a2) C(c1:ec)");
+        (await SyncTwice()).Should().Be("B(b1:eb b2 n1:en:ea:late+p a2) C(c1:ec)");
         (await SubjectOf("ta1")).Should().Be("n1");
     }
 
