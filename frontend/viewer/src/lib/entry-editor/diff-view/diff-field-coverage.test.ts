@@ -36,10 +36,11 @@ const SHOWN_OUTSIDE_VIEW: Partial<Record<EntityType, string[]>> = {
 
 // Model keys whose changes a primitive doesn't show: a change to only these reads "No visible changes".
 const NOT_VISIBLE: Record<'entry' | 'sense' | 'example', string[]> = {
-  entry: ['id', 'deletedAt', 'senses', ...NOT_DIFFED.entry ?? []],
+  // customFields isn't in the editor yet either
+  entry: ['id', 'deletedAt', 'senses', 'customFields', ...NOT_DIFFED.entry ?? []],
   // partOfSpeechId is the source of truth
-  sense: ['id', 'deletedAt', 'entryId', 'partOfSpeech', 'exampleSentences'],
-  example: ['id', 'deletedAt', 'senseId'],
+  sense: ['id', 'deletedAt', 'entryId', 'partOfSpeech', 'exampleSentences', 'customFields'],
+  example: ['id', 'deletedAt', 'senseId', 'customFields'],
 };
 
 describe('diff primitives stay in sync with the editor fields', () => {

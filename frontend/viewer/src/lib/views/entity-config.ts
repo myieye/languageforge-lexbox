@@ -23,9 +23,10 @@ type EntityModels = {entry: IEntry; sense: ISense; example: IExampleSentence};
 // Model fields with no editor field. A new model field has to be added here or to entityConfig, so it can't be forgotten.
 type NotEditorFields = {
   // homographNumber isn't shown anywhere yet
-  entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber';
-  sense: 'id' | 'deletedAt' | 'entryId' | 'partOfSpeech' | 'exampleSentences';
-  example: 'id' | 'deletedAt' | 'senseId';
+  // customFields: its fields come from the project, and nothing shows them yet
+  entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber' | 'customFields';
+  sense: 'id' | 'deletedAt' | 'entryId' | 'partOfSpeech' | 'exampleSentences' | 'customFields';
+  example: 'id' | 'deletedAt' | 'senseId' | 'customFields';
 };
 
 // Editor fields stored on the entry: a sense's complex forms are entry.complexForms items with its componentSenseId.

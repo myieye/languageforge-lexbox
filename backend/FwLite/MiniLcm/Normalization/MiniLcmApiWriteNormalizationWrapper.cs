@@ -357,7 +357,8 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
             Note = StringNormalizer.Normalize(entry.Note),
             Senses = [.. entry.Senses.Select(NormalizeSense)],
             Components = [.. entry.Components.Select(NormalizeComplexFormComponent)],
-            ComplexForms = [.. entry.ComplexForms.Select(NormalizeComplexFormComponent)]
+            ComplexForms = [.. entry.ComplexForms.Select(NormalizeComplexFormComponent)],
+            CustomFields = NormalizeCustomFields(entry.CustomFields)
         };
     }
 
@@ -434,6 +435,7 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         copy.SemanticDomains = [.. sense.SemanticDomains.Select(NormalizeSemanticDomain)];
         copy.Pictures = [.. sense.Pictures.Select(NormalizePicture)];
         copy.ExampleSentences = [.. sense.ExampleSentences.Select(NormalizeExampleSentence)];
+        copy.CustomFields = NormalizeCustomFields(sense.CustomFields);
         return copy;
     }
 
@@ -499,6 +501,7 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         copy.Sentence = StringNormalizer.Normalize(example.Sentence);
         copy.Translations = [.. example.Translations.Select(NormalizeTranslation)];
         copy.Reference = StringNormalizer.Normalize(example.Reference);
+        copy.CustomFields = NormalizeCustomFields(example.CustomFields);
         return copy;
     }
 

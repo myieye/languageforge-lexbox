@@ -106,6 +106,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtCustomViewApi>();
         services.AddScoped<CrdtCommentApi>();
         services.AddScoped<CrdtPluginApi>();
+        services.AddScoped<CrdtCustomFieldApi>();
 
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
@@ -387,7 +388,8 @@ public static class LcmCrdtKernel
                     component.ComplexFormEntryId,
                     component.ComponentEntryId
                 }).IsUnique().HasFilter($"{componentSenseId} IS NULL");
-            });
+            })
+            .Add<CustomFieldDefinition>();
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
         // (see model versions below); the default Throw would stop every older client from syncing.
@@ -466,7 +468,14 @@ public static class LcmCrdtKernel
             .Add(2, "Plugins", v => v
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
-                .Change<DeleteChange<Plugin>>());
+                .Change<DeleteChange<Plugin>>())
+            .Add(3, "Custom fields", v => v
+                .Change<CreateCustomFieldDefinitionChange>()
+                .Change<EditCustomFieldDefinitionChange>()
+                .Change<DeleteChange<CustomFieldDefinition>>()
+                .Change<SetCustomFieldTextChange<Entry>>()
+                .Change<SetCustomFieldTextChange<Sense>>()
+                .Change<SetCustomFieldTextChange<ExampleSentence>>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

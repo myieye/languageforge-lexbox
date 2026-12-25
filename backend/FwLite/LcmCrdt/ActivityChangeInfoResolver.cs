@@ -43,6 +43,7 @@ internal static class ActivityChangeInfoResolver
         var publicationIds = new HashSet<Guid>();
         var complexFormTypeIds = new HashSet<Guid>();
         var morphTypeIds = new HashSet<Guid>();
+        var customFieldIds = new HashSet<Guid>();
         var writingSystemIds = new HashSet<Guid>();
         var customViewIds = new HashSet<Guid>();
         var pluginIds = new HashSet<Guid>();
@@ -62,6 +63,7 @@ internal static class ActivityChangeInfoResolver
                 case nameof(Publication): publicationIds.Add(change.EntityId); break;
                 case nameof(ComplexFormType): complexFormTypeIds.Add(change.EntityId); break;
                 case nameof(MorphType): morphTypeIds.Add(change.EntityId); break;
+                case nameof(CustomFieldDefinition): customFieldIds.Add(change.EntityId); break;
                 case nameof(WritingSystem): writingSystemIds.Add(change.EntityId); break;
                 case nameof(CustomView): customViewIds.Add(change.EntityId); break;
                 case nameof(Plugin): pluginIds.Add(change.EntityId); break;
@@ -79,6 +81,7 @@ internal static class ActivityChangeInfoResolver
                 case RemovePublicationChange r: publicationIds.Add(r.PublicationId); break;
                 case AddComplexFormTypeChange a: complexFormTypeIds.Add(a.ComplexFormType.Id); break;
                 case RemoveComplexFormTypeChange r: complexFormTypeIds.Add(r.ComplexFormTypeId); break;
+                case ISetCustomFieldTextChange s: customFieldIds.Add(s.FieldId); break;
                 case AddEntryComponentChange a:
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
@@ -123,6 +126,8 @@ internal static class ActivityChangeInfoResolver
         var publications = await LoadNamed<Publication>(db, publicationIds, p => new Publication { Id = p.Id, Name = p.Name });
         var complexFormTypes = await LoadNamed<ComplexFormType>(db, complexFormTypeIds, c => new ComplexFormType { Id = c.Id, Name = c.Name });
         var morphTypes = await LoadNamed<MorphType>(db, morphTypeIds, m => new MorphType { Id = m.Id, Kind = m.Kind, Name = m.Name });
+        var customFields = await LoadNamed<CustomFieldDefinition>(db, customFieldIds,
+            f => new CustomFieldDefinition { Id = f.Id, Class = f.Class, Type = f.Type, Name = f.Name, Label = f.Label });
         var writingSystemsById = await LoadNamed<WritingSystem>(db, writingSystemIds,
             w => new WritingSystem { Id = w.Id, WsId = w.WsId, Name = w.Name, Abbreviation = w.Abbreviation, Font = w.Font, Type = w.Type });
         var customViews = await LoadNamed<CustomView>(db, customViewIds, v => new CustomView { Id = v.Id, Name = v.Name });
@@ -195,6 +200,8 @@ internal static class ActivityChangeInfoResolver
                     return ObjectInfo(Label(cft.Name));
                 case nameof(MorphType) when morphTypes.TryGetValue(id, out var morphType):
                     return ObjectInfo(Label(morphType.Name));
+                case nameof(CustomFieldDefinition) when customFields.TryGetValue(id, out var customField):
+                    return ObjectInfo(CustomFieldLabel(customField));
                 case nameof(WritingSystem) when writingSystemsById.TryGetValue(id, out var ws):
                     return ObjectInfo(NullIfEmpty(ws.Name));
                 case nameof(CustomView) when customViews.TryGetValue(id, out var view):
@@ -251,6 +258,7 @@ internal static class ActivityChangeInfoResolver
             RemovePublicationChange r when publications.TryGetValue(r.PublicationId, out var publication) => Label(publication.Name),
             AddComplexFormTypeChange a when complexFormTypes.TryGetValue(a.ComplexFormType.Id, out var cft) => Label(cft.Name),
             RemoveComplexFormTypeChange r when complexFormTypes.TryGetValue(r.ComplexFormTypeId, out var cft) => Label(cft.Name),
+            ISetCustomFieldTextChange s when customFields.TryGetValue(s.FieldId, out var customField) => CustomFieldLabel(customField),
             // Sense create/delete pair with the ResolveSubject override above: subject is the parent entry
             // headword, target names the sense ("gwa₁ · Added sense senseN").
             CreateSenseChange or DeleteChange<Sense> when senses.TryGetValue(change.EntityId, out var sense) => SenseLabel(sense),
@@ -294,6 +302,8 @@ internal static class ActivityChangeInfoResolver
         // can't be mistaken for a homograph number.
         string? SenseLabel(Sense sense) =>
             Label(sense.Gloss) ?? BestAlternative(sense.Definition, writingSystemOrder, d => Truncate(d?.GetPlainText(), TextSnippetBudget));
+
+        static string? CustomFieldLabel(CustomFieldDefinition field) => NullIfEmpty(field.Label) ?? NullIfEmpty(field.Name);
 
         // The combination of code + name is the standard label for a semantic domain
         string SemanticDomainLabel(SemanticDomain domain) =>
