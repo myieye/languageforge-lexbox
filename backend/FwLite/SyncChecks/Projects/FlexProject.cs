@@ -21,7 +21,12 @@ public class FlexProject(FwDataProject project, FwDataFactory factory, FlexProje
     /// <summary>The state of the last sync, which FwHeadless keeps beside the project</summary>
     public string SyncedStatePath => Path.Combine(project.ProjectsPath, $"{project.Name}_snapshot.json");
 
-    public FwDataMiniLcmApi Open() => factory.GetFwDataMiniLcmApi(project, saveOnDispose: false);
+    public FwDataMiniLcmApi Open()
+    {
+        var api = factory.GetFwDataMiniLcmApi(project, saveOnDispose: false);
+        api.ReadCustomFieldValues = true;
+        return api;
+    }
 
     /// <summary>Changes the project the way FLEx does, without any FwLite code, and closes it.</summary>
     public async Task Edit(Action<ProjectEditor> edit)

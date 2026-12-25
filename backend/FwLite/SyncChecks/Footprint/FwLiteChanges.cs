@@ -86,7 +86,8 @@ public static partial class FwLiteChanges
         var values = new Dictionary<string, string>();
         foreach (var (name, value) in item)
         {
-            if (name == nameof(Entry.Id) || OwnerIds.Contains(name) || name.StartsWith('$') || value is null) continue;
+            // Custom fields are compared when both sides are
+            if (name is nameof(Entry.Id) or nameof(Entry.CustomFields) || OwnerIds.Contains(name) || name.StartsWith('$') || value is null) continue;
             if (value is JsonObject text && SnapshotComparison.IsText(text))
                 foreach (var (ws, alternative) in text) values.Add($"{name}[{ws}]", Text(alternative, ws));
             else values.Add(name, value switch
