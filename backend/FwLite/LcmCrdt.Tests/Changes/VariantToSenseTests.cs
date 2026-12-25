@@ -78,6 +78,18 @@ public class VariantToSenseTests
         ? [items]
         : items.SelectMany(i => Permutations([.. items.Where(x => x != i)]).Select(rest => (int[])[i, .. rest]));
 
+    /// <summary>Also with the query methods of EF Core, which would leave the main entry empty</summary>
+    [Fact]
+    public async Task TheDbContext_ReadsTheMainEntryOfALinkToASense()
+    {
+        await using var s = await Setup.Create();
+        await s.Devices.First.Api.CreateVariant(MiniLcm.Models.Variant.FromEntries(s.Variant, s.Mains[0], s.Senses[0]));
+
+        var link = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(s.Devices.First.DbContext.Variants);
+
+        link.MainEntryId.Should().Be(s.Mains[0].Id);
+    }
+
     /// <summary>The sense leaves, its old entry goes, and another device adds a link without knowing either</summary>
     [Fact]
     public async Task ALinkAddedWhileTheOldEntryGoes_Survives()
