@@ -117,6 +117,14 @@ public static class ReplayKnownFailures
             (WrongValue, "LexEntry.Pronunciations", [("cf1566a28cb7", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
+            "FLEx merged an entry into another. FieldWorks' own merge, which sync uses, reads every custom field of both. liblcm then writes an empty element for one that can have several languages and has no text. No text is changed or lost.",
+            (Damaged, "LexEntry.(custom field) (EmptyVsMissing)", [("f84968209677", 1)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
+            "A linked entry has no headword in the first vernacular writing system. LinqToDB logs \"Mapper has switched to slow mode\", because it can't read a text as bytes. What it then reads is right. The simulator lists it too.",
+            (ErrorLogged, "LinqToDB.Data.DataConnection", [("f84968209677", 4)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives an object a new modified date though nothing in it changed, after a change to other entries",
             (Damaged, "LexEntry.DateModified (nothing else changed)", [("46de7b5cf060", 1), ("594857a4001e", 1)]),
             (Damaged, "ReversalIndex.DateModified (nothing else changed)", [("b6e15dc63109", 2), ("4cebe65071e9", 2), ("6ec6a25d6087", 2)])),
