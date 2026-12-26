@@ -41,5 +41,11 @@ public class FwDataBridgeConfig
     public string TemplatesFolder { get; set; } = Path.Join(ProgramFolder, "Templates");
     public bool AutoMigrateLcmData { get; set; } = false;
 
+    /// <summary>
+    /// Off until the sync compares custom fields: then entries come with null <see cref="MiniLcm.Models.Entry.CustomFields"/>,
+    /// which the sync takes as "not known".
+    /// </summary>
+    public bool ReadCustomFieldValues { get; set; } = false;
+
     public GridifyMapper<ILexEntry> Mapper { get; set; } = EntryFilter.NewMapper(new LexEntryFilterMapProvider());
 }
