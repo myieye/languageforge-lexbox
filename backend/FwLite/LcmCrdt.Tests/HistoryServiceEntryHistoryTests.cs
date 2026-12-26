@@ -26,13 +26,16 @@ public class HistoryServiceEntryHistoryTests : HistoryServiceActivityTestsBase
         }
     }
 
-    [Fact]
-    public async Task GetHistory_IncludesVariantLinksAtEitherEnd()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetHistory_IncludesVariantLinksAtEitherEnd(bool ofASense)
     {
         var variant = await CreateEntry("colour");
         var main = await CreateEntry("color");
         var link = Guid.NewGuid();
-        await DataModel.AddChange(ClientId, new AddVariantChange(link, variant, main), Meta());
+        Guid? sense = ofASense ? await CreateSense(main, "hue", 1) : null;
+        await DataModel.AddChange(ClientId, new AddVariantChange(link, variant, main, sense), Meta());
         await DataModel.AddChange(ClientId, new DeleteChange<Variant>(link), Meta());
 
         foreach (var entryId in new[] { variant, main })
@@ -40,6 +43,7 @@ public class HistoryServiceEntryHistoryTests : HistoryServiceActivityTestsBase
             var history = await Service.GetHistory(entryId);
             history.Select(h => h.change.Change.GetType())
                 .Should().Equal(typeof(CreateEntryChange), typeof(AddVariantChange), typeof(DeleteChange<Variant>));
+            history.Skip(1).Select(h => ((Variant)h.Entity!).MainEntryId).Should().Equal(main, main);
             history[1].Info.Entry!.Headword.Should().Be("colour");
             history[1].Info.Target!.Text.Should().Be("color");
         }

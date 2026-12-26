@@ -80,7 +80,7 @@ public class EntryRestoreService(
             await references.FindMissing(LeftOutPartKind.SemanticDomain, db.SemanticDomains, sense.SemanticDomains, before?.SemanticDomains);
             await references.FindMissing(LeftOutPartKind.PartOfSpeech, db.PartsOfSpeech, [], PartOfSpeechOf(before));
         }
-        var links = await GetLostLinks(history, references, db, entryId, senses.ToDictionary(s => s.Child.Id, s => s.MovedTo ?? s.ParentId));
+        var links = await GetLostLinks(dataModel, history, references, db, entryId, senses.ToDictionary(s => s.Child.Id, s => s.MovedTo ?? s.ParentId));
 
         await using var repo = await repoFactory.CreateRepoAsync();
         var oldHomographNumber = entry.HomographNumber;
@@ -109,7 +109,8 @@ public class EntryRestoreService(
     /// The links from and to the entry. They are added again, because that refuses a link that is a duplicate or closes a loop by now.
     /// So an edit of a variant link that was made before the restore, but arrives after it, is lost.
     /// </summary>
-    private static async Task<IChange[]> GetLostLinks(PartsHistory history,
+    private static async Task<IChange[]> GetLostLinks(DataModel dataModel,
+        PartsHistory history,
         References references,
         LcmCrdtDbContext db,
         Guid entryId,
@@ -128,7 +129,14 @@ public class EntryRestoreService(
         foreach (var link in await history.GetDeleted<Variant>())
         {
             var isOwner = link.VariantEntryId == entryId;
-            if (!isOwner && link.MainEntryId != entryId) continue;
+            var isToRestoredSense = false;
+            if (link.MainSenseId is { } senseId)
+            {
+                link.MainEntryId = (await dataModel.GetLatest<Sense>(senseId))?.EntryId ?? default;
+                // also when the sense was moved to another entry meanwhile
+                isToRestoredSense = restoredSenseEntryIds.ContainsKey(senseId);
+            }
+            if (!isOwner && !isToRestoredSense && link.MainEntryId != entryId) continue;
             if (await FindTarget(link, link.VariantEntryId, link.MainEntryId, link.MainSenseId, isOwner ? LeftOutPartKind.VariantOf : LeftOutPartKind.Variant)
                 is not { } found) continue;
             link.MainEntryId = found.TargetEntryId;
@@ -198,11 +206,8 @@ public class EntryRestoreService(
             var linkEnds = new List<Guid>();
             foreach (var part in parts.Where(p => p.TypeName is nameof(ComplexFormComponent) or nameof(Variant)))
             {
-                switch (await dataModel.GetLatest<IObjectWithId>(part.EntityId))
-                {
-                    case ComplexFormComponent component: linkEnds.AddRange(component.ComplexFormEntryId, component.ComponentEntryId); break;
-                    case Variant variant: linkEnds.AddRange(variant.VariantEntryId, variant.MainEntryId); break;
-                }
+                if (await dataModel.GetLatest<IObjectWithId>(part.EntityId) is { } link)
+                    linkEnds.AddRange(await dataModel.GetEntryIds(link).ToArrayAsync());
             }
 
             var changes = await GetChanges(db, [entryId, .. parts.Select(p => p.EntityId), .. linkEnds]);

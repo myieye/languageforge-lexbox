@@ -220,7 +220,8 @@ public class EntryRestoreTests : IAsyncLifetime
     {
         foreach (var obj in new object[] { entry, entry.Senses[0], entry.Senses[0].ExampleSentences[0], entry.Senses[0].Pictures[0], entry.VariantOf.Single(v => v.MainSenseId is not null) })
         {
-            foreach (var property in obj.GetType().GetProperties().Where(p => p.CanWrite && p.Name != nameof(IObjectWithId.DeletedAt)))
+            // LinkedEntryId is MainEntryId once more, but only for a link without a sense. The entry has one of those too
+            foreach (var property in obj.GetType().GetProperties().Where(p => p.CanWrite && p.Name is not (nameof(IObjectWithId.DeletedAt) or nameof(Variant.LinkedEntryId))))
             {
                 var value = property.GetValue(obj);
                 var isSet = value switch
@@ -763,6 +764,32 @@ public class EntryRestoreTests : IAsyncLifetime
             var link = (await api.GetEntry(variant.Id))!.VariantOf.Should().ContainSingle().Subject;
             (link.MainEntryId, link.MainSenseId).Should().Be((target.Id, senseId));
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task VariantOfASenseThatWasMovedBefore_ComesBackWithTheEntryItIsInNow(bool restoreVariant)
+    {
+        var oldMain = await CreateEntry("old main entry", NewSense("moves"));
+        var main = await CreateEntry("main entry");
+        var variant = await CreateEntry("variant");
+        var senseId = oldMain.Senses[0].Id;
+        await Api.CreateVariant(Variant.FromEntries(variant, oldMain, senseId));
+        await Api.MoveSense(main.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        // The link has nothing to do with this one any more
+        await Api.DeleteEntry(oldMain.Id);
+        (await Service.RestoreEntry(oldMain.Id)).Entry.Variants.Should().BeEmpty();
+        (await Api.GetEntry(variant.Id))!.VariantOf.Should().ContainSingle();
+
+        var deletedId = restoreVariant ? variant.Id : main.Id;
+        await Api.DeleteEntry(deletedId);
+        (await Service.RestoreEntry(deletedId)).LeftOut.Should().BeEmpty();
+
+        var link = (await Api.GetEntry(variant.Id))!.VariantOf.Should().ContainSingle().Subject;
+        (link.MainEntryId, link.MainSenseId).Should().Be((main.Id, senseId));
+        (await Api.GetEntry(main.Id))!.Variants.Should().ContainSingle().Which.VariantEntryId.Should().Be(variant.Id);
+        (await Api.GetEntry(oldMain.Id))!.Variants.Should().BeEmpty();
     }
 
     [Fact]
