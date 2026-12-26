@@ -246,11 +246,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
         crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes), mergedFwDataEntries, crdtApi);
+        crdtChanges += await mergeSync.UndoAgain();
 
         var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
         await RemoveDeletedReferences(crdtEntries, crdtApi);
         // Before the merges are repeated in FieldWorks, which joins the texts of the merged ones
-        customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries);
+        customFields.KeepTextsThatCrdtDidNotTake([.. mergedFwDataEntries.Where(e => !mergeSync.HasUndoneTexts(e.Id))], crdtEntries);
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
         crdtChanges += merged.CrdtChanges;
         fwdataChanges += merged.FwDataChanges;

@@ -627,6 +627,52 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         }
     }
 
+    /// <summary>B had no text at the last sync. The side that merged wrote "dog" there, and the other one changed that of A</summary>
+    [Theory, MemberData(nameof(Cases))]
+    public async Task AChangedText_ThatHasTheWordsOfTheRemainingOne_DoesntReplaceIt(bool inLite, CellarPropertyType type, bool ofASense)
+    {
+        // FieldWorks' own merge leaves those of the merged one out
+        if (!inLite && type == CellarPropertyType.MultiString) return;
+        var (a, b) = ofASense ? ("a1", "b1") : ("A", "B");
+        await Set(FwData, a, type, "cat");
+        await Import();
+
+        await Set(inLite ? FwData : Crdt, a, type, "dog food");
+        await Set(inLite ? Crdt : FwData, b, type, "dog");
+        await Merge(inLite);
+
+        (await SyncedText(type, ofASense)).Should().BeOneOf("dog; dog food", "dog dog food");
+    }
+
+    /// <summary>The sync that brought the merge to FieldWorks stopped before it wrote the snapshot</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndoneAfterAKilledSync_BothHaveTheirOwnTextsAgain(bool isAnotherTextChosen)
+    {
+        foreach (var type in Types)
+        {
+            foreach (var name in new[] { "A", "a1", "B", "b1" }) await Set(FwData, name, type, "text of " + name);
+        }
+        await Import();
+
+        if (isAnotherTextChosen)
+            await MergeInLite("A", "B", result => result.CustomFields!.Texts[Field(CellarPropertyType.String, false)] = new() { ["en"] = new RichString("chosen; text of A", "en") });
+        else await Merge(inLite: true);
+        await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        await Crdt.UndoMergeEntries(Id("A"));
+        await SyncTwice();
+
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+        foreach (var type in Types)
+        foreach (var name in new[] { "A", "B" })
+        {
+            var entry = await Entry(api, name);
+            entry.CustomFields!.Texts[Field(type, false)]["en"].GetPlainText().Should().Be("text of " + name);
+            entry.Senses.Single().CustomFields!.Texts[Field(type, true)]["en"].GetPlainText().Should().Be("text of " + Names[entry.Senses.Single().Id]);
+        }
+    }
+
     /// <summary>FieldWorks repoints them, and the CRDT gets them from there. In the CRDT they don't keep a meaning from being merged</summary>
     [Theory, InlineData(false), InlineData(true)]
     public async Task ReversalEntries_LeadToTheRemainingMeaning(bool inLite)

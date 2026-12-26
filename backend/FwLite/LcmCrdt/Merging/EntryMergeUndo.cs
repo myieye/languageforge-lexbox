@@ -38,6 +38,15 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         return ([.. _changes], _otherEntryIds);
     }
 
+    /// <summary>Only the texts and other values, for a merge whose entry exists again</summary>
+    public async Task<IChange[]> PlanTexts()
+    {
+        var old = await ReadBefore();
+        foreach (var entry in old.OfType<Entry>()) await PutBack(entry);
+        foreach (var sense in old.OfType<Sense>()) await PutBack(sense);
+        return [.. _changes];
+    }
+
     /// <summary>What the merge changed, and all that its senses had: that may have gone to another sense since</summary>
     private async Task<IObjectWithId[]> ReadBefore()
     {
@@ -202,7 +211,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
 
     private async Task<Guid> Follow(Guid id)
     {
-        while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { DeletedAt: not null, MergedIntoId: { } intoId }) id = intoId;
+        while ((id == merged.Id ? merged : await dataModel.GetLatest<IObjectWithId>(id)) is IMergeable { DeletedAt: not null, MergedIntoId: { } intoId }) id = intoId;
         return id;
     }
 
