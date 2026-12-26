@@ -23,6 +23,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         _changes.Add(new JsonPatchChange<Entry>(merged.Id, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)));
         // Each needs what it is in or points at, so that comes first
         foreach (var entry in old.OfType<Entry>()) await PutBack(entry);
+        await TakeBackLists();
         foreach (var sense in old.OfType<Sense>().OrderBy(s => s.Order)) await PutBack(sense);
         foreach (var example in old.OfType<ExampleSentence>()) await PutBack(example);
         foreach (var component in old.OfType<ComplexFormComponent>()) await PutBack(component);
@@ -65,9 +66,36 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         if (now.MorphType == left.MorphType) reverted.MorphType = old.MorphType;
         _changes.AddRange(EntryMerge.Edits(now, reverted));
         _changes.AddRange(customTexts.Revert(now, old, left));
-        _changes.AddRange(Added(now.PublishIn, old.PublishIn, left.PublishIn).Select(id => new RemovePublicationChange(old.Id, id)));
-        _changes.AddRange(Added(now.ComplexFormTypes, old.ComplexFormTypes, left.ComplexFormTypes).Select(id => new RemoveComplexFormTypeChange(old.Id, id)));
         _otherEntryIds.Add(old.Id);
+    }
+
+    private async Task TakeBackLists()
+    {
+        if (await Now<Entry>(await Follow(merged.Id)) is not { } into) return;
+        _changes.AddRange((await OnlyFrom(merged, into, e => e.PublishIn)).Select(id => new RemovePublicationChange(into.Id, id)));
+        _changes.AddRange((await OnlyFrom(merged, into, e => e.ComplexFormTypes)).Select(id => new RemoveComplexFormTypeChange(into.Id, id)));
+        _otherEntryIds.Add(into.Id);
+    }
+
+    /// <summary>What <paramref name="into"/> has because of <paramref name="source"/>, and that neither it nor another one that was merged into it had</summary>
+    private async Task<Guid[]> OnlyFrom<T>(T source, T into, Func<T, IEnumerable<IObjectWithId>> items) where T : class, IMergeable
+    {
+        HashSet<Guid> fromSource = [], fromOthers = [];
+        // It can have come through others, each of which was merged on
+        for (var next = source; next is { DeletedAt: not null, MergedIntoId: { } id, MergedInCommitId: { } commitId }; next = await dataModel.GetLatest<T>(id))
+        {
+            await using var opened = commitId == merged.MergedInCommitId ? null : await dataModel.OpenBeforeCommit(commitId);
+            var beforeMerge = opened ?? before;
+            if (next == source) fromSource.UnionWith(Ids(await beforeMerge.Get<T>(source.Id)));
+            fromOthers.UnionWith(Ids(await beforeMerge.Get<T>(id)));
+            foreach (var otherId in await repo.GetMergedInto(id))
+            {
+                if (otherId != next.Id && await dataModel.GetLatest<T>(otherId) is { DeletedAt: not null } other && other.MergedIntoId == id) fromOthers.UnionWith(Ids(other));
+            }
+        }
+        return [.. Ids(into).Intersect(fromSource).Except(fromOthers)];
+
+        IEnumerable<Guid> Ids(T? obj) => obj is null ? [] : items(obj).Select(i => i.Id);
     }
 
     private async Task PutBack(Sense old)
@@ -98,8 +126,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
             if (now.Order != old.Order) _changes.Add(new Changes.SetOrderChange<Sense>(old.Id, old.Order));
             if (into is null) return;
             _changes.AddRange(pictures.Select(id => new RemoveSensePictureChange(id, into.Id)));
-            var had = await before.Get<Sense>(into.Id);
-            _changes.AddRange(Added(into.SemanticDomains, had?.SemanticDomains ?? [], now.SemanticDomains).Select(id => new RemoveSemanticDomainChange(id, into.Id)));
+            _changes.AddRange((await OnlyFrom(now, into, s => s.SemanticDomains)).Select(id => new RemoveSemanticDomainChange(id, into.Id)));
             _otherEntryIds.Add(into.EntryId);
         }
     }
@@ -181,7 +208,4 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
             else now[ws] = oldText;
         }
     }
-
-    private static IEnumerable<Guid> Added(IEnumerable<IObjectWithId> now, IEnumerable<IObjectWithId> old, IEnumerable<IObjectWithId> left) =>
-        now.Select(i => i.Id).Intersect(left.Select(i => i.Id)).Except(old.Select(i => i.Id));
 }

@@ -104,19 +104,21 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         {
             var copy = entry with { Note = entry.Note.Copy(), LiteralMeaning = entry.LiteralMeaning.Copy(), CustomFields = entry.CustomFields?.Copy(), Senses = [.. entry.Senses.Select(s => s.Copy())] };
             var isChanged = false;
+            var isMergedToo = merges.Entries.Any(m => m.Value == entry.Id && entriesEdited.GetValueOrDefault(m.Key) is { MergedIntoId: not null });
             foreach (var id in From(merges.Entries, entry.Id))
             {
                 if (entriesBefore.TryGetValue(id, out var before) && entriesEdited.TryGetValue(id, out var now)
                     && entriesBefore.TryGetValue(entry.Id, out var intoBefore) && entriesMerged.TryGetValue(entry.Id, out var intoMerged))
-                    isChanged |= MergedTexts.CarryOver(new(before, now), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy), singleTextFields);
+                    isChanged |= MergedTexts.CarryOver(new(before, now, isMergedToo), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy), singleTextFields);
             }
             foreach (var sense in copy.Senses)
             {
+                var isSenseMergedToo = merges.Senses.Any(m => m.Value == sense.Id && sensesEdited.GetValueOrDefault(m.Key) is { MergedIntoId: not null });
                 foreach (var id in From(merges.Senses, sense.Id))
                 {
                     if (sensesBefore.TryGetValue(id, out var before) && sensesEdited.TryGetValue(id, out var now)
                         && sensesBefore.TryGetValue(sense.Id, out var intoBefore) && sensesMerged.TryGetValue(sense.Id, out var intoMerged))
-                        isChanged |= MergedTexts.CarryOver(new(before, now), new MergedTexts.Target<Sense>(intoBefore, intoMerged, sense), singleTextFields);
+                        isChanged |= MergedTexts.CarryOver(new(before, now, isSenseMergedToo), new MergedTexts.Target<Sense>(intoBefore, intoMerged, sense), singleTextFields);
                 }
             }
             return isChanged ? copy : entry;
