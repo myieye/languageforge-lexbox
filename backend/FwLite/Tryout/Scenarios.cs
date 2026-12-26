@@ -220,7 +220,7 @@ public static class Scenarios
                 await a.SetCustomFieldTexts<Entry>(e.Id, e.Id, [new(f.Id, "seh-Zxxx-x-audio", new RichString(uri.ToString(), "seh-Zxxx-x-audio"))]);
             });
             await w.Round("recording in Elder"); await w.Show("srv", "mbuzi");
-            await w.Lite("A", a => a.Merge("nyumba", "mbuzi")); await w.Round("merged"); await w.Show("srv", "mbuzi");
+            await w.Lite("A", a => a.Merge("nyumba", "mbuzi")); await w.Round("merged"); await w.Show("srv", "mbuzi"); File.Copy(w.FwFile, w.FwFile + ".merged");
             await w.Lite("A", (_, s) => Restore(s, "nyumba")); await w.Round("back"); await w.Show("srv", "nyumba", "mbuzi");
         },
         ["classic"] = async w =>
@@ -245,6 +245,13 @@ public static class Scenarios
             await w.Lite("A", a => a.Merge("moto", "maji"));
             w.Fw(c => { var aud = c.WritingSystemFactory.GetWsFromStr("seh-Zxxx-x-audio"); World.Word(c, "moto").CitationForm.set_String(aud, TsStringUtils.MakeString("nyumba.wav", aud)); World.Word(c, "moto").LexemeFormOA.Form.set_String(aud, TsStringUtils.MakeString("mbuzi.wav", aud)); });
             await w.Round("recorded in FieldWorks, merged in Lite"); await w.Show("srv", "moto", "maji");
+        },
+        ["undo-after-picture-by-b"] = async w =>
+        {
+            await w.Lite("A", a => a.Comment("nyumba", "comment on the meaning", true)); await w.Round("comment");
+            await w.Lite("A", a => a.Merge("nyumba", "mbuzi")); await w.Lite("B", b => b.AddPicture("nyumba", "B.png"));
+            await w.Round("merged, B added a picture"); await w.Show("srv", "nyumba", "mbuzi");
+            await w.Lite("A", (_, s) => Restore(s, "nyumba")); await w.Round("undone"); await w.Show("srv", "nyumba", "mbuzi", "nyama", "mwana");
         },
         ["ui"] = _ => Task.CompletedTask, ["ui-phone"] = _ => Task.CompletedTask,
         ["control-fw-deletes"] = async w =>
@@ -290,6 +297,15 @@ public static class Scenarios
 
     public static async Task Run(string[] names, string root, Func<string, ServiceProvider> services, Action seed)
     {
+        if (names is ["random", var first, var count])
+        {
+            for (var seed_ = int.Parse(first); seed_ < int.Parse(first) + int.Parse(count); seed_++)
+            {
+                TableMedia.NoUpload = TableMedia.Unresolved = false;
+                await new RandomLab(new World(root, "random", services), seed_).Run(seed);
+            }
+            return;
+        }
         foreach (var name in names is ["all"] ? All.Keys.ToArray() : names)
         {
             TableMedia.NoUpload = TableMedia.Unresolved = false;
