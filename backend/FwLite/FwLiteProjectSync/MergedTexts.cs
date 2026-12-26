@@ -5,7 +5,7 @@ namespace FwLiteProjectSync;
 
 /// <summary>
 /// When one side merged two entries or senses, the other one can have changed their texts since the last sync.
-/// The merge knows only the old ones, so what was written would be gone on both sides. Headwords aren't carried over: FieldWorks keeps the form of the merged entry.
+/// The merge knows only the old ones, so what was written would be gone on both sides. Of headwords only recordings are carried over: FieldWorks keeps the form of the merged entry.
 /// </summary>
 internal static class MergedTexts
 {
@@ -22,7 +22,9 @@ internal static class MergedTexts
     public static bool CarryOver(Edit<Entry> edit, Target<Entry> into)
     {
         return CarryOver(edit.Before.Note, edit.Now.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, edit.IsMergedToo)
-            | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, edit.IsMergedToo);
+            | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, edit.IsMergedToo)
+            | CarryOver(edit.Before.LexemeForm, edit.Now.LexemeForm, into.Before.LexemeForm, into.Merged.LexemeForm, into.FwData.LexemeForm, edit.IsMergedToo, onlyRecordings: true)
+            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, edit.IsMergedToo, onlyRecordings: true);
     }
 
     /// <inheritdoc cref="CarryOver(Edit{Entry}, Target{Entry})"/>
@@ -32,13 +34,13 @@ internal static class MergedTexts
             | CarryOver(edit.Before.Definition, edit.Now.Definition, into.Before.Definition, into.Merged.Definition, into.FwData.Definition, edit.IsMergedToo);
     }
 
-    private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, bool isMergedToo)
+    private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, bool isMergedToo, bool onlyRecordings = false)
     {
         var isOwn = ReferenceEquals(editBefore, before);
         var isChanged = false;
         foreach (var (ws, text) in editNow.Values)
         {
-            if (string.IsNullOrEmpty(text) || text == Text(editBefore)) continue;
+            if (string.IsNullOrEmpty(text) || text == Text(editBefore) || (onlyRecordings && !ws.IsAudio)) continue;
             // What FieldWorks changed in the one that stays wins as always, unless that is this edit: then it has to find its place in what Lite chose
             var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text && IsJoinedPart(Text(merged), Text(editBefore))) ? Text(merged) : Text(fwData);
             if (Join(current, Text(editBefore), text, Text(before), isOwn, isMergedToo, ws.IsAudio) is not { } joined) continue;
