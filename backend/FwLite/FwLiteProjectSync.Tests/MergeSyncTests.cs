@@ -324,6 +324,26 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         }
     }
 
+    /// <summary>It only changed the text of the word that stays. What was joined to that in Lite can't be lost with it</summary>
+    [Fact]
+    public async Task ATextOfTheRemainingOne_ThatFieldWorksChangedMeanwhile()
+    {
+        foreach (var (entry, sense) in new[] { ("A", "a1"), ("B", "b1") })
+            await Edit(FwData, entry, e => (e.Note["en"], e.Senses[0].Definition["en"]) = (new RichString(entry + " note", "en"), new RichString(sense + " def", "en")));
+        await Sync();
+        await MergeInLite("A", "B", result => (result.Note["en"], result.Senses[0].Gloss["en"], result.Senses[0].Definition["en"]) =
+            (new RichString("B note; A note", "en"), "b1; a1", new RichString("a1 def", "en")), ("a1", "b1"));
+        await Edit(FwData, "B", e => (e.Note["en"], e.Senses[0].Gloss["en"], e.Senses[0].Definition["en"]) =
+            (new RichString("new B note", "en"), "new b1", new RichString("new b1 def", "en")));
+
+        await SyncTwice();
+
+        var b = await Entry(FwData, "B");
+        b.Note["en"].GetPlainText().Should().Be("new B note; A note");
+        b.Senses[0].Gloss["en"].Should().Be("new b1; a1");
+        b.Senses[0].Definition["en"].GetPlainText().Should().Be("new b1 def", "the old text wasn't kept, so both changed it and FieldWorks wins");
+    }
+
     /// <summary>It was the other one's text too, and nobody changed that</summary>
     [Fact]
     public async Task ATextThatBothHad_StaysWhenFieldWorksChangedOne()
