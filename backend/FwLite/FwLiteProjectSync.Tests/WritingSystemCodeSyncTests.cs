@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
+using FwLiteShared.Analytics;
 using LcmCrdt;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
@@ -197,19 +198,57 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         (await FluentActions.Awaiting(Sync).Should().ThrowAsync<WritingSystemCodeException>()).WithMessage("*'es-Latn'*'es'*");
     }
 
+    /// <summary>FieldWorks reads an old code from its settings file as it is, and only shortens it when it makes a new one.</summary>
+    [Fact]
+    public async Task ACodeThatFieldWorksWouldShorten_IsAdded_WhenItsSettingsAreInTheProject()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("es", "Es"));
+        await EditFieldWorksFiles("es", "es-Latn");
+        RemoveInFieldWorks("es-Latn");
+        await ReopenFieldWorks();
+        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en");
+        await _fixture.CrdtApi.CreateWritingSystem(Create("es-Latn", "Lite"));
+        var entryId = (await _fixture.CrdtApi.CreateEntry(new() { LexemeForm = { ["en"] = "a", ["es-Latn"] = "text" } })).Id;
+
+        await Sync();
+        await ReopenFieldWorks();
+
+        foreach (var api in new IMiniLcmApi[] { _fixture.FwDataApi, _fixture.CrdtApi })
+        {
+            (await api.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "es-Latn");
+            (await api.GetEntry(entryId))!.LexemeForm["es-Latn"].Should().Be("text");
+        }
+        // FieldWorks' own settings for it only reach FW Lite with the second sync, as for any writing system added in FW Lite
+        var fw = await Get(_fixture.FwDataApi);
+        var second = await _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, (await GetSnapshot())!);
+        second.FwdataChanges.Should().Be(0);
+        await _fixture.RegenerateAndGetSnapshot();
+        foreach (var api in new IMiniLcmApi[] { _fixture.FwDataApi, _fixture.CrdtApi })
+            (await Get(api)).Should().BeEquivalentTo(fw, options => options.Excluding(ws => ws.Id).Excluding(ws => ws.MaybeId).Excluding(ws => ws.Order)
+                .Excluding(ws => ws.Exemplars)); // never synced
+        var third = await _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, (await GetSnapshot())!);
+        (third.CrdtChanges, third.FwdataChanges).Should().Be((0, 0));
+
+        static async Task<WritingSystem> Get(IMiniLcmApi api) => (await api.GetWritingSystem("es-Latn", WritingSystemType.Vernacular))!;
+    }
+
+    [Fact]
+    public async Task ACodeThatIsSpelledDifferently_StillStopsTheSync_WhenOnlyItsSettingsAreInTheProject()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("pt-BR", "Fw"));
+        RemoveInFieldWorks("pt-BR");
+        await ReopenFieldWorks();
+        await _fixture.CrdtApi.CreateWritingSystem(Create("pt-br", "Lite"));
+
+        (await FluentActions.Awaiting(Sync).Should().ThrowAsync<WritingSystemCodeException>()).WithMessage("*'pt-br'*'pt-BR'*");
+    }
+
     [Fact]
     public async Task AnOrdinaryCodeThatFieldWorksRemoved_IsAddedBack()
     {
         await _fixture.FwDataApi.CreateWritingSystem(Create("de", "De"));
         await Sync();
-        var cache = _fixture.FwDataApi.Cache;
-        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
-        {
-            var all = cache.ServiceLocator.WritingSystems;
-            var de = all.VernacularWritingSystems.Single(ws => ws.Id == "de");
-            all.CurrentVernacularWritingSystems.Remove(de);
-            all.VernacularWritingSystems.Remove(de);
-        });
+        RemoveInFieldWorks("de");
         await ReopenFieldWorks();
         (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en");
 
@@ -244,6 +283,18 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", newCode);
         // liblcm renames a file whose content has another code, and then looks for the code in the SLDR, online
         File.Exists(newFile).Should().BeTrue();
+    }
+
+    private void RemoveInFieldWorks(string code)
+    {
+        var cache = _fixture.FwDataApi.Cache;
+        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            var all = cache.ServiceLocator.WritingSystems;
+            var ws = all.VernacularWritingSystems.Single(ws => ws.Id == code);
+            all.CurrentVernacularWritingSystems.Remove(ws);
+            all.VernacularWritingSystems.Remove(ws);
+        });
     }
 
     private void HideInFieldWorks(string code)
@@ -291,6 +342,14 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         await Sync();
         foreach (var api in new IMiniLcmApi[] { _fixture.FwDataApi, _fixture.CrdtApi })
             (await api.GetEntry(entryId))!.LexemeForm["es-Latn"].Should().Be("text");
+    }
+
+    /// <summary>A code can tell which project it is. Analytics only leaves out what is quoted.</summary>
+    [Fact]
+    public void WritingSystemErrors_DoNotSendCodesToAnalytics()
+    {
+        foreach (var error in new Exception[] { new MissingWritingSystemException("qaa-x-secret"), new WritingSystemCodeException("qaa-x-secret", "qaa-x-Secret") })
+            ErrorScrubber.ScrubMessage(error.Message).Should().NotContainEquivalentOf("secret").And.Contain("<redacted>");
     }
 
     [Fact]
