@@ -272,6 +272,17 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   MoveSenseToEntryChange: () => [{kind: 'moveSense'}],
   // part of moving the sense
   MoveComponentWithSenseChange: () => [],
+  // The parts of a merge and its undo are called by their names, until there is a screen for merging
+  'Merge:Entry': () => [],
+  'Merge:Sense': () => [],
+  'TakeMerged:Entry': () => [],
+  'TakeMerged:Sense': () => [],
+  'Repoint:Sense': () => [],
+  'Repoint:ExampleSentence': () => [],
+  'Repoint:ComplexFormComponent': () => [],
+  'Repoint:Variant': () => [],
+  'Repoint:CommentThread': () => [],
+  UndoSenseMergeChange: () => [],
   MoveExampleSentenceToSenseChange: () => [{kind: 'moveExample'}],
 
   AddEntryComponentChange: () => [{kind: 'componentLink', action: 'add'}],

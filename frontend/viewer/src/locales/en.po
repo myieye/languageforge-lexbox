@@ -1111,6 +1111,14 @@ msgstr "blue"
 msgid "Breadcrumb"
 msgstr "Breadcrumb"
 
+#: src/lib/activity/change-labels.ts
+msgid "Bring back merged meaning"
+msgstr "Bring back merged meaning"
+
+#: src/lib/activity/change-labels.ts
+msgid "Bring back merged sense"
+msgstr "Bring back merged sense"
+
 #. Sidebar menu item
 #: src/project/ProjectSidebar.svelte
 #: src/project/tasks/TaskList.svelte
@@ -3729,6 +3737,22 @@ msgstr "Media file details"
 msgid "Media Manager"
 msgstr "Media Manager"
 
+#: src/lib/activity/change-labels.ts
+msgid "Merge entries"
+msgstr "Merge entries"
+
+#: src/lib/activity/change-labels.ts
+msgid "Merge meanings"
+msgstr "Merge meanings"
+
+#: src/lib/activity/change-labels.ts
+msgid "Merge senses"
+msgstr "Merge senses"
+
+#: src/lib/activity/change-labels.ts
+msgid "Merge words"
+msgstr "Merge words"
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
 msgstr "Microphone"
@@ -3848,6 +3872,14 @@ msgstr "Move"
 msgid "Move {0}"
 msgstr "Move {0}"
 
+#: src/lib/activity/change-labels.ts
+msgid "Move component link in a merge"
+msgstr "Move component link in a merge"
+
+#: src/lib/activity/change-labels.ts
+msgid "Move conversation in a merge"
+msgstr "Move conversation in a merge"
+
 #. Tooltip on a small arrow button on the divider between two side-by-side panels: shrinks or hides the left panel
 #: src/lib/components/ui/resizable/resizable-handle.svelte
 msgid "Move divider left"
@@ -3863,6 +3895,10 @@ msgstr "Move divider right"
 msgid "Move entry to another publication"
 msgstr "Move entry to another publication"
 
+#: src/lib/activity/change-labels.ts
+msgid "Move example in a merge"
+msgstr "Move example in a merge"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move example to another meaning"
@@ -3873,6 +3909,10 @@ msgstr "Move example to another meaning"
 msgid "Move example to another sense"
 msgstr "Move example to another sense"
 
+#: src/lib/activity/change-labels.ts
+msgid "Move meaning in a merge"
+msgstr "Move meaning in a merge"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move meaning to another word"
@@ -3882,10 +3922,18 @@ msgstr "Move meaning to another word"
 msgid "Move reversal entry"
 msgstr "Move reversal entry"
 
+#: src/lib/activity/change-labels.ts
+msgid "Move sense in a merge"
+msgstr "Move sense in a merge"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move sense to another entry"
 msgstr "Move sense to another entry"
+
+#: src/lib/activity/change-labels.ts
+msgid "Move variant link in a merge"
+msgstr "Move variant link in a merge"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -6054,6 +6102,22 @@ msgstr "System"
 msgid "Tailor to this project"
 msgstr "Tailor to this project"
 
+#: src/lib/activity/change-labels.ts
+msgid "Take pictures and domains of merged meaning"
+msgstr "Take pictures and domains of merged meaning"
+
+#: src/lib/activity/change-labels.ts
+msgid "Take pictures and domains of merged sense"
+msgstr "Take pictures and domains of merged sense"
+
+#: src/lib/activity/change-labels.ts
+msgid "Take publications and types of merged entry"
+msgstr "Take publications and types of merged entry"
+
+#: src/lib/activity/change-labels.ts
+msgid "Take publications and types of merged word"
+msgstr "Take publications and types of merged word"
+
 #. Error message
 #: src/project/tasks/TaskView.svelte
 msgid "Task not found: {0}"
@@ -6758,10 +6822,6 @@ msgstr "Update downloading in the background. Restart to apply once it's finishe
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Update failed to install."
 msgstr "Update failed to install."
-
-#: src/lib/activity/change-labels.ts
-msgid "Update variant link"
-msgstr "Update variant link"
 
 #. Error message when update is blocked by permissions
 #: src/lib/updates/UpdateDialogContent.svelte

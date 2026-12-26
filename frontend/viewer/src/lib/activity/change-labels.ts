@@ -21,13 +21,18 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   AddPublicationChange: vt(msg`Add entry to publication`, msg`Add word to publication`),
   RemovePublicationChange: vt(msg`Remove entry from publication`, msg`Remove word from publication`),
   ReplacePublicationChange: vt(msg`Move entry to another publication`, msg`Move word to another publication`),
-  // Sync follows a sense that moved with these two; nobody chose anything
+  // Follows a sense that moved; nobody chose anything
   MoveComponentWithSenseChange: msg`Update component link`,
   AddVariantChange: msg`Add variant`,
   'jsonPatch:Variant': msg`Edit variant`,
   'delete:Variant': msg`Remove variant`,
   AddVariantTypeChange: msg`Add variant type`,
   RemoveVariantTypeChange: msg`Remove variant type`,
+  'Merge:Entry': vt(msg`Merge entries`, msg`Merge words`),
+  // The parts of a merge
+  'TakeMerged:Entry': vt(msg`Take publications and types of merged entry`, msg`Take publications and types of merged word`),
+  'Repoint:ComplexFormComponent': msg`Move component link in a merge`,
+  'Repoint:Variant': msg`Move variant link in a merge`,
   'SetCustomFieldText:Entry': vt(msg`Edit custom field of entry`, msg`Edit custom field of word`),
 
   CreateSenseChange: vt(msg`Add sense`, msg`Add meaning`),
@@ -43,6 +48,10 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   UpdateSensePictureChange: msg`Edit picture`,
   RemoveSensePictureChange: msg`Remove picture`,
   ReorderSensePictureChange: msg`Reorder pictures`,
+  'Merge:Sense': vt(msg`Merge senses`, msg`Merge meanings`),
+  'TakeMerged:Sense': vt(msg`Take pictures and domains of merged sense`, msg`Take pictures and domains of merged meaning`),
+  'Repoint:Sense': vt(msg`Move sense in a merge`, msg`Move meaning in a merge`),
+  UndoSenseMergeChange: vt(msg`Bring back merged sense`, msg`Bring back merged meaning`),
   'SetCustomFieldText:Sense': vt(msg`Edit custom field of sense`, msg`Edit custom field of meaning`),
 
   CreateExampleSentenceChange: msg`Add example`,
@@ -55,6 +64,7 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   RemoveTranslationChange: msg`Remove translation`,
   // Sync repairs old data with it; nobody chose anything
   SetFirstTranslationIdChange: msg`Repair translation`,
+  'Repoint:ExampleSentence': msg`Move example in a merge`,
   'SetCustomFieldText:ExampleSentence': msg`Edit custom field of example`,
 
   'create:remote-resource': msg`Add media file`,
@@ -68,6 +78,7 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   EditUserCommentChange: msg`Edit comment`,
   'delete:UserComment': msg`Delete comment`,
   SetCommentThreadStatusChange: msg`Resolve or reopen conversation`,
+  'Repoint:CommentThread': msg`Move conversation in a merge`,
   'delete:CommentThread': msg`Delete conversation`,
 
   CreatePartOfSpeechChange: msg`Create part of speech`,

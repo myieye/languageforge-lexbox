@@ -58,6 +58,7 @@ const TYPED_SECTIONS: Record<string, ChangeTypeSection> = {
   CreateSenseChange: 'sense',
   MoveSenseToEntryChange: 'sense',
   SetPartOfSpeechChange: 'sense',
+  UndoSenseMergeChange: 'sense',
   AddSemanticDomainChange: 'sense',
   RemoveSemanticDomainChange: 'sense',
   ReplaceSemanticDomainChange: 'sense',
@@ -106,7 +107,7 @@ export const explicitlyGroupedChangeTypes: readonly string[] = Object.keys(TYPED
 
 /** Undefined for a type this version does not know. A test fails for a generated type without a section. */
 export function changeTypeSection(key: string): ChangeTypeSection | undefined {
-  for (const prefix of ['jsonPatch:', 'delete:', 'SetOrderChange:', 'SetParentChange:', 'SetCustomFieldText:', 'uploaded:']) {
+  for (const prefix of ['jsonPatch:', 'delete:', 'SetOrderChange:', 'SetParentChange:', 'SetCustomFieldText:', 'Merge:', 'TakeMerged:', 'Repoint:', 'uploaded:']) {
     if (key.startsWith(prefix)) return SUFFIX_SECTIONS[key.slice(prefix.length)];
   }
   return TYPED_SECTIONS[key];

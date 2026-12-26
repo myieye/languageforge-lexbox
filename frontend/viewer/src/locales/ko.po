@@ -1116,6 +1116,14 @@ msgstr "파란색"
 msgid "Breadcrumb"
 msgstr ""
 
+#: src/lib/activity/change-labels.ts
+msgid "Bring back merged meaning"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Bring back merged sense"
+msgstr ""
+
 #. Sidebar menu item
 #: src/project/ProjectSidebar.svelte
 #: src/project/tasks/TaskList.svelte
@@ -3734,6 +3742,22 @@ msgstr "미디어 파일 세부 정보"
 msgid "Media Manager"
 msgstr "미디어 매니저"
 
+#: src/lib/activity/change-labels.ts
+msgid "Merge entries"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Merge meanings"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Merge senses"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Merge words"
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
 msgstr ""
@@ -3853,6 +3877,14 @@ msgstr "이동"
 msgid "Move {0}"
 msgstr ""
 
+#: src/lib/activity/change-labels.ts
+msgid "Move component link in a merge"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Move conversation in a merge"
+msgstr ""
+
 #. Tooltip on a small arrow button on the divider between two side-by-side panels: shrinks or hides the left panel
 #: src/lib/components/ui/resizable/resizable-handle.svelte
 msgid "Move divider left"
@@ -3868,6 +3900,10 @@ msgstr ""
 msgid "Move entry to another publication"
 msgstr ""
 
+#: src/lib/activity/change-labels.ts
+msgid "Move example in a merge"
+msgstr ""
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move example to another meaning"
@@ -3876,6 +3912,10 @@ msgstr ""
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move example to another sense"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Move meaning in a merge"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -3887,9 +3927,17 @@ msgstr ""
 msgid "Move reversal entry"
 msgstr ""
 
+#: src/lib/activity/change-labels.ts
+msgid "Move sense in a merge"
+msgstr ""
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move sense to another entry"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Move variant link in a merge"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -6059,6 +6107,22 @@ msgstr "시스템"
 msgid "Tailor to this project"
 msgstr ""
 
+#: src/lib/activity/change-labels.ts
+msgid "Take pictures and domains of merged meaning"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Take pictures and domains of merged sense"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Take publications and types of merged entry"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Take publications and types of merged word"
+msgstr ""
+
 #. Error message
 #: src/project/tasks/TaskView.svelte
 msgid "Task not found: {0}"
@@ -6763,10 +6827,6 @@ msgstr "백그라운드에서 업데이트를 다운로드 중입니다. 다운�
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Update failed to install."
 msgstr "업데이트를 설치하지 못했습니다."
-
-#: src/lib/activity/change-labels.ts
-msgid "Update variant link"
-msgstr ""
 
 #. Error message when update is blocked by permissions
 #: src/lib/updates/UpdateDialogContent.svelte
