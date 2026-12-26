@@ -97,6 +97,8 @@ internal sealed class FakeHgHub : ISendReceiveService
         _local.UnionWith(_server);
         if (fault == SendReceiveFault.StopsWithoutReportingAnError)
             return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("Sync failure: Sync stopped before local commit.", new NullProgress()));
+        // Chorus merges all heads. From which one it starts makes no difference here.
+        if (!hasEdits) workingCopy = _local.Except(_local.Append(_serverHead).SelectMany(revision => revision.Parents)).SingleOrDefault(head => head != _serverHead) ?? workingCopy;
         if (hasEdits) workingCopy = Commit(NewRevision(fwdata, commitMessage ?? "sync", workingCopy));
         HasOtherUncommittedFile = false;
         if (hasEdits && fault == SendReceiveFault.ValidationFails)
@@ -157,6 +159,17 @@ internal sealed class FakeHgHub : ISendReceiveService
         _local.Clear();
         _local.UnionWith(_server);
         Update(project, _serverHead);
+    }
+
+    /// <summary>
+    /// Pulls and checks out the server's newest commit instead of ours, with the given project file. LfMergeBridge does that when it rebuilds the file
+    /// after a Send/Receive that was killed while it merged.
+    /// </summary>
+    public void SwitchToServerHead(FwDataProject project, string fwdata)
+    {
+        _local.UnionWith(_server);
+        _workingCopy = _serverHead;
+        File.WriteAllText(project.FilePath, fwdata);
     }
 
     // The same rule as SendReceiveHelpers.ContainsCommit, which has its own tests with a real repository
