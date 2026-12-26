@@ -294,13 +294,9 @@ public static class SendReceiveHelpers
         {
             revisionBefore = (await reader.ReadToEndAsync()).Trim();
         }
-        await Task.Run(() =>
-        {
-            // As at the start of a Send/Receive
-            var repository = new HgRepository(folder, progress);
-            repository.RemoveOldLocks();
-            repository.RecoverFromInterruptedTransactionIfNeeded();
-        });
+        // As at the start of a Send/Receive. But Chorus takes it for a failure if there was something to recover.
+        await Task.Run(() => new HgRepository(folder, progress).RemoveOldLocks());
+        await ExecuteHgSuccess("hg recover", folder, progress, allowedExitCodes: [0, 1], timeoutSeconds: 600);
         // LfMergeBridge commits before it merges or updates, so then nothing is uncommitted. Otherwise the fwdata file may have the only copy of our changes.
         var mustRebuild = revisionBefore == "" || !HasWholeFwData(project)
             || await HgWasStoppedWhileItChangedFiles(folder, progress)
@@ -331,8 +327,9 @@ public static class SendReceiveHelpers
     private static async Task RebuildFwData(string folder, string fdoDataModelVersion, IProgress progress)
     {
         await ThrowIfProjectHasNewerModel(folder, fdoDataModelVersion, progress);
-        // Drops a merge that isn't committed. The next Send/Receive does it again.
-        await ExecuteHgSuccess("hg update --clean .", folder, progress, timeoutSeconds: 600);
+        // Drops a merge that isn't committed. The next Send/Receive does it again. After an interrupted clone there may be no revision yet.
+        var revision = (await CheckedOutRevisions(folder, progress)).FirstOrDefault() ?? "tip";
+        await ExecuteHgSuccess($"hg update --clean {revision}", folder, progress, timeoutSeconds: 600);
         var result = await CallLfMergeBridge("Language_Forge_Clone", new Dictionary<string, string>
         {
             { "fullPathToProject", folder },

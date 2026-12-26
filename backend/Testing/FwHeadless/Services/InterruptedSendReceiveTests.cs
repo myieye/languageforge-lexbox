@@ -164,6 +164,32 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         project.Hg("log -r . -T {desc}").Should().Be("Uploaded file picture.png");
     }
 
+    [Fact]
+    public async Task TheProjectCanBeSynced_WhenItsFirstCloneIsStopped()
+    {
+        using var project = projects.AfterSendReceive.Copy();
+        // hg clones without files first
+        project.Hg("update null");
+        File.Delete(project.FwData.FilePath);
+
+        (await project.Recover()).Should().BeTrue();
+
+        project.FwDataShouldHave("ours, old", "theirs, old");
+    }
+
+    [Fact]
+    public async Task OurChangesAreKept_WhenHgIsStoppedDuringATransaction()
+    {
+        using var project = projects.StoppedBeforeTheCommit.Copy();
+        var journal = Path.Combine(project.FwData.ProjectFolder, ".hg", "store", "journal");
+        await File.WriteAllTextAsync(journal, "");
+
+        (await project.Recover()).Should().BeFalse();
+
+        File.Exists(journal).Should().BeFalse();
+        project.FwDataShouldHave("ours, new", "theirs, old");
+    }
+
     [Theory]
     [InlineData(false)]
     // Pictures are committed at once, so hg can move on although our changes still aren't committed
