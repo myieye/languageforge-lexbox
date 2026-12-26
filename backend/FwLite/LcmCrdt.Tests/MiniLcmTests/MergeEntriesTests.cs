@@ -263,6 +263,39 @@ public class MergeEntriesTests : MergeEntriesTestsBase
         remaining.Senses[0].SemanticDomains.Select(d => d.Id).Should().Equal(Domains[1].Id);
     }
 
+    /// <summary>Both come back, so neither has to leave it for the other</summary>
+    [Fact]
+    public async Task Undo_OfTwoMeaningsWithTheSameDomain_TakesItBack()
+    {
+        await Api.AddSemanticDomainToSense(Source.Senses[1].Id, Domains[0]);
+        await Reload();
+        await Merge(null, (Source.Senses[0], Target.Senses[0]), (Source.Senses[1], Target.Senses[0]));
+
+        await Api.UndoMergeEntries(Source.Id);
+
+        (await Api.GetEntry(Source.Id)).Should().BeEquivalentTo(Source);
+        (await Api.GetEntry(Target.Id)).Should().BeEquivalentTo(Target);
+    }
+
+    [Fact]
+    public async Task Undo_LeavesWhatSomebodyAddedLater_AfterItWasRemovedBetweenTwoMerges()
+    {
+        var last = await CreateEntry("last");
+        var publication = await Api.CreatePublication(new() { Id = Guid.NewGuid(), Name = { { "en", "publication" } } });
+        await Api.AddPublication(Source.Id, publication.Id);
+        await Reload();
+        var source = Source;
+        await Merge();
+        await Api.RemovePublication(Target.Id, publication.Id);
+        (Source, Target) = ((await Api.GetEntry(Target.Id))!, last);
+        await Merge();
+        await Api.AddPublication(last.Id, publication.Id);
+
+        await Api.UndoMergeEntries(source.Id);
+
+        (await Api.GetEntry(last.Id))!.PublishIn.Should().ContainSingle();
+    }
+
     [Fact]
     public async Task Undo_KeepsALaterMorphType()
     {
