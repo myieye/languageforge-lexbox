@@ -8,7 +8,7 @@
   import type {IconClass} from '../lib/icon-class';
   import {useFwLiteConfig} from '../lib/services/service-provider';
   import ProjectDropdown from './ProjectDropdown.svelte';
-  import {t} from 'svelte-i18n-lingui';
+  import {plural, t} from 'svelte-i18n-lingui';
   import ThemePicker from '$lib/components/ThemePicker.svelte';
   import {navigate, useRouter} from 'svelte-routing';
   import type {IProjectModel} from '$lib/dotnet-types';
@@ -18,6 +18,7 @@
   import FeedbackDialog from '$lib/about/FeedbackDialog.svelte';
   import PrivacyDialog from '$lib/about/PrivacyDialog.svelte';
   import SyncDialog from './SyncDialog.svelte';
+  import SyncStatusDot from './sync/SyncStatusDot.svelte';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectStats} from '$project/data';
   import {formatNumber} from '$lib/components/ui/format';
@@ -29,7 +30,7 @@
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import * as Collapsible from '$lib/components/ui/collapsible';
   import {cn} from '$lib/utils';
-  import {PersistedState} from 'runed';
+  import {PersistedState, resource} from 'runed';
   import {confirmLeave} from '$lib/utils/leave-guard';
 
   const config = useFwLiteConfig();
@@ -38,7 +39,30 @@
   const stats = useProjectStats();
   const projectEventBus = useProjectEventBus();
   let syncStatus = $state<SyncStatus>();
-  projectEventBus.onSync(e => syncStatus = e.status);
+  let syncCount = $state(0);
+  projectEventBus.onSync(e => {
+    syncStatus = e.status;
+    syncCount++;
+  });
+  // An edit starts a sync, so counting after each one is enough, and the dot doesn't flash on every edit
+  const unsent = resource([() => projectContext.syncService, () => syncCount], async ([service], _prev, {signal}) => {
+    const count = await service?.countUnsentChanges();
+    signal.throwIfAborted();
+    return count ?? undefined;
+  });
+  const unsentCount = $derived(unsent.error ? undefined : unsent.current);
+  const syncLabel = $derived.by(() => {
+    switch (syncStatus) {
+      case SyncStatus.Offline: return $t`Offline`;
+      case SyncStatus.NotLoggedIn: return $t`Not logged in`;
+      case SyncStatus.NoServer: return $t`No server configured`;
+      case SyncStatus.UnknownError: return $t`Sync failed`;
+    }
+    if (!syncStatus || unsentCount === undefined) return $t`Sync status unknown`;
+    return unsentCount
+      ? $plural(unsentCount, {one: "# change on this device hasn't been sent yet.", other: "# changes on this device haven't been sent yet."})
+      : $t`Synced`;
+  });
 
   async function handleProjectSelect(selectedProject: IProjectModel) {
     if (!await confirmLeave()) return;
@@ -140,31 +164,12 @@
           <Sidebar.Menu>
               {#if features.sync}
                 <Sidebar.MenuItem>
-                  <Sidebar.MenuButton onclick={() => syncDialog?.open()} class="justify-between">
-                    {#snippet tooltipContent()}
-                      {#if syncStatus === SyncStatus.Offline}
-                        <span>{$t`Offline`}</span>
-                      {:else if syncStatus === SyncStatus.NotLoggedIn}
-                        <span>{$t`Not logged in`}</span>
-                      {:else if syncStatus === SyncStatus.NoServer}
-                        <span>{$t`No server configured`}</span>
-                      {:else if syncStatus === SyncStatus.UnknownError}
-                        <span>{$t`Unknown error`}</span>
-                      {:else if syncStatus === SyncStatus.Success}
-                        <span>{$t`Synced`}</span>
-                      {:else}
-                        <span>{$t`Error getting sync status`}</span>
-                      {/if}
-                    {/snippet}
+                  <Sidebar.MenuButton onclick={() => syncDialog?.open()} class="justify-between" tooltipContent={syncLabel}>
                     <div class="flex items-center gap-2">
                       <Icon icon="i-mdi-sync"/>
                       <span>{$t`Sync Changes`}</span>
                     </div>
-                    <div
-                      class="size-2 rounded-full"
-                      class:bg-red-500={syncStatus !== SyncStatus.Success}
-                      class:bg-green-500={syncStatus === SyncStatus.Success}
-                    ></div>
+                    <SyncStatusDot {syncStatus} unsent={unsentCount} label={syncLabel} />
                   </Sidebar.MenuButton>
                 </Sidebar.MenuItem>
               {/if}

@@ -186,6 +186,7 @@ msgstr "Máy chủ {0}"
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr ""
 
+#: src/project/ProjectSidebar.svelte
 #: src/project/sync/UnsentChanges.svelte
 msgid "{num, plural, one {# change on this device hasn't been sent yet.} other {# changes on this device haven't been sent yet.}}"
 msgstr ""
@@ -1900,11 +1901,6 @@ msgstr "Bằng"
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Error checking for updates: {0}"
 msgstr "Kiểm tra lỗi khi cập nhật: {0}"
-
-#. Error notification
-#: src/project/ProjectSidebar.svelte
-msgid "Error getting sync status"
-msgstr "Lỗi khi lấy trạng thái đồng bộ"
 
 #: src/project/tasks/TaskView.svelte
 msgid "Every entry already has this field filled in."
@@ -4626,6 +4622,7 @@ msgstr "Đồng bộ các thay đổi"
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "Đồng bộ hoàn tất. {0} được áp dụng cho FieldWorks Classic. {1} được áp dụng cho FieldWorks Lite."
 
+#: src/project/ProjectSidebar.svelte
 #: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Sync failed"
@@ -4643,6 +4640,11 @@ msgstr ""
 #: src/home/OpenFromFolderItem.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Sync now"
+msgstr ""
+
+#. Tooltip and screen reader text of the dot beside "Sync Changes" in the sidebar, before the first sync has a result
+#: src/project/ProjectSidebar.svelte
+msgid "Sync status unknown"
 msgstr ""
 
 #: src/project/sync/FolderSyncSection.svelte
@@ -5212,7 +5214,6 @@ msgstr "Không rõ"
 
 #. Generic error notification
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/project/ProjectSidebar.svelte
 msgid "Unknown error"
 msgstr "Lỗi không xác định"
 

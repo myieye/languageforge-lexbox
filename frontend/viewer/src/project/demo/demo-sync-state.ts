@@ -4,7 +4,8 @@ import type {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/Sy
 
 /** What a test wants a demo project with a server to report */
 export interface DemoSyncState {
-  status: SyncStatus;
+  /** Left out: no sync has a result yet */
+  status?: SyncStatus;
   unsent: number;
   /** Left out: the server never answers */
   toReceive?: number;

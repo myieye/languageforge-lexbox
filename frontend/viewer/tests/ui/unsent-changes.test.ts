@@ -54,3 +54,30 @@ for (const {name, viewport} of [
     });
   });
 }
+
+for (const {status, unsent, color, says} of [
+  {status: SyncStatus.Success, unsent: 0, color: 'bg-green-500', says: 'Synced'},
+  {status: SyncStatus.Success, unsent: 3, color: 'bg-amber-500', says: threeUnsent},
+  {status: SyncStatus.NoServer, unsent: 0, color: 'bg-muted-foreground', says: 'No server configured'},
+  {status: SyncStatus.Offline, unsent: 3, color: 'bg-red-500', says: 'Offline'},
+]) {
+  test(`the sidebar's dot is ${color} and says "${says}" with status ${status} and ${unsent} unsent`, async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    await page.evaluate(state => window.__PLAYWRIGHT_UTILS__.setSyncState(state), {status, unsent});
+    const button = page.getByRole('button', {name: 'Sync Changes'});
+    await expect(button).toHaveAccessibleName(`Sync Changes ${says}`);
+    await expect(button.getByTitle(says)).toHaveClass(new RegExp(`(^| )${color}( |$)`));
+  });
+}
+
+test("the sidebar's dot claims nothing before the first result, and counts again after every sync", async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setSyncState({unsent: 0}));
+  const button = page.getByRole('button', {name: 'Sync Changes'});
+  await expect(button).toHaveAccessibleName('Sync Changes Sync status unknown');
+
+  for (const {unsent, says} of [{unsent: 0, says: 'Synced'}, {unsent: 3, says: threeUnsent}, {unsent: 0, says: 'Synced'}]) {
+    await page.evaluate(state => window.__PLAYWRIGHT_UTILS__.setSyncState(state), {status: SyncStatus.Success, unsent});
+    await expect(button).toHaveAccessibleName(`Sync Changes ${says}`);
+  }
+});

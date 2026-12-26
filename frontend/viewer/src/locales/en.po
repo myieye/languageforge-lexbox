@@ -181,6 +181,7 @@ msgstr "{0} Server"
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 
+#: src/project/ProjectSidebar.svelte
 #: src/project/sync/UnsentChanges.svelte
 msgid "{num, plural, one {# change on this device hasn't been sent yet.} other {# changes on this device haven't been sent yet.}}"
 msgstr "{num, plural, one {# change on this device hasn't been sent yet.} other {# changes on this device haven't been sent yet.}}"
@@ -1895,11 +1896,6 @@ msgstr "Equals"
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Error checking for updates: {0}"
 msgstr "Error checking for updates: {0}"
-
-#. Error notification
-#: src/project/ProjectSidebar.svelte
-msgid "Error getting sync status"
-msgstr "Error getting sync status"
 
 #: src/project/tasks/TaskView.svelte
 msgid "Every entry already has this field filled in."
@@ -4621,6 +4617,7 @@ msgstr "Sync Changes"
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 
+#: src/project/ProjectSidebar.svelte
 #: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Sync failed"
@@ -4639,6 +4636,11 @@ msgstr "Sync FieldWorks Lite and FieldWorks Classic in Lexbox"
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Sync now"
 msgstr "Sync now"
+
+#. Tooltip and screen reader text of the dot beside "Sync Changes" in the sidebar, before the first sync has a result
+#: src/project/ProjectSidebar.svelte
+msgid "Sync status unknown"
+msgstr "Sync status unknown"
 
 #: src/project/sync/FolderSyncSection.svelte
 #: src/project/sync/SyncMethodList.svelte
@@ -5207,7 +5209,6 @@ msgstr "Unknown"
 
 #. Generic error notification
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/project/ProjectSidebar.svelte
 msgid "Unknown error"
 msgstr "Unknown error"
 

@@ -400,6 +400,22 @@ describe('SyncDialog', () => {
       expect(document.querySelector('.bg-amber-500')).not.toBeNull();
     }, 60_000);
 
+    it.each([
+      [SyncStatus.Success, 0, 'bg-green-500'],
+      [SyncStatus.Success, 3, 'bg-amber-500'],
+      [SyncStatus.Success, undefined, 'bg-muted-foreground'],
+      [SyncStatus.NoServer, undefined, 'bg-muted-foreground'],
+      [undefined, 0, 'bg-muted-foreground'],
+      [SyncStatus.Offline, 0, 'bg-red-500'],
+      [SyncStatus.UnknownError, 3, 'bg-red-500'],
+    ])('with status %s and %s unsent changes, the dot in the list is %s', async (syncStatus, unsent, color) => {
+      const syncService = fakeSyncService();
+      syncService.countUnsentChanges.mockResolvedValue(unsent);
+      await openDialog(syncService, true, syncStatus);
+      await vi.waitFor(() => expect(syncService.countUnsentChanges).toHaveBeenCalled());
+      await vi.waitFor(() => expect([...document.querySelectorAll('.size-2.rounded-full')].map(dot => dot.classList.contains(color))).toEqual([true]));
+    }, 60_000);
+
     it('says nothing when the count is unknown', async () => {
       const syncService = fakeSyncService();
       syncService.countUnsentChanges.mockResolvedValue(undefined);
