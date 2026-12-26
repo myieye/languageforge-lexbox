@@ -56,6 +56,11 @@ public static class ReplayKnownFailures
             "FLEx chose another default font for a writing system. Sync adds the new one to the file, but the old one is still marked as the default there. FwLite users can't choose a font yet.",
             (WrongValue, "(writing system file).special/external-resources", [("594857a4001e", 1)])),
 
+        .. SameBug(KnownFailure.NoIssueFound,
+            "Sync gives new audio the fonts and the spelling dictionary of its text, as FLEx's own button for adding audio does. The FLEx user had set up these two differently. Audio has no text that would use them.",
+            (WrongValue, "(writing system file).special/external-resources", [("cf1566a28cb7", 1)]),
+            (WrongValue, "(shared settings).SpellCheckingId", [("cf1566a28cb7", 1)])),
+
         .. SameBug("#3204",
             "FLEx replaced a writing system that has an old code, which FLEx would shorten today. Sync can't add it back to FLEx under that code, so only FwLite keeps it. On the way back, sync adds the new one to FLEx beside the old one.",
             (DiffersFromImport, "WritingSystems.Analysis (count)", [("547cdc6ee4d9", 1)]),
