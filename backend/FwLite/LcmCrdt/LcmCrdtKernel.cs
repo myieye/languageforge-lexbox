@@ -47,6 +47,12 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    /// <summary>
+    /// Links authored before this version keep the rules they were added with. It has to be the number of the version
+    /// that these rules are released in, and changes with it if the versions are renumbered.
+    /// </summary>
+    public const int ComponentLinksModelVersion = 4;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -470,7 +476,12 @@ public static class LcmCrdtKernel
             .Add(2, "Plugins", v => v
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
-                .Change<DeleteChange<Plugin>>());
+                .Change<DeleteChange<Plugin>>())
+            // no new changes: repairs projects that lost edits an older app stored without being able to read them
+            .AddMajor(3, "Rebuild")
+            .Add(ComponentLinksModelVersion, "Links between entries", v => v
+                //a link takes its entry from its sense, and loops through a sense are kept. Only for links added from this version on
+                .Change<AddEntryComponentChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

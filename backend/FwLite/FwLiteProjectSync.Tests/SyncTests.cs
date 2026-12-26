@@ -1,10 +1,12 @@
 using FluentAssertions.Equivalency;
+using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Media;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Harmony;
 using LcmCrdt.Tests;
+using LexCore.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
@@ -266,6 +268,78 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         var received = await device.Api.GetEntry(survivor.Id);
         received!.Senses.Should().ContainSingle().Which.ExampleSentences.Should().ContainSingle();
         received.Should().BeEquivalentTo(await crdtApi.GetEntry(survivor.Id));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task RebuildingAllSnapshots_LeavesNothingToSync()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pear" } }, Senses = [new Sense { Gloss = { { "en", "Pear" } } }] });
+        await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        // what FwHeadless does after an update, before its next merge
+        var dataModel = _fixture.Services.GetRequiredService<DataModel>();
+        await dataModel.RemoveLocalState("harmony:modelVersions");
+        (await dataModel.ReconcileModelVersions()).FullRegeneration.Should().BeTrue();
+
+        AssertSnapshotsAreEquivalent(projectSnapshot, await crdtApi.TakeProjectSnapshot());
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        result.CrdtChanges.Should().Be(0);
+        result.FwdataChanges.Should().Be(0);
+    }
+
+    /// <summary>
+    /// The server has a commit it couldn't read, so neither its projected tables nor FieldWorks got the edit. The rebuild
+    /// reads it. FieldWorks then gets the edit, unless somebody changed the same field in FieldWorks since.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Category", "Integration")]
+    public async Task AnEditThatARebuildRepairs_ReachesFieldWorksUnlessItIsOlder(bool changedInFieldWorksSince)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var senseId = _testEntry.Senses[0].Id;
+        async Task Edit(IMiniLcmApi api, string text)
+        {
+            var before = (await api.GetSense(senseId))!;
+            var after = before.Copy();
+            after.Definition["en"] = new RichString(text, "en");
+            await api.UpdateSense(_testEntry.Id, before, after);
+        }
+        async Task<string?> Definition(IMiniLcmApi api) => (await api.GetSense(senseId))!.Definition["en"].GetPlainText();
+
+        await _syncService.Import(crdtApi, fwdataApi);
+        await Edit(crdtApi, "repaired");
+        await using (var dbContext = await _fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync())
+        {
+            var original = await Definition(fwdataApi);
+            await dbContext.Database.ExecuteSqlAsync($"UPDATE Snapshots SET Entity = replace(Entity, 'repaired', {original})");
+            await dbContext.Database.ExecuteSqlAsync($"UPDATE Sense SET Definition = replace(Definition, 'repaired', {original})");
+        }
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        if (changedInFieldWorksSince)
+        {
+            await Edit(fwdataApi, "newer");
+            await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+            projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        }
+
+        var dataModel = _fixture.Services.GetRequiredService<DataModel>();
+        await dataModel.RemoveLocalState("harmony:modelVersions");
+        await dataModel.ReconcileModelVersions();
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        var expected = changedInFieldWorksSince ? "newer" : "repaired";
+        (await Definition(crdtApi)).Should().Be(expected);
+        (await Definition(fwdataApi)).Should().Be(expected);
+        result.CrdtChanges.Should().Be(0);
+        result.FwdataChanges.Should().Be(changedInFieldWorksSince ? 0 : 1);
     }
 
     [Fact]
@@ -848,6 +922,97 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
         //one of the entries will be created first, it will try to create the reference to the other but it won't exist yet
         await _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, projectSnapshot);
+    }
+
+    private Task<SyncResult> SyncAgain(ProjectSnapshot snapshot) =>
+        _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot);
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AComponentLiblcmRefuses_IsRemovedFromTheCrdtByTheNextSync()
+    {
+        // The CRDT doesn't know about variants, so it can't see that this component closes a loop
+        var variant = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "variant" } } });
+        var main = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "main" } } });
+        await _fixture.FwDataApi.Cache.DoUsingNewOrCurrentUOW("Add variant", "Remove variant", () =>
+        {
+            _fixture.FwDataApi.EntriesRepository.GetObject(variant.Id)
+                .MakeVariantOf(_fixture.FwDataApi.EntriesRepository.GetObject(main.Id), null);
+            return ValueTask.CompletedTask;
+        });
+        await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await _fixture.CrdtApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(main, variant));
+
+        await SyncAgain(snapshot);
+        (await _fixture.FwDataApi.GetEntry(main.Id))!.Components.Should().BeEmpty();
+
+        await SyncAgain(await _fixture.RegenerateAndGetSnapshot());
+        (await _fixture.CrdtApi.GetEntry(main.Id))!.Components.Should().BeEmpty();
+        _fixture.FwDataApi.EntriesRepository.GetObject(variant.Id).VariantEntryRefs.Should().ContainSingle();
+
+        var third = await SyncAgain(await _fixture.RegenerateAndGetSnapshot());
+        third.CrdtChanges.Should().Be(0);
+        third.FwdataChanges.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("a", "b")]
+    [InlineData("b", "a")]
+    [Trait("Category", "Integration")]
+    public async Task ALinkToASenseThatMovedInTheCrdt_StaysInFwData(string from, string to)
+    {
+        var senseId = Guid.NewGuid();
+        var complexForm = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "complex form" } } });
+        var oldOwner = await _fixture.FwDataApi.CreateEntry(new()
+        {
+            LexemeForm = { { "en", from } },
+            Senses = [new Sense { Id = senseId, Gloss = { { "en", "moves" } } }]
+        });
+        var newOwner = await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", to } } });
+        await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await _fixture.CrdtApi.SubmitMoveSense(newOwner.Id, senseId, new(null, null), MoveKind.Reparent);
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, oldOwner, senseId));
+
+        await SyncAgain(snapshot);
+        (await _fixture.FwDataApi.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(newOwner.Id);
+        await SyncAgain(await _fixture.RegenerateAndGetSnapshot());
+
+        (await _fixture.FwDataApi.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
+        (await _fixture.CrdtApi.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(newOwner.Id);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ALoopThroughASense_StaysInFwData()
+    {
+        async Task<Entry> CreateEntry(string headword) => await _fixture.FwDataApi.CreateEntry(new()
+        {
+            LexemeForm = { { "en", headword } },
+            Senses = [new Sense { Gloss = { { "en", headword } } }]
+        });
+        var a = await CreateEntry("a");
+        var b = await CreateEntry("b");
+        var c = await CreateEntry("c");
+        // the order liblcm accepts
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(a, b, b.Senses[0].Id));
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(b, c));
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(c, a));
+
+        await _fixture.SyncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        for (var i = 0; i < 2; i++)
+        {
+            var result = await SyncAgain(await _fixture.RegenerateAndGetSnapshot());
+            result.CrdtChanges.Should().Be(0);
+            result.FwdataChanges.Should().Be(0);
+        }
+
+        foreach (var entry in new[] { a, b, c })
+        {
+            (await _fixture.FwDataApi.GetEntry(entry.Id))!.Components.Should().ContainSingle();
+            (await _fixture.CrdtApi.GetEntry(entry.Id))!.Components.Should().ContainSingle();
+        }
     }
 
     [Fact]
