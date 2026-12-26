@@ -130,6 +130,9 @@ public class SyncResultsProcessor(
             {
                 case MoveSenseToEntryChange move:
                     yield return (await dataModel.GetBeforeCommit<Sense>(commit.Id, move.EntityId))?.EntryId;
+                    // Its variants show its entry, but aren't changed themselves
+                    await foreach (var variant in dataModel.QueryLatest<Variant>(q => q.Where(v => v.MainSenseId == move.EntityId)))
+                        yield return variant.VariantEntryId;
                     break;
                 case MoveExampleSentenceToSenseChange move:
                     var example = await dataModel.GetBeforeCommit<ExampleSentence>(commit.Id, move.EntityId);
@@ -155,6 +158,10 @@ public class SyncResultsProcessor(
             case ComplexFormComponent complexFormComponent:
                 yield return complexFormComponent.ComplexFormEntryId;
                 yield return complexFormComponent.ComponentEntryId;
+                break;
+            case Variant variant:
+                yield return variant.VariantEntryId;
+                yield return variant.LinkedEntryId ?? (await dataModel.GetLatest<Sense>(variant.MainSenseId!.Value))?.EntryId;
                 break;
             default:
                 break;

@@ -15,6 +15,7 @@ namespace LcmCrdt.MiniLcmImp;
 public class CrdtEntryApi(
     MiniLcmRepositoryFactory repoFactory,
     HarmonyChangeWriter harmonyChangeWriter,
+    CrdtVariantTypesApi variantTypesApi,
     ILogger<CrdtEntryApi> logger)
 {
     // Flush threshold (in accumulated IChange records) for BulkCreateEntries; internal so tests can force multi-batch behavior.
@@ -70,6 +71,7 @@ public class CrdtEntryApi(
         await foreach (var entry in entries)
         {
             entryCount++;
+            if (HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
             changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds));
             createdEntryIds.Add(entry.Id);
             if (changeList.Count > BulkCreateBatchSize)
@@ -87,6 +89,8 @@ public class CrdtEntryApi(
 
         logger.LogInformation("Added {Count} entries", entryCount);
     }
+
+    private static bool HasVariants(Entry entry) => entry.VariantOf.Count > 0 || entry.Variants.Count > 0;
 
     private IEnumerable<IChange> CreateEntryChanges(Entry entry,
         Dictionary<Guid, SemanticDomain> semanticDomains,
@@ -129,6 +133,12 @@ public class CrdtEntryApi(
                 yield return change;
             }
         }
+        //after the senses, because a variant can link to one. As for components, the entry that is created last adds the link
+        foreach (var variant in entry.VariantOf.Where(v => createdEntryIds.Contains(v.MainEntryId))
+                     .Concat(entry.Variants.Where(v => createdEntryIds.Contains(v.VariantEntryId))))
+        {
+            yield return new AddVariantChange(variant);
+        }
     }
 
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
@@ -164,6 +174,7 @@ public class CrdtEntryApi(
                 entry.PublishIn.Add(mainPublication);
             }
         }
+        if (options.IncludeComplexFormsAndComponents && HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
         await harmonyChangeWriter.AddChanges((IEnumerable<IChange>)[
             new CreateEntryChange(entry),
             ..homographPromotionChange is null ? [] : new[] { homographPromotionChange },
@@ -181,7 +192,8 @@ public class CrdtEntryApi(
             ..options.IncludeComplexFormsAndComponents ?
                 await ToComplexFormComponents(entry.ComplexForms).ToArrayAsync() :
                 Enumerable.Empty<AddEntryComponentChange>(),
-            ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync()
+            ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync(),
+            ..options.IncludeComplexFormsAndComponents ? ToVariants() : []
         ]);
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
 
@@ -227,6 +239,14 @@ public class CrdtEntryApi(
                 }
             }
         }
+
+        IEnumerable<AddVariantChange> ToVariants() => entry.VariantOf.Concat(entry.Variants)
+            .Select(v => new AddVariantChange(v with
+            {
+                Id = Guid.NewGuid(),
+                VariantEntryId = v.VariantEntryId == default ? entry.Id : v.VariantEntryId,
+                MainEntryId = v.MainEntryId == default ? entry.Id : v.MainEntryId
+            }));
 
         async IAsyncEnumerable<AddComplexFormTypeChange> ToComplexFormTypes(IList<ComplexFormType> complexFormTypes)
         {

@@ -225,7 +225,32 @@ public static class NfcTestData
             LiteralMeaning = CreateNfcRichMultiString(),
             Note = CreateNfcRichMultiString(),
             Components = [CreateNfcComplexFormComponent()],
-            ComplexForms = [CreateNfcComplexFormComponent()]
+            ComplexForms = [CreateNfcComplexFormComponent()],
+            VariantOf = [CreateNfcVariant()],
+            Variants = [CreateNfcVariant()]
+        };
+    }
+
+    public static VariantType CreateNfcVariantType()
+    {
+        return new()
+        {
+            Id = Guid.NewGuid(),
+            Name = CreateNfcMultiString()
+        };
+    }
+
+    public static Variant CreateNfcVariant()
+    {
+        return new()
+        {
+            Id = Guid.NewGuid(),
+            VariantEntryId = Guid.NewGuid(),
+            VariantHeadword = Nfc,
+            MainEntryId = Guid.NewGuid(),
+            MainHeadword = Nfc,
+            Comment = CreateNfcRichMultiString(),
+            Types = [new VariantTypeRef { Id = Guid.NewGuid() }]
         };
     }
 }

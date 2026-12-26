@@ -2,4 +2,4 @@
 1 major Regenerate snapshots: jsonPatch:ExampleSentence invalidates from 0
 2 Plugins: CreatePluginChange, EditPluginChange, delete:Plugin
 3 major Rebuild: 
-4 Links between entries: AddEntryComponentChange
+4 Links between entries: AddEntryComponentChange, AddVariantChange, AddVariantTypeChange, CreateVariantTypeChange, MoveComponentWithSenseChange, RemoveVariantTypeChange, delete:Variant, delete:VariantType, jsonPatch:Variant, jsonPatch:VariantType

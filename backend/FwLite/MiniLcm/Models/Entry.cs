@@ -29,6 +29,16 @@ public record Entry : IObjectWithId<Entry>
 
     public virtual List<ComplexFormType> ComplexFormTypes { get; set; } = [];
 
+    /// <summary>
+    /// This entry is a variant of these entries or senses
+    /// </summary>
+    public virtual List<Variant> VariantOf { get; set; } = [];
+
+    /// <summary>
+    /// These are variants of this entry or of one of its senses
+    /// </summary>
+    public virtual List<Variant> Variants { get; set; } = [];
+
     public virtual List<Publication> PublishIn { get; set; } = [];
 
     public const string UnknownHeadword = "(Unknown)";
@@ -95,6 +105,8 @@ public record Entry : IObjectWithId<Entry>
             [
                 ..ComplexFormTypes.Select(cft => cft.Copy())
             ],
+            VariantOf = [..VariantOf.Select(v => v.Copy())],
+            Variants = [..Variants.Select(v => v.Copy())],
             PublishIn = [ ..PublishIn.Select(p => p.Copy())]
         };
     }
@@ -107,18 +119,4 @@ public record Entry : IObjectWithId<Entry>
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
     }
-}
-
-public class Variants
-{
-    public Guid Id { get; set; }
-    public IList<ComplexFormComponent> VariantsOf { get; set; } = [];
-    public IList<VariantType> Types { get; set; } = [];
-}
-
-
-public class VariantType
-{
-    public required Guid Id { get; set; }
-    public required MultiString Name { get; set; }
 }

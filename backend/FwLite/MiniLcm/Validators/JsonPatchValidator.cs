@@ -20,6 +20,27 @@ internal static class JsonPatchValidator
         });
     }
 
+    /// <param name="allowedPaths">A path ending in <c>/*</c> allows everything below it, but not the property itself</param>
+    public static IRuleBuilderOptionsConditions<UpdateObjectInput<T>, JsonPatchDocument<T>> OnlyChanges<T>(
+        this IRuleBuilder<UpdateObjectInput<T>, JsonPatchDocument<T>> builder,
+        params string[] allowedPaths
+    ) where T : class
+    {
+        return builder.Custom((document, context) =>
+        {
+            // A move also changes the path it takes the value from
+            var changed = document.Operations.SelectMany(o => string.IsNullOrEmpty(o.From) ? [o.Path] : new[] { o.Path, o.From });
+            foreach (var path in changed.Where(p => !allowedPaths.Any(allowed => Matches(p, allowed))))
+                context.AddFailure(path ?? "", "Not allowed to update " + path);
+        });
+
+        static bool Matches(string? path, string allowed)
+        {
+            if (!allowed.EndsWith("/*")) return string.Equals(path, allowed, StringComparison.OrdinalIgnoreCase);
+            return path?.Length >= allowed.Length && path.StartsWith(allowed[..^1], StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     public static IRuleBuilderOptionsConditions<UpdateObjectInput<T>, JsonPatchDocument<T>> DoesNotChangePropertyTo<T, V>(
         this IRuleBuilder<UpdateObjectInput<T>, JsonPatchDocument<T>> builder,
         string propertyName,

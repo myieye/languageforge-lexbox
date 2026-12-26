@@ -42,6 +42,8 @@ internal static class ActivityChangeInfoResolver
         var semanticDomainIds = new HashSet<Guid>();
         var publicationIds = new HashSet<Guid>();
         var complexFormTypeIds = new HashSet<Guid>();
+        var variantIds = new HashSet<Guid>();
+        var variantTypeIds = new HashSet<Guid>();
         var morphTypeIds = new HashSet<Guid>();
         var writingSystemIds = new HashSet<Guid>();
         var customViewIds = new HashSet<Guid>();
@@ -61,6 +63,8 @@ internal static class ActivityChangeInfoResolver
                 case nameof(SemanticDomain): semanticDomainIds.Add(change.EntityId); break;
                 case nameof(Publication): publicationIds.Add(change.EntityId); break;
                 case nameof(ComplexFormType): complexFormTypeIds.Add(change.EntityId); break;
+                case nameof(Variant): variantIds.Add(change.EntityId); break;
+                case nameof(VariantType): variantTypeIds.Add(change.EntityId); break;
                 case nameof(MorphType): morphTypeIds.Add(change.EntityId); break;
                 case nameof(WritingSystem): writingSystemIds.Add(change.EntityId); break;
                 case nameof(CustomView): customViewIds.Add(change.EntityId); break;
@@ -79,6 +83,8 @@ internal static class ActivityChangeInfoResolver
                 case RemovePublicationChange r: publicationIds.Add(r.PublicationId); break;
                 case AddComplexFormTypeChange a: complexFormTypeIds.Add(a.ComplexFormType.Id); break;
                 case RemoveComplexFormTypeChange r: complexFormTypeIds.Add(r.ComplexFormTypeId); break;
+                case AddVariantTypeChange a: variantTypeIds.Add(a.VariantTypeId); break;
+                case RemoveVariantTypeChange r: variantTypeIds.Add(r.VariantTypeId); break;
                 case AddEntryComponentChange a:
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
@@ -110,6 +116,14 @@ internal static class ActivityChangeInfoResolver
             entryIds.Add(component.ComponentEntryId);
         }
 
+        var variants = await LoadWithRecovery(db, variantIds, LoadVariants);
+        foreach (var variant in variants.Values)
+        {
+            entryIds.Add(variant.VariantEntryId);
+            if (variant.MainSenseId is { } mainSenseId) senseIds.Add(mainSenseId);
+            else entryIds.Add(variant.MainEntryId);
+        }
+
         var examples = await LoadWithRecovery(db, exampleIds, LoadExamples);
         foreach (var example in examples.Values) senseIds.Add(example.SenseId);
         var senses = await LoadWithRecovery(db, senseIds, LoadSenses);
@@ -122,6 +136,7 @@ internal static class ActivityChangeInfoResolver
         var semanticDomains = await LoadWithRecovery(db, semanticDomainIds, LoadSemanticDomains);
         var publications = await LoadNamed<Publication>(db, publicationIds, p => new Publication { Id = p.Id, Name = p.Name });
         var complexFormTypes = await LoadNamed<ComplexFormType>(db, complexFormTypeIds, c => new ComplexFormType { Id = c.Id, Name = c.Name });
+        var variantTypes = await LoadNamed<VariantType>(db, variantTypeIds, t => new VariantType { Id = t.Id, Name = t.Name });
         var morphTypes = await LoadNamed<MorphType>(db, morphTypeIds, m => new MorphType { Id = m.Id, Kind = m.Kind, Name = m.Name });
         var writingSystemsById = await LoadNamed<WritingSystem>(db, writingSystemIds,
             w => new WritingSystem { Id = w.Id, WsId = w.WsId, Name = w.Name, Abbreviation = w.Abbreviation, Font = w.Font, Type = w.Type });
@@ -158,7 +173,7 @@ internal static class ActivityChangeInfoResolver
             Changes.SetOrderChange<ExampleSentence> when examples.TryGetValue(change.EntityId, out var ex) && senses.TryGetValue(ex.SenseId, out var exSense) =>
                 new ActivityChangeInfo(EntryName(exSense.EntryId), SenseName(exSense), Target: TextTarget(ExampleSnippet(ex.Sentence, writingSystemOrder))),
             Changes.SetOrderChange<ComplexFormComponent> when components.TryGetValue(change.EntityId, out var comp) =>
-                new ActivityChangeInfo(EntryName(comp.ComplexFormEntryId), Target: ComponentTarget(comp.ComponentEntryId)),
+                new ActivityChangeInfo(EntryName(comp.ComplexFormEntryId), Target: EntryTarget(comp.ComponentEntryId)),
             _ => null
         };
 
@@ -185,6 +200,8 @@ internal static class ActivityChangeInfoResolver
                     return new ActivityChangeInfo(EntryName(exSense.EntryId), SenseName(exSense));
                 case nameof(ComplexFormComponent) when components.TryGetValue(id, out var component):
                     return new ActivityChangeInfo(EntryName(component.ComplexFormEntryId));
+                case nameof(Variant) when variants.TryGetValue(id, out var variant):
+                    return new ActivityChangeInfo(EntryName(variant.VariantEntryId));
                 case nameof(PartOfSpeech) when partsOfSpeech.TryGetValue(id, out var pos):
                     return ObjectInfo(Label(pos.Name));
                 case nameof(SemanticDomain) when semanticDomains.TryGetValue(id, out var domain):
@@ -193,6 +210,8 @@ internal static class ActivityChangeInfoResolver
                     return ObjectInfo(Label(publication.Name));
                 case nameof(ComplexFormType) when complexFormTypes.TryGetValue(id, out var cft):
                     return ObjectInfo(Label(cft.Name));
+                case nameof(VariantType) when variantTypes.TryGetValue(id, out var variantType):
+                    return ObjectInfo(Label(variantType.Name));
                 case nameof(MorphType) when morphTypes.TryGetValue(id, out var morphType):
                     return ObjectInfo(Label(morphType.Name));
                 case nameof(WritingSystem) when writingSystemsById.TryGetValue(id, out var ws):
@@ -227,18 +246,22 @@ internal static class ActivityChangeInfoResolver
         ActivityTarget? ResolveTarget(ChangeEntity<IChange> change) => change.Change switch
         {
             // Component links resolve the component being linked (the change's subject is the complex form).
-            AddEntryComponentChange a => ComponentTarget(a.ComponentEntryId),
+            AddEntryComponentChange a => EntryTarget(a.ComponentEntryId),
             // A deleted component link (e.g. "Removed component"): name the component from the recovered link.
             _ when change.Change.EntityType == typeof(ComplexFormComponent)
-                   && components.TryGetValue(change.EntityId, out var link) => ComponentTarget(link.ComponentEntryId),
+                   && components.TryGetValue(change.EntityId, out var link) => EntryTarget(link.ComponentEntryId),
+            AddVariantTypeChange or RemoveVariantTypeChange => TextTarget(TargetLabel(change)),
+            // The subject is the variant, so name what it's a variant of
+            _ when change.Change.EntityType == typeof(Variant)
+                   && variants.TryGetValue(change.EntityId, out var variant) => EntryTarget(variant.MainSenseId is { } mainSenseId ? senses.GetValueOrDefault(mainSenseId)?.EntryId ?? default : variant.MainEntryId),
             _ => TextTarget(TargetLabel(change))
         };
 
         static ActivityTarget? TextTarget(string? text) => text is null ? null : new ActivityTarget(text);
 
-        ActivityTarget? ComponentTarget(Guid componentEntryId) =>
-            entries.TryGetValue(componentEntryId, out var component) && PlainHeadword(component) is { } headword
-                ? new ActivityTarget(headword, component.HomographNumber)
+        ActivityTarget? EntryTarget(Guid entryId) =>
+            entries.TryGetValue(entryId, out var entry) && PlainHeadword(entry) is { } headword
+                ? new ActivityTarget(headword, entry.HomographNumber)
                 : null;
 
         // The item a change references (the part of speech set, the domain/publication/type removed).
@@ -251,6 +274,8 @@ internal static class ActivityChangeInfoResolver
             RemovePublicationChange r when publications.TryGetValue(r.PublicationId, out var publication) => Label(publication.Name),
             AddComplexFormTypeChange a when complexFormTypes.TryGetValue(a.ComplexFormType.Id, out var cft) => Label(cft.Name),
             RemoveComplexFormTypeChange r when complexFormTypes.TryGetValue(r.ComplexFormTypeId, out var cft) => Label(cft.Name),
+            AddVariantTypeChange a when variantTypes.TryGetValue(a.VariantTypeId, out var type) => Label(type.Name),
+            RemoveVariantTypeChange r when variantTypes.TryGetValue(r.VariantTypeId, out var type) => Label(type.Name),
             // Sense create/delete pair with the ResolveSubject override above: subject is the parent entry
             // headword, target names the sense ("gwa₁ · Added sense senseN").
             CreateSenseChange or DeleteChange<Sense> when senses.TryGetValue(change.EntityId, out var sense) => SenseLabel(sense),
@@ -419,6 +444,15 @@ internal static class ActivityChangeInfoResolver
             })
             .ToListAsyncLinqToDB();
         return loaded.ToDictionary(c => c.Id);
+    }
+
+    private static async Task<Dictionary<Guid, Variant>> LoadVariants(ICrdtDbContext db, HashSet<Guid> ids)
+    {
+        if (ids.Count == 0) return [];
+        var loaded = await db.Set<Variant>().Where(v => ids.Contains(v.Id))
+            .Select(v => new Variant { Id = v.Id, VariantEntryId = v.VariantEntryId, MainEntryId = v.MainEntryId, MainSenseId = v.MainSenseId })
+            .ToListAsyncLinqToDB();
+        return loaded.ToDictionary(v => v.Id);
     }
 
     private static async Task<Dictionary<Guid, SemanticDomain>> LoadSemanticDomains(ICrdtDbContext db, HashSet<Guid> ids)
