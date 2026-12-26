@@ -48,7 +48,7 @@ public class LocalSyncHostTests : IAsyncLifetime
     {
         await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "banana" } });
         // the joiner synced with Lexbox before joining, so its commits carry a Lexbox sync date
-        await _joiner.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow);
+        await MarkAllCommitsSynced(_joiner);
 
         await _joiner.DataModel.SyncWith(HostWire());
 

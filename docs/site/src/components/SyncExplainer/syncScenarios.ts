@@ -179,13 +179,13 @@ export const SCENARIOS: Scenario[] = [
         t1: 'liteCopy',
         legs: ['leg1'],
         badge: 'auto',
-        text: 'Once you’re back online, FieldWorks Lite sends everything to Lexbox at its next sync: after your next edit, when you open the project, or when you press Auto syncing.',
+        text: 'Once you’re back online, FieldWorks Lite sends everything to Lexbox at its next sync: after your next edit, when you open the project, or when you press Sync now.',
       },
       {
         t1: 'liteCopy',
         check: ['liteCopy'],
         badge: 'done',
-        text: 'You never have to remember what you changed offline. To be sure it all went out, open Sync Changes, tap Other FieldWorks Lite users and check that it says Up to date.',
+        text: 'You never have to remember what you changed offline. To be sure it all went out, open Sync Changes and check that it says All changes on this device have been sent.',
       },
     ],
   },
@@ -298,11 +298,11 @@ export const LEG_TRIGGERS: Record<LegId, string> & {offline: string} = {
 export const TRIGGER_INFO: Record<LegId, {title: string; body: string}> = {
   leg1: {
     title: 'Automatic',
-    body: 'Runs by itself after every edit and when you open the project. Nothing you have to press (Auto syncing under Other FieldWorks Lite users just runs it now).',
+    body: 'Runs by itself after every edit and when you open the project. Nothing you have to press (Sync now under Other FieldWorks Lite users just runs it now).',
   },
   leg2: {
     title: 'Sync in FieldWorks Classic (in Lexbox)',
-    body: 'In FieldWorks Lite: Sync Changes → FieldWorks Classic (in Lexbox) → Sync. Not Auto syncing under Other FieldWorks Lite users, which only moves changes between your device and Lexbox. People in the FieldWorks Lite beta also have “Sync FieldWorks Lite” on the project page on lexbox.org.',
+    body: 'In FieldWorks Lite: Sync Changes → FieldWorks Classic (in Lexbox) → Sync. Not Sync now under Other FieldWorks Lite users, which only moves changes between your device and Lexbox. People in the FieldWorks Lite beta also have “Sync FieldWorks Lite” on the project page on lexbox.org.',
   },
   leg3: {
     title: 'Send/Receive',

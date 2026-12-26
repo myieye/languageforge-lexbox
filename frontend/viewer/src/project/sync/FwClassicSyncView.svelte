@@ -29,7 +29,7 @@
     onLoginStatusChange = () => {},
     onSyncedAndUpToDate = () => {},
   }: {
-    syncStatus: SyncStatus;
+    syncStatus?: SyncStatus;
     server?: ILexboxServer;
     /** Which sync is running, shared across the dialog so only one runs at a time */
     syncing?: SyncTarget;

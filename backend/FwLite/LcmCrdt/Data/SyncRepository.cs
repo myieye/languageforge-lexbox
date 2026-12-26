@@ -1,27 +1,60 @@
 using System.Diagnostics;
+using System.Text.Json;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SIL.Harmony;
 
 namespace LcmCrdt.Data;
+
+/// <param name="ClientId">the copy of the project the commit was made on</param>
+public record UnsyncedCommit(Guid Id, Guid ClientId);
 
 public class SyncRepository(IDbContextFactory<LcmCrdtDbContext> dbContextFactory, ILogger<SyncRepository> logger)
 {
     /// <summary>
-    /// Note this will update any commits, not just the ones that were synced. This includes ours which we just sent
+    /// The commits that aren't known to be on the server. Read this before syncing: a commit made while the sync runs may not
+    /// be sent, and one the server already had is missing from the sync results.
     /// </summary>
-    public async Task UpdateSyncDate(DateTimeOffset syncDate)
+    public async Task<UnsyncedCommit[]> GetUnsyncedCommits()
+    {
+        try
+        {
+            // Assert sync date prop for same reason as in UpdateSyncDate
+            Debug.Assert(CommitHelpers.SyncDateProp == "SyncDate");
+            await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+            // not SqlQuery<UnsyncedCommit>, that would add the type to the db model
+            return await dbContext.Set<Commit>().FromSql(
+                $"""
+                 SELECT * FROM Commits
+                 WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL
+                 """).Select(c => new UnsyncedCommit(c.Id, c.ClientId)).ToArrayAsync();
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed to get unsynced commits");
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Marks the given commits as synced. Those that already have a sync date keep it.
+    /// </summary>
+    public async Task UpdateSyncDate(DateTimeOffset syncDate, IEnumerable<Guid> commitIds)
     {
         try
         {
             //the prop name is hardcoded into the sql so we just want to assert it's what we expect
             Debug.Assert(CommitHelpers.SyncDateProp == "SyncDate");
             await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+            // one json parameter, because a first download has more ids than SQLite allows parameters. Ids are stored in upper case
+            var ids = JsonSerializer.Serialize(commitIds.Select(id => id.ToString().ToUpperInvariant()));
             await dbContext.Database.ExecuteSqlAsync(
                 $"""
                  UPDATE Commits
                  SET metadata = json_set(metadata, '$.ExtraMetadata.SyncDate', {syncDate.ToString("u")})
-                 WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL;
+                 WHERE Id IN (SELECT value FROM json_each({ids}))
+                   AND json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL;
                  """);
         }
         catch (Exception e)
