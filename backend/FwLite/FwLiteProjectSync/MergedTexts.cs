@@ -40,7 +40,7 @@ internal static class MergedTexts
         {
             if (string.IsNullOrEmpty(text) || text == Text(editBefore)) continue;
             // What FieldWorks changed in the one that stays wins as always, unless that is this edit: then it has to find its place in what Lite chose
-            var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text) ? Text(merged) : Text(fwData);
+            var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text && IsJoinedPart(Text(merged), Text(editBefore))) ? Text(merged) : Text(fwData);
             if (Join(current, Text(editBefore), text, Text(before), isOwn, isMergedToo, ws.IsAudio) is not { } joined) continue;
             fwData[ws] = joined;
             isChanged = true;
@@ -57,7 +57,7 @@ internal static class MergedTexts
         foreach (var (ws, text) in editNow)
         {
             if (text.IsEmpty || text.Equals(Value(editBefore))) continue;
-            var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData))) ? Value(merged) : Value(fwData);
+            var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Text(merged), Text(editBefore))) ? Value(merged) : Value(fwData);
             var joined = Join(current?.GetPlainText(), Text(editBefore), text.GetPlainText(), Text(before), isOwn, isMergedToo, ws.IsAudio);
             if (joined is null) continue;
             fwData[ws] = joined == text.GetPlainText() ? text
@@ -119,6 +119,10 @@ internal static class MergedTexts
         static bool IsInWord(char c) => char.IsLetterOrDigit(c) || char.IsSurrogate(c)
             || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
     }
+
+    /// <summary>In a text that somebody chose, "cat" isn't a part of "cat food"</summary>
+    private static bool IsJoinedPart(string? text, string? part) =>
+        !string.IsNullOrEmpty(part) && (Separator + text + Separator).Contains(Separator + part + Separator, StringComparison.Ordinal);
 
     private static int IndexOfPart(string text, string part)
     {

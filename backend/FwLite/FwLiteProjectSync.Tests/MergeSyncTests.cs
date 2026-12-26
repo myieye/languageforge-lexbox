@@ -344,6 +344,23 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         b.Senses[0].Definition["en"].GetPlainText().Should().Be("new b1 def", "the old text wasn't kept, so both changed it and FieldWorks wins");
     }
 
+    /// <summary>Lite chose one of the two, and it only starts with the same word</summary>
+    [Fact]
+    public async Task ATextOfTheRemainingOne_ThatIsAWordInTheChosenOne()
+    {
+        await Edit(FwData, "A", e => (e.Senses[0].Gloss["en"], e.Senses[0].Definition["en"]) = ("cat food", new RichString("cat food", "en")));
+        await Edit(FwData, "B", e => (e.Senses[0].Gloss["en"], e.Senses[0].Definition["en"]) = ("cat", new RichString("cat", "en")));
+        await Sync();
+        await MergeInLite("A", "B", result => (result.Senses[0].Gloss["en"], result.Senses[0].Definition["en"]) = ("cat food", new RichString("cat food", "en")), ("a1", "b1"));
+        await Edit(FwData, "B", e => (e.Senses[0].Gloss["en"], e.Senses[0].Definition["en"]) = ("dog", new RichString("dog", "en")));
+
+        await SyncTwice();
+
+        var b1 = (await Entry(FwData, "B")).Senses[0];
+        b1.Gloss["en"].Should().Be("dog");
+        b1.Definition["en"].GetPlainText().Should().Be("dog");
+    }
+
     /// <summary>It was the other one's text too, and nobody changed that</summary>
     [Fact]
     public async Task ATextThatBothHad_StaysWhenFieldWorksChangedOne()
