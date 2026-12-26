@@ -140,6 +140,28 @@ test.describe('Variants', () => {
     await expect(projectPage.entriesList.selectedEntry).toContainText(`Variant of ${seeded.main.headword}`);
   });
 
+  test('a variant whose only meaning is empty says in the list what it is a variant of', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    // Every word made in the New Word dialog starts with a meaning
+    await page.evaluate(async id => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      await api.createSense(id, {
+        id: crypto.randomUUID(), entryId: id, gloss: {}, definition: {}, partOfSpeechId: undefined, semanticDomains: [], exampleSentences: [], pictures: [],
+      });
+    }, seeded.plural.id);
+    await projectPage.selectEntryByFilter(seeded.plural.headword);
+    const row = projectPage.entriesList.selectedEntry;
+    await expect(row).toContainText(`Variant of ${seeded.main.headword}`);
+
+    await page.evaluate(async id => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await api.getEntry(id))!;
+      await api.updateEntry(entry, {...entry, senses: [{...entry.senses[0], gloss: {en: 'a meaning of its own'}}]});
+    }, seeded.plural.id);
+    await expect(row).toContainText('a meaning of its own');
+    await expect(row).not.toContainText('Variant of');
+  });
+
   test('saving with the variant fields hidden keeps the links', async ({page}) => {
     const {projectPage, seeded} = await open(page, {viewFields: ['lexemeForm', 'citationForm']});
     const mainBefore = await storedLinks(page, seeded.main.id, 'variants');
