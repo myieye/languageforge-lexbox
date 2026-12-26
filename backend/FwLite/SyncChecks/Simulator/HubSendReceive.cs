@@ -98,7 +98,7 @@ public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLogging
         var incoming = await PendingCommitCountIncoming(project, projectCode);
         var outgoing = await PendingCommitCountOutgoing(project, projectCode);
         // Negative means that there is no local clone
-        return incoming < 0 ? incoming : outgoing < 0 ? outgoing : incoming + outgoing;
+        return incoming < 0 ? incoming : outgoing < 0 ? outgoing : incoming + outgoing + await SendReceiveHelpers.CountPulledButNotUpdatedTo(project.ProjectFolder, progress);
     }
 
     public Task<bool> ContainsCommit(FwDataProject project, string commitMessage) =>
