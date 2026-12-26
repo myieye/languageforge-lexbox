@@ -1245,8 +1245,8 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "8ed3d5e3-cc4e-4b2a-b5c2-7ea6ef8d7de7",
-          "MaybeId": "8ed3d5e3-cc4e-4b2a-b5c2-7ea6ef8d7de7",
+          "Id": "14da617e-b1be-48c6-8ef3-55472cbc8658",
+          "MaybeId": "14da617e-b1be-48c6-8ef3-55472cbc8658",
           "DeletedAt": null,
           "VariantEntryId": "6485b811-120d-486b-bb97-425faa9008d9",
           "VariantHeadword": "inde",
@@ -24314,8 +24314,8 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "00754e00-b123-485e-a0f9-00ce6eeadd27",
-          "MaybeId": "00754e00-b123-485e-a0f9-00ce6eeadd27",
+          "Id": "ef4675a3-7cb3-45f6-a069-dd4085c42fd6",
+          "MaybeId": "ef4675a3-7cb3-45f6-a069-dd4085c42fd6",
           "DeletedAt": null,
           "VariantEntryId": "564fffa0-0aec-46ab-8d41-cbd30be82be1",
           "VariantHeadword": "yenda",
@@ -30996,8 +30996,8 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "8ed3d5e3-cc4e-4b2a-b5c2-7ea6ef8d7de7",
-          "MaybeId": "8ed3d5e3-cc4e-4b2a-b5c2-7ea6ef8d7de7",
+          "Id": "14da617e-b1be-48c6-8ef3-55472cbc8658",
+          "MaybeId": "14da617e-b1be-48c6-8ef3-55472cbc8658",
           "DeletedAt": null,
           "VariantEntryId": "6485b811-120d-486b-bb97-425faa9008d9",
           "VariantHeadword": "inde",
@@ -99898,8 +99898,8 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "e740b871-bbe0-4e28-8425-da2f85cd40d0",
-          "MaybeId": "e740b871-bbe0-4e28-8425-da2f85cd40d0",
+          "Id": "0267f8fd-6b41-4bbc-b517-c7a579e22992",
+          "MaybeId": "0267f8fd-6b41-4bbc-b517-c7a579e22992",
           "DeletedAt": null,
           "VariantEntryId": "d03f39d0-10ef-4d35-b13b-a965124a9230",
           "VariantHeadword": "sia",
@@ -100636,8 +100636,8 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "e740b871-bbe0-4e28-8425-da2f85cd40d0",
-          "MaybeId": "e740b871-bbe0-4e28-8425-da2f85cd40d0",
+          "Id": "0267f8fd-6b41-4bbc-b517-c7a579e22992",
+          "MaybeId": "0267f8fd-6b41-4bbc-b517-c7a579e22992",
           "DeletedAt": null,
           "VariantEntryId": "d03f39d0-10ef-4d35-b13b-a965124a9230",
           "VariantHeadword": "sia",
@@ -116059,8 +116059,8 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "00754e00-b123-485e-a0f9-00ce6eeadd27",
-          "MaybeId": "00754e00-b123-485e-a0f9-00ce6eeadd27",
+          "Id": "ef4675a3-7cb3-45f6-a069-dd4085c42fd6",
+          "MaybeId": "ef4675a3-7cb3-45f6-a069-dd4085c42fd6",
           "DeletedAt": null,
           "VariantEntryId": "564fffa0-0aec-46ab-8d41-cbd30be82be1",
           "VariantHeadword": "yenda",
