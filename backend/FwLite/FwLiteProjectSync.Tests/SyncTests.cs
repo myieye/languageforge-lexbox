@@ -263,6 +263,56 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         result.FwdataChanges.Should().Be(0);
     }
 
+    /// <summary>
+    /// The server has a commit it couldn't read, so neither its projected tables nor FieldWorks got the edit. The rebuild
+    /// reads it. FieldWorks then gets the edit, unless somebody changed the same field in FieldWorks since.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Category", "Integration")]
+    public async Task AnEditThatARebuildRepairs_ReachesFieldWorksUnlessItIsOlder(bool changedInFieldWorksSince)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var senseId = _testEntry.Senses[0].Id;
+        async Task Edit(IMiniLcmApi api, string text)
+        {
+            var before = (await api.GetSense(senseId))!;
+            var after = before.Copy();
+            after.Definition["en"] = new RichString(text, "en");
+            await api.UpdateSense(_testEntry.Id, before, after);
+        }
+        async Task<string?> Definition(IMiniLcmApi api) => (await api.GetSense(senseId))!.Definition["en"].GetPlainText();
+
+        await _syncService.Import(crdtApi, fwdataApi);
+        await Edit(crdtApi, "repaired");
+        await using (var dbContext = await _fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync())
+        {
+            var original = await Definition(fwdataApi);
+            await dbContext.Database.ExecuteSqlAsync($"UPDATE Snapshots SET Entity = replace(Entity, 'repaired', {original})");
+            await dbContext.Database.ExecuteSqlAsync($"UPDATE Sense SET Definition = replace(Definition, 'repaired', {original})");
+        }
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        if (changedInFieldWorksSince)
+        {
+            await Edit(fwdataApi, "newer");
+            await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+            projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        }
+
+        var dataModel = _fixture.Services.GetRequiredService<DataModel>();
+        await dataModel.RemoveLocalState("harmony:modelVersions");
+        await dataModel.ReconcileModelVersions();
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        var expected = changedInFieldWorksSince ? "newer" : "repaired";
+        (await Definition(crdtApi)).Should().Be(expected);
+        (await Definition(fwdataApi)).Should().Be(expected);
+        result.CrdtChanges.Should().Be(0);
+        result.FwdataChanges.Should().Be(changedInFieldWorksSince ? 0 : 1);
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task SyncDryRun_NoChangesAreSynced()
