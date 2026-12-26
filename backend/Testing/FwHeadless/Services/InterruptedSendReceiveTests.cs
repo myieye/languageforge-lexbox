@@ -5,6 +5,8 @@ using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless;
 using FwHeadless.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Models;
 using SIL.Progress;
@@ -258,14 +260,18 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
     }
 
     /// <summary>hg has moved on by itself then, but not to other files than before</summary>
-    [Fact]
-    public async Task TheProjectFileIsRebuilt_WhenStoppedWhileItIsWrittenAndOnlyAPictureCameIn()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheProjectFileIsRebuilt_WhenStoppedWhileItIsWrittenAndOnlyAPictureCameIn(bool olderVersion)
     {
         using var project = projects.AfterSendReceive.Copy();
         project.SendTheirPicture();
         using var stopped = await project.StopAt("Copying temporary fwdata file to main file", project.SendReceive);
         // LfMergeBridge copies over the file that is there
         await using (var file = File.OpenWrite(stopped.FwData.FilePath)) file.SetLength(file.Length / 2);
+
+        if (olderVersion) File.Delete(stopped.UnfinishedSendReceive);
 
         (await stopped.Recover()).Should().BeTrue();
 
@@ -285,12 +291,26 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
 
         (await project.Recover()).Should().BeFalse("our changes may not be committed");
         project.FwDataShouldHave(oursEdited ? "ours, new" : "ours, old", "theirs, old");
-        (await project.CountIncoming()).Should().Be(1, "otherwise the sync goes on without a Send/Receive");
+        (await project.CountPending()).Should().Be(1, "otherwise the sync goes on without a Send/Receive");
         if (oursEdited) return; // the merge can't be finished here
 
-        (await project.SendReceive()).Output.Should().Contain("Sync success");
+        var mayStillBeStopped = false;
+        (await project.SendReceive(new MessageProgress(message =>
+        {
+            if (message.StartsWith("Processing data model version number")) mayStillBeStopped = File.Exists(project.UnfinishedSendReceive);
+        }))).Output.Should().Contain("Sync success");
+        mayStillBeStopped.Should().BeTrue();
         project.FwDataShouldHave("ours, old", "theirs, new");
-        (await project.CountIncoming()).Should().Be(0);
+        (await project.CountPending()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ACommitForAnotherModelIsNotPending()
+    {
+        using var project = projects.AfterSendReceive.Copy();
+        project.PullCommitOnBranch("7500002.7000073");
+
+        (await project.CountPending()).Should().Be(0, "a Send/Receive wouldn't bring it in");
     }
 
     public sealed class Projects : IAsyncLifetime
@@ -404,8 +424,15 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
 
         public void PullFromHub() => Hg($"pull {HubFolder}");
 
-        public Task<int> CountIncoming() =>
-            SendReceiveHelpers.PendingMercurialCommits(FwData, SendReceiveHelpers.PendingCommitDirection.Incoming, HubName, $"{_folder.FullName}/");
+        public Task<int> CountPending()
+        {
+            // There is no hub at that address, so this counts only what is here
+            var config = Options.Create(new FwHeadlessConfig
+            {
+                LexboxUrl = "http://localhost:1/", LexboxUsername = "user", LexboxPassword = "password", ProjectStorageRoot = "", MediaFileAuthority = ""
+            });
+            return new SendReceiveService(config, new SafeLoggingProgress(NullLoggerFactory.Instance, new LogSanitizerService(config))).PendingCommitCountBothWays(FwData, HubName);
+        }
 
         // Success would be false: Chorus can pull from a folder like this hub, but not push to it, and reports that
         public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(IProgress? progress = null) =>

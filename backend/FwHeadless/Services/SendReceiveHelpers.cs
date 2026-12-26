@@ -134,14 +134,22 @@ public static class SendReceiveHelpers
             _ => throw new ArgumentOutOfRangeException(nameof(direction), $"Unexpected {nameof(PendingCommitDirection)} value {direction}")
         };
         var hgResult = await Task.Run(() => HgRunner.Run($"hg {hgCmd} -T \"node: {{node}}\\n\" {repoUrl}", fwdataInfo.Directory.FullName, 9999, progress));
-        // hg incoming exits with 1 if there were no changes
-        var pending = hgResult.ExitCode == 1 ? 0 : hgResult.StandardOutput.Split('\n').Count(line => line.StartsWith("node"));
-        if (direction == PendingCommitDirection.Incoming) pending += await PulledButNotUpdatedTo(fwdataInfo.Directory.FullName, progress);
-        return pending;
+        if (hgResult.ExitCode == 1)
+        {
+            // hg incoming exits with 1 if there were no changes
+            return 0;
+        }
+        var output = hgResult.StandardOutput;
+        if (string.IsNullOrEmpty(output))
+        {
+            return 0;
+        }
+        var lines = output.Split('\n').Where(line => line.StartsWith("node"));
+        return lines.Count();
     }
 
-    // A Send/Receive that was stopped or has failed may leave commits like that, which hg doesn't count as incoming
-    private static async Task<int> PulledButNotUpdatedTo(string folder, IProgress progress) =>
+    /// <summary>A Send/Receive that was stopped or has failed may leave commits like that, which hg doesn't count as incoming</summary>
+    public static async Task<int> CountPulledButNotUpdatedTo(string folder, IProgress? progress = null) =>
         (await ExecuteHgSuccess("hg log -r \"(descendants(.) - .) and branch(.)\" -T x", folder, progress, allowedExitCodes: [0, 255], timeoutSeconds: 60)).Count(c => c == 'x');
 
     public static async Task CommitFile(string filePath, string commitMessage, IProgress? progress = null)
@@ -391,7 +399,7 @@ public static class SendReceiveHelpers
         if (result.Output?.Contains("Sync success", StringComparison.Ordinal) is true)
         {
             // It updates only to what it has pulled itself. All our changes are committed now.
-            if (await PulledButNotUpdatedTo(project.ProjectFolder, progress ?? new NullProgress()) > 0)
+            if (await CountPulledButNotUpdatedTo(project.ProjectFolder, progress ?? new NullProgress()) > 0)
                 await RebuildFwData(project.ProjectFolder, fdoDataModelVersion, progress ?? new NullProgress());
             File.Delete(unfinished);
         }
