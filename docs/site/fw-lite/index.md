@@ -27,6 +27,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   make your first edit.
 - [How sync works](/fw-lite/how-sync-works): what happens to your changes, and how they
   reach the rest of your team.
+- [Record audio](/fw-lite/record-audio): turn on recording for a project, and add sound to
+  words.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

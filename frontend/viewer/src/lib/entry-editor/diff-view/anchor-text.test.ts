@@ -10,7 +10,7 @@ function ws(wsId: string): IWritingSystem {
   return {wsId} as unknown as IWritingSystem;
 }
 const morphTypes = {decorate: (form: string | undefined) => form} as unknown as MorphTypesService;
-const writingSystems: IWritingSystems = {vernacular: [ws('seh')], analysis: [ws('en'), ws('pt')]};
+const writingSystems: IWritingSystems = {vernacular: [ws('seh'), {...ws('seh-Zxxx-x-audio'), isAudio: true}], analysis: [ws('en'), ws('pt')]};
 const projectContext = {apiResource: () => ({current: writingSystems})} as unknown as ProjectContext;
 const service = new WritingSystemService(projectContext, morphTypes);
 const view = {} as unknown as View;
@@ -41,6 +41,11 @@ describe('exampleAnchor', () => {
   it('names an example by its sentence', () => {
     const example = {sentence: {seh: {spans: [{text: 'Nyumba yanga', ws: 'seh'}]}}} as unknown as IExampleSentence;
     expect(exampleAnchor(service, view, example, undefined)).toEqual({before: 'Nyumba yanga', after: undefined});
+  });
+
+  it('does not name an example by the address of its recording', () => {
+    const example = {sentence: {'seh-Zxxx-x-audio': {spans: [{text: 'sil-media://1', ws: 'seh-Zxxx-x-audio'}]}}} as unknown as IExampleSentence;
+    expect(exampleAnchor(service, view, example, undefined).before).toBeUndefined();
   });
 });
 

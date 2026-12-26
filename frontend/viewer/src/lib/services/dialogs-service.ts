@@ -30,6 +30,11 @@ export class DialogsService {
     this.#invokeManageCustomViews = dialog;
   }
 
+  #invokeTurnOnAudio: undefined | (() => Promise<boolean>);
+  set invokeTurnOnAudio(dialog: (() => Promise<boolean>) | undefined) {
+    this.#invokeTurnOnAudio = dialog;
+  }
+
   /** `search.wsId` is the writing system the search text was typed in; it defaults to the project's default vernacular. */
   async createNewEntry(search?: {text: string, wsId?: string}, newEntry?: EntryTemplate, newSense?: SenseTemplate): Promise<IEntry | undefined> {
     if (!this.#invokeNewEntryDialog) throw new Error('No new entry dialog');
@@ -46,6 +51,12 @@ export class DialogsService {
   async promptDelete(subject: string, subjectDescription?: string, options?: DeleteDialogOptions): Promise<boolean> {
     if (!this.#invokeDeleteDialog) throw new Error('No delete dialog');
     return this.#invokeDeleteDialog(subject, subjectDescription, options);
+  }
+
+  /** Resolves when the dialog has closed: true if audio was turned on. */
+  async turnOnAudio(): Promise<boolean> {
+    if (!this.#invokeTurnOnAudio) throw new Error('No turn on audio dialog');
+    return this.#invokeTurnOnAudio();
   }
 
   openManageCustomViews(): void {

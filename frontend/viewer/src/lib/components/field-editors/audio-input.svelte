@@ -323,6 +323,7 @@
     {#if !readonly}
       <Button
         variant="secondary"
+        data-add-audio
         icon="i-mdi-microphone-plus"
         size="sm"
         iconProps={{class: 'size-5'}}

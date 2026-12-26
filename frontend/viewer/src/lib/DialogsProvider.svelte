@@ -2,6 +2,7 @@
   import NewEntryDialog from '$lib/entry-editor/NewEntryDialog.svelte';
   import DeleteDialog from '$lib/entry-editor/DeleteDialog.svelte';
   import ManageCustomViewsDialog from '$lib/views/custom/ManageCustomViewsDialog.svelte';
+  import TurnOnAudioDialog from '$lib/components/audio/TurnOnAudioDialog.svelte';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {useProjectContext} from '$project/project-context.svelte';
   const projectContext = useProjectContext();
@@ -10,6 +11,11 @@
   $effect(() => {
     dialogsService.invokeDeleteDialog = deleteDialog?.prompt;
   })
+
+  let turnOnAudioDialog = $state<TurnOnAudioDialog>();
+  $effect(() => {
+    dialogsService.invokeTurnOnAudio = turnOnAudioDialog?.prompt;
+  });
 
   let manageCustomViewsOpen = $state(false);
   $effect(() => {
@@ -21,4 +27,5 @@
   <NewEntryDialog/>
 {/if}
 <DeleteDialog bind:this={deleteDialog}/>
+<TurnOnAudioDialog bind:this={turnOnAudioDialog} />
 <ManageCustomViewsDialog bind:open={manageCustomViewsOpen} />
