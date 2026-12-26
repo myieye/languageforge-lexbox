@@ -168,6 +168,9 @@ internal sealed class FakeHgHub : ISendReceiveService
     public Task<bool> EverHadCommit(FwDataProject project, string commitMessage) =>
         Task.FromResult(_local.Any(revision => revision.Message == commitMessage));
 
+    // A kill of this fake never leaves the fwdata file and hg apart
+    public Task RecoverInterruptedSendReceive(FwDataProject project) => Task.CompletedTask;
+
     public Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode) => Task.FromResult(_server.Except(_local).Count());
     public Task<int> PendingCommitCountOutgoing(FwDataProject project, string? projectCode) => Task.FromResult(_local.Except(_server).Count());
     public async Task<int> PendingCommitCountBothWays(FwDataProject project, string? projectCode) =>

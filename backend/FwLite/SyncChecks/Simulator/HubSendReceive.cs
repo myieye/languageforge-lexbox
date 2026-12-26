@@ -85,6 +85,8 @@ public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLogging
     public Task<SendReceiveHelpers.LfMergeBridgeResult> Clone(FwDataProject project, string? projectCode) =>
         SendReceiveHelpers.CloneProject(project, projectCode, hub.Url, FlexUser.HubLogin, progress: progress);
 
+    public Task RecoverInterruptedSendReceive(FwDataProject project) => SendReceiveHelpers.RecoverInterruptedSendReceive(project, progress: progress);
+
     public Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode) =>
         CountPending(project, projectCode, SendReceiveHelpers.PendingCommitDirection.Incoming);
 

@@ -152,6 +152,10 @@ public async Task<int> PendingCommitCount(FwDataProject project, string? project
    - Check `HttpClientAuthHandler.cs` for token issues
    - Logs may not clearly indicate auth problems
 
+4. **An interrupted Send/Receive leaves an old `.fwdata` file**
+   - LfMergeBridge merges or updates the split files in hg first, and rebuilds `.fwdata` from them afterwards
+   - `RecoverInterruptedSendReceive` notices that by `.hg/unfinished-send-receive` and rebuilds the file. Call it before every Send/Receive that starts a sync, and before anything is saved to FwData: what isn't committed gets lost
+
 ---
 
 ## 🔴 The Real Complexity is in FwLite
