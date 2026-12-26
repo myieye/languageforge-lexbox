@@ -149,6 +149,36 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
         Types.Select(type => Show(Ann.GetEntry(_target.Id).Result!, type)).Should().Equal("en: two", "en: two", "en: two");
     }
 
+    [Fact]
+    public async Task WhatTheUserChoseForAMeaning_Wins()
+    {
+        foreach (var sense in _source.Senses.Concat(_target.Senses)) await Set(Ann, sense, CustomFieldType.SingleText, sense.Gloss["en"]);
+        var field = Field(true, CustomFieldType.SingleText);
+
+        var merged = await Merge(result =>
+        {
+            result.Senses[0].CustomFields!.Texts[field]["en"] = Text("chosen");
+            var ofSource = Ann.GetSense(_source.Id, _source.Senses[1].Id).Result!;
+            ofSource.CustomFields!.Texts.Remove(field);
+            result.Senses.Add(ofSource);
+        }, (_source.Senses[0], _target.Senses[0]));
+
+        merged.Senses.Select(s => Show(s, CustomFieldType.SingleText)).Should().Equal("en: chosen", "en: t2", "");
+    }
+
+    /// <summary>There is room for only one, so putting the old one back would delete the new one</summary>
+    [Fact]
+    public async Task Undo_KeepsALaterEdit_InAThirdLanguage()
+    {
+        await Set(Ann, _target, CustomFieldType.SingleText, "two");
+        await Merge(result => result.CustomFields!.Texts[Field(false, CustomFieldType.SingleText)] = new() { ["fr"] = Text("trois", "fr") });
+        await Set(Ann, _target, CustomFieldType.SingleText, "vier", "de");
+
+        await Ann.UndoMergeEntries(_source.Id);
+
+        Show((await Ann.GetEntry(_target.Id))!, CustomFieldType.SingleText).Should().Be("de: vier");
+    }
+
     /// <summary>A long text is stored again only where it becomes another one</summary>
     [Fact]
     public async Task OnlyWhatBecomesDifferent_IsWritten()
