@@ -215,6 +215,9 @@ internal sealed class FakeHgHub : ISendReceiveService
         Restore(project);
     }
 
+    /// <summary>A kill never leaves this hub's files half updated</summary>
+    public Task RecoverInterruptedSendReceive(FwDataProject project) => Task.CompletedTask;
+
     public Task<bool> EverHadCommit(FwDataProject project, string commitMessage) =>
         Task.FromResult(_local.Any(revision => revision.Message == commitMessage));
 

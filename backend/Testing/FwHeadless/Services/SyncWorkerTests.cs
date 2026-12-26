@@ -106,6 +106,21 @@ public class SyncWorkerTests
             FinishPendingMerge);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteSync_RecoversAnInterruptedSendReceive_BeforeItLooksForChanges(bool onlyHarmony)
+    {
+        using var h = new SyncWorkerTestHarness();
+        List<string> calls = [];
+        h.SendReceiveMock.Setup(s => s.RecoverInterruptedSendReceive(It.IsAny<FwDataProject>())).Callback(() => calls.Add("recover")).Returns(Task.CompletedTask);
+        h.SendReceiveMock.Setup(s => s.PendingCommitCountBothWays(It.IsAny<FwDataProject>(), h.ProjectCode)).Callback(() => calls.Add("count")).ReturnsAsync(0);
+
+        await h.RunAsync(new SyncResult(CrdtChanges: 0, FwdataChanges: 0), onlyHarmony: onlyHarmony);
+
+        calls.Should().Equal("recover", "count");
+    }
+
     [Fact]
     public async Task ExecuteSync_DifferentWritingSystemCodes_TellsWhyAndSendsNothing()
     {

@@ -162,7 +162,7 @@ public static class LcmCrdtKernel
     /// Never creates the file: a sync that is still queued or running when its project is deleted would otherwise leave
     /// an empty file, which counts as a local project and stops it from being downloaded again.
     /// </summary>
-    internal static string DbConnectionString(string dbPath) =>
+    public static string DbConnectionString(string dbPath) =>
         new SqliteConnectionStringBuilder { DataSource = dbPath, Mode = SqliteOpenMode.ReadWrite }.ConnectionString;
 
     /// <summary>

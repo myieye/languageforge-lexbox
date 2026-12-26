@@ -586,6 +586,12 @@ public class SyncWorker(
             pendingMerge = null;
         }
 
+        if (!leavePendingMerge || !File.Exists(fwDataProject.FilePath))
+        {
+            // A missing file is rebuilt without what wasn't committed
+            if (!File.Exists(fwDataProject.FilePath) && pendingMerge is not null) pendingMerge = await pendingMergeService.MarkFwDataReplaced(fwDataProject, pendingMerge);
+            await srService.RecoverInterruptedSendReceive(fwDataProject);
+        }
         if (File.Exists(fwDataProject.FilePath))
         {
             if (leavePendingMerge)

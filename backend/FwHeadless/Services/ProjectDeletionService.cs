@@ -1,6 +1,8 @@
 using FwDataMiniLcmBridge;
 using FwLiteProjectSync;
+using LcmCrdt;
 using LexCore.Exceptions;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 
 namespace FwHeadless.Services;
@@ -91,6 +93,9 @@ public class ProjectDeletionService(
             try
             {
                 await Task.Run(() => Directory.Delete(projectFolder, true));
+                // Otherwise the next sync gets a connection to the deleted database, and finds its tables in the new project
+                using var connection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(_config.GetCrdtFile(projectCode, projectId)));
+                SqliteConnection.ClearPool(connection);
             }
             catch (Exception ex)
             {

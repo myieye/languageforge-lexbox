@@ -22,6 +22,15 @@ public class SendReceiveObserver(MergeSteps steps)
         return Defer.Action(() => HubIsUnreachable = false);
     }
 
+    /// <summary>Gets every message of the next Send/Receive. That is the last thing the server does: whatever would follow didn't happen if it was killed.</summary>
+    public Action<string>? OnMessage { get; set; }
+
+    private sealed class MessageProgress(Action<string> onMessage) : GenericProgress
+    {
+        public override void WriteMessage(string message, params object[] args) => onMessage(message);
+        public override void WriteMessageWithColor(string color, string message, params object[] args) => onMessage(message);
+    }
+
     public List<SendReceiveReport> Reports { get; } = [];
 
     /// <summary>Does this right before the server's next Send/Receive, when the server has already put its own changes in its FLEx project.</summary>
@@ -32,7 +41,10 @@ public class SendReceiveObserver(MergeSteps steps)
         if (_interruptions.TryDequeue(out var action)) await action();
         var written = File.GetLastWriteTimeUtc(project.FilePath) != steps.FlexFileBeforeSync;
         var chorusLog = new StringBuilderProgress();
-        var result = await sendReceive(new CombiningProgress(progress, chorusLog));
+        var onMessage = OnMessage;
+        OnMessage = null;
+        var result = await sendReceive(new CombiningProgress(progress, chorusLog, onMessage is null ? null : new MessageProgress(onMessage)));
+        if (onMessage is not null) throw new InvalidOperationException("The server was killed in this Send/Receive");
         if (LoseNextAnswer)
         {
             LoseNextAnswer = false;
@@ -73,6 +85,8 @@ public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLogging
     public Task<SendReceiveHelpers.LfMergeBridgeResult> Clone(FwDataProject project, string? projectCode) =>
         SendReceiveHelpers.CloneProject(project, projectCode, hub.Url, FlexUser.HubLogin, progress: progress);
 
+    public Task RecoverInterruptedSendReceive(FwDataProject project) => SendReceiveHelpers.RecoverInterruptedSendReceive(project, progress: progress);
+
     public Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode) =>
         CountPending(project, projectCode, SendReceiveHelpers.PendingCommitDirection.Incoming);
 
@@ -84,11 +98,14 @@ public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLogging
         var incoming = await PendingCommitCountIncoming(project, projectCode);
         var outgoing = await PendingCommitCountOutgoing(project, projectCode);
         // Negative means that there is no local clone
-        return incoming < 0 ? incoming : outgoing < 0 ? outgoing : incoming + outgoing;
+        return incoming < 0 ? incoming : outgoing < 0 ? outgoing : incoming + outgoing + await SendReceiveHelpers.CountPulledButNotUpdatedTo(project.ProjectFolder, progress);
     }
 
     public Task<bool> ContainsCommit(FwDataProject project, string commitMessage) =>
         SendReceiveHelpers.ContainsCommit(project.ProjectFolder, commitMessage, progress);
+
+    public Task<bool> EverHadCommit(FwDataProject project, string commitMessage) =>
+        SendReceiveHelpers.EverHadCommit(project.ProjectFolder, commitMessage, progress);
 
     public Task<string[]> GetSharedHeads(FwDataProject project) =>
         SendReceiveHelpers.GetSharedHeads(project.ProjectFolder, progress);

@@ -1,7 +1,9 @@
 using FwHeadless;
 using FwHeadless.Services;
 using FwLiteProjectSync;
+using LcmCrdt;
 using LexCore.Exceptions;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -170,6 +172,29 @@ public class ProjectDeletionServiceTests : IDisposable
         // Assert
         result.Should().BeTrue();
         Directory.Exists(_projectFolder).Should().BeFalse("entire project folder should be deleted");
+    }
+
+    /// <summary>Connections stay open for a while after a sync</summary>
+    [Fact]
+    public async Task DeleteProject_NextDatabaseIsNew()
+    {
+        _projectLookupService.RegisterProject(_projectId, _projectCode);
+        Directory.CreateDirectory(_projectFolder);
+        CreateTable();
+
+        await _deletionService.DeleteProject(_projectId);
+
+        Directory.CreateDirectory(_projectFolder);
+        this.Invoking(_ => CreateTable()).Should().NotThrow();
+
+        void CreateTable()
+        {
+            using var connection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(_crdtFile));
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TABLE Commits (Id TEXT)";
+            command.ExecuteNonQuery();
+        }
     }
 
     [Fact]
