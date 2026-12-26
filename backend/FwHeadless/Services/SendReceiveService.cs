@@ -80,6 +80,11 @@ public class SendReceiveService(IOptions<FwHeadlessConfig> config, SafeLoggingPr
         return await SendReceiveHelpers.ContainsCommit(project.ProjectFolder, commitMessage, progress);
     }
 
+    public async Task<bool> EverHadCommit(FwDataProject project, string commitMessage)
+    {
+        return await SendReceiveHelpers.EverHadCommit(project.ProjectFolder, commitMessage, progress);
+    }
+
     public async Task CommitFile(string filePath, string commitMessage)
     {
         await SendReceiveHelpers.CommitFile(filePath, commitMessage, progress);

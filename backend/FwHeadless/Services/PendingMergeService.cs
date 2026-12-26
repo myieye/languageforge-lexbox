@@ -22,8 +22,9 @@ namespace FwHeadless.Services;
 /// <param name="BaseSnapshotHash">Of the project's snapshot that the merge started from. Null if an older version recorded the merge.</param>
 /// <param name="BaseSnapshotWriteTime">Of the same file. Can be later than <paramref name="StartedAt"/>, if the clock was ahead when it was written.</param>
 /// <param name="FwDataHashBeforeSave">For a copy of the project folder that lost the times</param>
+/// <param name="FwDataWasReplaced">FwData was cloned again since. If the merge isn't in hg, it's gone, and nothing that is uncommitted belongs to it.</param>
 public record PendingMerge(string Id, DateTimeOffset StartedAt, DateTime FwDataWriteTimeBeforeSave, bool Sent = false, string? BaseSnapshotHash = null,
-    DateTime BaseSnapshotWriteTime = default, string? FwDataHashBeforeSave = null)
+    DateTime BaseSnapshotWriteTime = default, string? FwDataHashBeforeSave = null, bool FwDataWasReplaced = false)
 {
     /// <summary>The project was synced without this merge since. See <see cref="PendingMergeService.SetAside"/>.</summary>
     [JsonIgnore]
@@ -126,6 +127,14 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
     public virtual async Task<PendingMerge> MarkSent(FwDataProject project, PendingMerge pendingMerge)
     {
         pendingMerge = pendingMerge with { Sent = true };
+        await WriteState(project, pendingMerge);
+        return pendingMerge;
+    }
+
+    /// <summary>Call this before cloning: afterwards, nobody could tell the clone from the project that the merge was saved to</summary>
+    public virtual async Task<PendingMerge> MarkFwDataReplaced(FwDataProject project, PendingMerge pendingMerge)
+    {
+        pendingMerge = pendingMerge with { FwDataWasReplaced = true };
         await WriteState(project, pendingMerge);
         return pendingMerge;
     }

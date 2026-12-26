@@ -31,13 +31,6 @@ using SIL.LCModel.Infrastructure;
 
 namespace Testing.FwHeadless.Services;
 
-[CollectionDefinition(nameof(SyncSimulationTemplate))]
-public class SyncSimulationCollection : ICollectionFixture<SyncSimulationTemplate>;
-
-/// <summary>Has a template of its own, so that these tests run beside the others</summary>
-[CollectionDefinition(nameof(CustomFieldSimulationCollection))]
-public class CustomFieldSimulationCollection : ICollectionFixture<SyncSimulationTemplate>;
-
 /// <summary>A project after its first sync, that every <see cref="SyncSimulation"/> starts from a copy of. Creating it takes seconds.</summary>
 public sealed class SyncSimulationTemplate : IAsyncLifetime
 {

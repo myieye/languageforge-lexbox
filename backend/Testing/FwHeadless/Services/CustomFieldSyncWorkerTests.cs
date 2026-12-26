@@ -6,8 +6,7 @@ using MiniLcm.Models;
 namespace Testing.FwHeadless.Services;
 
 /// <summary>What can go wrong only with custom fields</summary>
-[Collection(nameof(CustomFieldSimulationCollection))]
-public class CustomFieldSyncWorkerTests(SyncSimulationTemplate template)
+public class CustomFieldSyncWorkerTests(SyncSimulationTemplate template) : IClassFixture<SyncSimulationTemplate>
 {
     private static readonly SyncSimulation.Glosses Initial = new(SyncSimulation.InitialGloss, SyncSimulation.InitialGloss);
 

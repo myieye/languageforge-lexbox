@@ -9,8 +9,7 @@ namespace Testing.FwHeadless.Services;
 /// A sync that fails or stops anywhere must not cost anyone an edit: after the next syncs, everything has to be
 /// as if nothing had gone wrong.
 /// </summary>
-[Collection(nameof(SyncSimulationTemplate))]
-public class InterruptedSyncTests(SyncSimulationTemplate template)
+public class InterruptedSyncTests(SyncSimulationTemplate template) : IClassFixture<SyncSimulationTemplate>
 {
     private static readonly SyncSimulation.Glosses BothEdits = new("two", "fieldworks");
 
@@ -161,9 +160,15 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
     {
         await using var simulation = await template.StartSimulation();
         var fwDataFile = simulation.FwDataProject.FilePath;
-        // as if a Send/Receive had just written the file, at the start of a second
-        while (DateTime.UtcNow.Millisecond > 50) await Task.Delay(10);
-        File.SetLastWriteTimeUtc(fwDataFile, WholeSeconds(DateTime.UtcNow));
+        // As if a Send/Receive had just written the file, at the start of the second in which it's saved again.
+        // The time has to be set before the project is loaded, because liblcm doesn't save a file that was changed since.
+        var lastWrite = WholeSeconds(DateTime.UtcNow.AddSeconds(15));
+        File.SetLastWriteTimeUtc(fwDataFile, lastWrite);
+        simulation.DuringNextMerge = async () =>
+        {
+            DateTime.UtcNow.Should().BeBefore(lastWrite, "the merge has to be ready to save by then");
+            while (DateTime.UtcNow < lastWrite) await Task.Delay(10);
+        };
 
         await FailASyncAndEditAgain(simulation, SendReceiveFault.PullFails);
         File.SetLastWriteTimeUtc(fwDataFile, WholeSeconds(File.GetLastWriteTimeUtc(fwDataFile)));
@@ -346,6 +351,100 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         { null, CrashPoint.BeforeUpload, false },
         { null, CrashPoint.AfterUpload, true },
     };
+
+    /// <summary>
+    /// FwData doesn't have the merge any more, so whatever is committed next isn't the merge. If it got the merge's id, the merge would seem
+    /// to have reached FieldWorks, and the next one would undo FW Lite's edits.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFileThatIsUncommittedAfterAClone_IsNotMistakenForTheMerge(bool clonedByAHarmonySync)
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.PullFails);
+        simulation.DeleteRepo();
+        if (clonedByAHarmonySync)
+        {
+            (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+        }
+        else
+        {
+            simulation.Hub.NextContainsCommitFails = true;
+            await simulation.Invoking(s => s.Sync()).Should().ThrowAsync<InvalidOperationException>().WithMessage("hg failed");
+        }
+        simulation.Hub.HasOtherUncommittedFile = true;
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    /// <summary>The clone is then the same file as before the merge, but the merge was sent, and somebody undid it on purpose</summary>
+    [Fact]
+    public async Task AMergeThatWasUndoneInFieldWorks_IsNotDoneAgainAfterAClone()
+    {
+        await using var simulation = await template.StartSimulation();
+        var beforeMerge = await File.ReadAllTextAsync(simulation.FwDataProject.FilePath);
+        await simulation.EditInLite("one");
+        simulation.Hub.NextFault = SendReceiveFault.AnswerLost;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        simulation.GlossesInFieldWorks().LiteWord.Should().Be("one");
+        simulation.Hub.EditInFieldWorks(_ => beforeMerge);
+        simulation.DeleteRepo();
+        (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(SyncSimulation.InitialGloss, SyncSimulation.InitialGloss));
+    }
+
+    /// <inheritdoc cref="AFileThatIsUncommittedAfterAClone_IsNotMistakenForTheMerge"/>
+    [Fact]
+    public async Task AFileThatIsUncommittedAfterAStopRightAfterAClone_IsNotMistakenForTheMerge()
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.PullFails);
+        simulation.DeleteRepo();
+        simulation.Hub.KillAfterNextClone = true;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        // A killed process doesn't clean up after the clone
+        simulation.Hub.CheckOut(simulation.FwDataProject);
+        simulation.Hub.HasOtherUncommittedFile = true;
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    /// <inheritdoc cref="AFileThatIsUncommittedAfterAClone_IsNotMistakenForTheMerge"/>
+    [Fact]
+    public async Task AFileThatIsUncommittedAfterChorusUndidTheMerge_IsNotMistakenForTheMerge()
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.ValidationFails);
+        // Send/Receive rebuilds the file, and doesn't format it like liblcm
+        await File.AppendAllTextAsync(simulation.FwDataProject.FilePath, "\n");
+        simulation.Hub.HasOtherUncommittedFile = true;
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    /// <summary>
+    /// hg has the merge, but in another head, because it was sent back to the server's newest commit. If that one changed no words, for example only pictures,
+    /// the project file is the same as before the merge, although the next Send/Receive brings the merge back.
+    /// </summary>
+    [Fact]
+    public async Task AMergeInAnotherHead_IsFinishedAlthoughTheProjectFileIsAsBefore()
+    {
+        await using var simulation = await template.StartSimulation();
+        var beforeMerge = await File.ReadAllTextAsync(simulation.FwDataProject.FilePath);
+        await simulation.EditInLite("one");
+        simulation.Hub.NextFault = SendReceiveFault.PushFails;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        simulation.Hub.EditInFieldWorks(fwdata => fwdata);
+        simulation.Hub.SwitchToServerHead(simulation.FwDataProject, beforeMerge);
+        await simulation.EditInLite("two");
+        simulation.EditInFieldWorks("fieldworks");
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
 
     [Fact]
     public async Task RegeneratingTheSnapshot_IsRefusedWhileASyncIsQueued()

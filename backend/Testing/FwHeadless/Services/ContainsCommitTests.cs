@@ -11,6 +11,8 @@ using SIL.Progress;
 namespace Testing.FwHeadless.Services;
 
 /// <summary>Uses the real hg in a local repository</summary>
+// Send/Receive resets FLEx Bridge's static metadata cache, so not in parallel with the other tests that use it
+[Collection("FLEx Bridge")]
 public class ContainsCommitTests : IAsyncLifetime
 {
     private const string Message = "FieldWorks Lite sync 0a1b2c3d";
@@ -78,6 +80,17 @@ public class ContainsCommitTests : IAsyncLifetime
         Commit("later.txt", "later");
 
         (await ContainsCommit()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RemembersACommitThatDidNotPassValidation()
+    {
+        (await SendReceiveHelpers.EverHadCommit(_folder.FullName, Message)).Should().BeFalse();
+        CommitMerge();
+        Hg("--config ui.username=test backout -r tip -m \"[Backout due to validation failure]\"");
+
+        (await SendReceiveHelpers.EverHadCommit(_folder.FullName, Message)).Should().BeTrue();
+        (await SendReceiveHelpers.EverHadCommit(_folder.FullName, "FieldWorks Lite sync ffffffff")).Should().BeFalse();
     }
 
     [Fact]

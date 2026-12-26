@@ -52,6 +52,11 @@ internal sealed class FakeHgHub : ISendReceiveService
     /// <summary>Happens in the next Send/Receive that has something to commit or an own commit to push</summary>
     public SendReceiveFault? NextFault { get; set; }
 
+    /// <summary>A file next to the fwdata file, such as a picture, that the next Send/Receive commits</summary>
+    public bool HasOtherUncommittedFile { get; set; }
+
+    public bool KillAfterNextClone { get; set; }
+
     /// <summary>The next question to hg about a commit gets no answer</summary>
     public bool NextContainsCommitFails { get; set; }
 
@@ -78,7 +83,7 @@ internal sealed class FakeHgHub : ISendReceiveService
         SendReceiveMessages.Add(commitMessage ?? "sync");
         var fwdata = File.ReadAllText(project.FilePath);
         var workingCopy = _workingCopy ?? throw new InvalidOperationException("There is no repository, it needs a clone first");
-        var hasEdits = !SameObjects(fwdata, workingCopy.FwData);
+        var hasEdits = HasOtherUncommittedFile || !SameObjects(fwdata, workingCopy.FwData);
         SendReceiveFault? fault = null;
         if (hasEdits || !_server.Contains(workingCopy))
         {
@@ -93,7 +98,10 @@ internal sealed class FakeHgHub : ISendReceiveService
         _local.UnionWith(_server);
         if (fault == SendReceiveFault.StopsWithoutReportingAnError)
             return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("Sync failure: Sync stopped before local commit.", new NullProgress()));
+        // Chorus merges all heads. From which one it starts makes no difference here.
+        if (!hasEdits) workingCopy = _local.Except(_local.Append(_serverHead).SelectMany(revision => revision.Parents)).SingleOrDefault(head => head != _serverHead) ?? workingCopy;
         if (hasEdits) workingCopy = Commit(NewRevision(fwdata, commitMessage ?? "sync", workingCopy));
+        HasOtherUncommittedFile = false;
         if (hasEdits && fault == SendReceiveFault.ValidationFails)
         {
             var parent = workingCopy.Parents.Single();
@@ -137,6 +145,11 @@ internal sealed class FakeHgHub : ISendReceiveService
         // The real one would clone into a folder with another name
         if (Directory.Exists(project.ProjectFolder)) return Failure("the folder already exists");
         CheckOut(project);
+        if (KillAfterNextClone)
+        {
+            KillAfterNextClone = false;
+            throw new SimulatedCrashException();
+        }
         return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("Clone success"));
     }
 
@@ -147,6 +160,17 @@ internal sealed class FakeHgHub : ISendReceiveService
         _local.Clear();
         _local.UnionWith(_server);
         Update(project, _serverHead);
+    }
+
+    /// <summary>
+    /// Pulls and checks out the server's newest commit instead of ours, with the given project file. LfMergeBridge does that when it rebuilds the file
+    /// after a Send/Receive that was killed while it merged.
+    /// </summary>
+    public void SwitchToServerHead(FwDataProject project, string fwdata)
+    {
+        _local.UnionWith(_server);
+        _workingCopy = _serverHead;
+        File.WriteAllText(project.FilePath, fwdata);
     }
 
     // The same rule as SendReceiveHelpers.ContainsCommit, which has its own tests with a real repository
@@ -161,6 +185,9 @@ internal sealed class FakeHgHub : ISendReceiveService
         var undone = ancestors.Where(revision => revision.Message == BackoutMessage).SelectMany(revision => revision.Parents);
         return Task.FromResult(ancestors.Except(undone).Any(revision => revision.Message == commitMessage));
     }
+
+    public Task<bool> EverHadCommit(FwDataProject project, string commitMessage) =>
+        Task.FromResult(_local.Any(revision => revision.Message == commitMessage));
 
     public Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode) => Task.FromResult(_server.Except(_local).Count());
     public Task<int> PendingCommitCountOutgoing(FwDataProject project, string? projectCode) => Task.FromResult(_local.Except(_server).Count());
