@@ -182,8 +182,8 @@ public class ModelVersionRebuildTests : IAsyncLifetime
             """
             SELECT t.name AS Value FROM sqlite_master t JOIN pragma_foreign_key_list(t.name) fk
             WHERE t.type = 'table' AND fk."from" = 'SnapshotId' AND fk."table" = 'Snapshots' AND fk.on_delete = 'SET NULL'
-              AND EXISTS (SELECT 1 FROM pragma_index_list(t.name) i WHERE i."unique"
-                AND (SELECT group_concat(c.name) FROM pragma_index_info(i.name) c) = 'SnapshotId')
+              AND EXISTS (SELECT 1 FROM pragma_index_list(t.name) i WHERE i."unique" AND NOT i.partial
+                AND (SELECT group_concat(ifnull(c.name, '')) FROM pragma_index_info(i.name) c) = 'SnapshotId')
             """).ToArrayAsync();
 
         recognized.Should().BeEquivalentTo(projected);
