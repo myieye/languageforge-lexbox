@@ -1279,4 +1279,74 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     }
 
     #endregion
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FirstTextsOfBothWordsWrittenDuringAMerge_AreJoined(bool isMergedInLite)
+    {
+        if (isMergedInLite) await MergeInLite("A", "B");
+        else MergeInFieldWorks("A", "B");
+        var other = isMergedInLite ? FwData : (IMiniLcmApi)Crdt;
+        await Edit(other, "A", e => (e.Note["en"], e.LiteralMeaning["en"]) = (new RichString("note of A", "en"), new RichString("literally A", "en")));
+        await Edit(other, "B", e => e.Note["en"] = new RichString("note of B", "en"));
+
+        await SyncTwice();
+
+        var b = await Entry(FwData, "B");
+        b.Note["en"].GetPlainText().Should().Contain("note of A").And.Contain("note of B");
+        b.LiteralMeaning["en"].GetPlainText().Should().Be("literally A");
+        (await Entry(Crdt, "B")).Note["en"].GetPlainText().Should().Be(b.Note["en"].GetPlainText());
+    }
+
+    private static RichString NoteText(string text) => new(text, "en");
+    private static async Task<string> NoteOf(MergeSyncTests test, string entry) => (await test.Entry(test.Crdt, entry)).Note["en"].GetPlainText();
+
+    /// <summary>Lite merged and gave B the note of A. In FieldWorks somebody wrote the first one of B, and nobody took out the other one</summary>
+    [Fact]
+    public async Task TheFirstTextOfTheRemainingWord_DoesntReplaceThatOfTheMergedOne()
+    {
+        await Edit(FwData, "A", e => (e.Note["en"], e.Senses[0].Gloss["en"]) = (NoteText("obsolete"), "one"));
+        await Edit(FwData, "B", e => e.Senses[0].Gloss.Values.Remove("en"));
+        await Sync();
+
+        await MergeInLite("A", "B", result => (result.Note["en"], result.Senses[0].Gloss["en"]) = (NoteText("obsolete"), "one"), ("a1", "b1"));
+        await Edit(FwData, "B", e => (e.Note["en"], e.Senses[0].Gloss["en"]) = (NoteText("not obsolete"), "two"));
+        await SyncTwice();
+
+        (await NoteOf(this, "B")).Should().Be("not obsolete; obsolete");
+        (await Entry(FwData, "B")).Senses.Single(s => s.Id == Id("b1")).Gloss["en"].Should().Be("two; one");
+    }
+
+    /// <summary>The word that stays was made after the last sync, by the one who merged</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task ATextThatChanged_TakesThePlaceOfTheOldOne_InANewWord(bool isMergedInLite)
+    {
+        await Edit(FwData, "A", e => e.Note["en"] = NoteText("one"));
+        await Sync();
+
+        await CreateEntry(isMergedInLite ? Crdt : FwData, "N", Sense("n1", "en"));
+        if (isMergedInLite) await MergeInLite("A", "N", result => result.Note["en"] = NoteText("one"));
+        else MergeInFieldWorks("A", "N");
+        await Edit(isMergedInLite ? FwData : Crdt, "A", e => e.Note["en"] = NoteText("uno"));
+        await SyncTwice();
+
+        (await NoteOf(this, "N")).Should().Be("uno");
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task MergedTheOtherWayRound_NoTextIsThereTwice(bool ofASense)
+    {
+        await Edit(FwData, "A", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("one"), NoteText("one")));
+        await Edit(FwData, "B", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("two"), NoteText("two")));
+        await Sync();
+
+        await MergeInLite("A", "B", result => (result.Note["en"], result.Senses[0].Definition["en"]) = (NoteText("two; one"), NoteText("two; one")), ("a1", "b1"));
+        MergeInFieldWorks("B", "A", ("b1", "a1"));
+        await SyncTwice();
+
+        var entry = (await Crdt.GetAllEntries().ToArrayAsync()).Single(e => e.Id == Id("A") || e.Id == Id("B"));
+        var text = ofASense ? entry.Senses.Single(s => s.Id == Id("a1") || s.Id == Id("b1")).Definition["en"] : entry.Note["en"];
+        text.GetPlainText().Split([' ', ';'], StringSplitOptions.RemoveEmptyEntries).Order().Should().Equal("one", "two");
+    }
 }

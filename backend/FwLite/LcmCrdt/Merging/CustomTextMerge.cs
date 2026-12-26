@@ -64,8 +64,13 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
     private static void Join(CustomFieldValues values, CustomFieldDefinition field, RichMultiString other)
     {
         var own = values.Texts.GetValueOrDefault(field.Id) ?? [];
-        // There is room for only one, so it is the same text in any language
-        if (field.Type == CustomFieldType.SingleText && own.Count > 0 && other.Count > 0) other = new() { [own.First().Key] = other.First().Value };
+        if (field.Type == CustomFieldType.SingleText && own.Count > 0 && other.Count > 0)
+        {
+            // There is room for only one. The file of a recording is still there without it, but a text would be gone
+            if (EntryMerge.IsRecording(own.First().Value) && !EntryMerge.IsRecording(other.First().Value)) own = [];
+            // It is the same text in any language
+            else other = new() { [own.First().Key] = other.First().Value };
+        }
         foreach (var (ws, text) in EntryMerge.Join(own, other)) values.SetText(field, ws, text);
     }
 

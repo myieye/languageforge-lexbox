@@ -181,6 +181,73 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         (await SyncedText(type, ofASense)).Should().Be("due; one");
     }
 
+    /// <summary>The remaining one had no text at the last sync, so the merge gave it that of the other one</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
+    [InlineData(CellarPropertyType.MultiUnicode, false), InlineData(CellarPropertyType.MultiUnicode, true)]
+    [InlineData(CellarPropertyType.MultiString, false), InlineData(CellarPropertyType.MultiString, true)]
+    public async Task ATextThatIsNewInTheRemainingOneInFieldWorks_DoesntReplaceTheOther(CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Import();
+
+        await Set(FwData, b, type, "due");
+        await Merge(inLite: true);
+
+        (await SyncedText(type, ofASense)).Should().Be("due; one");
+    }
+
+    /// <summary>One side wrote the first text of both words, while the other side merged them</summary>
+    [Theory, MemberData(nameof(Cases))]
+    public async Task TheFirstTextsOfBoth_AreJoined(bool inLite, CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Import();
+        await Merge(inLite);
+        // "obsolete" isn't a part that somebody joined
+        await Set(inLite ? FwData : Crdt, a, type, "obsolete");
+        await Set(inLite ? FwData : Crdt, b, type, "not obsolete");
+
+        (await SyncedText(type, ofASense)).Should().Be("not obsolete; obsolete");
+    }
+
+    /// <summary>The word that stays was made after the last sync, by the one who merged</summary>
+    [Theory, MemberData(nameof(Cases))]
+    public async Task ATextThatChanged_WhenTheRemainingOneIsNew(bool inLite, CellarPropertyType type, bool ofASense)
+    {
+        await CreateEntry(FwData, "C", Sense("c1", "ec"));
+        var c = ofASense ? "c1" : "C";
+        await Set(FwData, c, type, "one");
+        await Import();
+
+        await CreateEntry(inLite ? Crdt : FwData, "N", Sense("n1", "en"));
+        if (inLite) await MergeInLite("C", "N", ("c1", "n1"));
+        else MergeInFieldWorks("C", "N", ("c1", "n1"));
+        await Set(inLite ? FwData : Crdt, c, type, "uno");
+        await SyncTwice();
+
+        var n = await Entry(FwData, "N");
+        (ofASense ? n.Senses.Single().CustomFields : n.CustomFields)!.Texts[Field(type, ofASense)]["en"].GetPlainText().Should().Be("uno");
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AFormattedTextThatChanged_KeepsItsFormat(bool inLite)
+    {
+        await Set(FwData, "A", CellarPropertyType.String, "one");
+        await Set(FwData, "B", CellarPropertyType.String, "two");
+        await Import();
+
+        var api = (IMiniLcmApi)(inLite ? FwData : Crdt);
+        await api.SetCustomFieldTexts<Entry>(Id("A"), Id("A"), [new(Field(CellarPropertyType.String, false), "en", new RichString([new RichSpan { Text = "uno", Ws = "en", Bold = RichTextToggle.On }]))]);
+        await Merge(inLite);
+        await SyncTwice();
+
+        var spans = (await Entry(FwData, "B")).CustomFields!.Texts[Field(CellarPropertyType.String, false)]["en"].Spans;
+        spans.Where(s => s.Bold == RichTextToggle.On).Should().ContainSingle().Which.Text.Should().Be("uno");
+        spans.Where(s => s.Bold != RichTextToggle.On).Should().NotBeEmpty();
+    }
+
     [Theory, MemberData(nameof(Cases))]
     public async Task ATextInAnotherLanguage_IsKept(bool inLite, CellarPropertyType type, bool ofASense)
     {
@@ -200,6 +267,18 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
             if (type == CellarPropertyType.String) texts.Should().ContainSingle().Which.Value.GetPlainText().Should().ContainAll("two", "deux");
             else texts.ToDictionary(t => t.Key.Code, t => t.Value.GetPlainText()).Should().Equal(new Dictionary<string, string> { ["en"] = "two", ["fr"] = "deux" });
         }
+    }
+
+    /// <summary>Where there is room for one text, its language is that of the text, or the two sides would never be the same</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task ASingleText_KeepsItsLanguage(bool inLite)
+    {
+        await Import();
+        await Set(inLite ? FwData : Crdt, "A", CellarPropertyType.String, "un", "fr");
+        await Merge(inLite);
+        await SyncTwice();
+
+        (await Entry(Crdt, "B")).CustomFields!.Texts[Field(CellarPropertyType.String, false)].Should().ContainSingle().Which.Key.Code.Should().Be("fr");
     }
 
     /// <summary>The merge itself has them, also in a project that never syncs with FieldWorks</summary>
@@ -247,6 +326,24 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         await Merge(inLite: false);
 
         (await SyncedText(type, ofASense)).Should().Be("two; one");
+    }
+
+    [Theory]
+    [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
+    [InlineData(CellarPropertyType.MultiUnicode, false), InlineData(CellarPropertyType.MultiUnicode, true)]
+    public async Task TheOppositeMergeOnBothSides(CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Set(FwData, b, type, "two");
+        await Import();
+
+        await Merge(inLite: true);
+        MergeInFieldWorks("B", "A", ("b1", "a1"));
+        await SyncTwice();
+
+        var values = (await Crdt.GetAllEntries().ToArrayAsync()).SelectMany(e => ofASense ? e.Senses.Select(s => s.CustomFields!) : [e.CustomFields!]);
+        values.SelectMany(v => v.Texts.Values).Should().ContainSingle().Which["en"].GetPlainText().Split([' ', ';'], StringSplitOptions.RemoveEmptyEntries).Order().Should().Equal("one", "two");
     }
 
     /// <summary>It knows custom fields, but not merges: it writes the joined text, and goes on showing both words</summary>
@@ -358,6 +455,26 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
 
         var note = (await Entry(FwData, "B")).Note;
         (note.TryGetValue("en", out var text) ? text.GetPlainText() : "").Should().Be(hadAText ? "" : "new in Lite");
+    }
+
+    /// <summary>The same for a meaning, whose example moved to one with the same gloss</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AnExampleMovedAndTheMeaningDeletedInFieldWorks_IsntAMerge(bool hadAText)
+    {
+        await Edit(FwData, "A", e => e.Senses[0].Gloss["en"] = "b1");
+        if (hadAText) await Set(FwData, "a1", CellarPropertyType.String, "one");
+        await Import();
+        await Edit(Crdt, "A", e => e.Senses[0].Definition["en"] = new RichString("new in Lite", "en"));
+
+        FwData.Do(() =>
+        {
+            LexSense("b1").ExamplesOS.Add(LexSense("a1").ExamplesOS[0]);
+            LexSense("a1").Delete();
+        });
+        await SyncTwice();
+
+        var definition = (await Entry(FwData, "B")).Senses.Single().Definition;
+        (definition.TryGetValue("en", out var text) ? text.GetPlainText() : "").Should().Be(hadAText ? "" : "new in Lite");
     }
 
     [Theory, InlineData(false), InlineData(true)]
