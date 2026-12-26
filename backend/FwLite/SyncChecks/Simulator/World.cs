@@ -23,7 +23,11 @@ public sealed class World : IAsyncDisposable
 
     public const string PendingCommitsSubject = "SyncRepository.CountPendingCommits";
 
-    private const string BeforeMerge = " (before a merge)";
+    public const string BeforeMerge = " (before a merge)";
+
+    public const string AfterCrash = " (after a crash)";
+
+    public const string AfterFailedMerge = " (after a failed merge)";
 
     private readonly Dictionary<string, FwLiteUser> _fwLiteUsers = [];
     private readonly Dictionary<string, FlexUser> _flexUsers = [];
@@ -121,7 +125,7 @@ public sealed class World : IAsyncDisposable
         var id = SimulatedProject.EntryId(entry);
         var (device, _) = await ReadNewDevice();
         Entry?[] entries = [await _fwLiteUsers[fwLiteUser].Api.GetEntry(id), await device.Api.GetEntry(id), (await Simulation.Server.ReadFwLite()).Contents.Entries.Single(e => e.Id == id)];
-        return [.. entries.Select(e => e!.CitationForm.Values.GetValueOrDefault(Audio))];
+        return [.. entries.Select(e => e!.CitationForm.Values.TryGetValue(Audio, out var recording) ? recording : null)];
     }
 
     private const string Audio = "seh-Zxxx-x-audio";
@@ -376,7 +380,7 @@ public sealed class World : IAsyncDisposable
         result.Error.Should().NotBeNull("the server has to notice that sending failed");
         Simulation.Server.TakeLoggedErrors().Should().NotBeEmpty();
         if (arrived) Log.Synced(ServerFlex, HgHub);
-        await CheckHubs(" (after a failed merge)");
+        await CheckHubs(AfterFailedMerge);
         if (await Simulation.Server.IsBlocked()) await Simulation.Server.Unblock();
     }
 
@@ -392,7 +396,7 @@ public sealed class World : IAsyncDisposable
         LogPulledAndSynced();
         await Simulation.Server.Merge();
         Simulation.Server.TakeLoggedErrors().Should().NotBeEmpty("the server has to notice that it can't save the project");
-        await CheckHubs(" (after a failed merge)");
+        await CheckHubs(AfterFailedMerge);
     }
 
     /// <summary>The server can't open its FLEx project, and has to leave everything as it is.</summary>
@@ -401,7 +405,7 @@ public sealed class World : IAsyncDisposable
         await CheckHubs(BeforeMerge);
         using (Simulation.Server.OpenInAnotherProgram()) await Simulation.Server.Merge();
         Simulation.Server.TakeLoggedErrors().Should().NotBeEmpty("the server has to notice that it can't open the project");
-        await CheckHubs(" (after a failed merge)");
+        await CheckHubs(AfterFailedMerge);
     }
 
     /// <summary>A merge after a kill that the log doesn't know the outcome of: what the hubs hold is only judged after it.</summary>
@@ -418,7 +422,7 @@ public sealed class World : IAsyncDisposable
         await Simulation.CrashDuringMerge(point);
         if (point >= CrashPoint.Sent) Log.Synced(ServerFlex, HgHub);
         if (point is CrashPoint.HalfNoted or CrashPoint.Published or CrashPoint.Noted) Log.Synced(ServerFwLite, Lexbox);
-        await CheckHubs(" (after a crash)");
+        await CheckHubs(AfterCrash);
     }
 
     /// <summary>

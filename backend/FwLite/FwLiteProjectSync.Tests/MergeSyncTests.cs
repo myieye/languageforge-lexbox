@@ -344,6 +344,23 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         b.Senses[0].Definition["en"].GetPlainText().Should().Be("new b1 def", "the old text wasn't kept, so both changed it and FieldWorks wins");
     }
 
+    /// <summary>Lite chose one of the two, and it only starts with the same word</summary>
+    [Fact]
+    public async Task ATextOfTheRemainingOne_ThatIsAWordInTheChosenOne()
+    {
+        await Edit(FwData, "A", e => (e.Senses[0].Gloss["en"], e.Senses[0].Definition["en"]) = ("cat food", new RichString("cat food", "en")));
+        await Edit(FwData, "B", e => (e.Senses[0].Gloss["en"], e.Senses[0].Definition["en"]) = ("cat", new RichString("cat", "en")));
+        await Sync();
+        await MergeInLite("A", "B", result => (result.Senses[0].Gloss["en"], result.Senses[0].Definition["en"]) = ("cat food", new RichString("cat food", "en")), ("a1", "b1"));
+        await Edit(FwData, "B", e => (e.Senses[0].Gloss["en"], e.Senses[0].Definition["en"]) = ("dog", new RichString("dog", "en")));
+
+        await SyncTwice();
+
+        var b1 = (await Entry(FwData, "B")).Senses[0];
+        b1.Gloss["en"].Should().Be("dog");
+        b1.Definition["en"].GetPlainText().Should().Be("dog");
+    }
+
     /// <summary>It was the other one's text too, and nobody changed that</summary>
     [Fact]
     public async Task ATextThatBothHad_StaysWhenFieldWorksChangedOne()
@@ -695,43 +712,133 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     }
 
     /// <summary>
-    /// Someone dragged the meanings over and deleted the empty word. That can't be told from a merge, and taking it for one costs nothing:
-    /// FieldWorks removed the links with the word, and they stay removed.
+    /// Someone dragged meanings over and deleted the word. What Lite changed in that word meanwhile is deleted with it:
+    /// B was never merged with it, so it must not get its texts and links.
     /// </summary>
-    [Fact]
-    public async Task MovesAndADelete_LookLikeAMerge()
+    [Theory]
+    [InlineData(true, "B", "A")]
+    [InlineData(false, "B", "A")]
+    // FLEx's "Move Sense to a New Entry" copies the headword
+    [InlineData(false, "A", "A")]
+    public async Task MovesAndADelete_ArentAMerge(bool withEveryMeaning, string headwordOfB, string headwordOfA)
     {
-        await VariantLink(FwData, "C", "A", null, "a comment", Dialectal);
-        await Component(FwData, "C", "A");
-        var publication = await FwData.CreatePublication(new() { Id = Guid.NewGuid(), Name = { { "en", "only A " + Guid.NewGuid() } } });
-        await FwData.AddPublication(Id("A"), publication.Id);
+        await Edit(FwData, "B", e => (e.LexemeForm["en"], e.Note["en"]) = (headwordOfB, new RichString("B note", "en")));
+        await Edit(FwData, "A", e => e.LexemeForm["en"] = headwordOfA);
         await Sync();
         await Comment("A", "tA");
+        await Edit(Crdt, "A", e => (e.Note["en"], e.LiteralMeaning["en"], e.Senses[1].Gloss["en"]) = (new RichString("new note", "en"), new RichString("new literal", "en"), "new a2"));
+        await Component(Crdt, "C", "A");
+        await VariantLink(Crdt, "C", "A");
+        FwData.Do(() =>
+        {
+            LexEntry("B").SensesOS.Add(LexSense("a2"));
+            if (withEveryMeaning) LexEntry("B").SensesOS.Add(LexSense("a1"));
+        });
+        await FwData.DeleteEntry(Id("A"));
+
+        (await SyncTwice()).Should().Be($"B(b1:eb b2 a2{(withEveryMeaning ? " a1:ea" : "")}) C(c1:ec)");
+        var b = await Entry(FwData, "B");
+        b.Note["en"].GetPlainText().Should().Be("B note");
+        b.LiteralMeaning.Should().BeEmpty();
+        b.Senses.Single(s => s.Id == Id("a2")).Gloss["en"].Should().Be("new a2");
+        (await MergedInto("A")).Should().BeNull();
+        (await SubjectOf("tA")).Should().Be("A");
+    }
+
+    /// <summary>A merge keeps these texts, so without them B is just a word with the same headword</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MovesToAHomographAndADelete_ArentAMerge_WhenATextIsGone(bool isNote)
+    {
+        await Edit(FwData, "B", e => SetText(e, "B text").LexemeForm["en"] = "A");
+        await Edit(FwData, "A", e => SetText(e, "A text"));
+        await Sync();
+        await Edit(Crdt, "A", e => SetText(e, "new A text"));
         FwData.Do(() =>
         {
             foreach (var name in new[] { "a1", "a2" }) LexEntry("B").SensesOS.Add(LexSense(name));
         });
         await FwData.DeleteEntry(Id("A"));
 
-        (await SyncTwice()).Should().Be("B(b1:eb b2 a1:ea a2) C(c1:ec)");
-        (await Entry(Crdt, "B")).PublishIn.Should().NotContain(p => p.Id == publication.Id);
-        (await SubjectOf("tA")).Should().Be("B");
+        await SyncTwice();
+
+        TextOf(await Entry(FwData, "B"))["en"].GetPlainText().Should().Be("B text");
+
+        RichMultiString TextOf(Entry entry) => isNote ? entry.Note : entry.LiteralMeaning;
+        Entry SetText(Entry entry, string text)
+        {
+            TextOf(entry)["en"] = new RichString(text, "en");
+            return entry;
+        }
     }
 
-    /// <summary>The same for a meaning: its semantic domain went with it</summary>
+    /// <summary>The same for a meaning: a merge would have joined the glosses</summary>
     [Fact]
-    public async Task AnExampleMovedAndItsMeaningDeleted_LooksLikeAMerge()
+    public async Task AnExampleMovedAndItsMeaningDeleted_IsntAMerge()
     {
-        var domain = await FwData.CreateSemanticDomain(new() { Id = Guid.NewGuid(), Code = "99", Abbreviation = { { "en", "99" } }, Name = { { "en", "domain" } } });
-        await FwData.AddSemanticDomainToSense(Id("a1"), domain);
-        await Sync();
         await Comment("a1", "ta1");
+        await Edit(Crdt, "A", e => (e.Senses[0].Gloss["en"], e.Senses[0].Definition["en"]) = ("new a1", new RichString("new definition", "en")));
+        await VariantLink(Crdt, "C", "A", "a1");
         FwData.Do(() => LexSense("b1").ExamplesOS.Add(LexSense("a1").ExamplesOS[0]));
         await FwData.DeleteSense(Id("A"), Id("a1"));
 
         (await SyncTwice()).Should().Be("A(a2) B(b1:eb:ea b2) C(c1:ec)");
-        (await Entry(FwData, "B")).Senses[0].SemanticDomains.Should().BeEmpty();
-        (await SubjectOf("ta1")).Should().Be("b1");
+        var b1 = (await Entry(FwData, "B")).Senses[0];
+        b1.Gloss["en"].Should().Be("b1");
+        b1.Definition.Should().BeEmpty();
+        (await SubjectOf("ta1")).Should().Be("a1");
+    }
+
+    /// <summary>
+    /// An admin puts back an older FieldWorks project. With the snapshot of that time, the delete is repeated there, and must not become a merge.
+    /// With the newest one, the word came back in FieldWorks.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "B(b1:eb b2 a2) C(c1:ec)")]
+    [InlineData(false, "A(a1:ea a2) B(b1:eb b2) C(c1:ec)")]
+    public async Task MovesAndADelete_ArentAMerge_InAnOlderFieldWorksProject(bool withItsSnapshot, string expected)
+    {
+        await Edit(FwData, "A", e => e.Note["en"] = new RichString("A note", "en"));
+        await Edit(FwData, "B", e => e.Note["en"] = new RichString("B note", "en"));
+        await Sync();
+        var snapshot = await SavedSnapshot();
+        FwData.Do(() => LexEntry("B").SensesOS.Add(LexSense("a2")));
+        await FwData.DeleteEntry(Id("A"));
+        await Sync();
+        await FwData.DeleteSense(Id("B"), Id("a2"));
+        await FwData.CreateEntry(snapshot.Entries.Single(e => e.Id == Id("A")));
+        (await Show(FwData)).Should().Be("A(a1:ea a2) B(b1:eb b2) C(c1:ec)");
+
+        await Fixture.SyncService.Sync(Crdt, FwData, withItsSnapshot ? snapshot : await SavedSnapshot());
+        await Fixture.RegenerateAndGetSnapshot();
+
+        (await ShouldBeInSync()).Should().Be(expected);
+        (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Be("B note");
+        Allomorphs(LexEntry("B")).Should().BeEmpty();
+    }
+
+    /// <summary>liblcm fills up the headword then, instead of making an allomorph</summary>
+    [Fact]
+    public async Task MergedInFieldWorks_WithoutAHeadwordInTheFirstWritingSystem()
+    {
+        var other = "de";
+        if ((await FwData.GetWritingSystems()).Vernacular.All(ws => ws.WsId != other))
+            await FwData.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = other, Name = "German", Abbreviation = "De", Font = "" });
+        await Edit(FwData, "A", e =>
+        {
+            e.LexemeForm[other] = "A";
+            e.LexemeForm["en"] = "";
+        });
+        await Sync();
+        // The font of a new writing system
+        await Sync();
+        await Comment("A", "tA");
+        MergeInFieldWorks("A", "B");
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2 a1:ea a2) C(c1:ec)");
+        Allomorphs(LexEntry("B")).Should().BeEmpty();
+        (await SubjectOf("tA")).Should().Be("B");
     }
 
     [Fact]
@@ -871,18 +978,14 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SyncTwice()).Should().Be("B(a1:ea a2) C(c1:ec b1:eb) D(d1 b2)");
     }
 
-    /// <summary>
-    /// This can't be told from a merge after which a meaning was deleted, and then everything has to go to the third word.
-    /// So nothing is lost, but it isn't where Lite had it.
-    /// </summary>
     [Fact]
-    public async Task FieldWorksDeletedTheRemainingWord_AfterOneMeaningWentElsewhere_LooksLikeAMerge()
+    public async Task FieldWorksDeletedTheRemainingWord_AfterOneMeaningWentElsewhere()
     {
         await MergeInLite("A", "B");
         await FwData.MoveSense(Id("C"), Id("b2"), new BetweenPosition(null, null), MoveKind.Reparent);
         await FwData.DeleteEntry(Id("B"));
 
-        (await SyncTwice()).Should().Be("C(c1:ec b2 a1:ea a2)");
+        (await SyncTwice()).Should().Be("B(b1:eb a1:ea a2) C(c1:ec b2)");
     }
 
     [Fact]

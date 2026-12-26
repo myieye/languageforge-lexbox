@@ -179,6 +179,23 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
         Show((await Ann.GetEntry(_target.Id))!, CustomFieldType.SingleText).Should().Be("de: vier");
     }
 
+    [Fact]
+    public async Task Undo_LeavesATextEmpty_ThatSomebodyClearedSince()
+    {
+        foreach (var type in Types)
+        {
+            await Set(Ann, _source, type, "one");
+            await Set(Ann, _target, type, "two");
+        }
+        await Merge();
+        foreach (var type in Types) await Set(Ann, _target, type, null);
+
+        await Ann.UndoMergeEntries(_source.Id);
+
+        var target = (await Ann.GetEntry(_target.Id))!;
+        Types.Select(type => Show(target, type)).Should().Equal("", "", "");
+    }
+
     /// <summary>A long text is stored again only where it becomes another one</summary>
     [Fact]
     public async Task OnlyWhatBecomesDifferent_IsWritten()

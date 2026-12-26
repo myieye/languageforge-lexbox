@@ -287,6 +287,79 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         (await SyncedText(type, ofASense)).Should().MatchRegex($"^two;? {editedElsewhere ?? "one"}$");
     }
 
+    /// <summary>"cat" is a word in the other text, but not one that a merge joined to it</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
+    [InlineData(CellarPropertyType.MultiUnicode, false), InlineData(CellarPropertyType.MultiUnicode, true)]
+    [InlineData(CellarPropertyType.MultiString, false), InlineData(CellarPropertyType.MultiString, true)]
+    public async Task ADeviceMergedThatDoesNotKnowTheField_AndTheTextsShareAWord(CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "cat");
+        await Set(FwData, b, type, "cat food");
+        await Import();
+
+        await MergeWithoutCustomTexts();
+
+        (await SyncedText(type, ofASense)).Should().Be("cat food; cat");
+    }
+
+    /// <summary>Lite chose one of the two, and it only starts with the same word. So both changed the text, and FieldWorks wins</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String), InlineData(CellarPropertyType.MultiUnicode), InlineData(CellarPropertyType.MultiString)]
+    public async Task AWordOfAChosenText_IsntReplaced(CellarPropertyType type)
+    {
+        await Set(FwData, "A", type, "cat food");
+        await Set(FwData, "B", type, "cat");
+        await Import();
+
+        await MergeInLite("A", "B", result => result.CustomFields!.Texts[Field(type, false)]["en"] = new RichString("cat food", "en"));
+        await Set(FwData, "B", type, "dog");
+
+        (await SyncedText(type, false)).Should().Be("dog");
+    }
+
+    /// <summary>Also when they left out a text: that isn't one that the merge forgot</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String, "chosen"), InlineData(CellarPropertyType.String, "")]
+    [InlineData(CellarPropertyType.MultiString, "chosen"), InlineData(CellarPropertyType.MultiString, "")]
+    public async Task WhatWasChosenInLite_Wins(CellarPropertyType type, string chosen)
+    {
+        await Set(FwData, "A", type, "one");
+        await Set(FwData, "B", type, "two");
+        await Import();
+
+        await MergeInLite("A", "B", result =>
+        {
+            if (chosen == "") result.CustomFields!.Texts.Remove(Field(type, false));
+            else result.CustomFields!.Texts[Field(type, false)]["en"] = new RichString(chosen, "en");
+        });
+
+        (await SyncedText(type, false)).Should().Be(chosen);
+    }
+
+    /// <summary>With the same headword it looks like a merge, but that would have kept the custom text. The one with nothing lost still counts as a merge</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
+    [InlineData(CellarPropertyType.MultiUnicode, false), InlineData(CellarPropertyType.MultiUnicode, true)]
+    public async Task AMeaningMovedAndTheWordDeletedInFieldWorks_IsntAMerge(CellarPropertyType type, bool hadAText)
+    {
+        await Edit(FwData, "A", e => e.LexemeForm["en"] = "B");
+        if (hadAText) await Set(FwData, "A", type, "one");
+        await Import();
+        await Edit(Crdt, "A", e => e.Note["en"] = new RichString("new in Lite", "en"));
+
+        FwData.Do(() =>
+        {
+            LexEntry("B").SensesOS.Add(LexSense("a1"));
+            LexEntry("A").Delete();
+        });
+        await SyncTwice();
+
+        var note = (await Entry(FwData, "B")).Note;
+        (note.TryGetValue("en", out var text) ? text.GetPlainText() : "").Should().Be(hadAText ? "" : "new in Lite");
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public async Task ADeviceMergedThatDoesNotKnowTheField_AndTheRemainingOneHadNoText(bool ofASense)
     {

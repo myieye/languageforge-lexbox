@@ -44,7 +44,7 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
         return Edits<T>(into.Id, into.CustomFields, texts);
     }
 
-    /// <summary>What the merged one has and the remaining one doesn't, however the texts were joined: what to set there</summary>
+    /// <summary>What the merged one has and the remaining one doesn't: what to set there</summary>
     public CustomFieldText[] Missing<T>(T merged, T into) where T : class, IHasCustomFields
     {
         var texts = into.CustomFields?.Copy() ?? new();
@@ -52,14 +52,14 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
         {
             if (_fields.TryGetValue(fieldId, out var field)) Join(texts, field, mergedTexts);
         }
-        return [.. CustomFieldValues.Diff(into.CustomFields ?? new(), texts).Where(t => !HasAlready(t))];
-
-        // FieldWorks joins some with only a space
-        bool HasAlready(CustomFieldText joined) =>
-            into.CustomFields?.Texts.GetValueOrDefault(joined.FieldId) is { } own && merged.CustomFields!.Texts.GetValueOrDefault(joined.FieldId) is { } other
-            && own.TryGetValue(joined.Ws, out var ownText)
-            && EntryMerge.HasWords(ownText.GetPlainText(), (other.TryGetValue(joined.Ws, out var text) ? text : other.First().Value).GetPlainText());
+        return CustomFieldValues.Diff(into.CustomFields ?? new(), texts);
     }
+
+    /// <summary>However the texts were joined: FieldWorks joins some with only a space</summary>
+    public static bool HasWords<T>(T into, T merged, CustomFieldText missing) where T : class, IHasCustomFields =>
+        merged.CustomFields!.Texts.GetValueOrDefault(missing.FieldId) is { } texts
+        && into.CustomFields?.Texts.GetValueOrDefault(missing.FieldId) is { } own && own.TryGetValue(missing.Ws, out var ownText)
+        && EntryMerge.HasWords(ownText.GetPlainText(), (texts.TryGetValue(missing.Ws, out var text) ? text : texts.First().Value).GetPlainText());
 
     private static void Join(CustomFieldValues values, CustomFieldDefinition field, RichMultiString other)
     {

@@ -109,9 +109,12 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         var missing = customTexts.Missing(merged, into);
         if (missing.Length == 0) return [];
         await using var after = await dataModel.OpenAtCommit(commitId);
-        var missingThen = await after.Get<T>(intoId) is { } intoThen ? customTexts.Missing(merged, intoThen).Select(t => t.FieldId).ToHashSet() : [];
+        if (await after.Get<T>(intoId) is not { } intoThen) return [];
+        var missingThen = customTexts.Missing(merged, intoThen).Select(t => t.FieldId).ToHashSet();
         missingThen.ExceptWith(await repo.GetCustomFieldsSetBy(commitId, intoId));
-        return [.. missing.Where(t => missingThen.Contains(t.FieldId))];
+        return [.. missing.Where(t => missingThen.Contains(t.FieldId) && !WasJoinedSince(t))];
+
+        bool WasJoinedSince(CustomFieldText text) => CustomTextMerge.HasWords(into, merged, text) && !CustomTextMerge.HasWords(intoThen, merged, text);
     }
 
     /// <summary>Whether an entry or sense was ever merged into this one</summary>

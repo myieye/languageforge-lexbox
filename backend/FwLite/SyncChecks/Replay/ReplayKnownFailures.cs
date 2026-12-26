@@ -122,7 +122,7 @@ public static class ReplayKnownFailures
 
         .. SameBug(KnownFailure.NoIssueFound,
             "A linked entry has no headword in the first vernacular writing system. LinqToDB logs \"Mapper has switched to slow mode\", because it can't read a text as bytes. What it then reads is right. The simulator lists it too.",
-            (ErrorLogged, "LinqToDB.Data.DataConnection", [("f84968209677", 4)])),
+            (ErrorLogged, "LinqToDB.Data.DataConnection", [("f84968209677", 4), ("ebc1e2ee26cf", 4), ("755231cf4c83", 4)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives an object a new modified date though nothing in it changed, after a change to other entries",
