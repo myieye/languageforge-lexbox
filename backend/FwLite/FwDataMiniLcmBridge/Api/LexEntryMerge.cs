@@ -100,7 +100,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     private bool IsHeadwordOfSource(ILexEntry source, ILexEntry target, Entry result)
     {
         var chosen = result.LexemeForm[api.GetWritingSystemId(Cache.DefaultVernWs)];
-        return !string.IsNullOrEmpty(chosen) && IsForm(source) && !IsForm(target) && target.LexemeFormOA is not null;
+        // Without a text of its own, the form of the target gets that of the source
+        return !string.IsNullOrEmpty(chosen) && IsForm(source) && !IsForm(target) && !string.IsNullOrEmpty(target.LexemeFormOA?.Form.VernacularDefaultWritingSystem?.Text);
 
         bool IsForm(ILexEntry entry) =>
             entry.LexemeFormOA?.Form.VernacularDefaultWritingSystem?.Text?.Normalize() == chosen.Normalize();
