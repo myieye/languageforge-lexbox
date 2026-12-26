@@ -10,12 +10,12 @@
   type Props = HTMLAttributes<HTMLDivElement> & {
     onFileSelected: (file: File) => void;
     onRecordingComplete: (blob: Blob) => void;
+    recording?: boolean;
   };
 
-  let {onFileSelected, onRecordingComplete, class: className, ...rest}: Props = $props();
+  let {onFileSelected, onRecordingComplete, recording = $bindable(false), class: className, ...rest}: Props = $props();
 
   let recorderContainerElem = $state<HTMLElement>();
-  let recording = $state(false);
   let walkieTalkieMode = $state<boolean>(false);
   let duration = $state<number>();
   let fileInputElement = $state<HTMLInputElement>();

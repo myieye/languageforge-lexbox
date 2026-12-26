@@ -2024,12 +2024,18 @@ msgid "different project"
 msgstr "different project"
 
 #. Button to discard audio changes
+#: src/lib/components/audio/AudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Discard"
 msgstr "Discard"
+
+#. Title of a question, when someone leaves the dialog for recording or choosing audio before saving it
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "Discard this audio?"
+msgstr "Discard this audio?"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Citation Form"
@@ -2046,6 +2052,11 @@ msgstr "Don't allow"
 #: src/lib/entry-editor/DeleteDialog.svelte
 msgid "Don't delete"
 msgstr "Don't delete"
+
+#. Button: go back to the audio that isn't saved yet. The other button is "Discard"
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "Don't discard"
+msgstr "Don't discard"
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Don't run it"
@@ -3253,6 +3264,11 @@ msgstr "Internet"
 #: src/lib/entry-editor/variant-links.ts
 msgid "It has variants: {0}. They won't be deleted, but they will no longer be linked to it."
 msgstr "It has variants: {0}. They won't be deleted, but they will no longer be linked to it."
+
+#. Under "Discard this audio?". "It" is the audio
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "It hasn't been saved yet."
+msgstr "It hasn't been saved yet."
 
 #. Shown in the dialog that confirms deleting an entry, so nobody deletes a variant as a duplicate. {0} = headword of the main entry
 #: src/lib/entry-editor/variant-links.ts
@@ -5788,6 +5804,11 @@ msgstr "Start conversation"
 msgid "Start new"
 msgstr "Start new"
 
+#. Name of the microphone button for screen readers
+#: src/lib/components/audio/recorder/recorder-trigger.svelte
+msgid "Start recording"
+msgstr "Start recording"
+
 #. Screen-reader-only hint on Tasks list rows that open a task straight away (instead of showing a language list).
 #: src/project/tasks/TaskList.svelte
 msgid "Starts the task"
@@ -5814,6 +5835,11 @@ msgstr "Still opening the project..."
 #: src/lib/components/ThemePicker.svelte
 msgid "stone"
 msgstr "stone"
+
+#. Name of the same button while it records, for screen readers
+#: src/lib/components/audio/recorder/recorder-trigger.svelte
+msgid "Stop recording"
+msgstr "Stop recording"
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Stop sharing"

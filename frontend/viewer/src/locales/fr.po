@@ -2029,12 +2029,18 @@ msgid "different project"
 msgstr ""
 
 #. Button to discard audio changes
+#: src/lib/components/audio/AudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Discard"
 msgstr "Rejeter"
+
+#. Title of a question, when someone leaves the dialog for recording or choosing audio before saving it
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "Discard this audio?"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Citation Form"
@@ -2051,6 +2057,11 @@ msgstr ""
 #: src/lib/entry-editor/DeleteDialog.svelte
 msgid "Don't delete"
 msgstr "Ne pas supprimer"
+
+#. Button: go back to the audio that isn't saved yet. The other button is "Discard"
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "Don't discard"
+msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Don't run it"
@@ -3257,6 +3268,11 @@ msgstr ""
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/entry-editor/variant-links.ts
 msgid "It has variants: {0}. They won't be deleted, but they will no longer be linked to it."
+msgstr ""
+
+#. Under "Discard this audio?". "It" is the audio
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "It hasn't been saved yet."
 msgstr ""
 
 #. Shown in the dialog that confirms deleting an entry, so nobody deletes a variant as a duplicate. {0} = headword of the main entry
@@ -5793,6 +5809,11 @@ msgstr ""
 msgid "Start new"
 msgstr ""
 
+#. Name of the microphone button for screen readers
+#: src/lib/components/audio/recorder/recorder-trigger.svelte
+msgid "Start recording"
+msgstr ""
+
 #. Screen-reader-only hint on Tasks list rows that open a task straight away (instead of showing a language list).
 #: src/project/tasks/TaskList.svelte
 msgid "Starts the task"
@@ -5819,6 +5840,11 @@ msgstr ""
 #: src/lib/components/ThemePicker.svelte
 msgid "stone"
 msgstr "pierre"
+
+#. Name of the same button while it records, for screen readers
+#: src/lib/components/audio/recorder/recorder-trigger.svelte
+msgid "Stop recording"
+msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Stop sharing"
