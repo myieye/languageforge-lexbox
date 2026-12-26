@@ -52,6 +52,8 @@ public class ModelVersionRebuildTests : IAsyncLifetime
         await using var app = await Open(await CopyDatabase());
 
         (await DefinitionIn(app)).Should().Be("formatted");
+        await using var dbContext = await NewDbContext(app);
+        (await dbContext.Set<EntrySearchRecord>().SingleAsync()).Definition.Should().Be("formatted");
         _errors.Should().BeEmpty();
     }
 
@@ -196,6 +198,7 @@ public class ModelVersionRebuildTests : IAsyncLifetime
         // What the last release makes of it: the change is there, but its snapshot and row don't have it
         await _oldApp.DbContext.Database.ExecuteSqlRawAsync("UPDATE Snapshots SET Entity = replace(Entity, 'formatted', 'before')");
         await _oldApp.DbContext.Database.ExecuteSqlRawAsync("UPDATE Sense SET Definition = replace(Definition, 'formatted', 'before')");
+        await _oldApp.DbContext.Database.ExecuteSqlRawAsync("UPDATE EntrySearchRecord SET Definition = replace(Definition, 'formatted', 'before')");
     }
 
     /// <summary>A commit of the last release as Lexbox sends it: in camelCase, which is also how it gets stored.</summary>
