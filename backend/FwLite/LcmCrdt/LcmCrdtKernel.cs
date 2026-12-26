@@ -47,7 +47,7 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
-    public const int ComponentLinksModelVersion = 3;
+    public const int ComponentLinksModelVersion = 4;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -533,11 +533,9 @@ public static class LcmCrdtKernel
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
-            // Major, because apps with an older version dropped changes that they had received in camelCase. Only a full rebuild brings them back
-            .AddMajor(ComponentLinksModelVersion, "Component links", v => v
-                //a link takes its entry from its sense, and loops through a sense are kept. Only for links added from this version on
-                .Change<AddEntryComponentChange>())
-            .Add(4, "Variants", v => v
+            // no new changes: repairs projects that lost edits an older app stored without being able to read them
+            .AddMajor(3, "Rebuild")
+            .Add(ComponentLinksModelVersion, "Links between entries", v => v
                 .Change<CreateVariantTypeChange>()
                 .Change<JsonPatchChange<VariantType>>()
                 .Change<DeleteChange<VariantType>>()
@@ -548,7 +546,8 @@ public static class LcmCrdtKernel
                 .Change<RemoveVariantTypeChange>()
                 .Change<MoveVariantWithSenseChange>()
                 .Change<MoveComponentWithSenseChange>()
-                //its loop check now also follows variants
+                //a link takes its entry from its sense, and loops through a sense are kept. Only for links added from this version on.
+                //Its loop check also follows variants
                 .Change<AddEntryComponentChange>())
             .Add(5, "Custom fields", v => v
                 .Change<CreateCustomFieldDefinitionChange>()

@@ -3,6 +3,7 @@ using System.Text.Json;
 using LcmCrdt.Utils;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using MiniLcm.Push;
 using Refit;
 using SIL.Harmony;
 using SIL.Harmony.Core;
@@ -107,7 +108,7 @@ internal class CrdtProjectSync(ISyncHttp restSyncClient, Guid projectId, Guid cl
 
     async Task<ChangesResult<Commit>> ISyncable.GetChanges(SyncState otherHeads)
     {
-        var changesResponse = await restSyncClient.GetChanges(projectId, otherHeads);
+        var changesResponse = await restSyncClient.GetChanges(projectId, otherHeads, AppVersion.DisplayVersion);
         if (changesResponse.Error is { } apiError)
         {
             // The inner exception is almost certainly more interesting than the wrapping ApiException
@@ -168,5 +169,5 @@ public interface ISyncHttp
     internal Task<SyncState> GetSyncState(Guid id);
 
     [Post("/api/crdt/{id}/changes")]
-    internal Task<ApiResponse<ChangesResult<Commit>>> GetChanges(Guid id, SyncState otherHeads);
+    internal Task<ApiResponse<ChangesResult<Commit>>> GetChanges(Guid id, SyncState otherHeads, [Header(SyncHttpHeaders.AppVersion)] string appVersion);
 }
