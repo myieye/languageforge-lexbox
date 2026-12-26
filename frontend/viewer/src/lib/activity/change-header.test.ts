@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {IChangeEntity} from '$lib/dotnet-types';
-import {changeBadge, changeKind, headwordMovedOn, isReorder, linkEnds, parentCrumb} from './change-header';
+import {changeBadge, changeKind, headwordMovedOn, isReorder, linkEnds, oncePerEntry, parentCrumb} from './change-header';
 
 function change($type?: string): IChangeEntity {
   return {index: 0, commitId: 'c', entityId: 'e', authoredModelVersion: 1, change: {entityId: 'e', ...($type ? {$type} : {})}};
@@ -73,6 +73,15 @@ describe('linkEnds', () => {
     expect(linkEnds('complexFormComponent',
       {componentEntryId: 'c', componentHeadword: 'apple', componentSenseId: 's', complexFormEntryId: 'f', complexFormHeadword: 'apple tree'}))
       .toEqual({from: {id: 'c', headword: 'apple', senseId: 's'}, to: {id: 'f', headword: 'apple tree'}});
+  });
+});
+
+describe('oncePerEntry', () => {
+  it('offers the entry of a link to itself only once', () => {
+    const [variant, main] = [{entryId: 'a', editLabel: 'variant'}, {entryId: 'a', editLabel: 'main'}];
+    expect(oncePerEntry([variant, main])).toEqual([variant]);
+    expect(oncePerEntry([undefined, main])).toEqual([main]);
+    expect(oncePerEntry([variant, {...main, entryId: 'b'}])).toHaveLength(2);
   });
 });
 

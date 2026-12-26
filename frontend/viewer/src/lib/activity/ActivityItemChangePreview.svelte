@@ -18,7 +18,7 @@
   import ActivityChangeHeader from './ActivityChangeHeader.svelte';
   import {senseInEntry, senseLabel} from '$lib/entry-editor/sense-ref';
   import {changeLabel} from './change-labels';
-  import {changeBadge, changeKind, headwordMovedOn, isLink, isReorder, linkEnds, parentCrumb} from './change-header';
+  import {changeBadge, changeKind, headwordMovedOn, isLink, isReorder, linkEnds, oncePerEntry, parentCrumb} from './change-header';
   import {pt, tvt} from '$lib/views/view-text';
   import {existing, type SinceThen} from './since-then';
   import {cn} from '$lib/utils';
@@ -111,10 +111,10 @@
       {editLabel: pt($t`Edit complex form`, $t`Edit whole word`, currentView), goToLabel: pt($t`Go to complex form`, $t`Go to whole word`, currentView)},
     ];
     // In the sentence's order
-    return [
+    return oncePerEntry([
       liveFrom && {entryId: liveFrom.id, headword: headword(liveFrom), ...from},
       liveTo && {entryId: liveTo.id, headword: headword(liveTo), ...to},
-    ].filter(a => !!a);
+    ]);
   });
 
   const features = useFeatures();
