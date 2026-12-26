@@ -541,7 +541,7 @@ public class SyncWorker(
         // A Harmony sync leaves it to the next full sync, so that it works even if the merge can't be sent
         var leavePendingMerge = onlyHarmony && pendingMerge is not null;
         if (!leavePendingMerge && pendingMerge is { FwDataWasReplaced: false } && await PendingMergeService.WasNeverSaved(fwDataProject, pendingMerge)
-            // A file that was rebuilt after a stopped Send/Receive can be the same as before the merge, although hg has the merge
+            // hg can have the merge although the file is as before it: Send/Receive rebuilds the file, and not always from our own commit
             && !await srService.EverHadCommit(fwDataProject, pendingMerge.CommitMessage))
         {
             // Must happen before a Send/Receive: that could commit something else with the id of this merge
@@ -550,9 +550,14 @@ public class SyncWorker(
             pendingMerge = null;
         }
 
+        if (!leavePendingMerge || !File.Exists(fwDataProject.FilePath))
+        {
+            // A missing file is rebuilt without what wasn't committed
+            if (!File.Exists(fwDataProject.FilePath) && pendingMerge is not null) pendingMerge = await pendingMergeService.MarkFwDataReplaced(fwDataProject, pendingMerge);
+            await srService.RecoverInterruptedSendReceive(fwDataProject);
+        }
         if (File.Exists(fwDataProject.FilePath))
         {
-            if (!leavePendingMerge) await srService.RecoverInterruptedSendReceive(fwDataProject);
             if (leavePendingMerge)
             {
                 logger.LogInformation("No Send/Receive before the Harmony sync, because the merge {MergeId} is pending", pendingMerge!.Id);
