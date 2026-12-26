@@ -47,6 +47,9 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    /// <summary>The next free number on this branch. Planned to be released as 6, after the links between entries and custom fields.</summary>
+    public const int ReversalEntriesModelVersion = 4;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -477,7 +480,9 @@ public static class LcmCrdtKernel
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
-            .Add(3, "Reversal entries", v => v
+            // no new changes: repairs projects that lost edits an older app stored without being able to read them
+            .AddMajor(3, "Rebuild")
+            .Add(ReversalEntriesModelVersion, "Reversal entries", v => v
                 .Change<CreateReversalEntryChange>()
                 .Change<JsonPatchChange<ReversalEntry>>()
                 .Change<DeleteChange<ReversalEntry>>()
