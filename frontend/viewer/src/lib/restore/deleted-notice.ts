@@ -4,13 +4,14 @@ import {AppNotification} from '$lib/notifications/notifications';
 import {useHistoryService} from '$lib/services/history-service';
 import {useProjectContext} from '$project/project-context.svelte';
 import {useRestoreEntry} from './use-restore-entry';
-import {keepDeletedNotice} from './open-notices';
+import {useOpenNotice} from './open-notice';
 
-/** For a deletion that leaves nothing on the screen: says what was deleted, and offers to restore it until it is closed. */
+/** For a deletion that leaves nothing on the screen: says what was deleted, and offers to restore it until it is closed or another entry is deleted. */
 export function useDeletedNotice() {
   const projectContext = useProjectContext();
   const historyService = useHistoryService();
   const restoreEntry = useRestoreEntry();
+  const openNotice = useOpenNotice();
 
   return {
     /** Call it before the deletion. Without a history, the entry can only be added again from what is known of it now. */
@@ -37,7 +38,7 @@ export function useDeletedNotice() {
       }
     }
 
-    keepDeletedNotice(entryId, AppNotification.displayAction(gt`${name} was deleted`, {
+    openNotice.show(entryId, () => AppNotification.displayAction(gt`${name} was deleted`, {
       label: gt`Restore`,
       callback: () => void restore(),
     }, {

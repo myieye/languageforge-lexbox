@@ -1,6 +1,7 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {flushSync, mount, unmount} from 'svelte';
 import {LeftOutPartKind, type IEntry, type IRestoredEntry} from '$lib/dotnet-types';
+import type {ProjectEventBus} from '$lib/services/event-bus';
 
 vi.stubGlobal('matchMedia', (query: string) => ({
   matches: false, media: query, onchange: null,
@@ -120,6 +121,80 @@ describe('restoring a deleted entry', () => {
     (deletedNotices()[0].action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
     await vi.waitFor(() => expect(deletedNotices()).toHaveLength(0));
     expect(api.createEntry).not.toHaveBeenCalled();
+  });
+
+  describe('the notice about a deleted entry', () => {
+    type Deletion = Promise<() => void>;
+
+    async function open() {
+      const {toast} = await import('svelte-sonner');
+      toast.dismiss();
+      const live = new Set<string>();
+      const api = {
+        getEntry: vi.fn((id: string) => Promise.resolve((live.has(id) ? {id} : undefined) as IEntry)),
+        createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
+      };
+      app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+      const {notice, eventBus} = app as unknown as {
+        notice: {prepare: (id: string, headword: string) => Deletion};
+        eventBus: ProjectEventBus;
+      };
+      const notices = () => toast.getActiveToasts().map(({title}) => title as string).filter(title => title.includes('was deleted'));
+      return {api, notice, eventBus, notices, live};
+    }
+
+    it('is replaced when another entry is deleted', async () => {
+      const {notice, notices} = await open();
+      (await notice.prepare('one', 'plum'))();
+      (await notice.prepare('two', 'fig'))();
+      expect(notices()).toEqual([expect.stringContaining('fig')]);
+    });
+
+    it.each(['restored', 'deleted and restored'])('goes when a sync brings its entry back, %s', async (how) => {
+      const {api, notice, eventBus, notices, live} = await open();
+      (await notice.prepare('one', 'plum'))();
+      api.getEntry.mockClear();
+      // The deletion itself leaves the entry deleted
+      eventBus.notifyEntryDeleted('one');
+      await vi.waitFor(() => expect(api.getEntry).toHaveBeenCalledExactlyOnceWith('one'));
+      await new Promise(resolve => setTimeout(resolve));
+      expect(notices()).toHaveLength(1);
+
+      live.add('one');
+      if (how === 'restored') eventBus.notifyEntryUpdated({id: 'one'} as IEntry);
+      else eventBus.notifyEntryDeleted('one');
+      await vi.waitFor(() => expect(notices()).toHaveLength(0));
+    });
+
+    it('stays when its entry was deleted again while looking whether it is back', async () => {
+      const {api, notice, eventBus, notices} = await open();
+      (await notice.prepare('one', 'plum'))();
+      const showAgain = await notice.prepare('one', 'plum');
+      let answer!: (entry: IEntry) => void;
+      api.getEntry.mockClear().mockReturnValueOnce(new Promise(resolve => answer = resolve));
+      eventBus.notifyEntryUpdated({id: 'one'} as IEntry);
+      await vi.waitFor(() => expect(api.getEntry).toHaveBeenCalledOnce());
+      showAgain();
+      answer({id: 'one'} as IEntry);
+      await new Promise(resolve => setTimeout(resolve));
+      expect(notices()).toHaveLength(1);
+    });
+
+    it('goes with its project, and never appears for one that was closed during the deletion', async () => {
+      const {notice, notices} = await open();
+      (await notice.prepare('one', 'plum'))();
+      const showLate = await notice.prepare('two', 'fig');
+      await unmount(app!);
+      app = undefined;
+      expect(notices()).toHaveLength(0);
+      showLate();
+      expect(notices()).toHaveLength(0);
+
+      // Also when another project is open by then
+      const next = await open();
+      showLate();
+      expect(next.notices()).toHaveLength(0);
+    });
   });
 
   it('brings a FieldWorks entry back without its links to what is gone, and says so', async () => {

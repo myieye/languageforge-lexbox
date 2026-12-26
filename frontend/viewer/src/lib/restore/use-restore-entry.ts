@@ -6,7 +6,7 @@ import {AppNotification} from '$lib/notifications/notifications';
 import {useHistoryService} from '$lib/services/history-service';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {useProjectContext} from '$project/project-context.svelte';
-import {dismissDeletedNotice} from './open-notices';
+import {useOpenNotice} from './open-notice';
 import {pt} from '$lib/views/view-text';
 
 /**
@@ -17,6 +17,7 @@ export function useRestoreEntry(): (entryId: string, known?: IEntry) => Promise<
   const projectContext = useProjectContext();
   const historyService = useHistoryService();
   const viewService = useViewService();
+  const openNotice = useOpenNotice();
 
   function describe({kind, name}: ILeftOutPart): string {
     const view = viewService.currentView;
@@ -53,7 +54,7 @@ export function useRestoreEntry(): (entryId: string, known?: IEntry) => Promise<
 
   return async (entryId, known) => {
     const {entry, leftOut} = known && !historyService.loaded ? await recreate(known) : await historyService.restoreEntry(entryId);
-    dismissDeletedNotice(entryId);
+    openNotice.dismiss(entryId);
     if (leftOut.length) {
       AppNotification.display(gt`Restored without these, because they no longer exist:`, {
         type: 'warning',

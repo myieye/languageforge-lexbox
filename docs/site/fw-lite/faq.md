@@ -73,7 +73,8 @@ Some things may not come back:
 
 If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
 You can only choose **Restore** while the deleted word is still open, or in the message after you
-deleted it from the word list. That message goes when you close the project. **Restore** adds the word again with
+deleted it from the word list. That message goes when you delete
+another word or close the project. **Restore** adds the word again with
 what FieldWorks Lite shows. Everything that only FieldWorks Classic knows is lost, such as
 pronunciations, grammar notes, the creation date and links from texts. To get
 that back, use a FieldWorks backup from before the deletion.

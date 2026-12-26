@@ -1,5 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
-import type {ICreateEntryOptions} from '$lib/dotnet-types';
+import type {ICreateEntryOptions, IEntry} from '$lib/dotnet-types';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
 import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
@@ -163,6 +163,24 @@ test('the notice goes when the word is restored elsewhere, and when the project 
   await deleteFromList(page, projectPage, 'qnoticeb');
   await expect(notice(page)).toBeVisible();
   await page.getByRole('button', {name: 'Close Dictionary'}).click();
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test('only the last deletion has a notice, and it goes when another window restores the word', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  await projectPage.api.createEntryWithForms({seh: 'qnoticea'});
+  const {id} = await projectPage.api.createEntryWithForms({seh: 'qnoticeb'});
+  for (const word of ['qnoticea', 'qnoticeb']) {
+    await deleteFromList(page, projectPage, word);
+    await expect(notice(page).filter({hasText: word})).toBeVisible();
+  }
+  await expect(notice(page)).toHaveCount(1);
+
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
+    id, lexemeForm: {seh: 'qnoticeb'}, citationForm: {}, literalMeaning: {}, note: {}, morphType: 'Stem', homographNumber: 0,
+    senses: [], components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+  } as unknown as IEntry, {} as ICreateEntryOptions), id);
   await expect(notice(page)).toHaveCount(0);
 });
 
