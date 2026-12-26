@@ -47,6 +47,9 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    /// <summary>The next free number on this branch. Planned to be released as 5, after the links between entries.</summary>
+    public const int CustomFieldsModelVersion = 4;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -469,8 +472,9 @@ public static class LcmCrdtKernel
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
-            // major, because edits that an earlier version stored but couldn't read only come back when everything is rebuilt
-            .AddMajor(3, "Custom fields", v => v
+            // no new changes: repairs projects that lost edits an older app stored without being able to read them
+            .AddMajor(3, "Rebuild")
+            .Add(CustomFieldsModelVersion, "Custom fields", v => v
                 .Change<CreateCustomFieldDefinitionChange>()
                 .Change<EditCustomFieldDefinitionChange>()
                 .Change<DeleteChange<CustomFieldDefinition>>()
