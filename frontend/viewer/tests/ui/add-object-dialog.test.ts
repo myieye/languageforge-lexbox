@@ -74,16 +74,54 @@ test.describe('Add sense/example dialog', () => {
     await expectNoSenseAdded();
   });
 
-  test('a pictures-only view can add a blank sense to put a picture on', async ({page}) => {
+  test('a pictures-only view adds a blank sense to put a picture on, without an empty dialog', async ({page}) => {
     await useViewWithSenseFields('Pictures only', 'pictures');
+    const pictureFields = page.locator('[data-field-id="pictures"]');
+    await expect(pictureFields).toHaveCount(initialSenseCount);
 
     await projectPage.entryView.addSenseButton.click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: /add (sense|meaning)/i}).click();
-    await expect(dialog).toBeHidden();
+    await expect(pictureFields).toHaveCount(initialSenseCount + 1);
+    await expect(page.getByRole('dialog')).toBeHidden();
 
     await projectPage.entryView.waitForEntrySaved();
     expect(await projectPage.api.getEntrySenseCount(entryId)).toBe(initialSenseCount + 1);
+  });
+
+  test('a draft kept in another view is not added by a pictures-only view, and stays', async ({page}) => {
+    const dialog = page.getByRole('dialog');
+    const glossInput = dialog.locator('[data-field-id="gloss"] input').first();
+    await projectPage.entryView.addSenseButton.click();
+    await glossInput.fill('kept-for-later');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    await useViewWithSenseFields('Pictures only', 'pictures');
+    await projectPage.entryView.addSenseButton.click();
+    await expect(page.locator('[data-field-id="pictures"]')).toHaveCount(initialSenseCount + 1);
+    await projectPage.entryView.waitForEntrySaved();
+    const senses = (await projectPage.api.getEntry(entryId))!.senses;
+    expect(senses).toHaveLength(initialSenseCount + 1);
+    expect(JSON.stringify(senses)).not.toContain('kept-for-later');
+
+    await useViewWithSenseFields('Glosses only', 'gloss');
+    await projectPage.entryView.addSenseButton.click();
+    await expect(glossInput).toHaveValue('kept-for-later');
+  });
+
+  test('a double tap adds only one blank sense', async ({page}) => {
+    await useViewWithSenseFields('Pictures only', 'pictures');
+    await page.setViewportSize({width: 390, height: 800});
+
+    const addSenseFab = page.getByRole('button', {name: /^(sense|meaning)$/i});
+    await addSenseFab.click();
+    await addSenseFab.click();
+    await projectPage.entryView.waitForEntrySaved();
+    expect(await projectPage.api.getEntrySenseCount(entryId)).toBe(initialSenseCount + 1);
+
+    // the button works again once the new sense is no longer highlighted
+    await expect(page.locator('.highlight')).toHaveCount(0);
+    await addSenseFab.click();
+    await expect(page.locator('[data-field-id="pictures"]')).toHaveCount(initialSenseCount + 2);
   });
 
   const cancelPaths: Record<string, (dialog: Locator) => Promise<void>> = {

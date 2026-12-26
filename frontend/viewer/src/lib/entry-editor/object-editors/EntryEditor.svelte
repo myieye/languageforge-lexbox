@@ -94,15 +94,32 @@
     return existing.some(({id}) => id === draft?.id) ? undefined : draft;
   }
 
+  // Pictures are saved straight to the API against an existing sense, so they can only be added once it exists
+  const draftSenseFields = $derived(viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures'));
+
   function addSense() {
+    // e.g. a pictures-only view: the dialog would be empty
+    if (!hasVisibleFields(draftSenseFields)) {
+      // no dialog catches the second tap of a double tap
+      if (draftSense && draftSense.id === highlighted?.entity.id) return;
+      // a draft kept in another view isn't added unseen, it waits for a view that shows it
+      draftSense = defaultSense(entry.id);
+      createSense();
+      return;
+    }
+
     draftSense = takeDraft(entry.id, entry.senses) ?? defaultSense(entry.id);
     senseDialogOpen = true;
+  }
+
+  function submitSenseDialog() {
+    drafts.delete(entry.id);
+    createSense();
   }
 
   function createSense() {
     if (!draftSense) return;
     const sense = $state.snapshot(draftSense);
-    drafts.delete(entry.id);
     entry.senses = [...entry.senses, sense];
     highlighted = { entity: sense };
     onchange?.({entry, sense});
@@ -132,8 +149,7 @@
     senseDialogDescription(writingSystemService, viewService.currentView, entry, draftExample?.senseId));
 
   // Require only what the dialog shows, so the user can always fix what we flag: the key field if shown,
-  // else any shown field. With nothing to fill (e.g. a pictures-only view: pictures need a saved sense)
-  // a blank one is added.
+  // else any shown field.
   function shown(fields: {fieldId: string, show: boolean}[], ...fieldIds: string[]): boolean {
     return fields.some(f => f.show && fieldIds.includes(f.fieldId));
   }
@@ -341,12 +357,11 @@
     title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
     submitLabel={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
     validate={validateSense}
-    onsubmit={createSense}
+    onsubmit={submitSenseDialog}
     onkeep={() => keepDraft(entry.id, draftSense)}
     ondiscard={() => drafts.delete(entry.id)}>
     {#if draftSense}
-      <!-- Pictures are saved straight to the API against an existing sense, so they can only be added once it exists -->
-      <OverrideFields overrides={{senseFields: viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures')}}>
+      <OverrideFields overrides={{senseFields: draftSenseFields}}>
         <SenseEditorPrimitive bind:sense={draftSense} />
       </OverrideFields>
     {/if}
