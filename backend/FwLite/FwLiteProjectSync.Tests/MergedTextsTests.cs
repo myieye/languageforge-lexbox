@@ -24,7 +24,7 @@ public class MergedTextsTests
         };
         var fwData = Of(merged);
 
-        MergedTexts.CarryOver(new(Of(editBefore), Of(edited)), new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData));
+        MergedTexts.CarryOver(new(Of(editBefore), Of(edited)), new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData, Of(before)));
 
         fwData.Gloss[Audio].Should().Be(expected);
         fwData.Definition[Audio].GetPlainText().Should().Be(expected);
@@ -43,7 +43,28 @@ public class MergedTextsTests
         static Sense Of(string text) => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = text }, Definition = new() { ["en"] = new RichString(text, "en") } };
         var (own, fwData) = (Of(before), Of(merged));
 
-        MergedTexts.CarryOver(new(own, Of(edited), mergedInLite), new MergedTexts.Target<Sense>(own, Of(merged), fwData));
+        MergedTexts.CarryOver(new(own, Of(edited), mergedInLite), new MergedTexts.Target<Sense>(own, Of(merged), fwData, Of(edited)));
+
+        fwData.Gloss["en"].Should().Be(expected);
+        fwData.Definition["en"].GetPlainText().Should().Be(expected);
+    }
+
+    /// <summary>The other side wrote a text for each of the two, and the one that stays has none after the merge</summary>
+    [Theory]
+    [InlineData(null, "dog", "dog; cat")]
+    [InlineData("old", "old", "cat")] // FieldWorks took it away, and nobody wrote it again
+    [InlineData("old", "dog", "dog; cat")]
+    public void AnEditedText_GoesAfterTheOneThatTheSameSideWrote(string? before, string? edited, string expected)
+    {
+        static Sense Of(string? text) => new()
+        {
+            Id = Guid.NewGuid(),
+            Gloss = text is null ? [] : new() { ["en"] = text },
+            Definition = text is null ? [] : new() { ["en"] = new RichString(text, "en") },
+        };
+        var fwData = Of(null);
+
+        MergedTexts.CarryOver(new(Of(null), Of("cat")), new MergedTexts.Target<Sense>(Of(before), Of(null), fwData, Of(edited)));
 
         fwData.Gloss["en"].Should().Be(expected);
         fwData.Definition["en"].GetPlainText().Should().Be(expected);

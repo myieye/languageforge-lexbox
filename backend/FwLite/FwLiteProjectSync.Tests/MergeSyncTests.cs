@@ -1279,4 +1279,23 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     }
 
     #endregion
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FirstTextsOfBothWordsWrittenDuringAMerge_AreJoined(bool isMergedInLite)
+    {
+        if (isMergedInLite) await MergeInLite("A", "B");
+        else MergeInFieldWorks("A", "B");
+        var other = isMergedInLite ? FwData : (IMiniLcmApi)Crdt;
+        await Edit(other, "A", e => (e.Note["en"], e.LiteralMeaning["en"]) = (new RichString("note of A", "en"), new RichString("literally A", "en")));
+        await Edit(other, "B", e => e.Note["en"] = new RichString("note of B", "en"));
+
+        await SyncTwice();
+
+        var b = await Entry(FwData, "B");
+        b.Note["en"].GetPlainText().Should().Contain("note of A").And.Contain("note of B");
+        b.LiteralMeaning["en"].GetPlainText().Should().Be("literally A");
+        (await Entry(Crdt, "B")).Note["en"].GetPlainText().Should().Be(b.Note["en"].GetPlainText());
+    }
 }

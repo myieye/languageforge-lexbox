@@ -67,6 +67,22 @@ public class MergeRecordingTests(SyncFixture fixture) : MergeSyncTestsBase(fixtu
         (await Entry(FwData, "B")).CitationForm[AudioWs].Should().Be(own);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenBothWordsWereRecorded_TheRemainingWordKeepsItsOwn(bool isMergedInLite)
+    {
+        var (own, other) = (await Recording("own.wav"), await Recording("other.wav"));
+        await Merge(isMergedInLite);
+        var side = isMergedInLite ? FwData : (IMiniLcmApi)Crdt;
+        await Edit(side, "A", e => e.CitationForm[AudioWs] = other);
+        await Edit(side, "B", e => e.CitationForm[AudioWs] = own);
+
+        await SyncTwice();
+
+        (await Entry(FwData, "B")).CitationForm[AudioWs].Should().Be(own);
+    }
+
     private async Task Merge(bool inLite)
     {
         if (inLite) await MergeInLite("A", "B");
