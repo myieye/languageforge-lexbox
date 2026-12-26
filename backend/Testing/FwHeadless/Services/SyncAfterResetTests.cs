@@ -7,8 +7,7 @@ namespace Testing.FwHeadless.Services;
 /// A project reset deletes the FieldWorks project here, but not the Harmony database and the snapshot.
 /// Only a repo that builds on the last merge may be merged with those.
 /// </summary>
-[Collection(nameof(SyncSimulationTemplate))]
-public class SyncAfterResetTests(SyncSimulationTemplate template)
+public class SyncAfterResetTests(SyncSimulationTemplate template) : IClassFixture<SyncSimulationTemplate>
 {
     private const string Initial = SyncSimulation.InitialGloss;
     private static readonly SyncSimulation.Glosses Synced = new("lite", "fieldworks");
