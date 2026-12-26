@@ -1,10 +1,12 @@
 using FwHeadless;
 using FwHeadless.Services;
+using FwLiteProjectSync;
 using LexCore.Exceptions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 
 namespace Testing.FwHeadless;
 
@@ -22,6 +24,8 @@ public class ProjectDeletionServiceTests : IDisposable
     private readonly ProjectDeletionService _deletionService;
     private readonly TestProjectLookupService _projectLookupService;
     private readonly TestSyncHostedService _syncHostedService;
+    private readonly Mock<ISendReceiveService> _sendReceiveService = new();
+    private readonly ProjectMetadataService _metadataService;
 
     public ProjectDeletionServiceTests()
     {
@@ -47,10 +51,14 @@ public class ProjectDeletionServiceTests : IDisposable
         _projectLookupService = new TestProjectLookupService();
         _syncHostedService = new TestSyncHostedService();
 
+        _metadataService = new ProjectMetadataService(Options.Create(_config), NullLogger<ProjectMetadataService>.Instance);
+
         _deletionService = new ProjectDeletionService(
             Options.Create(_config),
             _projectLookupService,
             _syncHostedService,
+            _sendReceiveService.Object,
+            _metadataService,
             NullLogger<ProjectDeletionService>.Instance);
     }
 
@@ -85,6 +93,68 @@ public class ProjectDeletionServiceTests : IDisposable
         Directory.Exists(_projectFolder).Should().BeTrue("project folder should still exist");
         File.Exists(_crdtFile).Should().BeTrue("CRDT file should still exist");
         Directory.Exists(_fwDataFolder).Should().BeFalse("FwData folder should be deleted");
+    }
+
+    private void SetSharedHeads(params string[] commits) =>
+        _sendReceiveService.Setup(s => s.GetSharedHeads(It.Is<FwDataMiniLcmBridge.FwDataProject>(p => p.ProjectFolder == _fwDataFolder))).ReturnsAsync(commits);
+
+    private void CreateSyncedProject()
+    {
+        _projectLookupService.RegisterProject(_projectId, _projectCode);
+        CreateFullProjectStructure();
+        File.WriteAllText(Path.Combine(_projectFolder, "fw_snapshot.json"), "fake snapshot");
+        ProjectSnapshotService.HasSyncedSuccessfully(_config.GetFwDataProject(_projectCode, _projectId)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DeleteRepo_RemembersTheLastCommits_OfTheFirstResetSinceAMerge()
+    {
+        CreateSyncedProject();
+        SetSharedHeads("synced");
+        await _deletionService.DeleteRepo(_projectId);
+        SetSharedHeads("older backup");
+        await _deletionService.DeleteRepo(_projectId);
+
+        (await _metadataService.GetRepoResetAsync(_projectId))!.LastCommits.Should().Equal("synced");
+    }
+
+    [Fact]
+    public async Task DeleteRepo_WhenTheRepoIsBroken_StillDeletesIt_AndRemembersThatTheLastCommitsAreUnknown()
+    {
+        CreateSyncedProject();
+        _sendReceiveService.Setup(s => s.GetSharedHeads(It.IsAny<FwDataMiniLcmBridge.FwDataProject>())).ThrowsAsync(new InvalidOperationException("hg failed"));
+
+        (await _deletionService.DeleteRepo(_projectId)).Should().BeTrue();
+
+        Directory.Exists(_fwDataFolder).Should().BeFalse();
+        (await _metadataService.GetRepoResetAsync(_projectId))!.LastCommits.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteRepo_LetsNoSyncStart_BetweenTheRecordAndTheDeletion()
+    {
+        CreateSyncedProject();
+        // It would find the repo that is about to be deleted, and remove the record
+        IDisposable? sync = null;
+        _sendReceiveService.Setup(s => s.GetSharedHeads(It.IsAny<FwDataMiniLcmBridge.FwDataProject>()))
+            .Callback(() => sync = _syncHostedService.TryReserve(_projectId)).ReturnsAsync(["synced"]);
+
+        await _deletionService.DeleteRepo(_projectId);
+
+        sync.Should().BeNull();
+        _syncHostedService.TryReserve(_projectId).Should().NotBeNull("the reset is over");
+    }
+
+    [Fact]
+    public async Task DeleteRepo_WhenNothingWasEverMerged_RemembersNothing()
+    {
+        _projectLookupService.RegisterProject(_projectId, _projectCode);
+        CreateFullProjectStructure();
+        SetSharedHeads("cloned");
+
+        await _deletionService.DeleteRepo(_projectId);
+
+        (await _metadataService.GetRepoResetAsync(_projectId)).Should().BeNull();
     }
 
     [Fact]
