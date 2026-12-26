@@ -13,6 +13,9 @@ const unspecified = '3942addb-99fd-43e9-ab7d-99025ceb0d4e';
 const freeType = '4343b1ef-b54f-4fa4-9998-271319a6d74c';
 const spelling = '0c4663b3-4d9a-47af-b9a1-c8565d8112ed';
 
+const addVariant = /^Add a variant of .+…$/;
+const addVariantOf = /^.+ is a variant of…$/;
+
 type Seeded = {id: string; headword: string};
 type SeededEntries = Record<'main' | 'dialect' | 'plural' | 'free', Seeded> & {senseIds: [string, string]};
 
@@ -133,11 +136,33 @@ test.describe('Variants', () => {
     await expect(page.locator('[data-field-id="lexemeForm"]')).toBeVisible();
     await expect(field(page, 'variantOf')).toBeHidden();
     await expect(field(page, 'variants')).toBeHidden();
-    await expect(page.getByTestId('variant-badge')).toHaveCount(2);
-    await expect(page.getByTestId('variant-badge').first()).toBeVisible();
+    await expect(projectPage.entriesList.selectedEntry.getByTestId('variant-badge')).toBeVisible();
+    await expect(page.getByTestId('variant-of-line')).toHaveText(`Variant of ${seeded.main.headword} (Dialectal Variant)`);
     await expect(page.getByTestId('preview-variant-of')).toHaveText(`variant of ${seeded.main.headword} (Dialectal Variant)`);
     // It has no meanings, so its row says what it is
     await expect(projectPage.entriesList.selectedEntry).toContainText(`Variant of ${seeded.main.headword}`);
+  });
+
+  test('the line under the title opens the main word, and names every main word once', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    await page.evaluate(async ({plural, free, senseId}) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await api.getEntry(plural))!;
+      const [link] = entry.variantOf;
+      await api.updateEntry(entry, {...entry, variantOf: [
+        link,
+        {...link, id: crypto.randomUUID(), mainSenseId: senseId, types: []},
+        // has no headword in the default writing system
+        {...link, id: crypto.randomUUID(), mainEntryId: free, mainSenseId: undefined, mainHeadword: undefined, types: []},
+      ]});
+    }, {plural: seeded.plural.id, free: seeded.free.id, senseId: seeded.senseIds[0]});
+    await projectPage.selectEntryByFilter(seeded.plural.headword);
+    const line = page.getByTestId('variant-of-line');
+    await expect(line).toHaveText(`Variant of ${seeded.main.headword} (Plural); –`);
+
+    await line.getByRole('link', {name: seeded.main.headword}).click();
+    await expect(page.locator('header h2').filter({hasText: seeded.main.headword})).toBeVisible();
+    await expect(line).toHaveCount(0);
   });
 
   test('a variant whose only meaning is empty says in the list what it is a variant of', async ({page}) => {
@@ -242,7 +267,7 @@ test.describe('Variants', () => {
     await projectPage.selectEntryByFilter(seeded.main.headword);
     const before = await storedLinks(page, seeded.main.id, 'variants');
     const variants = field(page, 'variants');
-    await variants.getByRole('button', {name: 'Variant', exact: true}).click();
+    await variants.getByRole('button', {name: addVariant}).click();
     const dialog = page.getByRole('dialog', {name: 'Add variant'});
     await expect(dialog).toHaveAccessibleDescription(`The word you select becomes a variant of ${seeded.main.headword}.`);
     await pick(dialog, seeded.free.headword);
@@ -276,7 +301,7 @@ test.describe('Variants', () => {
       (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_variantTypes: unknown[]})._variantTypes = [];
     });
     await projectPage.selectEntryByFilter(seeded.free.headword);
-    await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
+    await field(page, 'variants').getByRole('button', {name: addVariant}).click();
     await pick(page.getByRole('dialog', {name: 'Add variant'}), seeded.dialect.headword);
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variants')).map(link => link.types)).toEqual([[]]);
     expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.getVariantTypes())).toEqual([]);
@@ -286,7 +311,7 @@ test.describe('Variants', () => {
     const {projectPage, seeded} = await open(page);
     await projectPage.selectEntryByFilter(seeded.free.headword);
     const variantOf = field(page, 'variantOf');
-    await variantOf.getByRole('button', {name: 'Variant of', exact: true}).click();
+    await variantOf.getByRole('button', {name: addVariantOf}).click();
     const dialog = page.getByRole('dialog', {name: 'Add variant of'});
     await expect(dialog).toHaveAccessibleDescription(`${seeded.free.headword} becomes a variant of the word or meaning you select.`);
     await pick(dialog, seeded.main.headword, 'second');
@@ -294,7 +319,7 @@ test.describe('Variants', () => {
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variantOf'))[0])
       .toMatchObject({variantEntryId: seeded.free.id, mainEntryId: seeded.main.id, mainSenseId: seeded.senseIds[1]});
 
-    await variantOf.getByRole('button', {name: 'Variant of', exact: true}).click();
+    await variantOf.getByRole('button', {name: addVariantOf}).click();
     await pick(dialog, seeded.main.headword);
     await expect(dialog).toBeHidden();
     await expect.poll(async () => (await storedLinks(page, seeded.free.id, 'variantOf')).map(l => l.mainSenseId ?? null))
@@ -346,8 +371,8 @@ test.describe('Variants', () => {
     const {projectPage, seeded} = await openChain(page);
     await projectPage.selectEntryByFilter(seeded.main.headword);
 
-    for (const [fieldId, button, dialogName] of [['variantOf', 'Variant of', 'Add variant of'], ['components', 'Component', 'Add component']] as const) {
-      await page.locator(`[data-field-id="${fieldId}"]`).getByRole('button', {name: button, exact: true}).click();
+    for (const [fieldId, button, dialogName] of [['variantOf', addVariantOf, 'Add variant of'], ['components', /^Component$/, 'Add component']] as const) {
+      await page.locator(`[data-field-id="${fieldId}"]`).getByRole('button', {name: button}).click();
       const dialog = page.getByRole('dialog', {name: dialogName});
       await pick(dialog, seeded.free.headword);
       await expect(dialog.getByRole('alert')).toContainText(`Can't link ${seeded.free.headword}, because it would make a circle`);
@@ -361,8 +386,8 @@ test.describe('Variants', () => {
     const {projectPage, seeded} = await openChain(page);
     // main can't be a variant or complex form of free
     await projectPage.selectEntryByFilter(seeded.free.headword);
-    for (const [fieldId, button, dialogName] of [['variants', 'Variant', 'Add variant'], ['complexForms', 'Part of', 'Add part of']] as const) {
-      await page.locator(`[data-field-id="${fieldId}"]`).getByRole('button', {name: button, exact: true}).click();
+    for (const [fieldId, button, dialogName] of [['variants', addVariant, 'Add variant'], ['complexForms', /^Part of$/, 'Add part of']] as const) {
+      await page.locator(`[data-field-id="${fieldId}"]`).getByRole('button', {name: button}).click();
       const dialog = page.getByRole('dialog', {name: dialogName});
       await pick(dialog, seeded.main.headword);
       await expect(dialog.getByRole('alert')).toContainText(`Can't link ${seeded.main.headword}, because it would make a circle`);
@@ -375,7 +400,7 @@ test.describe('Variants', () => {
     const {projectPage, seeded} = await openChain(page);
     await projectPage.selectEntryByFilter(seeded.main.headword);
     // A second link to the same word
-    await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
+    await field(page, 'variants').getByRole('button', {name: addVariant}).click();
     const variantDialog = page.getByRole('dialog', {name: 'Add variant'});
     await variantDialog.getByPlaceholder('Find word...').fill(seeded.dialect.headword);
     const linkedRow = variantDialog.getByRole('row', {name: seeded.dialect.headword}).first();
@@ -384,7 +409,7 @@ test.describe('Variants', () => {
     await expect(variantDialog.getByRole('button', {name: /^Select/})).toBeDisabled();
     await variantDialog.getByRole('button', {name: 'Cancel'}).click();
     // Nor can the shorter circle
-    await field(page, 'variantOf').getByRole('button', {name: 'Variant of', exact: true}).click();
+    await field(page, 'variantOf').getByRole('button', {name: addVariantOf}).click();
     const dialog = page.getByRole('dialog', {name: 'Add variant of'});
     await dialog.getByPlaceholder('Find word...').fill(seeded.dialect.headword);
     await expect(dialog.getByRole('row', {name: seeded.dialect.headword}).first()).toBeDisabled();
@@ -396,7 +421,7 @@ test.describe('Variants', () => {
     const {projectPage, seeded} = await open(page);
     await projectPage.selectEntryByFilter(seeded.free.headword);
     const releaseCheck = await holdTheCheck(page);
-    await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
+    await field(page, 'variants').getByRole('button', {name: addVariant}).click();
     const dialog = page.getByRole('dialog', {name: 'Add variant'});
     await pick(dialog, seeded.plural.headword);
     await expect(dialog.getByRole('button', {name: /^Select/})).toBeDisabled();
@@ -420,7 +445,7 @@ test.describe('Variants', () => {
         return original();
       };
     });
-    await field(page, 'variants').getByRole('button', {name: 'Variant', exact: true}).click();
+    await field(page, 'variants').getByRole('button', {name: addVariant}).click();
     const dialog = page.getByRole('dialog', {name: 'Add variant'});
     await pick(dialog, seeded.free.headword);
     await expect(dialog).toBeHidden();
@@ -466,7 +491,7 @@ test.describe('Variants', () => {
       };
     });
     const variants = field(page, 'variants');
-    await variants.getByRole('button', {name: 'Variant', exact: true}).click();
+    await variants.getByRole('button', {name: addVariant}).click();
     await pick(page.getByRole('dialog', {name: 'Add variant'}), seeded.dialect.headword);
     // The first save has begun, and ends only when this test lets it
     await expect.poll(() => page.evaluate(() => window.name)).toBe('1');
@@ -521,7 +546,7 @@ test.describe('Variants', () => {
         return page.evaluate(ids => Promise.all(ids.map(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))), [seeded.main.id, seeded.plural.id]);
       }
       const stored = await readBoth();
-      await page.locator(`[data-field-id="${id}"]`).getByRole('button', {name: id === 'variants' ? 'Variant' : 'Component', exact: true}).click();
+      await page.locator(`[data-field-id="${id}"]`).getByRole('button', {name: id === 'variants' ? addVariant : /^Component$/}).click();
       await pick(page.getByRole('dialog'), seeded.free.headword);
       await page.goBack();
       await releaseCheck();
@@ -535,7 +560,7 @@ test.describe('Variants', () => {
   test('a word or meaning that someone else deleted while the dialog was open is refused with a message', async ({page}) => {
     const {projectPage, seeded} = await open(page);
     await projectPage.selectEntryByFilter(seeded.free.headword);
-    await field(page, 'variantOf').getByRole('button', {name: 'Variant of', exact: true}).click();
+    await field(page, 'variantOf').getByRole('button', {name: addVariantOf}).click();
     const dialog = page.getByRole('dialog', {name: 'Add variant of'});
     await dialog.getByPlaceholder('Find word...').fill(seeded.main.headword);
     await dialog.getByRole('row', {name: seeded.main.headword}).first().click();
@@ -579,7 +604,7 @@ test.describe('Variants', () => {
     await projectPage.selectEntryByFilter(seeded.main.headword);
     const variants = field(page, 'variants');
     await expect(variants.getByRole('button', {name: seeded.dialect.headword})).toBeVisible();
-    await expect(variants.getByRole('button', {name: 'Variant', exact: true})).toHaveCount(0);
+    await expect(variants.getByRole('button', {name: addVariant})).toHaveCount(0);
     await variants.getByRole('button', {name: seeded.dialect.headword}).click();
     await expect(page.getByRole('menuitem', {name: 'Go to Word'})).toBeVisible();
     await expect(page.getByRole('menuitem', {name: 'Remove'})).toHaveCount(0);
