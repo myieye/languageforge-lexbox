@@ -6,7 +6,7 @@ using SystemTextJsonPatch;
 
 namespace MiniLcm;
 
-public interface IMiniLcmWriteApi
+public partial interface IMiniLcmWriteApi
 {
     #region WritingSystem
 
@@ -56,6 +56,13 @@ public interface IMiniLcmWriteApi
     Task DeleteComplexFormType(Guid id);
     #endregion
 
+    #region VariantType
+    Task<VariantType> CreateVariantType(VariantType variantType);
+    Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update);
+    Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null);
+    Task DeleteVariantType(Guid id);
+    #endregion
+
     #region MorphType
     Task<MorphType> CreateMorphType(MorphType morphType);
     Task<MorphType> UpdateMorphType(Guid id, UpdateObjectInput<MorphType> update);
@@ -72,6 +79,25 @@ public interface IMiniLcmWriteApi
 
     Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null);
     Task DeleteEntry(Guid id);
+    /// <summary>
+    /// Merges an entry into another one: its senses, links, comments, publications and complex form types go there, and it is gone.
+    /// What both have, or link to, is there once. A link between the two goes.
+    /// </summary>
+    /// <param name="source">The entry that goes, as the user saw it</param>
+    /// <param name="target">The entry that stays, as the user saw it</param>
+    /// <param name="result">
+    /// <paramref name="target"/> with the values that the user chose. Only the texts and morph type count, and those and the part of speech of its senses:
+    /// nothing else of <paramref name="source"/> is kept, also when the target has no value of its own. The lists come from the merge.
+    /// Custom field texts are the exception, because not every screen shows them: where the result has the target's, the source's text is added to it.
+    /// </param>
+    /// <param name="combinedSenses">Senses of the two, and the sense of the two that each becomes part of. The others stay as they are</param>
+    Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null);
+    /// <summary>
+    /// Brings a merged entry back, with what it had and the values that both had. What was edited, or moved elsewhere, since then stays as it is.
+    /// Only CRDT projects support it.
+    /// </summary>
+    /// <returns>The entry that is back, and then the others that changed</returns>
+    Task<Entry[]> UndoMergeEntries(Guid mergedEntryId);
     Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null);
     Task MoveComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent> between);
     Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent);
@@ -79,6 +105,17 @@ public interface IMiniLcmWriteApi
     Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId);
     Task AddPublication(Guid entryId, Guid publicationId);
     Task RemovePublication(Guid entryId, Guid publicationId);
+    #endregion
+
+    #region Variant
+    // Links are found by their ends (Variant.Ends()), never by id.
+    // Deleting a link that is gone, or changing the types of one, does nothing.
+    Task<Variant> CreateVariant(Variant variant);
+    /// <summary>Changes the types, comment and hidden flag. A different key is a different link.</summary>
+    Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null);
+    Task DeleteVariant(Variant variant);
+    Task AddVariantType(Variant variant, Guid variantTypeId);
+    Task RemoveVariantType(Variant variant, Guid variantTypeId);
     #endregion
 
     #region Sense
@@ -161,6 +198,9 @@ public interface IMiniLcmWriteApi
     Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update);
     Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null);
     Task SubmitMoveComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent> between);
+    Task SubmitCreateVariant(Variant variant);
+    /// <summary>Only the hidden flag and the comment, see <see cref="Validators.VariantUpdateValidator"/></summary>
+    Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update);
     Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null);
     Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update);
     Task SubmitCreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence, BetweenPosition? position = null);
@@ -173,6 +213,24 @@ public interface IMiniLcmWriteApi
     Task SubmitUpdatePublication(Guid id, UpdateObjectInput<Publication> update);
     Task SubmitUpdateSemanticDomain(Guid id, UpdateObjectInput<SemanticDomain> update);
     Task SubmitUpdateComplexFormType(Guid id, UpdateObjectInput<ComplexFormType> update);
+    Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update);
+    #endregion
+
+    #region ReversalEntry (only the sync with FieldWorks writes them, and only to CRDT projects)
+    /// <summary>Parents have to come before their subentries</summary>
+    Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        throw new NotSupportedException("Reversal entries of FieldWorks projects are read-only");
+    }
+    /// <summary>In the given order. Entries whose parent changes have to come after their new parent</summary>
+    Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
+    {
+        throw new NotSupportedException("Reversal entries of FieldWorks projects are read-only");
+    }
+    Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
+    {
+        throw new NotSupportedException("Reversal entries of FieldWorks projects are read-only");
+    }
     #endregion
 
     #region CustomView
@@ -245,7 +303,15 @@ public interface IMiniLcmWriteApi
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
-    Task MarkAllCommentsRead()
+    /// <returns>The ids of the comments that were unread, for <see cref="MarkCommentsUnread"/>.</returns>
+    Task<Guid[]> MarkAllCommentsRead()
+    {
+        throw new NotSupportedException("Comments are only supported by CRDT projects");
+    }
+    /// <summary>
+    /// Undoes <see cref="MarkAllCommentsRead"/>. Comments deleted meanwhile are skipped.
+    /// </summary>
+    Task MarkCommentsUnread(Guid[] commentIds)
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }

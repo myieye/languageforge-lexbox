@@ -1,13 +1,13 @@
 import papi, { logger } from '@papi/backend';
 import { getErrorMessage } from 'platform-bible-utils';
-import { ProjectManager } from './project-manager';
+import { type LexiconLookup, ProjectManager } from './project-manager';
 
 export class ProjectManagers {
   private readonly projectManagers: { [projectId: string]: ProjectManager } = {};
-  private readonly isLexiconCodeValid: (lexiconCode: string) => Promise<boolean>;
+  private readonly lexicons: LexiconLookup;
 
-  constructor(isLexiconCodeValid: (lexiconCode: string) => Promise<boolean>) {
-    this.isLexiconCodeValid = isLexiconCodeValid;
+  constructor(lexicons: LexiconLookup) {
+    this.lexicons = lexicons;
   }
 
   static async getProjectIdFromWebViewId(webViewId: string): Promise<string | undefined> {
@@ -48,7 +48,7 @@ export class ProjectManagers {
       return;
     }
     if (!(projectId in this.projectManagers)) {
-      this.projectManagers[projectId] = new ProjectManager(projectId, this.isLexiconCodeValid);
+      this.projectManagers[projectId] = new ProjectManager(projectId, this.lexicons);
     }
     return this.projectManagers[projectId];
   }

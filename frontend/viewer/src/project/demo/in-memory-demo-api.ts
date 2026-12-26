@@ -7,8 +7,11 @@ import {
   type ICreateEntryOptions,
   type IEntry,
   type IExampleSentence,
+  type ICommentAuthor,
   type IFilterQueryOptions,
   type IIndexQueryOptions,
+  type IEntryLetter,
+  SortField,
   type IMiniLcmFeatures,
   type IMiniLcmJsInvokable,
   type IMorphTypeWithEntryCount,
@@ -20,6 +23,8 @@ import {
   type ISemanticDomain,
   type ISense,
   type IServerProjects,
+  type IVariant,
+  type IVariantType,
   type IWritingSystem,
   type IWritingSystems,
   type WritingSystemType,
@@ -30,11 +35,13 @@ import {
 } from '$lib/dotnet-types';
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
-import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writingSystems} from './demo-entry-data';
+import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, variantTypes, writingSystems} from './demo-entry-data';
 
-import {WritingSystemService} from '../data/writing-system-service.svelte';
+import {useWritingSystemService, WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
+import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -51,11 +58,15 @@ import type {IFolderSyncSummary} from '$lib/dotnet-types/generated-types/FwLiteS
 import type {IUpdateService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IUpdateService';
 import {type IAvailableUpdate, UpdateResult} from '$lib/dotnet-types/generated-types/FwLiteShared/AppUpdate';
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
-import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
+import {demoSyncService, type DemoSyncState} from './demo-sync-state';
+import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
-import {foldText} from '$lib/utils/text-match';
+import {PreferenceKey} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/PreferenceKey';
+import {findTextMatches} from '$lib/utils/text-match';
 import {useCustomViewService} from '$project/data/custom-view-service.svelte';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
 import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
@@ -66,7 +77,7 @@ function pickWs(ws: string, defaultWs: string): string {
   return ws === 'default' ? defaultWs : ws;
 }
 
-// The clauses SearchFilter.svelte emits for "Entries missing...", with the backend's
+// The clauses list-query.ts emits for "Entries missing...", with the backend's
 // semantics: a nested collection clause matches when any sense/example lacks the thing.
 const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses=null': e => !e.senses.length,
@@ -74,6 +85,7 @@ const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses.PartOfSpeechId=': e => e.senses.some(s => !s.partOfSpeechId),
   'Senses.ExampleSentences=null': e => e.senses.some(s => !s.exampleSentences?.length),
   'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex => !ex.translations?.length)),
+  'Senses.Pictures=null': e => e.senses.some(s => !s.pictures?.length),
   'PublishIn=null': e => !e.publishIn?.length,
 };
 
@@ -119,6 +131,8 @@ const mockJsEventListener: IJsEventListener = {
   lastEvent: () => Promise.resolve(undefined)
 };
 
+const DEMO_USER = {authorId: 'demo-user', authorName: 'Demo user'};
+
 export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   #morphTypesService: MorphTypesService;
   #writingSystemService: WritingSystemService;
@@ -151,11 +165,25 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     window.lexbox.ServiceProvider.setService(DotnetService.UpdateService, mockUpdateService);
     window.lexbox.ServiceProvider.setService(DotnetService.JsEventListener, mockJsEventListener);
     const customViewService = useCustomViewService();
+    const writingSystemService = useWritingSystemService();
     window.__PLAYWRIGHT_UTILS__ = {
       demoApi: inMemoryLexboxApi,
       async setWrite(write: boolean) {
         inMemoryLexboxApi.setWrite(write);
         await projectContext.refetchFeatures();
+      },
+      async setOpenWithFlex(openWithFlex: boolean) {
+        inMemoryLexboxApi.setOpenWithFlex(openWithFlex);
+        await projectContext.refetchFeatures();
+      },
+      /** Call before opening an entry */
+      async removeAudio() {
+        inMemoryLexboxApi.removeAudio();
+        await writingSystemService.refetch();
+      },
+      async receiveAudio(audioWsId: string) {
+        await inMemoryLexboxApi.turnOnAudio(audioWsId);
+        inMemoryLexboxApi.#projectEventBus.notifyWritingSystemsChanged();
       },
       setHasHardwareKeyboard(value: boolean) {
         hasHardwareKeyboard = value;
@@ -163,6 +191,35 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       },
       addCustomView: (customView: ICustomView) => customViewService.add(customView),
       updateCustomView: (customView: ICustomView) => customViewService.update(customView),
+      setHistoryService(historyService: IHistoryServiceJsInvokable) {
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          historyService,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+        });
+      },
+      async enableComments(userId = DEMO_USER.authorId) {
+        inMemoryLexboxApi.enableComments(userId);
+        const isLocalAuthor = userId.startsWith('anonymous:');
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+          projectData: {
+            name: inMemoryLexboxApi.projectName,
+            code: inMemoryLexboxApi.projectName,
+            id: 'demo',
+            clientId: 'demo',
+            role: UserProjectRole.Editor,
+            lastUserId: isLocalAuthor ? undefined : userId,
+            lastUserName: isLocalAuthor ? undefined : DEMO_USER.authorName,
+          },
+        });
+        await projectContext.refetchFeatures();
+      },
       setProjectRole(role: UserProjectRole) {
         // The demo has no project data (so it counts as local and manageable) until a test sets a role.
         projectContext.setup({
@@ -172,6 +229,20 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           projectType: 'crdt',
           projectData: {name: inMemoryLexboxApi.projectName, code: inMemoryLexboxApi.projectName, id: 'demo', clientId: 'demo', role},
         });
+      },
+      async setSyncState(state: DemoSyncState) {
+        const server = {id: 'demo-server', displayName: 'Demo server', authority: 'https://example.com'};
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+          syncService: demoSyncService(state, server),
+          server,
+        });
+        inMemoryLexboxApi.#sync = true;
+        await projectContext.refetchFeatures();
+        inMemoryLexboxApi.#projectEventBus.notifySync(state.status);
       },
     };
 
@@ -191,7 +262,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           displayName: '',
           id: serverId,
         }
-        return Promise.resolve({server, projects: [], canDownloadByCode: false});
+        return Promise.resolve({server, projects: [], canDownloadByCode: false, unreachable: false});
       },
       downloadProject: function (_project: IProjectModel): Promise<void> {
         return Promise.resolve();
@@ -244,14 +315,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     })));
   }
 
+  #partsOfSpeech: IPartOfSpeech[] = [...partsOfSpeech];
+
   getPartsOfSpeech(): Promise<IPartOfSpeech[]> {
-    return Promise.resolve(
-      partsOfSpeech
-      // [
-      //   {id: '86ff66f6-0774-407a-a0dc-3eeaf873daf7', name: {en: 'Verb'}, predefined: true},
-      //   {id: 'a8e41fd3-e343-4c7c-aa05-01ea3dd5cfb5', name: {en: 'Noun'}, predefined: true}
-      // ]
-    );
+    return Promise.resolve([...this.#partsOfSpeech]);
   }
 
   getSemanticDomains(): Promise<ISemanticDomain[]> {
@@ -280,18 +347,47 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   #write = true;
+  #openWithFlex = false;
+  /** Test-only: see setSyncState */
+  #sync = false;
+  #comments = false;
+  #commentAuthor = DEMO_USER;
+
+  enableComments(authorId: string) {
+    this.#comments = true;
+    this.#commentAuthor = {...DEMO_USER, authorId};
+  }
+
+  async getCommentAuthor(): Promise<ICommentAuthor | undefined> {
+    const {authorId} = this.#commentAuthor;
+    if (authorId.startsWith('anonymous:')) {
+      const localName = await window.lexbox.ServiceProvider.getService(DotnetService.PreferencesService).get(PreferenceKey.LocalAuthorName);
+      this.#commentAuthor = {authorId, authorName: localName ?? ''};
+    }
+    return {id: authorId, name: this.#commentAuthor.authorName, ownIds: [authorId]};
+  }
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   setWrite(write: boolean) {
     this.#write = write;
   }
 
+  /** Test-only: toggle the "Open in FieldWorks" feature exposed by {@link supportedFeatures}. */
+  setOpenWithFlex(openWithFlex: boolean) {
+    this.#openWithFlex = openWithFlex;
+  }
+
   supportedFeatures() {
     return Promise.resolve({
       write: this.#write,
+      sync: this.#sync,
+      fieldWorksSync: this.#sync,
+      openWithFlex: this.#openWithFlex,
       audio: true,
       customViews: true,
       plugins: true,
+      comments: this.#comments,
+      commentWrite: this.#comments,
     } satisfies IMiniLcmFeatures);
   }
 
@@ -327,28 +423,40 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(comment ? {...comment} : undefined);
   }
 
-  getUnreadComments(_threadId?: string): Promise<IUserComment[]> {
-    return Promise.resolve([]);
+  #unreadCommentIds = new Set<string>();
+
+  getUnreadComments(threadId?: string): Promise<IUserComment[]> {
+    return Promise.resolve(this._userComments
+      .filter(comment => !comment.deletedAt && this.#unreadCommentIds.has(comment.id) && (!threadId || comment.commentThreadId === threadId))
+      .map(comment => ({...comment})));
   }
 
-  getUnreadCommentsForSubject(_subjectType: SubjectType, _subjectId: string): Promise<IUserComment[]> {
-    return Promise.resolve([]);
+  async getUnreadCommentsForSubject(subjectType: SubjectType, subjectId: string): Promise<IUserComment[]> {
+    const threadIds = (await this.getCommentThreads(subjectType, subjectId)).map(thread => thread.id);
+    return (await this.getUnreadComments()).filter(comment => threadIds.includes(comment.commentThreadId));
   }
 
-  countUnreadComments(_threadId?: string): Promise<number> {
-    return Promise.resolve(0);
+  async countUnreadComments(threadId?: string): Promise<number> {
+    return (await this.getUnreadComments(threadId)).length;
   }
 
-  createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
+  #hasUnreadComments(entry: IEntry): boolean {
+    return this._userComments.some(comment => this.#unreadCommentIds.has(comment.id)
+      && this._commentThreads.some(thread => thread.id === comment.commentThreadId && thread.subjectId === entry.id));
+  }
+
+  async createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
+    await this.getCommentAuthor(); // the name may have just been entered
     const now = new Date().toISOString();
     const createdThread = {
       ...thread,
-      authorId: thread.authorId ?? firstComment.authorId,
-      authorName: thread.authorName ?? firstComment.authorName,
+      authorId: thread.authorId ?? firstComment.authorId ?? this.#commentAuthor.authorId,
+      authorName: thread.authorName ?? firstComment.authorName ?? this.#commentAuthor.authorName,
       createdAt: thread.createdAt || now,
       updatedAt: thread.updatedAt || now,
     };
     const createdComment = {
+      ...this.#commentAuthor,
       ...firstComment,
       commentThreadId: createdThread.id,
       createdAt: firstComment.createdAt || now,
@@ -359,9 +467,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve({...createdThread});
   }
 
-  addUserComment(threadId: string, comment: IUserComment): Promise<IUserComment> {
+  async addUserComment(threadId: string, comment: IUserComment): Promise<IUserComment> {
+    await this.getCommentAuthor();
     const now = new Date().toISOString();
     const createdComment = {
+      ...this.#commentAuthor,
       ...comment,
       commentThreadId: threadId,
       createdAt: comment.createdAt || now,
@@ -412,19 +522,32 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve();
   }
 
-  markCommentRead(_commentId: string): Promise<void> {
+  markCommentRead(commentId: string): Promise<void> {
+    this.#unreadCommentIds.delete(commentId);
+    this.#projectEventBus.notifyCommentsChanged(true);
     return Promise.resolve();
   }
 
-  markCommentThreadRead(_threadId: string): Promise<void> {
-    return Promise.resolve();
+  async markCommentThreadRead(threadId: string): Promise<void> {
+    for (const comment of await this.getUserComments(threadId)) this.#unreadCommentIds.delete(comment.id);
+    this.#projectEventBus.notifyCommentsChanged(true);
   }
 
-  markCommentThreadUnread(_threadId: string): Promise<void> {
-    return Promise.resolve();
+  async markCommentThreadUnread(threadId: string): Promise<void> {
+    for (const comment of await this.getUserComments(threadId)) this.#unreadCommentIds.add(comment.id);
+    this.#projectEventBus.notifyCommentsChanged(true);
   }
 
-  markAllCommentsRead(): Promise<void> {
+  async markAllCommentsRead(): Promise<string[]> {
+    const commentIds = (await this.getUnreadComments()).map(comment => comment.id);
+    this.#unreadCommentIds.clear();
+    this.#projectEventBus.notifyCommentsChanged();
+    return commentIds;
+  }
+
+  markCommentsUnread(commentIds: string[]): Promise<void> {
+    for (const id of commentIds) this.#unreadCommentIds.add(id);
+    this.#projectEventBus.notifyCommentsChanged();
     return Promise.resolve();
   }
 
@@ -460,6 +583,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   private _entries = entries;
+  private _variantTypes = variantTypes;
 
   private _Entries(): IEntry[] {
     return JSON.parse(JSON.stringify(this._entries)) as IEntry[];
@@ -472,7 +596,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   countEntries(query?: string, options?: IFilterQueryOptions): Promise<number> {
     const entries = this.getFilteredEntries(query, options);
-    return Promise.resolve(entries.length);
+    return Promise.resolve(Math.min(entries.length, options?.countLimit ?? Infinity));
   }
 
   async getEntryIndex(entryId: string, query?: string, options?: IIndexQueryOptions): Promise<number> {
@@ -481,8 +605,27 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entries.findIndex(e => e.id === entryId);
   }
 
+  /** Goes by the first character. The backends also know digraphs. */
+  async getEntryLetters(query?: string, options?: IIndexQueryOptions): Promise<IEntryLetter[]> {
+    await delay(100);
+    if (options && options.order.field !== SortField.Headword) return [];
+    const defaultWs = writingSystems.vernacular[0].wsId;
+    const sortWs = pickWs(options?.order.writingSystem ?? defaultWs, defaultWs);
+    const initials = this.getFilteredSortedEntries(query, options).map(entry =>
+      (entry.citationForm[sortWs] || entry.lexemeForm[sortWs] || '').match(/^\p{L}/u)?.[0] ?? '');
+    const lastLetter = initials.findLastIndex(initial => initial);
+    const letters: IEntryLetter[] = [];
+    initials.forEach((letter, index) => {
+      const current = letters.at(-1);
+      if (current && !letter && index < lastLetter) return;
+      if (current && current.letter.localeCompare(letter, sortWs, {sensitivity: 'base'}) === 0) return;
+      letters.push({letter, index});
+    });
+    return letters;
+  }
+
   getWritingSystems(): Promise<IWritingSystems> {
-    return Promise.resolve(writingSystems);
+    return Promise.resolve(this.#writingSystems);
   }
 
   async searchEntries(query: string, options: IQueryOptions | undefined): Promise<IEntry[]> {
@@ -496,27 +639,34 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entries.slice(options.offset, options.offset + options.count);
   }
 
-  private filterEntries(entries: IEntry[], query: string, matchDiacritics = false): IEntry[] {
-    function fold(value: string) {
-      return foldText(value, {matchDiacritics});
-    }
-    const foldedQuery = fold(query);
-    // "cafe" must not match the start of "café": a match can't end just before a combining mark
+  private filterEntries(entries: IEntry[], query: string, matchDiacritics = false, searchFields = ExtraSearchFields.None): IEntry[] {
+    // the matcher the entry list highlights with, so the demo lists what the highlighting can show
     function matches(value: string) {
-      const folded = fold(value);
-      for (let i = folded.indexOf(foldedQuery); i >= 0; i = folded.indexOf(foldedQuery, i + 1)) {
-        if (!/\p{Mn}/u.test(folded.charAt(i + foldedQuery.length))) return true;
-      }
-      return false;
+      return findTextMatches(value, query, {matchDiacritics}).length > 0;
     }
-    return entries.filter(entry =>
+    const core = (entry: IEntry) =>
       [
         ...this.#writingSystemService.vernacular.map(ws => this.#writingSystemService.headword(entry, ws.wsId)),
         ...Object.values(entry.lexemeForm ?? {}),
         ...entry.senses.flatMap(sense => [
           ...Object.values(sense.gloss ?? {}),
         ]),
+      ].some(value => value && matches(value));
+    if (!searchFields) return entries.filter(core);
+    // the rule of MiniLcm SearchQuery.SupportsExtraFields: enough letters, combining marks not counted
+    const supportsExtra = [...query.normalize('NFC')].filter(c => !/\p{Mn}/u.test(c)).length >= SearchQuery.MinExtraFieldsQueryLength;
+    function rich(value: Record<string, IRichString> | undefined): string[] {
+      return Object.values(value ?? {}).map(v => v.spans.map(span => span.text).join(''));
+    }
+    function extra(entry: IEntry): boolean {
+      return supportsExtra && entry.senses.some(sense => [
+        ...(searchFields & ExtraSearchFields.Definition ? rich(sense.definition) : []),
+        ...(searchFields & ExtraSearchFields.Examples ? sense.exampleSentences.flatMap(example => [...rich(example.sentence), ...example.translations.flatMap(translation => rich(translation.text))]) : []),
       ].some(value => value && matches(value)));
+    }
+    return searchFields & ExtraSearchFields.ExcludeCoreMatches
+      ? entries.filter(entry => extra(entry) && !core(entry))
+      : entries.filter(entry => core(entry) || extra(entry));
   }
 
   private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>): IEntry[] {
@@ -544,8 +694,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   private getFilteredEntries(query?: string, options?: IFilterQueryOptions): IEntry[] {
+    // like the backend: a space before or after the search text is not part of it
+    query = query?.trim();
     let entries = this._Entries();
-    if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics);
+    if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics, options?.searchFields);
     if (!options) return entries;
 
     const defaultWs = writingSystems.vernacular[0].wsId;
@@ -559,9 +711,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     }
     const gridifyFilter = options.filter?.gridifyFilter;
     if (gridifyFilter) {
-      // Only the "Missing ..." clauses are emulated; other clauses are ignored.
+      // Only these clauses are emulated; others are ignored.
       for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
-        const matches = missingFilters[clause];
+        const matches = clause === 'UnreadComments!=null' ? (entry: IEntry) => this.#hasUnreadComments(entry) : missingFilters[clause];
         if (matches) entries = entries.filter(matches);
       }
     }
@@ -574,10 +726,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return JSON.parse(JSON.stringify(entries)) as IEntry[];
   }
 
-  async getEntry(guid: string) {
+  async getEntry(guid: string): Promise<IEntry | undefined> {
     const entry = this._entries.find(e => e.id === guid);
     await delay(300);
-    if (!entry) throw new Error(`Entry ${guid} not found`);
+    // like the backends: a deleted entry is no error
+    if (!entry) return undefined;
     return JSON.parse(JSON.stringify(entry)) as IEntry;
   }
 
@@ -593,8 +746,22 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
     this._entries.splice(this._entries.findIndex(e => e.id === after.id), 1, after);
+    this.#updateVariantsOfOtherEntries(after);
     this.#projectEventBus.notifyEntryUpdated(after);
     return Promise.resolve(after);
+  }
+
+  /** A variant link is on both entries */
+  #updateVariantsOfOtherEntries(entry: IEntry) {
+    for (const other of this._entries) {
+      if (other.id === entry.id) continue;
+      other.variants = this.#withLinksOf(other.variants, v => v.variantEntryId === entry.id, entry.variantOf.filter(v => v.mainEntryId === other.id));
+      other.variantOf = this.#withLinksOf(other.variantOf, v => v.mainEntryId === entry.id, entry.variants.filter(v => v.variantEntryId === other.id));
+    }
+  }
+
+  #withLinksOf(links: IVariant[], isOfEntry: (link: IVariant) => boolean, current: IVariant[]): IVariant[] {
+    return [...links.filter(link => !isOfEntry(link)), ...current];
   }
 
   createSense(entryGuid: string, sense: ISense): Promise<ISense> {
@@ -691,6 +858,32 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve();
   }
 
+  #writingSystems: IWritingSystems = {...writingSystems};
+
+  /** Test-only: a project that was set up without audio. */
+  removeAudio() {
+    this.#writingSystems = {...writingSystems, vernacular: writingSystems.vernacular.filter(ws => !ws.isAudio)};
+  }
+
+  /** Simpler than the backend: the demo has no unlisted languages. */
+  getMissingAudioWritingSystems(): Promise<IWritingSystem[]> {
+    const {vernacular} = this.#writingSystems;
+    const language = (ws: IWritingSystem) => ws.wsId.split('-')[0];
+    const withAudio = vernacular.filter(ws => ws.isAudio).map(language);
+    return Promise.resolve(vernacular
+      .filter((ws, i) => !withAudio.includes(language(ws)) && vernacular.findIndex(other => language(other) === language(ws)) === i)
+      .map(ws => ({...ws, id: `${language(ws)}-Zxxx-x-audio`, wsId: `${language(ws)}-Zxxx-x-audio`, isAudio: true, exemplars: []})));
+  }
+
+  async turnOnAudio(audioWsId: string): Promise<IWritingSystem> {
+    const audio = (await this.getMissingAudioWritingSystems()).find(ws => ws.wsId === audioWsId);
+    if (!audio) throw new Error(`${audioWsId} can't be added`);
+    const vernacular = [...this.#writingSystems.vernacular];
+    vernacular.splice(vernacular.findIndex(ws => ws.wsId.split('-')[0] === audioWsId.split('-')[0]) + 1, 0, audio);
+    this.#writingSystems = {...this.#writingSystems, vernacular};
+    return audio;
+  }
+
   createWritingSystem(_type: WritingSystemType, _writingSystem: IWritingSystem): Promise<IWritingSystem> {
     throw new Error('Method not implemented.');
   }
@@ -719,12 +912,16 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     throw new Error('Method not implemented.');
   }
 
-  createPartOfSpeech(_partOfSpeech: IPartOfSpeech): Promise<IPartOfSpeech> {
-    throw new Error('Method not implemented.');
+  createPartOfSpeech(partOfSpeech: IPartOfSpeech): Promise<IPartOfSpeech> {
+    const created: IPartOfSpeech = JSON.parse(JSON.stringify(partOfSpeech)) as IPartOfSpeech;
+    if (!this.#partsOfSpeech.some(pos => pos.id === created.id)) this.#partsOfSpeech.push(created);
+    return Promise.resolve(created);
   }
 
-  updatePartOfSpeech(_before: IPartOfSpeech, _after: IPartOfSpeech): Promise<IPartOfSpeech> {
-    throw new Error('Method not implemented.');
+  updatePartOfSpeech(_before: IPartOfSpeech, after: IPartOfSpeech): Promise<IPartOfSpeech> {
+    const updated: IPartOfSpeech = JSON.parse(JSON.stringify(after)) as IPartOfSpeech;
+    this.#partsOfSpeech = this.#partsOfSpeech.map(pos => pos.id === updated.id ? updated : pos);
+    return Promise.resolve(updated);
   }
 
   deletePartOfSpeech(_id: string): Promise<void> {
@@ -741,6 +938,17 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   deleteSemanticDomain(_id: string): Promise<void> {
     throw new Error('Method not implemented.');
+  }
+
+  getVariantTypes(): Promise<IVariantType[]> {
+    return Promise.resolve([...this._variantTypes]);
+  }
+
+  createVariantType(variantType: IVariantType): Promise<IVariantType> {
+    const existing = this._variantTypes.find(t => t.id === variantType.id);
+    if (existing) return Promise.resolve(existing);
+    this._variantTypes = [...this._variantTypes, variantType];
+    return Promise.resolve(variantType);
   }
 
   createComplexFormType(_complexFormType: IComplexFormType): Promise<IComplexFormType> {

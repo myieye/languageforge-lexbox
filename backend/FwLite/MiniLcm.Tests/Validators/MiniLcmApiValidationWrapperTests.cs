@@ -27,6 +27,9 @@ public class MiniLcmApiValidationWrapperTests
             // One run per validatable parameter, with validators keyed to reject only that parameter
             foreach (var target in method.GetParameters().Where(p => validatable.Contains(p.ParameterType)))
             {
+                // How the user saw the two entries, which may be as invalid as a "before"
+                if (method.Name == nameof(IMiniLcmWriteApi.MergeEntries) && target.Name is "source" or "target") continue;
+
                 var args = method.GetParameters().Select(p => BuildArgument(p.ParameterType)).ToArray();
                 var argToValidate = args[target.Position] ?? throw new InvalidOperationException($"couldn't build a {target.ParameterType.Name}");
                 var validator = RejectingValidators(argToValidate);
@@ -40,6 +43,13 @@ public class MiniLcmApiValidationWrapperTests
                     // The old state may legitimately be invalid; only "after" should get validated.
                     if (thrown is ValidationException)
                         failures.Add($"{method.Name} validated its 'before' parameter, which it shouldn't do");
+                    continue;
+                }
+
+                if (target is { Name: "variant" } && TakesVariantAsKey.Contains(method.Name))
+                {
+                    if (thrown is not null)
+                        failures.Add($"{method.Name} only reads the key of its variant, so the rest must not make it fail");
                     continue;
                 }
 
@@ -63,6 +73,15 @@ public class MiniLcmApiValidationWrapperTests
         checkedMethods.Should().HaveCountGreaterThan(validatable.Count, "otherwise the reflection stopped matching methods");
         failures.Should().BeEmpty();
     }
+
+    /// <summary>These find the link by its key and write nothing else of the parameter.</summary>
+    private static readonly HashSet<string> TakesVariantAsKey =
+    [
+        nameof(IMiniLcmWriteApi.DeleteVariant),
+        nameof(IMiniLcmWriteApi.SubmitUpdateVariant),
+        nameof(IMiniLcmWriteApi.AddVariantType),
+        nameof(IMiniLcmWriteApi.RemoveVariantType),
+    ];
 
     /// <summary>Every T we have an AbstractValidator for.</summary>
     private static HashSet<Type> ValidatableTypes()

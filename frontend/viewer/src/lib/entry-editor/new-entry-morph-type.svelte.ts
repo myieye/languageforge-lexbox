@@ -16,8 +16,10 @@ const PAUSE_MS = 600;
 export type NewEntryMorphTypeDeps = {
   entry: () => IEntry;
   vernacularWsIds: () => string[];
-  /** Classic always shows the picker */
+  /** Views that show the morph type, like Classic */
   alwaysShowPicker: () => boolean;
+  /** The lexeme form isn't offered, so the citation form's markers pick the type. They are stored as typed. */
+  citationFormOnly?: () => boolean;
   morphTypes: Pick<MorphTypesService, 'current' | 'decorate'>;
 };
 
@@ -41,7 +43,9 @@ export class NewEntryMorphType {
   announced = $state<MorphTypeKind>();
 
   #entry = $derived.by(() => this.#deps.entry());
-  #firstForm = $derived.by(() => this.#deps.vernacularWsIds().map(wsId => this.#entry.lexemeForm[wsId]).find(form => form?.trim()) ?? '');
+  #citationFormOnly = $derived.by(() => !!this.#deps.citationFormOnly?.());
+  #firstForm = $derived.by(() => this.#deps.vernacularWsIds()
+    .map(wsId => (this.#citationFormOnly ? this.#entry.citationForm : this.#entry.lexemeForm)[wsId]).find(form => form?.trim()) ?? '');
   #detected = $derived.by(() => findMorphType(this.#firstForm, this.#deps.morphTypes.current));
   #settledKind: Debounced<MorphTypeKind | undefined>;
 
@@ -78,7 +82,7 @@ export class NewEntryMorphType {
       if (!detected.valid) return;
       const picked = this.#picked;
       const unmarked = !detected.leading && !detected.trailing;
-      const kind = picked && (picked === MorphTypeKind.Circumfix || unmarked || fitsMorphType(picked, detected.kind))
+      const kind = picked && (picked === MorphTypeKind.Circumfix || this.#citationFormOnly || unmarked || fitsMorphType(picked, detected.kind))
         ? picked : detected.kind;
       const entry = untrack(() => this.#entry);
       if (entry.morphType === kind) return;
@@ -119,9 +123,13 @@ export class NewEntryMorphType {
     return this.showPicker !== before.showPicker || Object.keys(this.shownProblems).some(wsId => !before.problems.includes(wsId));
   }
 
-  reset(): void {
+  get picked(): MorphTypeKind | undefined {
+    return this.#picked;
+  }
+
+  reset(picked?: MorphTypeKind): void {
     this.#unusual = false;
-    this.#picked = undefined;
+    this.#picked = picked;
     this.announced = undefined;
     this.#settledKind.setImmediately(undefined);
     this.#settledProblems.setImmediately({});

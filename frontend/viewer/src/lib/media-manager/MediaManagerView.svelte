@@ -4,6 +4,7 @@
   import * as Drawer from '$lib/components/ui/drawer';
   import {SidebarTrigger} from '$lib/components/ui/sidebar';
   import type {IHarmonyResource} from '$lib/dotnet-types/generated-types/SIL/Harmony/Resource/IHarmonyResource';
+  import {ConnectionStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Project/ConnectionStatus';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {cn} from '$lib/utils';
@@ -29,6 +30,10 @@
 
   const loadingFileCount = $derived(
     mediaFiles.current.filter((file) => file.remote && !file.local).length,
+  );
+
+  const pendingUploadCount = $derived(
+    mediaFiles.current.filter((file) => mediaFileLocation(file) === 'local').length,
   );
 
   let loadingFiles = $state(false);
@@ -89,13 +94,35 @@
 
     uploading = true;
     try {
-      await service.uploadPendingResources();
+      const status = await service.uploadPendingResources();
       await mediaFiles.refetch();
-      AppNotification.display($t`Uploaded pending files`, {timeout: 'short'});
+      showUploadResult(status);
     } catch (error) {
       AppNotification.error($t`Failed to upload files`, error instanceof Error ? error.message : String(error));
     } finally {
       uploading = false;
+    }
+  }
+
+  function showUploadResult(status: ConnectionStatus) {
+    switch (status) {
+      case ConnectionStatus.Online:
+        AppNotification.display($t`Uploaded pending files`, {timeout: 'short'});
+        break;
+      case ConnectionStatus.NoServer:
+        AppNotification.display($t`Nothing was uploaded: this project has no server`, {
+          type: 'warning', timeout: 'long', description: $t`Your files are saved on this device.`,
+        });
+        break;
+      case ConnectionStatus.NotLoggedIn:
+        AppNotification.display($t`Nothing was uploaded: you are not logged in`, {
+          type: 'warning', timeout: 'long', description: $t`Your files are saved on this device and will be uploaded once you log in and sync.`,
+        });
+        break;
+      default:
+        AppNotification.display($t`Nothing was uploaded: couldn't connect to the server`, {
+          type: 'warning', timeout: 'long', description: $t`Your files are saved on this device and will be uploaded the next time you sync.`,
+        });
     }
   }
 </script>
@@ -121,7 +148,7 @@
         variant="outline"
         icon="i-mdi-cloud-upload-outline"
         class="col-span-1 min-h-10 w-full sm:w-auto"
-        disabled={uploading || mediaFiles.loading}
+        disabled={pendingUploadCount === 0 || uploading || mediaFiles.loading}
         loading={uploading}
         onclick={() => void uploadPending()}
       >

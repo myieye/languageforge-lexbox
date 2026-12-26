@@ -6,7 +6,8 @@
 import {SvelteMap} from 'svelte/reactivity';
 import {watch} from 'runed';
 
-import type {IEntry} from '$lib/dotnet-types';
+import type {IEntry, IEntryLetter} from '$lib/dotnet-types';
+import type {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
 import type {IFilterQueryOptions} from '$lib/dotnet-types/generated-types/MiniLcm/IFilterQueryOptions';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {IQueryOptions} from '$lib/dotnet-types/generated-types/MiniLcm/IQueryOptions';
@@ -18,6 +19,8 @@ export interface EntryQuery {
   sort: SortConfig | undefined;
   gridifyFilter: string | undefined;
   matchDiacritics: boolean;
+  /** Left out, the search covers the core fields only. */
+  searchFields?: ExtraSearchFields;
 }
 
 /** What one query returned: its count, plus the entries loaded so far by row index. */
@@ -28,10 +31,11 @@ export interface EntryResults {
   readonly indexById: ReadonlyMap<string, number>;
   /** Grows with each refresh started, so a caller can tell whether these results include a change it saw. */
   readonly refreshId: number;
+  /** Equal for results of the same search, filter and sort. */
+  readonly queryKey: string;
 }
 
 interface LoadedResults extends EntryResults {
-  readonly queryKey: string;
   readonly entries: SvelteMap<number, IEntry>;
   readonly indexById: SvelteMap<string, number>;
   readonly batchLoads: SvelteMap<number, Promise<void>>;
@@ -175,6 +179,14 @@ export class EntryLoaderService {
     return results === this.#results ? index : -1;
   }
 
+  /** The letters of `results`, or undefined when the list moved on to newer results while asking. */
+  async loadLetters(): Promise<IEntryLetter[] | undefined> {
+    const results = this.#results;
+    if (!results) return undefined;
+    const letters = await this.api.getEntryLetters(results.query.search || undefined, this.#queryOptions(results.query, 0, 0));
+    return results === this.#results ? letters : undefined;
+  }
+
   /**
    * The entry after this one in `results`, or the first entry when it isn't there. Undefined when there is no such entry.
    * A refresh during the lookups makes both indexes meaningless, so they start again on the new results.
@@ -307,6 +319,7 @@ export class EntryLoaderService {
     return {
       filter: query.gridifyFilter ? {gridifyFilter: query.gridifyFilter} : undefined,
       matchDiacritics: query.matchDiacritics,
+      searchFields: query.searchFields,
     };
   }
 

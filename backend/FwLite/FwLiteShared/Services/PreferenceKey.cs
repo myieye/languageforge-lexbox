@@ -12,4 +12,5 @@ public enum PreferenceKey
     AnalyticsOptOut,
     LocalAuthorId,
     LocalAuthorName,
+    SidebarOpen,
 }

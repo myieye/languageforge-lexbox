@@ -72,7 +72,7 @@ public class ActivityChangeInfoResolverCoverageTests : HistoryServiceActivityTes
                 if (context is null || change.Info.Entry?.Id is not { } owningEntryId) continue;
 
                 context.AffectedEntries.Select(e => e.Id).Should().Contain(owningEntryId,
-                    $"the list row for {changeName} names an owning entry, so the detail view should link to it (HistoryService.OwningEntryId)");
+                    $"the list row for {changeName} names an owning entry, so the detail view should link to it (EntryOwnership)");
             }
         }
     }

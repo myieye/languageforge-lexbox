@@ -13,8 +13,8 @@ public static class EventRoutes
 
     public static void MapEventRoutes(this IEndpointRouteBuilder endpoints)
     {
-        // Every project's events as server-sent events, for clients outside the Blazor UI. Best effort, like the UI's
-        // own feed (JsEventListener): events are dropped while a client is too far behind.
+        // Every project's events and sign-in changes as server-sent events, for clients outside the Blazor UI. Best
+        // effort, like the UI's own feed (JsEventListener): events are dropped while a client is too far behind.
         endpoints.MapGet("/api/events",
             async (JsEventListener listener, IHostApplicationLifetime lifetime, IOptions<JsonOptions> jsonOptions,
                 HttpContext context) =>
@@ -46,10 +46,10 @@ public static class EventRoutes
 
                         var events = await next;
                         if (events.Length == 0) return;
-                        foreach (var e in events.OfType<ProjectEvent>())
+                        foreach (var e in events)
                         {
-                            var json = JsonSerializer.Serialize<IFwEvent>(e, jsonOptions.Value.SerializerOptions);
-                            await response.WriteAsync($"event: {e.Event.Type}\ndata: {json}\n\n", token);
+                            var message = ToMessage(e, jsonOptions.Value.SerializerOptions);
+                            if (message is not null) await response.WriteAsync(message, token);
                         }
                         next = listener.NextEventsAsync(token).AsTask();
                     }
@@ -58,5 +58,18 @@ public static class EventRoutes
                 {
                 }
             });
+    }
+
+    private static string? ToMessage(IFwEvent e, JsonSerializerOptions options)
+    {
+        return e switch
+        {
+            ProjectEvent project => Message(project.Event.Type, JsonSerializer.Serialize<IFwEvent>(project, options)),
+            // Not which server or why: this API has no login, so whoever asks can read the stream.
+            AuthenticationChangedEvent => Message(e.Type, "{}"),
+            _ => null
+        };
+
+        static string Message(FwEventType type, string json) => $"event: {type}\ndata: {json}\n\n";
     }
 }

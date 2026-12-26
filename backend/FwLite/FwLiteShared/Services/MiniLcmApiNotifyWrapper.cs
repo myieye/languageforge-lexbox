@@ -1,4 +1,5 @@
 using FwLiteShared.Events;
+using LcmCrdt;
 using LexCore.Utils;
 using MiniLcm;
 using MiniLcm.Models;
@@ -75,18 +76,23 @@ public partial class MiniLcmApiNotifyWrapper(
         bus.PublishEntriesChanged(project, changedEntryIds, deletedEntryIds);
     }
 
+    private static IEnumerable<Guid> LinkedEntryIds(Entry entry) =>
+    [
+        // Not EntryOwnership: that names the sense of a variant link, because a stored one doesn't have its entry
+        .. entry.Components.Concat(entry.ComplexForms).SelectMany(c => new[] { c.ComplexFormEntryId, c.ComponentEntryId }),
+        .. entry.VariantOf.Concat(entry.Variants).SelectMany(v => new[] { v.VariantEntryId, v.MainEntryId }),
+    ];
+
     // ********** Overrides go here **********
 
     async Task<Entry> IMiniLcmWriteApi.CreateEntry(Entry entry, CreateEntryOptions? options)
     {
         await using var _ = BeginTrackingChanges();
+        // Null options mean WithMainPublication, see CreateEntry
+        options = (options ?? CreateEntryOptions.WithMainPublication) with { OnHomographRenumbered = NotifyEntryChanged };
         var result = await _api.CreateEntry(entry, options);
         // Links created with the entry change the entries at their other ends too.
-        NotifyEntriesChanged([
-            result.Id,
-            .. result.Components.Select(c => c.ComponentEntryId),
-            .. result.ComplexForms.Select(c => c.ComplexFormEntryId),
-        ]);
+        NotifyEntriesChanged([result.Id, .. LinkedEntryIds(result)]);
         return result;
     }
 
@@ -96,6 +102,12 @@ public partial class MiniLcmApiNotifyWrapper(
         var result = await _api.UpdateEntry(before, after, api ?? this);
         NotifyEntryChanged(result.Id);
         return result;
+    }
+
+    async Task IMiniLcmWriteApi.SetCustomFieldTexts<T>(Guid entryId, Guid objectId, IReadOnlyList<CustomFieldText> texts)
+    {
+        await _api.SetCustomFieldTexts<T>(entryId, objectId, texts);
+        NotifyEntryChanged(entryId);
     }
 
     async Task<Sense> IMiniLcmWriteApi.CreateSense(Guid entryId, Sense sense, BetweenPosition? position)
@@ -185,21 +197,92 @@ public partial class MiniLcmApiNotifyWrapper(
         NotifyEntriesChanged(complexFormComponent.ComplexFormEntryId, complexFormComponent.ComponentEntryId);
     }
 
-    // Deleting an entry or sense also deletes the complex-form links to it, which changes the entries at their other
+    async Task<Variant> IMiniLcmWriteApi.CreateVariant(Variant variant)
+    {
+        var result = await _api.CreateVariant(variant);
+        NotifyVariantChanged(result);
+        return result;
+    }
+
+    async Task IMiniLcmWriteApi.SubmitCreateVariant(Variant variant)
+    {
+        await _api.SubmitCreateVariant(variant);
+        NotifyVariantChanged(variant);
+    }
+
+    async Task<Variant> IMiniLcmWriteApi.UpdateVariant(Variant before, Variant after, IMiniLcmApi? api)
+    {
+        await using var _ = BeginTrackingChanges();
+        var result = await _api.UpdateVariant(before, after, api ?? this);
+        NotifyVariantChanged(result);
+        return result;
+    }
+
+    async Task IMiniLcmWriteApi.SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        await _api.SubmitUpdateVariant(variant, update);
+        NotifyVariantChanged(variant);
+    }
+
+    async Task IMiniLcmWriteApi.DeleteVariant(Variant variant)
+    {
+        await _api.DeleteVariant(variant);
+        NotifyVariantChanged(variant);
+    }
+
+    async Task IMiniLcmWriteApi.AddVariantType(Variant variant, Guid variantTypeId)
+    {
+        await _api.AddVariantType(variant, variantTypeId);
+        NotifyVariantChanged(variant);
+    }
+
+    async Task IMiniLcmWriteApi.RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        await _api.RemoveVariantType(variant, variantTypeId);
+        NotifyVariantChanged(variant);
+    }
+
+    private void NotifyVariantChanged(Variant variant) => NotifyEntriesChanged(variant.VariantEntryId, variant.MainEntryId);
+
+    // Deleting an entry or sense also deletes the complex-form and variant links to it, which changes the entries at their other
     // ends: read those links first, as they are gone afterwards.
     async Task IMiniLcmWriteApi.DeleteEntry(Guid id)
     {
         await using var _ = BeginTrackingChanges();
         var entry = await _api.GetEntry(id);
         await _api.DeleteEntry(id);
-        if (entry is not null)
-        {
-            NotifyEntriesChanged([
-                .. entry.Components.Select(c => c.ComponentEntryId),
-                .. entry.ComplexForms.Select(c => c.ComplexFormEntryId),
-            ]);
-        }
+        if (entry is not null) NotifyEntriesChanged([.. LinkedEntryIds(entry)]);
         NotifyEntryDeleted(id);
+    }
+
+    private void NotifyLinkedEntriesChanged(Entry entry) => NotifyEntriesChanged([.. LinkedEntryIds(entry)]);
+
+    async Task<Entry> IMiniLcmWriteApi.MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses)
+    {
+        await using var _ = BeginTrackingChanges();
+        // The links of the source, and those between the two, are gone afterwards
+        var before = await _api.GetEntriesByIds([source.Id, target.Id]);
+        var merged = await _api.MergeEntries(source, target, result, combinedSenses);
+        foreach (var entry in before.Append(merged)) NotifyLinkedEntriesChanged(entry);
+        NotifyEntryChanged(target.Id);
+        // It stays when someone else added something to it in the meantime
+        if (await _api.GetEntry(source.Id) is null) NotifyEntryDeleted(source.Id);
+        else NotifyEntryChanged(source.Id);
+        NotifyCommentsChanged();
+        return merged;
+    }
+
+    async Task<Entry[]> IMiniLcmWriteApi.UndoMergeEntries(Guid mergedEntryId)
+    {
+        await using var _ = BeginTrackingChanges();
+        var changed = await _api.UndoMergeEntries(mergedEntryId);
+        foreach (var entry in changed)
+        {
+            NotifyLinkedEntriesChanged(entry);
+            NotifyEntryChanged(entry.Id);
+        }
+        NotifyCommentsChanged();
+        return changed;
     }
 
     async Task IMiniLcmWriteApi.DeleteSense(Guid entryId, Guid senseId)
@@ -207,16 +290,67 @@ public partial class MiniLcmApiNotifyWrapper(
         await using var _ = BeginTrackingChanges();
         var entry = await _api.GetEntry(entryId);
         await _api.DeleteSense(entryId, senseId);
-        NotifyEntriesChanged([
-            entryId,
-            .. (entry?.ComplexForms ?? []).Where(c => c.ComponentSenseId == senseId).Select(c => c.ComplexFormEntryId),
-        ]);
+        NotifyEntriesChanged([entryId, .. EntriesLinkedToSense(entry, senseId)]);
+    }
+
+    private static Guid[] EntriesLinkedToSense(Entry? entry, Guid senseId) =>
+    [
+        .. (entry?.ComplexForms ?? []).Where(c => c.ComponentSenseId == senseId).Select(c => c.ComplexFormEntryId),
+        .. (entry?.Variants ?? []).Where(v => v.MainSenseId == senseId).Select(v => v.VariantEntryId),
+    ];
+
+    Task IMiniLcmWriteApi.MoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind) =>
+        MoveSense(entryId, senseId, kind, () => _api.MoveSense(entryId, senseId, position, kind));
+
+    Task IMiniLcmWriteApi.SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind) =>
+        MoveSense(entryId, senseId, kind, () => _api.SubmitMoveSense(entryId, senseId, position, kind));
+
+    // The entries that link to the sense show the entry it is in
+    private async Task MoveSense(Guid entryId, Guid senseId, MoveKind kind, Func<Task> move)
+    {
+        var from = kind == MoveKind.Reparent && await _api.GetSense(senseId) is { } sense ? await _api.GetEntry(sense.EntryId) : null;
+        await move();
+        NotifyEntriesChanged([entryId, .. from is null ? Array.Empty<Guid>() : [from.Id, .. EntriesLinkedToSense(from, senseId)]]);
     }
 
     async Task IMiniLcmWriteApi.DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)
     {
         await _api.DeleteExampleSentence(entryId, senseId, exampleSentenceId);
         NotifyEntryChanged(entryId);
+    }
+
+    private void NotifyPartsOfSpeechChanged() => bus.PublishPartsOfSpeechChanged(project);
+
+    async Task<PartOfSpeech> IMiniLcmWriteApi.CreatePartOfSpeech(PartOfSpeech partOfSpeech)
+    {
+        var result = await _api.CreatePartOfSpeech(partOfSpeech);
+        NotifyPartsOfSpeechChanged();
+        return result;
+    }
+
+    async Task<PartOfSpeech> IMiniLcmWriteApi.UpdatePartOfSpeech(Guid id, UpdateObjectInput<PartOfSpeech> update)
+    {
+        var result = await _api.UpdatePartOfSpeech(id, update);
+        NotifyPartsOfSpeechChanged();
+        return result;
+    }
+
+    async Task IMiniLcmWriteApi.SubmitUpdatePartOfSpeech(Guid id, UpdateObjectInput<PartOfSpeech> update)
+    {
+        await _api.SubmitUpdatePartOfSpeech(id, update);
+        NotifyPartsOfSpeechChanged();
+    }
+
+    // Notifies through SubmitUpdatePartOfSpeech, which it calls on this wrapper when something changed.
+    Task<PartOfSpeech> IMiniLcmWriteApi.UpdatePartOfSpeech(PartOfSpeech before, PartOfSpeech after, IMiniLcmApi? api)
+    {
+        return _api.UpdatePartOfSpeech(before, after, api ?? this);
+    }
+
+    async Task IMiniLcmWriteApi.DeletePartOfSpeech(Guid id)
+    {
+        await _api.DeletePartOfSpeech(id);
+        NotifyPartsOfSpeechChanged();
     }
 
     private void NotifyCommentsChanged() => bus.PublishCommentsChanged(project);
@@ -261,11 +395,39 @@ public partial class MiniLcmApiNotifyWrapper(
         NotifyCommentsChanged();
     }
 
-    // Read-status writes stay silent on purpose: marking a thread read shouldn't refresh the entry list.
-    Task IMiniLcmWriteApi.MarkCommentRead(Guid commentId) => _api.MarkCommentRead(commentId);
-    Task IMiniLcmWriteApi.MarkCommentThreadUnread(Guid threadId) => _api.MarkCommentThreadUnread(threadId);
-    Task IMiniLcmWriteApi.MarkCommentThreadRead(Guid threadId) => _api.MarkCommentThreadRead(threadId);
-    Task IMiniLcmWriteApi.MarkAllCommentsRead() => _api.MarkAllCommentsRead();
+    // Not a full CommentsChanged: a thread that was just read must not make its entry vanish from a list of unread ones.
+    private void NotifyReadStatusChanged() => bus.PublishCommentsChanged(project, readStatusOnly: true);
+
+    async Task IMiniLcmWriteApi.MarkCommentRead(Guid commentId)
+    {
+        await _api.MarkCommentRead(commentId);
+        NotifyReadStatusChanged();
+    }
+
+    async Task IMiniLcmWriteApi.MarkCommentThreadUnread(Guid threadId)
+    {
+        await _api.MarkCommentThreadUnread(threadId);
+        NotifyReadStatusChanged();
+    }
+
+    async Task IMiniLcmWriteApi.MarkCommentThreadRead(Guid threadId)
+    {
+        await _api.MarkCommentThreadRead(threadId);
+        NotifyReadStatusChanged();
+    }
+
+    async Task<Guid[]> IMiniLcmWriteApi.MarkAllCommentsRead()
+    {
+        var commentIds = await _api.MarkAllCommentsRead();
+        NotifyCommentsChanged();
+        return commentIds;
+    }
+
+    async Task IMiniLcmWriteApi.MarkCommentsUnread(Guid[] commentIds)
+    {
+        await _api.MarkCommentsUnread(commentIds);
+        NotifyCommentsChanged();
+    }
 
     void IDisposable.Dispose()
     {

@@ -12,6 +12,7 @@
   import {mergeProps} from 'bits-ui';
   import {initSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
   import {t} from 'svelte-i18n-lingui';
+  import {onceMoved} from '$lib/utils/keep-focus';
 
   interface Props extends Omit<EditorSubGridProps, 'onchange'> {
     example: IExampleSentence;
@@ -34,6 +35,14 @@
     onchange?.(example, field);
   }
 
+  const exampleId = $derived(example.id);
+  const hasTranslations = $derived(example.translations.length > 0);
+  // The same one after a refresh, so that a first translation keeps its row while it is typed
+  const draft = $derived.by(() => {
+    void exampleId;
+    return hasTranslations ? undefined : draftTranslation(() => example);
+  });
+
   const exampleFields = $derived(viewService.currentView.exampleFields);
   const fields = $derived(fieldRecord(exampleFields));
 </script>
@@ -51,17 +60,20 @@
   </Editor.Field.Root>
 
   <Editor.Field.Root fieldId="translations" class={cn(fields.translations?.show || 'hidden', 'space-y-2 items-center')}>
-    {#each (example.translations.length ? example.translations : [draftTranslation(example)]) as translation, i (translation.id)}
+    {#each (draft ? [draft] : example.translations) as translation, i (translation.id)}
       {@const title = example.translations.length > 1 ? $t`Translation ${i + 1}` : $t`Translation`}
       <Editor.SubGrid class="items-baseline">
         <Editor.Field.Title name={title} helpId={entityConfig.example.translations.helpId}/>
         <Editor.Field.Body subGrid>
           <RichMultiWsInput
             onchange={(_, value) => {
-              if (isDraft(translation) && asString(value)) {
-                translation.saveDraft();
-              }
-              onFieldChanged('translations');
+              // Later if a translation added elsewhere takes the place of the draft
+              onceMoved(() => {
+                if (isDraft(translation) && asString(value)) {
+                  translation.saveDraft();
+                }
+                onFieldChanged('translations');
+              });
             }}
             bind:value={translation.text}
             {readonly}

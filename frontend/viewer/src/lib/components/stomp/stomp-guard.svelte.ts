@@ -1,8 +1,18 @@
 import {watch, type Getter} from 'runed';
+import {untrack} from 'svelte';
+
+import {isRichString, same} from '$lib/entry-editor/merge-edit';
+import {asString} from '$project/data';
 
 export class StompGuard<T> {
   private _dirty = $state(false);
   private _value: T = $state<T>()!;
+  /**
+   * The last accepted text from the parent and those committed since: getting one of them back is no change from
+   * elsewhere, as a save can be answered late or refused, or the change elsewhere was undone.
+   */
+  #knownTexts: (string | undefined)[];
+  #replacedText = $state<string>();
 
   constructor(
     private readonly parentGetter: Getter<T>,
@@ -11,12 +21,17 @@ export class StompGuard<T> {
     private readonly rebase?: (incoming: T) => T,
   ) {
     this._value = parentGetter();
+    this.#knownTexts = [textOf(this._value)];
     watch(parentGetter, (newParentValue) => {
       if (!this._dirty) {
         // accept parent changes
         this._value = newParentValue;
+        const text = textOf(newParentValue);
+        if (!same(text, this.#knownTexts.at(-1))) this.#replacedText = undefined;
+        this.#knownTexts = [text];
       } else if (newParentValue !== this._value) {
         if (this.rebase) this._value = this.rebase(newParentValue);
+        else this.#noteReplaced(textOf(newParentValue));
         // revert parent changes, or hand back the rebased value
         parentSetter(this._value);
       }
@@ -32,6 +47,7 @@ export class StompGuard<T> {
   }
 
   set value(newValue: T) {
+    if (!untrack(() => this._dirty)) this.#replacedText = undefined;
     this._dirty = true;
     this._value = newValue;
     this.parentSetter(this._value);
@@ -41,9 +57,20 @@ export class StompGuard<T> {
     return this._dirty;
   }
 
+  /** A text from elsewhere that the local changes replace. Stays after they are committed, until the next change. */
+  get replacedText(): string | undefined {
+    return this.#replacedText;
+  }
+
   commitAndUnlock(): void {
     this.assertMatchesParent();
     this._dirty = false;
+    this.#knownTexts.push(textOf(this._value));
+  }
+
+  #noteReplaced(incoming: string | undefined): void {
+    const isKnown = [textOf(this._value), ...this.#knownTexts].some((text) => same(text, incoming));
+    this.#replacedText = isKnown ? undefined : (incoming ?? '');
   }
 
   private assertMatchesParent(): void {
@@ -61,4 +88,8 @@ export class StompGuard<T> {
       }
     }
   }
+}
+
+function textOf(value: unknown): string | undefined {
+  return typeof value === 'string' || isRichString(value) ? asString(value) : undefined;
 }

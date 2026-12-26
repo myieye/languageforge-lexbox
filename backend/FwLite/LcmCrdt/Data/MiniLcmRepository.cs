@@ -1,8 +1,11 @@
+using LcmCrdt.Changes;
 using System.Globalization;
 using System.Data;
 using Gridify;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.FullTextSearch;
+using LcmCrdt.MiniLcmImp;
+using LcmCrdt.Merging;
 using LcmCrdt.Utils;
 using LinqToDB;
 using LinqToDB.Async;
@@ -14,6 +17,8 @@ using MiniLcm.Culture;
 using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using SIL.Harmony.Db;
 
 namespace LcmCrdt.Data;
@@ -51,8 +56,8 @@ public class MiniLcmRepository(
 {
     public EntrySearchService? SearchService { get; } = entrySearchService;
 
-    // Complex forms sort with the same collation as the entry list
-    private IComparer<string> ComplexFormComparer(WritingSystem? writingSystem) =>
+    // The same collation as the entry list
+    private IComparer<string> TextComparer(WritingSystem? writingSystem) =>
         writingSystem is null
             ? cultureProvider.GetCompareInfo(null).GetStringComparer(CompareOptions.IgnoreCase)
             : collatorProvider.GetCollator(writingSystem);
@@ -80,6 +85,10 @@ public class MiniLcmRepository(
     public IQueryable<Entry> Entries => dbContext.Entries.ToLinqToDB();
     public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents;
     public IQueryable<ComplexFormType> ComplexFormTypes => dbContext.ComplexFormTypes;
+    /// <summary>Without links to a sense of the variant itself, which appear when the sense moves there: FieldWorks shows none either</summary>
+    public IQueryable<Variant> Variants => dbContext.Variants.Where(v => v.MainEntryId != v.VariantEntryId);
+    public IQueryable<VariantType> VariantTypes => dbContext.VariantTypes;
+    public IQueryable<CustomFieldDefinition> CustomFieldDefinitions => dbContext.CustomFieldDefinitions;
     public IQueryable<MorphType> MorphTypes => dbContext.MorphTypes;
     public IQueryable<Sense> Senses => dbContext.Senses;
     public IQueryable<ExampleSentence> ExampleSentences => dbContext.ExampleSentences;
@@ -90,9 +99,19 @@ public class MiniLcmRepository(
     public IQueryable<Publication> Publications => dbContext.Publications;
     public IQueryable<CustomView> CustomViews => dbContext.CustomViews;
     public IQueryable<Plugin> Plugins => dbContext.Plugins;
+    public IQueryable<ReversalEntry> ReversalEntries => dbContext.ReversalEntries;
+    public IQueryable<ReversalEntrySense> ReversalEntrySenses => dbContext.ReversalEntrySenses;
     public IQueryable<CommentThread> CommentThreads => dbContext.CommentThreads;
     public IQueryable<UserComment> UserComments => dbContext.UserComments;
 
+
+    /// <summary>A deleted type still has its snapshots</summary>
+    public async Task<bool> HadVariantTypes()
+    {
+        if (await EntityFrameworkQueryableExtensions.AnyAsync(VariantTypes)) return true;
+        var standardTypes = CanonicalVariantTypes.All.Select(t => t.Id).ToArray();
+        return await EntityFrameworkQueryableExtensions.AnyAsync(dbContext.Set<ObjectSnapshot>(), s => standardTypes.Contains(s.EntityId));
+    }
 
     private WritingSystem? _defaultVernacularWs;
     private WritingSystem? _defaultAnalysisWs;
@@ -111,6 +130,24 @@ public class MiniLcmRepository(
         }
 
         return await AsyncExtensions.FirstOrDefaultAsync(WritingSystemsOrdered, ws => ws.WsId == id && ws.Type == type);
+    }
+
+    /// <summary>
+    /// Sorts by the name in the first analysis writing system that has one, then by id.
+    /// Row order isn't stable: it changes when snapshots are regenerated.
+    /// </summary>
+    public async Task<T[]> SortByName<T>(IQueryable<T> items, Func<T, MultiString> getName) where T : IObjectWithId
+    {
+        var analysis = await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            WritingSystemsOrdered.Where(ws => ws.Type == WritingSystemType.Analysis));
+        var all = await EntityFrameworkQueryableExtensions.ToArrayAsync(items);
+        return [.. all
+            .OrderBy(item => BestName(getName(item)), TextComparer(analysis.FirstOrDefault()))
+            .ThenBy(item => item.Id)];
+
+        string BestName(MultiString name) => analysis
+            .Select(ws => name.Values.TryGetValue(ws.WsId, out var text) ? text : null)
+            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? string.Empty;
     }
 
     public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(
@@ -138,10 +175,18 @@ public class MiniLcmRepository(
                throw NotFoundException.ForType<ComplexFormComponent>(objectId);
     }
 
+    public async Task<Variant?> FindVariant(Variant variant)
+    {
+        // A sense is enough to find the link: it may have moved to another entry since
+        return await AsyncExtensions.SingleOrDefaultAsync(Variants, v => v.VariantEntryId == variant.VariantEntryId
+            && v.LinkedEntryId == variant.LinkedEntryId && v.MainSenseId == variant.MainSenseId);
+    }
+
     public async Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
     {
         options ??= FilterQueryOptions.Default;
         var (queryable, _) = await FilterEntries(Entries, query, options);
+        if (options.CountLimit is { } limit) queryable = queryable.Take(limit);
         return await AsyncExtensions.CountAsync(queryable);
     }
 
@@ -153,7 +198,7 @@ public class MiniLcmRepository(
         (queryable, options) = await FilterAndSortEntries(query, options ?? QueryOptions.Default);
 
         queryable = options.ApplyPaging(queryable);
-        var complexFormComparer = ComplexFormComparer(await GetWritingSystem(default, WritingSystemType.Vernacular));
+        var complexFormComparer = TextComparer(await GetWritingSystem(default, WritingSystemType.Vernacular));
         await EnsureConnectionOpen();//sometimes there can be a race condition where the collations arent setup
         //separate statements for the entries and their children, so one snapshot keeps the graph consistent for sync.
         //Held while the caller consumes the stream: in WAL mode that only delays checkpoints
@@ -229,22 +274,28 @@ public class MiniLcmRepository(
         bool sortingHandled = false;
         if (!string.IsNullOrEmpty(query))
         {
-            if (SearchService is not null && SearchService.ValidSearchTerm(query))
+            if (SearchService is not null && SearchService.CanSearch(query, options.SearchFields))
             {
                 var morphTypes = await dbContext.MorphTypes.ToArrayAsyncEF();
+                var extraFields = options.SearchFields;
                 if (sortOptions is not null && sortOptions.Field == SortField.SearchRelevance)
                 {
                     //ranking must be done at the same time as part of the full-text search, so we can't use normal sorting
                     sortingHandled = true;
-                    queryable = SearchService.FilterAndRank(queryable, query, sortOptions.WritingSystem, morphTypes, options.MatchDiacritics);
+                    queryable = SearchService.FilterAndRank(queryable, query, sortOptions.WritingSystem, morphTypes, options.MatchDiacritics, extraFields);
                 }
                 else
                 {
                     var filterWs = sortOptions?.WritingSystem
                         ?? (await GetWritingSystem(default, WritingSystemType.Vernacular))?.WsId
                         ?? default;
-                    queryable = SearchService.Filter(queryable, query, filterWs, morphTypes, options.MatchDiacritics);
+                    queryable = SearchService.Filter(queryable, query, filterWs, morphTypes, options.MatchDiacritics, extraFields);
                 }
+            }
+            else if (options.SearchFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches))
+            {
+                // extra fields are not searched for short queries (or without the index), so they add nothing
+                queryable = queryable.Where(e => false);
             }
             else
             {
@@ -280,7 +331,7 @@ public class MiniLcmRepository(
         if (entry is not null)
         {
             var sortWs = await GetWritingSystem(WritingSystemId.Default, WritingSystemType.Vernacular);
-            var complexFormComparer = ComplexFormComparer(sortWs);
+            var complexFormComparer = TextComparer(sortWs);
             entry.Finalize(complexFormComparer);
         }
 
@@ -295,7 +346,7 @@ public class MiniLcmRepository(
             await LoadEntryChildren(loaded);
             return loaded;
         });
-        var complexFormComparer = ComplexFormComparer(await GetWritingSystem(WritingSystemId.Default, WritingSystemType.Vernacular));
+        var complexFormComparer = TextComparer(await GetWritingSystem(WritingSystemId.Default, WritingSystemType.Vernacular));
         foreach (var entry in entries) entry.Finalize(complexFormComparer);
         return [..entries];
     }
@@ -314,12 +365,70 @@ public class MiniLcmRepository(
             .Where(c => ids.Contains(c.ComplexFormEntryId)))).ToLookup(c => c.ComplexFormEntryId);
         var complexForms = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
             .Where(c => ids.Contains(c.ComponentEntryId)))).ToLookup(c => c.ComponentEntryId);
+        var variantOf = (await AsyncExtensions.ToListAsync(Variants
+            .Where(v => ids.Contains(v.VariantEntryId)))).ToLookup(v => v.VariantEntryId);
+        //two queries, so each uses an index
+        var variants = (await AsyncExtensions.ToListAsync(Variants.Where(v => ids.Contains(v.LinkedEntryId!.Value))))
+            .Concat(await AsyncExtensions.ToListAsync(Variants.Where(v => ids.Contains(EntryQueryHelpers.QueryMainSense(v)!.EntryId))))
+            .ToLookup(v => v.MainEntryId);
         foreach (var entry in entries)
         {
             entry.Senses = [..senses[entry.Id]];
             entry.Components = [..components[entry.Id]];
             entry.ComplexForms = [..complexForms[entry.Id]];
+            entry.VariantOf = [..variantOf[entry.Id]];
+            entry.Variants = [..variants[entry.Id]];
         }
+    }
+
+    public async Task<EntryContents> GetContents(params Guid[] entryIds)
+    {
+        // Also the variants that are hidden, because they point at a sense of their own
+        var allVariants = dbContext.Variants;
+        return await dbContext.Database.InReadTransaction(async () =>
+        {
+            var senses = await AsyncExtensions.ToArrayAsync(dbContext.Senses.ToLinqToDB().Where(s => entryIds.Contains(s.EntryId)));
+            var senseIds = senses.Select(s => s.Id).ToArray();
+            Guid[] ids = [.. entryIds, .. senseIds];
+            return new EntryContents(
+                await AsyncExtensions.ToArrayAsync(Entries.Where(e => entryIds.Contains(e.Id))),
+                senses,
+                await AsyncExtensions.ToArrayAsync(dbContext.ExampleSentences.ToLinqToDB().Where(e => senseIds.Contains(e.SenseId))),
+                await AsyncExtensions.ToArrayAsync(dbContext.ComplexFormComponents.ToLinqToDB().Where(c =>
+                    entryIds.Contains(c.ComplexFormEntryId) || entryIds.Contains(c.ComponentEntryId) || senseIds.Contains(c.ComponentSenseId!.Value))),
+                await AsyncExtensions.ToArrayAsync(allVariants.Where(v =>
+                    entryIds.Contains(v.VariantEntryId) || entryIds.Contains(v.LinkedEntryId!.Value) || senseIds.Contains(v.MainSenseId!.Value))),
+                await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => ids.Contains(t.SubjectId))));
+        });
+    }
+
+    public async Task<Guid[]> GetThreadIds(IReadOnlyCollection<Guid> subjectIds) =>
+        await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => subjectIds.Contains(t.SubjectId)).Select(t => t.Id));
+
+    public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
+        dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
+
+    /// <summary>The entries or senses that were ever merged into this one</summary>
+    public async Task<Guid[]> GetMergedInto(Guid id) =>
+        (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == id)))
+        .Select(c => c.Change switch
+        {
+            TakeMergedChange<Entry> entry => entry.FromId,
+            TakeMergedChange<Sense> sense => sense.FromId,
+            _ => (Guid?)null
+        }).OfType<Guid>().Distinct().ToArray();
+
+    public async Task<Guid[]> GetChangedIds(Guid commitId) =>
+        await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());
+
+    public async Task<Guid[]> GetCustomFieldsSetBy(Guid commitId, Guid entityId) =>
+        [.. (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId && c.EntityId == entityId)))
+            .Select(c => c.Change).OfType<ISetCustomFieldTextChange>().Select(c => c.FieldId).Distinct()];
+
+    public async Task<Guid?> GetSenseEntryId(Guid senseId)
+    {
+        return await AsyncExtensions.SingleOrDefaultAsync(Senses.Where(s => s.Id == senseId).Select(s => (Guid?)s.EntryId));
     }
 
     public async Task<Sense?> GetSense(Guid senseId)
@@ -357,21 +466,8 @@ public class MiniLcmRepository(
 
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
-        var queryOptions = new QueryOptions(
-            options?.Order ?? QueryOptions.Default.Order,
-            options?.Exemplar,
-            QueryOptions.QueryAll,
-            0,
-            options?.Filter,
-            options?.MatchDiacritics ?? false
-        );
+        var (queryable, _) = await PrepareIndexQuery(query, options);
 
-        IQueryable<Entry> queryable;
-        (queryable, queryOptions) = await FilterAndSortEntries(query, queryOptions);
-
-        // Register writing-system collations on this connection before the sorted query runs; the
-        // connection may have been opened before the writing systems existed (see EnsureConnectionOpen).
-        await EnsureConnectionOpen();
         // The list asks for the selected entry's index after every search, and it's often filtered out.
         // Checking that first is far cheaper than listing every sorted id.
         var matches = await queryable.Where(e => e.Id == entryId).Select(e => e.Id).ToListAsyncEF();
@@ -380,6 +476,61 @@ public class MiniLcmRepository(
         // Counting rows that sort before the entry would skip the sort for headword order: #3140.
         var sortedIds = await queryable.Select(e => e.Id).ToListAsyncEF();
         return sortedIds.IndexOf(entryId);
+    }
+
+    public async Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        if (options is not null && options.Order.Field != SortField.Headword) return [];
+        var (queryable, order) = await PrepareIndexQuery(query, options);
+        var writingSystem = await GetWritingSystem(order.WritingSystem, WritingSystemType.Vernacular)
+            ?? throw NotFoundException.ForWs(order.WritingSystem, WritingSystemType.Vernacular);
+        var headwords = await queryable.Select(e => e.Headword(order.WritingSystem)).ToListAsyncEF();
+        return LetterFinder.FindLetters(headwords, collatorProvider.GetCollator(writingSystem), order.Ascending);
+    }
+
+    private async Task<(IQueryable<Entry> Queryable, SortOptions Order)> PrepareIndexQuery(string? query, IndexQueryOptions? options)
+    {
+        var queryOptions = new QueryOptions(
+            options?.Order ?? QueryOptions.Default.Order,
+            options?.Exemplar,
+            QueryOptions.QueryAll,
+            0,
+            options?.Filter,
+            options?.MatchDiacritics ?? false
+        ) { SearchFields = options?.SearchFields ?? ExtraSearchFields.None };
+
+        IQueryable<Entry> queryable;
+        (queryable, queryOptions) = await FilterAndSortEntries(query, queryOptions);
+
+        // Register writing-system collations on this connection before the sorted query runs; the
+        // connection may have been opened before the writing systems existed (see EnsureConnectionOpen).
+        await EnsureConnectionOpen();
+        return (queryable, queryOptions.Order);
+    }
+
+    public async Task<HashSet<Guid>> GetCustomFieldIds()
+    {
+        return [.. await AsyncExtensions.ToArrayAsync(CustomFieldDefinitions.Select(f => f.Id))];
+    }
+
+    /// <param name="newObjects">The objects that are about to be created, to look up what the deleted ones among them had</param>
+    public async Task<KnownCustomFields> GetKnownCustomFields(params IEnumerable<IObjectWithId> newObjects)
+    {
+        var fieldIds = await GetCustomFieldIds();
+        var beforeDelete = new Dictionary<Guid, CustomFieldValues>();
+        if (fieldIds.Count == 0) return new(fieldIds, beforeDelete);
+        foreach (var obj in newObjects)
+        {
+            if (obj is not IHasCustomFields { CustomFields: not null }) continue;
+            var latest = await ((ICrdtDbContext)dbContext).Snapshots.AsNoTracking()
+                .Where(s => s.EntityId == obj.Id)
+                .OrderByDescending(s => s.Commit.HybridDateTime.DateTime)
+                .ThenByDescending(s => s.Commit.HybridDateTime.Counter)
+                .ThenByDescending(s => s.Commit.Id)
+                .FirstOrDefaultAsyncEF();
+            if (latest is { EntityIsDeleted: true, Entity.DbObject: IHasCustomFields { CustomFields: { } texts } }) beforeDelete[obj.Id] = texts;
+        }
+        return new(fieldIds, beforeDelete);
     }
 
     public Task<Publication?> GetMainPublication()

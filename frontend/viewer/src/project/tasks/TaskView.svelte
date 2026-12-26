@@ -1,6 +1,6 @@
 <script lang="ts">
-  import {useTasksService} from './tasks-service';
-  import {type IEntry, SortField} from '$lib/dotnet-types';
+  import {TASK_SORT, useTasksService} from './tasks-service';
+  import type {IEntry} from '$lib/dotnet-types';
   import EntriesList from '../browse/EntriesList.svelte';
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
@@ -75,29 +75,31 @@
       <div class={cn('contents', entryCount === 0 && 'hidden')}>
         <EntriesList bind:this={entriesList}
                      bind:entryCount
-                     sort={{field: SortField.Headword, dir: 'asc'}}
+                     sort={TASK_SORT}
                      gridifyFilter={task?.gridifyFilter}
                      disableNewEntry
                      onSelectEntry={e => entry = e} selectedEntryId={entry?.id}/>
         <Button onclick={onDone}>{$t`Done`}</Button>
         {#if projectContext.maybeApi}
-          <SubjectPopup
-            bind:entry
-            {task}
-            completed={completedSubjects.length}
-            total={TASK_SUBJECT_COUNT}
-            onNextEntry={async () => {
-              const next = await entriesList?.selectNextEntry();
-              if (!next) await onDone();
-            }}
-            onCompletedSubject={subject => {
-              completedSubjects.push(subject);
-              allCompletedSubjects.push(subject);
-              if (completedSubjects.length === TASK_SUBJECT_COUNT) {
-                void onDone();
-              }
-            }}
-          />
+          {#key task.id}
+            <SubjectPopup
+              bind:entry
+              {task}
+              completed={completedSubjects.length}
+              total={TASK_SUBJECT_COUNT}
+              onNextEntry={async () => {
+                const next = await entriesList?.selectNextEntry();
+                if (!next) await onDone();
+              }}
+              onCompletedSubject={subject => {
+                completedSubjects.push(subject);
+                allCompletedSubjects.push(subject);
+                if (completedSubjects.length === TASK_SUBJECT_COUNT) {
+                  void onDone();
+                }
+              }}
+            />
+          {/key}
         {/if}
       </div>
     {:else}

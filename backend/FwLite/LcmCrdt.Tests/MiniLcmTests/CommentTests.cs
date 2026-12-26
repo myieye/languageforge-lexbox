@@ -309,6 +309,53 @@ public class CommentTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiF
     }
 
     [Fact]
+    public async Task MarkAllCommentsRead_CanBeUndone_WithoutTouchingOtherComments()
+    {
+        await ClearUnreadComments();
+        var (thread, unread) = await CreateThreadWithComment("author");
+        await fixture.Api.AddUserComment(thread.Id, NewComment("already read"));
+        var (_, deletedLater) = await CreateThreadWithComment("author");
+        await MarkCommentsUnread(unread, deletedLater);
+
+        var marked = await fixture.Api.MarkAllCommentsRead();
+        marked.Should().BeEquivalentTo([unread.Id, deletedLater.Id]);
+        (await fixture.Api.CountUnreadComments()).Should().Be(0);
+
+        await fixture.Api.DeleteUserComment(deletedLater.Id);
+        await fixture.Api.MarkCommentsUnread(marked);
+
+        fixture.DbContext.UnreadComments.Select(c => c.CommentId).Should().Equal(unread.Id);
+    }
+
+    [Fact]
+    public async Task MarkAllCommentsRead_LeavesACommentThatArrivesMeanwhile()
+    {
+        await using var fileFixture = MiniLcmApiFixture.Create(fileBacked: true);
+        await fileFixture.InitializeAsync();
+        await fileFixture.GetService<CurrentProjectService>().UpdateLastUser("author", "author");
+        var before = NewComment("before");
+        var arriving = NewComment("arriving");
+        var thread = await fileFixture.Api.CreateCommentThread(NewThread(), before);
+        await fileFixture.Api.AddUserComment(thread.Id, arriving);
+        await fileFixture.GetService<LocalCommentReadStatusService>().MarkCommentsUnread([before.Id]);
+
+        Task<Guid[]> markAll;
+        await using (var sync = await fileFixture.DbContext.Database.BeginTransactionAsync())
+        {
+            fileFixture.DbContext.UnreadComments.Add(new() { CommentId = arriving.Id, CommentThreadId = thread.Id });
+            await fileFixture.DbContext.SaveChangesAsync();
+            markAll = Task.Run(() => fileFixture.Api.MarkAllCommentsRead());
+            // it can't finish: this transaction holds the write lock
+            await Task.Delay(500);
+            markAll.IsCompleted.Should().BeFalse();
+            await sync.CommitAsync();
+        }
+
+        (await markAll).Should().Equal(before.Id);
+        (await fileFixture.Api.GetUnreadComments().ToArrayAsync()).Should().ContainSingle(c => c.Id == arriving.Id);
+    }
+
+    [Fact]
     public async Task ReadStatus_CanGetUnreadCommentsBySubject()
     {
         var readerId = $"reader-{Guid.NewGuid()}";

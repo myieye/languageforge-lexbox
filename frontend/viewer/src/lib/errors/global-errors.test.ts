@@ -1,6 +1,7 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
-import {getErrorStack, processErrorIntoDetails, unifyErrorEvent} from './global-errors';
+import {AppNotification} from '$lib/notifications/notifications';
+import {getErrorStack, onErrorEvent, processErrorIntoDetails, unifyErrorEvent} from './global-errors';
 
 describe('processErrorIntoDetails', () => {
   it('splits a .NET error at the first stack frame', () => {
@@ -100,5 +101,30 @@ describe('getErrorStack', () => {
     const {detail} = processErrorIntoDetails(unified);
 
     expect(getErrorStack(unified, detail)).toBe('at FwLiteShared.Foo.Bar()');
+  });
+});
+
+describe('onErrorEvent', () => {
+  const notConnected = new Error(`Cannot send data if the connection is not in the 'Connected' State.`);
+  const connection = (state: 'lost' | 'restored') => window.dispatchEvent(new Event(`fwlite-connection-${state}`));
+
+  afterEach(() => {
+    connection('restored');
+    vi.restoreAllMocks();
+  });
+
+  it('leaves out calls that fail because the connection is lost, but no other error', () => {
+    const shown = vi.spyOn(AppNotification, 'error').mockReturnValue(() => {});
+
+    connection('lost');
+    onErrorEvent(notConnected);
+    expect(shown).not.toHaveBeenCalled();
+
+    onErrorEvent(new Error('Something else'));
+    expect(shown).toHaveBeenCalledTimes(1);
+
+    connection('restored');
+    onErrorEvent(notConnected);
+    expect(shown).toHaveBeenCalledTimes(2);
   });
 });

@@ -345,6 +345,19 @@ public class WriteNormalizationTests
     }
 
     [Fact]
+    public async Task MergeEntries_NormalizesAllToNfd()
+    {
+        Entry[] entries = [NfcTestData.CreateNfcEntryWithSenses(), NfcTestData.CreateNfcEntryWithSenses(), NfcTestData.CreateNfcEntryWithSenses()];
+        var combined = new Dictionary<Guid, Guid> { [Guid.NewGuid()] = Guid.NewGuid() };
+
+        await _normalizingApi.MergeEntries(entries[0], entries[1], entries[2], combined);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle(i => i.Method.Name == nameof(IMiniLcmApi.MergeEntries)).Subject;
+        for (var i = 0; i < entries.Length; i++) AssertNormalizedToNfd((Entry)call.Arguments[i]!, entries[i]);
+        call.Arguments[3].Should().Be(combined);
+    }
+
+    [Fact]
     public async Task CreateEntry_WithNestedSenses_NormalizesToNfd()
     {
         var entry = NfcTestData.CreateNfcEntryWithSenses();
@@ -505,6 +518,61 @@ public class WriteNormalizationTests
 
     #endregion
 
+    #region Variant Tests
+
+    [Theory]
+    [InlineData(nameof(IMiniLcmWriteApi.CreateVariant))]
+    [InlineData(nameof(IMiniLcmWriteApi.SubmitCreateVariant))]
+    public async Task CreateVariant_NormalizesToNfd(string method)
+    {
+        var variant = NfcTestData.CreateNfcVariant();
+
+        await (Task)typeof(IMiniLcmWriteApi).GetMethod(method)!.Invoke(_normalizingApi, [variant])!;
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle().Subject;
+        call.Method.Name.Should().Be(method);
+        AssertNormalizedToNfd((Variant)call.Arguments[0]!, variant);
+    }
+
+    [Fact]
+    public async Task UpdateVariant_BeforeAfter_NormalizesBothToNfd()
+    {
+        var before = NfcTestData.CreateNfcVariant();
+        var after = NfcTestData.CreateNfcVariant();
+
+        await _normalizingApi.UpdateVariant(before, after);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle().Subject;
+        AssertNormalizedToNfd((Variant)call.Arguments[0]!, before);
+        AssertNormalizedToNfd((Variant)call.Arguments[1]!, after);
+    }
+
+    [Fact]
+    public async Task SubmitUpdateVariant_NormalizesTheCommentToNfd()
+    {
+        var update = new UpdateObjectInput<Variant>();
+        update.Patch.Add(v => v.Comment["en"], new RichString(NfcTestData.Nfc));
+
+        await _normalizingApi.SubmitUpdateVariant(NfcTestData.CreateNfcVariant(), update);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle().Subject;
+        var patch = (UpdateObjectInput<Variant>)call.Arguments[1]!;
+        AssertAllDecomposed(patch.Patch.Operations.Single().Value.Should().BeOfType<RichString>().Subject);
+    }
+
+    [Fact]
+    public async Task CreateVariantType_NormalizesToNfd()
+    {
+        var variantType = NfcTestData.CreateNfcVariantType();
+
+        await _normalizingApi.CreateVariantType(variantType);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle().Subject;
+        AssertNormalizedToNfd((VariantType)call.Arguments[0]!, variantType);
+    }
+
+    #endregion
+
     #region Sense Tests
 
     [Fact]
@@ -657,6 +725,8 @@ public class NormalizationAssertTests
         AssertAllDecomposable(NfcTestData.CreateNfcPublication());
         AssertAllDecomposable(NfcTestData.CreateNfcSemanticDomain());
         AssertAllDecomposable(NfcTestData.CreateNfcComplexFormType());
+        AssertAllDecomposable(NfcTestData.CreateNfcVariantType());
+        AssertAllDecomposable(NfcTestData.CreateNfcVariant());
         AssertAllDecomposable(NfcTestData.CreateNfcMorphType());
         AssertAllDecomposable(NfcTestData.CreateNfcTranslation());
         AssertAllDecomposable(NfcTestData.CreateNfcExampleSentence());

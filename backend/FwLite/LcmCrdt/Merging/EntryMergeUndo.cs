@@ -1,0 +1,223 @@
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Data;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SystemTextJsonPatch;
+
+namespace LcmCrdt.Merging;
+
+/// <summary>
+/// Puts back what the commit of a merge changed, wherever it is still as that commit left it, or went along when something was merged again.
+/// Later edits stay, and so does what someone moved elsewhere since.
+/// </summary>
+internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, ModelAtCommit before, ModelAtCommit after, Entry merged, CustomTextMerge customTexts)
+{
+    private readonly List<IChange> _changes = [];
+    private readonly HashSet<Guid> _otherEntryIds = [];
+    /// <summary>The merged entry and the merged senses that come back</summary>
+    private readonly HashSet<Guid> _restoredIds = [merged.Id];
+
+    public async Task<(IChange[] Changes, IReadOnlySet<Guid> OtherEntryIds)> Plan()
+    {
+        var old = await ReadBefore();
+        _changes.Add(new JsonPatchChange<Entry>(merged.Id, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)));
+        foreach (var sense in old.OfType<Sense>())
+        {
+            if (await IsRestored(sense)) _restoredIds.Add(sense.Id);
+        }
+        // Each needs what it is in or points at, so that comes first
+        foreach (var entry in old.OfType<Entry>()) await PutBack(entry);
+        await TakeBackLists();
+        foreach (var sense in old.OfType<Sense>().OrderBy(s => s.Order)) await PutBack(sense);
+        foreach (var example in old.OfType<ExampleSentence>()) await PutBack(example);
+        foreach (var component in old.OfType<ComplexFormComponent>()) await PutBack(component);
+        foreach (var variant in old.OfType<Variant>()) await PutBack(variant);
+        foreach (var thread in old.OfType<CommentThread>()) await PutBack(thread);
+        return ([.. _changes], _otherEntryIds);
+    }
+
+    /// <summary>What the merge changed, and all that its senses had: that may have gone to another sense since</summary>
+    private async Task<IObjectWithId[]> ReadBefore()
+    {
+        var ids = (await repo.GetChangedIds(merged.MergedInCommitId!.Value)).ToHashSet();
+        var senseIds = await before.WhereReferences(merged.Id).Where(s => s.Entity.DbObject is Sense).Select(s => s.EntityId).ToArrayAsync();
+        List<Guid> movedTo = [];
+        foreach (var id in senseIds)
+        {
+            await foreach (var snapshot in before.WhereReferences(id)) ids.Add(snapshot.EntityId);
+            movedTo.Add(await Follow(id));
+        }
+        ids.UnionWith(senseIds);
+        ids.UnionWith(await repo.GetThreadIds(movedTo));
+        ids.Remove(merged.Id);
+
+        List<IObjectWithId> old = [];
+        foreach (var id in ids)
+        {
+            if (await before.GetSnapshot(id) is { EntityIsDeleted: false } snapshot) old.Add((IObjectWithId)snapshot.Entity.DbObject);
+        }
+        return [.. old];
+    }
+
+    private async Task PutBack(Entry old)
+    {
+        if (await Now<Entry>(old.Id) is not { } now || await after.Get<Entry>(old.Id) is not { } left) return;
+        var reverted = now.Copy();
+        Revert(reverted.LexemeForm.Values, old.LexemeForm.Values, left.LexemeForm.Values);
+        Revert(reverted.CitationForm.Values, old.CitationForm.Values, left.CitationForm.Values);
+        Revert(reverted.LiteralMeaning, old.LiteralMeaning, left.LiteralMeaning);
+        Revert(reverted.Note, old.Note, left.Note);
+        if (now.MorphType == left.MorphType) reverted.MorphType = old.MorphType;
+        _changes.AddRange(EntryMerge.Edits(now, reverted));
+        _changes.AddRange(customTexts.Revert(now, old, left));
+        _otherEntryIds.Add(old.Id);
+    }
+
+    private async Task TakeBackLists()
+    {
+        if (await Now<Entry>(await Follow(merged.Id)) is not { } into) return;
+        _changes.AddRange((await OnlyFrom(merged, into, e => e.PublishIn)).Select(id => new RemovePublicationChange(into.Id, id)));
+        _changes.AddRange((await OnlyFrom(merged, into, e => e.ComplexFormTypes)).Select(id => new RemoveComplexFormTypeChange(into.Id, id)));
+        _otherEntryIds.Add(into.Id);
+    }
+
+    /// <summary>What <paramref name="into"/> has because of <paramref name="source"/>, and that neither it nor another one that was merged into it had</summary>
+    private async Task<Guid[]> OnlyFrom<T>(T source, T into, Func<T, IEnumerable<IObjectWithId>> items) where T : class, IMergeable
+    {
+        HashSet<Guid> fromSource = [], fromOthers = [];
+        // It can have come through others, each of which was merged on
+        for (var next = source; next is { DeletedAt: not null, MergedIntoId: { } id, MergedInCommitId: { } commitId }; next = await dataModel.GetLatest<T>(id))
+        {
+            await using var opened = commitId == merged.MergedInCommitId ? null : await dataModel.OpenBeforeCommit(commitId);
+            var beforeMerge = opened ?? before;
+            var itemsBefore = Ids(await beforeMerge.Get<T>(next.Id));
+            if (next == source) fromSource.UnionWith(itemsBefore);
+            else fromSource.IntersectWith(itemsBefore);
+            if (!_restoredIds.Contains(id)) fromOthers.UnionWith(Ids(await beforeMerge.Get<T>(id)));
+            foreach (var otherId in await repo.GetMergedInto(id))
+            {
+                if (otherId != next.Id && !_restoredIds.Contains(otherId) && await dataModel.GetLatest<T>(otherId) is { DeletedAt: not null } other && other.MergedIntoId == id) fromOthers.UnionWith(Ids(other));
+            }
+        }
+        return [.. Ids(into).Intersect(fromSource).Except(fromOthers)];
+
+        IEnumerable<Guid> Ids(T? obj) => obj is null ? [] : items(obj).Select(i => i.Id);
+    }
+
+    /// <summary>Those of the merged entry, also when they were merged later, and those that the same commit merged, if the entry they were in still exists</summary>
+    private async Task<bool> IsRestored(Sense old) =>
+        await dataModel.GetLatest<Sense>(old.Id) is { DeletedAt: not null, MergedIntoId: not null } now
+        && (old.EntryId == merged.Id || (now.MergedInCommitId == merged.MergedInCommitId && await Now<Entry>(await Follow(old.EntryId)) is not null));
+
+    private async Task PutBack(Sense old)
+    {
+        var now = await dataModel.GetLatest<Sense>(old.Id);
+        if (now is { DeletedAt: null })
+        {
+            if (await IsWhereItWent(now.EntryId, old.EntryId))
+            {
+                _changes.Add(new RepointChange<Sense>(old.Id, now.EntryId, old.EntryId, old.Order));
+                _otherEntryIds.Add(now.EntryId);
+            }
+            if (await after.Get<Sense>(old.Id) is not { } left) return;
+            var reverted = now.Copy();
+            Revert(reverted.Gloss.Values, old.Gloss.Values, left.Gloss.Values);
+            Revert(reverted.Definition, old.Definition, left.Definition);
+            if (now.PartOfSpeechId == left.PartOfSpeechId) reverted.PartOfSpeechId = old.PartOfSpeechId;
+            _changes.AddRange(EntryMerge.Edits(now, reverted));
+            _changes.AddRange(customTexts.Revert(now, old, left));
+            _otherEntryIds.Add(now.EntryId);
+        }
+        else if (now is not null && _restoredIds.Contains(old.Id))
+        {
+            var into = await Now<Sense>(await Follow(old.Id));
+            Guid[] pictures = into is null ? [] : [.. now.Pictures.Select(p => p.Id).Intersect(into.Pictures.Select(p => p.Id))];
+            _changes.Add(new UndoSenseMergeChange(old.Id, old.EntryId, into?.Id ?? now.MergedIntoId!.Value, pictures));
+            if (now.Order != old.Order) _changes.Add(new Changes.SetOrderChange<Sense>(old.Id, old.Order));
+            if (into is null) return;
+            _changes.AddRange(pictures.Select(id => new RemoveSensePictureChange(id, into.Id)));
+            _changes.AddRange((await OnlyFrom(now, into, s => s.SemanticDomains)).Select(id => new RemoveSemanticDomainChange(id, into.Id)));
+            _otherEntryIds.Add(into.EntryId);
+        }
+    }
+
+    private async Task PutBack(ExampleSentence old)
+    {
+        if (await Now<ExampleSentence>(old.Id) is { } now && await IsWhereItWent(now.SenseId, old.SenseId))
+            _changes.Add(new RepointChange<ExampleSentence>(old.Id, now.SenseId, old.SenseId, old.Order));
+    }
+
+    private async Task PutBack(CommentThread old)
+    {
+        if (await Now<CommentThread>(old.Id) is { } now && await IsWhereItWent(now.SubjectId, old.SubjectId))
+            _changes.Add(new RepointChange<CommentThread>(old.Id, now.SubjectId, old.SubjectId));
+    }
+
+    private async Task PutBack(ComplexFormComponent old)
+    {
+        if (await dataModel.GetLatest<ComplexFormComponent>(old.Id) is not { } now) return;
+        if (now.DeletedAt is not null)
+        {
+            var isRepeat = now.ComplexFormEntryId == now.ComponentEntryId || await repo.FindComplexFormComponent(now) is not null;
+            if (isRepeat || await WasDroppedByTheMerge(old.Id)) _changes.Add(new AddEntryComponentChange(old));
+            return;
+        }
+        if (await IsWhereItWent(now.ComplexFormEntryId, old.ComplexFormEntryId))
+            _changes.Add(new RepointChange<ComplexFormComponent>(old.Id, now.ComplexFormEntryId, old.ComplexFormEntryId, old.Order));
+        if (old.ComponentSenseId is { } senseId && now.ComponentSenseId is { } nowSenseId && await IsWhereItWent(nowSenseId, senseId))
+            _changes.Add(new RepointChange<ComplexFormComponent>(old.Id, nowSenseId, senseId));
+        else if (await IsWhereItWent(now.ComponentEntryId, old.ComponentEntryId))
+            _changes.Add(new RepointChange<ComplexFormComponent>(old.Id, now.ComponentEntryId, old.ComponentEntryId));
+    }
+
+    private async Task PutBack(Variant old)
+    {
+        if (await dataModel.GetLatest<Variant>(old.Id) is not { } now) return;
+        if (now.DeletedAt is not null)
+        {
+            var isRepeat = now.VariantEntryId == now.MainEntryId || await repo.FindVariant(now) is not null;
+            if (isRepeat || await WasDroppedByTheMerge(old.Id)) _changes.Add(new AddVariantChange(old));
+            return;
+        }
+        if (await IsWhereItWent(now.VariantEntryId, old.VariantEntryId))
+            _changes.Add(new RepointChange<Variant>(old.Id, now.VariantEntryId, old.VariantEntryId));
+        if (await IsWhereItWent(now.Ends().TargetId, old.Ends().TargetId))
+            _changes.Add(new RepointChange<Variant>(old.Id, now.Ends().TargetId, old.Ends().TargetId));
+
+        // It may have got the types and comment of one that would have repeated it
+        if (await after.Get<Variant>(old.Id) is not { DeletedAt: null } left) return;
+        _changes.AddRange(now.Types.Select(t => t.Id).Intersect(left.Types.Select(t => t.Id)).Except(old.Types.Select(t => t.Id))
+            .Select(id => new RemoveVariantTypeChange(old.Id, id)));
+        var reverted = now.Copy();
+        Revert(reverted.Comment, old.Comment, left.Comment);
+        if (VariantSync.VariantDiffToUpdate(now, reverted) is { } update) _changes.Add(new JsonPatchChange<Variant>(old.Id, update.Patch));
+    }
+
+    private async Task<bool> WasDroppedByTheMerge(Guid linkId) => (await after.GetSnapshot(linkId))?.EntityIsDeleted is true;
+
+    /// <summary>Whether it is no longer where it was, but where that was merged</summary>
+    private async Task<bool> IsWhereItWent(Guid now, Guid old) => now != old && now == await Follow(old);
+
+    private async Task<Guid> Follow(Guid id)
+    {
+        while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { DeletedAt: not null, MergedIntoId: { } intoId }) id = intoId;
+        return id;
+    }
+
+    private async Task<T?> Now<T>(Guid id) where T : class, IObjectWithId =>
+        await dataModel.GetLatest<T>(id) is { DeletedAt: null } now ? now : null;
+
+    /// <summary>Each text that the merge changed, and nobody since</summary>
+    internal static void Revert<T>(IDictionary<WritingSystemId, T> now, IDictionary<WritingSystemId, T> old, IDictionary<WritingSystemId, T> left) where T : class
+    {
+        foreach (var ws in old.Keys.Union(left.Keys).ToArray())
+        {
+            var (oldText, leftText) = (old.TryGetValue(ws, out var o) ? o : null, left.TryGetValue(ws, out var l) ? l : null);
+            if (Equals(oldText, leftText) || !Equals(now.TryGetValue(ws, out var n) ? n : null, leftText)) continue;
+            if (oldText is null) now.Remove(ws);
+            else now[ws] = oldText;
+        }
+    }
+}

@@ -12,6 +12,7 @@ export async function setLanguage(lang: string): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
   const {messages} = await import(`../../locales/${lang}.po?lingui`);
   locale.set(lang, messages);
+  document.documentElement.lang = lang;
   //only save when the user changes locale
   if (!wasDefault) localStorage.setItem('locale', lang);
   hasSetLang.value = true;

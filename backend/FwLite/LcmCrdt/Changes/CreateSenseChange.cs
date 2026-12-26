@@ -15,7 +15,7 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
         EntryId = entryId;
         Order = sense.Order;
         Definition = sense.Definition;
-        SemanticDomains = sense.SemanticDomains;
+        SemanticDomains = [..sense.SemanticDomains.Select(sd => sd.ToReference())];
         Gloss = sense.Gloss;
         PartOfSpeechId = sense.PartOfSpeech?.Id ?? sense.PartOfSpeechId;
         Pictures = sense.Pictures;
@@ -39,10 +39,11 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
     {
         var partOfSpeech = PartOfSpeechId is null ? null : await context.GetCurrent<PartOfSpeech>(PartOfSpeechId.Value);
         partOfSpeech = partOfSpeech is { DeletedAt: null } ? partOfSpeech : null;
+        var entryId = await context.FollowMerges(EntryId);
         return new Sense
         {
             Id = EntityId,
-            EntryId = EntryId,
+            EntryId = entryId,
             Order = Order,
             Definition = Definition ?? new(),
             Gloss = Gloss ?? new MultiString(),
@@ -50,7 +51,8 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
             PartOfSpeechId = partOfSpeech?.Id,
             Pictures = Pictures ?? [],
             SemanticDomains = await context.FilterDeleted(SemanticDomains ?? []).ToArrayAsync(),
-            DeletedAt = await context.IsObjectDeleted(EntryId) ? commit.DateTime : (DateTime?)null
+            CustomFields = await context.CustomFieldsBeforeDelete<Sense>(EntityId),
+            DeletedAt = await context.IsObjectDeleted(entryId) ? commit.DateTime : (DateTime?)null
         };
     }
 }

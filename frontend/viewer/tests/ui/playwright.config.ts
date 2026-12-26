@@ -72,6 +72,8 @@ export default defineConfig({
       // Safari's engine, running on Linux via Playwright's bundled WebKit build.
       // No userAgent override, so it presents as real Safari (the target we care about).
       name: 'webkit',
+      // About three times as slow as Chromium on CI: tests that load several entries need over 30 seconds.
+      timeout: 60_000,
       use: {...devices['Desktop Safari']},
     },
   ]

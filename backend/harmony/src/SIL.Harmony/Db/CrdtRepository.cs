@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -134,11 +135,6 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     public bool IsInTransaction => _dbContext.Database.CurrentTransaction is not null;
 
 
-    public async Task<bool> HasCommit(Guid commitId)
-    {
-        return await Commits.AnyAsync(c => c.Id == commitId);
-    }
-
     public async Task<(Commit? oldestChange, Commit[] newCommits)> FilterExistingCommits(ICollection<Commit> commits)
     {
         Commit? oldestChange = null;
@@ -188,9 +184,9 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return checkpoint is null ? EmptySnapshotView.Instance : new DbSnapshotView(_dbContext, checkpoint.Commit);
     }
 
-    public ISnapshotView CurrentSnapshotView()
+    public ISnapshotView CurrentSnapshotView(SnapshotIndex? index = null)
     {
-        return new DbSnapshotView(_dbContext, null);
+        return new DbSnapshotView(_dbContext, null, index);
     }
 
     public async Task DeleteSnapshotsAfter(Commit commit)
@@ -212,13 +208,48 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         {
             //the tables are emptied in no particular order, so a row can point at one already deleted until its own delete
             await FastProjection.DeferForeignKeyChecks(_dbContext);
-            foreach (var objectType in _crdtConfig.Value.ObjectTypes)
+            await EmptyUnknownProjectedTables();
+            //tables nothing points at first: deleting a row looks for the rows that point at it, which reads their whole
+            //table when the app has no index for it
+            foreach (var objectType in _crdtConfig.Value.ObjectTypes
+                         .OrderBy(t => _dbContext.Model.FindEntityType(t)?.GetReferencingForeignKeys().Any()))
             {
                 await (Task)deleteProjectedTableMethod.MakeGenericMethod(objectType)
                     .Invoke(null, [_dbContext])!;
             }
         }
         await Snapshots.ExecuteDeleteAsync();
+    }
+
+    /// <summary>
+    /// Empties the projected tables of a newer build, which this one doesn't know: nothing here would update their rows,
+    /// and a row left behind makes deleting what it points at fail. Upgrading again fills them.
+    /// </summary>
+    private async Task EmptyUnknownProjectedTables()
+    {
+        if (_dbContext.Database.ProviderName != FastProjection.SqliteProviderName) return;
+        var tablesInModel = _dbContext.Model.GetEntityTypes().Select(t => t.GetTableName()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var snapshotsTable = _dbContext.Model.FindEntityType(typeof(ObjectSnapshot))!.GetTableName();
+        //the key ObjectTypeListBuilder gives every projected table and nothing else: one to one, set null
+        var projectedTables = await _dbContext.Database.SqlQuery<string>(
+            $"""
+             SELECT DISTINCT t.name AS "Value"
+             FROM sqlite_master t JOIN pragma_foreign_key_list(t.name) fk
+             WHERE t.type = 'table'
+               AND fk."from" = {ObjectSnapshot.ShadowRefName} AND fk."table" = {snapshotsTable} AND fk.on_delete = 'SET NULL'
+               AND EXISTS (
+                 SELECT 1 FROM pragma_index_list(t.name) i
+                 WHERE i."unique" AND NOT i.partial AND (SELECT group_concat(ifnull(c.name, '')) FROM pragma_index_info(i.name) c) = {ObjectSnapshot.ShadowRefName})
+             """).ToListAsync();
+        var sqlHelper = _dbContext.Database.GetService<ISqlGenerationHelper>();
+        foreach (var table in projectedTables.Where(t => !tablesInModel.Contains(t)))
+        {
+            await using var command = _dbContext.Database.GetDbConnection().CreateCommand();
+            command.Transaction = _dbContext.Database.CurrentTransaction!.GetDbTransaction();
+            command.CommandText = $"DELETE FROM {sqlHelper.DelimitIdentifier(table)}";
+            var rows = await command.ExecuteNonQueryAsync();
+            _logger.LogInformation("Emptied projected table {Table}, which this build doesn't know, of {Rows} rows", table, rows);
+        }
     }
 
     /// <summary>
@@ -283,15 +314,18 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// The current snapshot of every entity whose current snapshot <see cref="DeleteSnapshotsAfter"/> is about to delete
-    /// when a replay resumes from <paramref name="resumeFrom"/>. Every other entity's current snapshot survives the
-    /// delete, so the replay's baseline still has it.
+    /// Every entity whose current snapshot <see cref="DeleteSnapshotsAfter"/> is about to delete when a replay resumes
+    /// from <paramref name="resumeFrom"/>. Every other entity's current snapshot survives the delete.
     /// </summary>
-    public async Task<Dictionary<Guid, ObjectSnapshot>> CurrentSnapshotsRewoundBy(CheckpointCommit resumeFrom)
+    public async Task<List<Guid>> EntityIdsRewoundBy(CheckpointCommit resumeFrom)
     {
-        var rewoundEntityIds = await SnapshotsAfter(resumeFrom.Commit).Select(s => s.EntityId).Distinct().ToListAsync();
-        if (rewoundEntityIds.Count == 0) return [];
-        return await DbSnapshotView.CurrentSnapshotsQuery(_dbContext, upToInclusive: null, CandidateFilter.EntityIds(rewoundEntityIds))
+        return await SnapshotsAfter(resumeFrom.Commit).Select(s => s.EntityId).Distinct().ToListAsync();
+    }
+
+    public async Task<Dictionary<Guid, ObjectSnapshot>> CurrentSnapshots(IReadOnlyCollection<Guid> entityIds)
+    {
+        if (entityIds.Count == 0) return [];
+        return await DbSnapshotView.CurrentSnapshotsQuery(_dbContext, upToInclusive: null, CandidateFilter.EntityIds(entityIds))
             .ToDictionaryAsync(s => s.EntityId);
     }
 
@@ -398,35 +432,95 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// <summary>
     /// Saves the snapshots and, with them, which commits a later replay can resume from.
     /// </summary>
+    /// <param name="restoredSnapshots">already saved snapshots that are current again, so their projected rows have to go back to them</param>
     /// <param name="preBatchSnapshots">becomes <see cref="ProjectedEntityChange.Previous"/>; null leaves it null</param>
     public Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots,
         IReadOnlyList<CheckpointFlag> checkpointFlags,
+        IReadOnlyCollection<ObjectSnapshot>? restoredSnapshots = null,
         IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null)
     {
-        //the commits are tracked, so this rides along on the save below
-        foreach (var (commit, isCheckpoint) in checkpointFlags)
-        {
-            commit.IsSnapshotCheckpoint = isCheckpoint;
-        }
+        SetCheckpointFlags(checkpointFlags);
         var snapshotList = snapshots as IReadOnlyCollection<ObjectSnapshot> ?? snapshots.ToArray();
         var notify = ShouldNotifyProjectedChanges();
         return _fastProjection.AddSnapshotsRawAsync(
             _dbContext,
             snapshotList,
-            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots) : null);
+            restoredSnapshots,
+            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots, _interceptors) : null);
     }
+
+    /// <summary>the commits are tracked, so the flags ride along on the next save</summary>
+    private static void SetCheckpointFlags(IReadOnlyList<CheckpointFlag> checkpointFlags)
+    {
+        foreach (var (commit, isCheckpoint) in checkpointFlags)
+        {
+            commit.IsSnapshotCheckpoint = isCheckpoint;
+        }
+    }
+
+    /// <summary>Saves the snapshots and checkpoint flags without projecting them, see <see cref="ProjectCurrentSnapshots"/>.</summary>
+    public async Task AddSnapshotsWithoutProjecting(IReadOnlyCollection<ObjectSnapshot> snapshots, IReadOnlyList<CheckpointFlag> checkpointFlags)
+    {
+        SetCheckpointFlags(checkpointFlags);
+        await _dbContext.SaveChangesAsync();
+        await _fastProjection.InsertSnapshotRowsAsync(_dbContext, snapshots);
+    }
+
+    /// <summary>
+    /// Fills the projected tables, which the caller just emptied, from each entity's current snapshot. Interceptors get
+    /// one batch with every entity, unless they are an <see cref="IProjectedTablesRebuiltInterceptor"/>.
+    /// </summary>
+    /// <param name="entityIds">
+    /// every entity in the database, in the order to write the rows in: a query that doesn't sort returns them like that
+    /// </param>
+    public async Task ProjectCurrentSnapshots(IReadOnlyList<Guid> entityIds)
+    {
+        if (!_crdtConfig.Value.EnableProjectedTables) return;
+        var rebuiltInterceptors = _interceptors.OfType<IProjectedTablesRebuiltInterceptor>().ToArray();
+        var batchInterceptors = _interceptors.Where(i => i is not IProjectedTablesRebuiltInterceptor).ToArray();
+        List<ObjectSnapshot>? notified = batchInterceptors.Length > 0 || HasProjectedEntitiesChangedHandler ? [] : null;
+        var current = CurrentSnapshotsInOrder(entityIds);
+        if (notified is not null)
+        {
+            current = current.Select(s =>
+            {
+                notified.Add(s);
+                return s;
+            });
+        }
+
+        await _fastProjection.RefillAsync(_dbContext, current);
+        foreach (var interceptor in rebuiltInterceptors)
+            await interceptor.OnProjectedTablesRebuilt(_dbContext);
+        if (notified is { Count: > 0 }) await NotifyProjectedChanges(notified, preBatchSnapshots: null, batchInterceptors);
+    }
+
+    private async IAsyncEnumerable<ObjectSnapshot> CurrentSnapshotsInOrder(IReadOnlyList<Guid> entityIds)
+    {
+        foreach (var chunk in entityIds.Chunk(1000))
+        {
+            var snapshots = await DbSnapshotView.CurrentSnapshotsQuery(_dbContext, upToInclusive: null, CandidateFilter.EntityIds(chunk))
+                .Include(s => s.Commit)
+                .ToDictionaryAsync(s => s.EntityId);
+            foreach (var entityId in chunk) yield return snapshots[entityId];
+        }
+    }
+
+    internal bool ProjectsTables => _crdtConfig.Value.EnableProjectedTables;
 
     internal bool ShouldNotifyProjectedChanges()
     {
-        if (!_crdtConfig.Value.EnableProjectedTables) return false;
-        if (_interceptors.Length > 0) return true;
-        return !ReferenceEquals(
-            _crdtConfig.Value.OnProjectedEntitiesChanged,
-            HarmonyConfig.DefaultOnProjectedEntitiesChanged);
+        if (!ProjectsTables) return false;
+        return _interceptors.Length > 0 || HasProjectedEntitiesChangedHandler;
     }
 
+    private bool HasProjectedEntitiesChangedHandler => !ReferenceEquals(
+        _crdtConfig.Value.OnProjectedEntitiesChanged,
+        HarmonyConfig.DefaultOnProjectedEntitiesChanged);
+
     private async ValueTask NotifyProjectedChanges(IReadOnlyCollection<ObjectSnapshot> latest,
-        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots)
+        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots,
+        IReadOnlyList<IProjectedEntityInterceptor> interceptors)
     {
         var changes = new List<ProjectedEntityChange>(latest.Count);
         foreach (var snapshot in latest)
@@ -447,15 +541,37 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         }
 
         var batch = new ProjectedEntityBatch { DbContext = _dbContext, Changes = changes };
-        foreach (var interceptor in _interceptors)
+        foreach (var interceptor in interceptors)
             await interceptor.OnProjectedEntitiesChanged(batch);
         await _crdtConfig.Value.OnProjectedEntitiesChanged(batch);
     }
 
-    /// <summary>The window that rebuilds every snapshot: all of history, resuming from nothing.</summary>
-    public async Task<ReplayWindow> WholeHistory()
+    /// <summary>
+    /// All of history, oldest first, in batches of at least <paramref name="minChanges"/> changes. Each batch but the
+    /// last ends at a commit a replay of all of history makes a required checkpoint. Every entity's state is persisted
+    /// there, so replaying batch by batch gives the same snapshots and checkpoints as replaying it all at once.
+    /// The commits are tracked until the caller clears the change tracker.
+    /// </summary>
+    public async IAsyncEnumerable<SortedSet<Commit>> WholeHistoryInBatches(int minChanges)
     {
-        return new ReplayWindow(null, await GetCommitsAfter(null));
+        var history = await Commits.AsNoTracking().DefaultOrder()
+            .Select(c => new { c.Id, c.HybridDateTime, c.ClientId, Changes = c.ChangeEntities.Count })
+            .ToArrayAsync();
+        var requiredCheckpoints = new RequiredCheckpoints(_crdtConfig.Value.MaxChangesBetweenSnapshotCheckpoints);
+        Commit? previousEnd = null;
+        var changes = 0L;
+        foreach (var commit in history)
+        {
+            changes += commit.Changes;
+            if (!requiredCheckpoints.IsRequired(commit.Changes) || changes < minChanges) continue;
+            var end = new Commit(commit.Id) { HybridDateTime = commit.HybridDateTime, ClientId = commit.ClientId };
+            yield return await GetCommitsBetween(previousEnd, end);
+            previousEnd = end;
+            changes = 0;
+        }
+
+        var rest = await GetCommitsBetween(previousEnd, upToInclusive: null);
+        if (rest.Count > 0) yield return rest;
     }
 
     /// <summary>The window that rebuilds every snapshot from <paramref name="commit"/> onwards.</summary>
@@ -510,14 +626,16 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return await ReplayWindowFrom(newCommits.MinBy(c => c.CompareKey)!);
     }
 
-    public HybridDateTime? GetLatestDateTime()
-    {
-        return Commits
-            .DefaultOrderDescending()
-            .AsNoTracking()
-            .Select(c => c.HybridDateTime)
-            .FirstOrDefault();
-    }
+    private IQueryable<HybridDateTime> DateTimesDescending => Commits
+        .DefaultOrderDescending()
+        .AsNoTracking()
+        .Select(c => c.HybridDateTime);
+
+    /// <summary>the time of the newest commit, null when there are none</summary>
+    public HybridDateTime? GetLatestDateTime() => DateTimesDescending.FirstOrDefault();
+
+    /// <inheritdoc cref="GetLatestDateTime"/>
+    public Task<HybridDateTime?> GetLatestDateTimeAsync() => DateTimesDescending.FirstOrDefaultAsync();
 
 
     private DbSet<LocalStateEntry> LocalState => _dbContext.Set<LocalStateEntry>();

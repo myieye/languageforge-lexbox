@@ -1,10 +1,13 @@
 using Humanizer;
+using LcmCrdt.Changes;
 using Microsoft.Extensions.Options;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
+using LcmCrdt.Changes;
+using LcmCrdt.Utils;
 using LinqToDB;
 using LinqToDB.EntityFrameworkCore;
 using System.Text.Json.Serialization;
@@ -71,7 +74,7 @@ public record ProjectActivity(
     IReadOnlyList<ActivityChange> Changes,
     CommitMetadata Metadata)
 {
-    public string ChangeName => HistoryService.ChangesNameHelper(Changes);
+    public string ChangeName => HistoryService.ChangesNameHelper(Changes, Metadata);
 }
 
 /// <summary>The query-shaped activity row, before <see cref="ActivityChangeInfoResolver"/> turns it into a <see cref="ProjectActivity"/>.</summary>
@@ -91,7 +94,9 @@ public record ChangeContext(
     IObjectWithId? CurrentSnapshot = null)
 {
     public ChangeContext(ChangeEntity<IChange> change, IObjectWithId? snapshot, IObjectWithId? previousSnapshot, ICollection<Entry> affectedEntries, IObjectWithId? currentSnapshot = null)
-        : this(change.CommitId, change.Index, HistoryService.ChangeNameHelper(change.Change), snapshot, previousSnapshot, affectedEntries, currentSnapshot)
+        : this(change.CommitId, change.Index,
+            HistoryService.ChangeNameHelper(change.Change, isRestore: previousSnapshot is { DeletedAt: not null } && snapshot is { DeletedAt: null }),
+            snapshot, previousSnapshot, affectedEntries, currentSnapshot)
     {
     }
     public string EntityType => (Snapshot ?? PreviousSnapshot)?.GetType().Name ?? "Unknown";
@@ -106,24 +111,25 @@ public record HistoryLineItem(
     int changeIndex,
     ChangeEntity<IChange> change,
     string ChangeName,
-    IObjectWithId? Entity)
+    IObjectWithId? Entity,
+    ActivityChangeInfo Info)
 {
     public HistoryLineItem(
         Commit commit,
-        Guid entityId,
         DateTimeOffset timestamp,
         Guid? snapshotId,
         int changeIndex,
         ChangeEntity<IChange> change,
         IObjectBase? entity) : this(commit.Id,
         commit.Metadata,
-        entityId,
+        change.EntityId,
         timestamp,
         snapshotId,
         changeIndex,
         change,
-        HistoryService.ChangeNameHelper(change.Change),
-        (IObjectWithId?)entity?.DbObject)
+        HistoryService.ChangeNameHelper(change.Change, commit.IsRestore()),
+        (IObjectWithId?)entity?.DbObject,
+        new ActivityChangeInfo(null))
     {
     }
 }
@@ -267,6 +273,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             return $"Delete{changeType.GetGenericArguments()[0].Name}".Humanize();
         if (changeType.IsGenericType && changeType.Name.StartsWith("SetOrderChange", StringComparison.Ordinal))
             return $"Reorder{changeType.GetGenericArguments()[0].Name}".Humanize();
+        if (changeType.IsGenericType && changeType.GetGenericTypeDefinition() == typeof(SetCustomFieldTextChange<>))
+            return $"Edit{changeType.GetGenericArguments()[0].Name}CustomField".Humanize();
         var changeName = changeType.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }
@@ -274,45 +282,78 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
     public async Task<ObjectSnapshot?> GetSnapshot(Guid snapshotId)
     {
         await using ICrdtDbContext dbContext = await dbContextFactory.CreateDbContextAsync();
-        return await dbContext.Snapshots.SingleOrDefaultAsync(s => s.Id == snapshotId);
+        var snapshot = await dbContext.Snapshots.SingleOrDefaultAsync(s => s.Id == snapshotId);
+        if (snapshot is not null) await FillMainEntry(snapshot.Entity.DbObject, senseId => dataModel.GetAtCommit<Sense>(snapshot.CommitId, senseId)!);
+        return snapshot;
     }
 
     public async Task<IObjectWithId> GetObject(Guid commitId, Guid entityId)
     {
-        return await dataModel.GetAtCommit<IObjectWithId>(commitId, entityId);
+        var entity = await dataModel.GetAtCommit<IObjectWithId>(commitId, entityId);
+        await FillMainEntry(entity, senseId => dataModel.GetAtCommit<Sense>(commitId, senseId)!);
+        return entity;
     }
 
     public async Task<IObjectWithId> GetObject(DateTime timestamp, Guid entityId)
     {
         //todo requires the timestamp to be exact, otherwise the change made on that timestamp will not be included
         //consider using a commitId and looking up the timestamp, but then we should be exact to the commit which we aren't right now.
-        return await dataModel.GetAtTime<IObjectWithId>(new DateTimeOffset(timestamp), entityId);
+        var time = new DateTimeOffset(timestamp);
+        var entity = await dataModel.GetAtTime<IObjectWithId>(time, entityId);
+        await FillMainEntry(entity, senseId => dataModel.GetAtTime<Sense>(time, senseId)!);
+        return entity;
     }
 
-    public async IAsyncEnumerable<HistoryLineItem> GetHistory(Guid entityId)
+    /// <summary>The object's changes, oldest first. For an entry that includes the changes to its component and variant links, at either end.</summary>
+    public async Task<HistoryLineItem[]> GetHistory(Guid entityId)
     {
         await using ICrdtDbContext dbContext = await dbContextFactory.CreateDbContextAsync();
+        Guid[] objectIds = [entityId, .. await LinkIds(dbContext, entityId)];
         var changeEntities = dbContext.Set<ChangeEntity<IChange>>();
         var query =
-            from commit in dbContext.Commits.DefaultOrder()
+            from commit in dbContext.Commits
+            // a snapshot without a change is a side effect, e.g. a link deleted with its entry
+            from change in changeEntities.InnerJoin(c =>
+                c.CommitId == commit.Id && objectIds.Contains(c.EntityId))
             from snapshot in dbContext.Snapshots.LeftJoin(
-                s => s.CommitId == commit.Id && s.EntityId == entityId)
-            from change in changeEntities.LeftJoin(c =>
-                c.CommitId == commit.Id && c.EntityId == entityId)
-#pragma warning disable CS8073 // The result of the expression is always the same since a value of this type is never equal to 'null'
-            where snapshot.Id != null || change.EntityId != null
-#pragma warning restore CS8073 // The result of the expression is always the same since a value of this type is never equal to 'null'
+                s => s.CommitId == commit.Id && s.EntityId == change.EntityId)
+            // Harmony's DefaultOrder, then the order within the commit
+            orderby commit.HybridDateTime.DateTime, commit.HybridDateTime.Counter, commit.Id, change.Index
             select new HistoryLineItem(commit,
-                entityId,
                 commit.HybridDateTime.DateTime,
                 snapshot.Id,
                 change.Index,
                 change,
                 snapshot.Entity);
-        await foreach (var historyLineItem in query.ToLinqToDB().AsAsyncEnumerable())
-        {
-            yield return historyLineItem;
-        }
+        var history = await query.ToLinqToDB().ToArrayAsyncLinqToDB();
+        if (history.Length == 0) return history;
+        foreach (var line in history)
+            await FillMainEntry(line.Entity, senseId => dataModel.GetAtCommit<Sense>(line.CommitId, senseId)!);
+
+        var asActivity = history
+            .Select(h => new UnresolvedActivity(h.CommitId, h.Timestamp, [h.change], h.Metadata))
+            .ToArray();
+        var writingSystems = await miniLcmApi.GetWritingSystems();
+        var resolved = await ActivityChangeInfoResolver.ResolveAsync(dbContext, asActivity, writingSystems);
+        return [.. history.Zip(resolved, (h, activity) => h with { Info = activity.Changes[0].Info })];
+    }
+
+    // The links that name the entry at either end, or one of its senses. From the snapshots, because the projected table no longer has the deleted links.
+    private static async Task<Guid[]> LinkIds(ICrdtDbContext dbContext, Guid entityId)
+    {
+        var isEntry = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(
+            dbContext.Snapshots.Where(s => s.EntityId == entityId && s.TypeName == nameof(Entry)));
+        if (!isEntry) return [];
+        // No DISTINCT in SQL: SQLite would walk an index for it and read every snapshot out of order
+        var parts = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Snapshots
+            .Where(s => (s.TypeName == nameof(ComplexFormComponent) || s.TypeName == nameof(Variant) || s.TypeName == nameof(Sense)) && s.References.Contains(entityId))
+            .Select(s => new { s.EntityId, s.TypeName }));
+        var senseIds = parts.Where(p => p.TypeName == nameof(Sense)).Select(p => p.EntityId).Distinct().ToArray();
+        // a variant link to a sense doesn't name the entry
+        var senseVariantIds = senseIds.Length == 0 ? [] : await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Snapshots
+            .Where(s => s.TypeName == nameof(Variant) && s.References.Any(r => senseIds.Contains(r)))
+            .Select(s => s.EntityId));
+        return [.. parts.Where(p => p.TypeName != nameof(Sense)).Select(p => p.EntityId).Concat(senseVariantIds).Distinct()];
     }
 
     public async Task<ChangeContext> LoadChangeContext(Guid commitId, int changeIndex)
@@ -331,21 +372,18 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         if (change.Change is OpaqueChange)
             return new ChangeContext(change, null, null, []);
 
-        // These branches are independent read-only lookups that each open their own
+        // These branches are read-only lookups that each open their own
         // DbContext (via the repository factories), so run them concurrently.
         // Both reads resume from Harmony's nearest snapshot checkpoint, which it keeps at most
         // HarmonyConfig.MaxChangesBetweenSnapshotCheckpoints changes apart, so a pruned snapshot costs a short replay,
         // not one from the entity's last snapshot. A database written before checkpoints has none until its first new
         // commit (local or synced) regenerates its snapshots; until then these replay from the first commit.
-        var snapshotTask = ResolveSnapshot(async () => await dataModel.GetAtCommit<object>(commitId, change.EntityId));
+        var snapshotTask = ResolveSnapshot(change.EntityId, async id => await dataModel.GetAtCommit<object>(commitId, id));
         // null when the entity didn't exist before this commit
-        var previousSnapshotTask = ResolveSnapshot(async () => await dataModel.GetBeforeCommit<object>(commitId, change.EntityId));
+        var previousSnapshotTask = ResolveSnapshot(change.EntityId, id => dataModel.GetBeforeCommit<object>(commitId, id));
         // the entity's latest state; a deleted entity comes back with DeletedAt set
-        var currentSnapshotTask = ResolveSnapshot(async () => await dataModel.GetLatest<object>(change.EntityId));
-        var affectedEntriesTask = GetAffectedEntryIds(change)
-            .Select(async (Guid entryId, CancellationToken _) => await GetCurrentOrLatestEntry(entryId))
-            .ToArrayAsync()
-            .AsTask();
+        var currentSnapshotTask = ResolveSnapshot(change.EntityId, id => dataModel.GetLatest<object>(id));
+        var affectedEntriesTask = GetAffectedEntries(currentSnapshotTask);
 
         await Task.WhenAll(snapshotTask, previousSnapshotTask, currentSnapshotTask, affectedEntriesTask);
 
@@ -353,11 +391,21 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
     }
 
     // Some entity types like RemoteResource don't implement IObjectWithId, so cast safely.
-    private async Task<IObjectWithId?> ResolveSnapshot(Func<Task<object?>> fetch)
+    private async Task<IObjectWithId?> ResolveSnapshot(Guid entityId, Func<Guid, Task<object?>> fetch)
     {
-        var snapshot = await fetch() as IObjectWithId;
+        var snapshot = await fetch(entityId) as IObjectWithId;
         await ResolveSensePartOfSpeech(snapshot);
+        await FillMainEntry(snapshot, async senseId => await fetch(senseId) as Sense);
         return snapshot;
+    }
+
+    /// <summary>A stored link to a sense doesn't have the entry of the sense, which is the one it was in at that time</summary>
+    private async Task FillMainEntry(object? snapshot, Func<Guid, Task<Sense?>> readSenseThen)
+    {
+        if (snapshot is not Variant { MainSenseId: { } senseId } variant) return;
+        // A deleted link can be older than its sense
+        var sense = variant.DeletedAt is null ? await readSenseThen(senseId) : await dataModel.GetLatest<Sense>(senseId);
+        variant.MainEntryId = sense?.EntryId ?? default;
     }
 
     // Older sense snapshots didn't store the part-of-speech object, only its id; resolve it so previews can show a label.
@@ -371,7 +419,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         }
     }
 
-    private async Task<Entry> GetCurrentOrLatestEntry(Guid entryId)
+    // null when this client never got the entry, e.g. because a newer client created it with a change this one doesn't know
+    private async Task<Entry?> GetCurrentOrLatestEntry(Guid entryId)
     {
         var entry = await miniLcmApi.GetEntry(entryId);
         if (entry is not null)
@@ -381,78 +430,41 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
         // it was presumably deleted, so we'll fall back to the latest snapshot
         // (which does not include senses or any other references)
-        return await dataModel.GetLatest<Entry>(entryId)
-            ?? throw NotFoundException.ForType<Entry>(entryId);
+        return await dataModel.GetLatest<Entry>(entryId);
     }
 
-    private async IAsyncEnumerable<Guid> GetAffectedEntryIds(ChangeEntity<IChange> changeEntity)
+    private async Task<Entry[]> GetAffectedEntries(Task<IObjectWithId?> currentSnapshot)
     {
-        if (changeEntity.Change.EntityType == typeof(ComplexFormComponent))
-        {
-            var cfc = await dataModel.GetLatest<ComplexFormComponent>(changeEntity.EntityId)
-                ?? throw NotFoundException.ForType<ComplexFormComponent>(changeEntity.EntityId);
-            yield return cfc.ComplexFormEntryId;
-            yield return cfc.ComponentEntryId;
-        }
-        else if (await OwningEntryId(changeEntity.Change.EntityType, changeEntity.EntityId) is { } entryId)
-        {
-            yield return entryId;
-        }
+        if (await currentSnapshot is not { } current) return [];
+        return await dataModel.GetEntryIds(current)
+            .Select(async (Guid entryId, CancellationToken _) => await GetCurrentOrLatestEntry(entryId))
+            .OfType<Entry>()
+            .ToArrayAsync();
     }
 
-    // Must agree with ActivityChangeInfoResolver's Entry, which the activity list shows for the same change.
-    private async Task<Guid?> OwningEntryId(Type? entityType, Guid entityId)
-    {
-        if (entityType == typeof(Entry)) return entityId;
-        if (entityType == typeof(Sense))
-        {
-            var sense = await dataModel.GetLatest<Sense>(entityId) ?? throw NotFoundException.ForType<Sense>(entityId);
-            return sense.EntryId;
-        }
-        if (entityType == typeof(ExampleSentence))
-        {
-            var example = await dataModel.GetLatest<ExampleSentence>(entityId) ?? throw NotFoundException.ForType<ExampleSentence>(entityId);
-            return await OwningEntryId(typeof(Sense), example.SenseId);
-        }
-        if (entityType == typeof(CommentThread))
-        {
-            var thread = await dataModel.GetLatest<CommentThread>(entityId) ?? throw NotFoundException.ForType<CommentThread>(entityId);
-            return thread.SubjectType switch
-            {
-                SubjectType.Entry => await OwningEntryId(typeof(Entry), thread.SubjectId),
-                SubjectType.Sense => await OwningEntryId(typeof(Sense), thread.SubjectId),
-                SubjectType.ExampleSentence => await OwningEntryId(typeof(ExampleSentence), thread.SubjectId),
-                _ => null,
-            };
-        }
-        if (entityType == typeof(UserComment))
-        {
-            var comment = await dataModel.GetLatest<UserComment>(entityId) ?? throw NotFoundException.ForType<UserComment>(entityId);
-            return await OwningEntryId(typeof(CommentThread), comment.CommentThreadId);
-        }
-        return null;
-    }
-
-    public static string ChangesNameHelper(IReadOnlyList<ActivityChange> changes)
+    public static string ChangesNameHelper(IReadOnlyList<ActivityChange> changes, CommitMetadata metadata)
     {
         return changes switch
         {
             { Count: 0 } => "No changes",
+            _ when metadata[CommitHelpers.RestoredEntryProp] is not null => "Restore entry",
             { Count: 1 } => ChangeNameHelper(changes[0].Entity.Change),
             { Count: > 10 } => $"{changes.Count} changes",
             { Count: var count } => $"{ChangeNameHelper(changes[0].Entity.Change)} (+{count - 1} other change{(count > 2 ? "s" : "")})",
         };
     }
 
-    public static string ChangeNameHelper(IChange change)
+    public static string ChangeNameHelper(IChange change, bool isRestore = false)
     {
         // OpaqueChange is an unregistered change type (its EntityType is null), so we can't name it meaningfully.
         if (change is OpaqueChange) return "Unknown";
+        if (isRestore && change.Undeletes()) return $"Restore{change.EntityType?.Name}".Humanize();
         var type = change.GetType();
         //todo call JsonPatchChange.Summarize() instead of this
         if (type.Name.Contains("JsonPatch")) return $"Edit{change.EntityType?.Name}".Humanize();
         else if (type.Name.StartsWith("DeleteChange`")) return $"Delete{change.EntityType?.Name}".Humanize();
         else if (type.Name.StartsWith("SetOrderChange`")) return $"Reorder{change.EntityType?.Name}".Humanize();
+        else if (change is ISetCustomFieldTextChange) return $"Edit{change.EntityType?.Name}CustomField".Humanize();
         var changeName = type.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }

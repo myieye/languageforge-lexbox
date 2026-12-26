@@ -1,5 +1,7 @@
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import type {DemoSyncState} from '$project/demo/demo-sync-state';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 
 export { }; // for some reason this is required in order to make global changes
@@ -11,6 +13,10 @@ declare global {
       demoApi: IMiniLcmJsInvokable;
       /** Toggle demo write feature and refetch project features. */
       setWrite: (write: boolean) => Promise<void>;
+      /** Turns comments on (they are off by default) and signs a user in to write them. */
+      enableComments: (userId?: string) => Promise<void>;
+      /** Toggle the demo's "Open in FieldWorks" feature (off by default) and refetch project features. */
+      setOpenWithFlex: (openWithFlex: boolean) => Promise<void>;
       setHasHardwareKeyboard: (value: boolean) => void;
       /** Create a custom view and refresh the app's list of views. */
       addCustomView: (customView: ICustomView) => Promise<ICustomView>;
@@ -18,6 +24,14 @@ declare global {
       updateCustomView: (customView: ICustomView) => Promise<ICustomView>;
       /** Gives the demo project data with this role (by default it has none, which counts as a manager). */
       setProjectRole: (role: UserProjectRole) => void;
+      /** The demo has no history until a test sets one. */
+      setHistoryService: (historyService: IHistoryServiceJsInvokable) => void;
+      /** Connects the demo project to a server and reports this sync state. */
+      setSyncState: (state: DemoSyncState) => Promise<void>;
+      /** Turns the demo into a project that was set up without audio. */
+      removeAudio: () => Promise<void>;
+      /** Turns on audio as a teammate would, and announces it like a sync does. */
+      receiveAudio: (audioWsId: string) => Promise<void>;
     };
   }
 }

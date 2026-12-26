@@ -53,4 +53,14 @@ public static class SqlHelpers
 
     [Sql.Expression("({0} || {1} || {2})", PreferServerSide = true)]
     public static string ConcatTokens(string leading, string value, string trailing) => leading + value + trailing;
+
+    /// <summary>
+    /// The id as it is stored, but SQLite can't look it up in an index (https://sqlite.org/optoverview.html, unary +).
+    /// Without statistics, which our databases don't have, it guesses that every index is equally good.
+    /// Returns text because linq2db would compare a Guid with bytes: it only knows how ids are stored for a plain column.
+    /// </summary>
+    [Sql.Expression("+{0}", ServerSideOnly = true)]
+    public static string? StoredIdWithoutIndex(Guid? column) => column is { } id ? StoredId(id) : null;
+
+    public static string StoredId(Guid id) => id.ToString().ToUpperInvariant();
 }

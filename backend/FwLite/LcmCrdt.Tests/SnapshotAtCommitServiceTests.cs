@@ -21,11 +21,6 @@ public class SnapshotAtCommitServiceTests(MiniLcmApiFixture fixture) : IClassFix
     {
         actual.Should().BeEquivalentTo(expected, options => options
             .WithStrictOrdering()
-            .WithoutStrictOrderingFor(x => x.PartsOfSpeech)
-            .WithoutStrictOrderingFor(x => x.Publications)
-            .WithoutStrictOrderingFor(x => x.SemanticDomains)
-            .WithoutStrictOrderingFor(x => x.ComplexFormTypes)
-            .WithoutStrictOrderingFor(x => x.MorphTypes)
         );
     }
 
@@ -319,7 +314,7 @@ public class SnapshotAtCommitServiceFileBasedTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        using var clearConn = new SqliteConnection($"Data Source={_dbPath}");
+        using var clearConn = new SqliteConnection(LcmCrdtKernel.DbConnectionString(_dbPath));
         SqliteConnection.ClearPool(clearConn);
         await _dbContext.Database.EnsureDeletedAsync();
         await _dbContext.DisposeAsync();

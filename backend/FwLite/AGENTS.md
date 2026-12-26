@@ -157,7 +157,12 @@ When adding a new field/property to the model (Entry, Sense, etc.):
    - `LcmCrdt.Tests/` - CRDT-specific tests
    - `FwLiteProjectSync.Tests/` - Sync round-trip tests
 
-A whole new entity type (like `Sense` or `ExampleSentence`) is major work: follow the pattern of `Sense` through every step above, plus Create/Update changes in `LcmCrdt/Changes/`, API methods on both `IMiniLcmApi` implementations, and a sync helper in `MiniLcm/SyncHelpers/`.
+A whole new entity type (like `Sense` or `ExampleSentence`) is major work: follow the pattern of `Sense` through every step above, plus Create/Update changes in `LcmCrdt/Changes/`, API methods on both `IMiniLcmApi` implementations, and a sync helper in `MiniLcm/SyncHelpers/`. Easy to miss, because it compiles without them:
+
+- `ProjectSnapshot`, `TakeProjectSnapshot`, `ProjectImporter`, `ResumableImportApi`, `CrdtFwdataProjectSyncService.SyncInternal`. Snapshots from before the type have none: that must read as empty, not as deleted.
+- The wrappers: validation, write normalization, notify, `RecordingMiniLcmApi`, `WriteIgnoringMiniLcmApi`.
+- `EntryFakerHelper`, `UseChangesTests.GetAllChanges`, the blank project template and the sena-3 files.
+- `HistoryService`, `ActivityChangeInfoResolver`, and in the viewer the activity summary, diff rows and `plugin-api-adapter.ts` (an older plugin leaves the new field out: that means unchanged).
 
 ### ⚠️ Performance Warning
 
@@ -196,7 +201,7 @@ flowchart LR
 
 **User docs promise:** device ↔ Lexbox sync runs by itself (after each edit, on project open, on server push), and a field edited on both sides keeps the FieldWorks Classic value. Change either? Update `docs/site/fw-lite/how-sync-works.mdx`, `docs/site/src/components/SyncExplainer/syncScenarios.ts`, `docs/site/lexbox/fw-lite.md` and `docs/site/technical/sync/` in the same PR.
 
-Sync triggers: local edit (`MiniLcmJsInvokable.OnDataChanged`), project open (`ProjectServicesProvider`), `OnProjectUpdated` push and listener (re)connect (`LexboxHubConnection`), listener restart after a successful sync (`SyncService.ExecuteSync`), 5-minute `PushListenerRecoveryService`. `BackgroundSyncService` runs them one at a time with no dedup. `SafeExecuteSync` swallows exceptions; statuses are `NoServer`, `NotLoggedIn` (reported before `Offline`), `Offline`, `UnknownError`.
+Sync triggers: local edit (`MiniLcmJsInvokable.OnDataChanged`, and `LocalMiniLcmRoutes` for the web API), project open (`ProjectServicesProvider`), `OnProjectUpdated` push and listener (re)connect (`LexboxHubConnection`), listener restart after a successful sync (`SyncService.ExecuteSync`), 5-minute `PushListenerRecoveryService`. `BackgroundSyncService` runs them one at a time; a project already waiting for its sync isn't queued again. `SafeExecuteSync` swallows exceptions; statuses are `NoServer`, `NotLoggedIn` (reported before `Offline`), `Offline`, `UnknownError`.
 
 ## 🔴 CRITICAL AREA: FwData ↔ CRDT Sync
 
@@ -224,17 +229,31 @@ This orchestrates the bidirectional sync:
    - If snapshot is generated from wrong source, future syncs will be wrong
 
 2. **Order of sync operations matters**
-   - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries
-   - Entries depend on the others; sync them last
+   - CustomFieldDefinitions → WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → VariantTypes → MorphTypes → Entries → ReversalEntries
+   - Entries depend on the others; sync them after those
+   - Reversal entries go one way, FieldWorks → CRDT, and come last: the entry sync still deletes senses they link to.
+     An index that can't be read keeps its entries in the CRDT (`FwDataMiniLcmApi.ReadReversalEntries`)
 
-3. **Complex forms sync is two-phase**
+3. **Complex forms and variants sync is two-phase**
    - `SyncWithoutComplexFormsAndComponents` first
    - `SyncComplexFormsAndComponents` second
-   - Because complex forms reference entries that may not exist yet
+   - Because the links reference entries that may not exist yet
+   - Removed links always go before new ones: a new link can close a loop, or repeat an old one, until that is gone, and the CRDT then drops it for good
+   - FieldWorks refuses some loops through a sense that the CRDT accepts: ask `FieldWorksRefusesLink` before adding a link in FwData
 
 4. **FwData save is explicit**
    - `fwdataApi.Save()` must be called after changes
    - Missing this = data loss
+
+5. **Null `CustomFields` is not empty `CustomFields`**
+   - Null means "not known" (an older record or plugin, or a bridge that doesn't read them): nothing is written. Empty means "no values": the other side's are cleared
+   - So never replace null with an empty map on an object that is on its way in. Stored CRDT objects always have a map
+   - The one exception is the snapshot: `CustomFieldsSync` gives an old one empty maps, so that its first sync adds all of FieldWorks' texts
+
+6. **Custom field definitions go one way, FwData → CRDT, and first** (`CustomFieldsSync`)
+   - If the CRDT lacks a field, all its texts look cleared there. So texts of a field that the CRDT gets in this sync are taken out of the snapshot first: then all of FieldWorks' texts are new. That also repairs a field that was deleted in the CRDT
+   - A field with texts that neither FwData nor the snapshot has (an older backup was accepted) stops the sync. Only one that the snapshot has was deleted in FieldWorks
+   - If the fields still differ after that, the sync throws before it writes to FwData; never soften that
 
 ### FLEx reparents objects, guid-intact
 
@@ -244,6 +263,8 @@ Assume any object owned by an entry or sense can show up under a different paren
 - **Merge with entry...**: senses move to the surviving entry.
 - **Move Sense to a New Entry**, promote/demote: senses move.
 - Drag-and-drop in the entry editor moves an item of an owning sequence to another owner of the same field (`SliceTreeNode.OnDragDrop` → `MoveOwnSeq`), so likely examples and pictures too.
+
+Merges are the exception: `MergeSync` repeats them on the other side with that side's own merge, before the ordinary diffs see them as moves and a delete. A delete would take along what only the other side knows is in there: allomorphs, pronunciations and text links in FieldWorks, comments and new senses in the CRDT. FieldWorks leaves no record of a merge, so `MergedEntries.Find` recognizes it by where the senses, examples and pictures went. The CRDT's are the deleted objects with a `MergedIntoId` that the snapshot still has. FieldWorks's delete of something that Lite merged into isn't passed on: it is created again. A new kind of object that points at entries or senses, or is stored in them, also needs a line in `MergedEntries.ApplyTo`, or the first diff deletes it. A new text of entries or senses needs one in `MergedTexts`, or an edit of the merged one is lost.
 
 Sync supports moving senses, examples and pictures. A moved translation still throws `MoveNotSupportedException` (`SyncContext.VerifyNoUnsupportedMoves`), but FLEx can't move one: `Translations` is an owning collection, so a drag-and-drop move fails, and no merge or LIFT import re-owns a translation (Chorus merge and Bulk Edit unchecked).
 
@@ -305,6 +326,12 @@ Changes may reference deleted objects (due to sync timing). Always check:
 if (entity?.DeletedAt is not null) return;
 ```
 
+### ⚠️ Handle Merged References
+
+An entry or sense that was merged into another one is deleted with a `MergedIntoId`. A change that names an entry or sense resolves the id with `context.FollowMerges(id)` first, so that what someone adds offline goes to the remaining one. A new kind of object that points at one implements `IRepointable` and gets a `RepointChange<T>`. If it isn't in `GetReferences()`, also check for it in `MergeChange`. What is stored inside the merged object, like a sense's pictures, is taken over by `TakeMergedChange<T>`, right after the merge in the same commit: a copy made before the merge is in both when the merge does nothing, and FieldWorks refuses the same id twice. For the same reason a merged sense comes back with `UndoSenseMergeChange`, not by clearing `DeletedAt`.
+
+Never write these changes yourself: `EntryMerge` (`LcmCrdt/Merging/`) builds them, for one commit (`HarmonyChangeWriter.AddCommit`, because `AddChanges` splits at 100 and `TakeMergedChange` then does nothing). `EntryMergeUndo` puts back what the commit changed. In FwData, `LexEntryMerge` is the only place that calls liblcm's `MergeObject`: it does what that needs before and after. A new field that can be chosen in a merge goes in `EntryDiffToUpdate`/`SenseDiffToUpdate` and in the `PutBack` methods of `EntryMergeUndo`.
+
 ---
 
 ## 🚨 linq2db and timestamps
@@ -316,7 +343,10 @@ linq2db wraps every SQLite timestamp comparison in `strftime('...%f', ...)` — 
 `LcmCrdtDbContext` DbSets (`Entries`, `Senses`, etc.) are Harmony's **projected snapshot tables**. They contain only the latest, **un-deleted** state.
 
 - ❌ **Do NOT** add `DeletedAt is null` filters when querying these DbSets — soft-deleted rows are never present. The `DeletedAt` column exists on the entity types (it's used inside Change classes during change application — see above), but the projection drops deleted rows entirely, so filtering on it is dead code that misleads readers.
+- ⚠️ SQLite triggers on the `ReversalEntry` table fill `ReversalEntrySense` (sense → its reversal entries). EF rebuilds a table for many alterations, which drops its triggers without a word: a migration that does this to `ReversalEntry` must create them again (`20261225063426_AddReversalEntries`).
 - ✅ If you need deleted history, query the change/commit tables directly (see `HistoryService.cs`, `SnapshotAtCommitService.cs`).
+
+⚠️ A variant link to a sense stores only the sense. `Variant.MainEntryId` is filled in by linq2db (`MiniLcmRepository.Variants`), and is **empty without an error** when a variant is read through EF Core, from a snapshot or inside a change. Look the entry up from the sense there.
 
 ---
 
@@ -329,7 +359,7 @@ Imperative validation in `MiniLcmApiValidationWrapper` (rules that need an async
 Error logs and their exceptions are sent to Mixpanel as error reports (`FwLiteShared/Analytics/ErrorScrubber.cs`). The scrubber can only redact what it can recognize:
 
 - Quote user data in exception messages with single quotes: `$"Project '{code}' not found"`. That covers project names and codes, entry text, writing system codes and filter values. Quoted values, paths, URLs and emails are redacted; anything else is sent as-is.
-- In log calls, pass user data as template arguments: `logger.LogError(e, "Failed to open {Project}", code)`. Only the template is sent, never the argument values.
+- In log calls, pass user data as template arguments: `logger.LogError(e, "Failed to open {Project}", code)`. Only the template is sent, never the argument values, except the ids and numbers listed in `AnalyticsErrorLoggerProvider.ReportedArguments`.
 - Not reported (`AnalyticsErrorLoggerProvider.ExcludedCategoryPrefixes`): SignalR client logs, EF `Database.Command`, linq2db `DataConnection`, MSAL's `LoggerAdapter`. A failed SQL command shows up only through its exception, so a `catch` that swallows one must `LogError` it to be seen. A push listener that stays down is only in the local log (`LexboxHubConnection` warnings).
 - `SqliteException` messages keep the error kind and table/column/constraint names (`ErrorScrubber.ScrubSqliteMessage`), plus `sqlite_error_code` properties. Never put user data in a table, column or constraint name.
 - Builds whose version isn't `vYYYY-MM-DD-<sha>` (local builds) send to the debug Mixpanel project, whatever the environment.

@@ -37,9 +37,15 @@ internal static class JsonPatchValidator
     /// </summary>
     public static void ValidatePatchDocument(IJsonPatchDocument patchDocument)
     {
+        // An older app skips a whole patch with a path it doesn't know. SetCustomFieldTextChange exists for this
+        if (patchDocument.ChangesCustomFields())
+            throw new NotSupportedException("custom fields can't be changed with a JSON patch");
         foreach (var operation in patchDocument.GetOperations())
         {
             var path = new ParsedPath(operation.Path);
+            // These have changes of their own, which check for loops and keep what another device linked
+            if (patchDocument is JsonPatchDocument<ReversalEntry> && path.Segments is [nameof(ReversalEntry.ParentId) or nameof(ReversalEntry.SenseIds), ..])
+                throw new NotSupportedException($"{operation.Path} of a reversal entry can't be changed with a JSON patch");
             // int.TryParse is how the patch library recognizes an index, so this also catches signed ones like "-0".
             // A key that only ends in a digit is fine, e.g. the writing system in /LexemeForm/es-419.
             if (operation.OperationType == OperationType.Remove && path.Segments.Any(s => int.TryParse(s, out _)))

@@ -1,11 +1,11 @@
 import papi, { logger } from '@papi/backend';
 import type { ExecutionActivationContext } from '@papi/core';
 import { ChildProcessByStdio } from 'child_process';
-import type { BrowseWebViewOptions } from 'lexicon';
+import type { BrowseWebViewOptions, LexiconEntriesChanged } from 'lexicon';
 import { getErrorMessage } from 'platform-bible-utils';
 import { Stream } from 'stream';
-import { followEntriesChanged } from './services/entries-changed-stream';
 import { EntryService } from './services/entry-service';
+import { followFwLiteEvents } from './services/fw-lite-event-stream';
 import { WebViewType } from './types/enums';
 import {
   type DownloadResult,
@@ -14,8 +14,10 @@ import {
   type LoginResult,
 } from './utils/fw-lite-api';
 import { HttpStatusError } from './utils/http-status-error';
+import { formatLexiconId, parseLexiconId } from './utils/lexicon-id';
 import type { ProjectManager } from './utils/project-manager';
 import { ProjectManagers } from './utils/project-managers';
+import { withLexiconKind } from './utils/restored-tab-lexicon';
 import * as webViewProviders from './web-views';
 
 let fwLiteProcess: ChildProcessByStdio<Stream.Writable, Stream.Readable, Stream.Readable>;
@@ -40,6 +42,15 @@ const COMMAND_TIMEOUT_BUFFER_MS = 30 * 1000;
 export async function activate(context: ExecutionActivationContext): Promise<void> {
   logger.info('Lexicon extension activating!');
 
+  /* Launch FieldWorks Lite and manage the api */
+
+  const baseUrl = launchFwLite(context);
+  const fwLiteApi = new FwLiteApi(baseUrl);
+  const findLexiconId = (lexiconCode: string) => fwLiteApi.findLexiconId(lexiconCode);
+  // Nothing relaunches FW Lite, so once it exits there is nothing to reconnect to.
+  const stopFollowingEvents = new AbortController();
+  fwLiteProcess.once('exit', () => stopFollowingEvents.abort());
+
   /* Register WebViews */
 
   const mainWebViewProviderPromise = papi.webViewProviders.registerWebViewProvider(
@@ -49,17 +60,17 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
 
   const addWordWebViewProviderPromise = papi.webViewProviders.registerWebViewProvider(
     WebViewType.AddWord,
-    webViewProviders.addWordWebViewProvider,
+    withLexiconKind(webViewProviders.addWordWebViewProvider, findLexiconId),
   );
 
   const findRelatedWordsWebViewProviderPromise = papi.webViewProviders.registerWebViewProvider(
     WebViewType.FindRelatedWords,
-    webViewProviders.findRelatedWordsWebViewProvider,
+    withLexiconKind(webViewProviders.findRelatedWordsWebViewProvider, findLexiconId),
   );
 
   const findWordWebViewProviderPromise = papi.webViewProviders.registerWebViewProvider(
     WebViewType.FindWord,
-    webViewProviders.findWordWebViewProvider,
+    withLexiconKind(webViewProviders.findWordWebViewProvider, findLexiconId),
   );
 
   const selectLexiconWebViewProviderPromise = papi.webViewProviders.registerWebViewProvider(
@@ -67,20 +78,16 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
     webViewProviders.selectLexiconWebViewProvider,
   );
 
-  /* Launch FieldWorks Lite and manage the api */
-
-  const baseUrl = launchFwLite(context);
-  const fwLiteApi = new FwLiteApi(baseUrl);
-  // Nothing relaunches FW Lite, so once it exits there is nothing to reconnect to.
-  const stopFollowingEntries = new AbortController();
-  fwLiteProcess.once('exit', () => stopFollowingEntries.abort());
-
   /* Set network services */
 
   const entryService = papi.networkObjects.set(
     'lexicon.entryService',
     new EntryService(baseUrl),
     'lexicon.IEntryService',
+  );
+
+  const authenticationChangedEmitterPromise = papi.network.createNetworkEventEmitterAsync(
+    'lexicon.onAuthenticationChanged',
   );
 
   const entriesChangedEmitterPromise = papi.network.createNetworkEventEmitterAsync(
@@ -125,7 +132,10 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
 
   /* Manage project info and WebViews */
 
-  const projectManagers = new ProjectManagers(isLexiconCodeValid);
+  const projectManagers = new ProjectManagers({
+    findId: findLexiconId,
+    isCodeValid: isLexiconCodeValid,
+  });
 
   /* Register commands */
 
@@ -316,9 +326,12 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
   // is how download-and-select refuses to record a project whose download didn't really land.
   const applyLexiconSelection = async (
     projectManager: ProjectManager,
-    lexiconCode: string,
+    code: string,
   ): Promise<void> => {
-    if (!lexiconCode) return await projectManager.clearLexicon();
+    if (!code) return await projectManager.clearLexicon();
+    // Another extension may give a code without its kind. If that can't be looked up, or there is no
+    // such lexicon, the validator decides.
+    const lexiconCode = (await fwLiteApi.findLexiconId(code).catch(() => undefined)) ?? code;
     await projectManager.setLexiconCode(lexiconCode);
     // Best-effort: the code was already validated by setLexiconCode, so a failure here is transient;
     // fall back to no analysis language rather than failing the (already-stored) selection.
@@ -353,13 +366,15 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
   // gone. Only the requesting project is reachable from here; others clear theirs on next use.
   const clearLexiconSelectionIfApplied = async (
     projectId: string | undefined,
-    lexiconCode: string,
+    code: string,
   ): Promise<void> => {
     const projectManager = projectId
       ? await projectManagers.getProjectManagerFromProjectId(projectId)
       : undefined;
     if (!projectManager) return;
-    if ((await projectManager.getLexiconCode()) !== lexiconCode) return;
+    // Without a kind it meant the FW Lite lexicon too, as long as that was there.
+    const selected = parseLexiconId((await projectManager.getLexiconCode()) ?? '');
+    if (selected.code !== code || selected.type === 'FwData') return;
     await projectManager.clearLexicon();
   };
 
@@ -383,12 +398,9 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
           fwLiteApi.getRemoteProjects(),
           fwLiteApi.getProjects(),
         ]);
-        // Suppress a remote project when ANY local project already has its code. FW Lite collapses a
-        // same-code CRDT and FwData project into one record, and a selection stores only the code, so
-        // downloading such a remote would resolve that code to the wrong project. #2647 tracks the
-        // format-aware fix that would let same-code projects coexist. Dedupe against ALL local
-        // projects, not the web view's language-filtered list.
-        return remote.filter((r) => !local.some((l) => l.code === r.code));
+        // FW Lite keeps one downloaded project per code, whichever server it is from. Dedupe against
+        // ALL local ones, not the web view's language-filtered list.
+        return remote.filter((r) => !local.some((l) => l.crdt && l.code === r.code));
       } catch (e) {
         logger.error('Error fetching remote projects:', getErrorMessage(e));
         return undefined;
@@ -402,17 +414,18 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
       try {
         // Any local CRDT lexicon can be deleted (downloaded or local-only). FwData projects are
         // managed by FieldWorks, so refuse them (the picker also hides delete for those).
-        const project = (await fwLiteApi.getProjects()).find((p) => p.code === lexiconCode);
-        if (!project) {
-          return { success: false, error: `Lexicon '${lexiconCode}' wasn't found.` };
+        const { code, type } = parseLexiconId(lexiconCode);
+        const projects = (await fwLiteApi.getProjects()).filter((p) => p.code === code);
+        if (!projects.length) {
+          return { success: false, error: `Lexicon '${code}' wasn't found.` };
         }
-        if (!project.crdt) {
+        if (type === 'FwData' || !projects.some((p) => p.crdt)) {
           return { success: false, error: `FieldWorks projects can't be deleted here.` };
         }
         logger.info(`Deleting lexicon '${lexiconCode}'`);
-        await fwLiteApi.deleteProject(lexiconCode);
+        await fwLiteApi.deleteProject(code);
         // The lexicon is gone: failing to tidy the setting must not report the delete as failed.
-        await clearLexiconSelectionIfApplied(projectId, lexiconCode).catch((e) =>
+        await clearLexiconSelectionIfApplied(projectId, code).catch((e) =>
           logger.error('Error clearing the deleted lexicon selection:', getErrorMessage(e)),
         );
         return { success: true };
@@ -426,12 +439,12 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
 
   const downloadAndSelectLexiconCommandPromise = papi.commands.registerCommand(
     'lexicon.downloadAndSelectLexicon',
-    async (projectId: string, authority: string, lexiconCode: string) => {
+    async (projectId: string, authority: string, code: string) => {
       const projectManager = await projectManagers.getProjectManagerFromProjectId(projectId);
       if (!projectManager) return { result: 'Error' as const, success: false, cancelled: true };
 
       logger.info(
-        `Downloading '${lexiconCode}' from '${authority}' for project '${projectManager.projectId}'`,
+        `Downloading '${code}' from '${authority}' for project '${projectManager.projectId}'`,
       );
       // Stop waiting after a while rather than hanging the panel. This only drops our request: the
       // download route takes no cancellation token, so the backend runs on and may still store the
@@ -441,7 +454,7 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
       let result: DownloadResult;
       let error: string | undefined;
       try {
-        ({ result, error } = await fwLiteApi.downloadProject(authority, lexiconCode, abort.signal));
+        ({ result, error } = await fwLiteApi.downloadProject(authority, code, abort.signal));
       } catch (e) {
         logger.error('Error downloading project:', getErrorMessage(e));
         return { result: 'Error' as const, success: false };
@@ -453,7 +466,7 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
         return { result, success: false, error };
 
       try {
-        await applyLexiconSelection(projectManager, lexiconCode);
+        await applyLexiconSelection(projectManager, formatLexiconId({ code, type: 'Harmony' }));
         return { result, success: true };
       } catch (e) {
         // Downloaded, but selection failed (e.g. the validator's writing-systems check). Report the
@@ -495,6 +508,12 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
             await projectManagers.getProjectManagerFromProjectId(projectId)
           )?.getLexiconPickerInfo()
         : undefined;
+      if (project?.lexiconCode) {
+        // The picker finds the current lexicon by its id, so a code on its own needs its kind.
+        project.lexiconCode =
+          (await fwLiteApi.findLexiconId(project.lexiconCode).catch(() => undefined)) ??
+          project.lexiconCode;
+      }
       // Keep the current lexicon plus any lexicons/codes (keepCodes) the caller does not want to lose
       const keep = [project?.lexiconCode, ...(keepCodes ?? [])].filter((c): c is string => !!c);
       const result = await fwLiteApi.getProjectsMatchingLanguage(
@@ -504,6 +523,18 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
       return { project, ...result };
     },
   );
+
+  // Listeners compare the code with what their project's setting holds, which can still be a code
+  // without a kind, so a change to the lexicon that such a code means is also sent under that code.
+  const reportEntriesChanged = async (
+    { lexiconCode: code, ...change }: LexiconEntriesChanged,
+    emit: (change: LexiconEntriesChanged) => void,
+  ): Promise<void> => {
+    const lexiconCode = formatLexiconId({ code, type: change.lexiconType });
+    emit({ ...change, lexiconCode });
+    const meant = await fwLiteApi.findLexiconId(code).catch(() => undefined);
+    if (meant === lexiconCode) emit({ ...change, lexiconCode: code });
+  };
 
   /* Register awaited unsubscribers (do this last, to not hold up anything else) */
 
@@ -538,16 +569,22 @@ export async function activate(context: ExecutionActivationContext): Promise<voi
     await entryService,
   );
 
-  /* Follow entry changes (after the registrations above, so a failure here still disposes them) */
+  /* Follow FW Lite's events (after the registrations above, so a failure here still disposes them) */
 
+  const authenticationChangedEmitter = await authenticationChangedEmitterPromise;
   const entriesChangedEmitter = await entriesChangedEmitterPromise;
-  followEntriesChanged(
+  followFwLiteEvents(
     baseUrl,
-    (change) => entriesChangedEmitter.emit(change),
-    stopFollowingEntries.signal,
+    {
+      onAuthenticationChanged: () => authenticationChangedEmitter.emit(undefined),
+      onEntriesChanged: (change) => {
+        reportEntriesChanged(change, (c) => entriesChangedEmitter.emit(c));
+      },
+    },
+    stopFollowingEvents.signal,
   );
-  context.registrations.add(entriesChangedEmitter, async () => {
-    stopFollowingEntries.abort();
+  context.registrations.add(authenticationChangedEmitter, entriesChangedEmitter, async () => {
+    stopFollowingEvents.abort();
     return true;
   });
 
@@ -614,9 +651,6 @@ function launchFwLite(context: ExecutionActivationContext): string {
   // TODO: Instead of hardcoding the URL and port we should run it and find them in the output.
   const baseUrl = 'http://localhost:29348';
 
-  const dataDir = getFwLiteDataDir(platform);
-  const sep = platform === 'win32' ? '\\' : '/';
-  const authCacheFile = `${dataDir}${sep}msal.json`;
   fwLiteProcess = context.elevatedPrivileges.createProcess.spawn(
     context.executionToken,
     binaryPath,
@@ -624,11 +658,9 @@ function launchFwLite(context: ExecutionActivationContext): string {
       '--urls',
       baseUrl,
       '--FwLite:UpdateCheckCondition=Never',
-      '--FwLiteWeb:CorsAllowAny=true',
       '--FwLiteWeb:EnableFileLogging=false', // already piped to P.B (and triggers npm watch)
       '--FwLiteWeb:OpenBrowser=false',
-      `--LcmCrdt:ProjectPath=${dataDir}`,
-      `--Auth:CacheFileName=${authCacheFile}`,
+      `--FwLiteWeb:BaseDataDir=${getFwLiteDataDir(platform)}`,
       // Sign in via the user's default browser: an embedded login would be blocked by the
       // webview sandbox and/or Lexbox's frame-ancestors CSP.
       '--Auth:SystemWebViewLogin=true',

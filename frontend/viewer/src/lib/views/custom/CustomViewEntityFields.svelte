@@ -20,17 +20,14 @@
   const entity = $derived(getEntityConfig(entityType));
   const fieldIds = $derived(entityFieldIds(entityType));
 
-  function toCommittedFieldItems(next: IViewField[]): IViewField[] {
-    return next.filter((item) => item.fieldId in entity).map((item) => ({fieldId: item.fieldId}));
-  }
-
+  // Keeps ids this version doesn't know: a newer version stored them
   function toggle(fieldId: string, checked: boolean) {
     if (checked) {
       if (!items.some((item) => item.fieldId === fieldId)) {
-        items = toCommittedFieldItems([...items, {fieldId}]);
+        items = [...items, {fieldId}];
       }
     } else {
-      items = toCommittedFieldItems(items.filter((item) => item.fieldId !== fieldId));
+      items = items.filter((item) => item.fieldId !== fieldId);
     }
     onchange();
   }

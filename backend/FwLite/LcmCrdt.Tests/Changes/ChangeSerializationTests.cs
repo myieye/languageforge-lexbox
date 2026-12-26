@@ -4,6 +4,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Tests.Data;
 using MiniLcm.Media;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
 
 namespace LcmCrdt.Tests.Changes;
 
@@ -60,6 +61,47 @@ public class ChangeSerializationTests : BaseSerializationTest
         var json = JsonSerializer.Serialize(change, options);
         var newChange = JsonSerializer.Deserialize<IChange>(json, options);
         newChange.Should().BeEquivalentTo(change);
+    }
+
+    /// <summary>
+    /// An app keeps a change that it doesn't know as it came from the server, which is in camelCase. After its update, it has to read that from its database.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public void CanReadAChangeThatWasStoredByAnAppThatDidNotKnowIt(IChange change)
+    {
+        var received = JsonSerializer.Serialize(change, TestJsonOptions.Sync());
+        var oldAppOptions = new HarmonyConfig { UnknownChangeHandling = UnknownChangeHandling.Fallback }.JsonSerializerOptions;
+        var opaqueChange = JsonSerializer.Deserialize<IChange>(received, oldAppOptions);
+        opaqueChange.Should().BeOfType<OpaqueChange>();
+        var stored = JsonSerializer.Serialize(opaqueChange, oldAppOptions);
+
+        JsonSerializer.Deserialize<IChange>(stored, HarmonyJsonOptions).Should().BeEquivalentTo(change);
+        // and what the old app sends on reaches others, over HTTP
+        var sent = JsonSerializer.Serialize(JsonSerializer.Deserialize<IChange>(stored, oldAppOptions), TestJsonOptions.Sync());
+        JsonSerializer.Deserialize<IChange>(sent, TestJsonOptions.Sync()).Should().BeEquivalentTo(change);
+    }
+
+    /// <summary>The JSON comes from the database of an older build. Only the property names may be read without case, and not the keys of a dictionary</summary>
+    [Theory]
+    [InlineData("""{"$type":"CreateSenseChange","entryId":"e0000000-0000-4000-8000-000000000000","order":1,"definition":{"en":{"spans":[{"text":"plain ","ws":"en"},{"text":"bold","ws":"en","bold":"On"}]}},"gloss":{"en":"lower","en-x-Abc":"mixed","en-x-abc":"other"},"partOfSpeechId":null,"semanticDomains":[],"pictures":[],"entityId":"5e000000-0000-4000-8000-000000000000"}""")]
+    // An app that knew the type, but read it with case, keeps what it doesn't find behind the empty property
+    [InlineData("""{"$type":"CreateSenseChange","EntryId":"e0000000-0000-4000-8000-000000000000","Order":1,"Definition":null,"Gloss":null,"PartOfSpeechId":null,"SemanticDomains":null,"Pictures":null,"EntityId":"5e000000-0000-4000-8000-000000000000","definition":{"en":{"spans":[{"text":"plain ","ws":"en"},{"text":"bold","ws":"en","bold":"On"}]}},"gloss":{"en":"lower","en-x-Abc":"mixed","en-x-abc":"other"}}""")]
+    public void CanReadStoredCamelCase(string stored)
+    {
+        var change = JsonSerializer.Deserialize<IChange>(stored, HarmonyJsonOptions);
+        ShouldBeComplete(change);
+        ShouldBeComplete(JsonSerializer.Deserialize<IChange>(JsonSerializer.Serialize(change, HarmonyJsonOptions), HarmonyJsonOptions));
+        ShouldBeComplete(JsonSerializer.Deserialize<IChange>(JsonSerializer.Serialize(change, TestJsonOptions.Sync()), TestJsonOptions.Sync()));
+
+        static void ShouldBeComplete(IChange? change)
+        {
+            var sense = change.Should().BeOfType<CreateSenseChange>().Subject;
+            sense.EntityId.Should().Be(new Guid("5e000000-0000-4000-8000-000000000000"));
+            sense.EntryId.Should().Be(new Guid("e0000000-0000-4000-8000-000000000000"));
+            sense.Gloss!.Values.Should().BeEquivalentTo(new Dictionary<WritingSystemId, string> { ["en"] = "lower", ["en-x-Abc"] = "mixed", ["en-x-abc"] = "other" });
+            sense.Definition!["en"].Spans.Select(s => (s.Text, s.Bold)).Should().Equal(("plain ", null), ("bold", RichTextToggle.On));
+        }
     }
 
     [Fact]

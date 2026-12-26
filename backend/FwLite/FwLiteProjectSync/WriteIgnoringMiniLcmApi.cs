@@ -126,7 +126,7 @@ public partial class WriteIgnoringMiniLcmApi(IMiniLcmReadApi api) : IMiniLcmApi
         // Return only what a real create would persist; without this option those get dropped.
         if (options.IncludeComplexFormsAndComponents)
             return Task.FromResult(entry);
-        return Task.FromResult(entry with { Components = [], ComplexForms = [] });
+        return Task.FromResult(entry with { Components = [], ComplexForms = [], VariantOf = [], Variants = [] });
     }
 
     public async Task<Entry> UpdateEntry(Guid id, UpdateObjectInput<Entry> update)
@@ -142,6 +142,16 @@ public partial class WriteIgnoringMiniLcmApi(IMiniLcmReadApi api) : IMiniLcmApi
     public Task DeleteEntry(Guid id)
     {
         return Task.CompletedTask;
+    }
+
+    public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        return Task.FromResult(result);
+    }
+
+    public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        return Task.FromResult<Entry[]>([]);
     }
 
     public Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
@@ -318,6 +328,66 @@ public partial class WriteIgnoringMiniLcmApi(IMiniLcmReadApi api) : IMiniLcmApi
         return Task.CompletedTask;
     }
 
+    public Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        return Task.FromResult(variantType);
+    }
+
+    public async Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        return await api.GetVariantType(id) ?? throw NotFoundException.ForType<VariantType>(id);
+    }
+
+    public Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        return Task.FromResult(after);
+    }
+
+    public Task DeleteVariantType(Guid id)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task<Variant> CreateVariant(Variant variant)
+    {
+        return Task.FromResult(variant);
+    }
+
+    public Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        return Task.FromResult(after);
+    }
+
+    public Task DeleteVariant(Variant variant)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task AddVariantType(Variant variant, Guid variantTypeId)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task SubmitCreateVariant(Variant variant)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        return Task.CompletedTask;
+    }
+
     public Task<Publication> CreatePublication(Publication pub)
     {
         return Task.FromResult(pub);
@@ -409,4 +479,19 @@ public partial class WriteIgnoringMiniLcmApi(IMiniLcmReadApi api) : IMiniLcmApi
         return Task.CompletedTask;
     }
     #endregion
+
+    public Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
+    {
+        return Task.CompletedTask;
+    }
 }

@@ -177,6 +177,24 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         await _api.DeleteEntry(id);
     }
 
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        RecordMergeEntries(source.Id, target.Id, combinedSenses);
+        return await _api.MergeEntries(source, target, result, combinedSenses);
+    }
+
+    internal void RecordMergeEntries(Guid sourceId, Guid targetId, IReadOnlyDictionary<Guid, Guid>? combinedSenses)
+    {
+        RunRecords.Add(new RunRecord(nameof(MergeEntries),
+            $"Merge entry {sourceId} into {targetId}, senses: {string.Join(", ", (combinedSenses ?? new Dictionary<Guid, Guid>()).Select(c => $"{c.Key} into {c.Value}"))}"));
+    }
+
+    public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        RunRecords.Add(new RunRecord(nameof(UndoMergeEntries), $"Undo the merge of entry {mergedEntryId}"));
+        return await _api.UndoMergeEntries(mergedEntryId);
+    }
+
     public async Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
         RunRecords.Add(new RunRecord(nameof(RemoveComplexFormType), $"Remove complex form type {complexFormTypeId} from entry {entryId}"));
@@ -397,6 +415,78 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         await _api.AddComplexFormType(entryId, complexFormTypeId);
     }
 
+    public async Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        RunRecords.Add(new RunRecord(nameof(CreateVariantType), $"Create variant type {variantType.Name} ({variantType.Id})"));
+        return await _api.CreateVariantType(variantType);
+    }
+
+    public async Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        RunRecords.Add(new RunRecord(nameof(UpdateVariantType), $"Update variant type {id}, changes: {update.Summarize()}"));
+        return await _api.UpdateVariantType(id, update);
+    }
+
+    public async Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        RunRecords.Add(new RunRecord(nameof(UpdateVariantType), $"Update variant type {after.Id}"));
+        return await _api.UpdateVariantType(before, after, api);
+    }
+
+    public async Task DeleteVariantType(Guid id)
+    {
+        RunRecords.Add(new RunRecord(nameof(DeleteVariantType), $"Delete variant type {id}"));
+        await _api.DeleteVariantType(id);
+    }
+
+    public async Task<Variant> CreateVariant(Variant variant)
+    {
+        RunRecords.Add(new RunRecord(nameof(CreateVariant), $"Create variant {VariantLink(variant)}"));
+        return await _api.CreateVariant(variant);
+    }
+
+    public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        RunRecords.Add(new RunRecord(nameof(UpdateVariant), $"Update variant {VariantLink(after)}"));
+        return await _api.UpdateVariant(before, after, api);
+    }
+
+    public async Task DeleteVariant(Variant variant)
+    {
+        RunRecords.Add(new RunRecord(nameof(DeleteVariant), $"Delete variant {VariantLink(variant)}"));
+        await _api.DeleteVariant(variant);
+    }
+
+    public async Task AddVariantType(Variant variant, Guid variantTypeId)
+    {
+        RunRecords.Add(new RunRecord(nameof(AddVariantType), $"Add variant type {variantTypeId} to variant {VariantLink(variant)}"));
+        await _api.AddVariantType(variant, variantTypeId);
+    }
+
+    public async Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        RunRecords.Add(new RunRecord(nameof(RemoveVariantType), $"Remove variant type {variantTypeId} from variant {VariantLink(variant)}"));
+        await _api.RemoveVariantType(variant, variantTypeId);
+    }
+
+    public async Task SubmitCreateVariant(Variant variant)
+    {
+        RunRecords.Add(new RunRecord(nameof(SubmitCreateVariant), $"Create variant {VariantLink(variant)}"));
+        await _api.SubmitCreateVariant(variant);
+    }
+
+    public async Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        RunRecords.Add(new RunRecord(nameof(SubmitUpdateVariant), $"Update variant {VariantLink(variant)}, changes: {update.Summarize()}"));
+        await _api.SubmitUpdateVariant(variant, update);
+    }
+
+    public async Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        RunRecords.Add(new RunRecord(nameof(SubmitUpdateVariantType), $"Update variant type {id}, changes: {update.Summarize()}"));
+        await _api.SubmitUpdateVariantType(id, update);
+    }
+
     public async Task<Publication> CreatePublication(Publication pub)
     {
         RunRecords.Add(new RunRecord(nameof(CreatePublication), $"Create publication {pub.Name} ({pub.Id})"));
@@ -514,11 +604,41 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
     }
     #endregion
 
+    public async Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        RunRecords.AddRange(reversalEntries.Select(e => new RunRecord(nameof(CreateReversalEntries), $"Create reversal entry {ReversalEntryName(e)}")));
+        await _api.CreateReversalEntries(reversalEntries);
+    }
+
+    public async Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
+    {
+        RunRecords.AddRange(updates.Select(u => new RunRecord(nameof(UpdateReversalEntries), $"Update reversal entry {ReversalEntryName(u.Before)} to {ReversalEntryName(u.After)}")));
+        await _api.UpdateReversalEntries(updates);
+    }
+
+    public async Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
+    {
+        RunRecords.AddRange(ids.Select(id => new RunRecord(nameof(DeleteReversalEntries), $"Delete reversal entry {id}")));
+        await _api.DeleteReversalEntries(ids);
+    }
+
+    private static string ReversalEntryName(ReversalEntry entry)
+    {
+        return $"{entry.Form} ({entry.Id}, {entry.WritingSystem}, parent {OrNull(entry.ParentId)}, order {entry.Order}, " +
+            $"part of speech {OrNull(entry.PartOfSpeechId)}, senses [{string.Join(", ", entry.SenseIds)}])";
+    }
+
     // One component is joined to several complex forms, so it takes both entries to identify a link
     // (fwdata components carry no link id).
     private static string ComplexFormLink(ComplexFormComponent component)
     {
         return $"complex form {ComplexFormName(component)}, component {ComplexFormComponentName(component)} (link {OrNull(component.MaybeId)})";
+    }
+
+    private static string VariantLink(Variant variant)
+    {
+        var sense = variant.MainSenseId is null ? "" : $", sense {variant.MainSenseId}";
+        return $"{variant.VariantHeadword} ({variant.VariantEntryId}) of {variant.MainHeadword} ({variant.MainEntryId}{sense})";
     }
 
     private static string ComplexFormComponentName(ComplexFormComponent? component)

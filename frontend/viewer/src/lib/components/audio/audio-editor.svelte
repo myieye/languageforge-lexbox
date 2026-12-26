@@ -16,9 +16,10 @@
     audio: File;
     finalAudio: File | undefined;
     onDiscard: () => void;
+    saving?: boolean;
   };
 
-  let {audio, finalAudio = $bindable(undefined), onDiscard}: Props = $props();
+  let {audio, finalAudio = $bindable(undefined), onDiscard, saving = false}: Props = $props();
 
   let audioApi = $state<WaveSurfer>();
   let playing = $state(false);
@@ -105,12 +106,15 @@
       <Button onclick={() => downloadAudio()} disabled={!finalAudio} variant="secondary" icon="i-mdi-download"
         >{$t`Download`}</Button
       >
-      <Button variant="secondary" icon="i-mdi-close" onclick={onDiscard} disabled={!audio}>{$t`Discard`}</Button>
+      <Button variant="secondary" icon="i-mdi-close" onclick={onDiscard} disabled={!audio || saving}
+        >{$t`Discard`}</Button
+      >
       <Button
         icon={playing ? 'i-mdi-pause' : 'i-mdi-play'}
         onclick={() => (playing ? audioApi?.pause() : audioApi?.play())}
         disabled={!audioApi}
         size="icon"
+        title={playing ? $t`Pause` : $t`Play`}
       />
     </div>
   {/if}

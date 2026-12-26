@@ -11,7 +11,7 @@ namespace LcmCrdt.Tests;
 
 public class EntityCopyMethodTests
 {
-    private static readonly AutoFaker AutoFaker = new(AutoFakerDefault.Config);
+    private static readonly AutoFaker AutoFaker = new(AutoFakerDefault.MakeConfig(customFieldValues: true));
 
     public static IEnumerable<object[]> GetEntityTypes()
     {
@@ -62,7 +62,7 @@ public class EntityCopyMethodTests
         var original = new RichString([
             new RichSpan()
             {
-                Text = "test",
+                Text = "\uFFFC",
                 ObjData = new RichTextObjectData() { Type = RichTextObjectDataType.NameGuid, Value = "test" },
                 Tags = [Guid.NewGuid()]
             }

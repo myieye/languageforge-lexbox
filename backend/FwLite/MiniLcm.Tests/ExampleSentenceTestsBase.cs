@@ -106,6 +106,16 @@ public abstract class ExampleSentenceTestsBase : MiniLcmTestBase
         sense.ExampleSentences.Select(e => e.Id).Should().Equal([second.Id, _exampleSentenceId]);
     }
 
+    [Theory]
+    [InlineData(MoveKind.Reorder)]
+    [InlineData(MoveKind.Reparent)]
+    public async Task MoveExampleSentence_ToItsOwnSenseWithoutNeighbours_KeepsItOnce(MoveKind kind)
+    {
+        await Api.MoveExampleSentence(_entryId, _senseId, _exampleSentenceId, new BetweenPosition(null, null), kind);
+
+        (await Api.GetSense(_entryId, _senseId))!.ExampleSentences.Should().ContainSingle();
+    }
+
     [Fact]
     public async Task MoveExampleSentence_WrongSense_Throws()
     {
@@ -252,6 +262,69 @@ public abstract class ExampleSentenceTestsBase : MiniLcmTestBase
         var reloaded = await Api.GetExampleSentence(_entryId, _senseId, exampleId);
         reloaded.Should().NotBeNull();
         reloaded.Translations.Should().BeEmpty();
+    }
+
+    private static ExampleSentence ExampleWithoutTranslationIds() => new()
+    {
+        Id = Guid.NewGuid(),
+        Translations =
+        [
+            new Translation { Text = { { "en", new RichString("first", "en") } } },
+            new Translation { Text = { { "en", new RichString("second", "en") } } },
+        ]
+    };
+
+    private async Task AssertTranslationsHaveOwnIds(Guid entryId, int expectedCount)
+    {
+        var entry = await Api.GetEntry(entryId);
+        entry.Should().NotBeNull();
+        var ids = entry.Senses.SelectMany(s => s.ExampleSentences).SelectMany(e => e.Translations).Select(t => t.Id).ToArray();
+        ids.Should().HaveCount(expectedCount).And.OnlyHaveUniqueItems().And.NotContain(Guid.Empty);
+    }
+
+    [Fact]
+    public async Task CreateEntry_GivesTranslationsIds()
+    {
+        var entry = await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "entry" } },
+            Senses = [new Sense { ExampleSentences = [ExampleWithoutTranslationIds(), ExampleWithoutTranslationIds()] }]
+        });
+        await AssertTranslationsHaveOwnIds(entry.Id, 4);
+    }
+
+    [Fact]
+    public async Task CreateSense_GivesTranslationsIds()
+    {
+        await Api.CreateSense(_entryId, new Sense { Id = Guid.NewGuid(), ExampleSentences = [ExampleWithoutTranslationIds()] });
+        await AssertTranslationsHaveOwnIds(_entryId, 2);
+    }
+
+    [Fact]
+    public async Task CreateExampleSentence_GivesTranslationsIds()
+    {
+        await Api.CreateExampleSentence(_entryId, _senseId, ExampleWithoutTranslationIds());
+        await AssertTranslationsHaveOwnIds(_entryId, 2);
+    }
+
+    [Fact]
+    public async Task UpdateEntry_AddingAnExample_GivesTranslationsIds()
+    {
+        var before = await Api.GetEntry(_entryId);
+        var after = before!.Copy();
+        after.Senses[0].ExampleSentences.Add(ExampleWithoutTranslationIds());
+        await Api.UpdateEntry(before, after);
+        await AssertTranslationsHaveOwnIds(_entryId, 2);
+    }
+
+    [Fact]
+    public async Task UpdateEntry_AddingTranslationsToAnExample_GivesThemIds()
+    {
+        var before = await Api.GetEntry(_entryId);
+        var after = before!.Copy();
+        after.Senses[0].ExampleSentences[0].Translations = ExampleWithoutTranslationIds().Translations;
+        await Api.UpdateEntry(before, after);
+        await AssertTranslationsHaveOwnIds(_entryId, 2);
     }
 
     /// <summary>

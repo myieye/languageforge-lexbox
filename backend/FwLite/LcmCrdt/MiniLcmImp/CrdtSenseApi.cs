@@ -1,4 +1,5 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Objects;
@@ -36,7 +37,7 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         sense.Order = await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between);
-        await harmonyChangeWriter.AddChanges(await CreateSenseChanges(entryId, sense, repo.SemanticDomains).ToArrayAsync());
+        await harmonyChangeWriter.AddChanges(await CreateSenseChanges(entryId, sense, repo.SemanticDomains, await repo.GetKnownCustomFields([sense, .. sense.ExampleSentences])).ToArrayAsync());
     }
 
     public async Task<Sense> CreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
@@ -56,19 +57,21 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
     internal static async IAsyncEnumerable<IChange> CreateSenseChanges(Guid entryId,
         Sense sense,
-        IQueryable<SemanticDomain> semanticDomains)
+        IQueryable<SemanticDomain> semanticDomains,
+        KnownCustomFields customFields)
     {
-        sense.SemanticDomains = await semanticDomains
+        var domains = await semanticDomains
             .Where(sd => sense.SemanticDomains.Select(s => s.Id).Contains(sd.Id))
             .ToListAsync();
+        sense.SemanticDomains = [..domains.Select(sd => sd.ToReference())];
 
-        foreach (var change in NewSenseChanges(entryId, sense))
+        foreach (var change in NewSenseChanges(entryId, sense, customFields))
         {
             yield return change;
         }
     }
 
-    internal static IEnumerable<IChange> NewSenseChanges(Guid entryId, Sense sense)
+    internal static IEnumerable<IChange> NewSenseChanges(Guid entryId, Sense sense, KnownCustomFields customFields)
     {
         var pictureOrder = 1;
         foreach (var picture in sense.Pictures)
@@ -76,11 +79,13 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             picture.Order = pictureOrder++;
         }
         yield return new CreateSenseChange(sense, entryId);
+        foreach (var change in CrdtCustomFieldApi.NewObjectChanges(sense.Id, sense, customFields)) yield return change;
         var exampleOrder = 1;
         foreach (var exampleSentence in sense.ExampleSentences)
         {
             exampleSentence.Order = exampleOrder++;
             yield return new CreateExampleSentenceChange(exampleSentence, sense.Id);
+            foreach (var change in CrdtCustomFieldApi.NewObjectChanges(exampleSentence.Id, exampleSentence, customFields)) yield return change;
         }
     }
 
@@ -116,7 +121,7 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             return;
         }
         if (!await repo.Entries.AnyAsyncEF(e => e.Id == entryId)) throw NotFoundException.ForType<Entry>(entryId);
-        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, between)));
+        await MoveSenseWithItsLinks(repo, senseId, entryId, between);
     }
 
     public async Task SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind = MoveKind.Reorder)
@@ -131,7 +136,37 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             return;
         }
         // no target check: a deleted target entry is fine, the move change then deletes the sense (delete wins)
-        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, position)));
+        await MoveSenseWithItsLinks(repo, senseId, entryId, position);
+    }
+
+    /// <summary>
+    /// A component holds the entry of its sense, and a change can't edit other objects. So each one linked to the sense gets its own change,
+    /// in the same commit: otherwise it keeps the old entry, and goes when that entry is deleted.
+    /// </summary>
+    private async Task MoveSenseWithItsLinks(MiniLcmRepository repo, Guid senseId, Guid entryId, BetweenPosition between)
+    {
+        List<IChange> changes = [new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, between))];
+        await foreach (var id in repo.ComplexFormComponents.Where(c => c.ComponentSenseId == senseId).Select(c => c.Id).AsAsyncEnumerable())
+            changes.Add(new MoveComponentWithSenseChange(id));
+        await harmonyChangeWriter.AddChanges(changes);
+    }
+
+    /// <summary>
+    /// A link that was added on one device while its sense moved on another keeps the sense's old entry.
+    /// The conditions match those of the changes, so nothing is left to do the next time.
+    /// </summary>
+    /// <returns>how many links didn't have the entry of their sense</returns>
+    public async Task<int> MoveLinksToTheirSensesEntry()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var componentIds = await AsyncExtensions.ToArrayAsync(
+            from c in repo.ComplexFormComponents
+            from s in repo.Senses.Where(s => s.Id == c.ComponentSenseId)
+            where s.EntryId != c.ComponentEntryId && s.EntryId != c.ComplexFormEntryId
+            select c.Id);
+        if (componentIds.Length == 0) return 0;
+        await harmonyChangeWriter.AddChanges(componentIds.Order().Select(id => new MoveComponentWithSenseChange(id)));
+        return componentIds.Length;
     }
 
     private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)

@@ -11,6 +11,7 @@
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {SortField} from '$lib/dotnet-types';
+  import {onEditorCommit} from '$lib/components/editor/editor-root.svelte';
   import NewEntryButton from './NewEntryButton.svelte';
   import {resource, watch} from 'runed';
   import {Button, buttonVariants} from '$lib/components/ui/button';
@@ -31,7 +32,8 @@
   import {DEFAULT_DEBOUNCE_TIME} from '$lib/utils/time';
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
-  import {linkLabel, senseLabelInEntry} from './sense-ref';
+  import LinkLabel from './LinkLabel.svelte';
+  import {linkLabelParts} from './sense-ref';
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
@@ -44,6 +46,8 @@
     disableEntry?: ((entry: IEntry) => false | { reason: string, disableSenses?: true }) | undefined;
     disableSense?: ((sense: ISense, entry: IEntry) => false | string) | undefined;
     mode?: 'entries-and-senses' | 'only-entries';
+    /** Resolves to the reason why the selection can't be picked: the dialog shows it and stays open */
+    refuse?: (selection: EntrySenseSelection) => Promise<string | undefined>;
     pick?: (selection: EntrySenseSelection) => void;
     trigger?: DialogTriggerProps['child'];
   }
@@ -55,6 +59,7 @@
     disableEntry,
     disableSense,
     mode = 'entries-and-senses',
+    refuse,
     pick,
     trigger,
   }: Props = $props();
@@ -63,10 +68,8 @@
   let selectedEntry: IEntry | undefined = $state(undefined);
   let selectedSense: ISense | undefined = $state(undefined);
   let isEntryOrSenseOpen = $state(false);
-  const collapsedSelectionPreview = $derived.by(() => selectedEntry && linkLabel(
-    writingSystemService.viewBestHeadwordWithHomograph(selectedEntry, viewService.currentView),
-    senseLabelInEntry(writingSystemService, viewService.currentView, selectedEntry, selectedSense?.id),
-  ));
+  const collapsedSelectionPreview = $derived.by(() => selectedEntry
+    && linkLabelParts(writingSystemService, viewService.currentView, selectedEntry, selectedSense?.id));
 
   const api = useMiniLcmApi();
   let search = $state('');
@@ -84,9 +87,12 @@
     });
   }, {initialValue: [], debounce: DEFAULT_DEBOUNCE_TIME});
   const displayedEntries = $derived(searchResource.current?.slice(0, displayCount) ?? []);
-  $effect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-    searchResource.current;
+  // A search that finishes after the word was added can include it
+  const listedEntries = $derived([
+    ...displayedEntries,
+    ...addedEntries.filter(added => !displayedEntries.some(entry => entry.id === added.id)),
+  ]);
+  watch(() => search, () => {
     addedEntries = [];
   });
 
@@ -102,10 +108,34 @@
     fetchCount += PAGE_SIZE;
   }
 
-  function onPick() {
-    pick?.({entry: selectedEntry!, sense: selectedSense});
+  let checking = $state(false);
+  let refusal = $state<string>();
+  watch([() => selectedEntry, () => selectedSense], () => {
+    refusal = undefined;
+    checking = false;
+  });
+
+  async function onPick() {
+    const selection = {entry: selectedEntry!, sense: selectedSense};
+    // The user can close the dialog or select something else meanwhile
+    const isCurrent = () => open && selectedEntry === selection.entry && selectedSense === selection.sense;
+    if (refuse) {
+      checking = true;
+      try {
+        const reason = await refuse(selection);
+        if (!isCurrent()) return;
+        refusal = reason;
+      } finally {
+        if (isCurrent()) checking = false;
+      }
+      if (refusal) return;
+    }
+    pick?.(selection);
     open = false;
   }
+
+  // Another entry is about to be shown, e.g. after going back: what is picked would be linked to that one
+  onEditorCommit(() => (open = false));
 
   $effect(() => {
     if (!open) {
@@ -118,6 +148,7 @@
     selectedEntry = undefined;
     selectedSense = undefined;
     addedEntries = [];
+    refusal = undefined;
   }
 
   // async function onClickAddSense(entry: IEntry): Promise<void> {
@@ -136,6 +167,7 @@
       wsId: writingSystemService.viewVernacularNoAudio(viewService.currentView)[0]?.wsId,
     });
     selectedEntry = entry;
+    selectedSense = undefined;
     if (entry) {
       addedEntries = [entry];
     }
@@ -171,9 +203,9 @@
     </Dialog.Header>
 
     <div class="space-y-2">
-      {#each [...displayedEntries, ...addedEntries] as entry (entry.id)}
+      {#each listedEntries as entry (entry.id)}
         {@const disabledEntry = disableEntry?.(entry)}
-        <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry === entry} onclick={() => select(entry)}>
+        <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry?.id === entry.id} onclick={() => select(entry)}>
           {#snippet badge()}
             {#if disabledEntry}
               <Badge variant="outline" class="border-destructive text-destructive">
@@ -217,16 +249,16 @@
       {/if}
     </div>
 
-    <Dialog.Footer class="sticky bottom-0 gap-0 flex-col! items-stretch! bg-background border rounded rounded-b-none border-b-0 scale-[1.02] overflow-x-hidden h-fit">
+    <Dialog.Footer class="sticky bottom-0 -mx-6 gap-0 flex-col! items-stretch! bg-background border-t overflow-x-hidden h-fit">
       {#if !onlyEntries && selectedEntry}
         {@const disabledEntry = disableEntry?.(selectedEntry)}
-        <div class="pointer-events-auto px-2 pt-2 max-w-full max-h-[min(calc(100cqh-13rem),20rem)] overflow-y-auto overscroll-contain">
+        <div class="pointer-events-auto px-6 pt-2 max-w-full max-h-[min(calc(100cqh-13rem),20rem)] overflow-y-auto overscroll-contain">
           <Collapsible.Root bind:open={isEntryOrSenseOpen}>
             <Collapsible.Trigger class={cn(buttonVariants({variant: 'ghost', size: 'sm'}), 'w-full justify-between text-muted-foreground')}>
-              <span class="flex items-center gap-1.5 truncate">
-                <span>{pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}</span>
-                <span class="text-foreground truncate">
-                  {collapsedSelectionPreview}
+              <span class="flex items-center gap-1.5 min-w-0">
+                <span class="shrink-0">{pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}</span>
+                <span class="text-foreground min-w-0">
+                  {#if collapsedSelectionPreview}<LinkLabel parts={collapsedSelectionPreview} />{/if}
                 </span>
               </span>
               <Icon icon={isEntryOrSenseOpen ? 'i-mdi-chevron-down' : 'i-mdi-chevron-up'} class="size-5"/>
@@ -272,12 +304,15 @@
           </button>-->
         </div>
       {/if}
+      {#if refusal}
+        <p role="alert" class="px-4 pt-4 text-sm text-destructive wrap-break-word">{refusal}</p>
+      {/if}
       <SubmitOrCancel
-        canSubmit={!!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
+        canSubmit={!checking && !refusal && !!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
         onCancel={() => open = false}
         onSubmit={onPick}
         submitLabel={$t`Select ${selectedSense ? pt($t`Sense`, $t`Meaning`, viewService.currentView) : pt($t`Entry`, $t`Word`, viewService.currentView)}`}
-        class="p-4"
+        class="px-6 py-4"
       />
 
     </Dialog.Footer>

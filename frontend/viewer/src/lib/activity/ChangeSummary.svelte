@@ -1,7 +1,7 @@
 <script lang="ts">
   import {T, t} from 'svelte-i18n-lingui';
   import {Icon} from '$lib/components/ui/icon';
-  import {getEntityConfig} from '$lib/views/entity-config';
+  import {findField} from '$lib/views/entity-config';
   import {pt, tvt, type ViewText} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useWritingSystemService} from '$project/data';
@@ -9,8 +9,9 @@
   import type {IActivityChangeInfo} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityChangeInfo';
   import type {IActivityEntryName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityEntryName';
   import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
+  import {UNKNOWN_CHANGE} from './change-labels';
   import {senseText} from './change-header';
-  import {subjectLead, type BulkNoun, type ChangeFact, type CollectionKind, type ObjectKind, type SummaryEntity} from './change-summary';
+  import {objectFieldLabel, subjectLead, type BulkNoun, type ChangeFact, type CollectionKind, type ObjectKind, type SummaryEntity} from './change-summary';
 
   // `grouped`: this line renders under an entry-group header (see ActivityView), which already names the entry.
   let {fact, info, grouped = false}: {
@@ -27,7 +28,7 @@
   // there the subject is the *parent* entry, so we want it as a leading chip — "gwa₁ · Added sense apple".
   const selfNaming = $derived(
     (fact.kind === 'create' && fact.entity === 'entry')
-    || fact.kind === 'createObject' || fact.kind === 'editObject'
+    || fact.kind === 'restoreEntry' || fact.kind === 'createObject' || fact.kind === 'editObject'
     || fact.kind === 'editObjectField' || fact.kind === 'deleteObject' || fact.kind === 'delete',
   );
 
@@ -45,8 +46,7 @@
   }
 
   function fieldLabel(entity: SummaryEntity, fieldId: string): string {
-    const config = getEntityConfig(entity) as Record<string, {label?: ViewText}>;
-    const label = config[fieldId]?.label;
+    const label = findField(entity, fieldId)?.label;
     return label ? resolve(label) : fieldId;
   }
 
@@ -80,9 +80,12 @@
       semanticDomains: $t`semantic domains`,
       publications: $t`publications`,
       complexFormTypes: $t`complex form types`,
+      variantTypes: $t`variant types`,
       morphTypes: $t`morph types`,
       writingSystems: $t`writing systems`,
+      reversalEntries: $t`reversal entries`,
       customViews: $t`custom views`,
+      customFields: $t`custom fields`,
       plugins: $t`plugins`,
     };
     return nouns[noun];
@@ -105,10 +108,13 @@
       semanticDomain: $t`semantic domain`,
       publication: $t`publication`,
       complexFormType: $t`complex form type`,
+      variantType: $t`variant type`,
       writingSystem: $t`writing system`,
       plugin: $t`plugin`,
       morphType: $t`morph type`,
+      reversalEntry: $t`reversal entry`,
       customView: $t`custom view`,
+      customFieldDefinition: $t`custom field`,
     };
     return nouns[object];
   }
@@ -200,6 +206,8 @@
     {@const name = fact.label}
     {$t`Added ${entityNoun('example')}`}{#if name}{@render nameToken(name, 0, true)}{:else if fact.audioOnly}{@render audioNote()}{/if}
   {/if}
+{:else if fact.kind === 'restoreEntry'}
+  {$t`Restored ${entityNoun('entry')}`}{#if entry}{@render entryToken(entry, true)}{:else}{@render noHeadword()}{/if}
 {:else if fact.kind === 'delete'}
   <!-- A deleted sense is named in the target (it has no position left); a deleted example by its parent sense -->
   {#if fact.entity === 'entry' && entry}{$t`Deleted ${entityNoun('entry')}`}{@render entryToken(entry, true)}
@@ -217,8 +225,15 @@
     {$t`Added component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {:else}{$t`Removed component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {/if}
+{:else if fact.kind === 'variantLink'}
+  {#if fact.action === 'add'}{$t`Linked as a variant of`}{:else if fact.action === 'remove'}{$t`Unlinked as a variant of`}{:else}{$t`Edited the link as a variant of`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}&nbsp;–{/if}
+{:else if fact.kind === 'variantType'}
+  {#if fact.action === 'add'}{$t`Added variant type`}{:else}{$t`Removed variant type`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
+{:else if fact.kind === 'customFieldText'}
+  {@const label = info?.target?.text ?? $t`custom field`}
+  {fact.action === 'clear' ? $t`Cleared ${label}` : $t`Changed ${label}`}{#if fact.ws}{@render wsAbbr(fact.ws)}{/if}
 {:else if fact.kind === 'setDefaultTranslation'}
-  {$t`Set default translation`}
+  {$t`Repaired translation`}
 {:else if fact.kind === 'createObject'}
   {@const name = info?.objectName ?? fact.label}
   {$t`Created ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}
@@ -227,7 +242,8 @@
   {$t`Edited ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}
 {:else if fact.kind === 'editObjectField'}
   {@const objectType = capitalize(objectNoun(fact.object))}
-  {objectType}{#if info?.objectName}{@render nameToken(info.objectName, 0, true)}{/if}{#if fact.cleared}{$t`Cleared ${fact.field}`}{#if fact.ws}{@render wsAbbr(fact.ws)}{/if}{:else if fact.value !== undefined}{@const value = fact.value}{#if fact.ws}<T msg="Set # to #" cmt="First # is a field label plus writing-system abbreviation, second # is the new value">{fact.field}{@render wsAbbr(fact.ws)}{#snippet second()}{@render chip(value, true)}{/snippet}</T>{:else}{$t`Set ${fact.field} to`}{@render chip(value)}{/if}{:else}{$t`Changed ${fact.field}`}{/if}
+  {@const field = $t(objectFieldLabel(fact.object, fact.field) ?? fact.field)}
+  {objectType}{#if info?.objectName}{@render nameToken(info.objectName, 0, true)}{/if}{#if fact.cleared}{$t`Cleared ${field}`}{#if fact.ws}{@render wsAbbr(fact.ws)}{/if}{:else if fact.value !== undefined}{@const value = fact.value}{#if fact.ws}<T msg="Set # to #" cmt="First # is a field label plus writing-system abbreviation, second # is the new value">{field}{@render wsAbbr(fact.ws)}{#snippet second()}{@render chip(value, true)}{/snippet}</T>{:else}{$t`Set ${field} to`}{@render chip(value)}{/if}{:else}{$t`Changed ${field}`}{/if}
 {:else if fact.kind === 'deleteObject'}
   {$t`Deleted ${objectNoun(fact.object)}`}{#if info?.objectName}{@render nameToken(info.objectName, 0, true)}{/if}
 {:else if fact.kind === 'sensePicture'}
@@ -238,11 +254,13 @@
   {$t`Created ${fact.count} ${bulkNoun(fact.noun)}`}
 {:else if fact.kind === 'mediaResource'}
   {@const noun = fact.audio ? $t`audio recording` : $t`media file`}
-  {#if fact.action === 'delete'}{$t`Deleted ${noun}`}{:else if fact.action === 'upload'}{$t`Uploaded ${noun}`}{:else}{$t`Added ${noun}`}{/if}{#if fact.audio}{@render audioNote()}{/if}
+  {#if fact.action === 'delete'}{$t`Deleted ${noun}`}{:else if fact.action === 'update'}{$t`Edited ${noun}`}{:else if fact.action === 'upload'}{$t`Uploaded ${noun}`}{:else}{$t`Added ${noun}`}{/if}{#if fact.audio}{@render audioNote()}{/if}
 {:else if fact.kind === 'comment'}
   {#if fact.action === 'add'}{$t`Added comment`}{:else if fact.action === 'edit'}{$t`Edited comment`}{:else}{$t`Deleted comment`}{/if}{#if fact.text}{@render chip(fact.text)}{/if}
 {:else if fact.kind === 'commentThread'}
-  {#if fact.action === 'close'}{$t`Closed comment thread`}{:else if fact.action === 'reopen'}{$t`Reopened comment thread`}{:else}{$t`Deleted comment thread`}{/if}
+  {#if fact.action === 'close'}{$t`Resolved conversation`}{:else if fact.action === 'reopen'}{$t`Reopened conversation`}{:else}{$t`Deleted conversation`}{/if}
+{:else if fact.kind === 'edit'}
+  {$t`Edited ${entityNoun(fact.entity)}`}
 {:else}
-  {fact.text}
+  {pt($tvt(UNKNOWN_CHANGE), viewService.currentView)}
 {/if}

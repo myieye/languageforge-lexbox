@@ -5,12 +5,21 @@ import type {IFwEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Even
 import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
 import type {IEntriesChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IEntriesChangedEvent';
 import type {ICommentsChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ICommentsChangedEvent';
+import type {IPartsOfSpeechChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IPartsOfSpeechChangedEvent';
 import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import {onDestroy} from 'svelte';
 import {delay} from '$lib/utils/time';
 import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
+import type {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
 import type {IProjectRoleChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectRoleChangedEvent';
+
+declare global {
+  interface Window {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- Blazor's own name
+    Blazor?: {defaultReconnectionHandler?: {onConnectionUp(): void}};
+  }
+}
 
 export enum CloseReason {
   User = 0,
@@ -25,11 +34,15 @@ export class EventBus {
   private _onEvent = new Set<(event: IFwEvent) => void>();
   private _onProjectClosed = new Set<(reason: CloseReason) => void>();
   #jsEventListener: IJsEventListener;
+  #readNumber = 1;
+  #currentLoop = 0;
 
   private _lastEventCache: Record<string, Partial<Record<FwEventType, IFwEvent>>> = {};
   constructor() {
     this.#jsEventListener = useService(DotnetService.JsEventListener);
     void this.eventLoop(this.#jsEventListener);
+    // The read that was waiting may never be answered, so a new loop asks for the same events again.
+    onBackendReconnected(() => void this.eventLoop(this.#jsEventListener));
     this.onEvent(event => {
       if (isProjectEvent(event)) {
         this._lastEventCache[event.project.name] ??= {};
@@ -39,17 +52,24 @@ export class EventBus {
   }
 
   private async eventLoop(jsEventListener: IJsEventListener) {
+    const loop = ++this.#currentLoop;
     let failures = 0;
     while (true) {
       let events: IFwEvent[];
       try {
-        events = await jsEventListener.nextEventsAsync();
+        events = await jsEventListener.nextEventsAsync(this.#readNumber);
+        if (loop !== this.#currentLoop) return;
+        this.#readNumber++;
         failures = 0;
       } catch (error) {
+        if (loop !== this.#currentLoop) return;
+        // Not repeated: if the events can't be sent, they never will be.
+        this.#readNumber++;
         // One failed read must not end event delivery for the rest of the session, so keep reading.
         // Only the first failure in a row goes to the global error handler, so a lasting outage is one toast.
         if (failures++ === 0) setTimeout(() => { throw error; });
         await delay(Math.min(1000 * failures, 10_000));
+        if (loop !== this.#currentLoop) return;
         continue;
       }
       // An empty batch means the listener was disposed.
@@ -108,6 +128,15 @@ export class EventBus {
     });
   }
 
+  /** Not tied to a component's lifecycle: the caller must call the returned unsubscribe. Only CRDT projects can be deleted. */
+  public onProjectDeleted(projectCode: string, callback: () => void): () => void {
+    return this.onEvent(event => {
+      if (isProjectEvent(event) && event.project.name === projectCode && event.event.type === FwEventType.ProjectDeleted) {
+        callback();
+      }
+    });
+  }
+
   public getLastEvent<T extends IFwEvent>(projectCode: string, eventType: FwEventType): T | undefined {
     return this._lastEventCache[projectCode]?.[eventType] as T;
   }
@@ -115,6 +144,17 @@ export class EventBus {
   public notifyEntryUpdated(entry: IEntry) {
     console.error('notifyEntryUpdated, no longer supported', entry);
   }
+}
+
+/** Only the web version has a connection to lose; in the apps the backend is in-process and Blazor has no such handler. */
+function onBackendReconnected(callback: () => void): void {
+  const handler = window.Blazor?.defaultReconnectionHandler;
+  if (!handler) return;
+  const onConnectionUp = handler.onConnectionUp.bind(handler);
+  handler.onConnectionUp = () => {
+    onConnectionUp();
+    callback();
+  };
 }
 
 export class ProjectEventBus {
@@ -132,6 +172,18 @@ export class ProjectEventBus {
 
   public notifyEntryUpdated(entry: IEntry) {
     this.notifyProjectEvent({changedEntryIds: [entry.id], deletedEntryIds: [], type: FwEventType.EntriesChanged, isGlobal: false} satisfies IEntriesChangedEvent);
+  }
+
+  public notifySync(status: SyncStatus) {
+    this.notifyProjectEvent({status, type: FwEventType.Sync, isGlobal: false} satisfies ISyncEvent);
+  }
+
+  public notifyCommentsChanged(readStatusOnly = false) {
+    this.notifyProjectEvent({readStatusOnly, type: FwEventType.CommentsChanged, isGlobal: false} satisfies ICommentsChangedEvent);
+  }
+
+  public notifyWritingSystemsChanged() {
+    this.notifyProjectEvent({type: FwEventType.WritingSystemsChanged, isGlobal: false});
   }
 
   private notifyProjectEvent<T extends IFwEvent>(event: T) {
@@ -178,6 +230,21 @@ export class ProjectEventBus {
     });
   }
 
+  public onPartsOfSpeechChanged(callback: (event: IPartsOfSpeechChangedEvent) => void) {
+    this.onProjectEvent(event => {
+      if (isPartsOfSpeechChangedEvent(event)) {
+        callback(event);
+      }
+    });
+  }
+
+  // One callback per sync that brought any; consumers re-query.
+  public onWritingSystemsChanged(callback: () => void) {
+    this.onProjectEvent(event => {
+      if (event.type === FwEventType.WritingSystemsChanged) callback();
+    });
+  }
+
   public onSync(callback: (event: ISyncEvent) => void) {
     const lastEvent = this.eventBus.getLastEvent<ISyncEvent>(this.projectCode, FwEventType.Sync);
     if (lastEvent) callback(lastEvent);
@@ -214,6 +281,10 @@ function isEntriesChangedEvent(event: IFwEvent): event is IEntriesChangedEvent {
 
 function isCommentsChangedEvent(event: IFwEvent): event is ICommentsChangedEvent {
   return event.type === FwEventType.CommentsChanged;
+}
+
+function isPartsOfSpeechChangedEvent(event: IFwEvent): event is IPartsOfSpeechChangedEvent {
+  return event.type === FwEventType.PartsOfSpeechChanged;
 }
 
 function isProjectEvent(event: IFwEvent): event is IProjectEvent {

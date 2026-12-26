@@ -68,7 +68,12 @@
         "Components": [],
         "ComplexForms": [],
         "ComplexFormTypes": [],
-        "PublishIn": []
+        "VariantOf": [],
+        "Variants": [],
+        "PublishIn": [],
+        "CustomFields": {
+          "Texts": {}
+        }
       }
     },
     "References": [],
@@ -97,6 +102,9 @@
           }
         },
         "Translations": [],
+        "CustomFields": {
+          "Texts": {}
+        },
         "SenseId": "Guid_11"
       }
     },
@@ -314,7 +322,10 @@
         },
         "SemanticDomains": [],
         "ExampleSentences": [],
-        "Pictures": []
+        "Pictures": [],
+        "CustomFields": {
+          "Texts": {}
+        }
       }
     },
     "References": [

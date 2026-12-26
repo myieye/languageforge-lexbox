@@ -57,21 +57,26 @@ public class SyncFixture : IAsyncLifetime
     protected static readonly string DefaultVernacularWritingSystem = "en";
     private readonly string _projectName;
     private readonly string _projectFolder;
+    private readonly bool _mockFwProjectLoader;
     private readonly IDisposable _cleanup;
     private static readonly Lock _preCleanupLock = new();
     private static readonly HashSet<string> _preCleanupDone = [];
 
-    public static SyncFixture Create([CallerMemberName] string projectName = "", [CallerMemberName] string projectFolder = "") => new(projectName, projectFolder);
+    public static SyncFixture Create([CallerMemberName] string projectName = "", [CallerMemberName] string projectFolder = "", bool mockFwProjectLoader = true,
+        Action<IServiceCollection>? configureServices = null) =>
+        new(projectName, projectFolder, mockFwProjectLoader, configureServices);
 
-    private SyncFixture(string projectName, string projectFolder)
+    private SyncFixture(string projectName, string projectFolder, bool mockFwProjectLoader = true, Action<IServiceCollection>? configureServices = null)
     {
         // projectName doubles as the CRDT project code and must satisfy CrdtProjectsService.ProjectCode()
         // (lowercase letters, digits, '-'). It can arrive as a [CallerMemberName] test name (PascalCase,
         // underscores), so normalise it.
         _projectName = CrdtProjectsService.SanitizeProjectCode(projectName);
         _projectFolder = projectFolder;
+        _mockFwProjectLoader = mockFwProjectLoader;
         var crdtServices = new ServiceCollection()
-            .AddSyncServices(projectFolder);
+            .AddSyncServices(projectFolder, mockFwProjectLoader);
+        configureServices?.Invoke(crdtServices);
         var rootServiceProvider = crdtServices.BuildServiceProvider();
         _cleanup = Defer.Action(() => rootServiceProvider.Dispose());
         _services = rootServiceProvider.CreateAsyncScope();
@@ -99,8 +104,9 @@ public class SyncFixture : IAsyncLifetime
             .ProjectsFolder;
         Directory.CreateDirectory(projectsFolder);
         var fwDataProject = new FwDataProject(_projectName, projectsFolder);
-        _services.ServiceProvider.GetRequiredService<IProjectLoader>()
+        var cache = _services.ServiceProvider.GetRequiredService<IProjectLoader>()
             .NewProject(fwDataProject, "en", DefaultVernacularWritingSystem);
+        if (!_mockFwProjectLoader) cache.Dispose();
         FwDataApi = _services.ServiceProvider.GetRequiredService<FwDataFactory>().GetFwDataMiniLcmApi(fwDataProject, false);
 
         var crdtProjectsFolder =

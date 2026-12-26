@@ -1,6 +1,8 @@
 import {useProjectContext} from '$project/project-context.svelte';
 import type {IEntry} from '$lib/dotnet-types';
 import {useWritingSystemService, type WritingSystemService} from '$project/data';
+import type {AudioOfferOptions, AudioOfferResult} from '$lib/components/audio/OfferAudioDialog.svelte';
+import type {FieldAudioRequest} from '$lib/components/audio/field-audio.svelte';
 import type {DeleteDialogOptions} from '$lib/entry-editor/DeleteDialog.svelte';
 import type {EntryTemplate, SenseTemplate} from '$lib/entry-editor/NewEntryDialog.svelte';
 
@@ -25,9 +27,19 @@ export class DialogsService {
     this.#invokeNewEntryDialog = dialog;
   }
 
+  #invokeFieldAudioDialog: undefined | ((request: FieldAudioRequest) => void);
+  set invokeFieldAudioDialog(dialog: ((request: FieldAudioRequest) => void) | undefined) {
+    this.#invokeFieldAudioDialog = dialog;
+  }
+
   #invokeManageCustomViews: undefined | (() => void);
   set invokeManageCustomViews(dialog: (() => void) | undefined) {
     this.#invokeManageCustomViews = dialog;
+  }
+
+  #invokeOfferAudio: undefined | ((options?: AudioOfferOptions) => Promise<AudioOfferResult>);
+  set invokeOfferAudio(dialog: ((options?: AudioOfferOptions) => Promise<AudioOfferResult>) | undefined) {
+    this.#invokeOfferAudio = dialog;
   }
 
   /** `search.wsId` is the writing system the search text was typed in; it defaults to the project's default vernacular. */
@@ -46,6 +58,17 @@ export class DialogsService {
   async promptDelete(subject: string, subjectDescription?: string, options?: DeleteDialogOptions): Promise<boolean> {
     if (!this.#invokeDeleteDialog) throw new Error('No delete dialog');
     return this.#invokeDeleteDialog(subject, subjectDescription, options);
+  }
+
+  addFieldAudio(request: FieldAudioRequest): void {
+    if (!this.#invokeFieldAudioDialog) throw new Error('No audio dialog');
+    this.#invokeFieldAudioDialog(request);
+  }
+
+  /** Turns on audio, or says who can. Resolves when the dialog has closed. */
+  async offerAudio(options?: AudioOfferOptions): Promise<AudioOfferResult> {
+    if (!this.#invokeOfferAudio) throw new Error('No audio offer dialog');
+    return this.#invokeOfferAudio(options);
   }
 
   openManageCustomViews(): void {

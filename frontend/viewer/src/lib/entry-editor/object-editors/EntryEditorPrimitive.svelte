@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
-  import {MorphTypeKind, type IEntry} from '$lib/dotnet-types';
+  import {MorphTypeKind, type IEntry, type IWritingSystem} from '$lib/dotnet-types';
   import {objectTemplateAreas, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
   import {entityConfig, type EntryFieldId} from '../../views/entity-config';
@@ -9,12 +9,14 @@
   import {MultiSelect, MultiWsInput, RichMultiWsInput, Select, type WsInputNote} from '$lib/components/field-editors';
   import ComplexFormComponents from '../field-editors/ComplexFormComponents.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
+  import VariantLinks from '../field-editors/VariantLinks.svelte';
   import type {EditorSubGridProps} from '$lib/components/editor/editor-sub-grid.svelte';
   import {mergeProps} from 'bits-ui';
   import {initSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
   import type {Snippet} from 'svelte';
   import {tvt} from '$lib/views/view-text';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
+  import {morphTypeChangeProblem} from '$project/data/morph-type-change';
   import {morphTypeGroup, morphTypeGroupIndex} from '$project/data/morph-type-groups';
   import {t} from 'svelte-i18n-lingui';
 
@@ -25,9 +27,13 @@
     modalMode?: boolean;
     onchange?: (entry: IEntry, field: EntryFieldId) => void;
     publishInDescription?: Snippet;
-    /** Changing the morph type later can leave the lexeme form's markers inconsistent, so only a new entry may set it */
+    /** A new entry can get any morph type, an existing one only those FieldWorks can change it to without losing data */
     newEntry?: boolean;
+    /** Shows that the word could be recorded when the project has no audio */
+    offerAudio?: boolean;
     lexemeFormNotes?: Partial<Record<string, WsInputNote>>;
+    /** Defaults to the view's vernacular writing systems */
+    lexemeFormWs?: IWritingSystem[];
   }
 
   const {
@@ -38,7 +44,9 @@
     modalMode = false,
     publishInDescription,
     newEntry = false,
+    offerAudio = false,
     lexemeFormNotes,
+    lexemeFormWs,
     ...rest
   }: Props = $props();
 
@@ -55,11 +63,22 @@
 
   const entryFields = $derived(viewService.currentView.entryFields);
   const fields = $derived(fieldRecord(entryFields));
+  const lexemeFormWritingSystems = $derived(lexemeFormWs ?? writingSystemService.viewVernacular(viewService.currentView));
   const morphTypeOptions = $derived(morphTypes.current
     .filter(mt => mt.kind !== MorphTypeKind.Unknown)
     .map(mt => ({mt, group: morphTypeGroupIndex(mt.kind), label: morphTypeLabel(mt, writingSystemService)}))
     .toSorted((a, b) => a.group - b.group || a.label.localeCompare(b.label))
     .map(({mt}) => mt));
+
+  function morphTypeDisabledReason(kind: MorphTypeKind): string | undefined {
+    if (newEntry) return undefined;
+    switch (morphTypeChangeProblem(entry, kind)) {
+      case 'unsupported': return $t`Only possible in FieldWorks Classic`;
+      case 'hasComponents': return $t`Remove the components first`;
+    }
+  }
+  const canChangeMorphType = $derived(morphTypeOptions
+    .some(mt => mt.kind !== entry.morphType && !morphTypeDisabledReason(mt.kind)));
 </script>
 
 <Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(entryFields) } })}>
@@ -72,7 +91,8 @@
           {readonly}
           {autofocus}
           notes={lexemeFormNotes}
-          writingSystems={writingSystemService.viewVernacular(viewService.currentView)} />
+          {offerAudio}
+          writingSystems={lexemeFormWritingSystems} />
     </Editor.Field.Body>
   </Editor.Field.Root>
 
@@ -85,7 +105,8 @@
         labelSelector={(mt) => morphTypeLabel(mt, writingSystemService)}
         idSelector="id"
         groupSelector={(mt) => $t(morphTypeGroup(mt.kind).label)}
-        readonly={readonly || !newEntry}
+        disabledReason={(mt) => morphTypeDisabledReason(mt.kind)}
+        readonly={readonly || !canChangeMorphType}
         onchange={(mt) => {
           if (!mt) return;
           entry.morphType = mt.kind;
@@ -101,6 +122,7 @@
           onchange={() => onFieldChanged('citationForm')}
           bind:value={entry.citationForm}
           {readonly}
+          autofocus={autofocus && !fields.lexemeForm?.show}
           writingSystems={writingSystemService.viewVernacular(viewService.currentView)} />
     </Editor.Field.Body>
   </Editor.Field.Root>
@@ -138,6 +160,30 @@
           labelSelector={(cft) => writingSystemService.pickBestAlternative(cft.name, 'analysis')}
           {readonly}
           idSelector="id" />
+      </Editor.Field.Body>
+    </Editor.Field.Root>
+
+    <Editor.Field.Root fieldId="variantOf" class={cn(fields.variantOf?.show || 'hidden')}>
+      <Editor.Field.Title name={$tvt(entityConfig.entry.variantOf.label)} helpId={entityConfig.entry.variantOf.helpId} />
+      <Editor.Field.Body>
+        <VariantLinks
+          field="variantOf"
+          onchange={() => onFieldChanged('variantOf')}
+          bind:value={entry.variantOf}
+          {readonly}
+          {entry} />
+      </Editor.Field.Body>
+    </Editor.Field.Root>
+
+    <Editor.Field.Root fieldId="variants" class={cn(fields.variants?.show || 'hidden')}>
+      <Editor.Field.Title name={$tvt(entityConfig.entry.variants.label)} helpId={entityConfig.entry.variants.helpId} />
+      <Editor.Field.Body>
+        <VariantLinks
+          field="variants"
+          onchange={() => onFieldChanged('variants')}
+          bind:value={entry.variants}
+          {readonly}
+          {entry} />
       </Editor.Field.Body>
     </Editor.Field.Root>
   {/if}

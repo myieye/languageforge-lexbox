@@ -3,6 +3,7 @@ using System.Text.Json;
 using LcmCrdt.Utils;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using MiniLcm.Push;
 using Refit;
 using SIL.Harmony;
 using SIL.Harmony.Core;
@@ -72,11 +73,13 @@ public class CrdtHttpSyncService(ILogger<CrdtHttpSyncService> logger, IRefitHttp
     /// </summary>
     /// <param name="project">project data, used to provide the projectId and clientId</param>
     /// <param name="client">should have the base url set to the remote server</param>
+    /// <param name="syncDate">stored as the sync date of downloaded commits: they are on the server, even if this sync then fails
+    /// to upload ours</param>
     /// <returns></returns>
-    public ValueTask<ISyncable> CreateProjectSyncable(ProjectData project, HttpClient client)
+    public ValueTask<ISyncable> CreateProjectSyncable(ProjectData project, HttpClient client, DateTimeOffset? syncDate = null)
     {
         var syncHttp = refitFactory.Service<ISyncHttp>(client);
-        var crdtProjectSync = new CrdtProjectSync(syncHttp, project.Id, project.ClientId, this, client.BaseAddress?.Authority ?? string.Empty);
+        var crdtProjectSync = new CrdtProjectSync(syncHttp, project.Id, project.ClientId, this, client.BaseAddress?.Authority ?? string.Empty, syncDate);
         return ValueTask.FromResult<ISyncable>(crdtProjectSync);
     }
 
@@ -88,7 +91,7 @@ public class CrdtHttpSyncService(ILogger<CrdtHttpSyncService> logger, IRefitHttp
     }
 }
 
-internal class CrdtProjectSync(ISyncHttp restSyncClient, Guid projectId, Guid clientId, CrdtHttpSyncService httpSyncService, string authority) : ISyncable
+internal class CrdtProjectSync(ISyncHttp restSyncClient, Guid projectId, Guid clientId, CrdtHttpSyncService httpSyncService, string authority, DateTimeOffset? syncDate = null) : ISyncable
 {
     public ValueTask<bool> ShouldSync()
     {
@@ -105,7 +108,7 @@ internal class CrdtProjectSync(ISyncHttp restSyncClient, Guid projectId, Guid cl
 
     async Task<ChangesResult<Commit>> ISyncable.GetChanges(SyncState otherHeads)
     {
-        var changesResponse = await restSyncClient.GetChanges(projectId, otherHeads);
+        var changesResponse = await restSyncClient.GetChanges(projectId, otherHeads, AppVersion.DisplayVersion);
         if (changesResponse.Error is { } apiError)
         {
             // The inner exception is almost certainly more interesting than the wrapping ApiException
@@ -117,8 +120,8 @@ internal class CrdtProjectSync(ISyncHttp restSyncClient, Guid projectId, Guid cl
         ArgumentNullException.ThrowIfNull(changes);
         foreach (var commit in changes.MissingFromClient)
         {
-            //ignore the sync date from the server, we only care about our sync date. Setting this to the correct value is handled in SyncService.UpdateSyncDate
-            commit.SetSyncDate(null);
+            //ignore the sync date from the server, we only care about our sync date
+            commit.SetSyncDate(syncDate);
         }
         return changes;
     }
@@ -166,5 +169,5 @@ public interface ISyncHttp
     internal Task<SyncState> GetSyncState(Guid id);
 
     [Post("/api/crdt/{id}/changes")]
-    internal Task<ApiResponse<ChangesResult<Commit>>> GetChanges(Guid id, SyncState otherHeads);
+    internal Task<ApiResponse<ChangesResult<Commit>>> GetChanges(Guid id, SyncState otherHeads, [Header(SyncHttpHeaders.AppVersion)] string appVersion);
 }

@@ -61,6 +61,7 @@ public static class GridifyFilterDocs
             - Gridify's `=*`, `^`, `$`, their negations `!*`, `!^`, `!$`, and `/i` are not reliable on text: depending on the project type they ignore the case of ASCII letters only.
             - A text operator never matches a field with no value, and can't be used on a field that isn't text.
             - Collection fields (`Senses`, `Senses.SemanticDomains`, `Senses.ExampleSentences`, `PublishIn`, …) match empty with `=null` or `=[]`, and non-empty with `!=null`.
+            - `Senses.ExampleSentences.SentenceTranslation[ws]` is `Senses.ExampleSentences.Translations.Text[ws]` for only the examples that have a sentence, so `=` finds sentences without a translation.
             - Ids are GUIDs, e.g. `Senses.PartOfSpeechId=<id>` (`Senses.PartOfSpeechId=` for senses with none) or `PublishIn.Id=<id>`. `MorphType` takes a morph type name, e.g. `MorphType=Root|MorphType=Stem`.
 
             Fields:
@@ -81,10 +82,13 @@ public static class GridifyFilterDocs
 
         public override Expression<Func<Entry, object?>> EntrySensesSemanticDomains => Field;
         public override Expression<Func<Entry, object?>> EntrySensesSemanticDomainsCode => Field;
+        public override Expression<Func<Entry, object?>> EntrySensesSemanticDomainsId => Field;
         public override Expression<Func<Entry, object?>> EntrySensesExampleSentences => Field;
         public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesSentence => WsField;
         public override Expression<Func<Entry, object?>> EntrySensesExampleSentencesTranslations => Field;
+        public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesSentenceTranslation => WsField;
         public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesTranslationsText => WsField;
+        public override Expression<Func<Entry, object?>> EntrySensesPictures => Field;
         public override Expression<Func<Entry, object?>> EntrySensesPartOfSpeechId => Field;
         public override Expression<Func<Entry, object?>> EntrySenses => Field;
         public override Expression<Func<Entry, string, object>> EntrySensesGloss => WsField;

@@ -99,11 +99,13 @@ public class FwHeadlessClient(HttpClient httpClient, ILogger<FwHeadlessClient> l
         throw await FailedResponse(response, cancellationToken);
     }
 
-    public async Task RegenerateProjectSnapshot(Guid projectId, Guid commitId, bool preserveAllFieldWorksCommits = false)
+    public async Task RegenerateProjectSnapshot(Guid projectId, Guid commitId, bool preserveAllFieldWorksCommits = false, bool discardPendingMerge = false)
     {
         var url = $"/api/merge/regenerate-snapshot?projectId={projectId}&commitId={commitId}";
         if (preserveAllFieldWorksCommits)
             url += "&preserveAllFieldWorksCommits=true";
+        if (discardPendingMerge)
+            url += "&discardPendingMerge=true";
         var response = await httpClient.PostAsync(url, null);
         if (!response.IsSuccessStatusCode)
         {

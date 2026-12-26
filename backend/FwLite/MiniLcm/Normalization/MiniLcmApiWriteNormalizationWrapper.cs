@@ -33,7 +33,7 @@ public class MiniLcmApiWriteNormalizationWrapperFactory : IMiniLcmWrapperFactory
 ///   This prevents potential diff-noise caused by "before" being bad-data even though we expect it to always already be normalized (because we presumably served it).
 ///   Non-normalized data that is already persisted (before this wrapper was introduced) will be normalized by LibLcm. That's not something we want to fix here.
 /// - Properties that liblcm/FieldWorks does not NFD-normalize are passed through unchanged.
-///   Currently only WritingSystem properties.
+///   Currently only WritingSystem properties. A new writing system's code gets the capitals that FieldWorks gives it.
 /// - Each normalizer starts from the model's own Copy() (or `with` for records) and overwrites only the
 ///   text-bearing fields, so non-text fields — including any added later — are preserved automatically rather
 ///   than re-listed here. Copy() completeness is enforced by LcmCrdt.Tests.EntityCopyMethodTests.
@@ -53,10 +53,11 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
 
     #region WritingSystem
 
-    // Intentionally NOT normalized, because FieldWorks/LibLcm doesn't seem to either
+    // The text is intentionally NOT normalized, because FieldWorks/LibLcm doesn't seem to either.
+    // The code is: FieldWorks would change its capitals, and then the two sides wouldn't have the same one.
     public Task<WritingSystem> CreateWritingSystem(WritingSystem writingSystem, BetweenPosition<WritingSystemId?>? between = null)
     {
-        return _api.CreateWritingSystem(writingSystem, between);
+        return _api.CreateWritingSystem(writingSystem with { WsId = writingSystem.WsId.WithStandardCapitals() }, between);
     }
 
     public Task<WritingSystem> UpdateWritingSystem(WritingSystemId id, WritingSystemType type, UpdateObjectInput<WritingSystem> update)
@@ -233,6 +234,43 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
 
     #endregion
 
+    #region VariantType
+
+    public async Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        return await _api.CreateVariantType(NormalizeVariantType(variantType));
+    }
+
+    public Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        return _api.UpdateVariantType(id, NormalizePatch(update));
+    }
+
+    public async Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        await _api.SubmitUpdateVariantType(id, NormalizePatch(update));
+    }
+
+    public async Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        return await _api.UpdateVariantType(NormalizeVariantType(before), NormalizeVariantType(after), api);
+    }
+
+    public Task DeleteVariantType(Guid id)
+    {
+        return _api.DeleteVariantType(id);
+    }
+
+    private static VariantType NormalizeVariantType(VariantType variantType)
+    {
+        return variantType with
+        {
+            Name = StringNormalizer.Normalize(variantType.Name)
+        };
+    }
+
+    #endregion
+
     #region MorphType
 
     public async Task<MorphType> CreateMorphType(MorphType morphType)
@@ -290,6 +328,16 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
     public Task DeleteEntry(Guid id)
     {
         return _api.DeleteEntry(id);
+    }
+
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        return await _api.MergeEntries(NormalizeEntry(source), NormalizeEntry(target), NormalizeEntry(result), combinedSenses);
+    }
+
+    public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        return _api.UndoMergeEntries(mergedEntryId);
     }
 
     public async Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
@@ -357,7 +405,10 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
             Note = StringNormalizer.Normalize(entry.Note),
             Senses = [.. entry.Senses.Select(NormalizeSense)],
             Components = [.. entry.Components.Select(NormalizeComplexFormComponent)],
-            ComplexForms = [.. entry.ComplexForms.Select(NormalizeComplexFormComponent)]
+            ComplexForms = [.. entry.ComplexForms.Select(NormalizeComplexFormComponent)],
+            VariantOf = [.. entry.VariantOf.Select(NormalizeVariant)],
+            Variants = [.. entry.Variants.Select(NormalizeVariant)],
+            CustomFields = NormalizeCustomFields(entry.CustomFields)
         };
     }
 
@@ -367,6 +418,55 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         {
             ComplexFormHeadword = StringNormalizer.Normalize(cfc.ComplexFormHeadword),
             ComponentHeadword = StringNormalizer.Normalize(cfc.ComponentHeadword)
+        };
+    }
+
+    #endregion
+
+    #region Variant
+
+    public async Task<Variant> CreateVariant(Variant variant)
+    {
+        return await _api.CreateVariant(NormalizeVariant(variant));
+    }
+
+    public async Task SubmitCreateVariant(Variant variant)
+    {
+        await _api.SubmitCreateVariant(NormalizeVariant(variant));
+    }
+
+    public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        return await _api.UpdateVariant(NormalizeVariant(before), NormalizeVariant(after), api);
+    }
+
+    public async Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        await _api.SubmitUpdateVariant(variant, NormalizePatch(update));
+    }
+
+    public Task DeleteVariant(Variant variant)
+    {
+        return _api.DeleteVariant(variant);
+    }
+
+    public Task AddVariantType(Variant variant, Guid variantTypeId)
+    {
+        return _api.AddVariantType(variant, variantTypeId);
+    }
+
+    public Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        return _api.RemoveVariantType(variant, variantTypeId);
+    }
+
+    private static Variant NormalizeVariant(Variant variant)
+    {
+        return variant with
+        {
+            VariantHeadword = StringNormalizer.Normalize(variant.VariantHeadword),
+            MainHeadword = StringNormalizer.Normalize(variant.MainHeadword),
+            Comment = StringNormalizer.Normalize(variant.Comment)
         };
     }
 
@@ -434,6 +534,7 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         copy.SemanticDomains = [.. sense.SemanticDomains.Select(NormalizeSemanticDomain)];
         copy.Pictures = [.. sense.Pictures.Select(NormalizePicture)];
         copy.ExampleSentences = [.. sense.ExampleSentences.Select(NormalizeExampleSentence)];
+        copy.CustomFields = NormalizeCustomFields(sense.CustomFields);
         return copy;
     }
 
@@ -499,6 +600,7 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         copy.Sentence = StringNormalizer.Normalize(example.Sentence);
         copy.Translations = [.. example.Translations.Select(NormalizeTranslation)];
         copy.Reference = StringNormalizer.Normalize(example.Reference);
+        copy.CustomFields = NormalizeCustomFields(example.CustomFields);
         return copy;
     }
 
@@ -613,6 +715,26 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
 
     #endregion
 
+    #region ReversalEntry
+
+    // Written by the sync only, which passes on what FieldWorks has
+    public Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        return _api.CreateReversalEntries(reversalEntries);
+    }
+
+    public Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
+    {
+        return _api.UpdateReversalEntries(updates);
+    }
+
+    public Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
+    {
+        return _api.DeleteReversalEntries(ids);
+    }
+
+    #endregion
+
     #region Plugin
 
     // Plugin metadata (name, description, manifest tokens) is not user-entered linguistic text, so no normalization is applied.
@@ -680,9 +802,14 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         return _api.MarkCommentThreadRead(threadId);
     }
 
-    public Task MarkAllCommentsRead()
+    public Task<Guid[]> MarkAllCommentsRead()
     {
         return _api.MarkAllCommentsRead();
+    }
+
+    public Task MarkCommentsUnread(Guid[] commentIds)
+    {
+        return _api.MarkCommentsUnread(commentIds);
     }
 
     private static UserComment NormalizeUserComment(UserComment comment)

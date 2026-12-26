@@ -28,6 +28,7 @@ using System.Runtime.CompilerServices;
 using FwLiteShared.AppUpdate;
 using FwLiteShared.Sync;
 using MiniLcm.Media;
+using MiniLcm.Project;
 using MediaFile = MiniLcm.Media.MediaFile;
 using Microsoft.Extensions.Logging;
 using Reinforced.Typings.Generators;
@@ -91,12 +92,15 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(WritingSystems),
                 typeof(MorphTypeWithEntryCount),
                 typeof(MiniLcmJsInvokable.MiniLcmFeatures),
+                typeof(MiniLcmJsInvokable.CommentAuthor),
                 typeof(IObjectWithId),
                 typeof(RichString),
                 typeof(RichTextObjectData),
                 typeof(Translation),
 
                 typeof(Picture),
+                typeof(VariantTypeRef),
+                typeof(CustomFieldValues),
                 typeof(MediaFile),
                 typeof(LcmFileMetadata),
                 typeof(ViewField),
@@ -124,6 +128,7 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<WritingSystemType>();
         builder.ExportAsEnum<ReadFileResult>().UseString();
         builder.ExportAsEnum<UploadFileResult>().UseString();
+        builder.ExportAsEnum<ConnectionStatus>().UseString();
         builder.ExportAsEnum<ThreadStatus>().UseString();
         builder.ExportAsEnum<SubjectType>().UseString();
         builder.ExportAsInterface<MiniLcmJsInvokable>()
@@ -131,10 +136,13 @@ public static class ReinforcedFwLiteTypingConfig
             .WithPublicProperties()
             .WithPublicMethods(b => b.AlwaysReturnPromise().OnlyJsInvokable());
         builder.ExportAsEnum<SortField>().UseString();
+        builder.ExportAsEnum<ExtraSearchFields>();
+        builder.ExportAsClasses([typeof(SearchQuery)], exportBuilder => exportBuilder.WithPublicFields());
         builder.ExportAsInterfaces([
                 typeof(QueryOptions),
                 typeof(FilterQueryOptions),
                 typeof(IndexQueryOptions),
+                typeof(EntryLetter),
                 typeof(SortOptions),
                 typeof(ExemplarOptions),
                 typeof(CreateEntryOptions),
@@ -145,8 +153,10 @@ public static class ReinforcedFwLiteTypingConfig
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(propExportBuilder =>
         {
             propExportBuilder.IgnoreComputedGetters();
-            if (propExportBuilder.Member.Name == nameof(FilterQueryOptions.MatchDiacritics))
+            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(FilterQueryOptions.SearchFields))
                 propExportBuilder.ForceNullable();
+            if (propExportBuilder.Member.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.Always })
+                propExportBuilder.Ignore();
         }));
     }
 
@@ -205,6 +215,9 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ActivityAuthor),
             typeof(ActivityChangeType),
             typeof(ActivityQuery),
+            typeof(DeletedEntry),
+            typeof(RestoredEntry),
+            typeof(LeftOutPart),
             typeof(ChangeContext),
             typeof(ChangeEntity<IChange>),
             typeof(IChange),
@@ -239,6 +252,7 @@ public static class ReinforcedFwLiteTypingConfig
             .WithProperty(q => q.ChangeTypeKeys, p => p.Type<ChangeType[]>());
 
         builder.ExportAsEnum<ActivitySort>().UseString();
+        builder.ExportAsEnum<LeftOutPartKind>().UseString();
         builder.ExportAsEnum<FwEventType>().UseString();
         builder.ExportAsEnum<UserNotificationType>().UseString();
         builder.ExportAsEnum<UserNotificationDuration>().UseString();

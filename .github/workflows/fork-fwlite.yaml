@@ -29,8 +29,15 @@ permissions:
 
 jobs:
   dotnet:
-    name: Build FW Lite and run tests
+    name: ${{ matrix.name }}
     timeout-minutes: 45
+    # The sync checks take longer than all the other tests together. Every test runs in exactly one of the two jobs.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.' }
+          - { name: Sync checks, tests: 'FullyQualifiedName~SyncChecks.' }
     runs-on: ubuntu-24.04 # hg 6.5.1 in SIL.Chorus.Mercurial crashes on 26.04's Python 3.14
     steps:
       - name: Checkout
@@ -60,6 +67,7 @@ jobs:
         run: task fw-lite:has-stale-generated-types -- --no-build
 
       - name: Cache the sync checks' test project
+        if: matrix.name == 'Sync checks'
         # Without it, SyncChecks downloads 750 MB to keep about 20 MB
         uses: actions/cache@v4
         with:
@@ -74,11 +82,11 @@ jobs:
         env:
           TZ: America/New_York
           SYNC_CHECKS_CACHE: ${{ runner.temp }}/sync-checks
-        run: dotnet test FwLiteCore.slnf --logger GitHubActions --no-build -p:BuildAndroid=false --filter "Category!=Benchmark"
+        run: dotnet test FwLiteCore.slnf --logger GitHubActions --no-build -p:BuildAndroid=false --filter "Category!=Benchmark&${{ matrix.tests }}"
 
-  viewer-ui-tests:
-    name: Viewer UI tests and build
-    timeout-minutes: 50
+  viewer-build:
+    name: Viewer build and i18n check
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -91,10 +99,6 @@ jobs:
           node-version-file: './frontend/package.json'
           cache: 'pnpm'
           cache-dependency-path: './frontend/pnpm-lock.yaml'
-      - name: Install Task
-        uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Prepare frontend
         working-directory: frontend
         run: |
@@ -121,16 +125,53 @@ jobs:
             exit 1
           fi
           rm -f src/locales/en.po.old
+      - name: Build viewer
+        working-directory: frontend/viewer
+        run: pnpm run build
+
+  viewer-ui-tests:
+    name: Viewer UI tests (${{ matrix.browser }} ${{ matrix.shard }})
+    # One job for all took over 50 minutes. WebKit needs about three times as long as Chromium.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, shard: 1/1 }
+          - { browser: webkit, shard: 1/4 }
+          - { browser: webkit, shard: 2/4 }
+          - { browser: webkit, shard: 3/4 }
+          - { browser: webkit, shard: 4/4 }
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          package_json_file: 'frontend/package.json'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: './frontend/package.json'
+          cache: 'pnpm'
+          cache-dependency-path: './frontend/pnpm-lock.yaml'
+      - name: Install Task
+        uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Prepare frontend
+        working-directory: frontend
+        run: |
+          pnpm install
       - name: Restore Playwright browsers
         uses: actions/cache/restore@v4
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-webkit-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-playwright-${{ matrix.browser }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         working-directory: frontend/viewer
-        run: pnpm exec playwright install --with-deps chromium webkit
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       # Saved right away: the download can take over 20 minutes, and a failed or cancelled job saves nothing at its end
       - name: Save Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
@@ -141,15 +182,19 @@ jobs:
       - name: Install Playwright system deps
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         working-directory: frontend/viewer
-        run: pnpm exec playwright install-deps chromium webkit
+        run: pnpm exec playwright install-deps ${{ matrix.browser }}
       - name: Run UI tests
         working-directory: frontend/viewer
         # --reporter replaces the config's CI reporters: the Argos upload there needs an
         # Argos project for this fork, which doesn't exist (visual review happens upstream)
-        run: task test:ui-standalone -- --reporter=list
-      - name: Build viewer
-        working-directory: frontend/viewer
-        run: pnpm run build
+        run: task test:ui-standalone -- --reporter=list --project=${{ matrix.browser }} --shard=${{ matrix.shard }} --trace=on-first-retry
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: ui-traces-${{ matrix.browser }}-${{ strategy.job-index }}
+          path: frontend/viewer/tests/ui/test-results
+          retention-days: 7
 
   viewer-vitest:
     name: Viewer unit tests

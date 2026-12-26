@@ -231,6 +231,12 @@ public static class Json
         throw new NotImplementedException("only supported server side");
     }
 
+    [Sql.Expression("exists (select 1 from json_each({0}) as ms, json_each(ms.value->'Spans') as sp where sp.value->>'Text' <> '')", ServerSideOnly = true, IsPredicate = true)]
+    public static bool HasPlainText(RichMultiString value)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
     //Json.Value's path walker can't handle a key captured from an outer json_each row; use At for that.
     [Sql.Expression("{0}->>{1}", ServerSideOnly = true)]
     public static string? At(MultiString value, string key)
@@ -262,6 +268,16 @@ public static class Json
         };
         config.ConfigureExternalJsonOptions(options);
         return options;
+    }
+
+    /// <summary>The entry of a sense isn't stored on the link, so nothing can go out of date</summary>
+    internal static void StoredVariantModifier(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Type != typeof(Variant)) return;
+        // Only not written: the same options read project snapshots, which have it
+        var mainEntryId = typeInfo.Properties.Single(p => p.Name == nameof(Variant.MainEntryId));
+        mainEntryId.ShouldSerialize = (_, _) => false;
+        mainEntryId.IsRequired = false;
     }
 
     internal static void ExampleSentenceTranslationModifier(JsonTypeInfo typeInfo)

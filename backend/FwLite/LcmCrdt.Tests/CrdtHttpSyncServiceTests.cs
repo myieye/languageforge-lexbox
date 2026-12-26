@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using LcmCrdt.RemoteSync;
+using LcmCrdt.Utils;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Refit;
@@ -25,7 +27,7 @@ public class CrdtHttpSyncServiceTests
 
         Task ISyncHttp.AddRange(Guid id, IEnumerable<Commit> commits, Guid? clientId) => throw new NotSupportedException();
         Task<SyncState> ISyncHttp.GetSyncState(Guid id) => throw new NotSupportedException();
-        Task<ApiResponse<ChangesResult<Commit>>> ISyncHttp.GetChanges(Guid id, SyncState otherHeads) =>
+        Task<ApiResponse<ChangesResult<Commit>>> ISyncHttp.GetChanges(Guid id, SyncState otherHeads, string appVersion) =>
             changes is null ? throw new NotSupportedException() : Task.FromResult(changes);
     }
 
@@ -50,6 +52,36 @@ public class CrdtHttpSyncServiceTests
         CrdtHttpSyncService.InvalidateServerHealth(cache, Authority);
         (await service.ShouldSync(http, Authority)).Should().BeTrue();
         http.HealthCheckCalls.Should().Be(2);
+    }
+
+    private sealed class RecordingHandler : HttpMessageHandler
+    {
+        public List<HttpRequestMessage> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"missingFromClient": [], "serverSyncState": {"clientHeads": {}}}""", System.Text.Encoding.UTF8, "application/json")
+            });
+        }
+    }
+
+    [Fact]
+    public async Task ADownload_SaysWhichAppVersionAsks()
+    {
+        var handler = new RecordingHandler();
+        var http = new RefitHttpServiceFactory(new RefitSettings(new SystemTextJsonContentSerializer(TestJsonOptions.Sync())))
+            .Service<ISyncHttp>(new HttpClient(handler) { BaseAddress = new Uri("https://" + Authority) });
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        ISyncable syncable = new CrdtProjectSync(http, Guid.NewGuid(), Guid.NewGuid(), NewService(cache), Authority);
+
+        await syncable.GetChanges(new SyncState(new Dictionary<Guid, long>()));
+
+        var version = handler.Requests.Should().ContainSingle().Which.Headers.GetValues("FwLite-App-Version").Should().ContainSingle().Subject;
+        version.Should().NotBeEmpty().And.NotContain("+");
+        AppVersion.Version.Should().StartWith(version);
     }
 
     private static async Task<CrdtSyncException> DownloadFailure(HttpStatusCode status, Exception? cause = null)
@@ -83,5 +115,33 @@ public class CrdtHttpSyncServiceTests
 
         failure.Message.Should().NotContain("out of date").And.Contain("520");
         failure.InnerException.Should().BeOfType<ApiException>().Which.StatusCode.Should().Be((HttpStatusCode)520);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2026-01-02T03:04:05Z")]
+    public async Task DownloadedCommits_GetThisSyncsDate_NotTheServersDate(string? date)
+    {
+        DateTimeOffset? syncDate = date is null ? null : DateTimeOffset.Parse(date, CultureInfo.InvariantCulture);
+        var commit = JsonSerializer.Deserialize<Commit>("""
+            {
+              "id": "0d3c0b0e-3f0c-4b5e-9d52-5a3f0f0f0001",
+              "clientId": "0d3c0b0e-3f0c-4b5e-9d52-5a3f0f0f0002",
+              "hybridDateTime": {"dateTime": "2026-01-01T00:00:00Z", "counter": 0},
+              "metadata": {"extraMetadata": {}},
+              "changeEntities": []
+            }
+            """, TestJsonOptions.Sync())!;
+        commit.SetSyncDate(DateTimeOffset.UnixEpoch);
+        var state = new SyncState(new Dictionary<Guid, long>());
+        var response = new ApiResponse<ChangesResult<Commit>>(new HttpResponseMessage(HttpStatusCode.OK),
+            new ChangesResult<Commit>([commit], state), new RefitSettings());
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        ISyncable syncable = new CrdtProjectSync(new StubSyncHttp(() => HttpStatusCode.OK, response), Guid.NewGuid(), Guid.NewGuid(),
+            NewService(cache), Authority, syncDate);
+
+        var changes = await syncable.GetChanges(state);
+
+        changes.MissingFromClient.Should().ContainSingle().Which.SyncDate().Should().Be(syncDate);
     }
 }

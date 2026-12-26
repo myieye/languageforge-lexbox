@@ -1,6 +1,8 @@
 using System.Collections.Frozen;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
+using FluentValidation;
 using FwDataMiniLcmBridge.Api.UpdateProxy;
 using FwDataMiniLcmBridge.Collation;
 using FwDataMiniLcmBridge.LcmUtils;
@@ -9,6 +11,7 @@ using Gridify;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MiniLcm;
+using MiniLcm.Culture;
 using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.Media;
@@ -26,7 +29,7 @@ using CollectionExtensions = SIL.Extensions.CollectionExtensions;
 
 namespace FwDataMiniLcmBridge.Api;
 
-public class FwDataMiniLcmApi(
+public partial class FwDataMiniLcmApi(
     Lazy<LcmCache> cacheLazy,
     bool onCloseSave,
     ILogger<FwDataMiniLcmApi> logger,
@@ -65,6 +68,7 @@ public class FwDataMiniLcmApi(
     private ICmPictureFactory LcmPictureFactory => Cache.ServiceLocator.GetInstance<ICmPictureFactory>();
     private IMoMorphTypeRepository MorphTypeRepository => Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>();
     private IPartOfSpeechRepository PartOfSpeechRepository => Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>();
+    private IReversalIndexEntryRepository ReversalIndexEntryRepository => Cache.ServiceLocator.GetInstance<IReversalIndexEntryRepository>();
     private ILexEntryTypeRepository LexEntryTypeRepository => Cache.ServiceLocator.GetInstance<ILexEntryTypeRepository>();
     private ICmSemanticDomainRepository SemanticDomainRepository => Cache.ServiceLocator.GetInstance<ICmSemanticDomainRepository>();
     private ICmTranslationFactory CmTranslationFactory => Cache.ServiceLocator.GetInstance<ICmTranslationFactory>();
@@ -73,6 +77,7 @@ public class FwDataMiniLcmApi(
     internal IEnumerable<ILexEntryType> ComplexFormTypesFlattened => ComplexFormTypes.PossibilitiesOS.Cast<ILexEntryType>().Flatten();
 
     private ICmPossibilityList VariantTypes => Cache.LangProject.LexDbOA.VariantEntryTypesOA;
+    internal IEnumerable<ILexEntryType> VariantTypesFlattened => VariantTypes.PossibilitiesOS.Cast<ILexEntryType>().Flatten();
     private ICmPossibilityList Publications => Cache.LangProject.LexDbOA.PublicationTypesOA;
 
     public void Dispose()
@@ -94,8 +99,15 @@ public class FwDataMiniLcmApi(
     {
         if (cacheLazy.Value.IsDisposed) return;
         logger.LogInformation("Saving FW data file {Name}", Cache.ProjectId.Name);
+        // liblcm only does this when it closes the project, but the files can be sent before that. FieldWorks' own dialog saves them at once too.
+        // First, so the project never lists a writing system that has no file
+        var writingSystems = Cache.ServiceLocator.WritingSystemManager;
+        if (writingSystems.WritingSystems.Any(ws => ws.IsChanged)) writingSystems.Save();
         Cache.ActionHandlerAccessor.Commit();
     }
+
+    /// <summary>From now on, only <see cref="Save"/> writes the project, until it's loaded again</summary>
+    public void StopAutoSave() => Cache.ServiceLocator.GetInstance<IUndoStackManager>().StopSaveTimer();
 
     public int EntryCount => EntriesRepository.Count;
 
@@ -113,15 +125,40 @@ public class FwDataMiniLcmApi(
     {
         var writingSystems = new WritingSystems
         {
-            Vernacular = WritingSystemContainer.CurrentVernacularWritingSystems.Select((definition, index) =>
-                FromLcmWritingSystem(definition, WritingSystemType.Vernacular, index)).ToArray(),
-            Analysis = WritingSystemContainer.CurrentAnalysisWritingSystems.Select((definition, index) =>
-                FromLcmWritingSystem(definition, WritingSystemType.Analysis, index)).ToArray()
+            Vernacular = Current(Cache.LangProject.CurVernWss, WritingSystemType.Vernacular),
+            Analysis = Current(Cache.LangProject.CurAnalysisWss, WritingSystemType.Analysis),
         };
         // Not used and not implemented in CRDT (also not done in GetWritingSystem())
         // CompleteExemplars(writingSystems);
         return Task.FromResult(writingSystems);
+
+        // Leaving out one that liblcm couldn't load would make it look removed, and a sync would remove it
+        WritingSystem[] Current(string codes, WritingSystemType type) =>
+            SplitCodes(codes).Select((code, index) => FromLcmWritingSystem(LoadedWritingSystem(code), type, index)).ToArray();
     }
+
+    /// <summary>
+    /// The codes of all writing systems of the project, also of those that are hidden in FieldWorks.
+    /// Throws if one couldn't be loaded, because its text is then missing from everything we read.
+    /// </summary>
+    public string[] GetAllWritingSystemCodes()
+    {
+        var project = Cache.LangProject;
+        return [.. SplitCodes($"{project.CurVernWss} {project.CurAnalysisWss} {project.VernWss} {project.AnalysisWss}")
+            .Distinct().Select(code => LoadedWritingSystem(code).Id)];
+    }
+
+    /// <summary>
+    /// Whether the project folder has settings for exactly this code, also when no list has it. FieldWorks then uses the code as it is,
+    /// even an old one that it would shorten when making it, e.g. en-Latn.
+    /// </summary>
+    public bool HasSettingsForWritingSystem(string code) =>
+        Cache.ServiceLocator.WritingSystemManager.TryGet(code, out var ws) && ws.Id == code;
+
+    private static string[] SplitCodes(string codes) => codes.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    private CoreWritingSystemDefinition LoadedWritingSystem(string code) =>
+        Cache.ServiceLocator.WritingSystemManager.TryGet(code, out var ws) ? ws : throw new MissingWritingSystemException(code);
 
     private WritingSystem FromLcmWritingSystem(CoreWritingSystemDefinition ws, WritingSystemType type, int index = default)
     {
@@ -135,8 +172,9 @@ public class FwDataMiniLcmApi(
             Type = type,
             //todo determine current and create a property for that.
             WsId = ws.Id,
-            Name = ws.LanguageName,
-            Abbreviation = ws.Abbreviation,
+            // Both can be empty in FLEx, but we require them
+            Name = string.IsNullOrEmpty(ws.LanguageName) ? ws.Id : ws.LanguageName,
+            Abbreviation = string.IsNullOrEmpty(ws.Abbreviation) ? ws.Id : ws.Abbreviation,
             Font = ws.DefaultFontName,
             Exemplars = ws.CharacterSets.FirstOrDefault(s => s.Type == "index")?.Characters.ToArray() ?? [],
             IcuCollationRules = icuCollationRules,
@@ -176,7 +214,8 @@ public class FwDataMiniLcmApi(
     public async Task<WritingSystem> CreateWritingSystem(WritingSystem writingSystem, BetweenPosition<WritingSystemId?>? between = null)
     {
         var type = writingSystem.Type;
-        var exitingWs = type == WritingSystemType.Analysis ? Cache.ServiceLocator.WritingSystems.AnalysisWritingSystems : Cache.ServiceLocator.WritingSystems.VernacularWritingSystems;
+        // One that is only hidden in FieldWorks is shown again, or creating it would fail in every sync
+        var exitingWs = type == WritingSystemType.Analysis ? WritingSystemContainer.CurrentAnalysisWritingSystems : WritingSystemContainer.CurrentVernacularWritingSystems;
         if (exitingWs.Any(ws => ws.Id == writingSystem.WsId))
         {
             throw new DuplicateObjectException($"Writing system '{writingSystem.WsId.Code}' already exists");
@@ -186,8 +225,23 @@ public class FwDataMiniLcmApi(
             "Remove writing system",
             async () =>
             {
-                Cache.ServiceLocator.WritingSystemManager.GetOrSet(writingSystem.WsId.Code, out ws);
-                ws.Abbreviation = writingSystem.Abbreviation;
+                // Asking the manager isn't enough: it also finds definitions that are left over in the project folder
+                var isNew = !WritingSystemContainer.VernacularWritingSystems.Concat(WritingSystemContainer.AnalysisWritingSystems)
+                    .Any(existing => existing.Id == writingSystem.WsId);
+                if (isNew && FindTextFor(writingSystem) is { } text)
+                {
+                    // Exactly what FieldWorks does for "Add Audio": https://github.com/sillsdev/FieldWorks/blob/develop/Src/FwCoreDlgs/FwWritingSystemSetupModel.cs
+                    ws = new CoreWritingSystemDefinition(text) { IsVoice = true };
+                    Cache.ServiceLocator.WritingSystemManager.Replace(ws);
+                }
+                else
+                {
+                    Cache.ServiceLocator.WritingSystemManager.GetOrSet(writingSystem.WsId.Code, out ws);
+                }
+                // One FieldWorks already has (in the other list, or hidden) keeps its details
+                if (isNew) ws.Abbreviation = writingSystem.Abbreviation;
+                // FieldWorks only knows the names of registered languages, not of private-use ones.
+                if (isNew && writingSystem.HasName()) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
                 // writingSystem.Font is intentionally not applied: we want to default to liblcm's per-language default.
                 // If FwLite ever lets users pick fonts, revisit this and UpdateWritingSystemProxy.Font (which already applies changes)
                 switch (type)
@@ -213,6 +267,16 @@ public class FwDataMiniLcmApi(
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
         } - 1;
         return FromLcmWritingSystem(ws, type, index);
+    }
+
+    /// <summary>The text that an audio writing system is for, among those in use</summary>
+    private CoreWritingSystemDefinition? FindTextFor(WritingSystem writingSystem)
+    {
+        if (!writingSystem.IsAudio) return null;
+        var current = writingSystem.Type == WritingSystemType.Analysis
+            ? WritingSystemContainer.CurrentAnalysisWritingSystems
+            : WritingSystemContainer.CurrentVernacularWritingSystems;
+        return AudioWritingSystems.FindTextFor(writingSystem.WsId, current, ws => ws.Id);
     }
 
     public async Task<WritingSystem> UpdateWritingSystem(WritingSystemId id, WritingSystemType type, UpdateObjectInput<WritingSystem> update)
@@ -289,6 +353,10 @@ public class FwDataMiniLcmApi(
                     if (index < 0)
                         throw new InvalidOperationException("unable to find writing system with id " + between.Previous + " or " + between.Next);
 
+                    // Taking it out of its old place shifts everything after it
+                    var oldIndex = CollectionExtensions.IndexOf(list, ws);
+                    if (oldIndex >= 0 && oldIndex < index) index--;
+
                     LcmHelpers.AddOrMoveInList(list, index, ws);
                 }
 
@@ -330,6 +398,11 @@ public class FwDataMiniLcmApi(
                 lcmPartOfSpeech = Cache.ServiceLocator.GetInstance<IPartOfSpeechFactory>()
                     .Create(partOfSpeech.Id, Cache.LangProject.PartsOfSpeechOA);
                 UpdateLcmMultiString(lcmPartOfSpeech.Name, partOfSpeech.Name);
+                // FieldWorks shows a part of speech by its abbreviation, and *** without one
+                UpdateLcmMultiString(lcmPartOfSpeech.Abbreviation, partOfSpeech.Name);
+                // FieldWorks recognizes its catalog's items by this, and would add this one again with the same guid
+                if (PartOfSpeechCatalog.GetSourceId(partOfSpeech.Id) is { } sourceId)
+                    lcmPartOfSpeech.CatalogSourceId = sourceId;
             });
         return Task.FromResult(FromLcmPartOfSpeech(
             lcmPartOfSpeech ?? throw new InvalidOperationException("Part of speech was not created")));
@@ -463,13 +536,20 @@ public class FwDataMiniLcmApi(
 
     internal SemanticDomain FromLcmSemanticDomain(ICmSemanticDomain semanticDomain)
     {
+        var result = SemanticDomainReference(semanticDomain);
+        result.Description = FromLcmMultiString(semanticDomain.Description);
+        return result;
+    }
+
+    /// <summary>What a sense holds, see <see cref="SemanticDomain.ToReference"/></summary>
+    private SemanticDomain SemanticDomainReference(ICmSemanticDomain semanticDomain)
+    {
         return new SemanticDomain
         {
             Id = semanticDomain.Guid,
             Name = FromLcmMultiString(semanticDomain.Name),
             Abbreviation = FromLcmMultiString(semanticDomain.Abbreviation),
             Code = LcmHelpers.GetSemanticDomainCode(semanticDomain),
-            Description = FromLcmMultiString(semanticDomain.Description),
             OcmCodes = semanticDomain.OcmCodes,
             LouwNidaCodes = semanticDomain.LouwNidaCodes,
             Predefined = CanonicalGuidsSemanticDomain.CanonicalSemDomGuids.Contains(semanticDomain.Guid),
@@ -539,6 +619,7 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                PromoteSubPossibilities(semanticDomain);
                 semanticDomain.Delete();
             });
         return Task.CompletedTask;
@@ -613,6 +694,7 @@ public class FwDataMiniLcmApi(
             "Revert delete",
             () =>
             {
+                PromoteSubPossibilities(type);
                 type.Delete();
                 return ValueTask.CompletedTask;
             });
@@ -695,10 +777,84 @@ public class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<VariantType> GetVariantTypes()
     {
-        return VariantTypes.PossibilitiesOS
-            .Select(t => new VariantType() { Id = t.Guid, Name = FromLcmMultiString(t.Name) })
-            .ToAsyncEnumerable();
+        return VariantTypesFlattened.Select(ToVariantType).ToAsyncEnumerable();
     }
+
+    public Task<VariantType?> GetVariantType(Guid id)
+    {
+        return Task.FromResult(FindVariantType(id) is { } type ? ToVariantType(type) : null);
+    }
+
+    private ILexEntryType? FindVariantType(Guid id) => VariantTypesFlattened.FirstOrDefault(t => t.Guid == id);
+
+    private VariantType ToVariantType(ILexEntryType t)
+    {
+        return new VariantType { Id = t.Guid, Name = FromLcmMultiString(t.Name) };
+    }
+
+    public Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        if (variantType.Id == default) variantType.Id = Guid.NewGuid();
+        if (FindVariantType(variantType.Id) is { } existing) return Task.FromResult(ToVariantType(existing));
+        var lexVariantType = null as ILexEntryType;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create variant type",
+            "Remove variant type",
+            Cache.ActionHandlerAccessor,
+            () =>
+            {
+                lexVariantType = Cache.ServiceLocator
+                    .GetInstance<ILexEntryTypeFactory>()
+                    .Create(variantType.Id);
+                VariantTypes.PossibilitiesOS.Add(lexVariantType);
+                UpdateLcmMultiString(lexVariantType.Name, variantType.Name);
+            });
+        return Task.FromResult(ToVariantType(lexVariantType!));
+    }
+
+    public Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        var type = FindVariantType(id) ?? throw NotFoundException.ForType<VariantType>(id);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Variant Type",
+            "Revert Variant Type",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                var updateProxy = new UpdateVariantTypeProxy(type, this);
+                update.Apply(updateProxy);
+            });
+        return Task.FromResult(ToVariantType(type));
+    }
+
+    public async Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        await VariantTypeSync.Sync(before, after, api ?? this);
+        return ToVariantType(FindVariantType(after.Id) ?? throw NotFoundException.ForType<VariantType>(after.Id));
+    }
+
+    public Task DeleteVariantType(Guid id)
+    {
+        var type = FindVariantType(id);
+        if (type is null) return Task.CompletedTask;
+        if (type.IsProtected)
+        {
+            // The next sync brings it back in the CRDT
+            logger.LogWarning("Not deleting variant type {Id}, because FieldWorks protects it", id);
+            return Task.CompletedTask;
+        }
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Variant Type",
+            "Revert delete",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                // Deleting would take the sub-types with it, and take them off every link
+                var siblings = type.Owner is ICmPossibility parent ? parent.SubPossibilitiesOS : VariantTypes.PossibilitiesOS;
+                var index = siblings.IndexOf(type);
+                foreach (var subType in type.SubPossibilitiesOS.ToArray()) siblings.Insert(++index, subType);
+                type.Delete();
+            });
+        return Task.CompletedTask;
+    }
+
     public IAsyncEnumerable<Publication> GetPublications()
     {
         return Publications.PossibilitiesOS
@@ -727,6 +883,75 @@ public class FwDataMiniLcmApi(
         };
     }
 
+    public IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
+    {
+        return ReadReversalEntries(writingSystem).Entries.ToAsyncEnumerable();
+    }
+
+    /// <param name="UnreadIds">
+    /// Entries of an index that can't be read, for example because its writing system isn't valid. They exist, so a sync must not delete them.
+    /// </param>
+    public record ReversalEntriesResult(ReversalEntry[] Entries, Guid[] UnreadIds);
+
+    public ReversalEntriesResult ReadReversalEntries(WritingSystemId? writingSystem = null)
+    {
+        List<ReversalEntry> entries = [];
+        List<Guid> unreadIds = [];
+        // LibLCM allows two indexes with the same writing system, so don't stop at the first one
+        foreach (var index in Cache.LangProject.LexDbOA.ReversalIndexesOC)
+        {
+            // compared as text, because the code of an index can be missing or invalid
+            if (writingSystem is not null && !string.Equals(index.WritingSystem, writingSystem.Value.Code, StringComparison.OrdinalIgnoreCase)) continue;
+            var lcmEntries = index.EntriesOC.SelectMany(WithSubentries).ToArray();
+            try
+            {
+                entries.AddRange(lcmEntries.Select(FromLcmReversalEntry).ToArray());
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Skipped the reversal index {IndexId} with {Count} entries, because it can't be read", index.Guid, lcmEntries.Length);
+                unreadIds.AddRange(lcmEntries.Select(entry => entry.Guid));
+            }
+        }
+        return new([.. entries], [.. unreadIds]);
+
+        static IEnumerable<IReversalIndexEntry> WithSubentries(IReversalIndexEntry entry)
+        {
+            return entry.SubentriesOS.SelectMany(WithSubentries).Prepend(entry);
+        }
+    }
+
+    public Task<ReversalEntry?> GetReversalEntry(Guid id)
+    {
+        return Task.FromResult(ReversalIndexEntryRepository.TryGetObject(id, out var entry)
+            ? FromLcmReversalEntry(entry)
+            : null);
+    }
+
+    public IAsyncEnumerable<ReversalEntry> GetReversalEntriesForSense(Guid senseId)
+    {
+        if (!SenseRepository.TryGetObject(senseId, out var sense)) return AsyncEnumerable.Empty<ReversalEntry>();
+        return sense.ReferringReversalIndexEntries
+            .Distinct()
+            .ToAsyncEnumerable()
+            .Select(FromLcmReversalEntry);
+    }
+
+    private ReversalEntry FromLcmReversalEntry(IReversalIndexEntry entry)
+    {
+        return new ReversalEntry
+        {
+            Id = entry.Guid,
+            WritingSystem = entry.ReversalIndex.WritingSystem,
+            ParentId = (entry.Owner as IReversalIndexEntry)?.Guid,
+            Order = entry.Owner is IReversalIndexEntry ? entry.OwnOrd + 1 : 0,
+            Form = FromLcmMultiString(entry.ReversalForm),
+            PartOfSpeechId = entry.PartOfSpeechRA?.Guid,
+            // merging two senses in FieldWorks can leave the surviving sense in the list twice
+            SenseIds = [.. entry.SensesRS.Select(s => s.Guid).Distinct()],
+        };
+    }
+
     private Entry FromLexEntry(ILexEntry entry)
     {
         try
@@ -747,8 +972,11 @@ public class FwDataMiniLcmApi(
                     ..entry.ComplexFormEntries.Select(complexEntry => ToEntryReference(entry, complexEntry)),
                     ..entry.AllSenses.SelectMany(sense => sense.ComplexFormEntries.Select(complexEntry => ToSenseReference(sense, complexEntry)))
                 ],
+                VariantOf = ToVariantOf(entry),
+                Variants = ToVariants(entry),
                 // ILexEntry.PublishIn is a virtual property that inverts DoNotPublishInRC against all publications
                 PublishIn = entry.PublishIn.Select(FromLcmPossibility).ToList(),
+                CustomFields = ReadCustomFields(entry),
             };
             result.SortComplexForms(ComplexFormHeadwordComparer());
             return result;
@@ -778,28 +1006,80 @@ public class FwDataMiniLcmApi(
             }).DistinctBy(c => (c.ComponentEntryId, c.ComplexFormEntryId, c.ComponentSenseId));
     }
 
-    private Variants? ToVariants(ILexEntry entry)
+    private List<Variant> ToVariantOf(ILexEntry entry)
     {
-        var variantEntryRef = entry.VariantEntryRefs.SingleOrDefault();
-        if (variantEntryRef is null) return null;
-        return new Variants
+        return [.. entry.VariantEntryRefs
+            .SelectMany(r => r.ComponentLexemesRS)
+            .Distinct()
+            .Select(target => ToVariant(entry, target))
+            .OfType<Variant>()
+            .Order(Variant.VariantOfOrder)];
+    }
+
+    private List<Variant> ToVariants(ILexEntry entry)
+    {
+        return [.. entry.AllSenses.Prepend<ICmObject>(entry)
+            .SelectMany(target => VariantBackRefs(target).Select(r => r.OwningEntry).Distinct()
+                .Select(variantEntry => ToVariant(variantEntry, target)))
+            .OfType<Variant>()
+            .Order(Variant.VariantsOrder)];
+    }
+
+    internal static IEnumerable<ILexEntryRef> VariantBackRefs(ICmObject target) => target switch
+    {
+        ILexEntry entry => entry.VariantFormEntryBackRefs,
+        ILexSense sense => sense.VariantFormEntryBackRefs,
+        _ => []
+    };
+
+    private Variant? ToVariant(ILexEntry variantEntry, ICmObject target)
+    {
+        var mainEntry = target as ILexEntry ?? (target as ILexSense)?.Entry;
+        if (mainEntry is null || VariantRefFor(variantEntry, target) is not { } variantRef) return null;
+        if (mainEntry == variantEntry || (target == mainEntry && IsReachableThroughEntries(mainEntry, variantEntry))) return null;
+        return new Variant
         {
-            Id = variantEntryRef.Guid,
-            VariantsOf =
-            [
-                ..variantEntryRef.ComponentLexemesRS.Select(o => o switch
-                {
-                    ILexEntry component => ToEntryReference(component, entry),
-                    ILexSense s => ToSenseReference(s, entry),
-                    _ => throw new NotSupportedException($"object type {o.ClassName} not supported")
-                })
-            ],
-            Types =
-            [
-                ..variantEntryRef.VariantEntryTypesRS.Select(t =>
-                    new VariantType() { Id = t.Guid, Name = FromLcmMultiString(t.Name), })
-            ]
+            VariantEntryId = variantEntry.Guid,
+            VariantHeadword = variantEntry.LexEntryHeadwordOrUnknown(),
+            MainEntryId = mainEntry.Guid,
+            MainSenseId = (target as ILexSense)?.Guid,
+            MainHeadword = mainEntry.LexEntryHeadwordOrUnknown(),
+            Types = [.. variantRef.VariantEntryTypesRS
+                // A type from another list isn't one of ours, so a sync must not see it and take it off
+                .Where(t => t.OwningList == VariantTypes)
+                .DistinctBy(t => t.Guid)
+                .Select(t => new VariantTypeRef { Id = t.Guid })],
+            HideMinorEntry = variantRef.HideMinorEntry != 0,
+            Comment = FromLcmMultiString(variantRef.Summary),
         };
+    }
+
+    /// <summary>
+    /// liblcm refuses such loops, but a merge can make them. The CRDT can't hold them, and a sync would delete what it doesn't hold,
+    /// so links in them aren't read.
+    /// </summary>
+    private static bool IsReachableThroughEntries(ILexEntry from, ILexEntry to)
+    {
+        var seen = new HashSet<ILexEntry> { from };
+        var toVisit = new Stack<ILexEntry>(seen);
+        while (toVisit.TryPop(out var entry))
+        {
+            foreach (var next in entry.EntryRefsOS.SelectMany(r => r.ComponentLexemesRS).OfType<ILexEntry>())
+            {
+                if (next == to) return true;
+                if (seen.Add(next)) toVisit.Push(next);
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The LexEntryRef that holds the fields of a link. FLEx can have several with the same target: always the same one must be
+    /// used, or an edit is never seen and the sync never settles. The first stays the first when another target leaves its ref.
+    /// </summary>
+    internal static ILexEntryRef? VariantRefFor(ILexEntry variantEntry, ICmObject target)
+    {
+        return variantEntry.VariantEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Contains(target));
     }
 
     private ComplexFormComponent ToEntryReference(ILexEntry component, ILexEntry complexEntry)
@@ -859,8 +1139,9 @@ public class FwDataMiniLcmApi(
             PartOfSpeech = pos is null ? null : FromLcmPartOfSpeech(pos),
             PartOfSpeechId = pos?.Guid,
             Pictures = [.. sense.PicturesOS.Select(picture => FromLcmPicture(sense.Guid, picture))],
-            SemanticDomains = [.. sense.SemanticDomainsRC.Select(FromLcmSemanticDomain)],
-            ExampleSentences = [.. sense.ExamplesOS.Select(sentence => FromLexExampleSentence(sense.Guid, sentence))]
+            SemanticDomains = [.. sense.SemanticDomainsRC.Select(SemanticDomainReference)],
+            ExampleSentences = [.. sense.ExamplesOS.Select(sentence => FromLexExampleSentence(sense.Guid, sentence))],
+            CustomFields = ReadCustomFields(sense)
         };
         return s;
     }
@@ -877,7 +1158,8 @@ public class FwDataMiniLcmApi(
             {
                 Id = t.Guid,
                 Text = t.Translation is null ? [] : FromLcmMultiString(t.Translation),
-            }).ToList()
+            }).ToList(),
+            CustomFields = ReadCustomFields(sentence)
         };
     }
 
@@ -937,15 +1219,20 @@ public class FwDataMiniLcmApi(
             var richString = ToRichString(tsString);
             if (richString is null) continue;
             var wsId = GetWritingSystemId(ws);
-            if (wsId.IsAudio && richString.Spans.Count == 1)
-            {
-                var span = richString.Spans[0];
-                richString.Spans[0] = span with { Text = ToMediaUri(span.Text) };
-            }
-            result.Add(wsId, richString);
+            result.Add(wsId, WithMediaUri(richString, wsId));
         }
 
         return result;
+    }
+
+    private RichString WithMediaUri(RichString richString, WritingSystemId wsId)
+    {
+        if (wsId.IsAudio && richString.Spans.Count == 1)
+        {
+            var span = richString.Spans[0];
+            richString.Spans[0] = span with { Text = ToMediaUri(span.Text) };
+        }
+        return richString;
     }
 
     private string ToMediaUri(string tsString)
@@ -977,13 +1264,24 @@ public class FwDataMiniLcmApi(
         return mediaAdapter.MediaUriFromPath(fullFilePath, Cache).ToString();
     }
 
+    /// <summary>Whether there is a path to write for it. The file itself may still be missing.</summary>
+    public bool CanResolve(MediaUri mediaUri) => MediaPath(mediaUri) is not null;
+
+    // A file can arrive during a sync. What was left out before that stays unresolved until the next one, or the snapshot would say that FwData has it.
+    private readonly HashSet<MediaUri> _unresolvedMedia = [];
+
+    private string? MediaPath(MediaUri mediaUri)
+    {
+        if (mediaUri == MediaUri.NotFound || _unresolvedMedia.Contains(mediaUri)) return null;
+        var path = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
+        if (path is null) _unresolvedMedia.Add(mediaUri);
+        return path;
+    }
+
     internal string? FromMediaUri(string mediaUriString)
     {
         //path includes `AudioVisual` currently
-        var mediaUri = new MediaUri(mediaUriString);
-        // not found, return null
-        if (mediaUri == MediaUri.NotFound) return null;
-        var path = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
+        var path = MediaPath(new MediaUri(mediaUriString));
         // An unresolvable reference (no Files row / not on disk) is skipped on write, not a crash
         // the entry otherwise syncs and the field heals on a later sync once the binary is resolvable.
         if (path is null) return null;
@@ -1005,8 +1303,8 @@ public class FwDataMiniLcmApi(
     public Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
     {
         if (options?.HasFilter == true || query?.Length is > 0)
-            return Task.FromResult(GetLexEntries(EntrySearchPredicate(query, options), options).Count());
-        return Task.FromResult(EntriesRepository.Count);
+            return Task.FromResult(GetLexEntries(EntrySearchPredicate(query, options), options).Take(options?.CountLimit ?? int.MaxValue).Count());
+        return Task.FromResult(Math.Min(EntriesRepository.Count, options?.CountLimit ?? int.MaxValue));
     }
 
     public IAsyncEnumerable<Entry> GetEntries(QueryOptions? options = null)
@@ -1061,17 +1359,26 @@ public class FwDataMiniLcmApi(
     private IEnumerable<ILexEntry> GetFilteredAndSortedEntries(Func<ILexEntry, bool>? predicate, FilterQueryOptions? filterOptions, SortOptions order, string? query)
     {
         var entries = GetLexEntries(predicate, filterOptions);
-        return ApplySorting(order, entries, query, filterOptions?.MatchDiacritics ?? false);
+        var matchDiacritics = filterOptions?.MatchDiacritics ?? false;
+        // With extra fields searched, entries that only match one of them rank below every core match:
+        // definition-only matches first, then example/translation-only matches
+        Func<ILexEntry, int>? extraFieldTier = null;
+        if (ExtraFieldsSearchPredicate(query, filterOptions) is not null)
+        {
+            var definitionMatch = ExtraFieldsSearchPredicate(query, filterOptions! with { SearchFields = filterOptions.SearchFields & ExtraSearchFields.Definition });
+            extraFieldTier = entry => CoreSearchMatch(entry, query!, matchDiacritics) ? 0 : definitionMatch?.Invoke(entry) == true ? 1 : 2;
+        }
+        return ApplySorting(order, entries, query, matchDiacritics, extraFieldTier);
     }
 
-    private IEnumerable<ILexEntry> ApplySorting(SortOptions order, IEnumerable<ILexEntry> entries, string? query, bool matchDiacritics)
+    private IEnumerable<ILexEntry> ApplySorting(SortOptions order, IEnumerable<ILexEntry> entries, string? query, bool matchDiacritics, Func<ILexEntry, int>? extraFieldTier = null)
     {
         var sortWs = GetWritingSystemHandle(order.WritingSystem, WritingSystemType.Vernacular);
         var headwordComparer = GetHeadwordComparer(sortWs);
         var stemSecondaryOrder = MorphTypeRepository.GetObject(MoMorphTypeTags.kguidMorphStem).SecondaryOrder;
         if (order.Field == SortField.SearchRelevance)
         {
-            return entries.ApplyRoughBestMatchOrder(order, sortWs, headwordComparer, stemSecondaryOrder, query, matchDiacritics);
+            return entries.ApplyRoughBestMatchOrder(order, sortWs, headwordComparer, stemSecondaryOrder, query, matchDiacritics, extraFieldTier);
         }
 
         return entries.ApplyHeadwordOrder(order, sortWs, headwordComparer, stemSecondaryOrder);
@@ -1125,9 +1432,42 @@ public class FwDataMiniLcmApi(
     {
         if (string.IsNullOrEmpty(query)) return null;
         var matchDiacritics = options?.MatchDiacritics ?? false;
-        return entry => entry.SearchHeadWord(query, matchDiacritics) || // CitationForm.SearchValue would be redundant
-                        entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true ||
-                        entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
+        var extraMatch = ExtraFieldsSearchPredicate(query, options);
+        var extraOnly = options?.SearchFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches) ?? false;
+        if (extraMatch is null && extraOnly) return _ => false;
+        if (extraMatch is null) return entry => CoreSearchMatch(entry, query, matchDiacritics);
+        if (options!.SearchFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches))
+            return entry => extraMatch(entry) && !CoreSearchMatch(entry, query, matchDiacritics);
+        return entry => CoreSearchMatch(entry, query, matchDiacritics) || extraMatch(entry);
+    }
+
+    private static bool CoreSearchMatch(ILexEntry entry, string query, bool matchDiacritics)
+    {
+        return entry.SearchHeadWord(query, matchDiacritics) || // CitationForm.SearchValue would be redundant
+               entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true ||
+               entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
+    }
+
+    // null unless the options ask for extra fields and the query is long enough for them (same rule as LcmCrdt)
+    private static Func<ILexEntry, bool>? ExtraFieldsSearchPredicate(string? query, FilterQueryOptions? options)
+    {
+        var extraFields = options?.SearchFields ?? ExtraSearchFields.None;
+        if (extraFields == ExtraSearchFields.None || !SearchQuery.SupportsExtraFields(query)) return null;
+        var matchDiacritics = options?.MatchDiacritics ?? false;
+        var definition = extraFields.HasFlag(ExtraSearchFields.Definition);
+        var examples = extraFields.HasFlag(ExtraSearchFields.Examples);
+        return entry => entry.AllSenses.Any(s =>
+            (definition && s.Definition.SearchValue(entry.Cache, query!, matchDiacritics)) ||
+            (examples && s.ExamplesOS.Any(e =>
+                e.Example.SearchValue(entry.Cache, query!, matchDiacritics) ||
+                e.TranslationsOC.Any(t => t.Translation.SearchValue(entry.Cache, query!, matchDiacritics)))));
+    }
+
+    /// <summary>The headword form and all allomorphs of an entry</summary>
+    public MultiString[] GetForms(Guid entryId)
+    {
+        var entry = EntriesRepository.GetObject(entryId);
+        return [.. entry.AlternateFormsOS.Prepend(entry.LexemeFormOA).Where(f => f is not null).Select(f => FromLcmMultiString(f.Form))];
     }
 
     public Task<Entry?> GetEntry(Guid id)
@@ -1162,6 +1502,17 @@ public class FwDataMiniLcmApi(
         return Task.FromResult(-1);
     }
 
+    public Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        var order = options?.Order ?? SortOptions.Default;
+        if (order.Field != SortField.Headword) return Task.FromResult<EntryLetter[]>([]);
+        var sortWs = GetWritingSystemHandle(order.WritingSystem, WritingSystemType.Vernacular);
+        var headwords = GetFilteredAndSortedEntries(EntrySearchPredicate(query, options), options, order, query)
+            .Select(e => e.LexEntryHeadword(sortWs, applyMorphTokens: false))
+            .ToArray();
+        return Task.FromResult(LetterFinder.FindLetters(headwords, GetHeadwordComparer(sortWs), order.Ascending));
+    }
+
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         options ??= CreateEntryOptions.WithMainPublication;
@@ -1186,6 +1537,7 @@ public class FwDataMiniLcmApi(
                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
                     UpdateLcmMultiString(lexEntry.LiteralMeaning, entry.LiteralMeaning);
                     UpdateLcmMultiString(lexEntry.Comment, entry.Note);
+                    WriteCustomFieldTexts(lexEntry, CustomFieldValues.All(entry.CustomFields));
                     lexEntry.HomographNumber = entry.HomographNumber;
                     EntriesRepository.CorrectHomographNumbers(lexEntry);
 
@@ -1212,6 +1564,15 @@ public class FwDataMiniLcmApi(
                             var complexLexEntry = EntriesRepository.GetObject(complexForm.ComplexFormEntryId);
                             AddComplexFormComponent(complexLexEntry, complexForm);
                         }
+
+                        foreach (var variant in entry.VariantOf.Concat(entry.Variants))
+                        {
+                            AddVariant(variant with
+                            {
+                                VariantEntryId = variant.VariantEntryId == default ? entry.Id : variant.VariantEntryId,
+                                MainEntryId = variant.MainEntryId == default ? entry.Id : variant.MainEntryId
+                            });
+                        }
                     }
                     // Remove publications not in entry.PublishIn from lexEntry.PublishIn
                     foreach (var lcmPub in Publications.PossibilitiesOS.Where(p => entry.PublishIn.All(ep => ep.Id != p.Guid)))
@@ -1223,6 +1584,19 @@ public class FwDataMiniLcmApi(
         catch (Exception e)
         {
             throw new CreateObjectException($"Failed to create entry {entry}", e);
+        }
+
+        if (options.OnHomographRenumbered is { } onRenumbered)
+        {
+            var created = EntriesRepository.GetObject(entry.Id);
+            // The first entry only gets its number once there is a second one
+            if (created.HomographNumber == 2)
+            {
+                foreach (var homograph in EntriesRepository.CollectHomographs(created.HomographFormKey, created.PrimaryMorphType))
+                {
+                    if (homograph.HomographNumber == 1) onRenumbered(homograph.Guid);
+                }
+            }
         }
 
         return await GetEntry(entry.Id) ?? throw new InvalidOperationException("Entry was not created");
@@ -1239,7 +1613,8 @@ public class FwDataMiniLcmApi(
                 AddComplexFormComponent(lexEntry, complexFormComponent, position);
             });
         return Task.FromResult(ToComplexFormComponents(EntriesRepository.GetObject(complexFormComponent.ComplexFormEntryId))
-            .Single(c => c.ComponentEntryId == complexFormComponent.ComponentEntryId && c.ComponentSenseId == complexFormComponent.ComponentSenseId));
+            .Single(c => c.ComponentSenseId == complexFormComponent.ComponentSenseId
+                && (c.ComponentSenseId is not null || c.ComponentEntryId == complexFormComponent.ComponentEntryId)));
     }
 
     public Task MoveComplexFormComponent(ComplexFormComponent component, BetweenPosition<ComplexFormComponent> between)
@@ -1322,23 +1697,26 @@ public class FwDataMiniLcmApi(
     {
         var previousComponentId = between?.Previous?.ComponentSenseId ?? between?.Previous?.ComponentEntryId;
         var nextComponentId = between?.Next?.ComponentSenseId ?? between?.Next?.ComponentEntryId;
+
+        // Prevents adding duplicates (which ComponentLexemesRS.Insert is susceptible to)
+        if (lexComplexForm.ComplexFormEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Contains(lexComponent)) is { } currentRef)
+        {
+            if (previousComponentId is null && nextComponentId is null) return;
+            ThrowIfFieldWorksRefuses(lexComplexForm, lexComponent);
+            MoveComponent(lexComplexForm, currentRef, lexComponent, previousComponentId, nextComponentId);
+            return;
+        }
+
         //there could be multiple valid refs, but we have no way of selecting which one to use so just use the first as that's what LCM does
         //we want to prefer the component which has the same guid as the previous or next component, if it exists
         var entryRef = lexComplexForm.ComplexFormEntryRefs
             .FirstOrDefault(entryRef => entryRef.ComponentLexemesRS.Any(o => o.Guid == previousComponentId || o.Guid == nextComponentId))
             ?? lexComplexForm.ComplexFormEntryRefs.FirstOrDefault();
+        ThrowIfFieldWorksRefuses(lexComplexForm, lexComponent);
         if (entryRef is null || entryRef.ComponentLexemesRS.Count == 0)
         {
             lexComplexForm.AddComponent(lexComponent);
             return;
-        }
-
-
-        // Prevents adding duplicates (which ComponentLexemesRS.Insert is susceptible to)
-        if (entryRef.ComponentLexemesRS.Contains(lexComponent))
-        {
-            if (previousComponentId is null && nextComponentId is null) return;
-            entryRef.ComponentLexemesRS.Remove(lexComponent);
         }
 
         var previousComponent = entryRef.ComponentLexemesRS.FirstOrDefault(s => s.Guid == previousComponentId);
@@ -1368,6 +1746,76 @@ public class FwDataMiniLcmApi(
         lexComplexForm.AddComponent(lexComponent);
     }
 
+    /// <summary>
+    /// The rule liblcm applies when a component or a variant's main entry is added: it refuses loops, and some loops through
+    /// a sense depending on the order the links are added. It also applies when putting back an existing link to reorder it.
+    /// </summary>
+    internal static bool FieldWorksRefusesLink(ILexEntry owner, ICmObject target)
+    {
+        var targetEntry = target as ILexEntry ?? ((ILexSense)target).Entry;
+        return targetEntry == owner || targetEntry.IsComponent(owner);
+    }
+
+    private static void ThrowIfFieldWorksRefuses(ILexEntry owner, ICmObject target)
+    {
+        if (FieldWorksRefusesLink(owner, target))
+            throw RefusedLinkException();
+    }
+
+    private static ValidationException RefusedLinkException() =>
+        new("FieldWorks refuses this link, because it would create a loop.");
+
+    private bool _skippedRefusedLink;
+
+    /// <summary>
+    /// A sync must not fail on a link FieldWorks refuses. Skipping it is enough: the next sync finds it missing here and undoes it in the CRDT.
+    /// <see cref="UpdateEntry(Entry, Entry, IMiniLcmApi?)"/> does tell the user.
+    /// </summary>
+    private bool SkipRefusedLink(ILexEntry owner, ICmObject target)
+    {
+        if (!FieldWorksRefusesLink(owner, target)) return false;
+        logger.LogWarning("Skipped a change of a component or variant link that FieldWorks refuses because of a loop: {OwnerEntryId} to {TargetId}",
+            owner.Guid, target.Guid);
+        _skippedRefusedLink = true;
+        return true;
+    }
+
+    /// <summary>
+    /// Keeps the component in PrimaryLexemes and ShowComplexFormsIn, which decide where FieldWorks shows the complex form.
+    /// LCM takes it out of both when it leaves ComponentLexemes.
+    /// </summary>
+    private static void MoveComponent(ILexEntry lexComplexForm, ILexEntryRef currentRef, ICmObject component, Guid? previousId, Guid? nextId)
+    {
+        // We show the components of all references as one list, each at its first place, so the new neighbours can be in another reference
+        var previousRef = FirstReferenceWith(previousId);
+        var nextRef = FirstReferenceWith(nextId);
+        var newRef = previousRef == currentRef || nextRef == currentRef ? currentRef : previousRef ?? nextRef ?? currentRef;
+        var components = newRef.ComponentLexemesRS;
+        var newIndex = previousRef == newRef ? IndexOf(previousId) + 1
+            : nextRef == newRef ? IndexOf(nextId)
+            : components.Count;
+        var oldIndex = components.IndexOf(component);
+        var isPrimary = currentRef.PrimaryLexemesRS.Contains(component);
+        var isShown = currentRef.ShowComplexFormsInRS.Contains(component) || newRef.ShowComplexFormsInRS.Contains(component);
+        // Inserted before it's removed: LCM leaves the two lists alone while the component is still there
+        components.Insert(newIndex, component);
+        if (oldIndex >= 0) components.RemoveAt(oldIndex < newIndex ? oldIndex : oldIndex + 1);
+        if (newRef == currentRef) return;
+
+        if (isPrimary && !newRef.PrimaryLexemesRS.Contains(component)) newRef.PrimaryLexemesRS.Add(component);
+        // LCM also shows the complex form under a component that becomes primary
+        var isShownNow = newRef.ShowComplexFormsInRS.Contains(component);
+        if (isShown && !isShownNow) newRef.ShowComplexFormsInRS.Add(component);
+        if (!isShown && isShownNow) newRef.ShowComplexFormsInRS.Remove(component);
+        currentRef.ComponentLexemesRS.Remove(component);
+
+        ILexEntryRef? FirstReferenceWith(Guid? id) => lexComplexForm.ComplexFormEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Any(c => c.Guid == id));
+        int IndexOf(Guid? id) => components.IndexOf(components.First(c => c.Guid == id));
+    }
+
+    private bool SkipRefusedLink(ComplexFormComponent component) =>
+        SkipRefusedLink(EntriesRepository.GetObject(component.ComplexFormEntryId), FindSenseOrEntryComponent(component));
+
     internal void RemoveComplexFormComponent(ILexEntry lexEntry, ComplexFormComponent component)
     {
         ICmObject lexComponent;
@@ -1386,9 +1834,156 @@ public class FwDataMiniLcmApi(
 
         foreach (var entryRef in lexEntry.ComplexFormEntryRefs)
         {
-            entryRef.ComponentLexemesRS.Remove(lexComponent);
+            RemoveAll(entryRef.ComponentLexemesRS, lexComponent);
         }
         //not throwing to match CRDT behavior
+    }
+
+    public Task<Variant> CreateVariant(Variant variant)
+    {
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Variant",
+            "Remove Variant",
+            Cache.ServiceLocator.ActionHandler,
+            () => AddVariant(variant));
+        return Task.FromResult(GetVariant(variant));
+    }
+
+    private Variant GetVariant(Variant variant)
+    {
+        return (TryFindVariantEnds(variant, out var variantEntry, out var target) ? ToVariant(variantEntry, target) : null)
+            ?? throw NotFoundException.ForType<Variant>(variant.VariantEntryId);
+    }
+
+    /// <summary>A sense is enough to find the link: it may have moved to another entry since</summary>
+    private bool TryFindVariantEnds(Variant variant, [NotNullWhen(true)] out ILexEntry? variantEntry, [NotNullWhen(true)] out ICmObject? target)
+    {
+        target = null;
+        if (!EntriesRepository.TryGetObject(variant.VariantEntryId, out variantEntry)) return false;
+        if (variant.MainSenseId is { } senseId)
+            target = SenseRepository.TryGetObject(senseId, out var sense) ? sense : null;
+        else
+            target = EntriesRepository.TryGetObject(variant.MainEntryId, out var entry) ? entry : null;
+        return target is not null;
+    }
+
+    /// <summary>
+    /// must be called as part of an lcm action
+    /// </summary>
+    private void AddVariant(Variant variant)
+    {
+        if (!TryFindVariantEnds(variant, out var variantEntry, out var target))
+            throw NotFoundException.ForType<Variant>(variant.VariantEntryId);
+        if (VariantRefFor(variantEntry, target) is not null) return;
+        ThrowIfFieldWorksRefuses(variantEntry, target);
+        // Not MakeVariantOf: it adds the type "Unspecified Variant" when there is none
+        var entryRef = CreateVariantRef(variantEntry, variantEntry.EntryRefsOS.Count);
+        entryRef.HideMinorEntry = variant.HideMinorEntry ? 1 : 0;
+        UpdateLcmMultiString(entryRef.Summary, variant.Comment);
+        foreach (var typeRef in variant.Types)
+        {
+            // The type may have been deleted
+            if (FindVariantType(typeRef.Id) is { } type) entryRef.VariantEntryTypesRS.Add(type);
+        }
+        entryRef.ComponentLexemesRS.Add(target);
+    }
+
+    private ILexEntryRef CreateVariantRef(ILexEntry variantEntry, int index)
+    {
+        var entryRef = Cache.ServiceLocator.GetInstance<ILexEntryRefFactory>().Create();
+        variantEntry.EntryRefsOS.Insert(index, entryRef);
+        entryRef.RefType = LexEntryRefTags.krtVariant;
+        return entryRef;
+    }
+
+    public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        await Cache.DoUsingNewOrCurrentUOW("Update Variant",
+            "Revert Variant",
+            async () =>
+            {
+                _skippedRefusedLink = false;
+                await VariantSync.Sync(before, after, api ?? this);
+                if (_skippedRefusedLink) throw RefusedLinkException();
+            });
+        return GetVariant(after);
+    }
+
+    public Task DeleteVariant(Variant variant)
+    {
+        if (!TryFindVariantEnds(variant, out var variantEntry, out var target)) return Task.CompletedTask;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Variant",
+            "Add Variant",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                foreach (var entryRef in variantEntry.VariantEntryRefs.Where(r => r.ComponentLexemesRS.Contains(target)).ToArray())
+                {
+                    RemoveAll(entryRef.ComponentLexemesRS, target);
+                    DeleteIfEmpty(entryRef);
+                }
+            });
+        return Task.CompletedTask;
+    }
+
+    // FLEx data can hold the same object twice
+    internal static void RemoveAll<T>(IList<T> list, T item)
+    {
+        while (list.Remove(item)) { }
+    }
+
+    internal static void DeleteIfEmpty(ILexEntryRef entryRef)
+    {
+        if (entryRef.IsValidObject && entryRef.ComponentLexemesRS.Count == 0) entryRef.Delete();
+    }
+
+    /// <summary>
+    /// Edits the ref of one link, if the link still exists. The fields are on the ref, so when it has other targets,
+    /// this one gets a ref of its own first: the other links must not change.
+    /// </summary>
+    private void EditVariantRef(string action, Variant variant, Action<ILexEntryRef> edit, Func<ILexEntryRef, bool>? isNeeded = null)
+    {
+        if (!TryFindVariantEnds(variant, out var variantEntry, out var target)) return;
+        if (VariantRefFor(variantEntry, target) is not { } entryRef || isNeeded?.Invoke(entryRef) is false) return;
+        var isShared = entryRef.ComponentLexemesRS.Any(o => o != target);
+        if (isShared && SkipRefusedLink(variantEntry, target)) return;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW(action,
+            "Revert " + action,
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                if (isShared) entryRef = MoveToOwnRef(variantEntry, entryRef, target);
+                edit(entryRef);
+            });
+    }
+
+    internal ILexEntryRef MoveToOwnRef(ILexEntry variantEntry, ILexEntryRef sharedRef, ICmObject target)
+    {
+        var newRef = CreateVariantRef(variantEntry, variantEntry.EntryRefsOS.IndexOf(sharedRef) + 1);
+        newRef.HideMinorEntry = sharedRef.HideMinorEntry;
+        newRef.Summary.CopyAlternatives(sharedRef.Summary);
+        foreach (var type in sharedRef.VariantEntryTypesRS) newRef.VariantEntryTypesRS.Add(type);
+        RemoveAll(sharedRef.ComponentLexemesRS, target);
+        newRef.ComponentLexemesRS.Add(target);
+        return newRef;
+    }
+
+    public Task AddVariantType(Variant variant, Guid variantTypeId)
+    {
+        // The type may have been deleted
+        if (FindVariantType(variantTypeId) is not { } type) return Task.CompletedTask;
+        EditVariantRef("Add Variant Type", variant,
+            entryRef => entryRef.VariantEntryTypesRS.Add(type),
+            entryRef => !entryRef.VariantEntryTypesRS.Contains(type));
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        if (FindVariantType(variantTypeId) is not { } type) return Task.CompletedTask;
+        EditVariantRef("Remove Variant Type", variant,
+            entryRef => RemoveAll(entryRef.VariantEntryTypesRS, type),
+            entryRef => entryRef.VariantEntryTypesRS.Contains(type));
+        return Task.CompletedTask;
     }
 
     internal void AddComplexFormType(ILexEntry lexEntry, Guid complexFormTypeId)
@@ -1502,13 +2097,35 @@ public class FwDataMiniLcmApi(
         return Task.FromResult(FromLexEntry(lexEntry));
     }
 
+    /// <summary>
+    /// Keeps the current type instead of throwing when FieldWorks would have to replace the form,
+    /// because older app versions can still sync such a change.
+    /// Components don't block a root here: the sync writes the morph type before it removes components.
+    /// </summary>
+    internal void SetMorphType(ILexEntry lexEntry, MorphTypeKind morphType)
+    {
+        var current = LcmHelpers.FromLcmMorphType(lexEntry.PrimaryMorphType);
+        if (current == morphType) return;
+        var form = lexEntry.LexemeFormOA;
+        // PrimaryMorphType can come from an allomorph, so also check the lexeme form itself
+        if (form is null || !current.CanChangeTo(morphType) || form is IMoAffixForm != morphType.IsAffix())
+        {
+            logger.LogWarning("Kept morph type {Current} of entry {EntryId}, changing it to {MorphType} is not supported",
+                current, lexEntry.Guid, morphType);
+            return;
+        }
+        form.MorphTypeRA = MorphTypeRepository.GetObject(LcmHelpers.ToLcmMorphTypeId(morphType)!.Value);
+    }
+
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
     {
         await Cache.DoUsingNewOrCurrentUOW("Update Entry",
             "Revert entry",
             async () =>
             {
+                _skippedRefusedLink = false;
                 await EntrySync.SyncFull(before, after, api ?? this);
+                if (_skippedRefusedLink) throw RefusedLinkException();
             });
         return await GetEntry(after.Id) ?? throw new NullReferenceException("unable to find entry with id " + after.Id);
     }
@@ -1519,11 +2136,114 @@ public class FwDataMiniLcmApi(
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Entry",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
-            () =>
-            {
-                lexEntry.Delete();
-            });
+            () => DeleteWithEmptiedVariantRefs(lexEntry, lexEntry.AllSenses));
         return Task.CompletedTask;
+    }
+
+    /// <summary>liblcm takes a deleted object out of the variant refs that point to it, but leaves a ref without any target</summary>
+    private static void DeleteWithEmptiedVariantRefs(ICmObject lexObject, IEnumerable<ILexSense> senses)
+    {
+        var variantRefs = senses.Prepend(lexObject).SelectMany(VariantBackRefs).ToHashSet();
+        lexObject.Delete();
+        foreach (var variantRef in variantRefs) DeleteIfEmpty(variantRef);
+    }
+
+    public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        if (source.Id == target.Id) throw new ArgumentException("An entry can't be merged into itself", nameof(source));
+        var (lexSource, lexTarget) = (FindEntry(source.Id), FindEntry(target.Id));
+        var lexSenses = (combinedSenses ?? new Dictionary<Guid, Guid>()).ToDictionary(c => FindSense(c.Key), c => FindSense(c.Value));
+        // Only what differs from what the user saw, so that an edit since then stays
+        var chosen = FromLexEntry(lexTarget);
+        EntrySync.EntryDiffToUpdate(target, result)?.Apply(chosen);
+        chosen.Senses.AddRange(lexSource.AllSenses.Select(FromLexSense));
+        foreach (var sense in result.Senses)
+        {
+            var before = target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id);
+            if (before is null || chosen.Senses.Find(s => s.Id == sense.Id) is not { } chosenSense) continue;
+            SenseSync.SenseDiffToUpdate(before, sense)?.Apply(chosenSense);
+            if (before.PartOfSpeechId != sense.PartOfSpeechId) chosenSense.PartOfSpeechId = sense.PartOfSpeechId;
+        }
+        try
+        {
+            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge Entries",
+                "Revert merge",
+                Cache.ServiceLocator.ActionHandler,
+                () =>
+                {
+                    new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen);
+                    WriteCustomFieldTexts(lexTarget, CustomFieldValues.Diff(target.CustomFields, result.CustomFields));
+                    foreach (var sense in result.Senses)
+                    {
+                        if (target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id) is { } before && SenseRepository.TryGetObject(sense.Id, out var lexSense))
+                            WriteCustomFieldTexts(lexSense, CustomFieldValues.Diff(before.CustomFields, sense.CustomFields));
+                    }
+                });
+        }
+        catch
+        {
+            LexEntryMerge.ForgetEmptiedFields(Cache);
+            throw;
+        }
+        return Task.FromResult(FromLexEntry(lexTarget));
+
+        ILexEntry FindEntry(Guid id) => EntriesRepository.TryGetObject(id, out var entry) ? entry : throw NotFoundException.ForType<Entry>(id);
+        ILexSense FindSense(Guid id) => SenseRepository.TryGetObject(id, out var sense) && (sense.Entry == lexSource || sense.Entry == lexTarget)
+            ? sense
+            : throw NotFoundException.ForType<Sense>(id);
+    }
+
+    /// <param name="result">the texts and part of speech that the remaining sense gets</param>
+    public async Task CombineSenses(Guid senseId, Guid intoId, Sense result)
+    {
+        var (sense, into) = (SenseRepository.GetObject(senseId), SenseRepository.GetObject(intoId));
+        try
+        {
+            await Cache.DoUsingNewOrCurrentUOW("Merge Senses",
+                "Revert merge",
+                async () =>
+                {
+                    LexEntryMerge.KeepGrammaticalInfoWithinEntry(sense.Entry);
+                    if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+                    // liblcm only takes it along when neither is a subsense
+                    LexEntryMerge.KeepGrammaticalInfoWithinEntry(into.Entry);
+                    new LexEntryMerge(this).CombineSenses(sense, into, result.PartOfSpeechId);
+                    WriteTexts(into, result);
+                });
+        }
+        catch
+        {
+            LexEntryMerge.ForgetEmptiedFields(Cache);
+            throw;
+        }
+    }
+
+    public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        throw new NotSupportedException("Undoing a merge is only supported by CRDT projects");
+    }
+
+    /// <summary>
+    /// must be called as part of an lcm action
+    /// </summary>
+    internal void WriteTexts(ILexEntry lexEntry, Entry entry)
+    {
+        var now = FromLexEntry(lexEntry);
+        if (now.MorphType != entry.MorphType && lexEntry.LexemeFormOA is { } form && LcmHelpers.ToLcmMorphTypeId(entry.MorphType) is { } morphTypeId)
+            form.MorphTypeRA = MorphTypeRepository.GetObject(morphTypeId);
+        EntrySync.EntryDiffToUpdate(now, entry with { MorphType = now.MorphType, HomographNumber = now.HomographNumber })
+            ?.Apply(new UpdateEntryProxy(lexEntry, this));
+        foreach (var lexSense in lexEntry.AllSenses)
+        {
+            if (entry.Senses.Find(s => s.Id == lexSense.Guid) is { } sense) WriteTexts(lexSense, sense);
+        }
+    }
+
+    private void WriteTexts(ILexSense lexSense, Sense sense)
+    {
+        var now = FromLexSense(lexSense);
+        SenseSync.SenseDiffToUpdate(now, sense)?.Apply(new UpdateSenseProxy(lexSense, this));
+        if (now.PartOfSpeechId != sense.PartOfSpeechId) SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
     }
 
     internal void CreateSense(ILexEntry lexEntry, Sense sense, BetweenPosition? between = null)
@@ -1534,15 +2254,30 @@ public class FwDataMiniLcmApi(
         ApplySenseToLexSense(sense, lexSense);
     }
 
+    /// <summary>
+    /// Subsenses whose parent moved to another entry without them, with that parent.
+    /// If they follow it (each moves on its own), they become its subsenses again.
+    /// </summary>
+    private readonly Dictionary<Guid, Guid> _separatedParents = [];
+
     internal void InsertSense(ILexEntry lexEntry, ILexSense lexSense, BetweenPosition? between = null)
     {
         var previousSenseId = between?.Previous;
         var nextSenseId = between?.Next;
 
         var previousSense = previousSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == previousSenseId) : null;
+        var nextSense = nextSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == nextSenseId) : null;
+
+        // A sense takes its subsenses along, so it can't go between them. Where it already is, is as close as it gets.
+        // (LCM would put it inside itself and then loop forever.)
+        if ((previousSense ?? nextSense) is { } neighbor && lexSense.AllSenses.Contains(neighbor)) return;
+
+        // put it back under its parent if that is right above it
+        _separatedParents.Remove(lexSense.Guid, out var separatedParent);
+
         if (previousSense is not null)
         {
-            if (previousSense.SensesOS.Count > 0)
+            if (previousSense.SensesOS.Count > 0 || previousSense.Guid == separatedParent)
             {
                 // if the sense has sub-senses, our sense will only come directly after it if it is the first sub-sense
                 // ILcmOwningSequence treats an insert as a move if the item is already in it
@@ -1552,7 +2287,7 @@ public class FwDataMiniLcmApi(
             {
                 var owner = previousSense.Owner;
                 // prefer flat hierarchies: if the previous sense is the last subsense of its parent, we can promote lexSense
-                while (owner is ILexSense parent && previousSense == parent.SensesOS.LastOrDefault())
+                while (owner is ILexSense parent && parent.Guid != separatedParent && previousSense == parent.SensesOS.LastOrDefault())
                 {
                     owner = parent.Owner;
                     previousSense = parent;
@@ -1567,7 +2302,6 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        var nextSense = nextSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == nextSenseId) : null;
         if (nextSense is not null)
         {
             // todo the user might have wanted it to be a subsense of whatever is before nextSense
@@ -1580,7 +2314,13 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        lexEntry.SensesOS.Add(lexSense);
+        AddOrMoveToEnd(lexEntry.SensesOS, lexSense);
+    }
+
+    /// <summary>Liblcm moves an item that is already in the sequence, except the last one: that one is then in it twice</summary>
+    private static void AddOrMoveToEnd<T>(ILcmOwningSequence<T> sequence, T item) where T : class, ICmObject
+    {
+        if (sequence.LastOrDefault() != item) sequence.Add(item);
     }
 
     // inserting/adding also re-parents an example currently owned by a different sense (LCM owning sequences move on insert)
@@ -1607,7 +2347,7 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        lexSense.ExamplesOS.Add(lexExample);
+        AddOrMoveToEnd(lexSense.ExamplesOS, lexExample);
     }
 
     private void ApplySenseToLexSense(Sense sense, ILexSense lexSense)
@@ -1615,6 +2355,7 @@ public class FwDataMiniLcmApi(
         SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
         UpdateLcmMultiString(lexSense.Gloss, sense.Gloss);
         UpdateLcmMultiString(lexSense.Definition, sense.Definition);
+        WriteCustomFieldTexts(lexSense, CustomFieldValues.All(sense.CustomFields));
         foreach (var senseSemanticDomain in sense.SemanticDomains)
         {
             var lcmSemanticDomain = GetLcmSemanticDomain(senseSemanticDomain.Id);
@@ -1706,7 +2447,32 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                InsertSense(lexEntry, lexSense, between);
+                if (lexSense.Entry == lexEntry)
+                {
+                    InsertSense(lexEntry, lexSense, between);
+                    return;
+                }
+                foreach (var subsense in lexSense.SensesOS) _separatedParents[subsense.Guid] = lexSense.Guid;
+                PromoteSubsenses(lexSense);
+                lexSense.MoveToEntry(lexEntry, () =>
+                {
+                    // LibLCM gives the words of texts a form of the new entry only if the sense goes
+                    // straight from the top level of one entry to that of another
+                    var oldSenses = lexSense.Entry.SensesOS;
+                    if (lexSense.Owner is ILexSense) oldSenses.Insert(oldSenses.Count, lexSense);
+                    // It clears the words that use a form of another entry, such as a variant
+                    var wordsWithOtherForms = lexSense.ReferringObjects.OfType<IWfiMorphBundle>()
+                        .Where(word => word.MorphRA is { } form && form.Owner != lexSense.Entry)
+                        .Select(word => (Word: word, Form: word.MorphRA, Msa: word.MsaRA)).ToArray();
+                    lexEntry.SensesOS.Insert(0, lexSense);
+                    foreach (var (word, form, msa) in wordsWithOtherForms)
+                    {
+                        word.MorphRA = form;
+                        word.SenseRA = lexSense;
+                        word.MsaRA = lexSense.MorphoSyntaxAnalysisRA ?? msa;
+                    }
+                    InsertSense(lexEntry, lexSense, between);
+                });
             });
         return Task.CompletedTask;
     }
@@ -1753,24 +2519,11 @@ public class FwDataMiniLcmApi(
 
     private void SetSensePartOfSpeech(ILexSense lexSense, Guid? partOfSpeechId)
     {
-        if (partOfSpeechId.HasValue)
-        {
-            if (!PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out var partOfSpeech))
-                throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
-            if (lexSense.MorphoSyntaxAnalysisRA == null)
-            {
-                lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
-            }
-            else
-            {
-                lexSense.MorphoSyntaxAnalysisRA.SetMsaPartOfSpeech(partOfSpeech);
-            }
-        }
-        else
-        {
-            // if it's null already (?.), do nothing
-            lexSense.MorphoSyntaxAnalysisRA?.SetMsaPartOfSpeech(null);
-        }
+        IPartOfSpeech? partOfSpeech = null;
+        if (partOfSpeechId.HasValue && !PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out partOfSpeech))
+            throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
+
+        lexSense.SetPartOfSpeech(partOfSpeech);
     }
 
     public Task DeleteSense(Guid entryId, Guid senseId)
@@ -1780,8 +2533,32 @@ public class FwDataMiniLcmApi(
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Sense",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
-            () => lexSense.Delete());
+            () =>
+            {
+                PromoteSubsenses(lexSense);
+                DeleteWithEmptiedVariantRefs(lexSense, lexSense.AllSenses);
+            });
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Like <see cref="PromoteSubPossibilities"/>: LCM deletes and moves the subsenses too, but in MiniLcm's flat list only the sense itself goes.
+    /// </summary>
+    private static void PromoteSubsenses(ILexSense sense)
+    {
+        var subsenses = sense.SensesOS.ToArray();
+        if (subsenses.Length == 0) return;
+        var siblings = sense.Owner switch
+        {
+            ILexSense parent => parent.SensesOS,
+            ILexEntry entry => entry.SensesOS,
+            _ => throw new InvalidOperationException($"Unexpected owner of sense {sense.Guid}: {sense.Owner?.ClassName}")
+        };
+        var index = sense.IndexInOwner;
+        for (var i = 0; i < subsenses.Length; i++)
+        {
+            siblings.Insert(index + 1 + i, subsenses[i]);
+        }
     }
 
     public Task<ExampleSentence?> GetExampleSentence(Guid entryId, Guid senseId, Guid id)
@@ -1805,6 +2582,7 @@ public class FwDataMiniLcmApi(
         var lexExampleSentence = LexExampleSentenceFactory.Create(exampleSentence.Id);
         InsertExampleSentence(lexSense, lexExampleSentence, between);
         UpdateLcmMultiString(lexExampleSentence.Example, exampleSentence.Sentence);
+        WriteCustomFieldTexts(lexExampleSentence, CustomFieldValues.All(exampleSentence.CustomFields));
         foreach (var translation in exampleSentence.Translations)
         {
             CreateExampleSentenceTranslation(lexExampleSentence, translation);
@@ -1999,7 +2777,7 @@ public class FwDataMiniLcmApi(
             return;
         }
 
-        lexSense.PicturesOS.Add(lcmPicture);
+        AddOrMoveToEnd(lexSense.PicturesOS, lcmPicture);
     }
 
     public Task<Picture?> GetPicture(Guid entryId, Guid senseId, Guid id)
@@ -2020,9 +2798,17 @@ public class FwDataMiniLcmApi(
 
     internal void SetLcmPictureFile(ICmPicture lcmPicture, MediaUri mediaUri)
     {
-        if (mediaUri == MediaUri.NotFound) return;
-        var fullPath = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
+        if (mediaUri == MediaUri.NotFound || mediaUri == MediaUriFromLcmPicture(lcmPicture)) return;
+        var fullPath = MediaPath(mediaUri);
         if (fullPath is null) return;
+        // Pictures of the same file share a CmFile, and UpdatePicture would change its path for all of them
+        if (lcmPicture.PictureFileRA?.ReferringObjects.Count > 1)
+        {
+            // Not by clearing PictureFileRA first: liblcm then can't undo or roll back a new CmFile
+            var folder = DomainObjectServices.FindOrCreateFolder(Cache, LangProjectTags.kflidPictures, CmFolderTags.LocalPictures);
+            lcmPicture.PictureFileRA = DomainObjectServices.FindOrCreateFile(folder, fullPath);
+            return;
+        }
         // Passing 0 as writing system to UpdatePicture means "don't update caption, only file"
         lcmPicture.UpdatePicture(fullPath, null, CmFolderTags.LocalPictures, 0);
     }
@@ -2163,10 +2949,32 @@ public class FwDataMiniLcmApi(
     }
 
     #region Submit (result-less write variants)
-    // Nothing to skip here: liblcm holds the object already, and a genuinely missing one should still throw.
+    // Only links FieldWorks refuses are skipped: liblcm holds the object already, and a genuinely missing one should still throw.
     public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update) => await UpdateEntry(id, update);
-    public async Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null) => await CreateComplexFormComponent(complexFormComponent, position);
-    public async Task SubmitMoveComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent> between) => await MoveComplexFormComponent(complexFormComponent, between);
+    public async Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
+    {
+        if (SkipRefusedLink(complexFormComponent)) return;
+        await CreateComplexFormComponent(complexFormComponent, position);
+    }
+    public async Task SubmitMoveComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent> between)
+    {
+        if (SkipRefusedLink(complexFormComponent)) return;
+        await MoveComplexFormComponent(complexFormComponent, between);
+    }
+    public async Task SubmitCreateVariant(Variant variant)
+    {
+        // Another side may have deleted an end
+        if (!TryFindVariantEnds(variant, out var variantEntry, out var target)) return;
+        // It may exist without being read, in a loop of entries
+        if (VariantRefFor(variantEntry, target) is not null || SkipRefusedLink(variantEntry, target)) return;
+        await CreateVariant(variant);
+    }
+    public Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        EditVariantRef("Update Variant", variant, entryRef => update.Apply(new UpdateVariantProxy(entryRef, this)));
+        return Task.CompletedTask;
+    }
+    public async Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update) => await UpdateVariantType(id, update);
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? position = null) => await CreateSense(entryId, sense, position);
     public async Task SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind = MoveKind.Reorder) => await MoveSense(entryId, senseId, position, kind);
     public async Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update) => await UpdateSense(entryId, senseId, update);

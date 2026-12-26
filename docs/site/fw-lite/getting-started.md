@@ -53,12 +53,23 @@ Your project shows up only when all of these are true:
 Then press **Refresh Projects** (the circular arrow next to your name). Still missing? Choose
 **I don't see my project** below the list.
 
+If it says **Can't reach Lexbox** instead, check your internet connection and choose **Try
+again**. Projects that are already on your device keep working.
+
 ## Open it and edit a word
 
 Tap the project in the list to open it. **Browse** shows your words. Pick one and change a
 field. To add a word, use **New Word** (on a phone the button just says **New**).
+You can also search for the word first: if it isn't in the dictionary yet, select
+**Add to dictionary** at the end of the results.
 Type an affix the way FieldWorks Classic does, such as `-ed` for a suffix or `re-` for a
 prefix: FieldWorks Lite sets its morph type and saves the word without the markers.
+
+To change the morph type of a word later, use **Morph type** in the **FieldWorks Classic**
+view. You can change one kind of affix to another, such as a prefix to a suffix, or one kind
+of word to another, such as a stem to a phrase. A word that has components can't become a root
+until you remove them. To turn a word into an affix or an affix into a word, or to change a
+circumfix, use FieldWorks Classic.
 
 <Screenshot name="project-word-open" alt="A project open in Browse: the word list in the middle and the selected word's fields on the right" />
 
@@ -66,6 +77,14 @@ If you are a **Viewer** or **Commenter** on the project, it opens read-only: the
 next to its name and a **Read-only** label above each word, and you can't add or change
 words (so there is no **Tasks** page). A Commenter can still add comments. Ask your project
 manager to make you an Editor.
+
+To record how a word or a sentence sounds, or to add a sound file, choose the microphone at the
+end of its text field. Afterwards the field has a play button, and a menu to replace, remove or
+save the recording. A recording has its own row instead when it is for several scripts, which it
+then names, or when your view hides the text it belongs to. If only the word itself has a
+microphone, or there is none, audio isn't on yet: see [Record audio](/fw-lite/record-audio).
+
+If someone else deletes the word or meaning while you record, you can still download the recording.
 
 :::tip[Used FieldWorks Classic before?]
 FieldWorks Lite says *word* and *meaning* where FieldWorks Classic says *entry* and
@@ -76,10 +95,68 @@ list, then under **View** choose **FieldWorks Classic**. Some FieldWorks Classic
 <Screenshot name="view-options" width={271} alt="The view options, with FieldWorks Lite and FieldWorks Classic under View" />
 :::
 
+## Search your words
+
+Type in the box above the word list. FieldWorks Lite looks in the word itself and in its
+glosses, and marks what matched. If the list doesn't show the text that matched, the word gets
+an extra line with it.
+
+When your search has 3 letters or more, it can also look in definitions, example sentences
+and their translations. If it finds any there, a button after the words says how many, for
+example **3 more results**, **In definitions and examples**. Select it to list them. On a project you opened from FieldWorks Classic on this
+computer, the button says **Search definitions and examples** and looks only when you select it.
+
+To get these results for every search, select the filter icon in the search box and check
+**Also search definitions and examples**.
+
+## Find words that seem to be missing
+
+The line above the word list says how many words it shows. When a filter leaves some out, it
+says so too, for example **12 words · 34 hidden by filters.** Select **Clear filters** to bring
+them back.
+
+The FieldWorks Lite view shows only whole words and phrases, so a suffix you just added isn't in
+its list. The line then says for example **1 hidden by this view.** Select **Show all** to see
+suffixes and prefixes as well.
+
+## Work through the list
+
+Your search, filters, sort order and selected word stay as they are when you go to another page
+and come back. They start fresh when you close the app.
+
+To go to the next word without returning to the list, use the up and down arrows at the top of
+the open word, or press <kbd>Alt</kbd>+<kbd>Page Up</kbd> and <kbd>Alt</kbd>+<kbd>Page Down</kbd>.
+With a filter such as **Missing: Pictures**, that takes you through everything that still needs
+one.
+
+To jump to a letter, select it in the bar to the right of the list, or drag along the bar. All the
+words stay in the list. The bar follows your language's own alphabet, so a letter such as *ng* gets
+its own place if your project sorts it as one. **#** stands for words that start with something else,
+such as a digit or a stress mark. The bar shows when the list has 30 words or more and is sorted by headword; a search
+sorts by best match unless you choose another order.
+
+## Comment on a word
+
+Open a word and choose **Comments** to ask a question about it or answer someone else's. See
+[Discuss words with comments](/fw-lite/comments).
+
 ## Your changes sync on their own
 
 You don't have to save your work to the server by hand. While the app is open and online,
 FieldWorks Lite sends your changes to Lexbox and picks up other people's changes.
+
+Each change to a word is saved on its own, also when you close the page or switch apps while
+you're typing. If the connection is lost, a red message above the word says so, and your
+changes are saved when it is back. If a change can't be saved, a message shows the text you
+typed, so you can copy it.
+
+If the text you're typing in is also changed somewhere else, for example by a colleague, a note
+below it shows the other text, so you can copy it. Yours replaces it. If the word is deleted, or
+the part of it you're typing in is deleted or moved to another word, a message shows your text.
+
+Closing a task saves what you typed too. If you choose **Skip**, your text is kept until that word
+comes up again. A new word, meaning, example or comment that you didn't finish is also kept until
+you add it, choose **Cancel** or close the app.
 
 See [How sync works](/fw-lite/how-sync-works) for what happens to your changes, what to do
 if someone doesn't see them, and how FieldWorks Classic fits in.

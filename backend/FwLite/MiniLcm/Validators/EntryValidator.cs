@@ -12,6 +12,7 @@ public class EntryValidator : AbstractValidator<Entry>
         RuleFor(e => e.CitationForm).NoEmptyValues(GetEntryIdentifier);
         RuleFor(e => e.LiteralMeaning).NoEmptyValues(GetEntryIdentifier).NoDefaultWritingSystems(GetEntryIdentifier);
         RuleFor(e => e.Note).NoEmptyValues(GetEntryIdentifier).NoDefaultWritingSystems(GetEntryIdentifier);
+        RuleFor(e => e.CustomFields).ValidTexts(GetEntryIdentifier);
         RuleForEach(e => e.Senses).SetValidator(entry => new SenseValidator(entry));
         RuleForEach(e => e.Components).Must(NotBeEmptyComponentReference).WithMessage("Component reference must not be empty.");
         RuleForEach(e => e.Components).Must(NotBeComponentSelfReference).WithMessage("Component reference must not be the same as the entry.");
@@ -22,6 +23,17 @@ public class EntryValidator : AbstractValidator<Entry>
         // RuleForEach(e => e.ComplexForms).SetValidator(entry => new ComplexFormComponentValidator(entry)); // TODO: Not implemented yet
         // TODO: ComplexFormComponentValidator(entry) might need to know the "direction" of the entry it's validating, i.e. one class for "I'm a component" and another for "I'm the complex entry"
         RuleForEach(e => e.ComplexFormTypes).SetValidator(new ComplexFormTypeValidator());
+        // Empty is fine for the entry's own id, because it can only be this entry
+        RuleForEach(e => e.VariantOf).Must((entry, v) => v.VariantEntryId == entry.Id || v.VariantEntryId == Guid.Empty)
+            .WithMessage("Variant entry reference must be correct.");
+        RuleForEach(e => e.VariantOf).Must((entry, v) => v.MainEntryId != Guid.Empty && v.MainEntryId != entry.Id)
+            .WithMessage("Main entry reference must not be empty or the same as the entry.");
+        RuleForEach(e => e.VariantOf).SetValidator(new VariantValidator());
+        RuleForEach(e => e.Variants).Must((entry, v) => v.MainEntryId == entry.Id || v.MainEntryId == Guid.Empty)
+            .WithMessage("Main entry reference must be correct.");
+        RuleForEach(e => e.Variants).Must((entry, v) => v.VariantEntryId != Guid.Empty && v.VariantEntryId != entry.Id)
+            .WithMessage("Variant entry reference must not be empty or the same as the entry.");
+        RuleForEach(e => e.Variants).SetValidator(new VariantValidator());
     }
 
     private bool NotBeEmptyComponentReference(Entry entry, ComplexFormComponent component)

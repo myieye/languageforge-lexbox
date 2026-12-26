@@ -1,5 +1,6 @@
 using System.Globalization;
 using MiniLcm.Culture;
+using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using SIL.Extensions;
 using SIL.LCModel;
@@ -205,7 +206,7 @@ internal static class LcmHelpers
         if (type is not null)
         {
             return TryGetCoreWritingSystem(cache, wsId, type.Value)
-                ?? throw new NullReferenceException($"unable to find writing system with id '{wsId.Code}' of type {type}");
+                ?? throw NotFoundException.ForWs(wsId, type.Value);
         }
 
         if (wsId == default)
@@ -215,10 +216,10 @@ internal static class LcmHelpers
 
         if (!cache.ServiceLocator.WritingSystemManager.TryGet(wsId.Code, out var lcmWs))
         {
-            throw new NullReferenceException($"unable to find writing system with id '{wsId.Code}'");
+            throw NotFoundException.ForWs(wsId);
         }
 
-        return lcmWs ?? throw new NullReferenceException($"unable to find writing system with id {wsId}");
+        return lcmWs ?? throw NotFoundException.ForWs(wsId);
     }
 
     internal static int GetWritingSystemHandle(this LcmCache cache, WritingSystemId wsId, WritingSystemType? type = null)
@@ -233,32 +234,19 @@ internal static class LcmHelpers
         return multiString.get_String(wsHandle)?.Text ?? string.Empty;
     }
 
+    /// <summary>Has text in any writing system.</summary>
+    internal static bool HasText(ITsMultiString multiString)
+    {
+        return Enumerable.Range(0, multiString.StringCount)
+            .Any(i => !string.IsNullOrEmpty(multiString.GetStringFromIndex(i, out _)?.Text));
+    }
+
     internal static IMoForm CreateLexemeForm(this LcmCache cache, MorphTypeKind morphType)
     {
         return
-            IsAffixMorphType(morphType)
+            morphType.IsAffix()
             ? cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create()
             : cache.ServiceLocator.GetInstance<IMoStemAllomorphFactory>().Create();
-    }
-
-    internal static bool IsAffixMorphType(MorphTypeKind morphType)
-    {
-        return morphType switch
-        {
-            // Affixes of all types should use the Affix morph type factory
-            MorphTypeKind.Circumfix => true,
-            MorphTypeKind.Infix => true,
-            MorphTypeKind.Prefix => true,
-            MorphTypeKind.Simulfix => true,
-            MorphTypeKind.Suffix => true,
-            MorphTypeKind.Suprafix => true,
-            MorphTypeKind.InfixingInterfix => true,
-            MorphTypeKind.PrefixingInterfix => true,
-            MorphTypeKind.SuffixingInterfix => true,
-
-            // Everything else should use the Stem morph type factory
-            _ => false,
-        };
     }
 
     internal static ILexEntry CreateEntry(this LcmCache cache, Guid id, MorphTypeKind morphType)

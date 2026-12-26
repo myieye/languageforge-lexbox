@@ -1,0 +1,17 @@
+Made up: when Harmony replays, it leaves the counter out of the order of commits, so of two edits in one moment chance decides which is later.
+Test: FullyQualifiedName~EditsInOneMoment_KeepTheirOrder
+Finding: Reverted: LexSense.Gloss
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/harmony/src/SIL.Harmony.Core/CommitBase.cs b/backend/harmony/src/SIL.Harmony.Core/CommitBase.cs
+index f6dd350b5..ad688b4c9 100644
+--- a/backend/harmony/src/SIL.Harmony.Core/CommitBase.cs
++++ b/backend/harmony/src/SIL.Harmony.Core/CommitBase.cs
+@@ -20,7 +20,7 @@ public abstract class CommitBase : IComparable<CommitBase>
+         Id = id;
+     }
+ 
+-    public (DateTimeOffset, long, Guid) CompareKey => (HybridDateTime.DateTime, HybridDateTime.Counter, Id);
++    public (DateTimeOffset, long, Guid) CompareKey => (HybridDateTime.DateTime, 0, Id);
+     public Guid Id { get; init; }
+     public required HybridDateTime HybridDateTime { get; init; }
+     public DateTimeOffset DateTime => HybridDateTime.DateTime;

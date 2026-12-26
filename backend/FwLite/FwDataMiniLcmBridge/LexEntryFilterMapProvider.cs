@@ -16,6 +16,8 @@ public class LexEntryFilterMapProvider : EntryFilterMapProvider<ILexEntry>
             //don't convert this to a method group, aka keep it as a lambda as that's what Gridify expects
             // ReSharper disable once ConvertClosureToMethodGroup
             .Select(domain => LcmHelpers.GetSemanticDomainCode(domain));
+    public override Expression<Func<ILexEntry, object?>> EntrySensesSemanticDomainsId =>
+        e => e.AllSenses.SelectMany(s => s.SemanticDomainsRC).Select(domain => domain.Guid);
     public override Func<string, object>? EntrySensesSemanticDomainsConverter => EntryFilter.NormalizeEmptyToNull<ICmSemanticDomain>;
     public override Expression<Func<ILexEntry, object?>> EntrySensesExampleSentences => e => e.AllSenses.Select(s => EmptyToNull(s.ExamplesOS));
     public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesSentence => (entry, ws) =>
@@ -23,10 +25,17 @@ public class LexEntryFilterMapProvider : EntryFilterMapProvider<ILexEntry>
     public override Expression<Func<ILexEntry, object?>> EntrySensesExampleSentencesTranslations =>
         e => e.AllSenses.SelectMany(s => s.ExamplesOS).Select(example => EmptyToNull(example.TranslationsOC));
     public override Func<string, object>? EntrySensesExampleSentencesTranslationsConverter => EntryFilter.NormalizeEmptyToNull<ICmTranslation>;
+    public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesSentenceTranslation => (entry, ws) =>
+        entry.AllSenses.SelectMany(s => s.ExamplesOS).Where(example => LcmHelpers.HasText(example.Example))
+            .Select(example => string.Join(TranslationSeparator,
+                example.TranslationsOC.Select(t => example.PickText(t.Translation, ws)).Where(text => !string.IsNullOrEmpty(text))));
     public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesTranslationsText => (entry, ws) =>
         entry.AllSenses.SelectMany(s => s.ExamplesOS)
             .Select(example => string.Join(TranslationSeparator,
                 example.TranslationsOC.Select(t => example.PickText(t.Translation, ws)).Where(text => !string.IsNullOrEmpty(text))));
+
+    public override Expression<Func<ILexEntry, object?>> EntrySensesPictures => e => e.AllSenses.Select(s => EmptyToNull(s.PicturesOS));
+    public override Func<string, object>? EntrySensesPicturesConverter => EntryFilter.NormalizeEmptyToNull<ICmPicture>;
 
     public override Expression<Func<ILexEntry, object?>> EntrySensesPartOfSpeechId =>
         e => e.AllSenses.Select(s =>

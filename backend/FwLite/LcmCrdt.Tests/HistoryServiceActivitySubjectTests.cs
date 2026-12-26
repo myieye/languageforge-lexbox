@@ -582,6 +582,37 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
             && a.Changes[0].Info.TargetText() == "bird");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProjectActivity_ChangeInfo_NamesTheVariantAndWhatChanged(bool toSense)
+    {
+        var variantId = await CreateEntry("colour");
+        var mainId = await CreateEntry("color");
+        Guid? senseId = toSense ? await CreateSense(mainId, gloss: "hue", order: 1.0) : null;
+        var (linkId, typeId) = (Guid.NewGuid(), Guid.NewGuid());
+        await DataModel.AddChange(ClientId, new CreateVariantTypeChange(typeId, new() { ["en"] = "Spelling" }), Meta());
+        await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, mainId, senseId), Meta());
+        await DataModel.AddChange(ClientId, new AddVariantTypeChange(linkId, typeId), Meta());
+        // Both are only left in snapshots then
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<Variant>(linkId), Meta());
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<VariantType>(typeId), Meta());
+
+        var changes = (await Service.ProjectActivity(0, 100, new ActivityQuery())).SelectMany(a => a.Changes).ToArray();
+
+        ActivityChangeInfo InfoOf<T>() => changes.Single(c => c.Entity.Change is T).Info;
+        InfoOf<CreateVariantTypeChange>().ObjectName.Should().Be("Spelling");
+        InfoOf<AddVariantChange>().EntryHeadword().Should().Be("colour");
+        InfoOf<AddVariantChange>().TargetText().Should().Be("color");
+        InfoOf<AddVariantTypeChange>().EntryHeadword().Should().Be("colour");
+        InfoOf<AddVariantTypeChange>().TargetText().Should().Be("Spelling");
+        InfoOf<SIL.Harmony.Changes.DeleteChange<Variant>>().TargetText().Should().Be("color");
+
+        // Without the changes that made the words and the sense
+        var latest = (await Service.ProjectActivity(0, 2, new ActivityQuery())).SelectMany(a => a.Changes);
+        latest.Single(c => c.Entity.Change is SIL.Harmony.Changes.DeleteChange<Variant>).Info.TargetText().Should().Be("color");
+    }
+
     [Fact]
     public async Task ProjectActivity_ChangeInfo_NamesExampleSentenceSubject()
     {
@@ -656,6 +687,25 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
             && a.Changes[0].Info.EntryHeadword() == "run" && a.Changes[0].Info.SenseLabel() == "to run"
             && a.Changes[0].Info.EntryId() == entryId
             && a.Changes[0].Info.TargetText() == "looks wrong");
+    }
+
+    // On a page with older changes too, those would already load the sense and entry
+    [Fact]
+    public async Task ProjectActivity_ChangeInfo_UserComment_NamesCommentedExample_WhenAloneOnAPage()
+    {
+        var entryId = await CreateEntry("run");
+        var senseId = await CreateSense(entryId, gloss: "to run", order: 1.0);
+        var exampleId = Guid.NewGuid();
+        await DataModel.AddChange(ClientId, new CreateExampleSentenceChange(new ExampleSentence { Id = exampleId, Order = 1 }, senseId), Meta());
+        var threadId = await AddCommentThread(exampleId, SubjectType.ExampleSentence);
+        await AddComment(threadId, "looks wrong");
+
+        var activity = (await Service.ProjectActivity(0, 1, new ActivityQuery())).Should().ContainSingle().Subject;
+
+        activity.Changes[0].Entity.Change.Should().BeOfType<CreateUserCommentChange>();
+        activity.Changes[0].Info.EntryId().Should().Be(entryId);
+        activity.Changes[0].Info.EntryHeadword().Should().Be("run");
+        activity.Changes[0].Info.SenseLabel().Should().Be("to run");
     }
 
     [Fact]
@@ -757,5 +807,37 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
             && a.Changes[0].Info.EntryHeadword() == "blackbird" && a.Changes[0].Info.EntryHomographNumber() == 0 && a.Changes[0].Info.Sense == null
             && a.Changes[0].Info.EntryId() == complexFormId
             && a.Changes[0].Info.TargetText() == "bird");
+    }
+
+    [Fact]
+    public async Task ProjectActivity_ChangeInfo_CustomFieldValue_NamesTheField_AlsoWhenDeleted()
+    {
+        CustomFieldDefinition[] fields =
+        [
+            .. new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence }.Select(c => new CustomFieldDefinition
+            {
+                Id = CustomFieldDefinition.MakeId(c, CustomFieldType.PlainMultiText, "Name"), Class = c, Type = CustomFieldType.PlainMultiText, Name = "Name", Label = "Label of " + c
+            })
+        ];
+        foreach (var field in fields) await Fixture.Api.CreateCustomFieldDefinition(field);
+        var entry = await Fixture.Api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "run" },
+            Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "to run" }, ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid() }] }]
+        });
+        var sense = entry.Senses[0];
+        await Fixture.Api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, [new(fields[0].Id, "en", new RichString("text"))]);
+        await Fixture.Api.SetCustomFieldTexts<Sense>(entry.Id, sense.Id, [new(fields[1].Id, "en", new RichString("text"))]);
+        await Fixture.Api.SetCustomFieldTexts<ExampleSentence>(entry.Id, sense.ExampleSentences[0].Id, [new(fields[2].Id, "en", new RichString("text"))]);
+        await Fixture.Api.DeleteCustomFieldDefinition(fields[1].Id);
+
+        var activities = await Service.ProjectActivity(0, 4, new ActivityQuery());
+
+        activities.Select(a => (a.ChangeName, a.Changes[0].Info.EntryHeadword(), a.Changes[0].Info.SenseLabel(), a.Changes[0].Info.TargetText(), a.Changes[0].Info.ObjectName)).Should().Equal(
+            ("Delete custom field definition", null, null, null, "Label of LexSense"),
+            ("Edit example sentence custom field", "run", "to run", "Label of LexExampleSentence", null),
+            ("Edit sense custom field", "run", "to run", "Label of LexSense", null),
+            ("Edit entry custom field", "run", null, "Label of LexEntry", null));
+        (await Service.ListActivityChangeTypes()).Select(t => t.Label).Should().Contain(["Create custom field definition", "Edit sense custom field"]);
     }
 }

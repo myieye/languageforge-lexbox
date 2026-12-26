@@ -182,26 +182,31 @@ public class FwDataEntrySyncTests(ExtraWritingSystemsSyncFixture fixture) : Entr
         return fixture.FwDataApi;
     }
 
-    // this will notify us when we start syncing MorphType (if that ever happens)
-    [Fact]
-    public async Task FwDataApiDoesNotUpdateMorphType()
+    [Theory]
+    [InlineData(MorphTypeKind.BoundStem, MorphTypeKind.Phrase, true)]
+    [InlineData(MorphTypeKind.Prefix, MorphTypeKind.Suffix, true)]
+    [InlineData(MorphTypeKind.BoundStem, MorphTypeKind.Suffix, false)]
+    [InlineData(MorphTypeKind.Suffix, MorphTypeKind.Stem, false)]
+    [InlineData(MorphTypeKind.Suffix, MorphTypeKind.Circumfix, false)]
+    [InlineData(MorphTypeKind.Circumfix, MorphTypeKind.Suffix, false)]
+    [InlineData(MorphTypeKind.Stem, MorphTypeKind.Unknown, false)]
+    public async Task SyncFull_ChangesMorphTypeOnlyWithinItsFamily(MorphTypeKind from, MorphTypeKind to, bool changes)
     {
-        // arrange
         var entry = await Api.CreateEntry(new()
         {
             LexemeForm = { { "en", "morph-type-test" } },
-            MorphType = MorphTypeKind.BoundStem
+            MorphType = from
         });
 
-        // act
         var updatedEntry = entry.Copy();
-        updatedEntry.MorphType = MorphTypeKind.Suffix;
+        updatedEntry.MorphType = to;
+        updatedEntry.LexemeForm["en"] = "changed too";
         await EntrySync.SyncFull(entry, updatedEntry, Api);
 
-        // assert
         var actual = await Api.GetEntry(entry.Id);
         actual.Should().NotBeNull();
-        actual.MorphType.Should().Be(MorphTypeKind.BoundStem);
+        actual.MorphType.Should().Be(changes ? to : from);
+        actual.LexemeForm["en"].Should().Be("changed too");
     }
 
     [Fact]
@@ -233,7 +238,7 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
         BaseApi = GetApi(_fixture);
         // Mirror production sync (CrdtFwdataProjectSyncService): validation only, no normalization,
         // because the data is already normalized on both sides.
-        Api = TestMiniLcmWrappers.CreateValidationFactory().Create(BaseApi);
+        Api = TestMiniLcmWrappers.CreateValidationFactory().CreateForSync(BaseApi);
         return Task.CompletedTask;
     }
 
@@ -312,6 +317,8 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
             await roundTripApi.PrepareToCreateEntry(before);
             await roundTripApi.PrepareToCreateEntry(after);
         }
+        before.UseSemanticDomainReferences();
+        after.UseSemanticDomainReferences();
 
         // keep some old senses, remove others
         var someRandomBeforeSenses = AutoFaker.Faker.Random.ListItems(before.Senses).Select(createdSense =>
@@ -364,6 +371,17 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
             ]),
         ];
 
+        // keep some, edit them, remove others and add new
+        after.VariantOf = [.. AutoFaker.Faker.Random.ListItems(before.VariantOf).Select(EditedVariant), .. after.VariantOf];
+        after.Variants = [.. AutoFaker.Faker.Random.ListItems(before.Variants).Select(EditedVariant), .. after.Variants];
+
+        static Variant EditedVariant(Variant variant) => variant with
+        {
+            Types = [.. AutoFaker.Faker.Random.Shuffle(AutoFaker.Faker.Random.ListItems(variant.Types).Select(t => t.Copy()))],
+            HideMinorEntry = AutoFaker.Faker.Random.Bool(),
+            Comment = AutoFaker.Generate<RichMultiString>(),
+        };
+
         // expected should not be round-tripped, because an api might manipulate it somehow.
         // We expect the final result to be equivalent to this "raw"/untouched, requested state.
         var expected = after.Copy();
@@ -383,13 +401,21 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
         // before should not be round-tripped here. That's handled above.
         await Api.CreateEntry(before, asIsEntryOptions);
 
+        var expectedMorphType = after.MorphType;
+        if (currentApiType == ApiType.FwData)
+        {
+            // FwData keeps its morph type when the new one is stored as another kind of object
+            var stored = (await Api.GetEntry(before.Id))!.MorphType;
+            if (!stored.CanChangeTo(expectedMorphType)) expectedMorphType = stored;
+        }
+
         // act
         await EntrySync.SyncFull(before, after, Api);
         var actual = await Api.GetEntry(after.Id);
 
         // assert
         actual.Should().NotBeNull();
-        actual.Should().BeEquivalentTo(after, options =>
+        actual.Should().BeEquivalentTo(after with { MorphType = expectedMorphType }, options =>
         {
             options = options
                 .WithStrictOrdering()
@@ -405,11 +431,14 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
             // ComplexFormComponentTestsBase (see ComplexFormComponentHeadwords_UpdateWhenReferencedEntriesChange).
             options = options
                 .For(e => e.Components).Exclude(c => c.ComplexFormHeadword)
-                .For(e => e.ComplexForms).Exclude(c => c.ComponentHeadword);
+                .For(e => e.ComplexForms).Exclude(c => c.ComponentHeadword)
+                .WithoutStrictOrderingFor(e => e.VariantOf) // sorted by key
+                .WithoutStrictOrderingFor(info => info.Path.EndsWith($".{nameof(Variant.Types)}")) // a set
+                .WithoutStrictOrderingFor(e => e.Variants)
+                .For(e => e.VariantOf).Exclude(v => v.VariantHeadword)
+                .For(e => e.Variants).Exclude(v => v.MainHeadword);
             if (currentApiType == ApiType.FwData)
             {
-                // does not support changing MorphType yet (see UpdateEntryProxy.MorphType)
-                options = options.Excluding(e => e.MorphType);
                 // FwData re-renumbers via ILexEntryRepository.CorrectHomographNumbers, so a randomly
                 // generated HomographNumber won't survive round-trip.
                 options = options.Excluding(e => e.HomographNumber);
@@ -780,6 +809,36 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
         actualComponent.LexemeForm.Should().NotBeEquivalentTo(componentAfter.LexemeForm);
         actualComplexForm.LexemeForm.Should().BeEquivalentTo(complexFormBefore.LexemeForm);
         actualComplexForm.LexemeForm.Should().NotBeEquivalentTo(complexFormAfter.LexemeForm);
+    }
+
+    [Theory]
+    [InlineData(0, 1, 2)]
+    [InlineData(0, 2, 1)]
+    [InlineData(1, 0, 2)]
+    [InlineData(1, 2, 0)]
+    [InlineData(2, 0, 1)]
+    [InlineData(2, 1, 0)]
+    public async Task SyncComplexFormsAndComponents_KeepsALinkThatOnlyLoopsWithARemovedOne(params int[] order)
+    {
+        var a = await Api.CreateEntry(new() { LexemeForm = { { "en", "a" } } });
+        var b = await Api.CreateEntry(new() { LexemeForm = { { "en", "b" } } });
+        var c = await Api.CreateEntry(new() { LexemeForm = { { "en", "c" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(a, b));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(b, c));
+        Entry[] before = [(await Api.GetEntry(a.Id))!, (await Api.GetEntry(b.Id))!, (await Api.GetEntry(c.Id))!];
+        Entry[] after = [.. before.Select(e => e.Copy())];
+        // a→b→c becomes c→a→b
+        var added = ComplexFormComponent.FromEntries(c, a);
+        after[1].Components = [];
+        after[2].ComplexForms = [];
+        after[2].Components = [added];
+        after[0].ComplexForms = [added];
+
+        await EntrySync.SyncComplexFormsAndComponents([.. order.Select(i => before[i])], [.. order.Select(i => after[i])], Api);
+
+        (await Api.GetEntry(a.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(b.Id);
+        (await Api.GetEntry(b.Id))!.Components.Should().BeEmpty();
+        (await Api.GetEntry(c.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(a.Id);
     }
 
     [Fact]

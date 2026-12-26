@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 
 namespace FwLiteShared.Sync;
 
@@ -20,13 +21,77 @@ public class SyncResultsProcessor(
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
     LocalCommentReadStatusService commentReadStatusService,
+    SyncRepository syncRepository,
     ILogger<SyncResultsProcessor> logger)
 {
     /// <summary>
-    /// Tells the UI which entries changed, and whether any user comments or comment threads did.
+    /// Syncs, and leaves the results of a successful sync to the caller. If only sending our commits fails, Harmony has
+    /// already stored the ones it received but throws, and no later sync brings them again. So they're processed here
+    /// before the error goes on to the caller.
+    /// </summary>
+    public async Task<SyncResults> SyncWith(ISyncable remote, bool skipNotifications = false)
+    {
+        var recorder = new SyncRecorder(remote, syncRepository);
+        try
+        {
+            return await dataModel.SyncWith(recorder);
+        }
+        // An AggregateException or any other error means that receiving failed too
+        catch (Exception e) when (ReferenceEquals(e, recorder.SendError))
+        {
+            var received = new SyncResults(recorder.Received, [], false);
+            try
+            {
+                await ApplyCommentReadStatus(received);
+            }
+            catch (Exception readStatusError)
+            {
+                logger.LogError(readStatusError, "Failed to mark received comments unread after a sync that couldn't send");
+            }
+            if (!skipNotifications) await SendNotifications(received);
+            throw;
+        }
+    }
+
+    private class SyncRecorder(ISyncable remote, SyncRepository syncRepository) : ISyncable
+    {
+        public Commit[] Received { get; private set; } = [];
+        public Exception? SendError { get; private set; }
+
+        public async Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads)
+        {
+            var changes = await remote.GetChanges(otherHeads);
+            // Processing a commit again would mark a comment that has been read as unread
+            Received = await syncRepository.WithoutKnownCommits(changes.MissingFromClient);
+            return changes;
+        }
+
+        public async Task<Commit[]> AddRangeFromSync(IEnumerable<Commit> commits)
+        {
+            try
+            {
+                return await remote.AddRangeFromSync(commits);
+            }
+            catch (Exception e)
+            {
+                SendError = e;
+                throw;
+            }
+        }
+
+        public Task<SyncState> GetSyncState() => remote.GetSyncState();
+        public Task<SyncResults> SyncWith(ISyncable remoteModel) => throw new NotSupportedException();
+        public Task SyncMany(ISyncable[] remotes) => throw new NotSupportedException();
+        public ValueTask<bool> ShouldSync() => remote.ShouldSync();
+    }
+
+    /// <summary>
+    /// Tells the UI which entries changed, and whether any writing systems, user comments or comment threads did.
     /// </summary>
     public async Task SendNotifications(SyncResults syncResults)
     {
+        // First: entries can have text in a new writing system
+        SendWritingSystemNotifications(syncResults);
         await SendEntryNotifications(syncResults);
         SendCommentNotifications(syncResults);
     }
@@ -43,14 +108,16 @@ public class SyncResultsProcessor(
 
             var changedEntryIds = new List<Guid>();
             await foreach (var entryId in syncResults.MissingFromLocal
-                               .SelectMany(c => c.Snapshots, (commit, snapshot) => snapshot.Entity)
+                               .SelectMany(c => c.Snapshots, (commit, snapshot) => snapshot.Entity.DbObject)
+                               .OfType<IObjectWithId>()
+                               // comments aren't part of what an entry shows, they have their own notification
+                               .Where(o => o is not (CommentThread or UserComment))
                                .ToAsyncEnumerable()
-                               .SelectMany(e => GetEntryId(e.DbObject as IObjectWithId))
-                               .Concat(syncResults.MissingFromLocal.ToAsyncEnumerable().SelectMany(MovedFromEntryIds))
+                               .Concat(syncResults.MissingFromLocal.ToAsyncEnumerable().SelectMany(BeforeMoves))
+                               .SelectMany(dataModel.GetEntryIds)
                                .Distinct())
             {
-                if (entryId is null || deletedEntryIds.Contains(entryId.Value)) continue;
-                changedEntryIds.Add(entryId.Value);
+                if (!deletedEntryIds.Contains(entryId)) changedEntryIds.Add(entryId);
             }
 
             if (changedEntryIds.Count == 0 && deletedEntryIds.Count == 0) return;
@@ -60,6 +127,26 @@ public class SyncResultsProcessor(
         {
             logger.LogError(e, "Failed to send notifications, continuing");
         }
+    }
+
+    private void SendWritingSystemNotifications(SyncResults syncResults)
+    {
+        try
+        {
+            if (!SyncResultsHaveWritingSystemChanges(syncResults)) return;
+            changeEventBus.PublishEvent(currentProjectService.Project, new WritingSystemsChangedEvent());
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed to send writing system notifications, continuing");
+        }
+    }
+
+    public static bool SyncResultsHaveWritingSystemChanges(SyncResults syncResults)
+    {
+        return syncResults.MissingFromLocal
+            .SelectMany(c => c.ChangeEntities, (_, change) => change.Change)
+            .Any(change => change.EntityType == typeof(WritingSystem));
     }
 
     private void SendCommentNotifications(SyncResults syncResults)
@@ -91,8 +178,9 @@ public class SyncResultsProcessor(
 
     public async Task ApplyCommentReadStatus(SyncResults syncResults)
     {
-        var currentUserId = currentAuthorService.GetCurrentAuthor().Id;
-        await commentReadStatusService.MarkCommentsUnread(GetUnreadCommentsFromSyncResults(syncResults, currentUserId));
+        var unreadComments = GetUnreadCommentsFromSyncResults(syncResults, currentAuthorService.CurrentAuthorIds()).ToArray();
+        if (unreadComments.Length > 0 && !await WasDownload(syncResults))
+            await commentReadStatusService.MarkCommentsUnread(unreadComments);
         var (deletedCommentIds, deletedThreadIds) = GetDeletedCommentsFromSyncResults(syncResults);
         await commentReadStatusService.RemoveUnreadComments(deletedCommentIds);
         foreach (var threadId in deletedThreadIds)
@@ -101,13 +189,22 @@ public class SyncResultsProcessor(
         }
     }
 
-    public static IEnumerable<(Guid CommentId, Guid CommentThreadId)> GetUnreadCommentsFromSyncResults(SyncResults syncResults, string? currentUserId)
+    /// <summary>
+    /// True if this sync brought the project's first commit, so its whole history. Comments from before that aren't news.
+    /// Not told by the caller, because a download that failed is completed by an ordinary sync.
+    /// </summary>
+    private async Task<bool> WasDownload(SyncResults syncResults)
+    {
+        var firstCommitId = await syncRepository.GetFirstCommitWithChanges();
+        return syncResults.MissingFromLocal.Any(c => c.Id == firstCommitId);
+    }
+
+    public static IEnumerable<(Guid CommentId, Guid CommentThreadId)> GetUnreadCommentsFromSyncResults(SyncResults syncResults, string[] ownAuthorIds)
     {
         return syncResults.MissingFromLocal
             .SelectMany(c => c.ChangeEntities, (_, change) => change.Change)
             .OfType<CreateUserCommentChange>()
-            //with no current user (not signed in) nothing is "ours", so every synced comment is unread
-            .Where(change => currentUserId is null || change.AuthorId != currentUserId)
+            .Where(change => !ownAuthorIds.Contains(change.AuthorId))
             .Select(change => (CommentId: change.EntityId, change.CommentThreadId));
     }
 
@@ -122,42 +219,17 @@ public class SyncResultsProcessor(
     }
 
     // A snapshot only names the new parent, so a moved sense or example's old entry is read from before the move.
-    private async IAsyncEnumerable<Guid?> MovedFromEntryIds(Commit commit)
+    private async IAsyncEnumerable<IObjectWithId> BeforeMoves(Commit commit)
     {
         foreach (var change in commit.ChangeEntities.Select(c => c.Change))
         {
-            switch (change)
-            {
-                case MoveSenseToEntryChange move:
-                    yield return (await dataModel.GetBeforeCommit<Sense>(commit.Id, move.EntityId))?.EntryId;
-                    break;
-                case MoveExampleSentenceToSenseChange move:
-                    var example = await dataModel.GetBeforeCommit<ExampleSentence>(commit.Id, move.EntityId);
-                    if (example is not null) yield return (await dataModel.GetLatest<Sense>(example.SenseId))?.EntryId;
-                    break;
-            }
-        }
-    }
-
-    private async IAsyncEnumerable<Guid?> GetEntryId(IObjectWithId? entity)
-    {
-        switch (entity)
-        {
-            case Entry entry:
-                yield return entry.Id;
-                break;
-            case Sense sense:
-                yield return sense.EntryId;
-                break;
-            case ExampleSentence exampleSentence:
-                yield return (await dataModel.GetLatest<Sense>(exampleSentence.SenseId))?.EntryId;
-                break;
-            case ComplexFormComponent complexFormComponent:
-                yield return complexFormComponent.ComplexFormEntryId;
-                yield return complexFormComponent.ComponentEntryId;
-                break;
-            default:
-                break;
+            if (change is MoveSenseToEntryChange or MoveExampleSentenceToSenseChange
+                && await dataModel.GetBeforeCommit<IObjectWithId>(commit.Id, change.EntityId) is { } before)
+                yield return before;
+            // Its variants show its entry, but aren't changed themselves
+            if (change is not MoveSenseToEntryChange) continue;
+            await foreach (var variant in dataModel.QueryLatest<Variant>(q => q.Where(v => v.MainSenseId == change.EntityId)))
+                yield return variant;
         }
     }
 }

@@ -7,12 +7,14 @@
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {useMiniLcmApi} from '$lib/services/service-provider';
+  import {deleteWarning} from '$lib/entry-editor/variant-links';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useFeatures} from '$lib/services/feature-service';
   import HistoryView from '$lib/history/HistoryView.svelte';
   import * as ResponsiveMenu from '$lib/components/responsive-menu';
   import {useAppLauncherService} from '$lib/services/app-launcher-service';
+  import {isEmbeddedInAnotherApp} from '$lib/utils/window-messages';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import OpenInFieldWorksButton from '$lib/components/OpenInFieldWorksButton.svelte';
   import {navigate, useRouter} from 'svelte-routing';
@@ -39,7 +41,7 @@
   async function onDelete() {
     // The prompt names this entry, so delete this one even if `entry` changes while it is open.
     const {id} = entry;
-    if (!await dialogsService.promptDelete(pt($t`Entry`, $t`Word`, viewService.currentView), headword)) return;
+    if (!await dialogsService.promptDelete(pt($t`Entry`, $t`Word`, viewService.currentView), headword, {warning: deleteWarning(entry)})) return;
     await miniLcmApi.deleteEntry(id);
     projectEventBus.notifyEntryDeleted(id);
   }
@@ -47,6 +49,8 @@
   const features = useFeatures();
   let showHistoryView = $state(false);
   const appLauncher = useAppLauncherService();
+  // Without a launcher the page itself follows a link to FieldWorks. The apps that embed us block that, after the project was closed.
+  const canOpenInFieldWorks = $derived(features.openWithFlex && (appLauncher || (!IsMobile.value && !isEmbeddedInAnotherApp())));
 
   const {base} = useRouter();
   const pluginService = usePluginService();
@@ -82,7 +86,7 @@
         {$t`Open in new Window`}
       </ResponsiveMenu.Item>
     {/if}
-    {#if features.openWithFlex && (appLauncher || !IsMobile.value)}
+    {#if canOpenInFieldWorks}
       <ResponsiveMenu.Item>
         {#snippet child({props})}
           <OpenInFieldWorksButton {entry} {...props} />

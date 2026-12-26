@@ -21,11 +21,18 @@ document. Every edit becomes a *change* inside a *commit*; syncing is just excha
 
 Nothing is ever overwritten in the log: a sync only adds commits the other side is missing, in both directions.
 
+To find those, each side reports per client id how many commits it has, a hash of their ids and the time of the newest.
+Normally only commits after that time are sent. When the count or hash shows that older ones are missing, the hash
+usually tells which, and those are sent too. When it doesn't, that client's whole history is sent and the receiver skips
+what it has.
+If a push with older commits fails (refused, or too big for the connection), the newer ones are sent again without
+them, so edits still arrive. The sync still reports the error, and the next one tries the older commits again.
+
 ## What triggers a client sync
 
 | Trigger | Notes |
 |---|---|
-| A local edit | Every write queues a sync, which runs about 100 ms later. |
+| A local edit | Every write in the app or through the local web API queues a sync, which runs about 100 ms later. |
 | Opening a project | Queues a sync; the push listener starts when that sync completes. |
 | A push from the server | After a client uploads commits, the server tells everyone else subscribed to the project. The uploading client ignores its own push. |
 | Push listener (re)connects | A reconnect moves no data by itself (the server only pushes changes made after subscribing), so it triggers a catch-up sync for every open project. |
@@ -33,8 +40,8 @@ Nothing is ever overwritten in the log: a sync only adds commits the other side 
 | Every 5 minutes | A backstop that revives a push listener the other paths missed. Does nothing if the connection is healthy. |
 
 Syncs run [one at a time](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteShared/Sync/BackgroundSyncService.cs).
-There is no deduplication: a burst of edits queues a sync each, run back to back. The later ones just find
-nothing new to exchange.
+A project that is already waiting for its sync isn't queued again, so a burst of edits needs only a few syncs. An edit
+made while a sync runs queues one more.
 
 ## When a sync does nothing
 
@@ -43,7 +50,12 @@ A sync that can't run never throws away local work; the commits stay queued for 
 - **No server:** the project was never uploaded, or no server is configured for it.
 - **Not logged in:** no account for that server. The user can fix this, so it's reported ahead of offline.
 - **Offline:** the server is unreachable, the connection dropped, or the login can't be refreshed.
-- **Unknown error:** the exchange ran but didn't complete.
+- **Unknown error:** the exchange didn't complete, e.g. the server refused the upload. The app shows "Sync failed".
+
+A commit's sync date marks it as being on the server. Commits downloaded from the server get theirs on arrival, so a sync
+whose upload fails doesn't make them look unsent. The device's own commits get theirs when a sync sends them, or finds that
+the server has every commit from the same client. The Sync Changes dialog counts the commits without a sync date and the media
+files still waiting to upload, without asking the server, and says how many changes haven't been sent yet.
 
 None of this touches FieldWorks Classic (FLEx). Getting Harmony data into FwData is a separate, user-triggered job, see
 [The FwHeadless merge](./fwheadless-merge.md).

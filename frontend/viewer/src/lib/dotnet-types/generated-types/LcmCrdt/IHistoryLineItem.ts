@@ -6,6 +6,7 @@
 import type {ICommitMetadata} from '../SIL/Harmony/Core/ICommitMetadata';
 import type {IChangeEntity} from '../SIL/Harmony/Core/IChangeEntity';
 import type {IObjectWithId} from '../MiniLcm/Models/IObjectWithId';
+import type {IActivityChangeInfo} from './IActivityChangeInfo';
 
 export interface IHistoryLineItem
 {
@@ -18,5 +19,6 @@ export interface IHistoryLineItem
 	change: IChangeEntity;
 	changeName: string;
 	entity?: IObjectWithId;
+	info: IActivityChangeInfo;
 }
 /* eslint-enable */

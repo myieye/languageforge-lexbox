@@ -10,12 +10,25 @@ public static class EntryFakerHelper
         bool createComplexForms = true,
         bool createComplexFormTypes = true,
         bool createComponents = true,
-        bool createPublications = true)
+        bool createPublications = true,
+        bool createVariants = true)
     {
         var entry = autoFaker.Generate<Entry>();
         if (entryId.HasValue) entry.Id = entryId.Value;
-        await PrepareToCreateEntry(api, entry, createComplexForms, createComplexFormTypes, createComponents, createPublications);
+        await PrepareToCreateEntry(api, entry, createComplexForms, createComplexFormTypes, createComponents, createPublications, createVariants);
+        entry.UseSemanticDomainReferences();
         return entry;
+    }
+
+    /// <summary>
+    /// Makes the senses hold what an api returns. Call after <see cref="PrepareToCreateEntry"/>, which creates the full domains.
+    /// </summary>
+    public static void UseSemanticDomainReferences(this Entry entry)
+    {
+        foreach (var sense in entry.Senses)
+        {
+            sense.SemanticDomains = [..sense.SemanticDomains.Select(sd => sd.ToReference())];
+        }
     }
 
     /// <summary>
@@ -27,12 +40,20 @@ public static class EntryFakerHelper
         bool createComplexForms = true,
         bool createComplexFormTypes = true,
         bool createComponents = true,
-        bool createPublications = true)
+        bool createPublications = true,
+        bool createVariants = true)
     {
         if (createComponents) await CreateComplexFormComponentEntry(entry, true, entry.Components, api);
         if (createComplexForms) await CreateComplexFormComponentEntry(entry, false, entry.ComplexForms, api);
         if (createComplexFormTypes) await CreateComplexFormTypes(entry.ComplexFormTypes, api);
         if (createPublications) await CreatePublications(entry.PublishIn, api);
+        if (!createVariants)
+        {
+            entry.VariantOf = [];
+            entry.Variants = [];
+        }
+        foreach (var variant in entry.VariantOf) await CreateOtherEnd(variant, entry, entryIsVariant: true, api);
+        foreach (var variant in entry.Variants) await CreateOtherEnd(variant, entry, entryIsVariant: false, api);
 
         foreach (var sense in entry.Senses)
         {
@@ -127,6 +148,26 @@ public static class EntryFakerHelper
                 complexFormComponent.ComponentHeadword = entry.Headword();
                 complexFormComponent.Order = 1;
             }
+        }
+    }
+
+    private static async Task CreateOtherEnd(Variant variant, Entry entry, bool entryIsVariant, IMiniLcmApi api)
+    {
+        var other = await api.CreateEntry(new()
+        {
+            Id = entryIsVariant ? variant.MainEntryId : variant.VariantEntryId,
+            LexemeForm = { { "en", entryIsVariant ? "test main entry" : "test variant" } },
+            Senses = entryIsVariant && variant.MainSenseId is { } senseId ? [new Sense { Id = senseId, Gloss = { { "en", "test" } } }] : []
+        });
+        var (variantEntry, mainEntry) = entryIsVariant ? (entry, other) : (other, entry);
+        variant.VariantEntryId = variantEntry.Id;
+        variant.VariantHeadword = variantEntry.Headword();
+        variant.MainEntryId = mainEntry.Id;
+        variant.MainHeadword = mainEntry.Headword();
+        if (!entryIsVariant) variant.MainSenseId = null;
+        foreach (var type in variant.Types)
+        {
+            await api.CreateVariantType(new VariantType { Id = type.Id, Name = new() { { "en", "test variant type" } } });
         }
     }
 

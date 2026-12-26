@@ -36,6 +36,10 @@
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
+  import {useDrafts} from '../drafts.svelte';
+  import {useNotifyNotSaved} from '../entry-autosave.svelte';
+  import {changedTexts} from '../merge-edit';
+  import {deleteWarning} from '../variant-links';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
@@ -63,17 +67,54 @@
     return editor?.commit();
   }
 
+  export function commitFields() {
+    editor?.commitFields();
+  }
+
+  const notifyNotSaved = useNotifyNotSaved();
+
   // New senses and examples are drafted in a dialog and only join the entry when the user confirms.
-  // A draft outlives its dialog's close (the next open replaces it): the fields stay mounted through the
+  // A draft object outlives its dialog's close (the next open replaces it): the fields stay mounted through the
   // fade-out, and a focused field's commit-on-removal still has an object to write to.
+  const drafts = useDrafts<ISense | IExampleSentence>('new-object');
   let draftSense = $state<ISense>();
   let draftExample = $state<IExampleSentence>();
   let senseDialogOpen = $state(false);
   let exampleDialogOpen = $state(false);
 
+  /** By the id of what the new object is added to */
+  function keepDraft(parentId: string, draft: ISense | IExampleSentence | undefined) {
+    if (changedTexts(undefined, draft).length) drafts.set(parentId, $state.snapshot(draft!));
+    else drafts.delete(parentId);
+  }
+
+  function takeDraft<T extends ISense | IExampleSentence>(parentId: string, existing: T[]): T | undefined {
+    const draft = drafts.get(parentId) as T | undefined;
+    // a window opened from this one has a copy of the draft, and may have added it already
+    return existing.some(({id}) => id === draft?.id) ? undefined : draft;
+  }
+
+  // Pictures are saved straight to the API against an existing sense, so they can only be added once it exists
+  const draftSenseFields = $derived(viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures'));
+
   function addSense() {
-    draftSense = defaultSense(entry.id);
+    // e.g. a pictures-only view: the dialog would be empty
+    if (!hasVisibleFields(draftSenseFields)) {
+      // no dialog catches the second tap of a double tap
+      if (draftSense && draftSense.id === highlighted?.entity.id) return;
+      // a draft kept in another view isn't added unseen, it waits for a view that shows it
+      draftSense = defaultSense(entry.id);
+      createSense();
+      return;
+    }
+
+    draftSense = takeDraft(entry.id, entry.senses) ?? defaultSense(entry.id);
     senseDialogOpen = true;
+  }
+
+  function submitSenseDialog() {
+    drafts.delete(entry.id);
+    createSense();
   }
 
   function createSense() {
@@ -85,7 +126,7 @@
   }
 
   function addExample(sense: ISense) {
-    draftExample = defaultExampleSentence(sense.id);
+    draftExample = takeDraft(sense.id, sense.exampleSentences) ?? defaultExampleSentence(sense.id);
     exampleDialogOpen = true;
   }
 
@@ -93,8 +134,12 @@
     if (!draftExample) return;
     const example = $state.snapshot(draftExample);
     const sense = entry.senses.find(s => s.id === example.senseId);
-    if (!sense) throw new Error(`Sense ${example.senseId} not found`);
+    if (!sense) { // deleted elsewhere meanwhile
+      notifyNotSaved(entry, changedTexts(undefined, example), 'part');
+      return;
+    }
     sense.exampleSentences = [...sense.exampleSentences, example];
+    drafts.delete(sense.id);
     entry = entry; // examples counts are not updated without this
     highlighted = { entity: example };
     onchange?.({entry, sense, example});
@@ -104,8 +149,7 @@
     senseDialogDescription(writingSystemService, viewService.currentView, entry, draftExample?.senseId));
 
   // Require only what the dialog shows, so the user can always fix what we flag: the key field if shown,
-  // else any shown field. With nothing to fill (e.g. a pictures-only view: pictures need a saved sense)
-  // a blank one is added.
+  // else any shown field.
   function shown(fields: {fieldId: string, show: boolean}[], ...fieldIds: string[]): boolean {
     return fields.some(f => f.show && fieldIds.includes(f.fieldId));
   }
@@ -137,7 +181,7 @@
 
   async function deleteSense(sense: ISense) {
     const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
-    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label)) return;
+    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label, {warning: deleteWarning(entry, sense.id)})) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
@@ -224,16 +268,19 @@
 <div class="flex min-h-0 gap-4">
   <Editor.Root bind:ref bind:this={editor} class="min-w-0 flex-1">
     <Editor.Grid bind:ref={editorElem}>
-      <EntryEditorPrimitive bind:entry {readonly} {autofocus} {modalMode} onchange={(entry) => onchange?.({entry})} />
+      <EntryEditorPrimitive bind:entry {readonly} {autofocus} {modalMode} offerAudio={!modalMode} onchange={(entry) => onchange?.({entry})} />
 
     {#if showSenses}
       {#each entry.senses as sense, i (sense.id)}
+        {@const senseNumber = i + 1}
+        {@const senseSubject = pt($t`Sense ${senseNumber}`, $t`Meaning ${senseNumber}`, viewService.currentView)}
         <Editor.SubGrid class={cn(sense.id === highlighted?.entity.id && 'highlight')}>
           <div id="sense{i + 1}"></div> <!-- shouldn't be in the sticky header -->
 
           <ObjectHeader type="sense" index={i + 1} class={cn(modalMode || 'sticky',
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
             <EntityListItemActions {i}
+                subject={senseSubject}
                 items={entry.senses}
                 getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
                 {readonly}
@@ -246,10 +293,12 @@
           {#if showExamples && sense.exampleSentences.length}
             <Editor.SubGrid class="border-l border-dashed pl-4 mt-4 space-y-4 rounded-lg">
               {#each sense.exampleSentences as example, j (example.id)}
+                {@const exampleNumber = j + 1}
                 <Editor.SubGrid class={cn(example.id === highlighted?.entity.id && 'highlight')}>
                   <div id="example{i + 1}-{j + 1}"></div> <!-- shouldn't be in the sticky header -->
                   <ObjectHeader type="example" index={j + 1}>
                     <EntityListItemActions i={j} {readonly}
+                                           subject={`${$t`Example ${exampleNumber}`}, ${senseSubject}`}
                                            items={sense.exampleSentences}
                                            getDisplayName={example => writingSystemService.firstSentenceOrTranslationVal(example)}
                                            onmove={(newIndex) => moveExample(sense, example, newIndex)}
@@ -301,30 +350,34 @@
   </Editor.Root>
 </div>
 
-{#if !readonly && canAddSense}
+<!-- An open dialog stays when the entry is deleted elsewhere (readonly), so that what is typed in it isn't lost -->
+{#if (!readonly || senseDialogOpen) && canAddSense}
   <AddObjectDialog
     bind:open={senseDialogOpen}
     title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
     submitLabel={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
     validate={validateSense}
-    onsubmit={createSense}>
+    onsubmit={submitSenseDialog}
+    onkeep={() => keepDraft(entry.id, draftSense)}
+    ondiscard={() => drafts.delete(entry.id)}>
     {#if draftSense}
-      <!-- Pictures are saved straight to the API against an existing sense, so they can only be added once it exists -->
-      <OverrideFields overrides={{senseFields: viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures')}}>
+      <OverrideFields overrides={{senseFields: draftSenseFields}}>
         <SenseEditorPrimitive bind:sense={draftSense} />
       </OverrideFields>
     {/if}
   </AddObjectDialog>
 {/if}
 
-{#if !readonly && canAddExample}
+{#if (!readonly || exampleDialogOpen) && canAddExample}
   <AddObjectDialog
     bind:open={exampleDialogOpen}
     title={$t`Add Example`}
     description={draftExampleDescription}
     submitLabel={$t`Add Example`}
     validate={validateExample}
-    onsubmit={createExample}>
+    onsubmit={createExample}
+    onkeep={() => draftExample && keepDraft(draftExample.senseId, draftExample)}
+    ondiscard={() => draftExample && drafts.delete(draftExample.senseId)}>
     {#if draftExample}
       <ExampleEditorPrimitive bind:example={draftExample} />
     {/if}

@@ -32,6 +32,7 @@
   const projectContext = initProjectContext();
   const code = untrack(() => _code);
   projectContext.projectCode = code;
+  projectContext.projectType = untrack(() => projectType);
   projectContext.inParatext = untrack(() => paratext);
   // Before openCrdtProject (in onMount): opening triggers a sync that can change the role.
   projectContext.watchProjectRole(useEventBus());
@@ -42,16 +43,20 @@
   let projectName = $state<string>(code);
   let projectScope: IProjectScope;
   let serviceLoaded = $state(false);
-  // e.g. the saved last page points at a project that was deleted
+  // e.g. the saved last page points at a project that was deleted, or another window deletes it while it's open here
   let notFound = $state(false);
   let destroyed = false;
+  let deleted = false;
+  if (untrack(() => projectType) === 'crdt') onDestroy(useEventBus().onProjectDeleted(code, () => {
+    // The editor saves unsaved text when it closes, which would only show a database error over the "not found" screen
+    deleted = true;
+    notFound = true;
+  }));
   let endOpeningNotice: (() => void) | undefined;
   onMount(async () => {
     console.debug('ProjectView mounted');
     //the project view has its own loading UI
     markFirstScreenReady();
-    projectContext.projectCode = code;
-    projectContext.projectType = projectType;
     let openedScope: IProjectScope | undefined;
     if (projectType === 'crdt') {
       endOpeningNotice = showOpeningNotice();
@@ -77,17 +82,17 @@
     }
     let historyService: IHistoryServiceJsInvokable | undefined = undefined;
     if (projectScope.historyService) {
-      historyService = wrapInProxy(projectScope.historyService, DotnetService.HistoryService);
+      historyService = wrapInProxy(projectScope.historyService, DotnetService.HistoryService, () => deleted);
     }
     let syncService: ISyncServiceJsInvokable | undefined = undefined;
     if (projectScope.syncService) {
-      syncService = wrapInProxy(projectScope.syncService, DotnetService.SyncService);
+      syncService = wrapInProxy(projectScope.syncService, DotnetService.SyncService, () => deleted);
     }
     let mediaFilesService: IMediaFilesServiceJsInvokable | undefined = undefined;
     if (projectScope.mediaFilesService) {
-      mediaFilesService = wrapInProxy(projectScope.mediaFilesService, DotnetService.MediaFilesService);
+      mediaFilesService = wrapInProxy(projectScope.mediaFilesService, DotnetService.MediaFilesService, () => deleted);
     }
-    const api = wrapInProxy(projectScope.miniLcm, DotnetService.MiniLcmApi);
+    const api = wrapInProxy(projectScope.miniLcm, DotnetService.MiniLcmApi, () => deleted);
     projectContext.setup({
       api,
       historyService,

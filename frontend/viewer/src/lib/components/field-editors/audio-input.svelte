@@ -42,6 +42,17 @@
 
   const missingDuration = $derived(zeroDuration.replaceAll('0', '‒')); // <=  this "figure dash" is supposed to be the dash closest to the width of a number
   export const LOADER_ERROR_HANDLED = Symbol();
+
+  /**
+   * For the row of a text input that is followed by a compact AudioInput. That puts its buttons in the grid cell
+   * of the text (below the label in a narrow editor, beside it in a wide one), and the text stops before them.
+   */
+  export const rowWithAudioClass = [
+    '[&>:is(input,div:has(.ProseMirror))]:row-start-2 @lg/editor:[&>:is(input,div:has(.ProseMirror))]:row-start-1',
+    '[&>:is(input,div:has(.ProseMirror))]:col-start-1 @lg/editor:[&>:is(input,div:has(.ProseMirror))]:col-start-2',
+    '[&:has(>[data-audio-buttons="1"])_:is(input,.ProseMirror)]:pe-11',
+    '[&:has(>[data-audio-buttons="2"])_:is(input,.ProseMirror)]:pe-19',
+  ].join(' ');
 </script>
 
 <script lang="ts">
@@ -58,19 +69,17 @@
   import {createMediaUrl} from '$lib/components/audio/media-url';
   import {saveFile} from '$lib/utils/save-file';
   import * as ResponsiveMenu from '$lib/components/responsive-menu';
-  import AudioDialog from '$lib/components/audio/AudioDialog.svelte';
   import {tryUseFieldBody} from '$lib/components/editor/field/field-root.svelte';
-  import {useSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
-  import LexiconEditorPrimitive from '$lib/entry-editor/object-editors/LexiconEditorPrimitive.svelte';
-  import OverrideFields from '$lib/views/OverrideFields.svelte';
   import ReadonlyField from './readonly-field.svelte';
+  import {cn} from '$lib/utils';
 
   let {
     loader = defaultLoader,
     audioId = $bindable(),
     onchange = () => {},
     readonly = false,
-    wsId = undefined,
+    onrecord = () => {},
+    compact = false,
     wsLabel = undefined,
   }: {
     loader?: (
@@ -79,7 +88,10 @@
     audioId: string | undefined;
     onchange?: (audioId: string | undefined) => void;
     readonly?: boolean;
-    wsId?: string;
+    /** Opens the recording dialog. The field owns that, so an unsaved recording outlives this control. */
+    onrecord?: (getFocusTarget: () => HTMLElement | null) => void;
+    /** Only buttons, for the end of a text input */
+    compact?: boolean;
     wsLabel?: string;
   } = $props();
   watch(
@@ -115,14 +127,15 @@
     return {stream: await file.stream.stream(), filename: file.fileName ?? ''};
   }
 
-  async function load() {
-    if (!audio || loadedAudioId === audioId || !audioId) return !!audioId;
+  async function load(): Promise<boolean | undefined> {
+    const id = audioId;
+    if (!audio || loadedAudioId === id || !id) return !!id;
     playerState = 'loading';
     try {
-      const result = await loader(audioId);
+      const result = await loader(id);
       if (result === LOADER_ERROR_HANDLED) return false;
       if (!result) {
-        AppNotification.error(`Failed to load audio ${audioId}`);
+        AppNotification.error(`Failed to load audio ${id}`);
         return;
       }
       // Response(stream).blob() drops Content-Type, and WebKit refuses to play an untyped blob (NotSupportedError)
@@ -133,12 +146,17 @@
         URL.revokeObjectURL(url);
         return false;
       }
+      if (audioId !== id) {
+        // Replaced or removed meanwhile. The old recording must not play as the new one
+        URL.revokeObjectURL(url);
+        return await load();
+      }
       if (audio.src) URL.revokeObjectURL(audio.src);
       loadedAudioId = undefined;
       audio.src = url;
       loadedBlob = blob;
       filename = result.filename;
-      loadedAudioId = audioId;
+      loadedAudioId = id;
       return true;
     } finally {
       // some general resetting
@@ -222,6 +240,8 @@
   let loadedBlob: Blob | undefined;
   let audio = $state<HTMLAudioElement>();
   let audioRuned = $derived(audio ? new AudioRuned(audio) : null);
+  // Without audio while one recording replaces another
+  const duration = $derived(audioRuned?.duration ?? NaN);
   useEventListener(
     () => audio,
     'ended',
@@ -247,7 +267,7 @@
   let totalLength = $derived({
     hours: 0,
     minutes: 0,
-    ...normalizeDuration({seconds: audioRuned?.duration}),
+    ...normalizeDuration({seconds: duration}),
   });
   let formatOpts = $derived<Intl.DurationFormatOptions>({
     style: 'digital',
@@ -257,12 +277,6 @@
     fractionalDigits: 2,
   });
   let smallestUnit = $derived(totalLength.minutes > 0 ? ('seconds' as const) : ('milliseconds' as const));
-
-  let audioDialogOpen = $state(false);
-  function onAudioDialogSubmit(newAudioId: string) {
-    audioId = newAudioId;
-    onchange(newAudioId);
-  }
 
   function onRemoveAudio() {
     try {
@@ -297,107 +311,159 @@
     // There's a problematic time range near (not at) the end of flac files that causes this error.
     return audio.error.code === MediaError.MEDIA_ERR_NETWORK && audio.error.message?.includes('demuxer seek failed');
   }
-  let dialogTitle = $derived(
+  const name = $derived(
     fieldProps?.label && wsLabel ? `${fieldProps.label}: ${wsLabel}` : fieldProps?.label || wsLabel,
   );
-  let subject = useSubjectContext();
+  let playLabel = $derived.by(() => {
+    if (playIcon === 'i-mdi-pause') return name ? $t`Pause audio (${name})` : $t`Pause audio`;
+    return name ? $t`Play audio (${name})` : $t`Play audio`;
+  });
+  const loadingLabel = $derived(name ? $t`Loading audio (${name})` : $t`Loading audio`);
+
+  let mainButton = $state<HTMLElement | null>(null);
+
+  let showPlayer = $state(false);
+  function togglePlayer() {
+    showPlayer = !showPlayer;
+    if (showPlayer) void load();
+  }
 </script>
 
-{#if supportsAudio}
-  {#if !readonly}
-    <AudioDialog
-      title={dialogTitle}
-      fieldId={fieldProps?.fieldId}
-      {wsId}
-      bind:open={audioDialogOpen}
-      onSubmit={onAudioDialogSubmit}
-    >
-      {#if subject?.current}
-        <OverrideFields shownFields={fieldProps?.fieldId ? [fieldProps.fieldId] : []}>
-          <LexiconEditorPrimitive object={subject.current} />
-        </OverrideFields>
+{#snippet player()}
+  <Slider
+    type="single"
+    class="pl-2"
+    disabled={!loaded}
+    value={sliderValue}
+    onValueChange={(value) => {
+      // store the value, because dragging (next line) is not necessarrily up to date when a drag starts
+      lastEmittedSliderValue = value;
+      // keep displayed time up to date while dragging
+      if (isDragging) sliderValue = value;
+    }}
+    onValueCommit={(value) => {
+      // sometimes all value change events are fired before pausedViaDragging === true
+      // then we need this
+      sliderValue = value;
+      if (audioRuned) audioRuned.currentTime = value;
+    }}
+    {onDraggingChange}
+    max={Number.isFinite(duration) ? duration : 0}
+    step={0.01}
+  />
+  <span class="break-keep text-nowrap flex flex-nowrap gap-1">
+    {#if !isNaN(duration)}
+      <time>{formatDuration({seconds: sliderValue}, smallestUnit, formatOpts)}</time> /
+      <time>{formatDuration(totalLength, smallestUnit, formatOpts)}</time>
+    {:else}
+      <time>{zeroDuration}</time> / <time class="text-muted-foreground">{missingDuration}</time>
+    {/if}
+  </span>
+{/snippet}
+
+{#snippet options()}
+  <ResponsiveMenu.Root>
+    <ResponsiveMenu.Trigger>
+      {#snippet child({props})}
+        <Button
+          variant={compact ? 'ghost' : 'secondary'}
+          icon="i-mdi-dots-vertical"
+          size={compact ? 'icon-xs' : 'icon-sm'}
+          title={name ? $t`Audio options (${name})` : $t`Audio options`}
+          {...props}
+        />
+      {/snippet}
+    </ResponsiveMenu.Trigger>
+    <ResponsiveMenu.Content>
+      {#if !readonly}
+        <ResponsiveMenu.Item icon="i-mdi-microphone-plus" onSelect={() => onrecord(() => mainButton)}>
+          {$t`Replace audio`}
+        </ResponsiveMenu.Item>
+        <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={onRemoveAudio}>
+          {$t`Remove audio`}
+        </ResponsiveMenu.Item>
       {/if}
-    </AudioDialog>
-  {/if}
-  {#if !audioId}
+      <ResponsiveMenu.Item icon="i-mdi-download" onSelect={onSaveAs}>
+        {$t`Save As`}
+      </ResponsiveMenu.Item>
+      {#if compact}
+        <ResponsiveMenu.Item icon={showPlayer ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'} onSelect={togglePlayer}>
+          {showPlayer ? $t`Hide player` : $t`Show player`}
+        </ResponsiveMenu.Item>
+      {/if}
+    </ResponsiveMenu.Content>
+  </ResponsiveMenu.Root>
+{/snippet}
+
+{#if supportsAudio}
+  {#if audioId && isNotFoundAudioId(audioId)}
+    <div class="text-muted-foreground p-1 @lg/editor:col-start-2">
+      {$t`Audio file not included in Send & Receive`}
+    </div>
+  {:else if compact}
+    {#if audioId || !readonly}
+      <div
+        data-audio-buttons={audioId ? 2 : 1}
+        class="row-start-2 col-start-1 @lg/editor:row-start-1 @lg/editor:col-start-2 self-start justify-self-end m-1 flex gap-0.5"
+      >
+        <!-- One button for all states, so the focus stays when a recording is saved, loaded or removed -->
+        <Button
+          bind:ref={mainButton}
+          data-add-audio={!audioId || undefined}
+          variant="ghost"
+          size="icon-xs"
+          icon={!audioId ? 'i-mdi-microphone-plus' : loading ? 'i-mdi-loading' : playIcon}
+          iconProps={{class: cn('size-5', loading && 'animate-spin')}}
+          title={!audioId ? (name ? $t`Add audio (${name})` : $t`Add audio`) : loading ? loadingLabel : playLabel}
+          onclick={() => {
+            if (!audioId) onrecord(() => mainButton);
+            else if (!loading) void togglePlay();
+          }}
+        />
+        {#if audioId}
+          {@render options()}
+        {/if}
+      </div>
+      {#if audioId && showPlayer}
+        <div class="flex space-x-3 items-center @lg/editor:col-start-2">
+          {@render player()}
+        </div>
+      {/if}
+    {/if}
+  {:else if !audioId}
     {#if !readonly}
       <Button
         variant="secondary"
+        data-add-audio
         icon="i-mdi-microphone-plus"
         size="sm"
         iconProps={{class: 'size-5'}}
-        onclick={() => (audioDialogOpen = true)}
+        onclick={() => onrecord(() => mainButton)}
+        bind:ref={mainButton}
       >
         {$t`Add audio`}
       </Button>
     {:else}
       <ReadonlyField placeholder={$t`No audio`} />
     {/if}
-  {:else if isNotFoundAudioId(audioId)}
-    <div class="text-muted-foreground p-1">
-      {$t`Audio file not included in Send & Receive`}
-    </div>
   {:else}
     <div class="flex space-x-3 items-center">
-      {#if loading}
-        <!--for some reason using the same button for loading, play and pause doesn't work and pause is never shown-->
-        <Button loading size="icon-sm"></Button>
-      {:else}
-        <Button onclick={togglePlay} icon={playIcon} size="icon-sm"></Button>
-      {/if}
-      {#if audioRuned}
-        <Slider
-          type="single"
-          class="pl-2"
-          disabled={!loaded}
-          value={sliderValue}
-          onValueChange={(value) => {
-            // store the value, because dragging (next line) is not necessarrily up to date when a drag starts
-            lastEmittedSliderValue = value;
-            // keep displayed time up to date while dragging
-            if (isDragging) sliderValue = value;
-          }}
-          onValueCommit={(value) => {
-            // sometimes all value change events are fired before pausedViaDragging === true
-            // then we need this
-            audioRuned.currentTime = sliderValue = value;
-          }}
-          {onDraggingChange}
-          max={Number.isFinite(audioRuned.duration) ? audioRuned.duration : 0}
-          step={0.01}
-        />
-        <span class="break-keep text-nowrap flex flex-nowrap gap-1">
-          {#if !isNaN(audioRuned.duration)}
-            <time>{formatDuration({seconds: sliderValue}, smallestUnit, formatOpts)}</time> /
-            <time>{formatDuration(totalLength, smallestUnit, formatOpts)}</time>
-          {:else}
-            <time>{zeroDuration}</time> / <time class="text-muted-foreground">{missingDuration}</time>
-          {/if}
-        </span>
-        <ResponsiveMenu.Root>
-          <ResponsiveMenu.Trigger>
-            {#snippet child({props})}
-              <Button variant="secondary" icon="i-mdi-dots-vertical" size="icon-sm" {...props} />
-            {/snippet}
-          </ResponsiveMenu.Trigger>
-          <ResponsiveMenu.Content>
-            {#if !readonly}
-              <ResponsiveMenu.Item icon="i-mdi-microphone-plus" onSelect={() => (audioDialogOpen = true)}>
-                {$t`Replace audio`}
-              </ResponsiveMenu.Item>
-              <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={onRemoveAudio}>
-                {$t`Remove audio`}
-              </ResponsiveMenu.Item>
-            {/if}
-            <ResponsiveMenu.Item icon="i-mdi-download" onSelect={onSaveAs}>
-              {$t`Save As`}
-            </ResponsiveMenu.Item>
-          </ResponsiveMenu.Content>
-        </ResponsiveMenu.Root>
-      {/if}
-      {#key audioId}
-        <audio bind:this={audio} onerror={onAudioError}> </audio>
-      {/key}
+      <!-- One button for all states, so it keeps the focus -->
+      <Button
+        bind:ref={mainButton}
+        size="icon-sm"
+        icon={loading ? 'i-mdi-loading' : playIcon}
+        iconProps={{class: loading ? 'animate-spin' : undefined}}
+        title={loading ? loadingLabel : playLabel}
+        onclick={() => !loading && togglePlay()}
+      />
+      {@render player()}
+      {@render options()}
     </div>
+  {/if}
+  {#if audioId && !isNotFoundAudioId(audioId)}
+    {#key audioId}
+      <audio bind:this={audio} onerror={onAudioError}> </audio>
+    {/key}
   {/if}
 {/if}

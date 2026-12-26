@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Xml.Linq;
 using FluentAssertions.Execution;
 using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
@@ -9,7 +10,9 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
+using MiniLcm.Import;
 using MiniLcm.Models;
+using SIL.Harmony.Db;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -97,6 +100,8 @@ public class Sena3SyncTests : IAsyncLifetime
     public async Task DryRunImport_MakesNoChanges()
     {
         await WorkaroundMissingWritingSystems();
+        // the dry run switches it on, and custom texts may not change either
+        _fwDataApi.ReadCustomFieldValues = true;
 
         var crdtSnapshotBefore = await _crdtApi.TakeProjectSnapshot();
         crdtSnapshotBefore.Entries.Should().BeEmpty();
@@ -125,6 +130,7 @@ public class Sena3SyncTests : IAsyncLifetime
     public async Task DryRunSync_MakesNoChanges()
     {
         var projectSnapshot = await PrepareToSync();
+        _fwDataApi.ReadCustomFieldValues = true;
 
         var crdtSnapshotBefore = await _crdtApi.TakeProjectSnapshot();
         crdtSnapshotBefore.Entries.Should().BeEmpty();
@@ -203,9 +209,55 @@ public class Sena3SyncTests : IAsyncLifetime
         await _snapshotService.RegenerateProjectSnapshot(_crdtApi, _fwDataApi.Project, keepBackup: false);
         var projectSnapshot = await _snapshotService.GetProjectSnapshot(_fwDataApi.Project)
             ?? throw new InvalidOperationException("Expected snapshot to exist after regeneration");
+        _fwDataApi.Save();
+        var fileBefore = await File.ReadAllBytesAsync(_fwDataApi.Project.FilePath);
+        var commitsBefore = await CountCommits();
         var secondSync = await _syncService.Sync(_crdtApi, _fwDataApi, projectSnapshot);
         secondSync.CrdtChanges.Should().Be(0);
         secondSync.FwdataChanges.Should().Be(0);
+        _fwDataApi.Save();
+        (await File.ReadAllBytesAsync(_fwDataApi.Project.FilePath)).AsSpan().SequenceEqual(fileBefore).Should().BeTrue("the FieldWorks file is the same");
+        (await CountCommits()).Should().Be(commitsBefore);
+
+        async Task<int> CountCommits()
+        {
+            await using var dbContext = await _project.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+            return await ((ICrdtDbContext)dbContext).Commits.CountAsync();
+        }
+    }
+
+    /// <summary>The project was imported by a server from before custom fields</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task FirstSyncOfCustomFields_BringsAllTextsAndLeavesFieldWorksAlone()
+    {
+        var oldImport = await _fwDataApi.TakeProjectSnapshot() with { CustomFieldDefinitions = null };
+        oldImport.Entries.Should().OnlyContain(e => e.CustomFields == null, "nobody reads them by default");
+        await _project.Services.GetRequiredService<ProjectImporter>().ImportProject(_crdtApi, oldImport);
+        var oldSnapshot = await _crdtApi.TakeProjectSnapshot() with { CustomFieldDefinitions = null };
+        foreach (var obj in oldSnapshot.Entries.SelectMany(WithCustomFields)) obj.CustomFields = null;
+        await ProjectSnapshotService.SaveProjectSnapshot(_fwDataApi.Project, oldSnapshot);
+        _fwDataApi.Save();
+        var fileBefore = await File.ReadAllBytesAsync(_fwDataApi.Project.FilePath);
+
+        var firstSync = await _syncService.Sync(_crdtApi, _fwDataApi, (await _snapshotService.GetProjectSnapshot(_fwDataApi.Project))!);
+
+        firstSync.FwdataChanges.Should().Be(0);
+        (await _crdtApi.GetCustomFieldDefinitions().CountAsync()).Should().Be(3);
+        var texts = await CustomTexts(_crdtApi);
+        texts.Should().HaveCount(611).And.BeEquivalentTo(await CustomTexts(_fwDataApi));
+        (await File.ReadAllBytesAsync(_fwDataApi.Project.FilePath)).AsSpan().SequenceEqual(fileBefore).Should().BeTrue("the FieldWorks file is the same");
+
+        await _snapshotService.RegenerateProjectSnapshot(_crdtApi, _fwDataApi.Project, keepBackup: false);
+        var secondSync = await _syncService.Sync(_crdtApi, _fwDataApi, (await _snapshotService.GetProjectSnapshot(_fwDataApi.Project))!);
+        (secondSync.CrdtChanges, secondSync.FwdataChanges).Should().Be((0, 0));
+        // counts what the file has, whatever our own reading makes of it
+        XDocument.Load(_fwDataApi.Project.FilePath).Descendants("Custom").Count(c => c.Descendants("Run").Any()).Should().Be(611);
+
+        static IEnumerable<IHasCustomFields> WithCustomFields(Entry entry) =>
+            [entry, .. entry.Senses, .. entry.Senses.SelectMany(s => s.ExampleSentences)];
+        static async Task<string[]> CustomTexts(IMiniLcmReadApi api) => await api.GetAllEntries().SelectMany(WithCustomFields)
+            .SelectMany(o => o.CustomFields!.Texts.SelectMany(f => f.Value.Select(t => $"{((IObjectWithId)o).Id} {f.Key} {t.Key} {t.Value.GetPlainText()}"))).ToArrayAsync();
     }
 
     /// <summary>

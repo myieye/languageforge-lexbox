@@ -12,6 +12,8 @@ using FwLiteWeb.Routes;
 using FwLiteWeb.Utils;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
+using MiniLcm.Exceptions;
+using MiniLcmWeb;
 using NReco.Logging.File;
 using Scalar.AspNetCore;
 
@@ -49,7 +51,14 @@ public static class FwLiteWebServer
             //todo os should be web, when the server is running remotely to the client, but linux runs the server locally so we will default using the OS to determine the platform (the default value)
         });
         builder.Logging.AddDebug();
-        builder.Services.AddRazorComponents().AddInteractiveServerComponents(circuitOptions => circuitOptions.DetailedErrors = true);
+        builder.Services.AddRazorComponents().AddInteractiveServerComponents(circuitOptions =>
+        {
+            circuitOptions.DetailedErrors = true;
+            // Resuming an expired circuit leaves the page blank, because the viewer isn't started again. Without it, the page reloads.
+            circuitOptions.PersistedCircuitInMemoryMaxRetained = 0;
+        })
+        // By default a message over 32 KB drops the connection. Saving a big entry sends more, and sends it again on reconnecting.
+        .AddHubOptions(hubOptions => hubOptions.MaximumReceiveMessageSize = null);
         if (builder.Configuration.GetValue("FwLiteWeb:EnableFileLogging", true) &&
             builder.Configuration.GetValue<string>("FwLiteWeb:LogFileName") is { Length: > 0 } logFileName)
         {
@@ -62,6 +71,9 @@ public static class FwLiteWebServer
                 });
         }
         builder.Services.AddCors();
+        builder.Services.AddMiniLcmProblemDetails();
+        builder.Services.AddExceptionHandler(options => options.StatusCodeSelector =
+            exception => MiniLcmApiErrors.StatusCodeFor(exception) ?? StatusCodes.Status500InternalServerError);
         builder.Services.AddFwLiteWebServices(builder.Environment);
         builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks();
@@ -73,10 +85,19 @@ public static class FwLiteWebServer
         IcuInit.TryInitialize(app.Logger);
         EnsureDataDirectoriesExist(app);
 // Configure the HTTP request pipeline.
+        app.UseOtherSiteGuard();
         if (app.Environment.IsDevelopment())
         {
             app.UseDirectoryBrowser();
         }
+
+        // A closing page sends its last edit over the web socket and tells Blazor separately that it is closed. That can
+        // arrive first, and then the edit is dropped. The browser doesn't wait for the answer.
+        app.Use(async (context, next) =>
+        {
+            if (context.Request.Path == "/_blazor/disconnect") await Task.Delay(TimeSpan.FromSeconds(1));
+            await next(context);
+        });
 
         if (app.Services.GetRequiredService<IOptions<FwLiteWebConfig>>().Value.CorsAllowAny)
         {
@@ -85,6 +106,8 @@ public static class FwLiteWebServer
                 policyBuilder.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
             });
         }
+
+        app.UseWhen(context => context.Request.Path.StartsWithSegments("/api"), api => api.UseExceptionHandler());
 
         app.UseAntiforgery();
 
@@ -100,7 +123,7 @@ public static class FwLiteWebServer
             {
                 var fwDataProjectContext = context.RequestServices.GetRequiredService<FwDataProjectContext>();
                 var fwProjectList = context.RequestServices.GetRequiredService<FieldWorksProjectList>();
-                fwDataProjectContext.Project = fwProjectList.GetProject(fwData) ?? throw new InvalidOperationException($"FwData '{fwData}' not found");
+                fwDataProjectContext.Project = fwProjectList.GetProject(fwData) ?? throw NotFoundException.ForType<FwDataProject>(fwData);
             }
 
             await next(context);
@@ -134,8 +157,8 @@ public static class FwLiteWebServer
     /// <summary>
     /// Creates the project and auth-cache directories up front, the way the MAUI host already does
     /// (see <c>FwLiteMauiKernel</c>). FwLiteWeb never did, which was harmless while the paths defaulted
-    /// to the working directory (always present), but a host can point <c>LcmCrdt:ProjectPath</c> /
-    /// <c>Auth:CacheFileName</c> at a per-user location that doesn't exist yet — the Platform.Bible
+    /// to the working directory (always present), but a host can point <c>FwLiteWeb:BaseDataDir</c>
+    /// (or <c>LcmCrdt:ProjectPath</c> / <c>Auth:CacheFileName</c>) at a per-user location that doesn't exist yet — the Platform.Bible
     /// extension does, and it can't create the directory itself. Without this, a missing directory makes
     /// project listing (<see cref="Directory.EnumerateFiles(string, string)"/>), project creation
     /// (SQLite can't open a file under a missing directory), and MSAL cache init all fail.

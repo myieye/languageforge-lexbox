@@ -1,12 +1,14 @@
 <script lang="ts">
-  import {type IEntry, type IPartOfSpeech, type IPublication, type ISemanticDomain} from '$lib/dotnet-types';
+  import {SortField, type IEntry, type IEntryLetter, type IPartOfSpeech, type IPublication, type ISemanticDomain} from '$lib/dotnet-types';
   import {watch} from 'runed';
   import EntryRow from './EntryRow.svelte';
   import Button from '$lib/components/ui/button/button.svelte';
   import ListItem from '$lib/components/ListItem.svelte';
   import EntriesListEmptyState from './EntriesListEmptyState.svelte';
   import {cn} from '$lib/utils';
-  import {t} from 'svelte-i18n-lingui';
+  import {IsMobile} from '$lib/hooks/is-mobile.svelte';
+  import {formatNumber} from '$lib/components/ui/format';
+  import {plural, t} from 'svelte-i18n-lingui';
   import DevContent from '$lib/layout/DevContent.svelte';
   import PrimaryNewEntryButton from '../PrimaryNewEntryButton.svelte';
   import {useDialogsService} from '$lib/services/dialogs-service';
@@ -18,17 +20,26 @@
   import {AppNotification} from '$lib/notifications/notifications';
   import {Icon} from '$lib/components/ui/icon';
   import {useProjectContext} from '$project/project-context.svelte';
-  import {EntryLoaderService} from '$lib/services/entry-loader-service.svelte';
-  import {onDestroy, untrack} from 'svelte';
+  import {EntryLoaderService, type EntryQuery, type EntryResults} from '$lib/services/entry-loader-service.svelte';
+  import {onDestroy, tick, untrack} from 'svelte';
   import type {Attachment} from 'svelte/attachments';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useWritingSystemService} from '$project/data';
   import {useFeatures} from '$lib/services/feature-service';
   import {useDelayedIndicator} from '$lib/utils/delayed-indicator.svelte';
+  import {escapeGridifyValue} from './filter/field-filter';
   import {SelectedEntryFollower} from './selected-entry-follower.svelte';
   import ShowSelectedButton from './ShowSelectedButton.svelte';
+  import LetterBar from './LetterBar.svelte';
+  import {canHaveLetterBar, isUsefulLetterBar, letterOfRow} from './letter-bar';
+  import {focusWhenLoaded} from '$lib/utils/focus-when-loaded';
+  import HiddenByFilter from './HiddenByFilter.svelte';
   import {highlightSearchMatches} from '$lib/utils/search-highlight';
   import {pt} from '$lib/views/view-text';
+  import {foldText} from '$lib/utils/text-match';
+  import type {SearchMoreFieldsMode} from './SearchFilter.svelte';
+  import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
+  import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
 
   let {
     search = '',
@@ -39,10 +50,16 @@
     sort,
     onSelectEntry,
     gridifyFilter = undefined,
+    clearedGridifyFilter = undefined,
     matchDiacritics = $bindable(false),
     previewDictionary = false,
     disableNewEntry = false,
     entryCount = $bindable(null),
+    filtersActive = false,
+    onClearFilters = undefined,
+    onShowAll = undefined,
+    moreFieldsMode = $bindable('off'),
+    letterBar = false,
   }: {
     search?: string;
     selectedEntryId?: string;
@@ -52,10 +69,21 @@
     sort?: SortConfig;
     onSelectEntry: (entry?: IEntry) => void;
     gridifyFilter?: string;
+    /** What is left of `gridifyFilter` after `onClearFilters`. */
+    clearedGridifyFilter?: string;
     matchDiacritics?: boolean;
     previewDictionary?: boolean,
     disableNewEntry?: boolean,
     entryCount?: number | null,
+    /** The user narrowed the list with a filter, beyond what the view does by itself. */
+    filtersActive?: boolean,
+    /** Given both, the list says how many entries `gridifyFilter` hides and offers to bring them back. */
+    onClearFilters?: () => void,
+    onShowAll?: () => void,
+    /** Whether a search also lists results from definitions and examples, in a section after the word results. */
+    moreFieldsMode?: SearchMoreFieldsMode,
+    /** Offer a bar that jumps to a letter, while the list is long and in headword order. */
+    letterBar?: boolean,
   } = $props();
   const projectContext = useProjectContext();
   const miniLcmApi = $derived(projectContext.maybeApi);
@@ -94,22 +122,235 @@
   const shownMatchDiacritics = $derived(results?.query.matchDiacritics ?? matchDiacritics);
   const shownSortWs = $derived(results ? results.query.sort?.writingSystem : sort?.writingSystem);
   const canCreateFromSearch = $derived(shownSearch.trim() && !disableNewEntry && features.write);
-  const showCreateRow = $derived(canCreateFromSearch && !!results?.count);
+
+  // "Add to dictionary" is offered only for a word the dictionary doesn't have yet, so the row never sits
+  // under the very word it offers to add. Same spelling counts: case is ignored, diacritics are not.
+  // Forms are compared with their morph markers, as the new word dialog reads them: the prefix "in-" is not the word "in".
+  function isHeadwordOf(entry: IEntry, foldedText: string): boolean {
+    return writingSystemService.vernacularNoAudio.some(({wsId}) =>
+      [writingSystemService.headword(entry, wsId), writingSystemService.headword({...entry, citationForm: {}}, wsId)]
+        .some(form => !!form && foldText(form, {matchDiacritics: true}) === foldedText));
+  }
+  // The answer belongs to the results it was worked out for; until it is in, no row is offered.
+  let headwordCheck = $state.raw<{results: EntryResults, exists: boolean}>();
+  watch(() => [results, canCreateFromSearch, miniLcmApi] as const, () => {
+    const checked = results;
+    if (!checked || !canCreateFromSearch || !miniLcmApi) return;
+    const text = checked.query.search.trim();
+    const foldedText = foldText(text, {matchDiacritics: true});
+    const loaded = [...checked.entries.values()];
+    // Among the loaded rows the answer is free. A miss there is only final when they are all the dictionary has for the text.
+    if (loaded.some(entry => isHeadwordOf(entry, foldedText))) {
+      headwordCheck = {results: checked, exists: true};
+    } else if (!checked.query.gridifyFilter && loaded.length === checked.count) {
+      headwordCheck = {results: checked, exists: false};
+    } else {
+      // A filter may hide the word, or it may sit in a row that isn't loaded: ask for it, unfiltered.
+      const options = {
+        offset: 0, count: 5, matchDiacritics: true,
+        order: {field: SortField.SearchRelevance, writingSystem: 'default', ascending: true},
+      };
+      // The best matches cover forms with morph markers. FieldWorks projects rank them by one writing system only,
+      // so the same spelling in any of them is asked for as well.
+      const sameSpelling = writingSystemService.vernacularNoAudio.flatMap(({wsId}) =>
+        ['LexemeForm', 'CitationForm'].map(field => `${field}[${wsId}]#i=${escapeGridifyValue(text)}`)).join('|');
+      void Promise.all([
+        miniLcmApi.searchEntries(text, options),
+        miniLcmApi.searchEntries(text, {...options, filter: {gridifyFilter: sameSpelling}}),
+      ]).then(candidates => {
+        headwordCheck = {results: checked, exists: candidates.flat().some(entry => isHeadwordOf(entry, foldedText))};
+      });
+    }
+  });
+  const searchIsNewWord = $derived(headwordCheck?.results === results && !headwordCheck?.exists);
+  const showCreateRow = $derived(!!canCreateFromSearch && !!results && searchIsNewWord);
+
+  // How many entries the offered button would bring back: the same count again with the filter it leaves.
+  // Until it is in, nothing is claimed.
+  let hidden = $state.raw<{query: EntryQuery, count: number}>();
+  const saysWhatIsHidden = $derived(!!onClearFilters && !!onShowAll);
+  const filterAfterButton = $derived(filtersActive ? clearedGridifyFilter : undefined);
+  watch(() => [results, saysWhatIsHidden, miniLcmApi, filterAfterButton] as const, ([shown, wanted, api, gridifyFilter]) => {
+    if (!shown || !wanted || !api || !shown.query.gridifyFilter) return;
+    const isCurrent = () => shown === results && gridifyFilter === filterAfterButton;
+    void api.countEntries(shown.query.search || undefined, {
+      filter: gridifyFilter ? {gridifyFilter} : undefined,
+      matchDiacritics: shown.query.matchDiacritics,
+    }).then(total => {
+      if (isCurrent()) hidden = {query: shown.query, count: Math.max(0, total - shown.count)};
+    }).catch((error: unknown) => {
+      console.error('Failed to count the entries hidden by filters', error);
+      if (isCurrent()) hidden = undefined;
+    });
+  });
+  // Another sort order hides just as many, so the line stays put.
+  const hiddenCount = $derived(hidden && results && hidden.query.search === results.query.search
+    && hidden.query.gridifyFilter === results.query.gridifyFilter
+    && hidden.query.matchDiacritics === results.query.matchDiacritics ? hidden.count : 0);
+
+  // --- Results from definitions and examples: a second section under the word results ---
+  // Definitions, examples and their translations, minus the entries the word results have.
+  const MORE_SEARCH_FIELDS = ExtraSearchFields.AllOnly;
+  const MORE_COUNT_CAP = 100;
+  // The rule of MiniLcm SearchQuery.SupportsExtraFields: enough letters, combining marks not counted.
+  function supportsMoreFields(text: string): boolean {
+    return [...text.trim().normalize('NFC')].filter(char => !/\p{Mn}/u.test(char)).length >= SearchQuery.MinExtraFieldsQueryLength;
+  }
+  const moreFields = $derived(moreFieldsMode !== 'off');
+  // The section follows the word results on screen, so it never runs ahead of them.
+  const moreQuery = $derived<EntryQuery | undefined>(results && supportsMoreFields(results.query.search)
+    ? {...results.query, searchFields: MORE_SEARCH_FIELDS} : undefined);
+  const moreLoaderOptions = {
+    query: () => moreQuery ?? {search: '', sort: undefined, gridifyFilter: undefined, matchDiacritics: false},
+    renderedRows: (): [number, number] => {
+      const [first, last] = renderedRows();
+      return [Math.max(0, first - moreStart), Math.max(0, last - moreStart)];
+    },
+    ready: () => !!moreQuery,
+  };
+  // A boolean, so the loader lives across searches and keeps its rows on screen while the next ones load.
+  const hasMoreQuery = $derived(!!moreQuery);
+  const moreLoader = $derived(!miniLcmApi || !moreFields || !hasMoreQuery ? undefined
+    : untrack(() => new EntryLoaderService(miniLcmApi, moreLoaderOptions)));
+  watch(
+    () => moreLoader,
+    (_current, previous) => previous?.destroy()
+  );
+  onDestroy(() => moreLoader?.destroy());
+  const moreResults = $derived(moreLoader?.results);
+  // Rows of an earlier search stay until the new ones are in.
+  const morePending = $derived(!!moreLoader?.loading && !moreLoader.error);
+  const moreFailed = $derived(!!moreLoader?.error);
+  // Rows of an earlier search would pass for this search's results, so a failure hides them.
+  const moreMissing = $derived(moreFailed && !!moreLoader?.loading);
+  let moreRetrying = $state(false);
+  async function retryMore() {
+    moreRetrying = true;
+    await moreLoader?.retry();
+    moreRetrying = false;
+  }
+
+  // While the section is closed, a capped count says whether opening it would find anything, and how much.
+  // Only where the count is cheap: a FieldWorks project has no index for it, so there the button is always offered.
+  const countsInBackground = $derived(projectContext.projectType !== 'fwdata');
+  let moreAvailable = $state<number>();
+  let moreCounting = $state(false);
+  let moreCountFailed = $state(false);
+  let moreCountRun = 0;
+  watch(() => [moreQuery, moreFields, countsInBackground, miniLcmApi] as const, ([query, shown, counts, api]) => {
+    const run = ++moreCountRun;
+    moreCounting = false;
+    // Shown, the section's own results have the count; the last answer stays for its first load.
+    if (shown) return;
+    moreCountFailed = false;
+    if (!query || !counts || !api) {
+      moreAvailable = undefined;
+      return;
+    }
+    moreCounting = true;
+    void api.countEntries(query.search, {
+      filter: query.gridifyFilter ? {gridifyFilter: query.gridifyFilter} : undefined,
+      matchDiacritics: query.matchDiacritics,
+      searchFields: MORE_SEARCH_FIELDS,
+      countLimit: MORE_COUNT_CAP + 1,
+    }).then(count => {
+      if (run === moreCountRun) moreAvailable = count;
+    }).catch((error: unknown) => {
+      console.error('Failed to count results in definitions and examples', error);
+      if (run !== moreCountRun) return;
+      // the last number belongs to another search: offer the button without one
+      moreAvailable = undefined;
+      moreCountFailed = true;
+    }).finally(() => {
+      if (run === moreCountRun) moreCounting = false;
+    });
+  });
+  const offerMoreFields = $derived(countsInBackground && !moreCountFailed ? !!moreAvailable : true);
+
+  const shownMoreCount = $derived(moreMissing ? undefined : moreFields ? moreResults?.count ?? moreAvailable : moreAvailable);
+  const moreTitle = $derived.by(() => {
+    if (moreMissing) return $t`Couldn't load more results`;
+    if (shownMoreCount === undefined) return moreFields ? $t`Searching...` : $t`Search definitions and examples`;
+    if (shownMoreCount === 0) return $t`No more results`;
+    if (shownMoreCount > MORE_COUNT_CAP && !moreResults) return $t`Over ${MORE_COUNT_CAP} more results`;
+    return $plural(shownMoreCount, {one: '# more result', other: '# more results'});
+  });
+  const moreBusy = $derived(moreFields ? morePending || moreRetrying || (!moreResults && !moreFailed) : moreCounting);
+  // Off: the button, when there is something to find. Auto: the label, also while searching and without results,
+  // since the user just asked. Always on: the label only when it has results, so most searches end as they did.
+  const showMoreSection = $derived(!!moreQuery && (
+    moreFieldsMode === 'off' ? offerMoreFields : moreFieldsMode === 'auto' || moreFailed ? true : moreResults?.count !== 0));
+  const moreFirstLoad = $derived(moreFields && !moreResults);
+  // A first load stands in a few skeleton rows: as many as the count promised, up to 3.
+  const moreRowCount = $derived(!moreFields || !showMoreSection || moreMissing ? 0
+    : moreResults ? moreResults.count : Math.min(moreAvailable ?? 2, 3));
+
+  let revealMoreFields = false;
+  async function showMoreFields() {
+    moreFieldsMode = 'auto';
+    revealMoreFields = true;
+    // The button is gone, so focus goes to the label that took its place: the next Tab reaches the section's first row.
+    await tick();
+    tableElem?.querySelector<HTMLElement>('[data-more-label]')?.focus({preventScroll: true});
+  }
+  // The pressed section is brought up once it has rows, unless it already sits in the upper part of the list.
+  watch(() => moreResults, () => {
+    if (!revealMoreFields || !moreResults || !vList) return;
+    revealMoreFields = false;
+    if (!moreResults.count) return;
+    const labelIndex = moreStart - 1;
+    if (vList.getItemOffset(labelIndex) - vList.getScrollOffset() < vList.getViewportSize() * 0.4) return;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    vList.scrollToIndex(labelIndex, {align: 'start', smooth});
+  });
+
+  // Without a search an empty list is one centered line. With one, the list keeps its shape: a status line
+  // where the results would be, then the same rows as after any results.
+  const emptySearch = $derived(results?.count === 0 && !!shownSearch.trim());
+  type ExtraRow = 'empty' | 'create' | 'more-label';
+  const extraRows = $derived<ExtraRow[]>([
+    ...(emptySearch ? ['empty' as const] : []),
+    ...(showCreateRow ? ['create' as const] : []),
+    ...(showMoreSection ? ['more-label' as const] : []),
+  ]);
+  // The section's rows come last, after the word results and the rows above.
+  const moreStart = $derived((results?.count ?? 0) + extraRows.length);
 
   // Before the first load there is no count, so a few rows stand in as skeletons.
   const skeletonRowCount = Math.ceil(Math.random() * 3) + 3;
-  const rowCount = $derived((results?.count ?? skeletonRowCount) + (showCreateRow ? 1 : 0));
+  const rowCount = $derived(results ? moreStart + moreRowCount : skeletonRowCount);
   // A new array per results, so virtua asks for the row keys again.
   const rowIndexes = $derived.by(() => {
     void results;
+    void moreResults;
     return Array.from({length: rowCount}, (_, index) => index);
   });
+  function extraRowAt(index: number): ExtraRow | undefined {
+    return results ? extraRows[index - results.count] : undefined;
+  }
   // Keyed by entry, so a row's open menu or dialog can't end up acting on another entry after a refresh.
   // A batch loaded after the data changed can repeat an entry at a second row; only one of them may use its id.
   function rowKey(index: number): string {
+    const extraRow = extraRowAt(index);
+    if (extraRow) return `extra-${extraRow}`;
+    if (results && index >= moreStart) {
+      const moreIndex = index - moreStart;
+      const moreId = moreResults?.entries.get(moreIndex)?.id;
+      return moreId && moreResults?.indexById.get(moreId) === moreIndex ? `more-${moreId}` : `more-row-${moreIndex}`;
+    }
     const id = results?.entries.get(index)?.id;
     return id && results?.indexById.get(id) === index ? id : `row-${index}`;
   }
+
+  // Read out when a search or filter lands; the rows themselves are virtualized and silent. An empty list announces itself.
+  const resultsAnnouncement = $derived.by(() => {
+    if (!results || (!shownSearch.trim() && !filtersActive)) return '';
+    const parts = results.count ? [$plural(results.count, {one: '# result', other: '# results'})] : [];
+    if (showMoreSection && !moreBusy && shownMoreCount !== undefined) parts.push(`${moreTitle}. ${$t`In definitions and examples`}`);
+    const amount = formatNumber(hiddenCount);
+    if (results.count && hiddenCount) parts.push(filtersActive ? $t`${amount} hidden by filters.` : $t`${amount} hidden by this view.`);
+    return parts.join('. ');
+  });
 
   // A row without its entry loads it only after staying mounted a moment, so flinging past rows fetches nothing.
   function loadIfRowStays(index: number): Attachment {
@@ -117,6 +358,13 @@
       // Reading `results` re-arms the timer when they are replaced: a load started for the old ones is lost.
       if (!results) return;
       const timer = setTimeout(() => void entryLoader?.loadRow(index), 250);
+      return () => clearTimeout(timer);
+    };
+  }
+  function loadIfMoreRowStays(moreIndex: number): Attachment {
+    return () => {
+      if (!moreResults) return;
+      const timer = setTimeout(() => void moreLoader?.loadRow(moreIndex), 250);
       return () => clearTimeout(timer);
     };
   }
@@ -151,16 +399,109 @@
   const dimResults = $derived(progressBar.visible && replacingResults);
 
   let tableElem = $state<HTMLElement>();
+  const moreRowsShown = $derived(moreFields && showMoreSection && !moreMissing && !!moreResults);
+  let onMoreSettled: (() => void)[] = [];
+  watch(() => morePending, pending => {
+    if (pending) return;
+    onMoreSettled.forEach(resolve => resolve());
+    onMoreSettled = [];
+  });
+  /** The entry's row in the whole list: among the word results, or else in the section after them. -1 when it's in neither. */
+  async function rowIndexOf(words: EntryLoaderService, id: string): Promise<number> {
+    // loaded rows of the section are known not to be word results, which saves looking there
+    const loadedIndex = moreRowsShown && !morePending ? moreResults?.indexById.get(id) ?? -1 : -1;
+    if (loadedIndex >= 0 && !words.results?.indexById.has(id)) return moreStart + loadedIndex;
+    const wordIndex = await words.getOrLoadEntryIndex(id);
+    if (wordIndex >= 0) return wordIndex;
+    // The section still has the rows of the last search or sort: its answer has to come from the new ones.
+    if (morePending) await new Promise<void>(resolve => onMoreSettled.push(resolve));
+    if (!moreRowsShown) return -1;
+    const moreIndex = await moreLoader?.getOrLoadEntryIndex(id).catch(() => -1) ?? -1;
+    return moreIndex >= 0 ? moreStart + moreIndex : -1;
+  }
+  const rowSource = $derived.by(() => {
+    const words = entryLoader;
+    return words && {
+      get loading() { return words.loading; },
+      get error() { return words.error; },
+      get results() { return words.results; },
+      get latestRefreshId() { return words.latestRefreshId; },
+      getOrLoadEntryIndex: (id: string) => rowIndexOf(words, id),
+    };
+  });
   const follower = new SelectedEntryFollower({
     list: () => vList,
-    loader: () => entryLoader,
+    loader: () => rowSource,
     selectedEntryId: () => selectedEntryId,
     searchKey: () => search.trim() ? `${search}|${matchDiacritics}` : '',
   });
-
-  $effect(() => {
-    if (tableElem) return follower.listenForUserScrollInput(tableElem);
+  // The section loads after the word results and moves with them, so its rows are looked up again then.
+  watch(() => ({shown: moreRowsShown, moreResults, moreStart, wordCount: results?.count ?? 0}), (current, previous) => {
+    if (current.shown || previous?.shown) void follower.onRowsMoved(Math.min(current.wordCount, previous?.wordCount ?? 0));
   });
+
+  // The letter bar counts too: a pending scroll to the selected entry must not undo a jump.
+  let listElem = $state<HTMLElement>();
+  $effect(() => {
+    if (listElem) return follower.listenForUserScrollInput(listElem);
+  });
+
+  // --- The letter bar: where each letter starts in `results` ---
+  const canShowLetters = $derived(letterBar && canHaveLetterBar(results));
+  let letters = $state.raw<{results: EntryResults, letters: IEntryLetter[]}>();
+  // Picked while the letters were older than the rows, so where it starts may have moved.
+  let pickedFromOldLetters: IEntryLetter | undefined;
+  watch(() => [results, canShowLetters] as const, () => {
+    const asked = results;
+    if (!asked || !canShowLetters || !entryLoader) return;
+    void entryLoader.loadLetters().catch((error: unknown) => {
+      // The list works without the bar, so this isn't worth a message.
+      console.error('Failed to load the letters of the list', error);
+      return asked === results ? [] : undefined;
+    }).then(loaded => {
+      if (!loaded) return;
+      letters = {results: asked, letters: loaded};
+      const picked = pickedFromOldLetters;
+      pickedFromOldLetters = undefined;
+      const moved = loaded.find(({letter}) => letter.toLowerCase() === picked?.letter.toLowerCase());
+      if (!moved || moved.index === picked?.index || pickedRow !== picked?.index) return;
+      jumpToLetter(moved);
+      // not when the user has gone on to the search box meanwhile
+      if (listElem?.contains(document.activeElement)) settleAtLetter(moved);
+    });
+  });
+  // After an edit the last letters stay until the new ones are in. The bar keeps its room meanwhile, so no row moves.
+  const shownLetters = $derived(letters && letters.results.queryKey === results?.queryKey ? letters.letters : undefined);
+  const showLetterBar = $derived(canShowLetters && (!shownLetters || isUsefulLetterBar(shownLetters, results?.count ?? 0)));
+
+  let topRow = $state(0);
+  // The last letters can't reach the top of the list, so the picked one stays current while its row is on screen.
+  let pickedRow = $state<number>();
+  function onListMoved() {
+    follower.onLayoutChange();
+    if (!vList) return;
+    const top = vList.getScrollOffset();
+    // a few pixels in, since positions are fractions of a pixel
+    topRow = vList.findItemIndex(top + 4);
+    if (pickedRow === undefined) return;
+    const pickedTop = vList.getItemOffset(pickedRow);
+    if (pickedTop + vList.getItemSize(pickedRow) <= top || pickedTop >= top + vList.getViewportSize()) pickedRow = undefined;
+  }
+  watch(() => results?.queryKey, () => {
+    pickedRow = undefined;
+  });
+  const currentLetter = $derived(shownLetters ? letterOfRow(shownLetters, pickedRow ?? topRow) : 0);
+
+  function jumpToLetter(letter: IEntryLetter) {
+    vList?.scrollToIndex(letter.index, {align: 'start'});
+    pickedRow = letter.index;
+    pickedFromOldLetters = letters?.results === results ? undefined : letter;
+  }
+  function settleAtLetter({index}: IEntryLetter) {
+    void entryLoader?.loadRow(index);
+    // the next Tab or arrow key goes on from the word that was jumped to
+    focusWhenLoaded(() => tableElem?.querySelector<HTMLElement>(`[data-row="${index}"]`));
+  }
 
   const showSelectedDirection = $derived(entryLoader?.loading && !entryLoader.error ? undefined : follower.showSelectedDirection);
 
@@ -175,14 +516,17 @@
     follower.onDataChange(!!selectedEntryId
       && (changedEntryIds.includes(selectedEntryId) || deletedEntryIds.includes(selectedEntryId)));
     entryLoader.refreshSoon();
+    moreLoader?.refreshSoon();
   });
 
   // Only a comment-filtered list can change on a comment event.
-  projectEventBus.onCommentsChanged(() => {
+  projectEventBus.onCommentsChanged(({readStatusOnly}) => {
+    if (readStatusOnly) return; // or an entry would vanish while its comments are being read
     if (!entryLoader || !gridifyFilter?.includes('Comment')) return;
     // a comment can move the selected entry into or out of the results
     follower.onDataChange(true);
     entryLoader.refreshSoon();
+    moreLoader?.refreshSoon();
   });
 
   function currentFilters() {
@@ -206,6 +550,81 @@
     onSelectEntry(entry);
   }
 
+  // --- Stepping to the previous or next entry. Places count the entries only: the word results, then the section after them. ---
+  const placeCount = $derived((results?.count ?? 0) + (moreRowsShown ? moreResults?.count ?? 0 : 0));
+  /** Undefined until it is looked up, -1 when the entry is in neither part of the list. */
+  const selectedPlace = $derived.by(() => {
+    if (!selectedEntryId || !results) return undefined;
+    const wordIndex = results.indexById.get(selectedEntryId);
+    if ((wordIndex ?? -1) >= 0 || !moreRowsShown) return wordIndex;
+    // A loaded row of the section is never looked up among the word results.
+    const moreIndex = moreResults?.indexById.get(selectedEntryId) ?? -1;
+    return moreIndex >= 0 ? results.count + moreIndex : wordIndex;
+  });
+  // An edit can take the entry out of a filtered list, for example once its missing gloss is filled in.
+  // Stepping then goes on from where it was: the entry now in its place is the next one.
+  let lastPlace = $state.raw<{id: string, queryKey: string, place: number}>();
+  watch(() => [selectedEntryId, results?.queryKey, selectedPlace] as const, ([id, queryKey, place]) => {
+    if (id && queryKey && place !== undefined && place >= 0) lastPlace = {id, queryKey, place};
+  });
+  function placeBeside(place: number | undefined, direction: 1 | -1): number | undefined {
+    let beside: number;
+    if (place !== undefined && place >= 0) {
+      beside = place + direction;
+    } else {
+      if (!lastPlace || lastPlace.id !== selectedEntryId || lastPlace.queryKey !== results?.queryKey) return undefined;
+      beside = direction === 1 && place === -1 ? lastPlace.place : lastPlace.place + direction;
+    }
+    return beside >= 0 && beside < placeCount ? beside : undefined;
+  }
+
+  export function canStep(direction: 1 | -1): boolean {
+    return placeBeside(selectedPlace, direction) !== undefined;
+  }
+
+  let destroyed = false;
+  onDestroy(() => destroyed = true);
+  async function stepOnce(direction: 1 | -1): Promise<void> {
+    const startId = selectedEntryId;
+    // The user went somewhere else during a lookup. On a phone the list is on screen only once the word was closed.
+    const abandoned = () => destroyed || selectedEntryId !== startId || (IsMobile.value && !!tableElem?.checkVisibility());
+    // A refresh during a lookup makes its answer meaningless, so ask again on the new results.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const from = results;
+      if (!entryLoader || !from || !selectedEntryId) return;
+      const row = await rowIndexOf(entryLoader, selectedEntryId);
+      if (abandoned()) return;
+      if (from !== results) continue;
+      const place = placeBeside(row < from.count ? row : row - moreStart + from.count, direction);
+      if (place === undefined) return;
+      const entry = await (place < from.count
+        ? entryLoader.getOrLoadEntryByIndex(place)
+        : moreLoader?.getOrLoadEntryByIndex(place - from.count));
+      if (abandoned()) return;
+      if (from !== results) continue;
+      if (entry) onSelectEntry(entry);
+      return;
+    }
+  }
+  // One after the other, so pressing the button three times goes three entries on.
+  let stepping = Promise.resolve();
+  export function step(direction: 1 | -1): Promise<void> {
+    return stepping = stepping.then(() => stepOnce(direction)).catch((error: unknown) => {
+      AppNotification.error($t`Failed to load entries`, error instanceof Error ? error.message : undefined);
+    });
+  }
+
+  /** Up and down move between the rows, so a long list doesn't take a Tab per row. Enter opens the row, as before. */
+  function onListKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    const rows = [...tableElem?.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton]), [data-more-label] button') ?? []];
+    const current = rows.findIndex(row => row === event.target);
+    if (current < 0) return;
+    event.preventDefault();
+    rows[current + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+  }
+
   export async function selectNextEntry(): Promise<IEntry | undefined> {
     const next = await entryLoader?.getNextEntry(selectedEntryId);
     if (next) onSelectEntry(next);
@@ -213,19 +632,75 @@
   }
 </script>
 
-{#snippet newEntryFromSearchRow(className: string = '')}
+{#snippet newEntryFromSearchRow()}
+  <!-- The result that isn't there yet: shaped like a row (headword, then a line under it), dashed and a size smaller. -->
   <ListItem
-    class={cn('bg-transparent shadow-none hover:shadow-none border-2 border-dashed border-muted-foreground/40', className)}
+    class="mb-2 py-2.5 ps-5 bg-transparent shadow-none hover:shadow-none border-[1.5px] border-dashed border-muted-foreground/45 border-l-[1.5px] border-l-muted-foreground/45"
     onclick={() => handleNewEntry(shownSearch, shownFilters)}>
     {#snippet icon()}
-      <Icon icon="i-mdi-plus-thick" class="size-6 text-primary/60" />
+      <Icon icon="i-mdi-plus" class="size-6 text-primary/80" />
     {/snippet}
-    <span class="font-medium text-2xl">{shownSearch}</span>
+    <span class="min-w-0 font-medium text-xl wrap-break-word">{shownSearch.trim()}</span>
     <span class="text-sm text-muted-foreground">{$t`Add to dictionary`}</span>
   </ListItem>
 {/snippet}
 
-<FabContainer>
+{#snippet moreFieldsContent()}
+  <!-- Busy for longer than a blink, the icon gives way to a spinner. Both stay in place, so nothing moves. -->
+  <span class="relative w-6 h-5 shrink-0 flex justify-center text-muted-foreground" aria-hidden="true">
+    <Icon icon="i-mdi-text-search" class={cn('size-5', moreBusy && 'late-out')} />
+    {#if moreBusy}<Icon icon="i-mdi-loading" class="size-5 absolute animate-spin late-in" />{/if}
+  </span>
+  <span class="min-w-0 grow flex flex-col">
+    <span class="text-sm font-medium" role={moreMissing ? 'alert' : undefined}>{moreTitle}</span>
+    {#if moreFailed && !moreMissing}
+      <span class="text-xs text-muted-foreground" role="alert">{$t`Couldn't load more results`}</span>
+    {:else if moreFields || shownMoreCount !== undefined}<span class="text-xs text-muted-foreground">{$t`In definitions and examples`}</span>{/if}
+  </span>
+{/snippet}
+
+{#snippet moreFieldsLabel()}
+  <!-- Under the separator, one row with one layout: icon, then two lines. Offered, it is a button in an outline.
+       Pressed (or with the filters popup's box ticked), the outline and the chevron go and the rest stays where
+       it is, as the label of the rows under it. The label does nothing, so it has no hover. -->
+  <div class={cn('mt-1 mb-1 border-t pt-3', moreFieldsMode === 'on' && moreFirstLoad && 'late-in')}>
+    <h3 data-more-label tabindex="-1" aria-busy={moreBusy}
+      class={cn('rounded-md border outline-hidden transition-[background-color,border-color,box-shadow] duration-200',
+        moreFields ? 'border-transparent' : 'border-input bg-background shadow-xs dark:bg-input/30')}>
+      {#if moreFields}
+        <div class="min-h-[54px] ps-5 pe-3 py-2 flex items-center gap-4">
+          {@render moreFieldsContent()}
+          {#if moreFailed}
+            <Button class="shrink-0" variant="outline" size="sm" icon="i-mdi-refresh" loading={moreRetrying} onclick={retryMore}>
+              {$t`Try again`}
+            </Button>
+          {/if}
+        </div>
+      {:else}
+        <button type="button" onclick={showMoreFields}
+          class={cn('group w-full min-h-[54px] ps-5 pe-3 py-2 flex items-center gap-4 rounded-[5px] text-start font-[inherit] transition-colors',
+            'outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'hover:bg-accent active:bg-accent/70 dark:hover:bg-input/50')}>
+          {@render moreFieldsContent()}
+          <Icon icon="i-mdi-chevron-down" class="size-5 shrink-0 text-muted-foreground group-hover:text-foreground" />
+        </button>
+      {/if}
+    </h3>
+  </div>
+{/snippet}
+
+{#snippet emptyState(className: string)}
+  <EntriesListEmptyState
+    class={className}
+    showDiacriticsHint={shownMatchDiacritics && !!shownSearch}
+    onIgnoreDiacritics={() => matchDiacritics = false}
+    {filtersActive}
+    {hiddenCount}
+    {onClearFilters}
+    {onShowAll} />
+{/snippet}
+
+<FabContainer class={cn(showLetterBar && 'right-10 md:right-10')}>
   <DevContent>
     <Button
       icon={entryLoader?.loading ? 'i-mdi-loading' : 'i-mdi-refresh'}
@@ -246,7 +721,31 @@
   {/if}
 </FabContainer>
 
-<div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}>
+<p class="sr-only" role="status">{resultsAnnouncement}</p>
+<!-- With no results, the empty state says what is hidden, right where the user looks. -->
+{#if saysWhatIsHidden && results?.count && (shownSearch.trim() || filtersActive || hiddenCount)}
+  <p class="mb-2 mx-0.5 px-1 flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground" data-testid="results-line">
+    <span>{pt($plural(results.count, {one: '# entry', other: '# entries'}), $plural(results.count, {one: '# word', other: '# words'}), viewService.currentView)}</span>
+    {#if hiddenCount && onClearFilters && onShowAll}
+      <span aria-hidden="true">·</span>
+      <HiddenByFilter {hiddenCount} {filtersActive} {onClearFilters} {onShowAll} />
+    {/if}
+  </p>
+{/if}
+<!-- The keys come from the rows, which are buttons. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<!-- What is inside isn't indented, so that branches changing the list still merge. -->
+<div class="flex-1 h-full min-h-0 flex" bind:this={listElem}>
+{#if showLetterBar}
+  <!-- First in the document, since every row after it is a tab stop. -->
+  <LetterBar class="order-last shrink-0 w-7 -me-2 md:w-6 md:me-1 @max-[12rem]/list:hidden"
+             letters={shownLetters ?? []}
+             current={currentLetter}
+             writingSystem={shownSortWs}
+             onJump={jumpToLetter}
+             onSettle={settleAtLetter} />
+{/if}
+<div class="flex-1 min-w-0 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem} onkeydown={onListKeydown}>
   {#if progressBar.visible}
     <div class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-primary/20" role="progressbar" aria-label={$t`Loading...`}>
       <div class="h-full w-2/5 bg-primary animate-indeterminate-bar motion-reduce:animate-none"></div>
@@ -280,38 +779,61 @@
       </div>
     {/if}
     <div class={cn('flex-1 min-h-0 transition-opacity', dimResults && 'opacity-60')}>
-      {#if results?.count === 0}
-        <EntriesListEmptyState
-          showDiacriticsHint={shownMatchDiacritics && !!shownSearch}
-          onIgnoreDiacritics={() => matchDiacritics = false}>
-          {#if canCreateFromSearch}
-            {@render newEntryFromSearchRow('max-w-md')}
-          {/if}
-        </EntriesListEmptyState>
+      {#if results?.count === 0 && !emptySearch}
+        <div class="flex items-center justify-center h-full px-4">
+          {@render emptyState('text-center')}
+        </div>
       {/if}
 
       <VList bind:this={vList}
             data={rowIndexes}
             getKey={rowKey}
-            class="h-full p-0.5 md:pr-3 after:h-36 after:block"
-            onscroll={() => follower.onLayoutChange()}
-            onresize={() => follower.onLayoutChange()}
+            class={cn('h-full p-0.5 after:h-24 after:block', !showLetterBar && 'md:pr-3')}
+            onscroll={onListMoved}
+            onresize={onListMoved}
             onscrollend={() => follower.onScrollEnd()}
             bufferSize={BUFFER_PX}>
         {#snippet children(index: number)}
           {@const entry = results?.entries.get(index)}
-          {#if entry}
+          {@const extraRow = extraRowAt(index)}
+          {#if extraRow === 'empty'}
+            {@render emptyState('ps-5 pe-4 pt-3 pb-2')}
+          {:else if extraRow === 'create'}
+            {@render newEntryFromSearchRow()}
+          {:else if extraRow === 'more-label'}
+            {@render moreFieldsLabel()}
+          {:else if results && index >= moreStart}
+            {@const moreEntry = moreResults?.entries.get(index - moreStart)}
+            {#if moreEntry}
+              <!-- Rows of an earlier search stay until the new ones are in, dimmed once that takes longer than a blink. -->
+              <div class={cn('pb-2', morePending && 'late-dim')} data-more-row>
+                <EntryMenu entry={moreEntry} contextMenu>
+                  <EntryRow entry={moreEntry}
+                            selected={selectedEntryId === moreEntry.id}
+                            onclick={() => onSelectEntry(moreEntry)}
+                            sortWs={shownSortWs}
+                            {previewDictionary}
+                            searchMatch={{query: shownSearch, matchDiacritics: shownMatchDiacritics}}
+                            {@attach highlightSearchMatches(shownSearch, {matchDiacritics: shownMatchDiacritics})}/>
+                </EntryMenu>
+              </div>
+            {:else}
+              <div class={cn('pb-2', moreFirstLoad && 'late-in')} data-more-row>
+                <EntryRow skeleton={true} {@attach loadIfMoreRowStays(index - moreStart)}/>
+              </div>
+            {/if}
+          {:else if entry}
             <EntryMenu {entry} contextMenu>
               <EntryRow {entry}
+                        data-row={index}
                         class="mb-2"
                         selected={selectedEntryId === entry.id}
                         onclick={() => onSelectEntry(entry)}
                         sortWs={shownSortWs}
                         {previewDictionary}
+                        searchMatch={{query: shownSearch, matchDiacritics: shownMatchDiacritics}}
                         {@attach highlightSearchMatches(shownSearch, {matchDiacritics: shownMatchDiacritics})}/>
             </EntryMenu>
-          {:else if index === results?.count}
-            {@render newEntryFromSearchRow()}
           {:else}
             <EntryRow class="mb-2" skeleton={true} {@attach loadIfRowStays(index)}/>
           {/if}
@@ -320,3 +842,32 @@
     </div>
   {/if}
 </div>
+</div>
+
+<style>
+  /* Loading states that only show when loading is slow (250ms): a fast answer changes nothing on the way. */
+  :global(.late-in) {
+    animation: late-in 150ms 250ms both;
+  }
+  :global(.late-out) {
+    animation: late-out 150ms 250ms both;
+  }
+  :global(.late-dim) {
+    animation: late-dim 150ms 250ms both;
+  }
+  @keyframes -global-late-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes -global-late-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes -global-late-dim {
+    to {
+      opacity: 0.45;
+    }
+  }
+</style>

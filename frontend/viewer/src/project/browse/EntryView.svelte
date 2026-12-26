@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {onDestroy, tick} from 'svelte';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
@@ -12,25 +13,33 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
-  import {copy, EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
+  import {dismissNotSaved, useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
+  import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
+  import {copy} from '$lib/entry-editor/copy';
+  import {mergeEdit} from '$lib/entry-editor/merge-edit';
   import {createEntryOptions} from '$lib/create-entry-options';
+  import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
+  import {keepFocus} from '$lib/utils/keep-focus';
   import {findFirstTabbable} from '$lib/utils/tabbable';
   import {useFeatures} from '$lib/services/feature-service';
   import type {ReadonlyDeep} from 'type-fest';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
-  import * as Alert from '$lib/components/ui/alert';
-  import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {pt} from '$lib/views/view-text';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
   import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
+  import VariantBadge from '$lib/entry-editor/VariantBadge.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
+  import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
+  import {useRestoreEntry} from '$lib/restore/use-restore-entry';
+  import {useHistoryService} from '$lib/services/history-service';
 
   type DictionaryPreviewMode = 'show' | 'hide' | 'sticky';
 
@@ -46,11 +55,14 @@
     onClose,
     showClose = false,
     showComments = $bindable(false),
+    step = undefined,
   }: {
     entryId: string;
     onClose?: () => void;
     showClose?: boolean;
     showComments?: boolean;
+    /** Previous and next in the word list. Left out when there is no list to step through. */
+    step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean};
   } = $props();
 
   // Reactive firewall:
@@ -60,22 +72,63 @@
   const dedupedEntryId = $derived(entryId);
 
   let editor = $state<EntryEditor>();
+  /** The entry as last put on screen. */
+  let shownSnapshot = $state<ReadonlyDeep<IEntry>>();
+  /** What the screen shows of an entry apart from the next edit: an edit is what differs from it. */
+  const bases = new WeakMap<IEntry, ReadonlyDeep<IEntry>>();
+  // An effect, so that a refreshed entry has none until it is on screen
+  watch(() => entry, (entry) => {
+    if (entry && shownSnapshot && !bases.has(entry)) bases.set(entry, shownSnapshot);
+  });
+
+  const notifyNotSaved = useNotifyNotSaved();
+  const autosave = useEntryAutosave();
+  autosave.onSettled((id) => {
+    if (id === entryId) void refresh();
+  });
+
+  function save(edited: IEntry) {
+    const before = bases.get(edited);
+    if (!before) {
+      if (edited !== entry) throw new Error('Not sure what to compare against');
+      // A field that a refresh removes saves its text in the entry from before it, but sometimes in the refreshed one too
+      return;
+    }
+    const after = $state.snapshot(edited);
+    bases.set(edited, after);
+    autosave.save(before, after);
+  }
 
   const entryResource = resource(
     () => dedupedEntryId,
-    async (id) => {
+    async (id, _previousId, {signal}) => {
       await editor?.commit();
-      const entry = await miniLcmApi.getEntry(id);
+      let loaded: IEntry | undefined;
+      let thisLoad: number;
+      do {
+        thisLoad = ++lastLoad;
+        loaded = await miniLcmApi.getEntry(id);
+        // resource() would show the answer that came last, even if another entry was opened meanwhile
+        signal.throwIfAborted();
+      } while (thisLoad !== lastLoad); // a refresh was started meanwhile, so this may be out of date
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      return snapshotEntry(entry);
+      const entry = autosave.withUnsaved(id, loaded);
+      return snapshotEntry(entry && copy(entry));
     },
   );
 
+  const warnIfUnsaved = useWarnIfUnsaved();
+  onDestroy(() => {
+    const left = entry && $state.snapshot(entry);
+    // Later, because the fields save when they are removed
+    if (left) void tick().then(() => warnIfUnsaved(left));
+  });
+
   function snapshotEntry(entry: IEntry | undefined): IEntry | undefined {
-    // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before EntryPersistence gets it.
+    // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before it is compared.
     // (dirty fields immediately push their current dirty value into the entry object, which can corrupt the update diff.)
-    latestPersistedSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
+    shownSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
     deleted = !!entry?.deletedAt;
     return entry;
   }
@@ -89,11 +142,37 @@
   }
 
   eventBus.onEntryUpdated((id) => {
-    if (id !== entryId) return;
-    void miniLcmApi.getEntry(id).then(refreshed => {
-      if (id === entryId && refreshed) setEntry(refreshed); // entryId may have changed mid-fetch
-    });
+    if (id === entryId) void refresh();
   });
+  // changes from elsewhere were missed meanwhile
+  onConnectionRestored(() => void refresh());
+
+  // Moving a field in the page would end a composition (e.g. Korean) in it
+  let composingIn: EventTarget | null = null;
+  let refreshAfterComposition = false;
+  function onCompositionEnd() {
+    composingIn = null;
+    if (refreshAfterComposition) void refresh();
+  }
+
+  let lastLoad = 0;
+  async function refresh() {
+    const id = entryId;
+    const thisLoad = ++lastLoad;
+    const refreshed = await miniLcmApi.getEntry(id);
+    // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
+    if (id !== entryId || thisLoad !== lastLoad || !refreshed || autosave.hasUnsaved(id)) return;
+    // A field that was removed never says that its composition ended
+    refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
+    if (refreshAfterComposition) return;
+    const [shown, edited] = [shownSnapshot, entry];
+    keepFocus(() => setEntry(refreshed));
+    if (shown?.id !== id || edited?.id !== id) return; // was still switching to another entry
+    // Only what isn't sent yet: autosave reports the rest. Only now, because a removed first translation joins its example on blur
+    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry> | undefined>(bases.get(edited) ?? shown, edited, shownSnapshot);
+    const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
+    if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts, 'part');
+  }
 
   eventBus.onEntryDeleted(id => {
     if (id === entryId) {
@@ -101,20 +180,36 @@
     }
   });
 
+  const historyService = useHistoryService();
+  const restoreEntry = useRestoreEntry();
+  // Also for an entry that was deleted before it was opened, e.g. through a link
+  const deletedEntry = resource(
+    () => deleted || (!entryResource.loading && !entryResource.current) ? dedupedEntryId : undefined,
+    async (id) => id ? historyService.getDeletedEntry(id) : undefined,
+  );
+
   async function restore() {
-    if (!entry) return;
-    const restoredEntry = await miniLcmApi.createEntry(entry, createEntryOptions.asIs);
-    setEntry(restoredEntry);
+    const id = entryId;
+    const before = shownSnapshot as IEntry | undefined;
+    const onScreen = entry && $state.snapshot(entry);
+    let restored: IEntry;
+    if (historyService.loaded) {
+      restored = await restoreEntry(id);
+      // text that was typed when the entry was deleted elsewhere, so it was never saved
+      if (before && onScreen) restored = await miniLcmApi.updateEntry(before, onScreen);
+    } else if (onScreen) {
+      restored = await miniLcmApi.createEntry(onScreen, createEntryOptions.asIs);
+    } else return;
+    dismissNotSaved(restored); // typed text was refused while the entry was deleted
+    if (id === entryId) setEntry(restored);
   }
 
-  let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
-  const entryPersistence = new EntryPersistence(() => latestPersistedSnapshot);
   let entry = $derived(entryResource.current ?? undefined);
-  const bestHeadword = $derived(entry ? writingSystemService.viewBestHeadword(entry, viewService.currentView) : '');
+  const bestHeadword = $derived(entry && writingSystemService.viewBestHeadwordIn(entry, viewService.currentView));
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
   const headwordTitle = $derived((entry && writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView)) || $t`Untitled`);
   // An edit typed into the outgoing entry after its commit can't be saved once the next entry arrives
-  const switchingEntry = $derived(entryResource.loading && entry?.id !== entryId);
+  const switchingEntry = $derived(entry?.id !== entryId && !entryResource.error);
   const dictionaryPreview: DictionaryPreviewMode = $derived(
     isDictionaryPreviewMode(dictionaryPreviewStorage.current) ? dictionaryPreviewStorage.current : 'show'
   );
@@ -158,11 +253,15 @@
   const loadedEntryId = $derived(entry?.id);
   let entryScrollViewportRef: HTMLElement | null = $state(null);
   let editorRef: HTMLElement | null = $state(null);
+  let stepButtons = $state<HTMLElement>();
   watch([() => [loadedEntryId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
     entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
-    if (platform.features.hasHardwareKeyboard) findFirstTabbable(editorRef)?.focus();
+    // Pressed again, a Next button without the focus would type into the word instead
+    if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement)) findFirstTabbable(editorRef)?.focus();
   });
 </script>
+
+<svelte:document oncompositionstart={(e) => composingIn = e.target} oncompositionend={onCompositionEnd} />
 
 {#snippet preview(entry: IEntry)}
   <div class="md:pb-3">
@@ -187,11 +286,25 @@
         <!-- flex-1 truncates a long unbreakable headword so it can't push the actions off screen. -->
         <h2
           class="ml-4 text-2xl font-semibold mb-2 min-w-0 flex-1 truncate max-md:text-center"
+          data-ws={bestHeadword?.ws.wsId}
           title={headwordTitle}>
-          {#if bestHeadword}{bestHeadword}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
+          {#if bestHeadword}{bestHeadword.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
         </h2>
         <div class="flex shrink-0">
+          <div class="flex h-9 items-center px-1"><VariantBadge {entry} /></div>
           <ReadonlyChip />
+          {#if step}
+            {@const previous = pt($t`Previous entry`, $t`Previous word`, viewService.currentView)}
+            {@const next = pt($t`Next entry`, $t`Next word`, viewService.currentView)}
+            <!-- Up and down, as in the list, so there is nothing to mirror in a right-to-left interface.
+                 aria-disabled keeps the focus on the button at the end of the list. -->
+            <div class="contents" bind:this={stepButtons}>
+              <Button variant="ghost" size="icon" icon="i-mdi-chevron-up" title={previous} aria-label={previous} aria-keyshortcuts="Alt+PageUp"
+                aria-disabled={!step.can(-1)} class="aria-disabled:opacity-50" onclick={() => step.to(-1)} />
+              <Button variant="ghost" size="icon" icon="i-mdi-chevron-down" title={next} aria-label={next} aria-keyshortcuts="Alt+PageDown"
+                aria-disabled={!step.can(1)} class="aria-disabled:opacity-50" onclick={() => step.to(1)} />
+            </div>
+          {/if}
           {#if features.comments}
             <div class="relative">
               <Button
@@ -217,23 +330,11 @@
         </div>
       </div>
       {#if deleted}
-        {@const entity = pt($t`entry`, $t`word`, viewService.currentView)}
         <div class="mb-2 px-2">
-          <Alert.Root variant="destructive">
-            <Alert.Description class="flex justify-between items-center">
-              <span class="inline-flex gap-2">
-                <Icon icon="i-mdi-alert-circle" class="size-5" />
-                {$t`This ${entity} was deleted`}
-              </span>
-              {#if features.write}
-                <Button size="sm" variant="secondary" onclick={() => restore()}>
-                  {$t`Restore`}
-                </Button>
-              {/if}
-            </Alert.Description>
-          </Alert.Root>
+          <DeletedEntryAlert deletionSynced={deletedEntry.current?.deletionSynced} {restore} />
         </div>
       {/if}
+      <UnsavedAlert />
     </header>
     <!-- The entry pane always renders; only the comments pane comes and goes, so opening or
          closing comments never re-creates the editor (same reason MasterDetailView keeps its
@@ -263,7 +364,8 @@
                 bind:ref={editorRef}
                 bind:entry
                 readonly={!features.write || deleted}
-                {...entryPersistence.entryEditorProps} />
+                onchange={(changed) => save(changed.entry)}
+                ondelete={(deleted) => save(deleted.entry)} />
             {/key}
           </div>
         </ScrollArea>
@@ -283,6 +385,7 @@
           minSize={20}
           class="flex min-h-0 min-w-0 flex-col"
         >
+          <!-- Another word, another panel: a comment started for one word must not end up on the next. -->
           <CommentDialog
             bind:open={() => showCommentDialog, (v) => showComments = v}
             subjectType={SubjectType.Entry}
@@ -294,6 +397,28 @@
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>
+  {:else if !entryResource.loading && !deletedEntry.loading}
+    <header class="p-2 md:p-0">
+      <div class="mb-2 md:mb-4 flex">
+        {#if showClose && onClose}
+          <XButton onclick={onClose} size="icon" />
+        {/if}
+        {#if deletedEntry.current}
+          <h2 class="ml-4 text-2xl font-semibold min-w-0 flex-1 truncate">
+            {writingSystemService.viewBestHeadwordWithHomograph(deletedEntry.current.entry, viewService.currentView) || $t`Untitled`}
+          </h2>
+        {/if}
+      </div>
+      {#if deletedEntry.current}
+        <DeletedEntryAlert deletionSynced={deletedEntry.current.deletionSynced} {restore} />
+      {/if}
+    </header>
+    {#if !deletedEntry.current && !entryResource.error && !deletedEntry.error}
+      <!-- e.g. a link to a word that hasn't reached this device yet -->
+      <p class="grow grid place-items-center text-center text-muted-foreground">
+        {pt($t`Entry not found`, $t`Word not found`, viewService.currentView)}
+      </p>
+    {/if}
   {/if}
   {#if entryResource.loading && entryResource.current?.id !== entryId}
     <!-- Hidden for its first 300ms, so a fast load never flashes it; gone the moment the entry arrives -->

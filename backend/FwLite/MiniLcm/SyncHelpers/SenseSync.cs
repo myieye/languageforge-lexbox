@@ -11,13 +11,19 @@ public static class SenseSync
         IMiniLcmApi api,
         SyncContext context)
     {
+        var changes = 0;
         var updateObjectInput = SenseDiffToUpdate(beforeSense, afterSense);
-        if (updateObjectInput is not null) await api.SubmitUpdateSense(entryId, beforeSense.Id, updateObjectInput);
+        if (updateObjectInput is not null)
+        {
+            await api.SubmitUpdateSense(entryId, beforeSense.Id, updateObjectInput);
+            changes++;
+        }
         if (beforeSense.PartOfSpeechId != afterSense.PartOfSpeechId)
         {
             await api.SetSensePartOfSpeech(beforeSense.Id, afterSense.PartOfSpeechId);
+            changes++;
         }
-        var changes = await ExampleSentenceSync.Sync(entryId,
+        changes += await ExampleSentenceSync.Sync(entryId,
             beforeSense.Id,
             beforeSense.ExampleSentences,
             afterSense.ExampleSentences,
@@ -33,7 +39,8 @@ public static class SenseSync
             beforeSense.SemanticDomains,
             afterSense.SemanticDomains,
             new SenseSemanticDomainsDiffApi(api, beforeSense.Id));
-        return changes + (updateObjectInput is null ? 0 : 1);
+        changes += await CustomFieldValuesSync.Sync(entryId, beforeSense.Id, beforeSense, afterSense, api);
+        return changes;
     }
 
     public static UpdateObjectInput<Sense>? SenseDiffToUpdate(Sense beforeSense, Sense afterSense)

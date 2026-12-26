@@ -221,4 +221,70 @@ public class UpdateEntryTests(ProjectLoaderFixture fixture) : UpdateEntryTestsBa
             .BeEquivalentTo([senseId1_1, senseId1_2],
             options => options.WithStrictOrdering());
     }
+
+    [Fact]
+    public async Task UpdateEntry_KeepsMorphTypeThatDoesNotFitTheLexemeForm()
+    {
+        // The type is read from an allomorph when the lexeme form has none
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "word" } } });
+        var fwApi = (FwDataMiniLcmApi)BaseApi;
+        var lexEntry = fwApi.EntriesRepository.GetObject(entry.Id);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Leave only the allomorph's type",
+            "Restore type",
+            fwApi.Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                lexEntry.LexemeFormOA.MorphTypeRA = null;
+                var allomorph = fwApi.Cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create();
+                lexEntry.AlternateFormsOS.Add(allomorph);
+                allomorph.MorphTypeRA = fwApi.Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>()
+                    .GetObject(MoMorphTypeTags.kguidMorphSuffix);
+            });
+        var before = (await Api.GetEntry(entry.Id))!;
+        before.MorphType.Should().Be(MorphTypeKind.Suffix);
+        var after = before.Copy();
+        after.MorphType = MorphTypeKind.Prefix;
+
+        await Api.UpdateEntry(before, after);
+
+        lexEntry.LexemeFormOA.MorphTypeRA.Should().BeNull();
+        (await Api.GetEntry(entry.Id))!.MorphType.Should().Be(MorphTypeKind.Suffix);
+    }
+
+    [Fact]
+    public async Task UpdateEntry_MorphTypeChangeKeepsFormAllomorphsAndGrammaticalInfo()
+    {
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "Noun" } } });
+        var before = await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "word" } },
+            Senses = [new Sense { Gloss = { { "en", "gloss" } }, PartOfSpeech = partOfSpeech, PartOfSpeechId = partOfSpeech.Id }]
+        });
+        var fwApi = (FwDataMiniLcmApi)BaseApi;
+        var lexEntry = fwApi.EntriesRepository.GetObject(before.Id);
+        IMoAffixAllomorph allomorph = null!;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add an allomorph of the other family",
+            "Remove allomorph",
+            fwApi.Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                allomorph = fwApi.Cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create();
+                lexEntry.AlternateFormsOS.Add(allomorph);
+                allomorph.MorphTypeRA = fwApi.Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>()
+                    .GetObject(MoMorphTypeTags.kguidMorphSuffix);
+            });
+        var form = lexEntry.LexemeFormOA;
+        var msa = lexEntry.SensesOS[0].MorphoSyntaxAnalysisRA;
+        var after = before.Copy();
+        after.MorphType = MorphTypeKind.Phrase;
+
+        await Api.UpdateEntry(before, after);
+
+        lexEntry.LexemeFormOA.Should().BeSameAs(form);
+        lexEntry.LexemeFormOA.MorphTypeRA.Guid.Should().Be(MoMorphTypeTags.kguidMorphPhrase);
+        lexEntry.SensesOS[0].MorphoSyntaxAnalysisRA.Should().BeSameAs(msa);
+        lexEntry.AlternateFormsOS.Should().ContainSingle();
+        allomorph.MorphTypeRA.Guid.Should().Be(MoMorphTypeTags.kguidMorphSuffix);
+        lexEntry.EntryRefsOS.Should().BeEmpty("the empty complex form link that FLEx adds to a phrase holds no information");
+    }
 }

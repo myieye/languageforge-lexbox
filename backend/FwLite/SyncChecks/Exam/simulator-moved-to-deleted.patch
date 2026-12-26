@@ -1,0 +1,17 @@
+Made up: a sense that is moved to an entry somebody has deleted is not deleted with it.
+Test: FullyQualifiedName~ASenseMovesIn_AfterSomeoneHasDeletedTheEntry
+Finding: Crash: syncs: SqliteException in unknown
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/FwLite/LcmCrdt/Changes/MoveSenseToEntryChange.cs b/backend/FwLite/LcmCrdt/Changes/MoveSenseToEntryChange.cs
+index 5b210cbb1..5e9ccdf8a 100644
+--- a/backend/FwLite/LcmCrdt/Changes/MoveSenseToEntryChange.cs
++++ b/backend/FwLite/LcmCrdt/Changes/MoveSenseToEntryChange.cs
+@@ -16,7 +16,7 @@ public class MoveSenseToEntryChange(Guid entityId, Guid entryId, double order) :
+     {
+         sense.EntryId = EntryId;
+         sense.Order = Order;
+-        if (sense.DeletedAt == null && await context.IsObjectDeleted(EntryId))
++        if (sense.DeletedAt == null && EntryId == default && await context.IsObjectDeleted(EntryId))
+         {
+             sense.DeletedAt = context.Commit.DateTime;
+         }

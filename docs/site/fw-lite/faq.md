@@ -29,9 +29,9 @@ it has its own [help and documentation](https://software.sil.org/fieldworks/help
 
 ## What can I work on in FieldWorks Lite?
 
-The dictionary: words, meanings, definitions, example sentences, and the pictures and sound
-files that go with them. Other parts of a FieldWorks Classic project are not shown, and
-some dictionary fields, such as custom fields, aren't shown yet.
+The dictionary: words, meanings, definitions, example sentences, [variants](/fw-lite/variants),
+and the pictures and sound files that go with them. Other parts of a FieldWorks Classic project
+are not shown, and some dictionary fields, such as custom fields, aren't shown yet.
 
 ## Which devices can I use it on?
 
@@ -54,12 +54,34 @@ in a different place, so **sync your projects before updating**, then log in and
 again afterwards.
 :::
 
+## I deleted a word by mistake. Can I get it back?
+
+Yes, if you can edit the project. Open **Activity**, choose the line that says the word was
+deleted, and choose **Restore**. The word comes back with its meanings, example sentences and links
+to other words, and with any changes that others made to it in the meantime. If you open a
+link to a deleted word, **Restore** is offered there too.
+
+Some things may not come back:
+
+- Links to things that no longer exist, such as another deleted word or a deleted
+  publication. FieldWorks Lite lists what it left out.
+- Information that only FieldWorks Classic knows, such as pronunciations, if the
+  deletion has already reached it. If you notice a mistake, restore the word soon.
+- A meaning, example sentence or link that someone added to the word while offline, if it reaches you
+  only after you restored the word. Ask them to add it again.
+
+If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
+You can only choose **Restore** while the deleted word is still open. It adds the word again with
+what FieldWorks Lite shows. Everything that only FieldWorks Classic knows is lost, such as
+pronunciations, grammar notes, the creation date and links from texts. To get
+that back, use a FieldWorks backup from before the deletion.
+
 ## Is my work safe if my phone or computer breaks?
 
 Anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,
 log in and download the project again. Changes that are still only on a broken device
-can't be recovered, so open the app while you are online now and then: open **Sync Changes**,
-tap **Other FieldWorks Lite users** and check that it says **Up to date**.
+can't be recovered, so open the app while you are online now and then: open **Sync Changes**
+and check that it says **All changes on this device have been sent**.
 
 ## Something is missing or wrong in my project
 
@@ -67,12 +89,27 @@ Tell us right away at [lexbox_support@groups.sil.org](mailto:lexbox_support@grou
 with the project name and what looks wrong. Until we reply, avoid editing the entries
 that look wrong.
 
+## Which font does FieldWorks Lite use for my language?
+
+The one set for that writing system in FieldWorks Classic. You can't choose fonts in
+FieldWorks Lite itself: change the font in FieldWorks Classic, sync, then close and reopen
+the project in FieldWorks Lite.
+
+Charis SIL and Times New Roman are exceptions. FieldWorks Classic sets them when nobody
+chooses a font, so FieldWorks Lite keeps its own font and uses them only for letters its
+own font doesn't have.
+
+The font has to be installed on the device you are using. If it isn't, or if it has no
+shape for a letter, FieldWorks Lite uses its own font or one from the device instead. Many
+phones and tablets don't have special fonts, so text there can look different than on your
+computer.
+
 ## How do I remove a project from my device?
 
 In the project list, right-click the project (on a phone or tablet, press and hold it) and
 choose **Delete**. This removes only the copy on this device. The project stays on Lexbox
 and you can download it again. Changes that haven't synced yet are lost, so first open
-**Sync Changes**, tap **Other FieldWorks Lite users** and check that it says **Up to date**.
+**Sync Changes** and check that it says **All changes on this device have been sent**.
 
 ## I forgot my password
 

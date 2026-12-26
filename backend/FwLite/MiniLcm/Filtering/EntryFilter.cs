@@ -22,13 +22,16 @@ public class EntryFilter
         mapper.AddMap(nameof(Entry.Senses), provider.EntrySenses, NormalizeEmptyToNull<Sense>);
         mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.SemanticDomains)}", provider.EntrySensesSemanticDomains, provider.EntrySensesSemanticDomainsConverter);
         mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.SemanticDomains)}.{nameof(SemanticDomain.Code)}", provider.EntrySensesSemanticDomainsCode);
-        mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.PartOfSpeechId)}", provider.EntrySensesPartOfSpeechId);
+        mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.SemanticDomains)}.{nameof(SemanticDomain.Id)}", provider.EntrySensesSemanticDomainsId);
+        mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.PartOfSpeechId)}", provider.EntrySensesPartOfSpeechId, provider.EntrySensesPartOfSpeechIdConverter);
         mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.Gloss)}", provider.EntrySensesGloss!);
         mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.Definition)}", provider.EntrySensesDefinition!);
         mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.ExampleSentences)}", provider.EntrySensesExampleSentences, NormalizeEmptyToNull<ExampleSentence>);
         mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.ExampleSentences)}.{nameof(ExampleSentence.Sentence)}", provider.EntrySensesExampleSentencesSentence!);
         mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.ExampleSentences)}.{nameof(ExampleSentence.Translations)}", provider.EntrySensesExampleSentencesTranslations, provider.EntrySensesExampleSentencesTranslationsConverter);
+        mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.ExampleSentences)}.SentenceTranslation", provider.EntrySensesExampleSentencesSentenceTranslation!);
         mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.ExampleSentences)}.{nameof(ExampleSentence.Translations)}.{nameof(Translation.Text)}", provider.EntrySensesExampleSentencesTranslationsText!);
+        mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.Pictures)}", provider.EntrySensesPictures, provider.EntrySensesPicturesConverter);
 
         mapper.AddMap(nameof(Entry.Note), provider.EntryNote!);
         mapper.AddMap(nameof(Entry.LexemeForm), provider.EntryLexemeForm!);
@@ -51,8 +54,8 @@ public class EntryFilter
         // Note: we can't normalize from the empty string, because gridify has special IsNullOrDefault handling for that case
         // i.e. it always ignores the returned value and we can't do anything about that.
         // Throw because IsNullOrDefault won't work as expected
-        if (value is "") throw new Exception("To filter for empty collections use [] or null.");
-        throw new Exception($"Invalid value '{value}' for {typeof(T).Name}");
+        if (value is "") throw new ValidationException("To filter for empty collections use [] or null.");
+        throw new ValidationException($"Invalid value '{value}' for {typeof(T).Name}");
     }
 
     //used by the database for non-json collections
@@ -64,8 +67,8 @@ public class EntryFilter
         // i.e. it always ignores the returned value and we can't do anything about that.
         // In this case it would actually work, because null is what the expression needs,
         // but throwing makes it consistent with json collections where we can't support ""/IsNullOrDefault.
-        if (value is "") throw new Exception("To filter for empty collections use [] or null.");
-        throw new Exception($"Invalid value '{value}' for {typeof(T).Name}");
+        if (value is "") throw new ValidationException("To filter for empty collections use [] or null.");
+        throw new ValidationException($"Invalid value '{value}' for {typeof(T).Name}");
     }
 
     /// <summary>

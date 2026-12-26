@@ -1,10 +1,26 @@
 
+using System.Text.Json.Serialization;
+using MiniLcm.Attributes;
+
 namespace MiniLcm.Models;
 
-public record Entry : IObjectWithId<Entry>
+public record Entry : IObjectWithId<Entry>, IHasCustomFields, IMergeable
 {
     public Guid Id { get; set; }
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Whatever brings the object back also ends the merge, so that a later delete is an ordinary one again</summary>
+    public DateTimeOffset? DeletedAt
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is null) MergedIntoId = MergedInCommitId = null;
+        }
+    }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? MergedIntoId { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? MergedInCommitId { get; set; }
 
     public virtual MultiString LexemeForm { get; set; } = new();
 
@@ -29,7 +45,19 @@ public record Entry : IObjectWithId<Entry>
 
     public virtual List<ComplexFormType> ComplexFormTypes { get; set; } = [];
 
+    /// <summary>
+    /// This entry is a variant of these entries or senses
+    /// </summary>
+    public virtual List<Variant> VariantOf { get; set; } = [];
+
+    /// <summary>
+    /// These are variants of this entry or of one of its senses
+    /// </summary>
+    public virtual List<Variant> Variants { get; set; } = [];
+
     public virtual List<Publication> PublishIn { get; set; } = [];
+
+    public virtual CustomFieldValues? CustomFields { get; set; }
 
     public const string UnknownHeadword = "(Unknown)";
 
@@ -76,6 +104,8 @@ public record Entry : IObjectWithId<Entry>
         {
             Id = Id,
             DeletedAt = DeletedAt,
+            MergedIntoId = MergedIntoId,
+            MergedInCommitId = MergedInCommitId,
             LexemeForm = LexemeForm.Copy(),
             CitationForm = CitationForm.Copy(),
             LiteralMeaning = LiteralMeaning.Copy(),
@@ -95,30 +125,20 @@ public record Entry : IObjectWithId<Entry>
             [
                 ..ComplexFormTypes.Select(cft => cft.Copy())
             ],
-            PublishIn = [ ..PublishIn.Select(p => p.Copy())]
+            VariantOf = [..VariantOf.Select(v => v.Copy())],
+            Variants = [..Variants.Select(v => v.Copy())],
+            PublishIn = [ ..PublishIn.Select(p => p.Copy())],
+            CustomFields = CustomFields?.Copy()
         };
     }
 
     public Guid[] GetReferences()
     {
-        return [];
+        return CustomFields?.GetReferences() ?? [];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
+        CustomFields?.RemoveReference(id);
     }
-}
-
-public class Variants
-{
-    public Guid Id { get; set; }
-    public IList<ComplexFormComponent> VariantsOf { get; set; } = [];
-    public IList<VariantType> Types { get; set; } = [];
-}
-
-
-public class VariantType
-{
-    public required Guid Id { get; set; }
-    public required MultiString Name { get; set; }
 }

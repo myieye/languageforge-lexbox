@@ -31,6 +31,7 @@
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import {homographSubscript} from '$lib/components/dictionary/HomographNumber.svelte';
   import Loading from '$lib/components/Loading.svelte';
+  import {onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useWritingSystemService} from '$project/data';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -77,11 +78,11 @@
     const key = `${writingSystem}:${text}`;
     let result = searchCache.get(key);
     if (!result) {
-      result = api.searchEntries(text, {
+      result = unlessConnectionLost(() => api.searchEntries(text, {
         offset: 0,
         count: FETCH_COUNT,
         order: {field: SortField.SearchRelevance, writingSystem, ascending: true},
-      });
+      }));
       searchCache.set(key, result);
       // don't cache a failure — a transient error must not poison the query for the dialog's life
       result.catch(() => searchCache.delete(key));
@@ -97,12 +98,12 @@
       {signal},
     ): Promise<{candidates: IEntry[]; queries: DuplicateCheckQueries; capped: boolean} | undefined> => {
       // These searches leave matchDiacritics unset, so the backend ignores diacritics and accent
-      // variants come back for the client to classify. Vernacular text keeps its diacritics so an
+      // variants come back for the client to classify. The text keeps its diacritics so an
       // identical headword ranks above accent variants and stays within FETCH_COUNT. Each query is searched
       // sorted by the writing system it was typed in, so that WS's headword matches sort first.
       const searches = [
         ...queries.vernacular.map((query) => ({text: query.exact, writingSystem: query.wsId})),
-        ...queries.analysis.map((text) => ({text, writingSystem: 'default'})),
+        ...queries.analysis.map((query) => ({text: query.exact, writingSystem: 'default'})),
       ];
       if (!searches.length) return undefined;
       const results = await Promise.all(searches.map((s) => search(s.text, s.writingSystem)));
@@ -116,6 +117,9 @@
     },
     {debounce: DEFAULT_DEBOUNCE_TIME},
   );
+  onConnectionRestored(() => {
+    if (duplicatesResource.error) void duplicatesResource.refetch();
+  });
 
   // Classification lives outside the resource so it can compare against the displayed headword:
   // writingSystemService.headword reads the lazy morph-types resource, so once that loads matches

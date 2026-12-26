@@ -1,7 +1,9 @@
+/* eslint-disable svelte/prefer-svelte-reactivity -- see `entries` and `newestLoad` */
 import type {IEntry} from '$lib/dotnet-types';
 import {useProjectEventBus} from '$lib/services/event-bus';
+import {onConnectionRestored} from '$lib/services/backend-connection';
 import {useMiniLcmApi} from '$lib/services/service-provider';
-import {SvelteMap} from 'svelte/reactivity';
+import {untrack} from 'svelte';
 
 /**
  * The entries an entry links to, loaded beside it so they never enter the edited entry and its update diff.
@@ -11,8 +13,9 @@ import {SvelteMap} from 'svelte/reactivity';
 export function useLinkedEntries(getIds: () => string[]): {get(id: string): IEntry | undefined} {
   const api = useMiniLcmApi();
   const eventBus = useProjectEventBus();
-  const entries = new SvelteMap<string, IEntry>();
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- the effect below reads and writes it, so it mustn't be reactive
+  // Replaced as a whole: with a SvelteMap, each of thousands of loaded entries would notify each of thousands of links
+  let entries = $state.raw<ReadonlyMap<string, IEntry>>(new Map());
+  // Not reactive, because the effect below reads and writes it
   const newestLoad = new Map<string, number>();
   let loadCount = 0;
 
@@ -20,28 +23,40 @@ export function useLinkedEntries(getIds: () => string[]): {get(id: string): IEnt
     if (!ids.length) return;
     const loadNumber = ++loadCount;
     ids.forEach(id => newestLoad.set(id, loadNumber));
-    for (const entry of await api.getEntriesByIds(ids)) {
-      // skip a link removed mid-load and a reply that a newer load or a delete has overtaken
-      if (newestLoad.get(entry.id) === loadNumber) entries.set(entry.id, entry);
+    const loaded = await api.getEntriesByIds(ids);
+    // skip a link removed mid-load and a reply that a newer load or a delete has overtaken
+    function isNewest(id: string): boolean {
+      return newestLoad.get(id) === loadNumber;
     }
+    // one that isn't in the reply was deleted
+    replace(ids.filter(isNewest), loaded.filter(({id}) => isNewest(id)));
+  }
+
+  function replace(ids: string[], loaded: IEntry[] = []): void {
+    if (!ids.length) return;
+    const next = new Map(entries);
+    ids.forEach(id => next.delete(id));
+    loaded.forEach(entry => next.set(entry.id, entry));
+    entries = next;
   }
 
   $effect(() => {
-    const ids = getIds();
-    for (const id of [...newestLoad.keys()].filter(id => !ids.includes(id))) {
-      newestLoad.delete(id);
-      entries.delete(id);
-    }
-    void load(ids.filter(id => !newestLoad.has(id)));
+    const ids = new Set(getIds());
+    const removed = [...newestLoad.keys()].filter(id => !ids.has(id));
+    removed.forEach(id => newestLoad.delete(id));
+    untrack(() => replace(removed));
+    void load([...ids].filter(id => !newestLoad.has(id)));
   });
 
   eventBus.onEntriesChanged(event => {
-    for (const id of event.deletedEntryIds.filter(id => newestLoad.has(id))) {
-      newestLoad.set(id, ++loadCount);
-      entries.delete(id);
-    }
+    const deleted = event.deletedEntryIds.filter(id => newestLoad.has(id));
+    deleted.forEach(id => newestLoad.set(id, ++loadCount));
+    replace(deleted);
     void load(event.changedEntryIds.filter(id => newestLoad.has(id)));
   });
+
+  // Changes made meanwhile sent no events
+  onConnectionRestored(() => void load([...newestLoad.keys()]));
 
   return {get: id => entries.get(id)};
 }

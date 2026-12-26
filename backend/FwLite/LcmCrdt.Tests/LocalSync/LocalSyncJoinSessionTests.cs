@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using FwLiteShared.LocalSync.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using static LcmCrdt.Tests.LocalSync.LocalSyncTestHelpers;
 
 namespace LcmCrdt.Tests.LocalSync;
@@ -147,6 +148,47 @@ public class LocalSyncJoinSessionTests : IAsyncLifetime
 
         await Eventually(() => _hosting.Session.Peers.Count == 0 ? "withdrawn" : null, "the request to be withdrawn");
         Session.View.State.Should().Be(JoinSessionState.Ended);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LeavingBeforeTheHostsAnswerArrives_StillTellsTheHost(bool alreadyApproved)
+    {
+        _hosting.Session.AutoApprove = alreadyApproved;
+        using var answer = new HeldJoinAnswer();
+        var joiner = ActivatorUtilities.CreateInstance<LocalSyncJoiner>(_joiner.GetService<IServiceProvider>(), answer);
+        await using var session = ActivatorUtilities.CreateInstance<LocalSyncJoinSession>(_joiner.GetService<IServiceProvider>(), joiner);
+        await session.Join(HostAddress);
+        await answer.Held.WaitAsync(TimeSpan.FromSeconds(5));
+        _hosting.Session.Peers.Should().ContainSingle("the host already lists this device");
+
+        await session.Leave();
+        answer.Release();
+
+        await Eventually(() => _hosting.Session.Peers.Count == 0 ? "gone" : null, "the host to stop listing this device");
+    }
+
+    /// <summary>Holds the host's answer to a join request until it's released, like a slow network.</summary>
+    private class HeldJoinAnswer() : DelegatingHandler(new SocketsHttpHandler()), IHttpClientFactory
+    {
+        private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task Held => _held.Task;
+        public void Release() => _released.SetResult();
+
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = await base.SendAsync(request, cancellationToken);
+            if (request.RequestUri!.AbsolutePath == LocalSyncProtocol.JoinPath)
+            {
+                _held.SetResult();
+                await _released.Task.WaitAsync(cancellationToken);
+            }
+            return response;
+        }
     }
 
     [Fact]

@@ -12,7 +12,7 @@ import type {
 import {firstTruthy} from '$lib/utils';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import type {DetachedResourceReturn} from '$project/detached-resource';
-import type {View} from '$lib/views/view-data';
+import {showsField, type View} from '$lib/views/view-data';
 import type {ReadonlyDeep} from 'type-fest';
 import {type MorphTypesService, useMorphTypesService} from './morph-types.svelte';
 import {homographSubscript} from '$lib/components/dictionary/homograph-subscript';
@@ -58,6 +58,10 @@ export class WritingSystemService {
   get loaded(): boolean {
     void this.#wsResource.current;
     return this.#wsResource.loaded || !!this.#wsResource.error;
+  }
+
+  async refetch(): Promise<void> {
+    await this.#wsResource.refetch();
   }
 
   allWritingSystems(selection: Extract<WritingSystemSelection, 'vernacular-analysis' | 'analysis-vernacular'> = 'vernacular-analysis'): IWritingSystem[] {
@@ -172,7 +176,7 @@ export class WritingSystemService {
   }
 
   /** {@link viewBestHeadword} plus the writing system the headword came from, so a fallback can be labelled. */
-  viewBestHeadwordIn(entry: ReadonlyDeep<IEntry>, view: View, wsId?: string): {ws: IWritingSystem, value: string} | undefined {
+  viewBestHeadwordIn(entry: ReadonlyDeep<IEntry>, view: View, wsId?: string): TextIn | undefined {
     const viewWs = this.viewVernacularNoAudio(view);
     const preferred = wsId ? this.getWritingSystem(wsId, 'vernacular') : viewWs[0];
     const candidates = [...(preferred ? [preferred] : []), ...viewWs, ...this.vernacularNoAudio];
@@ -232,13 +236,21 @@ export class WritingSystemService {
     return this.first(sense.definition, this.analysis) || this.first(sense.gloss, this.analysis) || '';
   }
 
-  /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems. */
+  /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems and leaves out the fields it hides. */
   viewFirstDefOrGlossVal(sense: ISense | undefined, view: View): string {
-    if (!sense) return '';
+    return this.viewFirstDefOrGlossIn(sense, view)?.value ?? '';
+  }
+
+  /** {@link viewFirstDefOrGlossVal} plus the writing system it came from. */
+  viewFirstDefOrGlossIn(sense: ISense | undefined, view: View): TextIn | undefined {
+    if (!sense) return undefined;
     const viewAnalysis = this.viewAnalysis(view).filter(ws => !ws.isAudio);
-    return this.first(sense.definition, viewAnalysis)
-      || this.first(sense.gloss, viewAnalysis)
-      || this.firstDefOrGlossVal(sense);
+    const definition = showsField(view, 'definition') ? sense.definition : {};
+    const gloss = showsField(view, 'gloss') ? sense.gloss : {};
+    return this.firstIn(definition, viewAnalysis)
+      ?? this.firstIn(gloss, viewAnalysis)
+      ?? this.firstIn(definition, this.analysis)
+      ?? this.firstIn(gloss, this.analysis);
   }
 
   /** Gloss before definition, preferring the view's analysis writing systems. */
@@ -252,7 +264,7 @@ export class WritingSystemService {
 
   firstSentenceOrTranslationVal(example: IExampleSentence | undefined): string {
     if (!example) return '';
-    return this.first(example.sentence, this.vernacular) || this.firstTranslationVal(example);
+    return this.first(example.sentence, this.vernacularNoAudio) || this.firstTranslationVal(example);
   }
 
   firstTranslationVal(example: IExampleSentence | undefined): string {
@@ -270,9 +282,19 @@ export class WritingSystemService {
   }
 
   first(value: ReadonlyDeep<IMultiString | IRichMultiString>, writingSystems: IWritingSystem[] = this.allWritingSystems()): string | undefined {
-    return firstTruthy(writingSystems, ws => asString(value[ws.wsId]));
+    return this.firstIn(value, writingSystems)?.value;
+  }
+
+  /** {@link first} plus the writing system the text came from. */
+  firstIn(value: ReadonlyDeep<IMultiString | IRichMultiString>, writingSystems: IWritingSystem[]): TextIn | undefined {
+    return firstTruthy(writingSystems, ws => {
+      const text = asString(value[ws.wsId]);
+      return text ? {ws, value: text} : undefined;
+    });
   }
 }
+
+type TextIn = {ws: IWritingSystem, value: string};
 
 export function asString(value: ReadonlyDeep<IRichString> | string | undefined): string | undefined {
   if (!value || typeof value === 'string') return value;

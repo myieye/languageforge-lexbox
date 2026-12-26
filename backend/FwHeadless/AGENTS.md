@@ -81,10 +81,9 @@ flowchart TD
 flowchart TD
     A["1. User clicks Sync (FW Lite dialog<br/>or LexBox project page)"] --> B["2. POST /api/merge/execute queues a job;<br/>SyncHostedService drains the queue,<br/>one project at a time server-wide"]
     B --> C[3. Load FwData project<br/>FwDataFactory]
-    C --> D[4. Sync FwData → CRDT<br/>CrdtFwdataProjectSyncService]
-    D --> E[5. Sync CRDT → LexBox server<br/>CrdtSyncService]
-    E --> F[6. Later: Sync LexBox → CRDT → FwData → Mercurial]
-    F --> G[7. FieldWorks user gets changes on next S/R]
+    C --> D[4. Sync FwData ↔ fork of the CRDT<br/>CrdtFwdataProjectSyncService]
+    D --> E[5. Send/Receive, then sync the fork → LexBox server → CRDT<br/>CrdtSyncService]
+    E --> G[6. FieldWorks user gets changes on next S/R]
     
     style D fill:#f99,stroke:#333
     style E fill:#f99,stroke:#333
@@ -94,7 +93,7 @@ flowchart TD
 
 **User docs promise:** the merge runs only when someone presses Sync (no schedule), one project at a time, and a project's first sync can take minutes. Change that? Update `docs/site/fw-lite/how-sync-works.mdx`, `docs/site/src/components/SyncExplainer/syncScenarios.ts`, `docs/site/lexbox/fw-lite.md` and `docs/site/technical/sync/fwheadless-merge.md` in the same PR.
 
-Job outcomes are `SyncJobResult.Status` (`LexCore/Sync/SyncJobResult.cs`); the `SyncJob*`/`TimedOut*` ones are polling outcomes, and results stay cached 30 s. A Chorus rollback blocks the project (HTTP 423 at the trigger, re-checked in the worker); unblock with `POST /api/fw-lite/sync/unblock?projectId=...` (no UI; admins only). The snapshot is `{project}_snapshot.json`; why it's written after the post-merge Send/Receive and from the Harmony API is in `SyncWorker.ExecuteSync` (`Services/SyncHostedService.cs`).
+Job outcomes are `SyncJobResult.Status` (`LexCore/Sync/SyncJobResult.cs`); the `SyncJob*`/`TimedOut*` ones are polling outcomes, and results stay cached 30 s. A Chorus rollback blocks the project (HTTP 423 at the trigger, re-checked in the worker); unblock with `POST /api/fw-lite/sync/unblock?projectId=...` (no UI; admins only). 🚨 A merge writes to a fork of `crdt.sqlite` in `pending_merge/`, never to `crdt.sqlite` itself, and stays there until its Send/Receive succeeded **and** it is in `crdt.sqlite`, normally by way of Lexbox (if that fails, straight from the fork, and `HarmonySyncScheduler` uploads it); the next sync finishes it (`SyncWorker.MergeInFork` and `PublishAndFinish`, `PendingMergeService`). The order is what keeps edits safe: record the merge before saving FwData, take its snapshot before the fork syncs with Lexbox, publish only what was sent, and replace the project's snapshot last. Never commit anything but the merge with its id: the id in hg is the only proof that FieldWorks has it. Never replace the snapshot or run a Send/Receive without looking for a pending merge first, and never upload a fork any other way: all forks share one Harmony client id. Whether to Send/Receive depends on whether the fwdata file was written, never on `FwdataChanges`, which is only for reports. An FwHeadless from before pending merges ignores them and brings the overwrites back, so check for `pending_merge/state.json` in the project folders before rolling back, and sync those projects again while the new version still runs. After the next deploy, `SyncWorker.SetupFwData` moves a merge that is out of date by then to `pending_merge_outdated_*`, after a Send/Receive for what of it was never committed: nothing but `Finish` may replace the project's snapshot while a merge is pending, and that is how it can tell. If you add another way to write the snapshot, end the pending merge there. Whoever deletes `crdt.sqlite` by hand has to delete `pending_merge/` too. `Testing/FwHeadless/Services/InterruptedSyncTests.cs` fails or kills a sync at every step; extend it when you add a step (`MergeInForkTests.cs` has what others may see of a merge). The snapshot is `{project}_snapshot.json`; why it's written after the post-merge Send/Receive and from the Harmony API is in `SyncWorker.ExecuteSync` (`Services/SyncHostedService.cs`).
 
 ### Key Services
 
@@ -152,6 +151,15 @@ public async Task<int> PendingCommitCount(FwDataProject project, string? project
 3. **Auth failures are silent**
    - Check `HttpClientAuthHandler.cs` for token issues
    - Logs may not clearly indicate auth problems
+
+4. **Untracked files in the project folder**
+   - Send/Receive only ever adds to `ConfigurationSettings/`, `SharedSettings/` and `WritingSystemStore/`, then commits whatever is there. `SendReceiveHelpers.RemoveDeletedSettings` clears deletions from the first one
+   - Never purge untracked files: the `.fwdata` file itself is one
+
+5. **An interrupted Send/Receive leaves an old `.fwdata` file**
+   - LfMergeBridge merges or updates the split files in hg first, and rebuilds `.fwdata` from them afterwards
+   - `RecoverInterruptedSendReceive` notices that by `.hg/unfinished-send-receive`, an uncommitted merge, a half-done update, or a `.fwdata` that is missing or cut short, and rebuilds the file. Call it at the start of every sync, before anything is saved to FwData: what isn't committed gets lost
+   - Uploaded files are committed at any time, so a new revision doesn't mean that the `.fwdata` file was committed
 
 ---
 
@@ -219,7 +227,7 @@ public class FwHeadlessConfig
 
 ### Unit Tests
 
-FwHeadless doesn't have many direct tests. The sync logic is tested in:
+`SyncWorker` is tested in `Testing/FwHeadless/Services`: `SyncWorkerTests` checks the order of the steps with a mocked merge, `SyncSimulation` runs real merges on real files and fakes only Send/Receive, Lexbox and media. The sync logic is tested in:
 
 ```bash
 dotnet test ../FwLite/FwLiteProjectSync.Tests

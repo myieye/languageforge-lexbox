@@ -16,12 +16,28 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216124754_NativeCommitIndexes";
+    public override string LastMigrationId => "20261225063426_AddReversalEntries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
+
+        modelBuilder.Entity("LcmCrdt.Data.ReversalEntrySense", b =>
+            {
+                b.Property<Guid>("SenseId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ReversalEntryId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("SenseId", "ReversalEntryId");
+
+                b.ToTable("ReversalEntrySense", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
 
         modelBuilder.Entity("LcmCrdt.Data.UnreadComment", b =>
             {
@@ -56,6 +72,18 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("Example")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FoldedCore")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FoldedExtra")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Gloss")
                     .IsRequired()
                     .HasColumnType("TEXT");
@@ -65,6 +93,10 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<string>("LexemeForm")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Translation")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
@@ -236,6 +268,51 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ComplexFormType");
             });
 
+        modelBuilder.Entity("MiniLcm.Models.CustomFieldDefinition", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Class")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Help")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("ValuesAreSynced")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("WsSelector")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("CustomFieldDefinition");
+            });
+
         modelBuilder.Entity("MiniLcm.Models.CustomView", b =>
             {
                 b.Property<Guid>("Id")
@@ -295,6 +372,12 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb");
 
+                b.Property<string>("CustomFields")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'");
+
                 b.Property<DateTime?>("DeletedAt")
                     .HasColumnType("TEXT");
 
@@ -336,6 +419,12 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("TEXT");
+
+                b.Property<string>("CustomFields")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'");
 
                 b.Property<DateTime?>("DeletedAt")
                     .HasColumnType("TEXT");
@@ -517,6 +606,48 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Publication");
             });
 
+        modelBuilder.Entity("MiniLcm.Models.ReversalEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Form")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<double>("Order")
+                    .HasColumnType("REAL");
+
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("PartOfSpeechId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("SenseIds")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("WritingSystem")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("ReversalEntry");
+            });
+
         modelBuilder.Entity("MiniLcm.Models.SemanticDomain", b =>
             {
                 b.Property<Guid>("Id")
@@ -567,6 +698,12 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("TEXT");
+
+                b.Property<string>("CustomFields")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'");
 
                 b.Property<string>("Definition")
                     .IsRequired()
@@ -657,6 +794,82 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("UserComment");
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.Variant", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Comment")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("HideMinorEntry")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("LinkedEntryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("MainHeadword")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("MainSenseId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Types")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid>("VariantEntryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("VariantHeadword")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("LinkedEntryId");
+
+                b.HasIndex("MainSenseId");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.HasIndex("VariantEntryId");
+
+                b.ToTable("Variants");
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.VariantType", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("VariantType");
             });
 
         modelBuilder.Entity("MiniLcm.Models.WritingSystem", b =>
@@ -885,19 +1098,19 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Components")
                     .HasForeignKey("ComplexFormEntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("ComplexForms")
                     .HasForeignKey("ComponentEntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany()
                     .HasForeignKey("ComponentSenseId")
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
@@ -910,6 +1123,14 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.ComplexFormType", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.CustomFieldDefinition", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.CustomFieldDefinition", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 
@@ -934,7 +1155,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany("ExampleSentences")
                     .HasForeignKey("SenseId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
@@ -975,6 +1196,14 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.SetNull);
             });
 
+        modelBuilder.Entity("MiniLcm.Models.ReversalEntry", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.ReversalEntry", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
         modelBuilder.Entity("MiniLcm.Models.SemanticDomain", b =>
             {
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
@@ -988,13 +1217,13 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Senses")
                     .HasForeignKey("EntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.PartOfSpeech", "PartOfSpeech")
                     .WithMany()
                     .HasForeignKey("PartOfSpeechId")
-                    .OnDelete(DeleteBehavior.SetNull);
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
@@ -1009,12 +1238,44 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MiniLcm.Models.CommentThread", null)
                     .WithMany("Comments")
                     .HasForeignKey("CommentThreadId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.UserComment", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.Variant", b =>
+            {
+                b.HasOne("MiniLcm.Models.Entry", null)
+                    .WithMany("Variants")
+                    .HasForeignKey("LinkedEntryId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("MiniLcm.Models.Sense", null)
+                    .WithMany()
+                    .HasForeignKey("MainSenseId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.Variant", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("MiniLcm.Models.Entry", null)
+                    .WithMany("VariantOf")
+                    .HasForeignKey("VariantEntryId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.VariantType", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.VariantType", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 
@@ -1066,6 +1327,10 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Components");
 
                 b.Navigation("Senses");
+
+                b.Navigation("VariantOf");
+
+                b.Navigation("Variants");
             });
 
         modelBuilder.Entity("MiniLcm.Models.Sense", b =>

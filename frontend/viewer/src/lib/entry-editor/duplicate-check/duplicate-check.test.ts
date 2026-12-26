@@ -58,13 +58,20 @@ function vernQueries(...texts: string[]): DuplicateCheckQueries {
 }
 
 function analysisQuery(gloss: string): DuplicateCheckQueries {
-  return {vernacular: [], analysis: [normalizeForLooseCompare(gloss)]};
+  return {vernacular: [], analysis: [{bare: normalizeForLooseCompare(gloss), exact: normalizeForExactCompare(gloss)}]};
 }
 
 describe('normalizeForLooseCompare', () => {
   it('case-folds and strips diacritics', () => {
     expect(normalizeForLooseCompare('Ñumbá ')).toBe('numba');
     expect(normalizeForLooseCompare('CAFÉ')).toBe('cafe');
+  });
+
+  it('folds like search does, so a loose match is one a search would find', () => {
+    expect(normalizeForLooseCompare('Đà')).toBe('da');
+    expect(normalizeForLooseCompare('Straße')).toBe('strasse');
+    // Cyrillic й is a letter of its own, not и with a diacritic
+    expect(normalizeForLooseCompare('мой')).not.toBe(normalizeForLooseCompare('мои'));
   });
 
   it('treats a missing value as empty', () => {
@@ -94,7 +101,15 @@ describe('getDuplicateCheckQueries', () => {
       {bare: 'nyumba', exact: 'Ñyumba'.normalize('NFD'), wsId: 'seh'},
       {bare: 'casa', exact: 'casa', wsId: 'por'},
     ]);
-    expect(queries.analysis).toEqual(['house', 'alle']);
+    expect(queries.analysis).toEqual([
+      {bare: 'house', exact: 'house'},
+      {bare: 'alle', exact: 'Allé'.normalize('NFD')},
+    ]);
+  });
+
+  it('keeps the gloss as typed for the search, whose index may not equate what the comparison does', () => {
+    const queries = getDuplicateCheckQueries({lexemeForm: {}, citationForm: {}}, {gloss: {en: 'Straße '}}, writingSystems);
+    expect(queries.analysis).toEqual([{bare: 'strasse', exact: 'Straße'}]);
   });
 
   it('skips blank and whitespace-only values', () => {
@@ -256,7 +271,7 @@ describe('classifyQueryResults', () => {
     const exact = makeEntry({lexemeForm: {seh: 'nyumba'}});
     const queries = {
       vernacular: [{bare: 'nyumba', exact: 'nyumba', wsId: 'seh'}],
-      analysis: ['house'],
+      analysis: [{bare: 'house', exact: 'house'}],
     };
     const result = classifyDuplicateCheckResults([meaning, similarA, similarB, exact], queries, writingSystems);
     expect(result.map(m => m.entry.id)).toEqual([exact.id, similarA.id, similarB.id, meaning.id]);

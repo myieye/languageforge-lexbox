@@ -1,0 +1,281 @@
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Comments;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Merging;
+using MiniLcm.Media;
+using MiniLcm.Validators;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+using Xunit.Abstractions;
+
+namespace LcmCrdt.Tests.Merging;
+
+/// <summary>
+/// Random merges and edits on three devices that sync now and then, also in one direction only, with clocks that are ahead or behind.
+/// Nobody deletes anything but pictures, so nothing else may be gone.
+/// </summary>
+public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : IClassFixture<MergeDevices>
+{
+    private const int Histories = 12;
+    private const int Steps = 14;
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(11)]
+    [InlineData(13)]
+    public async Task NothingIsLost(int seed) => (await Run(seed, Histories, MergeWriter.Merge)).Should().BeEmpty();
+
+    /// <summary>So the check can see a loss</summary>
+    [Fact]
+    public async Task WithTheOldChangeTypes_ThingsAreLost() => (await Run(7, Histories, MergeWriter.MergeWithOldTypes)).Should().NotBeEmpty();
+
+    [Theory]
+    [InlineData(17)]
+    [InlineData(19)]
+    public async Task WithUndo_NothingIsLost(int seed) => (await Run(seed, Histories, MergeWriter.Merge, withUndo: true)).Should().BeEmpty();
+
+    /// <summary>With deletes things do get lost, but every device and a full replay have to end up with the same</summary>
+    [Theory]
+    [InlineData(23)]
+    [InlineData(29)]
+    public async Task WithUndoAndDeletes_AllDevicesAgree(int seed) => await Run(seed, Histories, MergeWriter.Merge, withUndo: true, withDeletes: true);
+
+    private delegate IChange[] MergeChanges(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine);
+
+    /// <returns>a line for each history that lost something</returns>
+    private async Task<string[]> Run(int seed, int histories, MergeChanges merge, bool withUndo = false, bool withDeletes = false)
+    {
+        List<History> all = [];
+        for (var i = 0; i < histories; i++)
+        {
+            var history = new History(devices, new Random(seed * 100_000 + i), merge, withUndo, withDeletes);
+            await history.Run();
+            all.Add(history);
+        }
+
+        await devices.ShouldAgree(async device =>
+        {
+            var words = await device.Words();
+            return string.Join('\n', all.Select(h => words.Show(h.Names)));
+        });
+        List<string> problems = [];
+        foreach (var history in all)
+        {
+            if (await history.FindLost() is { Length: > 0 } lost) problems.Add(string.Join(", ", lost) + " after " + string.Join("; ", history.Log));
+        }
+        output.WriteLine($"{problems.Count} of {histories} histories lost something");
+        problems.ForEach(output.WriteLine);
+        return [.. problems];
+    }
+
+    private class History(MergeDevices devices, Random random, MergeChanges merge, bool withUndo, bool withDeletes)
+    {
+        public Dictionary<Guid, string> Names { get; } = [];
+        public List<string> Log { get; } = [];
+        private readonly Guid[] _entries = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        private readonly HashSet<Guid> _merged = [];
+        private readonly HashSet<Guid> _removedPictures = [];
+        // Never the same time on two devices: then the random ids of the commits would decide, and a seed wouldn't always give the same history
+        private readonly Dictionary<MergeDevices.Device, TimeSpan> _clocks = devices.All.Index()
+            .ToDictionary(d => d.Item, d => TimeSpan.FromSeconds(random.Next(-8, 9) + d.Index / 10d));
+
+        private T Pick<T>(IReadOnlyList<T> items) => items[random.Next(items.Count)];
+
+        private Guid New(string name)
+        {
+            var id = Guid.NewGuid();
+            Names[id] = name + Names.Count;
+            return id;
+        }
+
+        /// <summary>Like a hybrid clock: what the device's own clock says, but after everything it has seen</summary>
+        private async Task Commit(MergeDevices.Device device, params IChange[] changes)
+        {
+            var clock = devices.Now() + _clocks[device];
+            device.LastSeen = clock > device.LastSeen ? clock : device.LastSeen.AddMilliseconds(1 + random.NextDouble());
+            await device.Commit(device.LastSeen, changes);
+        }
+
+        private async Task Sync(params MergeDevices.Device[] others)
+        {
+            foreach (var device in others)
+            {
+                await device.SyncWith(devices.Server);
+                device.LastSeen = devices.Server.LastSeen = new[] { device.LastSeen, devices.Server.LastSeen }.Max();
+            }
+        }
+
+        /// <summary>The connection breaks after the first half</summary>
+        private async Task SyncOneWay(MergeDevices.Device from, MergeDevices.Device to)
+        {
+            ISyncable source = from.Fixture.DataModel, target = to.Fixture.DataModel;
+            await target.AddRangeFromSync((await source.GetChanges(await target.GetSyncState())).MissingFromClient);
+            to.LastSeen = new[] { from.LastSeen, to.LastSeen }.Max();
+        }
+
+        public async Task Run()
+        {
+            for (var i = 0; i < _entries.Length; i++) Names[_entries[i]] = "ABCD"[i].ToString();
+            await Commit(devices.Server,
+            [
+                .. _entries.Select(id => new CreateEntryChange(new Entry { Id = id, LexemeForm = { { "en", Names[id] } } })),
+                .. _entries.Select(id => new CreateSenseChange(new Sense { Id = New("s"), Order = 1 }, id))
+            ]);
+            await Sync(devices.Ann, devices.Ben);
+            for (var i = 0; i < Steps; i++) await Step(Pick(devices.All));
+            await Sync(devices.Ann, devices.Ben, devices.Ann);
+        }
+
+        private async Task Step(MergeDevices.Device device)
+        {
+            var words = Mine(await device.Words());
+            var entries = words.Entries.OrderBy(e => Names[e.Id]).Select(e => e.Id).ToArray();
+            var senses = words.Senses.OrderBy(s => Names[s.Id], StringComparer.Ordinal).ToArray();
+            if (entries.Length == 0) return;
+            var (a, b) = (Pick(entries), Pick(entries));
+            var action = random.Next(withDeletes ? 17 : withUndo ? 15 : 13);
+            switch (action)
+            {
+                case 0 or 1 or 2 when a != b:
+                    var targets = senses.Where(s => s.EntryId == b).Select(s => s.Id).ToArray();
+                    var combine = senses.Where(s => s.EntryId == a && targets.Length > 0 && random.Next(2) == 0).ToDictionary(s => s.Id, _ => Pick(targets));
+                    var changes = merge(words, a, b, combine);
+                    await Commit(device, changes);
+                    _merged.Add(a);
+                    Did($"merges {Names[a]} into {Names[b]} [{string.Join(", ", combine.Select(c => $"{Names[c.Key]} into {Names[c.Value]}"))}]");
+                    break;
+                case 3:
+                    await Commit(device, new CreateSenseChange(new Sense { Id = New("s"), Order = 2 }, a));
+                    Did($"adds {Names.Last().Value} to {Names[a]}");
+                    break;
+                case 4 when senses.Length > 0:
+                    var sense = Pick(senses).Id;
+                    await Commit(device, random.Next(2) == 0
+                        ? new CreateExampleSentenceChange(new ExampleSentence { Id = New("e"), Order = 2 }, sense)
+                        : new CreateSensePictureChange(new Picture { Id = New("p"), MediaUri = new MediaUri(Guid.NewGuid(), "test") }, sense));
+                    Did($"adds {Names.Last().Value} to {Names[sense]}");
+                    break;
+                case 5 when a != b:
+                    Guid? toSense = random.Next(2) == 0 ? senses.FirstOrDefault(s => s.EntryId == b)?.Id : null;
+                    await Commit(device, random.Next(2) == 0
+                        ? new AddEntryComponentChange(New("c"), 1, a, b, toSense)
+                        : new AddVariantChange(New("v"), a, b, toSense));
+                    Did($"links {Names[a]} to {Names[b]} {(toSense is null ? "" : Names[toSense.Value])}");
+                    break;
+                case 6:
+                    var (subject, type) = random.Next(2) == 0 || senses.Length == 0 ? (a, SubjectType.Entry) : (Pick(senses).Id, SubjectType.Sense);
+                    await Commit(device, new CreateCommentThreadChange(new CommentThread { Id = New("t"), SubjectId = subject, SubjectType = type }));
+                    Did($"comments on {Names[subject]}");
+                    break;
+                case 7 when senses.Length > 0 && random.Next(3) == 0:
+                    var moved = Pick(senses).Id;
+                    await Commit(device,
+                    [
+                        new MoveSenseToEntryChange(moved, a, 3),
+                        .. words.Components.Where(c => c.ComponentSenseId == moved).Select(c => new MoveComponentWithSenseChange(c.Id))
+                    ]);
+                    Did($"moves {Names[moved]} to {Names[a]}");
+                    break;
+                case 8 or 9:
+                    var client = device == devices.Server ? devices.Ann : device;
+                    var direction = random.Next(4);
+                    if (direction == 0) await SyncOneWay(client, devices.Server);
+                    else if (direction == 1) await SyncOneWay(devices.Server, client);
+                    else await Sync(client);
+                    Did(direction switch { 0 => "only sends", 1 => "only receives", _ => "syncs" });
+                    break;
+                case 10 or 11 when senses.Length > 0 && merge != MergeWriter.MergeWithOldTypes:
+                    var (combined, into) = (Pick(senses).Id, Pick(senses).Id);
+                    if (combined == into) break;
+                    await Commit(device, EntryMerge.CombineSenses(words, combined, into));
+                    Did($"combines {Names[combined]} into {Names[into]}");
+                    break;
+                case 12 when senses.FirstOrDefault(s => s.Pictures.Count > 0) is { } withPicture:
+                    var removed = Pick(withPicture.Pictures).Id;
+                    _removedPictures.Add(removed);
+                    await Commit(device, new RemoveSensePictureChange(removed, withPicture.Id));
+                    Did($"removes {Names[removed]} from {Names[withPicture.Id]}");
+                    break;
+                case 13 or 14 when _merged.Count > 0:
+                    var source = Pick([.. _merged]);
+                    if (await device.Latest(source) is not Entry { MergedIntoId: not null }) break;
+                    await Commit(device, await MergeWriter.Undo(device, source));
+                    Did($"undoes the merge of {Names[source]}");
+                    break;
+                case 15 or 16:
+                    IChange delete = random.Next(2) == 0 || senses.Length == 0 ? new DeleteChange<Entry>(a) : new DeleteChange<Sense>(Pick(senses).Id);
+                    await Commit(device, delete);
+                    Did($"deletes {Names[delete.EntityId]}");
+                    break;
+            }
+
+            void Did(string what) => Log.Add($"{(device == devices.Ann ? "Ann" : device == devices.Ben ? "Ben" : "Server")} {what}");
+        }
+
+        private Words Mine(Words words) => new(
+            [.. words.Entries.Where(e => Names.ContainsKey(e.Id))],
+            [.. words.Senses.Where(s => Names.ContainsKey(s.Id))],
+            [.. words.Examples.Where(e => Names.ContainsKey(e.Id))],
+            [.. words.Components.Where(c => Names.ContainsKey(c.ComplexFormEntryId))],
+            [.. words.Variants.Where(v => Names.ContainsKey(v.VariantEntryId))],
+            [.. words.Threads.Where(t => Names.ContainsKey(t.Id))]);
+
+        public async Task<string[]> FindLost()
+        {
+            var device = devices.Ann;
+            var words = Mine(await device.Words());
+            List<string> lost = [];
+            foreach (var (id, name) in Names)
+            {
+                if (_removedPictures.Contains(id) || words.Senses.Any(s => s.Pictures.Any(p => p.Id == id))) continue;
+                if (!await IsThere(id)) lost.Add(name);
+            }
+            return [.. lost];
+
+            async Task<bool> IsThere(Guid id) => await device.Latest(id) switch
+            {
+                Entry entry => words.Entries.Any(e => e.Id == entry.Id) || entry.MergedIntoId is not null,
+                Sense sense => IsLive(await Follow(sense.Id)),
+                ExampleSentence example => words.Examples.Any(e => e.Id == example.Id),
+                CommentThread thread => IsLive(thread.SubjectId),
+                ComplexFormComponent c => words.Components.Any(o => o.Id == c.Id)
+                    || await LinkedAnEntryToItself(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId, c.DeletedAt)
+                    || await IsSaidByAnother(c.ToLink(), c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId,
+                        words.Components.Select(o => (o.ComplexFormEntryId, o.ComponentEntryId, o.ComponentSenseId))),
+                Variant v => words.Variants.Any(o => o.Id == v.Id)
+                    || await LinkedAnEntryToItself(v.VariantEntryId, v.MainEntryId, v.MainSenseId, v.DeletedAt)
+                    || await IsSaidByAnother(v.ToLink(), v.VariantEntryId, v.MainEntryId, v.MainSenseId, words.Variants.Select(o => o.Key())),
+                _ => false
+            };
+
+            bool IsLive(Guid id) => words.Entries.Any(e => e.Id == id) || words.Senses.Any(s => s.Id == id);
+
+            async Task<Guid> Follow(Guid id)
+            {
+                while (await device.Latest(id) is IMergeable { DeletedAt: not null, MergedIntoId: { } into }) id = into;
+                return id;
+            }
+
+            // Even if somebody moved the sense elsewhere later
+            async Task<bool> LinkedAnEntryToItself(Guid from, Guid to, Guid? toSense, DateTimeOffset? deletedAt)
+            {
+                if (toSense is null || deletedAt is null) return from == to;
+                return (await device.Fixture.DataModel.GetAtTime<Sense>(deletedAt.Value, toSense.Value)).EntryId == from;
+            }
+
+            // A link may only go when it linked a word to itself, repeats another link, or closes a loop
+            async Task<bool> IsSaidByAnother(LinkGraph.Link link, Guid from, Guid to, Guid? toSense, IEnumerable<(Guid From, Guid To, Guid? ToSense)> others)
+            {
+                if (from == to) return true;
+                from = await Follow(from);
+                if (toSense is not null) toSense = await Follow(toSense.Value);
+                if (toSense is not null && words.Senses.All(s => s.Id != toSense)) return false;
+                to = toSense is null ? await Follow(to) : words.Senses.Single(s => s.Id == toSense).EntryId;
+                if (from == to || others.Contains((from, to, toSense))) return true;
+                var links = words.Components.Select(c => c.ToLink()).Concat(words.Variants.Select(v => v.ToLink())).ToLookup(l => l.FromEntryId);
+                return await LinkGraph.WouldCreateLoop(new(from, to, link.ToSense), id => links[id].ToAsyncEnumerable(), throughSenses: false);
+            }
+        }
+    }
+}

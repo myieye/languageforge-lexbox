@@ -5,8 +5,10 @@ using LcmCrdt;
 using LexCore.Sync;
 using Microsoft.Extensions.Logging;
 using MiniLcm;
+using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Validators;
+using SIL.WritingSystems;
 
 namespace FwLiteProjectSync;
 
@@ -27,9 +29,11 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return (DryRunSyncResult)await Sync(crdtApi, fwdataApi, projectSnapshot, true);
     }
 
-    public virtual async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false)
+    /// <param name="beforeSave">Called when everything is merged, before FwData is saved. Not called in a dry run.</param>
+    public virtual async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
+        Func<Task>? beforeSave = null)
     {
-        return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot);
+        return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot, beforeSave);
     }
 
     public async Task<DryRunSyncResult> ImportDryRun(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi)
@@ -42,7 +46,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot: null);
     }
 
-    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot)
+    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot, Func<Task>? beforeSave = null)
     {
         using var activity = FwLiteProjectSyncActivitySource.Value.StartActivity();
         if (crdtApi is not CrdtMiniLcmApi crdt) // maybe the argument type should be changed?
@@ -58,6 +62,10 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         // A sync that outlives the LcmCache's sliding expiration (e.g. paused in a debugger) would otherwise have it disposed mid-sync.
         using var keepFwdataAlive = fwDataFactory.PreventEviction(fwdata.Project);
 
+        // liblcm would save by itself after 5 minutes, and a sync that stops after that would leave half of a merge in FwData.
+        if (!dryRun) fwdata.StopAutoSave();
+        fwdata.ReadCustomFieldValues = true;
+
         // Project snapshot logic/handling is done outside of this class so that Sync vs Import is explicit.
         // We still choose to explicitly verify a consistent state to avoid accidental misuse.
         var hasSyncedSuccessfully = ProjectSnapshotService.HasSyncedSuccessfully(fwdata.Project);
@@ -66,6 +74,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             activity?.SetStatus(ActivityStatusCode.Error, "Project sync state does not match presence of snapshot.");
             throw new InvalidOperationException("Project sync state does not match presence of snapshot.");
         }
+
+        await VerifyWritingSystemCodes(crdtApi, fwdata, projectSnapshot);
 
         await using var crdtCopy = dryRun ? await crdtProjectsService.OpenTempProjectCopy(crdt.Project) : null;
         if (dryRun)
@@ -78,8 +88,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         // No write normalization: Data is already normalised on both sides.
         // No query normalization: The sync doesn't do any querying.
-        crdtApi = validationWrapperFactory.Create(crdtApi);
-        fwdataApi = validationWrapperFactory.Create(fwdataApi);
+        crdtApi = validationWrapperFactory.CreateForSync(crdtApi);
+        fwdataApi = validationWrapperFactory.CreateForSync(fwdataApi);
 
         if (dryRun)
         {
@@ -87,8 +97,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             fwdataApi = new RecordingMiniLcmApi(new WriteIgnoringMiniLcmApi(fwdataApi));
         }
 
+        var repairedLinks = 0;
         if (projectSnapshot is not null)
         {
+            // Otherwise a link would go when the sense's old entry is deleted, in FieldWorks too
+            repairedLinks = await crdt.MoveLinksToTheirSensesEntry();
+
             // Repair any missing translation IDs before doing the full sync, so the sync doesn't have to deal with them
             await CrdtRepairs.SyncMissingTranslationIds(projectSnapshot.Entries, fwdata, crdt);
 
@@ -104,10 +118,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot);
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, crdt, fwdata);
+        syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + repairedLinks };
 
         if (!dryRun)
         {
+            if (beforeSave is not null) await beforeSave();
             fwdata.Save();
             return syncResult;
         }
@@ -118,17 +134,73 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             GetRunRecords(crdtApi), GetRunRecords(fwdataApi));
     }
 
+    /// <summary>
+    /// Text is looked up by the exact code, so where FieldWorks has pt-BR and we have pt-br, text from FieldWorks looks missing and can be overwritten.
+    /// </summary>
+    private static async Task VerifyWritingSystemCodes(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot? projectSnapshot)
+    {
+        // Also when nothing is spelled differently: this throws if FieldWorks' text in a writing system can't be read
+        var allFwCodes = fwdataApi.GetAllWritingSystemCodes();
+        var fwCodes = Codes(await fwdataApi.GetWritingSystems()).ToHashSet();
+        var syncedCodes = projectSnapshot is null ? [] : Codes(projectSnapshot.WritingSystems).ToHashSet();
+        foreach (var code in Codes(await crdtApi.GetWritingSystems()))
+        {
+            if (fwCodes.Contains(code)) continue;
+            var otherCapitals = allFwCodes.FirstOrDefault(c => c != code && c.Equals(code, StringComparison.OrdinalIgnoreCase));
+            if (otherCapitals is null && fwdataApi.HasSettingsForWritingSystem(code)) continue;
+            // One that FieldWorks doesn't have yet would get FieldWorks' own spelling
+            var fwCode = otherCapitals ?? IetfLanguageTag.Canonicalize(code);
+            // FieldWorks had this old code and removed it. If only capitals differ, it can still have the text, in a hidden writing system.
+            if (syncedCodes.Contains(code) && !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;
+            if (fwCode != code) throw new WritingSystemCodeException(code, fwCode);
+        }
+    }
+
+    /// <summary>
+    /// Old projects can have codes that FieldWorks no longer makes, e.g. en-Latn, which it now shortens to en.
+    /// If FieldWorks removed such a writing system, it can't be added back.
+    /// </summary>
+    private static WritingSystems WithoutRemovedOldCodes(WritingSystems crdt, WritingSystems fwdata, WritingSystems synced)
+    {
+        var removed = Codes(synced).Except(Codes(fwdata)).Where(code => IetfLanguageTag.Canonicalize(code) != code).ToHashSet();
+        return new WritingSystems
+        {
+            Vernacular = [.. crdt.Vernacular.Where(ws => !removed.Contains(ws.WsId.Code))],
+            Analysis = [.. crdt.Analysis.Where(ws => !removed.Contains(ws.WsId.Code))],
+        };
+    }
+
+    private static IEnumerable<string> Codes(WritingSystems all) => all.Vernacular.Concat(all.Analysis).Select(ws => ws.WsId.Code);
+
     private async Task<SyncResult> ImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, int entryCount)
     {
         await miniLcmImport.ImportProject(crdtApi, fwdataApi, entryCount);
         return new SyncResult(entryCount, 0);
     }
 
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
+    /// <remarks>
+    /// The order matters:
+    /// <list type="bullet">
+    /// <item>Custom field definitions come first, one way: the sync stops there if it would delete texts in FwData.</item>
+    /// <item>Per collection, FieldWorks's changes go to the CRDT first. The CRDT is read again after that, or the second diff would undo them.</item>
+    /// <item>What entries refer to is synced before the entries, and only then are the entries read: deleting a type takes it off them.</item>
+    /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
+    /// <item>Merges of entries and senses are repeated on the other side, not synced as moves and deletes: FieldWorks's before the first diff,
+    /// and those of the CRDT between the two diffs, because until then only the CRDT knows where what FieldWorks changed goes.</item>
+    /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
+    /// <item>Reversal entries come last, one way: by then FieldWorks has unlinked the senses that were deleted in FW Lite.</item>
+    /// </list>
+    /// </remarks>
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata)
     {
+        // First, because everything else writes to FwData, and this stops the sync if it would delete texts there
+        var (customFields, crdtChanges) = await CustomFieldsSync.Start(crdtApi, fwdataApi, projectSnapshot, logger);
+
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
-        var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
-        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems, await crdtApi.GetWritingSystems(), fwdataApi);
+        crdtChanges += await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
+        crdtChanges += await KeepFwDataDefaults(currentFwDataWritingSystems, crdtApi);
+        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems,
+            WithoutRemovedOldCodes(await crdtApi.GetWritingSystems(), currentFwDataWritingSystems, projectSnapshot.WritingSystems), fwdataApi);
 
         var currentFwDataPublications = await fwdataApi.GetPublications().ToArrayAsync();
         crdtChanges += await PublicationSync.Sync(projectSnapshot.Publications, currentFwDataPublications, crdtApi);
@@ -146,15 +218,132 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         crdtChanges += await ComplexFormTypeSync.Sync(projectSnapshot.ComplexFormTypes, currentFwDataComplexFormTypes, crdtApi);
         fwdataChanges += await ComplexFormTypeSync.Sync(currentFwDataComplexFormTypes, await crdtApi.GetComplexFormTypes().ToArrayAsync(), fwdataApi);
 
+        var currentFwDataVariantTypes = await fwdataApi.GetVariantTypes().ToArrayAsync();
+        crdtChanges += await VariantTypeSync.Sync(
+            WithTypesAddedOnBothSides(projectSnapshot.VariantTypes, currentFwDataVariantTypes, await crdtApi.GetVariantTypes().ToArrayAsync()),
+            currentFwDataVariantTypes, crdtApi);
+        var currentCrdtVariantTypes = await crdtApi.GetVariantTypes().ToArrayAsync();
+        fwdataChanges += await VariantTypeSync.Sync(currentFwDataVariantTypes, currentCrdtVariantTypes, fwdataApi);
+
         var currentFwDataMorphTypes = await fwdataApi.GetMorphTypes().ToArrayAsync();
         crdtChanges += await MorphTypeSync.Sync(projectSnapshot.MorphTypes, currentFwDataMorphTypes, crdtApi);
         fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync(), fwdataApi);
 
+        projectSnapshot = projectSnapshot with
+        {
+            Entries = ClearDeletedPartsOfSpeech(projectSnapshot.Entries, await fwdataApi.GetPartsOfSpeech().Select(p => p.Id).ToHashSetAsync())
+        };
+
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
-        crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
+        UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNeverUploadedMedia());
+        var mergeSync = new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger, customFields.SingleTextFields);
+        crdtChanges += await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries);
+        var (syncedEntries, editedFwDataEntries, repeatedMerges) = await mergeSync.RepeatInCrdt(projectSnapshot.Entries, currentFwDataEntries);
+        crdtChanges += repeatedMerges;
+        var keptEntries = await mergeSync.WithWhatLiteMergedInto(syncedEntries, editedFwDataEntries);
+        var (mergedSyncedEntries, mergedFwDataEntries) = await mergeSync.WithMergesOfLite(
+            await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);
+        // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
+        var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
+        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes), mergedFwDataEntries, crdtApi);
+
+        var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
+        await RemoveDeletedReferences(crdtEntries, crdtApi);
+        // Before the merges are repeated in FieldWorks, which joins the texts of the merged ones
+        customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries);
+        var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
+        crdtChanges += merged.CrdtChanges;
+        fwdataChanges += merged.FwDataChanges;
+        crdtEntries = merged.Crdt;
+        UnresolvedMedia.UseFwDataValues(crdtEntries, merged.FwData, fwdata);
+        // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
+        var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
+        fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes),
+            WithoutOtherVariantTypes(crdtEntries, crdtVariantTypes), fwdataApi);
+
+        // Last and one way, FieldWorks to FW Lite. By now FieldWorks has unlinked the senses that were deleted in FW Lite.
+        // A sense that FW Lite doesn't have, for example in a dry run, would look like a new link at every sync.
+        var crdtSenseIds = crdtEntries.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
+        var fwDataReversalEntries = fwdata.ReadReversalEntries();
+        foreach (var reversalEntry in fwDataReversalEntries.Entries) reversalEntry.SenseIds.RemoveAll(id => !crdtSenseIds.Contains(id));
+        crdtChanges += await ReversalEntrySync.Sync(fwDataReversalEntries.Entries, fwDataReversalEntries.UnreadIds.ToHashSet(), crdtApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
+    }
+
+    /// <summary>
+    /// CRDT entries keep their complex form types and publications when those are deleted, but FwData can't add a deleted one.
+    /// The next sync removes them from CRDT, because FwData's entry doesn't have them.
+    /// </summary>
+    private static async Task RemoveDeletedReferences(Entry[] entries, IMiniLcmApi crdtApi)
+    {
+        var complexFormTypeIds = await crdtApi.GetComplexFormTypes().Select(t => t.Id).ToHashSetAsync();
+        var publicationIds = await crdtApi.GetPublications().Select(p => p.Id).ToHashSetAsync();
+        foreach (var entry in entries)
+        {
+            entry.ComplexFormTypes.RemoveAll(t => !complexFormTypeIds.Contains(t.Id));
+            entry.PublishIn.RemoveAll(p => !publicationIds.Contains(p.Id));
+        }
+    }
+
+    /// <summary>
+    /// When both sides added the same link since the last sync, the CRDT keeps its own, and its values would overwrite FieldWorks's.
+    /// So this takes the CRDT's as the last synced link, but only what FieldWorks has too: the first diff then brings FieldWorks's
+    /// values to the CRDT, and the second one what only the CRDT has to FieldWorks.
+    /// The CRDT also keeps its own when it was added offline before the synced one: then it has another id than in the snapshot.
+    /// </summary>
+    private static async Task<Entry[]> WithVariantsAddedOnBothSides(Entry[] snapshot, Entry[] fwData, IMiniLcmApi crdtApi)
+    {
+        var fwDataEntries = fwData.Where(e => e.VariantOf.Count > 0).ToDictionary(e => e.Id);
+        if (fwDataEntries.Count == 0) return snapshot;
+        var crdtLinks = (await crdtApi.GetEntriesByIds(fwDataEntries.Keys)).SelectMany(e => e.VariantOf).ToDictionary(v => v.Ends());
+        return [.. snapshot.Select(entry =>
+        {
+            if (!fwDataEntries.TryGetValue(entry.Id, out var fwDataEntry)) return entry;
+            var links = entry.VariantOf.ToDictionary(v => v.Ends());
+            foreach (var fwDataLink in fwDataEntry.VariantOf)
+            {
+                if (!crdtLinks.TryGetValue(fwDataLink.Ends(), out var crdtLink)) continue;
+                if (links.TryGetValue(fwDataLink.Ends(), out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;
+                links[fwDataLink.Ends()] = VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink);
+            }
+            return entry with { VariantOf = [.. links.Values] };
+        })];
+    }
+
+    private static VariantType[] WithTypesAddedOnBothSides(VariantType[] snapshot, VariantType[] fwData, VariantType[] crdt)
+    {
+        var added = from fwDataType in fwData.ExceptBy(snapshot.Select(t => t.Id), t => t.Id)
+                    join crdtType in crdt on fwDataType.Id equals crdtType.Id
+                    select crdtType with { Name = new(crdtType.Name.Values.Where(n => fwDataType.Name.Values.ContainsKey(n.Key)).ToDictionary()) };
+        return [.. snapshot, .. added];
+    }
+
+    private static Entry[] WithoutOtherVariantTypes(Entry[] entries, HashSet<Guid> types)
+    {
+        return [.. entries.Select(e => e.VariantOf.Concat(e.Variants).All(v => v.Types.All(t => types.Contains(t.Id)))
+            ? e
+            : e with { VariantOf = [.. e.VariantOf.Select(Filtered)], Variants = [.. e.Variants.Select(Filtered)] })];
+
+        Variant Filtered(Variant variant) => variant with { Types = [.. variant.Types.Where(t => types.Contains(t.Id))] };
+    }
+
+    /// <summary>
+    /// The first writing system is FieldWorks' default. One that FieldWorks doesn't show (hidden or removed there)
+    /// is shown again, but must not become the default, so it goes behind the first one that is shown.
+    /// </summary>
+    private static async Task<int> KeepFwDataDefaults(WritingSystems fwData, IMiniLcmApi crdtApi)
+    {
+        var crdt = await crdtApi.GetWritingSystems();
+        return await Keep(fwData.Vernacular, crdt.Vernacular) + await Keep(fwData.Analysis, crdt.Analysis);
+
+        async Task<int> Keep(WritingSystem[] shown, WritingSystem[] all)
+        {
+            var first = all.FirstOrDefault(ws => shown.Any(other => other.WsId == ws.WsId));
+            if (first is null || first == all[0]) return 0;
+            await crdtApi.MoveWritingSystem(first.WsId, first.Type, new BetweenPosition<WritingSystemId?>(null, all[0].WsId));
+            return 1;
+        }
     }
 
     private void LogRecordedRun(IMiniLcmApi api, string type)
@@ -166,6 +355,28 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         }
 
         logger.LogInformation($"Dry run {type} changes: {recorder.RunRecords.Count}");
+    }
+
+    /// <summary>
+    /// Deleting a part of speech already cleared it on the senses in both projects.
+    /// Without clearing it here too, that would look like an edit in FwData and overwrite the sense's new part of speech in CRDT.
+    /// </summary>
+    private static Entry[] ClearDeletedPartsOfSpeech(Entry[] snapshotEntries, HashSet<Guid> partOfSpeechIds)
+    {
+        return [.. snapshotEntries.Select(entry => entry.Senses.Any(HasDeletedPartOfSpeech)
+            ? entry with { Senses = [.. entry.Senses.Select(ClearIfDeleted)] }
+            : entry)];
+
+        bool HasDeletedPartOfSpeech(Sense sense) => sense.PartOfSpeechId is { } id && !partOfSpeechIds.Contains(id);
+
+        Sense ClearIfDeleted(Sense sense)
+        {
+            if (!HasDeletedPartOfSpeech(sense)) return sense;
+            var copy = sense.Copy();
+            copy.PartOfSpeechId = null;
+            copy.PartOfSpeech = null;
+            return copy;
+        }
     }
 
     private List<RecordingMiniLcmApi.RunRecord> GetRunRecords(IMiniLcmApi api)

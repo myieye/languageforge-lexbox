@@ -15,6 +15,7 @@ namespace LcmCrdt.MiniLcmImp;
 public class CrdtEntryApi(
     MiniLcmRepositoryFactory repoFactory,
     HarmonyChangeWriter harmonyChangeWriter,
+    CrdtVariantTypesApi variantTypesApi,
     ILogger<CrdtEntryApi> logger)
 {
     // Flush threshold (in accumulated IChange records) for BulkCreateEntries; internal so tests can force multi-batch behavior.
@@ -58,19 +59,28 @@ public class CrdtEntryApi(
         return await repo.GetEntryIndex(entryId, query, options);
     }
 
+    public async Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetEntryLetters(query, options);
+    }
+
     public async Task BulkCreateEntries(IAsyncEnumerable<Entry> entries)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        var semanticDomains = await repo.SemanticDomains.ToDictionaryAsync(sd => sd.Id, sd => sd);
+        var semanticDomains = await repo.SemanticDomains.ToDictionaryAsync(sd => sd.Id, sd => sd.ToReference());
         //we're using this change list to ensure that we partially commit in case of an error
         //this lets us attempt an import again skipping the entries that were already imported
         var changeList = new List<IChange>(1300);
+        // Only an import calls this, so no entry was deleted before
+        var customFields = await repo.GetKnownCustomFields();
         var createdEntryIds = await repo.Entries.Select(e => e.Id).ToAsyncEnumerable().ToHashSetAsync();
         int entryCount = 0;
         await foreach (var entry in entries)
         {
             entryCount++;
-            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds));
+            if (HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
+            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds, customFields));
             createdEntryIds.Add(entry.Id);
             if (changeList.Count > BulkCreateBatchSize)
             {
@@ -88,11 +98,15 @@ public class CrdtEntryApi(
         logger.LogInformation("Added {Count} entries", entryCount);
     }
 
+    private static bool HasVariants(Entry entry) => entry.VariantOf.Count > 0 || entry.Variants.Count > 0;
+
     private IEnumerable<IChange> CreateEntryChanges(Entry entry,
         Dictionary<Guid, SemanticDomain> semanticDomains,
-        HashSet<Guid> createdEntryIds)
+        HashSet<Guid> createdEntryIds,
+        KnownCustomFields customFields)
     {
         yield return new CreateEntryChange(entry);
+        foreach (var change in CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields)) yield return change;
 
         var componentOrder = 1;
         foreach (var component in entry.Components)
@@ -124,10 +138,16 @@ public class CrdtEntryApi(
                 .OfType<SemanticDomain>()
                 .ToList();
             sense.Order = senseOrder++;
-            foreach (var change in CrdtSenseApi.NewSenseChanges(entry.Id, sense))
+            foreach (var change in CrdtSenseApi.NewSenseChanges(entry.Id, sense, customFields))
             {
                 yield return change;
             }
+        }
+        //after the senses, because a variant can link to one. As for components, the entry that is created last adds the link
+        foreach (var variant in entry.VariantOf.Where(v => createdEntryIds.Contains(v.MainEntryId))
+                     .Concat(entry.Variants.Where(v => createdEntryIds.Contains(v.VariantEntryId))))
+        {
+            yield return new AddVariantChange(variant);
         }
     }
 
@@ -136,25 +156,7 @@ public class CrdtEntryApi(
         options ??= CreateEntryOptions.WithMainPublication;
         await using var repo = await repoFactory.CreateRepoAsync();
 
-        // This is our primitive logic for now:
-        // If 0, we assume the caller did not specify a number, so we're responsible
-        // for keeping homograph numbers accurate.
-        // That's it.
-        // There are other scenarios that we're NOT handling correctly for now:
-        // Deletes, headword changes, non 0's for inserted entries coming from fwdata etc.
-        // These will be automatically corrected after 2 fw-headless syncs.
-        IChange? homographPromotionChange = null;
-        if (entry.HomographNumber == 0)
-        {
-            var resolution = await HomographResolver.ResolveForNewEntry(entry, repo);
-            entry.HomographNumber = resolution.NewEntryNumber;
-            if (resolution.Promotion is { } promotion)
-            {
-                var patchDoc = new SystemTextJsonPatch.JsonPatchDocument<Entry>();
-                patchDoc.Replace(e => e.HomographNumber, promotion.NewNumber);
-                homographPromotionChange = patchDoc.ToChanges(promotion.EntryId).Single();
-            }
-        }
+        var homographPromotionChange = await HomographResolver.AssignNumber(entry, repo);
 
         if (options.AutoAddMainPublication)
         {
@@ -164,14 +166,18 @@ public class CrdtEntryApi(
                 entry.PublishIn.Add(mainPublication);
             }
         }
+        if (options.IncludeComplexFormsAndComponents && HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
+        var customFields = await repo.GetKnownCustomFields([entry, .. entry.Senses, .. entry.Senses.SelectMany(s => s.ExampleSentences)]);
+        var createEntryChange = new CreateEntryChange(entry);
         await harmonyChangeWriter.AddChanges((IEnumerable<IChange>)[
-            new CreateEntryChange(entry),
-            ..homographPromotionChange is null ? [] : new[] { homographPromotionChange },
+            createEntryChange,
+            ..CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields),
+            ..homographPromotionChange,
             ..await entry.Senses.ToAsyncEnumerable()
                 .SelectMany((s, i) =>
                 {
                     s.Order = i + 1;
-                    return CrdtSenseApi.CreateSenseChanges(entry.Id, s, repo.SemanticDomains);
+                    return CrdtSenseApi.CreateSenseChanges(entry.Id, s, repo.SemanticDomains, customFields);
                 })
                 .ToArrayAsync(),
             ..await ToPublications(entry.PublishIn).ToArrayAsync(),
@@ -181,8 +187,10 @@ public class CrdtEntryApi(
             ..options.IncludeComplexFormsAndComponents ?
                 await ToComplexFormComponents(entry.ComplexForms).ToArrayAsync() :
                 Enumerable.Empty<AddEntryComponentChange>(),
-            ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync()
+            ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync(),
+            ..options.IncludeComplexFormsAndComponents ? ToVariants() : []
         ]);
+        foreach (var change in homographPromotionChange) options.OnHomographRenumbered?.Invoke(change.EntityId);
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
 
         async IAsyncEnumerable<AddEntryComponentChange> ToComplexFormComponents(IList<ComplexFormComponent> complexFormComponents)
@@ -227,6 +235,14 @@ public class CrdtEntryApi(
                 }
             }
         }
+
+        IEnumerable<AddVariantChange> ToVariants() => entry.VariantOf.Concat(entry.Variants)
+            .Select(v => new AddVariantChange(v with
+            {
+                Id = Guid.NewGuid(),
+                VariantEntryId = v.VariantEntryId == default ? entry.Id : v.VariantEntryId,
+                MainEntryId = v.MainEntryId == default ? entry.Id : v.MainEntryId
+            }));
 
         async IAsyncEnumerable<AddComplexFormTypeChange> ToComplexFormTypes(IList<ComplexFormType> complexFormTypes)
         {

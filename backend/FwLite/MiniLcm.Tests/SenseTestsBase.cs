@@ -78,6 +78,23 @@ public abstract class SenseTestsBase : MiniLcmTestBase
         entry.Senses.Select(s => s.Id).Should().Equal([second.Id, _senseId]);
     }
 
+    [Theory]
+    [InlineData(MoveKind.Reorder, 0)]
+    [InlineData(MoveKind.Reorder, 1)]
+    [InlineData(MoveKind.Reparent, 0)]
+    [InlineData(MoveKind.Reparent, 1)]
+    public async Task MoveSense_ToItsOwnEntryWithoutNeighbours_KeepsItOnce(MoveKind kind, int index)
+    {
+        var second = await Api.CreateSense(_entryId, new Sense { Gloss = { { "en", "second" } } });
+        Guid[] senseIds = [_senseId, second.Id];
+
+        await Api.MoveSense(_entryId, senseIds[index], new BetweenPosition(null, null), kind);
+
+        (await Api.GetEntry(_entryId))!.Senses.Select(s => s.Id).Should().BeEquivalentTo(senseIds);
+        await Api.DeleteSense(_entryId, senseIds[index]);
+        (await Api.GetEntry(_entryId))!.Senses.Select(s => s.Id).Should().Equal(senseIds[1 - index]);
+    }
+
     [Fact]
     public async Task MoveSense_WrongEntry_Throws()
     {

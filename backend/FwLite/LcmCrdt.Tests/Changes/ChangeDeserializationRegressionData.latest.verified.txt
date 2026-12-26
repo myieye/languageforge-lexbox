@@ -2442,5 +2442,337 @@
   {
     "$type": "delete:Plugin",
     "EntityId": "13ced028-f898-d4db-113c-5ed794c2f9b5"
+  },
+  {
+    "$type": "CreateVariantTypeChange",
+    "Name": {
+      "xaa": "pixel",
+      "ckx": "Awesome Plastic Tuna"
+    },
+    "EntityId": "88de8566-537b-11d3-b6eb-207ec551d8d1"
+  },
+  {
+    "$type": "jsonPatch:VariantType",
+    "PatchDocument": [],
+    "EntityId": "cf545cfc-081f-f834-221b-1ccd38fc8de9"
+  },
+  {
+    "$type": "delete:VariantType",
+    "EntityId": "631cee78-ca86-a17d-6b7c-db672279d031"
+  },
+  {
+    "$type": "AddVariantChange",
+    "VariantEntryId": "34f76463-fcc0-7884-215e-6cd837c8fa34",
+    "MainEntryId": null,
+    "MainSenseId": "1e17bde9-44fb-34a1-8758-bec817a7290e",
+    "Types": [
+      {
+        "Id": "28e4aa26-f0c8-e311-a154-3f66b0e589a1"
+      }
+    ],
+    "HideMinorEntry": true,
+    "Comment": {
+      "xum": {
+        "Spans": [
+          {
+            "Text": "Kyat",
+            "Ws": "rop",
+            "Bold": "Invert",
+            "FontSize": -312936159,
+            "ForeColor": "#FF0000",
+            "Tags": [
+              "5949342c-a4c2-821a-1789-8fec015a846b"
+            ]
+          },
+          {
+            "Text": "Gorgeous Concrete Ball",
+            "Ws": "dbb",
+            "Bold": "Invert",
+            "FontSize": -181404941,
+            "ForeColor": "#0000FF",
+            "Tags": [
+              "7e9fb46f-aa09-f37b-81ae-8d0a38df05d2"
+            ]
+          },
+          {
+            "Text": "circuit",
+            "Ws": "kkv",
+            "Bold": "Off",
+            "FontSize": 31427646,
+            "ForeColor": "#00000000",
+            "Tags": [
+              "323e8813-8f6d-6aed-c014-df1d268684cf"
+            ]
+          }
+        ]
+      },
+      "skt": {
+        "Spans": [
+          {
+            "Text": "Unbranded Steel Chicken",
+            "Ws": "jeb",
+            "Bold": "Invert",
+            "FontSize": -1808293746,
+            "ForeColor": "#00FFFF",
+            "Tags": [
+              "ff69bfcd-25bb-d036-9844-cbc9f224de7f"
+            ]
+          },
+          {
+            "Text": "payment",
+            "Ws": "skt",
+            "Tags": [
+              "925966e3-349a-485e-9b87-6e09e42c1866"
+            ]
+          }
+        ]
+      }
+    },
+    "EntityId": "39932a77-8443-0141-48bc-548b39ae2bf5"
+  },
+  {
+    "$type": "jsonPatch:Variant",
+    "PatchDocument": [],
+    "EntityId": "c6ea817c-4be7-c9d0-c48b-815087421505"
+  },
+  {
+    "$type": "delete:Variant",
+    "EntityId": "ae5fa0ee-e72d-4c79-f5b6-d92f9c46aa7b"
+  },
+  {
+    "$type": "AddVariantTypeChange",
+    "VariantTypeId": "4a11b01b-c898-fb71-571b-a9ddebd01025",
+    "EntityId": "8c7fbcb2-79fb-f2a9-10c9-f7e9fe658c09"
+  },
+  {
+    "$type": "RemoveVariantTypeChange",
+    "VariantTypeId": "1d571585-c8b0-6f03-2f42-f61666b9e935",
+    "EntityId": "e163dad1-88ae-711f-6863-95e74d11f681"
+  },
+  {
+    "$type": "MoveComponentWithSenseChange",
+    "EntityId": "b7a4c9d2-63f1-4e0a-8a57-2f3c1e9d4b22"
+  },
+  {
+    "$type": "CreateCustomFieldDefinitionChange",
+    "Class": "Georgia",
+    "Type": "India",
+    "Name": "forecast",
+    "Label": "Global",
+    "Help": "circuit",
+    "WsSelector": -838511145,
+    "ValuesAreSynced": true,
+    "EntityId": "6d1bc43c-bdcb-2173-68a8-26a2b537a3d4"
+  },
+  {
+    "$type": "EditCustomFieldDefinitionChange",
+    "Label": "concept",
+    "Help": "Crossing",
+    "WsSelector": -1511122560,
+    "ValuesAreSynced": true,
+    "EntityId": "9b5529b2-8c72-3dab-8d6c-8d4c041d3817"
+  },
+  {
+    "$type": "delete:CustomFieldDefinition",
+    "EntityId": "f77bf4b7-4500-ccda-3f3f-9daecf8f53f6"
+  },
+  {
+    "$type": "SetCustomFieldText:Entry",
+    "FieldId": "c43e7c98-f3c3-6c37-79eb-db502c282bc1",
+    "Ws": "fos",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "Health \u0026 Jewelery",
+          "Ws": "noz",
+          "Bold": "Invert",
+          "FontSize": -1245597368,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "2ce56eb0-4895-fc7e-0406-e382d261543c"
+          ]
+        },
+        {
+          "Text": "Clothing \u0026 Baby",
+          "Ws": "thx",
+          "Bold": "On",
+          "FontSize": 2091831949,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "e29475f1-3d4d-89c1-8258-f27cadf35a49"
+          ]
+        }
+      ]
+    },
+    "EntityId": "31c50da2-41dc-9afa-0a32-ac79af40eaf1"
+  },
+  {
+    "$type": "SetCustomFieldText:Sense",
+    "FieldId": "6a2672aa-d604-7a78-63be-9c313d62b758",
+    "Ws": "wsk",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "backing up",
+          "Ws": "ypm",
+          "Bold": "On",
+          "FontSize": -1485886421,
+          "ForeColor": "#0000FF",
+          "Tags": [
+            "22ef2f46-0c7a-5fa7-1a26-a63f0d759a07"
+          ]
+        },
+        {
+          "Text": "Handmade Concrete Shirt",
+          "Ws": "mfc",
+          "Bold": "Off",
+          "FontSize": -1562517964,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "03ec29e0-68dc-16f6-0156-99b0f248df8d"
+          ]
+        }
+      ]
+    },
+    "EntityId": "4a56e1bc-c61e-caad-b902-78ebbca0d046"
+  },
+  {
+    "$type": "SetCustomFieldText:ExampleSentence",
+    "FieldId": "ada42344-81d6-98c0-6f09-212f088d7777",
+    "Ws": "uli",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "Brooks",
+          "Ws": "goy",
+          "Bold": "Off",
+          "FontSize": 1358802009,
+          "ForeColor": "#00000000",
+          "Tags": [
+            "a26ddf17-e5ec-5827-421d-3bd19b699163"
+          ]
+        },
+        {
+          "Text": "South Dakota",
+          "Ws": "knj",
+          "Bold": "Invert",
+          "FontSize": 470609397,
+          "ForeColor": "#00FFFF",
+          "Tags": [
+            "26d06cc6-13d5-e4dc-5adc-06ec5c31e764"
+          ]
+        }
+      ]
+    },
+    "EntityId": "3aaedbe0-02a9-93eb-0a4c-2e59f5c15d17"
+  },
+  {
+    "$type": "CreateReversalEntryChange",
+    "WritingSystem": "bnp",
+    "Form": {
+      "gwf": "Executive"
+    },
+    "ParentId": "8b7edfc3-0b2d-d717-df68-fcd4285d133f",
+    "Order": 0.8451008800835473,
+    "PartOfSpeechId": "409b0845-db50-2262-0454-e2a3c43a1e36",
+    "SenseIds": [
+      "83af3f3d-81da-5097-e9bd-3e714c9adb48",
+      "b5a9df06-7a39-01ab-8b26-e7e2c6b94650"
+    ],
+    "EntityId": "e9b3b885-6253-9174-2e68-9dbca4f31890"
+  },
+  {
+    "$type": "jsonPatch:ReversalEntry",
+    "PatchDocument": [],
+    "EntityId": "9535a7a8-0360-fa28-1451-ba804c8ed8df"
+  },
+  {
+    "$type": "delete:ReversalEntry",
+    "EntityId": "9087fc7c-c1d6-5f72-dcf5-a3f443a53c65"
+  },
+  {
+    "$type": "SetParentChange:ReversalEntry",
+    "ParentId": "bb0919f2-1c6a-9303-f7f9-6320d871acc7",
+    "EntityId": "79f2c512-f993-a8f6-0163-f4a0d2f42dd1"
+  },
+  {
+    "$type": "SetOrderChange:ReversalEntry",
+    "Order": 0.9322160769204063,
+    "EntityId": "877c2d86-9971-aba2-0238-9b47c1755c1f"
+  },
+  {
+    "$type": "AddReversalSenseChange",
+    "SenseId": "93de9408-32a6-fc89-2a9d-7ba54f8d3719",
+    "AfterSenseId": "7b833630-5412-13ab-d631-164920a4a09d",
+    "EntityId": "5384fa32-10ad-5ee6-175f-651fe8307b92"
+  },
+  {
+    "$type": "RemoveReversalSenseChange",
+    "SenseId": "75a18dab-505b-e3de-a8e5-0205e1aac692",
+    "EntityId": "889a6a6d-49b5-d241-4a4d-850f8ba9c830"
+  },
+  {
+    "$type": "Merge:Entry",
+    "IntoId": "7d1cdcba-cee4-8a96-e0f0-fd035919078f",
+    "EntityId": "1dcfd416-7dad-3273-5fe5-adb295bc52b2"
+  },
+  {
+    "$type": "Merge:Sense",
+    "IntoId": "fea2a1ef-d8fc-bc1b-dace-f7a2ebf7e0de",
+    "EntityId": "799fb660-2dc3-93d6-689a-5797ce60c3bf"
+  },
+  {
+    "$type": "Repoint:Sense",
+    "FromId": "c4a739db-ff27-0b2f-97b6-c90db7c11094",
+    "IntoId": "5be6046f-ba99-e2b8-35da-7385e0447b88",
+    "Order": 0.22034041195815757,
+    "EntityId": "17139e2b-b744-be0b-9795-22a4717cbe25"
+  },
+  {
+    "$type": "Repoint:ExampleSentence",
+    "FromId": "956b7728-bed9-e65d-eec8-952cc494c214",
+    "IntoId": "0ea2460f-2d8c-f213-e5f0-a23f384c0683",
+    "Order": 0.6984978598362573,
+    "EntityId": "67f4e861-357a-afe8-a207-19364704ece5"
+  },
+  {
+    "$type": "Repoint:ComplexFormComponent",
+    "FromId": "6776c325-e319-9159-6058-6a26ff980963",
+    "IntoId": "42b14e9a-73ef-5d9d-83c0-1eec3be0cb34",
+    "Order": 0.5667934003184095,
+    "EntityId": "44f25f19-8c35-6ce7-519c-68327d55e2d3"
+  },
+  {
+    "$type": "Repoint:Variant",
+    "FromId": "46f5382a-634d-f84b-ef2d-fd42e9c16631",
+    "IntoId": "6b8c8dce-dd28-8b91-8a6c-280b12368cdb",
+    "Order": 0.8002146085808501,
+    "EntityId": "0ea517ae-fbd0-2657-15ef-d081fbbe815c"
+  },
+  {
+    "$type": "Repoint:CommentThread",
+    "FromId": "f0c9482e-6816-f3bb-1921-303b4145b017",
+    "IntoId": "842027ca-5c9b-6b4d-187f-e197fededd2e",
+    "Order": 0.7558394420574988,
+    "EntityId": "4932e744-8bda-51b3-744a-586d600f59f2"
+  },
+  {
+    "$type": "TakeMerged:Entry",
+    "FromId": "6bdad27d-88eb-b979-8689-24566ea6bb09",
+    "EntityId": "0acc941d-0336-00a1-1034-2d836dd02bf4"
+  },
+  {
+    "$type": "TakeMerged:Sense",
+    "FromId": "64390635-8a3b-b3b2-f680-94e9f8100d36",
+    "EntityId": "5d1ea536-e4c1-3b54-7eac-263ea72acd02"
+  },
+  {
+    "$type": "UndoSenseMergeChange",
+    "EntryId": "ec282f5e-fbea-f1a3-cf45-a18dd853919e",
+    "FromId": "1237ea0b-a964-0bb8-068f-823c40921995",
+    "PictureIds": [
+      "2e3ef729-77ba-efbc-2708-9f0ec6904910"
+    ],
+    "EntityId": "78ff0605-44f5-4eeb-95b9-bc2034702ef3"
   }
 ]

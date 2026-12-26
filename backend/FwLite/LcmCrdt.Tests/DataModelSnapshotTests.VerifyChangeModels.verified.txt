@@ -1,5 +1,9 @@
 ﻿[
   {
+    DerivedType: AddReversalSenseChange,
+    TypeDiscriminator: AddReversalSenseChange
+  },
+  {
     DerivedType: AddSemanticDomainChange,
     TypeDiscriminator: AddSemanticDomainChange
   },
@@ -22,6 +26,10 @@
   {
     DerivedType: CreateComplexFormType,
     TypeDiscriminator: CreateComplexFormType
+  },
+  {
+    DerivedType: CreateCustomFieldDefinitionChange,
+    TypeDiscriminator: CreateCustomFieldDefinitionChange
   },
   {
     DerivedType: CreateCustomViewChange,
@@ -52,6 +60,10 @@
     TypeDiscriminator: CreatePublicationChange
   },
   {
+    DerivedType: CreateReversalEntryChange,
+    TypeDiscriminator: CreateReversalEntryChange
+  },
+  {
     DerivedType: CreateSemanticDomainChange,
     TypeDiscriminator: CreateSemanticDomainChange
   },
@@ -64,12 +76,20 @@
     TypeDiscriminator: CreateSensePictureChange
   },
   {
+    DerivedType: CreateVariantTypeChange,
+    TypeDiscriminator: CreateVariantTypeChange
+  },
+  {
     DerivedType: CreateWritingSystemChange,
     TypeDiscriminator: CreateWritingSystemChange
   },
   {
     DerivedType: JsonPatchExampleSentenceChange,
     TypeDiscriminator: jsonPatch:ExampleSentence
+  },
+  {
+    DerivedType: EditCustomFieldDefinitionChange,
+    TypeDiscriminator: EditCustomFieldDefinitionChange
   },
   {
     DerivedType: EditCustomViewChange,
@@ -92,12 +112,28 @@
     TypeDiscriminator: AddPublicationChange
   },
   {
+    DerivedType: AddVariantChange,
+    TypeDiscriminator: AddVariantChange
+  },
+  {
+    DerivedType: AddVariantTypeChange,
+    TypeDiscriminator: AddVariantTypeChange
+  },
+  {
+    DerivedType: MoveComponentWithSenseChange,
+    TypeDiscriminator: MoveComponentWithSenseChange
+  },
+  {
     DerivedType: RemoveComplexFormTypeChange,
     TypeDiscriminator: RemoveComplexFormTypeChange
   },
   {
     DerivedType: RemovePublicationChange,
     TypeDiscriminator: RemovePublicationChange
+  },
+  {
+    DerivedType: RemoveVariantTypeChange,
+    TypeDiscriminator: RemoveVariantTypeChange
   },
   {
     DerivedType: ReplacePublicationChange,
@@ -140,6 +176,10 @@
     TypeDiscriminator: jsonPatch:Publication
   },
   {
+    DerivedType: JsonPatchChange<ReversalEntry>,
+    TypeDiscriminator: jsonPatch:ReversalEntry
+  },
+  {
     DerivedType: JsonPatchChange<SemanticDomain>,
     TypeDiscriminator: jsonPatch:SemanticDomain
   },
@@ -148,8 +188,24 @@
     TypeDiscriminator: jsonPatch:Sense
   },
   {
+    DerivedType: JsonPatchChange<Variant>,
+    TypeDiscriminator: jsonPatch:Variant
+  },
+  {
+    DerivedType: JsonPatchChange<VariantType>,
+    TypeDiscriminator: jsonPatch:VariantType
+  },
+  {
     DerivedType: JsonPatchChange<WritingSystem>,
     TypeDiscriminator: jsonPatch:WritingSystem
+  },
+  {
+    DerivedType: MergeChange<Entry>,
+    TypeDiscriminator: Merge:Entry
+  },
+  {
+    DerivedType: MergeChange<Sense>,
+    TypeDiscriminator: Merge:Sense
   },
   {
     DerivedType: MoveExampleSentenceToSenseChange,
@@ -158,6 +214,10 @@
   {
     DerivedType: MoveSenseToEntryChange,
     TypeDiscriminator: MoveSenseToEntryChange
+  },
+  {
+    DerivedType: RemoveReversalSenseChange,
+    TypeDiscriminator: RemoveReversalSenseChange
   },
   {
     DerivedType: RemoveSemanticDomainChange,
@@ -176,6 +236,38 @@
     TypeDiscriminator: ReplaceSemanticDomainChange
   },
   {
+    DerivedType: RepointChange<CommentThread>,
+    TypeDiscriminator: Repoint:CommentThread
+  },
+  {
+    DerivedType: RepointChange<ComplexFormComponent>,
+    TypeDiscriminator: Repoint:ComplexFormComponent
+  },
+  {
+    DerivedType: RepointChange<ExampleSentence>,
+    TypeDiscriminator: Repoint:ExampleSentence
+  },
+  {
+    DerivedType: RepointChange<Sense>,
+    TypeDiscriminator: Repoint:Sense
+  },
+  {
+    DerivedType: RepointChange<Variant>,
+    TypeDiscriminator: Repoint:Variant
+  },
+  {
+    DerivedType: SetCustomFieldTextChange<Entry>,
+    TypeDiscriminator: SetCustomFieldText:Entry
+  },
+  {
+    DerivedType: SetCustomFieldTextChange<ExampleSentence>,
+    TypeDiscriminator: SetCustomFieldText:ExampleSentence
+  },
+  {
+    DerivedType: SetCustomFieldTextChange<Sense>,
+    TypeDiscriminator: SetCustomFieldText:Sense
+  },
+  {
     DerivedType: SetMainPublicationChange,
     TypeDiscriminator: SetMainPublicationChange
   },
@@ -188,6 +280,10 @@
     TypeDiscriminator: SetOrderChange:ExampleSentence
   },
   {
+    DerivedType: SetOrderChange<ReversalEntry>,
+    TypeDiscriminator: SetOrderChange:ReversalEntry
+  },
+  {
     DerivedType: SetOrderChange<Sense>,
     TypeDiscriminator: SetOrderChange:Sense
   },
@@ -198,6 +294,22 @@
   {
     DerivedType: SetPartOfSpeechChange,
     TypeDiscriminator: SetPartOfSpeechChange
+  },
+  {
+    DerivedType: SetReversalEntryParentChange,
+    TypeDiscriminator: SetParentChange:ReversalEntry
+  },
+  {
+    DerivedType: TakeMergedChange<Entry>,
+    TypeDiscriminator: TakeMerged:Entry
+  },
+  {
+    DerivedType: TakeMergedChange<Sense>,
+    TypeDiscriminator: TakeMerged:Sense
+  },
+  {
+    DerivedType: UndoSenseMergeChange,
+    TypeDiscriminator: UndoSenseMergeChange
   },
   {
     DerivedType: UpdateSensePictureChange,
@@ -214,6 +326,10 @@
   {
     DerivedType: DeleteChange<ComplexFormType>,
     TypeDiscriminator: delete:ComplexFormType
+  },
+  {
+    DerivedType: DeleteChange<CustomFieldDefinition>,
+    TypeDiscriminator: delete:CustomFieldDefinition
   },
   {
     DerivedType: DeleteChange<CustomView>,
@@ -240,6 +356,10 @@
     TypeDiscriminator: delete:Publication
   },
   {
+    DerivedType: DeleteChange<ReversalEntry>,
+    TypeDiscriminator: delete:ReversalEntry
+  },
+  {
     DerivedType: DeleteChange<SemanticDomain>,
     TypeDiscriminator: delete:SemanticDomain
   },
@@ -250,6 +370,14 @@
   {
     DerivedType: DeleteChange<UserComment>,
     TypeDiscriminator: delete:UserComment
+  },
+  {
+    DerivedType: DeleteChange<Variant>,
+    TypeDiscriminator: delete:Variant
+  },
+  {
+    DerivedType: DeleteChange<VariantType>,
+    TypeDiscriminator: delete:VariantType
   },
   {
     DerivedType: DeleteChange<WritingSystem>,

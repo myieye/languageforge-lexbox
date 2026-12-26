@@ -18,6 +18,9 @@ public static class MiniLcmExtensions
             await api.GetSemanticDomains().ToArrayAsync(),
             await api.GetComplexFormTypes().ToArrayAsync(),
             await api.GetMorphTypes().ToArrayAsync(),
-            await api.GetWritingSystems());
+            await api.GetWritingSystems(),
+            await api.GetVariantTypes().ToArrayAsync(),
+            await api.GetCustomFieldDefinitions().ToArrayAsync(),
+            await api.GetReversalEntries().ToArrayAsync());
     }
 }

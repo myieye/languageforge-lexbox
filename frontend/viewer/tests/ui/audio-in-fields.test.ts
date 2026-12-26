@@ -1,0 +1,474 @@
+import {expect, test, type Locator, type Page} from '@playwright/test';
+import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
+import {SortField} from '$lib/dotnet-types/generated-types/MiniLcm/SortField';
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
+import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
+
+import {DemoProjectPage} from './demo-project.page';
+
+const seh = {wsId: 'seh', abbreviation: 'Sen'};
+const latin = {wsId: 'seh-Latn', abbreviation: 'Lat'};
+const arabic = {wsId: 'seh-Arab', abbreviation: 'Ara'};
+const ipa = {wsId: 'seh-fonipa', abbreviation: 'Ipa'};
+const recording = {wsId: 'seh-Zxxx-x-audio', abbreviation: 'Rec'};
+const recording2 = {wsId: 'seh-Zxxx-x-audio-two', abbreviation: 'Rec2'};
+const written2 = {wsId: 'seh-x-two', abbreviation: 'Two'};
+const english = {wsId: 'en', abbreviation: 'Eng'};
+const englishRecording = {wsId: 'en-Zxxx-x-audio', abbreviation: 'EnR'};
+
+type Ws = {wsId: string; abbreviation: string};
+const oldRecording = 'sil-media://staging.languagedepot.org/99cfbab9-74c7-478c-bf68-636e62c6b72f';
+
+test.beforeEach(async ({page}) => {
+  // A microphone that needs no permission
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => {
+      const context = new AudioContext();
+      const tone = context.createOscillator();
+      const destination = context.createMediaStreamDestination();
+      tone.connect(destination);
+      tone.start();
+      return Promise.resolve(destination.stream);
+    };
+  });
+});
+
+/** Opens a word in a demo project with these writing systems */
+async function openWord(page: Page, vernacular: Ws[], word: {lexemeForm?: Record<string, string>; sentence?: Record<string, string>} = {}) {
+  const analysis = [english, englishRecording];
+  await page.route('**/project/demo/demo-entry-data.ts*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body: `${await response.text()}
+        for (const [type, all] of Object.entries(${JSON.stringify({vernacular, analysis})})) {
+          const [example] = writingSystems[type];
+          writingSystems[type].splice(0, Infinity, ...all.map(ws => ({
+            ...example, ...ws, id: ws.wsId, name: ws.abbreviation, isAudio: ws.wsId.includes('audio'),
+          })));
+        }`,
+    });
+  });
+  await new DemoProjectPage(page).goto();
+  const id = await page.evaluate(
+    async ({lexemeForm, sentence, morphType, order}) => {
+      const rich = Object.fromEntries(Object.entries(sentence).map(([ws, text]) => [ws, {spans: [{text, ws}]}]));
+      const id = crypto.randomUUID();
+      const senseId = crypto.randomUUID();
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      // Based on another entry, which has every field
+      const example = (await api.getEntries({offset: 0, count: 50, order})).find(e => !e.components.length && !e.complexForms.length)!;
+      await api.createEntry(
+        {
+          ...example,
+          id,
+          lexemeForm,
+          citationForm: {},
+          note: {},
+          literalMeaning: {},
+          morphType,
+          senses: [
+            {
+              id: senseId,
+              entryId: id,
+              gloss: {en: 'gloss'},
+              definition: {},
+              semanticDomains: [],
+              pictures: [],
+              exampleSentences: [{id: crypto.randomUUID(), senseId, sentence: rich, translations: []}],
+            },
+          ],
+        },
+        {includeComplexFormsAndComponents: true, autoAddMainPublication: false},
+      );
+      return id;
+    },
+    {lexemeForm: {}, sentence: {}, ...word, morphType: MorphTypeKind.Stem, order: {field: SortField.Headword, writingSystem: 'default', ascending: true}},
+  );
+  // In the app, so the demo keeps the word
+  await page.evaluate((id) => {
+    history.pushState({}, '', `/testing/project-view/browse?entryId=${id}&entryOpen=true`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, id);
+  await expect(field(page, 'lexemeForm')).toBeVisible();
+  return id;
+}
+
+const field = (page: Page, fieldId: string) => page.locator(`[data-field-id="${fieldId}"]:visible`).first();
+const button = (within: Page | Locator, name: string) => within.getByRole('button', {name, exact: true});
+
+function savedEntry(page: Page, id: string) {
+  return page.evaluate(async (id) => {
+    const entry = (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!;
+    return {lexemeForm: entry.lexemeForm, sense: entry.senses[0], sentence: entry.senses[0].exampleSentences[0].sentence};
+  }, id);
+}
+
+async function record(page: Page) {
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('button:has(.i-mdi-microphone)').click();
+  await expect(dialog.locator('.i-mdi-stop')).toBeVisible();
+  await page.waitForTimeout(300);
+  await dialog.locator('button:has(.i-mdi-stop)').click();
+  // The first recording on a fresh dev server waits for the converter to load
+  await expect(button(page, 'Save audio')).toBeEnabled({timeout: 15_000});
+}
+
+async function chooseFile(page: Page) {
+  const silence = Buffer.alloc(8044, 128);
+  silence.write('RIFF', 0); silence.writeUInt32LE(8036, 4); silence.write('WAVEfmt ', 8); silence.writeUInt32LE(16, 16);
+  silence.writeUInt16LE(1, 20); silence.writeUInt16LE(1, 22); silence.writeUInt32LE(8000, 24); silence.writeUInt32LE(8000, 28);
+  silence.writeUInt16LE(1, 32); silence.writeUInt16LE(8, 34); silence.write('data', 36); silence.writeUInt32LE(8000, 40);
+  await page.locator('input[type="file"][accept*="audio"]').setInputFiles({name: 'word.wav', mimeType: 'audio/wav', buffer: silence});
+  await expect(button(page, 'Save audio')).toBeEnabled({timeout: 15_000});
+}
+
+async function save(page: Page) {
+  await button(page, 'Save audio').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+}
+
+test.describe('recording', () => {
+  test.skip(({browserName}) => browserName !== 'chromium', 'WebKit on Linux has no recorder');
+
+  test('for one text goes to the audio writing system of that text', async ({page}) => {
+    const id = await openWord(page, [ipa, recording, seh, written2, recording2], {lexemeForm: {seh: 'tone', 'seh-x-two': 'two'}});
+    const word = field(page, 'lexemeForm');
+    await expect(word.locator('label')).toHaveText(['Ipa', 'Sen', 'Two']);
+
+    await button(word, 'Add audio (Word: Two)').click();
+    await expect(page.getByRole('heading', {name: 'Word: Two'})).toBeVisible();
+    await record(page);
+    await save(page);
+    await button(word, 'Add audio (Word: Sen)').click();
+    await expect(page.getByRole('heading', {name: 'Word: Sen'})).toBeVisible();
+    await record(page);
+    await save(page);
+
+    await expect(button(word, 'Play audio (Word: Sen)')).toBeFocused();
+    const {lexemeForm} = await savedEntry(page, id);
+    expect(Object.keys(lexemeForm).sort()).toEqual(['seh', 'seh-Zxxx-x-audio', 'seh-Zxxx-x-audio-two', 'seh-x-two']);
+    expect(lexemeForm).toMatchObject({seh: 'tone', 'seh-x-two': 'two'});
+    expect(lexemeForm['seh-Zxxx-x-audio']).toContain('demo-upload/');
+    expect(lexemeForm['seh-Zxxx-x-audio-two']).toContain('demo-upload/');
+    expect(lexemeForm['seh-Zxxx-x-audio']).not.toBe(lexemeForm['seh-Zxxx-x-audio-two']);
+  });
+
+  test('for several scripts says so', async ({page}) => {
+    const id = await openWord(page, [latin, recording, arabic], {lexemeForm: {'seh-Latn': 'tone'}});
+    const word = field(page, 'lexemeForm');
+    await expect(word.locator('label')).toHaveText(['Lat', 'Ara', 'Rec']);
+    await expect(word.getByText('For Lat, Ara')).toBeVisible();
+
+    await button(word, 'Add audio').click();
+    await expect(page.getByRole('dialog').getByText('One recording for: Lat, Ara')).toBeVisible();
+    await record(page);
+    await save(page);
+
+    await expect(button(word, 'Play audio (Word: Rec)')).toBeFocused();
+    const {lexemeForm} = await savedEntry(page, id);
+    expect(Object.keys(lexemeForm).sort()).toEqual(['seh-Latn', 'seh-Zxxx-x-audio']);
+  });
+
+  for (const [layout, vernacular, name] of [['in a field', [seh, recording], 'Sen'], ['in its own row', [written2, recording], 'Rec']] as const) {
+    test(`again ${layout} replaces only that recording`, async ({page}) => {
+      const id = await openWord(page, [...vernacular], {lexemeForm: {[recording.wsId]: oldRecording}, sentence: {[recording.wsId]: oldRecording}});
+      const word = field(page, 'lexemeForm');
+      const options = button(word, `Audio options (Word: ${name})`);
+      if (layout === 'in a field') {
+        await options.click();
+        await page.getByRole('menuitem', {name: 'Show player'}).click();
+      }
+      await expect(word.getByRole('slider')).toBeVisible();
+      await options.click();
+      await page.getByRole('menuitem', {name: 'Replace audio'}).click();
+      await record(page);
+      await save(page);
+
+      await expect(button(word, `Play audio (Word: ${name})`)).toBeFocused();
+      await expect(word.getByRole('slider')).toBeVisible();
+      const saved = await savedEntry(page, id);
+      expect(saved.lexemeForm).toEqual({[recording.wsId]: expect.stringContaining('demo-upload/') as unknown});
+      expect(saved.sentence[recording.wsId].spans[0].text).toBe(oldRecording);
+    });
+  }
+
+  test('of a sentence is kept with the text that was typed before it', async ({page}) => {
+    const id = await openWord(page, [seh, recording], {sentence: {seh: 'old'}});
+    const sentence = field(page, 'sentence');
+    await sentence.getByRole('textbox').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' and new');
+
+    await button(sentence, 'Add audio (Sentence: Sen)').click();
+    await record(page);
+    await save(page);
+
+    const saved = (await savedEntry(page, id)).sentence;
+    expect(saved['seh'].spans.map((s) => s.text).join('')).toBe('old and new');
+    expect(saved['seh-Zxxx-x-audio'].spans).toEqual([{text: expect.stringContaining('demo-upload/') as unknown, ws: 'seh-Zxxx-x-audio'}]);
+  });
+
+  test('survives a view that moves or hides its control, and still goes where it was started', async ({page}) => {
+    const id = await openWord(page, [seh, recording, written2, recording2]);
+    const view = await page.evaluate(
+      (base) => window.__PLAYWRIGHT_UTILS__.addCustomView({
+        id: crypto.randomUUID(), name: 'Changing', base,
+        entryFields: [{fieldId: 'lexemeForm'}], senseFields: [], exampleFields: [], isDefault: false,
+      } as unknown as ICustomView),
+      ViewBase.FwLite,
+    );
+    await page.getByRole('button', {name: 'View options'}).last().click();
+    await page.getByRole('radio', {name: /Changing/}).click();
+    await page.keyboard.press('Escape');
+    await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
+    await record(page);
+
+    for (const shown of [[recording], [written2, recording2]]) {
+      await page.evaluate(
+        (view) => window.__PLAYWRIGHT_UTILS__.updateCustomView(view),
+        {...view, vernacular: shown.map(({wsId}) => ({wsId}))},
+      );
+      await page.waitForTimeout(300);
+      await expect(button(page, 'Save audio')).toBeEnabled();
+    }
+    await save(page);
+
+    expect(Object.keys((await savedEntry(page, id)).lexemeForm)).toEqual(['seh-Zxxx-x-audio']);
+  });
+});
+
+/** What a sync or another window can do to the field while someone records */
+const changes: Record<string, (page: Page, id: string) => Promise<unknown>> = {
+  'the word is deleted': (page, id) => page.evaluate((id) => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(id), id),
+  'the meaning is deleted': (page, id) => page.evaluate(async (id) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    await api.deleteSense(id, (await api.getEntry(id))!.senses[0].id);
+  }, id),
+  // The dialog covers the list, so a real click can't reach it
+  'another word opens': (page) => new DemoProjectPage(page).entriesList.entryRows.first().dispatchEvent('click'),
+};
+const setWrite = (page: Page, write: boolean) => page.evaluate((write) => window.__PLAYWRIGHT_UTILS__.setWrite(write), write);
+const cannotSave = (page: Page) => page.getByRole('dialog').getByRole('alert').filter({hasText: 'Download it to keep it'});
+
+/** From now on an upload waits for finishUpload() */
+async function holdUploads(page: Page) {
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const saveFile = api.saveFile.bind(api);
+    api.saveFile = async (...args) => {
+      await new Promise<void>((resolve) => ((window as unknown as {finishUpload: () => void}).finishUpload = resolve));
+      return saveFile(...args);
+    };
+  });
+}
+const finishUpload = (page: Page) => page.evaluate(() => (window as unknown as {finishUpload: () => void}).finishUpload());
+
+test.describe('while someone adds audio', () => {
+  for (const [change, happen] of Object.entries(changes)) {
+    test(`and ${change}, the audio can still be downloaded`, async ({page}) => {
+      const errors: Error[] = [];
+      page.on('pageerror', (error) => errors.push(error));
+      const id = await openWord(page, [seh, recording]);
+      await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+      await chooseFile(page);
+
+      await happen(page, id);
+
+      await expect(cannotSave(page)).toBeVisible();
+      await expect(button(page, 'Save audio')).toBeDisabled();
+      const download = page.waitForEvent('download');
+      await button(page, 'Download').click();
+      expect((await download).suggestedFilename()).toContain('word');
+      await button(page, 'Cancel').click();
+      await expect(page.getByRole('dialog')).toBeHidden();
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('and the field turns read-only, saving waits until it can be edited again', async ({page}) => {
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
+    await chooseFile(page);
+
+    await setWrite(page, false);
+    await expect(cannotSave(page)).toBeVisible();
+    await expect(button(page, 'Save audio')).toBeDisabled();
+    await setWrite(page, true);
+    await expect(cannotSave(page)).toBeHidden();
+    await save(page);
+
+    expect(Object.keys((await savedEntry(page, id)).lexemeForm)).toEqual([recording.wsId]);
+  });
+
+  test('and the field turns read-only during the upload, nothing is written and the audio stays', async ({page}) => {
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
+    await chooseFile(page);
+    await holdUploads(page);
+    await button(page, 'Save audio').click();
+
+    await setWrite(page, false);
+    await expect(cannotSave(page)).toBeVisible();
+    await finishUpload(page);
+
+    await expect(page.locator('[data-sonner-toast]')).toBeVisible(); // the upload is done
+    await expect(button(page, 'Download')).toBeVisible();
+    expect((await savedEntry(page, id)).lexemeForm).toEqual({});
+  });
+
+  test('and cancels during the upload, it goes nowhere, not even into the next field', async ({page}) => {
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
+    await chooseFile(page);
+    await holdUploads(page);
+    await button(page, 'Save audio').click();
+    const cancel = button(page, 'Cancel');
+    test.skip(await cancel.isDisabled(), 'Saving cannot be cancelled');
+    await cancel.click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+    await chooseFile(page);
+
+    await finishUpload(page);
+
+    await expect(page.locator('[data-sonner-toast]')).toBeVisible(); // the upload is done
+    await expect(button(page, 'Save audio')).toBeEnabled();
+    const {lexemeForm, sense} = await savedEntry(page, id);
+    expect([lexemeForm, sense.definition]).toEqual([{}, {}]);
+  });
+
+  test('and meanwhile the word changes elsewhere, both are kept', async ({page}) => {
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+    await chooseFile(page);
+    await page.evaluate(async (id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = structuredClone((await api.getEntry(id))!);
+      const [sense] = entry.senses;
+      entry.lexemeForm = {seh: 'changed elsewhere'};
+      entry.senses = [{...structuredClone(sense), id: crypto.randomUUID(), gloss: {en: 'new first'}, exampleSentences: []}, {...sense, gloss: {en: 'changed gloss'}}];
+      await api.updateEntry(entry, entry);
+    }, id);
+    await expect(page.getByText('changed elsewhere').first()).toBeAttached();
+    await save(page);
+
+    const {lexemeForm, senses} = await page.evaluate(async (id) => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!, id);
+    expect(lexemeForm).toEqual({seh: 'changed elsewhere'});
+    expect(senses.map((s) => [s.gloss['en'], Object.keys(s.definition)])).toEqual([['new first', []], ['changed gloss', [englishRecording.wsId]]]);
+  });
+
+  test('a running recording goes on when the meaning is deleted', async ({page, browserName}) => {
+    test.skip(browserName !== 'chromium', 'WebKit on Linux has no recorder');
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+    await page.getByRole('dialog').locator('button:has(.i-mdi-microphone)').click();
+    await expect(page.getByRole('dialog').locator('.i-mdi-stop')).toBeVisible();
+
+    await changes['the meaning is deleted'](page, id);
+
+    await expect(cannotSave(page)).toBeVisible();
+    await page.getByRole('dialog').locator('button:has(.i-mdi-stop)').click();
+    await expect(button(page, 'Download')).toBeVisible({timeout: 15_000});
+  });
+});
+
+test('a view that hides the text gives the recording its own row', async ({page}) => {
+  await openWord(page, [seh, recording], {lexemeForm: {seh: 'tone', [recording.wsId]: oldRecording}});
+  await expect(field(page, 'lexemeForm').locator('label')).toHaveText(['Sen']);
+  await page.evaluate(
+    ({base, wsId}) => window.__PLAYWRIGHT_UTILS__.addCustomView({
+      id: crypto.randomUUID(), name: 'Only audio', base, vernacular: [{wsId}],
+      entryFields: [{fieldId: 'lexemeForm'}], senseFields: [], exampleFields: [], isDefault: false,
+    } as unknown as ICustomView),
+    {base: ViewBase.FwLite, wsId: recording.wsId},
+  );
+  await page.getByRole('button', {name: 'View options'}).last().click();
+  await page.getByRole('radio', {name: /Only audio/}).click();
+  await page.keyboard.press('Escape');
+
+  await expect(field(page, 'lexemeForm').locator('label')).toHaveText(['Rec']);
+  await expect(button(field(page, 'lexemeForm'), 'Play audio (Word: Rec)')).toBeVisible();
+});
+
+test('unclear recordings keep their rows', async ({page}) => {
+  const twin = {wsId: 'seh-Zxxx-x-two-audio', abbreviation: 'Twin'};
+  await openWord(page, [seh, recording2, written2, twin]);
+  await expect(field(page, 'lexemeForm').locator('label')).toHaveText(['Sen', 'Rec2', 'Two', 'Twin']);
+});
+
+test('removing a recording leaves the text and the focus', async ({page}) => {
+  const id = await openWord(page, [seh, recording], {lexemeForm: {seh: 'tone', [recording.wsId]: oldRecording}});
+  const word = field(page, 'lexemeForm');
+  await button(word, 'Audio options (Word: Sen)').click();
+  await page.getByRole('menuitem', {name: 'Remove audio'}).click();
+
+  await expect(button(word, 'Add audio (Word: Sen)')).toBeVisible();
+  await expect.poll(async () => (await savedEntry(page, id)).lexemeForm).toEqual({seh: 'tone'});
+});
+
+test('read-only fields only offer recordings that exist', async ({page}) => {
+  await openWord(page, [seh, recording], {lexemeForm: {seh: 'tone', [recording.wsId]: oldRecording}});
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setWrite(false));
+  await expect(page.getByRole('button', {name: /^Add audio/})).toHaveCount(0);
+  await expect(button(page, 'Play audio (Word: Sen)')).toBeVisible();
+  await expect(page.getByText('No audio')).toHaveCount(0);
+  await button(page, 'Audio options (Word: Sen)').click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Save As', 'Show player']);
+});
+
+test('a recording that is replaced while it loads is not played as the new one', async ({page}) => {
+  const id = await openWord(page, [seh, recording], {lexemeForm: {[recording.wsId]: 'old'}});
+  // The old one takes until finishOld() to load
+  await page.evaluate(() => {
+    const state = window as unknown as {asked: string[]; finishOld: () => void};
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const old = new Promise<void>((resolve) => (state.finishOld = resolve));
+    state.asked = [];
+    api.getFileStream = async (mediaUri) => {
+      state.asked.push(mediaUri);
+      if (mediaUri === 'old') await old;
+      return {result: 'Success', stream: {stream: () => Promise.resolve(new Blob(['audio']).stream())}} as unknown as Awaited<ReturnType<typeof api.getFileStream>>;
+    };
+  });
+  const word = field(page, 'lexemeForm');
+  await button(word, 'Play audio (Word: Sen)').click();
+  await page.evaluate(async ({id, wsId}) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const entry = structuredClone((await api.getEntry(id))!);
+    entry.lexemeForm = {[wsId]: 'new', seh: 'synced'};
+    await api.updateEntry(entry, entry);
+  }, {id, wsId: recording.wsId});
+  await expect(word.getByRole('textbox')).toHaveValue('synced');
+
+  await page.evaluate(() => (window as unknown as {finishOld: () => void}).finishOld());
+
+  await expect.poll(() => page.evaluate(() => (window as unknown as {asked: string[]}).asked)).toEqual(['old', 'new']);
+});
+
+for (const width of [360, 1280]) {
+  test(`text never runs under the buttons at ${width} px`, async ({page}) => {
+    await page.setViewportSize({width, height: 740});
+    const long = 'a long sentence that needs several lines in a narrow field '.repeat(6).trim();
+    await openWord(page, [seh, recording], {
+      lexemeForm: {seh: long, [recording.wsId]: oldRecording},
+      sentence: {seh: long, [recording.wsId]: oldRecording},
+    });
+    const word = field(page, 'lexemeForm');
+    const buttons = word.locator('[data-audio-buttons]');
+    const textEnd = await word.getByRole('textbox').evaluate((el) => {
+      const {right} = el.getBoundingClientRect();
+      return right - parseFloat(getComputedStyle(el).paddingInlineEnd);
+    });
+    expect((await buttons.boundingBox())!.x).toBeGreaterThanOrEqual(textEnd);
+
+    const sentence = field(page, 'sentence');
+    const right = await sentence.getByRole('textbox').evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Math.max(...[...range.getClientRects()].map((r) => r.right));
+    });
+    expect((await sentence.locator('[data-audio-buttons]').boundingBox())!.x).toBeGreaterThanOrEqual(right);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}

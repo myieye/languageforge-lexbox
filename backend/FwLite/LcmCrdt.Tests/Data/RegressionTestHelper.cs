@@ -14,11 +14,12 @@ public class RegressionTestHelper(string projectName) : IAsyncLifetime
     private readonly CrdtProject _crdtProject = new(projectName, $"{projectName}-{Guid.NewGuid():N}.sqlite");
     public IServiceProvider Services => _asyncScope.ServiceProvider;
 
-    private async Task InitDbFromScripts(RegressionVersion version)
+    private async Task InitDbFromScripts(RegressionVersion version, Func<LcmCrdtDbContext, Task>? beforeOpen)
     {
         var initialSqlFile = GetFilePath($"Scripts/{version}.sql");
         var projectsService = _asyncScope.ServiceProvider.GetRequiredService<CurrentProjectService>();
         projectsService.SetupProjectContextForNewDb(_crdtProject);
+        await LcmCrdtKernel.CreateDbFile(_crdtProject.DbPath);
         await using var lcmCrdtDbContext = await _asyncScope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         var sql = await File.ReadAllTextAsync(initialSqlFile);
         var dbConnection = lcmCrdtDbContext.Database.GetDbConnection();
@@ -27,11 +28,15 @@ public class RegressionTestHelper(string projectName) : IAsyncLifetime
         // Make virtual tables immediately useable (included here so we don't have to update future sql dumps)
         // see: https://sqlite.org/forum/info/b68bc59ddd4aeca38d44823611fa931a671158403e4af522105bf2ba21a96327
         var resetSchema = "PRAGMA writable_schema=RESET;";
-        dbCommand.CommandText = $"{sql}\n{resetSchema}";
+        // sqlite3's .dump turns foreign keys off, and the pooled connection would stay that way
+        var enableForeignKeys = "PRAGMA foreign_keys=ON;";
+        dbCommand.CommandText = $"{sql}\n{resetSchema}\n{enableForeignKeys}";
         await dbCommand.ExecuteNonQueryAsync();
 
         //need to close the connection, otherwise the collations won't get created, they would normally be created on open or save, so we're closing so they get created when EF opens the connection.
         await dbConnection.CloseAsync();
+
+        if (beforeOpen is not null) await beforeOpen(lcmCrdtDbContext);
 
         // Same open path as production: EF migrate + FTS regenerate-if-missing + refresh project data.
         await projectsService.SetupProjectContext(_crdtProject);
@@ -42,14 +47,14 @@ public class RegressionTestHelper(string projectName) : IAsyncLifetime
         return InitializeAsync(RegressionVersion.v2);
     }
 
-    public async Task InitializeAsync(RegressionVersion version)
+    public async Task InitializeAsync(RegressionVersion version, Func<LcmCrdtDbContext, Task>? beforeOpen = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddTestLcmCrdtClient();
         _host = builder.Build();
         var services = _host.Services;
         _asyncScope = services.CreateAsyncScope();
-        await InitDbFromScripts(version);
+        await InitDbFromScripts(version, beforeOpen);
     }
 
     public async Task DisposeAsync()
@@ -63,7 +68,7 @@ public class RegressionTestHelper(string projectName) : IAsyncLifetime
 
         if (File.Exists(_crdtProject.DbPath))
         {
-            using var connection = new SqliteConnection($"Data Source={_crdtProject.DbPath}");
+            using var connection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(_crdtProject.DbPath));
             SqliteConnection.ClearPool(connection);
             File.Delete(_crdtProject.DbPath);
         }

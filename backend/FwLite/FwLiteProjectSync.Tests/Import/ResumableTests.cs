@@ -1,4 +1,6 @@
+using LcmCrdt;
 using LcmCrdt.Tests;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using MiniLcm;
 using MiniLcm.Import;
@@ -37,6 +39,16 @@ public class ResumableTests : IAsyncLifetime
                     }
                 ]
             }).ToList();
+        var field = new CustomFieldDefinition
+        {
+            Id = CustomFieldDefinition.MakeId(CustomFieldClass.Sense, CustomFieldType.SingleText, "Speaker"),
+            Class = CustomFieldClass.Sense,
+            Type = CustomFieldType.SingleText,
+            Name = "Speaker",
+            Label = "Speaker"
+        };
+        foreach (var sense in expectedEntries.SelectMany(e => e.Senses))
+            sense.CustomFields = new() { Texts = { [field.Id] = new() { ["en"] = new($"speaker of {sense.Id}", "en") } } };
         var expectedPartsOfSpeech = Enumerable.Range(1, 10)
             .Select(i => new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = $"pos{i}" } }).ToList();
         var expectedMorphTypes = CanonicalMorphTypes.All.Values;
@@ -68,6 +80,7 @@ public class ResumableTests : IAsyncLifetime
                 Font = "Arial",
             }]
         });
+        mockFrom.Setup(f => f.GetCustomFieldDefinitions()).Returns(MockAsyncEnumerable([field]));
         mockFrom.Setup(f => f.GetPartsOfSpeech())
             .Returns(MockAsyncEnumerable(expectedPartsOfSpeech));
         mockFrom.Setup(f => f.GetEntries(It.IsAny<QueryOptions>()))
@@ -82,6 +95,17 @@ public class ResumableTests : IAsyncLifetime
                 Id = Guid.NewGuid(),
                 Name = new(){ ["en"] = "Test Complex Form Type" }
             }]));
+        var expectedVariantTypes = Enumerable.Range(1, 5)
+            .Select(i => new VariantType { Id = Guid.NewGuid(), Name = new() { ["en"] = $"variant type{i}" } }).ToList();
+        mockFrom.Setup(f => f.GetVariantTypes())
+            .Returns(MockAsyncEnumerable(expectedVariantTypes));
+        // entries that come first link to one that comes last, and the other way round
+        foreach (var (variant, main) in new[] { (expectedEntries[0], expectedEntries[99]), (expectedEntries[98], expectedEntries[1]) })
+        {
+            var link = new Variant { VariantEntryId = variant.Id, MainEntryId = main.Id, MainSenseId = main.Senses[0].Id, Types = [expectedVariantTypes[0].ToRef()] };
+            variant.VariantOf.Add(link);
+            main.Variants.Add(link.Copy());
+        }
         mockFrom.Setup(f => f.GetMorphTypes())
             .Returns(MockAsyncEnumerable(expectedMorphTypes));
         var expectedSemanticDomain = new SemanticDomain()
@@ -93,6 +117,9 @@ public class ResumableTests : IAsyncLifetime
         };
         mockFrom.Setup(f => f.GetSemanticDomains())
             .Returns(MockAsyncEnumerable([expectedSemanticDomain]));
+        var expectedReversalEntries = Enumerable.Range(1, 50)
+            .Select(i => new ReversalEntry { Id = Guid.NewGuid(), WritingSystem = "en", Form = { ["en"] = $"reversal{i}" } }).ToList();
+        mockFrom.Setup(f => f.GetReversalEntries(null)).Returns(MockAsyncEnumerable(expectedReversalEntries));
 
         var import = new MiniLcmImport(
             logger: NullLogger<MiniLcmImport>.Instance,
@@ -102,6 +129,10 @@ public class ResumableTests : IAsyncLifetime
             validationWrapperFactory: null!
         );
 
+        // As MiniLcmImport creates it. Otherwise it shows the standard variant types of a project without FieldWorks
+        await _fixture.DbContext.ProjectData.ExecuteUpdateAsync(p => p.SetProperty(d => d.FwProjectId, Guid.NewGuid()));
+        await _fixture.GetService<CurrentProjectService>().RefreshProjectData();
+
         // Act: retry until all are imported
         var maxTries = 30;
         for (var attempt = 0; attempt < maxTries; attempt++)
@@ -109,12 +140,12 @@ public class ResumableTests : IAsyncLifetime
             try
             {
                 await import.ImportProject(mockTo, mockFrom.Object, expectedEntries.Count);
+                break;
             }
             catch (SimulatedException)
             {
                 // Suppress, simulate server crash.
             }
-            if (await mockTo.CountEntries() == expectedEntries.Count) break;
         }
 
         var createdEntries = await mockTo.GetAllEntries().ToArrayAsync();
@@ -125,13 +156,20 @@ public class ResumableTests : IAsyncLifetime
         // Assert
         createdPartsOfSpeech.Select(pos => pos.Name["en"]).Should().BeEquivalentTo(expectedPartsOfSpeech.Select(p => p.Name["en"]));
         createdEntries.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(expectedEntries.Select(e => e.LexemeForm["en"]));
+        createdEntries.SelectMany(e => e.Senses).Select(s => s.CustomFields!.Texts.Single().Value["en"].GetPlainText())
+            .Should().BeEquivalentTo(expectedEntries.SelectMany(e => e.Senses).Select(s => $"speaker of {s.Id}"));
         createdMorphTypes.Select(e => e.Name["en"]).Should().BeEquivalentTo(expectedMorphTypes.Select(e => e.Name["en"]));
         createdMorphTypes.Select(e => e.Kind).Should().BeEquivalentTo(expectedMorphTypes.Select(e => e.Kind));
+
+        (await mockTo.GetVariantTypes().ToArrayAsync()).Should().BeEquivalentTo(expectedVariantTypes);
+        createdEntries.SelectMany(e => e.VariantOf).Select(v => v.Key())
+            .Should().BeEquivalentTo(expectedEntries.SelectMany(e => e.VariantOf).Select(v => v.Key()));
 
         // The semantic domain (with its Abbreviation) must survive the resumable import across retries.
         var createdSemanticDomain = createdSemanticDomains.Should().ContainSingle(sd => sd.Id == expectedSemanticDomain.Id).Subject;
         createdSemanticDomain.Code.Should().Be("TSD");
         createdSemanticDomain.Abbreviation["en"].Should().Be("TSD");
+        (await mockTo.GetReversalEntries().ToArrayAsync()).Should().BeEquivalentTo(expectedReversalEntries);
     }
 
 
@@ -190,6 +228,15 @@ internal partial class UnreliableApi(IMiniLcmApi api, Random random) : IMiniLcmA
         }));
     }
 
+    async Task IMiniLcmWriteApi.CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        foreach (var batch in reversalEntries.Chunk(10))
+        {
+            ResumableTests.MaybeThrowRandom(random, 0.2);
+            await _api.CreateReversalEntries(batch);
+        }
+    }
+
     Task<ComplexFormComponent> IMiniLcmWriteApi.CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position)
     {
         ResumableTests.MaybeThrowRandom(random, 0.2);
@@ -199,6 +246,11 @@ internal partial class UnreliableApi(IMiniLcmApi api, Random random) : IMiniLcmA
     {
         ResumableTests.MaybeThrowRandom(random, 0.2);
         return _api.CreateComplexFormType(complexFormType);
+    }
+    Task<VariantType> IMiniLcmWriteApi.CreateVariantType(VariantType variantType)
+    {
+        ResumableTests.MaybeThrowRandom(random, 0.2);
+        return _api.CreateVariantType(variantType);
     }
     Task<SemanticDomain> IMiniLcmWriteApi.CreateSemanticDomain(SemanticDomain semanticDomain)
     {

@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Microsoft.Extensions.Logging;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
@@ -21,9 +20,13 @@ internal class SnapshotWorker : ISnapshotView
     private readonly ILogger _logger;
     /// <summary>each entity's newest snapshot so far in this replay</summary>
     private readonly Dictionary<Guid, ObjectSnapshot> _latestSnapshots = [];
+    /// <summary>has every snapshot of <see cref="_latestSnapshots"/></summary>
+    private readonly SnapshotIndex _index = new();
     /// <summary>superseded snapshots the policy says must still be persisted</summary>
     private readonly List<ObjectSnapshot> _keptSupersededSnapshots = [];
     private readonly Dictionary<Guid, ObjectSnapshot?> _baselineSnapshots = [];
+    /// <summary>what a failure is blamed on</summary>
+    private (Commit Commit, ChangeEntity<IChange> Change)? _applying;
 
     /// <param name="baseline">the snapshots the commits are applied on top of</param>
     /// <param name="policy">which commits throw <see cref="CommitValidationException"/> when a change targets an
@@ -46,7 +49,7 @@ internal class SnapshotWorker : ISnapshotView
     {
         if (commits.Count == 0) return baseline;
         var worker = new SnapshotWorker(baseline, commits, crdtConfig, logger, ReplayPolicy.Lenient);
-        await worker.ApplyCommitChanges();
+        await worker.Replay();
         return worker;
     }
 
@@ -59,7 +62,7 @@ internal class SnapshotWorker : ISnapshotView
         ISnapshotView baseline, SortedSet<Commit> commits, HarmonyConfig crdtConfig, ILogger logger, ReplayPolicy policy = default)
     {
         var worker = new SnapshotWorker(baseline, commits, crdtConfig, logger, policy);
-        await worker.ApplyCommitChanges();
+        await worker.Replay();
         IReadOnlyList<ObjectSnapshot> snapshots = [.. worker._keptSupersededSnapshots, .. worker._latestSnapshots.Values];
         return new ReplayResult(snapshots, worker._checkpointPolicy.CheckpointFlags(), worker._baselineSnapshots);
     }
@@ -78,12 +81,43 @@ internal class SnapshotWorker : ISnapshotView
         }
     }
 
+    private async ValueTask Replay()
+    {
+        try
+        {
+            await ApplyCommitChanges();
+        }
+        catch (Exception e) when (_applying is not null)
+        {
+            var (commit, commitChange) = _applying.Value;
+            NameFailedChange(e, commit, commitChange);
+            throw; // the same exception, callers may catch its type
+        }
+    }
+
+    /// <summary>
+    /// Only ids and type names, because the exception's message could quote what a user wrote.
+    /// </summary>
+    private void NameFailedChange(Exception exception, Commit commit, ChangeEntity<IChange> commitChange)
+    {
+        var changeType = _crdtConfig.ChangeTypeName(commitChange.Change);
+        _logger.LogError(
+            "{ExceptionType} while applying change {ChangeType} at index {Index} of commit {CommitId} to entity {EntityId}",
+            exception.GetType().Name, changeType, commitChange.Index, commit.Id, commitChange.EntityId);
+        if (exception.Data.IsReadOnly) return;
+        exception.Data["Harmony.CommitId"] = commit.Id;
+        exception.Data["Harmony.ChangeIndex"] = commitChange.Index;
+        exception.Data["Harmony.ChangeType"] = changeType;
+        exception.Data["Harmony.EntityId"] = commitChange.EntityId;
+    }
+
     private async ValueTask ApplyCommitChanges()
     {
         foreach (var commit in _batchCommits)
         {
             foreach (var commitChange in commit.ChangeEntities.OrderBy(c => c.Index))
             {
+                _applying = (commit, commitChange);
                 var prevSnapshot = await GetAsync(commitChange.EntityId);
                 var changeContext = new ChangeContext(commit, this, _crdtConfig);
                 if (prevSnapshot is not null && !DeclaredTypeMatches(commitChange.Change, prevSnapshot))
@@ -212,7 +246,7 @@ internal class SnapshotWorker : ISnapshotView
     {
         // Including deleted shouldn't be necessary, because change objects are responsible for not adding references to deleted entities.
         // But maybe it's a good fallback.
-        var toRemoveRefFrom = await ((ISnapshotView)this).WhereReferences(deletedEntityId, includeDeleted: true)
+        var toRemoveRefFrom = await WhereReferences(deletedEntityId, includeDeleted: true)
             .Select(s => s.EntityId)
             .ToArrayAsync();
         // incremental replay and regeneration list snapshots in different orders; sorting makes them cascade alike
@@ -257,6 +291,7 @@ internal class SnapshotWorker : ISnapshotView
         }
 
         _latestSnapshots[newSnapshot.EntityId] = newSnapshot;
+        _index.Add(newSnapshot);
     }
 
     public async ValueTask<ObjectSnapshot?> GetAsync(Guid entityId)
@@ -269,18 +304,24 @@ internal class SnapshotWorker : ISnapshotView
         return await _baseline.GetAsync(entityId);
     }
 
-    public async IAsyncEnumerable<ObjectSnapshot> Where(Expression<Func<ObjectSnapshot, bool>> predicateExpression,
-        CandidateFilter? candidates = null)
-    {
-        var predicate = predicateExpression.Compile();
+    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted) =>
+        Merge(_index.Referencing(entityId), s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId),
+            _baseline.WhereReferences(entityId, includeDeleted));
 
+    public IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted) =>
+        Merge(_index.OfType(typeName), s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName,
+            _baseline.WhereTypeName(typeName, includeDeleted));
+
+    private async IAsyncEnumerable<ObjectSnapshot> Merge(IReadOnlyCollection<Guid> candidates, Func<ObjectSnapshot, bool> matches,
+        IAsyncEnumerable<ObjectSnapshot> fromBaseline)
+    {
         // this run's snapshots first, so we don't return an out of date copy of an entity we've already updated
-        foreach (var snapshot in _latestSnapshots.Values.Where(predicate))
+        foreach (var entityId in candidates)
         {
-            yield return snapshot;
+            if (_latestSnapshots[entityId] is var snapshot && matches(snapshot)) yield return snapshot;
         }
 
-        await foreach (var snapshot in _baseline.Where(predicateExpression, candidates))
+        await foreach (var snapshot in fromBaseline)
         {
             if (_latestSnapshots.ContainsKey(snapshot.EntityId)) continue;
             yield return snapshot;

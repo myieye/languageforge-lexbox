@@ -1,6 +1,7 @@
 <script lang="ts">
   import {t} from 'svelte-i18n-lingui';
   import {Button} from '$lib/components/ui/button';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import * as Dialog from '$lib/components/ui/dialog';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import {watch} from 'runed';
@@ -9,7 +10,7 @@
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {UploadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/UploadFileResult';
   import {AppNotification} from '$lib/notifications/notifications';
-  import type {Snippet} from 'svelte';
+  import {tick, type Snippet} from 'svelte';
   import {cn} from '$lib/utils';
   import {generatedMediaFilename} from '$lib/utils/media-filename';
 
@@ -19,6 +20,8 @@
     fieldId = undefined,
     wsId = undefined,
     onSubmit = () => {},
+    canSave = true,
+    getFocusTarget = undefined,
     children = undefined,
   }: {
     open: boolean;
@@ -26,15 +29,48 @@
     fieldId?: string;
     wsId?: string;
     onSubmit?: (audioId: string) => void;
+    /** False once the field is read-only or gone. The dialog stays, so the audio can still be downloaded */
+    canSave?: boolean;
+    /** Gets the focus when the dialog closes. Without it nothing does, because the record button takes it too early */
+    getFocusTarget?: () => HTMLElement | null;
     children?: Snippet;
   } = $props();
-  useBackHandler({addToStack: () => open, onBack: () => (open = false), key: 'audio-dialog'});
   const api = useMiniLcmApi();
 
   let submitting = $state(false);
+  let recording = $state(false);
   let selectedFile = $state<File>();
   let finalAudio = $state<File>();
   const tooBig = $derived((finalAudio?.size ?? 0) > 10 * 1024 * 1024);
+
+  let confirmingDiscard = $state(false);
+  let ignoredBacks = $state(0);
+  // Back takes this dialog off the back stack, so it has to go on again if the user stays
+  useBackHandler({
+    addToStack: () => ignoredBacks >= 0 && open && !confirmingDiscard,
+    onBack: () => {
+      if (submitting) ignoredBacks++;
+      else leave();
+    },
+    key: 'audio-dialog',
+  });
+  useBackHandler({
+    addToStack: () => confirmingDiscard,
+    onBack: () => (confirmingDiscard = false),
+    key: 'discard-audio-dialog',
+  });
+
+  /** Leaving without pressing a button can be a slip, and a recording can't be typed again */
+  function leave() {
+    if (submitting) return; // saving can't be stopped, and if it fails the audio must still be here
+    if (selectedFile || recording) confirmingDiscard = true;
+    else open = false;
+  }
+
+  function setOpen(value: boolean) {
+    if (value) open = true;
+    else leave();
+  }
 
   watch(
     () => open,
@@ -62,18 +98,24 @@
   function clearAudio() {
     selectedFile = undefined;
     submitting = false;
+    recording = false;
+    confirmingDiscard = false;
   }
 
   async function submitAudio() {
-    if (!selectedFile) throw new Error('No audio to upload');
+    const file = selectedFile;
+    if (!file) throw new Error('No audio to upload');
+    // Someone can cancel during the upload, and even open the dialog again for another field
+    const isCurrent = () => selectedFile === file;
 
     submitting = true;
     try {
       const audioId = await uploadAudio();
+      if (!isCurrent() || !canSave) return;
       onSubmit(audioId);
       close();
     } finally {
-      submitting = false;
+      if (isCurrent()) submitting = false;
     }
   }
 
@@ -142,36 +184,61 @@
     return 'bin';
   }
 
+  async function returnFocus() {
+    await tick(); // the field swaps its button when it gets audio
+    getFocusTarget?.()?.focus();
+  }
+
   function onDiscard() {
     selectedFile = undefined;
   }
 </script>
 
-<Dialog.Root bind:open>
+<Dialog.Root bind:open={() => open, setOpen}>
   <Dialog.DialogContent
+    hideClose={submitting}
     onOpenAutoFocus={(e) => e.preventDefault()}
+    onCloseAutoFocus={returnFocus}
     class={cn('sm:min-h-[min(calc(100%-16px),30rem)]', children ? 'grid-rows-[auto_auto_1fr]' : 'grid-rows-[auto_1fr]')}
   >
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{title || $t`Add audio`}</Dialog.DialogTitle>
+      {#if !canSave}
+        <p class="text-destructive" role="alert">
+          {$t`This can't be changed any more, so the audio can't be saved here. Download it to keep it.`}
+        </p>
+      {/if}
     </Dialog.DialogHeader>
     {#if children}
       <!-- Ensure children only occupy 1 grid row -->
       <div>{@render children?.()}</div>
     {/if}
     {#if !selectedFile}
-      <AudioProvider {onFileSelected} {onRecordingComplete} />
+      <AudioProvider {onFileSelected} {onRecordingComplete} bind:recording />
     {:else}
-      <AudioEditor audio={selectedFile} bind:finalAudio {onDiscard} />
+      <AudioEditor audio={selectedFile} bind:finalAudio {onDiscard} saving={submitting} />
       {#if tooBig}
         <p class="text-destructive text-lg text-end">{$t`File too big`}</p>
       {/if}
       <Dialog.DialogFooter>
-        <Button onclick={() => (open = false)} variant="secondary">{$t`Cancel`}</Button>
-        <Button onclick={() => submitAudio()} disabled={tooBig || !finalAudio} loading={submitting}>
+        <Button onclick={() => (open = false)} disabled={submitting} variant="secondary">{$t`Cancel`}</Button>
+        <Button onclick={() => submitAudio()} disabled={tooBig || !finalAudio || !canSave} loading={submitting}>
           {$t`Save audio`}
         </Button>
       </Dialog.DialogFooter>
     {/if}
   </Dialog.DialogContent>
 </Dialog.Root>
+
+<AlertDialog.Root bind:open={confirmingDiscard}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>{$t`Discard this audio?`}</AlertDialog.Title>
+    </AlertDialog.Header>
+    <AlertDialog.Description>{$t`It hasn't been saved yet.`}</AlertDialog.Description>
+    <AlertDialog.Footer>
+      <Button onclick={() => (confirmingDiscard = false)} variant="secondary">{$t`Don't discard`}</Button>
+      <Button onclick={() => (open = false)} variant="destructive">{$t`Discard`}</Button>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>

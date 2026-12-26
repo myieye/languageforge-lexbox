@@ -10,7 +10,8 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import type {ReadonlyDeep} from 'type-fest';
   import {useLinkedEntries} from '../linked-entries.svelte';
-  import {linkLabel, senseLabelInEntry} from '../sense-ref';
+  import {useRefuseLink} from '../link-loops';
+  import {linkLabelParts, type LinkLabelParts} from '../sense-ref';
 
   type Props = {
     value: IComplexFormComponent[];
@@ -28,15 +29,18 @@
 
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
+  const refuseLink = useRefuseLink();
   const linkedEntries = useLinkedEntries(() => value.map(c => c.componentEntryId));
 
-  function componentLabel(component: IComplexFormComponent): string | undefined {
+  function componentLabel(component: IComplexFormComponent): LinkLabelParts {
     const componentEntry = linkedEntries.get(component.componentEntryId);
-    if (!componentEntry) return component.componentHeadword;
-    return linkLabel(
-      writingSystemService.viewBestHeadwordWithHomograph(componentEntry, viewService.currentView),
-      senseLabelInEntry(writingSystemService, viewService.currentView, componentEntry, component.componentSenseId),
-    );
+    return componentEntry
+      ? linkLabelParts(writingSystemService, viewService.currentView, componentEntry, component.componentSenseId)
+      : {headword: component.componentHeadword};
+  }
+
+  function refuse({entry: picked, sense}: EntrySenseSelection) {
+    return refuseLink({fromId: entry.id, toId: picked.id, picked, sense});
   }
 
   function addComponent(selection: EntrySenseSelection) {
@@ -65,9 +69,9 @@
   }
 </script>
 
-<EntryOrSenseItemList bind:items={value} {readonly} orderable {onchange} getEntryId={(e) => e.componentEntryId} getHeadword={componentLabel}>
+<EntryOrSenseItemList bind:items={value} {readonly} orderable {onchange} getEntryId={(e) => e.componentEntryId} getLabel={componentLabel}>
   {#snippet actions()}
-    <EntryOrSensePicker title={$t`Add component`} pick={(e) => addComponent(e)}
+    <EntryOrSensePicker title={$t`Add component`} {refuse} pick={(e) => addComponent(e)}
       {disableEntry} {disableSense}>
       {#snippet trigger({ props })}
         <Button {...props} icon="i-mdi-plus" size="xs">

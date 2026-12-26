@@ -282,6 +282,22 @@ public abstract class PictureTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task UpdatePicture_ReplacingAFileThatAnotherPictureUses_LeavesThatPictureAlone()
+    {
+        var other = await CreatePicture("same file");
+        var newMediaUri = await SavePictureFile();
+        var before = await Api.GetPicture(_entryId, _senseId, _pictureId);
+        before.Should().NotBeNull();
+        var after = before.Copy();
+        after.MediaUri = newMediaUri;
+
+        await Api.UpdatePicture(_entryId, _senseId, before, after);
+
+        (await Api.GetPicture(_entryId, _senseId, _pictureId))!.MediaUri.Should().Be(newMediaUri);
+        (await Api.GetPicture(_entryId, _senseId, other.Id)).Should().BeEquivalentTo(other);
+    }
+
+    [Fact]
     public async Task CreatePicture_WrongEntry_ThrowsWithoutCreating()
     {
         var otherEntryId = Guid.NewGuid();
@@ -312,6 +328,14 @@ public abstract class PictureTestsBase : MiniLcmTestBase
 
         var fetched = await Api.GetPicture(_entryId, _senseId, _pictureId);
         fetched.Should().BeEquivalentTo(before);
+    }
+
+    [Fact]
+    public async Task MovePicture_WithoutNeighbours_KeepsItOnce()
+    {
+        await Api.MovePicture(_entryId, _senseId, _pictureId, new BetweenPosition(null, null));
+
+        (await GetPictureIds()).Should().Equal([_pictureId]);
     }
 
     [Fact]

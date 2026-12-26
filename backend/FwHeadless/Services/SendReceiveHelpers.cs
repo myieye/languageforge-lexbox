@@ -1,3 +1,4 @@
+using System.Globalization;
 using Chorus.VcsDrivers.Mercurial;
 using FwDataMiniLcmBridge;
 using SIL.Progress;
@@ -53,6 +54,12 @@ public static class SendReceiveHelpers
         private const string SUCCESS_INDICATOR = "Clone success";
 
         /// <summary>
+        /// LfMergeBridge stops some Send/Receives before it commits, e.g. when the project was migrated to a newer FieldWorks version.
+        /// It only says so in the output, and not as an error in the progress.
+        /// </summary>
+        private const string SyncFailureIndicator = "Sync failure";
+
+        /// <summary>
         /// Indicates if the operation succeeded.
         ///
         /// Not all errors are fatal. E.g. This logged exception:
@@ -61,7 +68,7 @@ public static class SendReceiveHelpers
         /// https://github.com/sillsdev/libpalaso/blob/a8fcda92501e349ac23db6dba179322eca7fe561/SIL.Core/Progress/MultiProgress.cs#L168
         /// ...even though the exception does not prevent success.
         /// </summary>
-        public bool Success => !InternalServerError && (!ErrorEncountered ||
+        public bool Success => !InternalServerError && !Output.Contains(SyncFailureIndicator, StringComparison.Ordinal) && (!ErrorEncountered ||
             Output.Contains(SUCCESS_INDICATOR, StringComparison.Ordinal));
 
         public LfMergeBridgeResult(string output, IProgress progress) : this(output)
@@ -147,6 +154,70 @@ public static class SendReceiveHelpers
         return lines.Count();
     }
 
+    public static Task<bool> ContainsCommit(string folder, string commitMessage, IProgress? progress = null) =>
+        // When a commit doesn't pass validation, Chorus undoes it with a second commit on top. The first one stays in the history.
+        HasRevision($"ancestors(.) and desc('{commitMessage}') and not parents(ancestors(.) and desc('Backout due to validation failure'))", folder, progress);
+
+    public static async Task<bool> EverHadCommit(string folder, string commitMessage, IProgress? progress = null) =>
+        // LfMergeBridge handles a missing repository itself
+        Directory.Exists(Path.Join(folder, ".hg")) && await HasRevision($"desc('{commitMessage}')", folder, progress);
+
+    private static async Task<bool> HasRevision(string revisions, string folder, IProgress? progress)
+    {
+        using var activity = FwHeadlessActivitySource.Value.StartActivity();
+        activity?.SetTag("app.folder", folder);
+        var result = await Task.Run(() => HgRunner.Run($"hg log -r {EscapeShellArg(revisions)} -T \"node: {{node}}\\n\"", folder, 60, progress ?? new NullProgress()));
+        if (result.ExitCode != 0) throw new InvalidOperationException($"Failed to look for a commit, exit code {result.ExitCode}: {result.StandardError}");
+        return result.StandardOutput.Contains("node: ");
+    }
+
+    /// <summary>
+    /// Leaves out our own commits that were never pushed: a backup of the repository on Lexbox can't have those.
+    /// </summary>
+    public static Task<string[]> GetSharedHeads(string folder, IProgress? progress = null) =>
+        FindCommits(folder, "heads(ancestors(.) and public())", progress);
+
+    public static async Task<bool> BuildsOn(string folder, string[] commits, IProgress? progress = null)
+    {
+        // id() finds nothing if there is no such commit, where a plain hash would be an error
+        var revisions = string.Join(" or ", commits.Select(commit => $"id({commit})"));
+        return commits.Length > 0 && (await FindCommits(folder, $"ancestors(.) and ({revisions})", progress)).Length == commits.Length;
+    }
+
+    private static async Task<string[]> FindCommits(string folder, string revisions, IProgress? progress)
+    {
+        using var activity = FwHeadlessActivitySource.Value.StartActivity();
+        activity?.SetTag("app.folder", folder);
+        // Otherwise hg would use a repository in a folder above
+        if (!Directory.Exists(Path.Join(folder, ".hg"))) throw new InvalidOperationException($"There is no hg repository in {folder}");
+        var result = await Task.Run(() => HgRunner.Run($"hg log -r {EscapeShellArg(revisions)} -T \"node: {{node}}\\n\"", folder, 60, progress ?? new NullProgress()));
+        if (result.ExitCode != 0) throw new InvalidOperationException($"Failed to look for commits, exit code {result.ExitCode}: {result.StandardError}");
+        return [.. result.StandardOutput.Split('\n').Where(line => line.StartsWith("node: ")).Select(line => line["node: ".Length..].Trim())];
+    }
+
+    /// <summary>
+    /// Whether FieldWorks users have moved on to a branch with a newer model than ours. LfMergeBridge refuses to work then,
+    /// but only in a Send/Receive that pulls something. The next one would commit to the branch that they have left.
+    /// </summary>
+    public static async Task<bool> HasMovedToNewerModel(string folder, string ourBranch, IProgress? progress = null)
+    {
+        // LfMergeBridge handles that itself
+        if (!Directory.Exists(Path.Join(folder, ".hg"))) return false;
+        // Our own commits stay on the old branch, so they say nothing about where the others are
+        var revision = $"max(not user('literal:{HgUsername}'))";
+        var result = await Task.Run(() => HgRunner.Run($"hg log -r {EscapeShellArg(revision)} -T \"branch: {{branch}}\\n\"", folder, 60, progress ?? new NullProgress()));
+        if (result.ExitCode != 0) throw new InvalidOperationException($"Failed to look for the newest branch, exit code {result.ExitCode}: {result.StandardError}");
+        var branch = result.StandardOutput.Split('\n').FirstOrDefault(line => line.StartsWith("branch: "))?["branch: ".Length..].Trim();
+        // Not all branches are model versions: a new repository starts on "default"
+        return decimal.TryParse(branch, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var theirs)
+            && theirs > decimal.Parse(ourBranch, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>A Send/Receive that was stopped or has failed may leave commits like that, which hg doesn't count as incoming</summary>
+    public static async Task<int> CountPulledButNotUpdatedTo(string folder, IProgress progress) =>
+        // Only open heads: a branch that somebody has closed has nothing left to update to
+        (await ExecuteHgSuccess("hg log -r \"(head() and descendants(.) and branch(.)) - . - closed()\" -T x", folder, progress, allowedExitCodes: [0, 255], timeoutSeconds: 60)).Count(c => c == 'x');
+
     public static async Task CommitFile(string filePath, string commitMessage, IProgress? progress = null)
     {
         using var activity = FwHeadlessActivitySource.Value.StartActivity();
@@ -207,6 +278,59 @@ public static class SendReceiveHelpers
         }
     }
 
+    private const string SettingsFolder = "ConfigurationSettings";
+    private const string TrackedSettingsFolder = $"CachedSettings/{SettingsFolder}";
+
+    /// <summary>
+    /// Deletes our copies of settings that a FieldWorks user has deleted. Send/Receive copies new settings from CachedSettings,
+    /// which is in the repository, to the project's own folder, but never deletes any there. The next Send/Receive copies
+    /// everything back, and would add them to the project again.
+    /// <para>
+    /// Only deletes files that a commit below the current one deleted, so all of them can be restored from the history.
+    /// In any doubt it deletes nothing, and never keeps a Send/Receive from running.
+    /// </para>
+    /// </summary>
+    public static async Task RemoveDeletedSettings(string projectFolder, IProgress? progress = null)
+    {
+        progress ??= new NullProgress();
+        try
+        {
+            var settingsFolder = Path.Join(projectFolder, SettingsFolder);
+            if (!Directory.Exists(settingsFolder) || !Directory.Exists(Path.Join(projectFolder, ".hg"))) return;
+
+            var tracked = await ListLines($"hg files -r . -T \"{{path}}\\n\" \"path:{TrackedSettingsFolder}\"", projectFolder, progress, noneExitCode: 1);
+            var files = Directory.EnumerateFiles(settingsFolder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
+                .Select(file => $"{TrackedSettingsFolder}/{Path.GetRelativePath(settingsFolder, file).Replace(Path.DirectorySeparatorChar, '/')}")
+                .ToHashSet();
+            // A name that differs only in case could be the same file, unless both are there. Sending both would keep everyone
+            // on Windows from getting anything, because Mercurial can't write both there.
+            var maybeSameFile = tracked.Where(file => !files.Contains(file)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var untracked = files.Where(file => !tracked.Contains(file) && !maybeSameFile.Contains(file)).ToArray();
+            if (untracked.Length == 0) return;
+
+            // An interrupted merge. The next Send/Receive has to sort that out first.
+            if ((await ListLines("hg log -r \"parents()\" -T \"{node}\\n\"", projectFolder, progress)).Count != 1) return;
+
+            var deleted = await ListLines($"hg log -r \"ancestors(.) and removes('glob:{TrackedSettingsFolder}/**')\" -T \"{{file_dels % '{{file}}\\n'}}\"", projectFolder, progress);
+            foreach (var file in untracked.Where(deleted.Contains).Select(file => file[(TrackedSettingsFolder.Length + 1)..]))
+            {
+                File.Delete(Path.Join(settingsFolder, file));
+                progress.WriteMessage("Removed {0}/{1}, because it was deleted in FieldWorks", SettingsFolder, file);
+            }
+        }
+        catch (Exception e)
+        {
+            progress.WriteWarning("Couldn't look for settings that were deleted in FieldWorks: {0}", e);
+        }
+    }
+
+    private static async Task<HashSet<string>> ListLines(string cmd, string folder, IProgress progress, int noneExitCode = 0)
+    {
+        var result = await Task.Run(() => HgRunner.Run(cmd, folder, 60, progress));
+        if (result.ExitCode != 0 && result.ExitCode != noneExitCode) throw new InvalidOperationException($"{cmd} failed, exit code {result.ExitCode}: {result.StandardError}");
+        return [.. result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+    }
+
     private static string EscapeShellArg(string arg)
     {
         var quote = """
@@ -220,9 +344,9 @@ public static class SendReceiveHelpers
         return $"{quote}{escaped}{quote}";
     }
 
-    private static async Task ExecuteHgSuccess(string cmd, string folder, IProgress? progress = null, int[]? allowedExitCodes = null)
+    private static async Task<string> ExecuteHgSuccess(string cmd, string folder, IProgress? progress = null, int[]? allowedExitCodes = null, int timeoutSeconds = 5)
     {
-        var result = await Task.Run(() => HgRunner.Run(cmd, folder, 5, progress));
+        var result = await Task.Run(() => HgRunner.Run(cmd, folder, timeoutSeconds, progress));
         //not using HgRepository because it does not fail when exit code is 1 because that means not added.
         if (!(allowedExitCodes ?? [0]).Contains(result.ExitCode))
         {
@@ -234,6 +358,124 @@ public static class SendReceiveHelpers
                                  error: {result.StandardError}
                                  """);
         }
+        return result.StandardOutput;
+    }
+
+    /// <summary>
+    /// Has the revision that the project was at before a Send/Receive, until one has got to its end.
+    /// If it's empty, a recovery was stopped, and the fwdata file has to be rebuilt in any case.
+    /// </summary>
+    private static string UnfinishedSendReceivePath(string folder) => Path.Join(folder, ".hg", "unfinished-send-receive");
+
+    private static async Task<string[]> CheckedOutRevisions(string folder, IProgress progress) =>
+        (await ExecuteHgSuccess("hg parents -T \"{node}\\n\"", folder, progress, timeoutSeconds: 60))
+        .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    // hg has the revision here that it is updating to or merging
+    private static string UpdateStatePath(string folder) => Path.Join(folder, ".hg", "updatestate");
+
+    private static async Task<bool> HgWasStoppedWhileItChangedFiles(string folder, IProgress progress) =>
+        (await CheckedOutRevisions(folder, progress)).Length > 1 || File.Exists(UpdateStatePath(folder));
+
+    // LfMergeBridge writes over the file that is there, and may be stopped halfway
+    private static bool HasWholeFwData(FwDataProject project)
+    {
+        if (!File.Exists(project.FilePath)) return false;
+        using var file = File.OpenRead(project.FilePath);
+        file.Seek(-Math.Min(file.Length, 100), SeekOrigin.End);
+        return new StreamReader(file).ReadToEnd().TrimEnd().EndsWith("</languageproject>", StringComparison.Ordinal);
+    }
+
+    // Uploaded files are committed at any time, so a new revision alone doesn't say that LfMergeBridge has committed or updated the others
+    private static async Task<bool> HasOtherFilesThan(string revision, string folder, IProgress progress)
+    {
+        var result = await Task.Run(() => HgRunner.Run($"hg status --rev {EscapeShellArg(revision)} --rev . -X LinkedFiles", folder, 60, progress));
+        if (result.ExitCode == 0) return !string.IsNullOrWhiteSpace(result.StandardOutput);
+        if (result.StandardError.Contains("unknown revision", StringComparison.Ordinal)) return true;
+        // Rebuilding the file could lose changes, so rather try again at the next sync
+        throw new InvalidOperationException($"Can't tell what the interrupted Send/Receive has changed: hg status exited with {result.ExitCode}. {result.StandardError}");
+    }
+
+    /// <summary>
+    /// LfMergeBridge first merges or updates the files in hg, and then rebuilds the fwdata file from them. If it was stopped in between, the fwdata file is still
+    /// the old one, and the next Send/Receive would write that over what FieldWorks users have sent. So this rebuilds the file.
+    /// Call it before anything is saved to FwData: whatever isn't committed gets lost.
+    /// </summary>
+    /// <returns>Whether the file was rebuilt</returns>
+    public static async Task<bool> RecoverInterruptedSendReceive(FwDataProject project, string fdoDataModelVersion = "7000072", IProgress? progress = null)
+    {
+        var folder = project.ProjectFolder;
+        // LfMergeBridge handles that itself
+        if (!Directory.Exists(Path.Join(folder, ".hg"))) return false;
+        progress ??= new NullProgress();
+
+        var unfinished = UnfinishedSendReceivePath(folder);
+        if (!File.Exists(unfinished))
+        {
+            // The version that ran before this one may not have written the file. Without a fwdata file, the project would be cloned again,
+            // and this repository deleted, with everything that isn't sent yet.
+            if (HasWholeFwData(project) && !await HgWasStoppedWhileItChangedFiles(folder, progress)) return false;
+            await File.WriteAllTextAsync(unfinished, "");
+        }
+
+        string revisionBefore;
+        // Fails if a Send/Receive is still running
+        using (var reader = new StreamReader(new FileStream(unfinished, FileMode.Open, FileAccess.ReadWrite, FileShare.None)))
+        {
+            revisionBefore = (await reader.ReadToEndAsync()).Trim();
+        }
+        // As at the start of a Send/Receive. But Chorus takes it for a failure if there was something to recover.
+        await Task.Run(() => new HgRepository(folder, progress).RemoveOldLocks());
+        await ExecuteHgSuccess("hg recover", folder, progress, allowedExitCodes: [0, 1], timeoutSeconds: 600);
+        // LfMergeBridge commits before it merges or updates, so then nothing is uncommitted. Otherwise the fwdata file may have the only copy of our changes.
+        var mustRebuild = revisionBefore == "" || !HasWholeFwData(project)
+            || await HgWasStoppedWhileItChangedFiles(folder, progress)
+            || await HasOtherFilesThan(revisionBefore, folder, progress);
+        if (mustRebuild)
+        {
+            await File.WriteAllTextAsync(unfinished, "");
+            await RebuildFwData(folder, fdoDataModelVersion, progress);
+        }
+        // LfMergeBridge deletes an empty repository
+        if (File.Exists(unfinished)) File.Delete(unfinished);
+        return mustRebuild;
+    }
+
+    // LfMergeBridge would delete the project folder instead of rebuilding the file
+    private static async Task ThrowIfProjectHasNewerModel(string folder, string fdoDataModelVersion, IProgress progress)
+    {
+        var branch = (await ExecuteHgSuccess("hg log -r \"max(head())\" -T \"{branch}\"", folder, progress, timeoutSeconds: 60)).Trim();
+        // Not all branches are model versions: a new repository starts on "default"
+        if (decimal.TryParse(branch, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var theirs)
+            && theirs > decimal.Parse($"7500002.{fdoDataModelVersion}", CultureInfo.InvariantCulture))
+        {
+            throw new SendReceiveException("Can't rebuild the project file after an interrupted Send/Receive, because FieldWorks users have upgraded the project",
+                new LfMergeBridgeResult($"The newest branch is {branch}"));
+        }
+    }
+
+    private static async Task RebuildFwData(string folder, string fdoDataModelVersion, IProgress progress)
+    {
+        await ThrowIfProjectHasNewerModel(folder, fdoDataModelVersion, progress);
+        // After an interrupted clone there may be no revision yet
+        var revision = (await CheckedOutRevisions(folder, progress)).FirstOrDefault() ?? "tip";
+        // If hg was stopped while it wrote a new file, half of that can be left, and would be committed as ours. This replaces it, and the next update removes it.
+        var updateState = UpdateStatePath(folder);
+        if (File.Exists(updateState) && await File.ReadAllTextAsync(updateState) is { Length: 40 } interruptedUpdate)
+            await ExecuteHgSuccess($"hg update --clean {interruptedUpdate}", folder, progress, timeoutSeconds: 600);
+        // Drops a merge that isn't committed. The next Send/Receive does it again.
+        await ExecuteHgSuccess($"hg update --clean {revision}", folder, progress, timeoutSeconds: 600);
+        var result = await CallLfMergeBridge("Language_Forge_Clone", new Dictionary<string, string>
+        {
+            { "fullPathToProject", folder },
+            { "fdoDataModelVersion", fdoDataModelVersion },
+            { "languageDepotRepoName", "LexBox" },
+            { "languageDepotRepoUri", "" },
+            { "deleteRepoIfNoSuchBranch", "false" },
+            { "onlyRepairRepo", "true" },
+            { "user", HgUsername }
+        }, progress);
+        if (!result.Success) throw new SendReceiveException("Failed to rebuild the project file after an interrupted Send/Receive", result);
     }
 
     public static async Task<LfMergeBridgeResult> SendReceive(FwDataProject project, string? projectCode = null, string baseUrl = "http://localhost", SendReceiveAuth? auth = null, string fdoDataModelVersion = "7000072", string? commitMessage = null, IProgress? progress = null)
@@ -258,7 +500,30 @@ public static class SendReceiveHelpers
             { "user", HgUsername }, // Not necessary if username was set at clone time, but why not
         };
         if (commitMessage is not null) flexBridgeOptions["commitMessage"] = commitMessage;
-        return await CallLfMergeBridge("Language_Forge_Send_Receive", flexBridgeOptions, progress);
+        await RemoveDeletedSettings(project.ProjectFolder, progress);
+
+        var unfinished = UnfinishedSendReceivePath(project.ProjectFolder);
+        if (Directory.Exists(Path.GetDirectoryName(unfinished))
+            && (await CheckedOutRevisions(project.ProjectFolder, progress ?? new NullProgress())).FirstOrDefault() is { } revision)
+        {
+            await File.WriteAllTextAsync($"{unfinished}.tmp", revision);
+            File.Move($"{unfinished}.tmp", unfinished, overwrite: true);
+        }
+        LfMergeBridgeResult result;
+        // Open while this runs, which keeps a recovery away. If the process is killed, that ends too.
+        await using (File.Exists(unfinished) ? new FileStream(unfinished, FileMode.Open, FileAccess.Read, FileShare.Read) : null)
+        {
+            result = await CallLfMergeBridge("Language_Forge_Send_Receive", flexBridgeOptions, progress);
+        }
+        // LfMergeBridge only says this at its end. After a failure the fwdata file may be out of date, for example if the disk was full.
+        if (result.Output?.Contains("Sync success", StringComparison.Ordinal) is true)
+        {
+            // It updates only to what it has pulled itself. All our changes are committed now.
+            if (await CountPulledButNotUpdatedTo(project.ProjectFolder, progress ?? new NullProgress()) > 0)
+                await RebuildFwData(project.ProjectFolder, fdoDataModelVersion, progress ?? new NullProgress());
+            File.Delete(unfinished);
+        }
+        return result;
     }
 
     public static async Task<LfMergeBridgeResult> CloneProject(FwDataProject project, string? projectCode = null, string baseUrl = "http://localhost", SendReceiveAuth? auth = null, string fdoDataModelVersion = "7000072", IProgress? progress = null)

@@ -27,6 +27,17 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   make your first edit.
 - [How sync works](/fw-lite/how-sync-works): what happens to your changes, and how they
   reach the rest of your team.
+- [Add and rename parts of speech](/fw-lite/parts-of-speech): when the one you need isn't in
+  the list.
+- [Find a semantic domain](/fw-lite/semantic-domains): search by meaning, name or number.
+- [Link variants of a word](/fw-lite/variants): other spellings, dialect forms and irregular
+  forms.
+- [Discuss words with comments](/fw-lite/comments): ask your team about a word, and keep
+  track of what you haven't read.
+- [See who changed what](/fw-lite/activity): all changes in the project, or the history of
+  one word.
+- [Record audio](/fw-lite/record-audio): turn on recording for a project, and add sound to
+  words.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

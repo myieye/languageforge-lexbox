@@ -199,9 +199,9 @@ describe('tasks service', () => {
         expect(fields.map(f => [f.fieldId, f.writingSystems.map(ws => ws.wsId)])).toStrictEqual([['sentence', ['fr']]]);
       });
 
-      it('filters on the translation text of examples with a sentence', () => {
+      it('filters on examples with a sentence', () => {
         expect(translationTask.gridifyFilter)
-          .toBe('(Senses.ExampleSentences.Sentence[en]!=), Senses.ExampleSentences.Translations.Text[en]=');
+          .toBe('(Senses.ExampleSentences.Sentence[en]!=), Senses.ExampleSentences.SentenceTranslation[en]=');
       });
     });
 
@@ -213,6 +213,14 @@ describe('tasks service', () => {
         const [subject] = TasksService.subjects(senseTask, entry);
         const fields = TasksService.contextFields(senseTask, subject, {vernacular: [vernacularWs], analysis: [analysisWs, fr]});
         expect(fields.map(f => [f.fieldId, f.writingSystems.map(ws => ws.wsId)])).toStrictEqual([['gloss', ['fr']]]);
+      });
+
+      it('knows which context fields hold rich text', () => {
+        const entry = newEntry({senses: [newSense({gloss: {fr: 'mot'}, definition: {fr: {spans: [{text: 'un mot', ws: 'fr'}]}}})]});
+        const [subject] = TasksService.subjects(senseTask, entry);
+        const fr = {...analysisWs, id: 'fr', wsId: 'fr'};
+        const fields = TasksService.contextFields(senseTask, subject, {vernacular: [], analysis: [fr]});
+        expect(fields.map(f => [f.fieldId, f.entity, f.rich])).toStrictEqual([['gloss', 'sense', false], ['definition', 'sense', true]]);
       });
 
       it('should return a sense', () => {

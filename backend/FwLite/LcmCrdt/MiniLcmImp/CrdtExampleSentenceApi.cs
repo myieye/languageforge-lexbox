@@ -19,7 +19,9 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         exampleSentence.Order = await OrderPicker.PickOrder(repo.ExampleSentences.Where(s => s.SenseId == senseId), between);
-        await harmonyChangeWriter.AddChange(new CreateExampleSentenceChange(exampleSentence, senseId));
+        // first, because it gives a new example its id
+        var createChange = new CreateExampleSentenceChange(exampleSentence, senseId);
+        await harmonyChangeWriter.AddChanges([createChange, .. CrdtCustomFieldApi.NewObjectChanges(createChange.EntityId, exampleSentence, await repo.GetKnownCustomFields(exampleSentence))]);
     }
 
     public async Task<ExampleSentence> CreateExampleSentence(Guid entryId,
@@ -143,18 +145,22 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         await harmonyChangeWriter.AddChange(new UpdateTranslationChange(exampleSentenceId, translationId, jsonPatch));
     }
 
+    /// <summary>Both arguments are keyed by example sentence id. Everything is written in one transaction.</summary>
     [Obsolete($"Use {nameof(AddTranslation)} instead")]
-    public async Task SetFirstTranslationIds(IDictionary<Guid, Guid> exampleSentenceIdToTranslationId)
+    public async Task SetMissingTranslationIds(IDictionary<Guid, Guid> firstTranslationIds, ILookup<Guid, Translation> laterTranslations)
     {
-        var changes = exampleSentenceIdToTranslationId
-            .Select(kv => GetSetFirstTranslationIdChange(kv.Key, kv.Value));
+        // first ids first, because removing the empty id would remove those translations too
+        IEnumerable<IChange> changes = firstTranslationIds.Select(kv => GetSetFirstTranslationIdChange(kv.Key, kv.Value));
+        // there is no change for setting the id of a later translation, so it's added again with its id
+        changes = changes.Concat(laterTranslations.SelectMany(example => example
+            .Select(IChange (translation) => new AddTranslationChange(example.Key, translation))
+            .Append(new RemoveTranslationChange(example.Key, Guid.Empty))));
         await harmonyChangeWriter.AddChanges(changes);
 
         static SetFirstTranslationIdChange GetSetFirstTranslationIdChange(Guid exampleSentenceId, Guid translationId)
         {
-            // When calling this, the first translation of the relevant example-sentence should almost definitely
-            // be Translation.MissingTranslationId, which the API maps to the example sentence's DefaultFirstTranslationId.
-            // However, there are edge cases, which are probably valid. See the comment above the caling code in CrdtRepairs.
+            // When calling this, the first translation of the relevant example-sentence should be Translation.MissingTranslationId,
+            // which the API maps to the example sentence's DefaultFirstTranslationId, or have an empty id. See CrdtRepairs.
             if (Translation.IsMissingTranslationId(translationId)) throw new InvalidOperationException("Cannot set the first translation id to the missing id placeholder");
             // We could also validate that translationId is not the default first translation ID,
             // but it doesn't really matter if it is. It would just be unexpected.

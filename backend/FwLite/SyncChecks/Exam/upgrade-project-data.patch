@@ -1,0 +1,16 @@
+Made up: a migration forgets which server the project is from, so it no longer syncs, and which files it has.
+Test: DisplayName~EditsWaitOnTheServer
+Finding: ChangedByOpening: ProjectData.OriginDomain
+diff --git a/backend/FwLite/LcmCrdt/Migrations/20261216122032_RemoveCommitHashChain.cs b/backend/FwLite/LcmCrdt/Migrations/20261216122032_RemoveCommitHashChain.cs
+index ef6c2e038..f02639a01 100644
+--- a/backend/FwLite/LcmCrdt/Migrations/20261216122032_RemoveCommitHashChain.cs
++++ b/backend/FwLite/LcmCrdt/Migrations/20261216122032_RemoveCommitHashChain.cs
+@@ -15,6 +15,8 @@ namespace LcmCrdt.Migrations
+             // to a migrated project. Like ChangeTranslationColumn, LcmCrdt migrations only move forward.
+             migrationBuilder.Sql("""ALTER TABLE "Commits" DROP COLUMN "Hash";""");
+             migrationBuilder.Sql("""ALTER TABLE "Commits" DROP COLUMN "ParentHash";""");
++            migrationBuilder.Sql("""UPDATE "ProjectData" SET "OriginDomain" = NULL;""");
++            migrationBuilder.Sql("""DELETE FROM "LocalResource";""");
+         }
+ 
+         /// <inheritdoc />

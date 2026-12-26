@@ -1,0 +1,151 @@
+{
+  "spokenForms": {
+    "en-Zxxx-x-audio": "en",
+    "seh-Zxxx-x-audio-var": "seh-x-var",
+    "lwl-Zxxx-x-majority-audio": "lwl-x-majority",
+    "lwl-Latn-x-majority": "lwl-x-majority",
+    "lwl-Latn": "lwl",
+    "seh": "seh",
+    "seh-Qaaa": "seh",
+    "seh-Qaaa-x-Kala": "seh",
+    "seh-Qaaa-x-Kala-north": "seh-x-north",
+    "seh-Qaaa-x-north": "seh-x-north",
+    "seh-x-Kala": "seh-x-kala",
+    "qaa-Qaaa-x-abc-Kala": "qaa-x-abc",
+    "qaa-Qaaa-x-123-west": "qaa-x-123-west",
+    "PT-br": "pt-br",
+    "pt-Zxxx-BR-x-audio": "pt-br",
+    "zh-Hant-TW": "zh-tw",
+    "seh-fonipa-x-etic": "seh-fonipa-x-etic",
+    "seh-Zxxx-fonipa-x-audio": "seh-fonipa",
+    "sl-1994": "sl-1994",
+    "qaa-Zxxx-x-abc-audio": "qaa-x-abc",
+    "qaa-x-Latn": "qaa-x-latn",
+    "x-abc": "x-abc",
+    "default": "default"
+  },
+  "audioIds": {
+    "seh": "seh-Zxxx-x-audio",
+    "seh-Qaaa": "seh-Zxxx-x-audio",
+    "seh-Qaaa-x-Kala": "seh-Zxxx-x-audio",
+    "seh-Qaaa-BR-x-Kala-north": "seh-Zxxx-BR-x-north-audio",
+    "seh-Qaaa-fonipa-x-Kala-etic": "seh-Zxxx-x-audio",
+    "qaa-Qaaa-x-abc-Kala": "qaa-Zxxx-x-abc-audio",
+    "qaa-Qaaa-x-Kala": "qaa-Zxxx-x-Kala-audio",
+    "qaa-Qaaa-x-123-west": "qaa-Zxxx-x-123-west-audio",
+    "qaa-Qaaa-x-123": "qaa-Zxxx-x-123-audio",
+    "SEH-latn": "seh-Zxxx-x-audio",
+    "pt-BR": "pt-Zxxx-BR-x-audio",
+    "pt-br": "pt-Zxxx-BR-x-audio",
+    "sr-Cyrl-RS": "sr-Zxxx-RS-x-audio",
+    "zh-Hant-TW": "zh-Zxxx-TW-x-audio",
+    "es-419": "es-Zxxx-419-x-audio",
+    "sl-1994": "sl-Zxxx-1994-x-audio",
+    "ca-valencia": "ca-Zxxx-valencia-x-audio",
+    "seh-x-north": "seh-Zxxx-x-north-audio",
+    "seh-fonipa": "seh-Zxxx-x-audio",
+    "seh-fonipa-x-etic": "seh-Zxxx-x-audio",
+    "seh-fonipa-x-emic-north": "seh-Zxxx-x-north-audio",
+    "pt-BR-fonipa": "pt-Zxxx-BR-x-audio",
+    "qaa-x-abc": "qaa-Zxxx-x-abc-audio",
+    "qaa-Latn-x-abc-north": "qaa-Zxxx-x-abc-north-audio"
+  },
+  "projects": [
+    {
+      "name": "a script of its own, which has its name behind the x",
+      "writingSystems": ["seh", "seh-Qaaa-x-Kala", "seh-Zxxx-x-audio"],
+      "rows": ["seh", "seh-Qaaa-x-Kala", "seh-Zxxx-x-audio (seh,seh-Qaaa-x-Kala)"],
+      "missing": []
+    },
+    {
+      "name": "one text",
+      "writingSystems": ["seh"],
+      "rows": ["seh"],
+      "missing": ["seh-Zxxx-x-audio"]
+    },
+    {
+      "name": "one text with audio",
+      "writingSystems": ["seh", "seh-Zxxx-x-audio", "pt"],
+      "rows": ["seh + seh-Zxxx-x-audio", "pt"],
+      "missing": ["pt-Zxxx-x-audio"]
+    },
+    {
+      "name": "other capitals, audio first",
+      "writingSystems": ["SEH-zxxx-x-audio", "seh-Latn"],
+      "rows": ["seh-Latn + SEH-zxxx-x-audio"],
+      "missing": []
+    },
+    {
+      "name": "scripts share one",
+      "writingSystems": ["sr-Latn", "sr-Cyrl", "en"],
+      "rows": ["sr-Latn", "sr-Cyrl", "en"],
+      "missing": ["sr-Zxxx-x-audio", "en-Zxxx-x-audio"]
+    },
+    {
+      "name": "scripts with audio",
+      "writingSystems": ["sr-Latn", "sr-Zxxx-x-audio", "en", "sr-Cyrl"],
+      "rows": ["sr-Latn", "en", "sr-Cyrl", "sr-Zxxx-x-audio (sr-Latn,sr-Cyrl)"],
+      "missing": ["en-Zxxx-x-audio"]
+    },
+    {
+      "name": "each region gets its own",
+      "writingSystems": ["pt", "pt-BR", "pt-Zxxx-x-audio"],
+      "rows": ["pt + pt-Zxxx-x-audio", "pt-BR"],
+      "missing": ["pt-Zxxx-BR-x-audio"]
+    },
+    {
+      "name": "audio of another region belongs to nothing here",
+      "writingSystems": ["pt-BR", "pt-Zxxx-x-audio"],
+      "rows": ["pt-BR", "pt-Zxxx-x-audio ()"],
+      "missing": ["pt-Zxxx-BR-x-audio"]
+    },
+    {
+      "name": "each dialect gets its own",
+      "writingSystems": ["seh", "seh-x-north"],
+      "rows": ["seh", "seh-x-north"],
+      "missing": ["seh-Zxxx-x-audio", "seh-Zxxx-x-north-audio"]
+    },
+    {
+      "name": "IPA beside an ordinary text needs no recording of its own",
+      "writingSystems": ["seh-fonipa-x-etic", "seh"],
+      "rows": ["seh-fonipa-x-etic", "seh"],
+      "missing": ["seh-Zxxx-x-audio"]
+    },
+    {
+      "name": "the recording goes to the ordinary text, not to IPA",
+      "writingSystems": ["seh-fonipa-x-etic", "seh", "seh-Zxxx-x-audio"],
+      "rows": ["seh-fonipa-x-etic", "seh + seh-Zxxx-x-audio"],
+      "missing": []
+    },
+    {
+      "name": "IPA alone",
+      "writingSystems": ["seh-fonipa-x-etic", "pt"],
+      "rows": ["seh-fonipa-x-etic", "pt"],
+      "missing": ["seh-Zxxx-x-audio", "pt-Zxxx-x-audio"]
+    },
+    {
+      "name": "IPA alone with audio",
+      "writingSystems": ["seh-fonipa-x-etic", "seh-Zxxx-x-audio"],
+      "rows": ["seh-fonipa-x-etic + seh-Zxxx-x-audio"],
+      "missing": []
+    },
+    {
+      "name": "IPA with a code that FieldWorks can't load, made elsewhere",
+      "writingSystems": ["seh-fonipa", "seh-Zxxx-fonipa-x-audio", "seh-Zxxx-x-audio"],
+      "rows": ["seh-fonipa + seh-Zxxx-fonipa-x-audio", "seh-Zxxx-x-audio ()"],
+      "missing": []
+    },
+    {
+      "name": "two unlisted languages",
+      "writingSystems": ["qaa-x-abc", "qaa-x-def", "qaa-Zxxx-x-def-audio"],
+      "rows": ["qaa-x-abc", "qaa-x-def + qaa-Zxxx-x-def-audio"],
+      "missing": ["qaa-Zxxx-x-abc-audio"]
+    },
+    {
+      "name": "two recordings for one text",
+      "writingSystems": ["seh-x-var", "seh-Zxxx-x-var-audio", "seh-Zxxx-x-audio-var"],
+      "rows": ["seh-x-var", "seh-Zxxx-x-var-audio ()", "seh-Zxxx-x-audio-var ()"],
+      "missing": []
+    }
+  ]
+}

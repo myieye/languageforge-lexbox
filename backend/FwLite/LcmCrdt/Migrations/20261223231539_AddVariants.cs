@@ -1,0 +1,113 @@
+using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace LcmCrdt.Migrations;
+
+/// <inheritdoc />
+public partial class _20261223231539_AddVariants : Migration
+{
+    /// <inheritdoc />
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.CreateTable(
+            name: "Variants",
+            columns: table => new
+            {
+                Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                DeletedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
+                VariantEntryId = table.Column<Guid>(type: "TEXT", nullable: false),
+                VariantHeadword = table.Column<string>(type: "TEXT", nullable: true),
+                LinkedEntryId = table.Column<Guid>(type: "TEXT", nullable: true),
+                MainSenseId = table.Column<Guid>(type: "TEXT", nullable: true),
+                MainHeadword = table.Column<string>(type: "TEXT", nullable: true),
+                Types = table.Column<string>(type: "jsonb", nullable: false),
+                HideMinorEntry = table.Column<bool>(type: "INTEGER", nullable: false),
+                Comment = table.Column<string>(type: "jsonb", nullable: false),
+                SnapshotId = table.Column<Guid>(type: "TEXT", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_Variants", x => x.Id);
+                table.ForeignKey(
+                    name: "FK_Variants_Entry_LinkedEntryId",
+                    column: x => x.LinkedEntryId,
+                    principalTable: "Entry",
+                    principalColumn: "Id");
+                table.ForeignKey(
+                    name: "FK_Variants_Entry_VariantEntryId",
+                    column: x => x.VariantEntryId,
+                    principalTable: "Entry",
+                    principalColumn: "Id");
+                table.ForeignKey(
+                    name: "FK_Variants_Sense_MainSenseId",
+                    column: x => x.MainSenseId,
+                    principalTable: "Sense",
+                    principalColumn: "Id");
+                table.ForeignKey(
+                    name: "FK_Variants_Snapshots_SnapshotId",
+                    column: x => x.SnapshotId,
+                    principalTable: "Snapshots",
+                    principalColumn: "Id",
+                    onDelete: ReferentialAction.SetNull);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "VariantType",
+            columns: table => new
+            {
+                Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                Name = table.Column<string>(type: "jsonb", nullable: false),
+                DeletedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
+                SnapshotId = table.Column<Guid>(type: "TEXT", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_VariantType", x => x.Id);
+                table.ForeignKey(
+                    name: "FK_VariantType_Snapshots_SnapshotId",
+                    column: x => x.SnapshotId,
+                    principalTable: "Snapshots",
+                    principalColumn: "Id",
+                    onDelete: ReferentialAction.SetNull);
+            });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Variants_LinkedEntryId",
+            table: "Variants",
+            column: "LinkedEntryId");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Variants_MainSenseId",
+            table: "Variants",
+            column: "MainSenseId");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Variants_SnapshotId",
+            table: "Variants",
+            column: "SnapshotId",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Variants_VariantEntryId",
+            table: "Variants",
+            column: "VariantEntryId");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_VariantType_SnapshotId",
+            table: "VariantType",
+            column: "SnapshotId",
+            unique: true);
+    }
+
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropTable(
+            name: "Variants");
+
+        migrationBuilder.DropTable(
+            name: "VariantType");
+    }
+}

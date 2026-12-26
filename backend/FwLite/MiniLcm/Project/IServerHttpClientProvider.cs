@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MiniLcm.Project;
 
 /// <summary>
@@ -9,6 +11,7 @@ public interface IServerHttpClientProvider
     ValueTask<ConnectionStatus> ConnectionStatus(bool forceRefresh = false);
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ConnectionStatus
 {
     Unknown,

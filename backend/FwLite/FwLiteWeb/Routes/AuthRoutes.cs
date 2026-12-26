@@ -1,7 +1,8 @@
 using System.Security.AccessControl;
+using System.Text;
 using System.Web;
 using FwLiteShared.Auth;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 
 namespace FwLiteWeb.Routes;
@@ -14,22 +15,17 @@ public static class AuthRoutes
         var group = app.MapGroup("/api/auth");
         group.MapGet("/servers", (AuthService authService) => authService.Servers());
         group.MapGet("/login/{authority}",
-            async (AuthService authService, string authority, IOptions<AuthConfig> options, [FromHeader] string referer) =>
+            async (AuthService authService, string authority, IOptions<AuthConfig> options, string? returnUrl) =>
             {
-                var returnUrl = new Uri(referer).PathAndQuery;
-                if (returnUrl.StartsWith("/api/auth/login", StringComparison.Ordinal))
-                {
-                    returnUrl = "/";
-                }
                 if (options.Value.SystemWebViewLogin)
                 {
                     throw new NotSupportedException("System web view login is not supported for this endpoint");
                 }
 
-                return Results.Redirect(await authService.SignInWebApp(options.Value.GetServerByAuthority(authority), returnUrl));
+                return Results.Redirect(await authService.SignInWebApp(options.Value.GetServerByAuthority(authority), SafeReturnUrl(returnUrl)));
             });
-        //separate from /login/{authority}, which redirects the caller's browser and requires a Referer
-        //header; neither applies here, where the server opens the system's default browser itself
+        //separate from /login/{authority}, which redirects the caller's browser. Here the server opens the
+        //system's default browser itself
         group.MapGet("/login-web-view/{authority}",
             // cancellation binds to HttpContext.RequestAborted, so an abandoned sign-in is cancelled, not left running.
             async (AuthService authService, string authority, IOptions<AuthConfig> options, CancellationToken cancellation) =>
@@ -65,5 +61,21 @@ public static class AuthRoutes
                 return Results.Redirect("/");
             });
         return group;
+    }
+
+    //only pages of this app: a login link must not lead to another site, nor back into the login.
+    //ASCII, because the redirect after the login would fail otherwise; a browser's own addresses are
+    public static string SafeReturnUrl(string? returnUrl)
+    {
+        return RedirectHttpResult.IsLocalUrl(returnUrl) && Ascii.IsValid(returnUrl) && returnUrl.StartsWith('/') && !IsApiUrl(returnUrl)
+            ? returnUrl
+            : "/";
+    }
+
+    //compares the path that the request will really have: browsers resolve "/x/../api" and "/x\..\api", the server decodes "/%61pi"
+    private static bool IsApiUrl(string localUrl)
+    {
+        return !Uri.TryCreate("http://localhost" + localUrl, UriKind.Absolute, out var uri)
+            || Uri.UnescapeDataString(uri.AbsolutePath).StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
     }
 }

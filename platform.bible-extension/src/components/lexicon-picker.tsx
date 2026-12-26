@@ -19,6 +19,7 @@ import { type ReactElement, useEffect, useMemo, useState } from 'react';
 import { formatReplacementString, getErrorMessage } from 'platform-bible-utils';
 import { LOCALIZED_STRING_KEYS } from '../types/localized-string-keys';
 import type { DownloadAndSelectResult, DownloadResult } from '../utils/fw-lite-api';
+import { formatLexiconId, lexiconIdOf } from '../utils/lexicon-id';
 import DeleteConfirm from './delete-confirm';
 import LexiconRow from './lexicon-row';
 
@@ -29,7 +30,10 @@ interface LexiconPickerProps {
   remoteProjects?: IProjectModel[];
   /** Whether any Lexbox server is signed in (drives the empty-state hint). */
   signedIn?: boolean;
-  /** The project's applied lexicon, when known; pre-selected and marked with a "Current" badge. */
+  /**
+   * The id of the project's applied lexicon, when known; pre-selected and marked with a "Current"
+   * badge.
+   */
   appliedCode?: string;
   /** The Paratext project's short name, shown in the heading when known. */
   projectName?: string;
@@ -48,14 +52,15 @@ interface LexiconPickerProps {
   selectLexicon: (lexiconCode: string) => Promise<{ cancelled?: boolean }>;
   downloadAndSelect: (authority: string, lexiconCode: string) => Promise<DownloadAndSelectResult>;
   deleteLexicon: (lexiconCode: string) => Promise<void>;
-  onSaved: (name: string, code: string) => void;
+  onSaved: (name: string, lexiconCode: string) => void;
   /** Called when a download starts/ends. */
   onDownloadingChange?: (downloading: boolean) => void;
 }
 
-// Local codes are unique, so a local row's key is its code; remote codes can collide across servers.
+// A FieldWorks and an FW Lite lexicon can have the same code, so a local row's key is its lexicon id;
+// remote codes can collide across servers.
 function keyFor(project: IProjectModel, local: boolean): string {
-  return local ? project.code : `${project.server?.id ?? 'remote'}/${project.code}`;
+  return local ? lexiconIdOf(project) : `${project.server?.id ?? 'remote'}/${project.code}`;
 }
 
 function byName(a: IProjectModel, b: IProjectModel): number {
@@ -94,6 +99,8 @@ export default function LexiconPicker({
   const [error, setError] = useState('');
   const [pendingKey, setPendingKey] = useState('');
   const [busy, setBusy] = useState<'none' | 'saving' | 'downloading'>('none');
+  // Kept apart from the selection, whose row can leave the list during the download.
+  const [downloadingName, setDownloadingName] = useState('');
   const [pendingDelete, setPendingDelete] = useState<IProjectModel | undefined>();
   const [deleting, setDeleting] = useState(false);
   const [deleteNotice, setDeleteNotice] = useState('');
@@ -176,7 +183,7 @@ export default function LexiconPicker({
     const key = keyFor(pendingDelete, true);
     setDeleting(true);
     // eslint-disable-next-line promise/catch-or-return
-    deleteLexicon(pendingDelete.code)
+    deleteLexicon(key)
       .then(() => {
         setDeleteNotice(
           formatReplacementString(localizedStrings['%lexicon_selectLexicon_deletedStatus%'], {
@@ -206,11 +213,11 @@ export default function LexiconPicker({
     if (!needsDownload) {
       setBusy('saving');
       // eslint-disable-next-line promise/catch-or-return
-      selectLexicon(project.code)
+      selectLexicon(selectedKey)
         .then(({ cancelled }) => {
           if (!cancelled) {
-            setPendingKey(project.code);
-            onSaved(name, project.code);
+            setPendingKey(selectedKey);
+            onSaved(name, selectedKey);
           }
           return undefined;
         })
@@ -227,16 +234,17 @@ export default function LexiconPicker({
       setError(localizedStrings['%lexicon_selectLexicon_downloadFailed%']);
       return;
     }
+    setDownloadingName(name);
     setBusy('downloading');
     // eslint-disable-next-line promise/catch-or-return
     downloadAndSelect(authority, project.code)
       .then(({ result, success, cancelled, error: failureError }) => {
         if (cancelled) return undefined;
-        if (success) {
-          // The downloaded lexicon is now a local row, whose key is its code.
-          setPendingKey(project.code);
-          onSaved(name, project.code);
-        }
+        // The downloaded lexicon is now a local row, whose key is its id.
+        const lexiconId = formatLexiconId({ code: project.code, type: 'Harmony' });
+        if (success || result === 'Success' || result === 'AlreadyDownloaded')
+          setPendingKey(lexiconId);
+        if (success) onSaved(name, lexiconId);
         // Prefer the backend's own reason (e.g. a sync failure) when it sent one.
         else setError(failureError || messageForFailure(result));
         return undefined;
@@ -280,8 +288,7 @@ export default function LexiconPicker({
         <div className="tw:flex tw:items-center tw:gap-2">
           <Spinner className="tw:h-4 tw:w-4" />
           <h3 className="tw:font-semibold">
-            {localizedStrings['%lexicon_selectLexicon_downloading%']}{' '}
-            {selected?.project.name || selected?.project.code} ...
+            {localizedStrings['%lexicon_selectLexicon_downloading%']} {downloadingName} ...
           </h3>
         </div>
         <p className="tw:text-sm tw:text-muted-foreground">
@@ -294,8 +301,7 @@ export default function LexiconPicker({
   const hasOptions = entries.size > 0;
   // When the pending pick is the applied lexicon there's nothing to change, so the primary action
   // stays disabled (the "Current" badge already marks it in-list). Remote rows are never applied.
-  const isCurrentSelection =
-    !!selected && !selected.needsDownload && selected.project.code === appliedCode;
+  const isCurrentSelection = !!selected && !selected.needsDownload && selectedKey === appliedCode;
   const confirmLabel = selected?.needsDownload
     ? localizedStrings['%lexicon_selectLexicon_downloadAndUse%']
     : localizedStrings['%lexicon_selectLexicon_use%'];

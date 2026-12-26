@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test, type Locator, type Page} from '@playwright/test';
 
 const tasksUrl = '/testing/project-view/tasks';
 
@@ -81,7 +81,7 @@ test('tasks page: Back skips field picks on desktop but steps out of a field on 
   });
 });
 
-type DoubleSaveWindow = {senseSaves: number, holdIndexLookups?: Promise<void>, releaseIndexLookups?: () => void};
+type DoubleSaveWindow = {saves: number, holdIndexLookups?: Promise<void>, releaseIndexLookups?: () => void};
 
 test('task drawer: Next again while moving to the next entry does not save the subject twice', async ({page}) => {
   await page.goto(`${tasksUrl}?taskId=missing-part-of-speech`);
@@ -89,16 +89,11 @@ test('task drawer: Next again while moving to the next entry does not save the s
   await page.evaluate(async () => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const w = window as unknown as DoubleSaveWindow;
-    w.senseSaves = 0;
-    const updateSense = api.updateSense.bind(api);
-    api.updateSense = async (...args) => {
-      w.senseSaves++;
-      const result = await updateSense(...args);
-      // Like a slow real save: the list drops the saved entry first, so finding the next one asks the api.
-      while ([...document.querySelectorAll('[role=row]')].some(row => row.textContent?.includes('doublesave'))) {
-        await new Promise(resolve => setTimeout(resolve, 50));
-      }
-      return result;
+    w.saves = 0;
+    const updateEntry = api.updateEntry.bind(api);
+    api.updateEntry = async (...args) => {
+      w.saves++;
+      return updateEntry(...args);
     };
     const getEntryIndex = api.getEntryIndex.bind(api);
     api.getEntryIndex = async (...args) => {
@@ -109,7 +104,7 @@ test('task drawer: Next again while moving to the next entry does not save the s
     await api.createEntry({
       id, lexemeForm: {seh: '!!doublesave'}, citationForm: {}, note: {}, literalMeaning: {},
       senses: [{id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
-      components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+      components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
     } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
   });
 
@@ -123,14 +118,18 @@ test('task drawer: Next again while moving to the next entry does not save the s
     const w = window as unknown as DoubleSaveWindow;
     w.holdIndexLookups = new Promise(resolve => w.releaseIndexLookups = resolve);
   });
+  // Saves already, so the list drops the entry and finding the next one asks the api.
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await expect(page.locator('[role=row]').filter({hasText: 'doublesave'})).toHaveCount(0);
   const next = dialog.getByRole('button', {name: 'Next'});
   await next.click();
   await expect(progress).toHaveAttribute('aria-valuetext', '1 of 10 done');
   await next.click();
+  await expect(progress).toHaveAttribute('aria-valuetext', '1 of 10 done');
   await page.evaluate(() => (window as unknown as DoubleSaveWindow).releaseIndexLookups!());
 
   await expect(dialog.getByText('!!doublesave')).toBeHidden();
-  expect(await page.evaluate(() => (window as unknown as DoubleSaveWindow).senseSaves)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as DoubleSaveWindow).saves)).toBe(1);
 });
 
 test('task drawer: a ticked semantic domain is saved by Next and dropped by Skip, with the list still open', async ({page}) => {
@@ -144,7 +143,7 @@ test('task drawer: a ticked semantic domain is saved by Next and dropped by Skip
       await api.createEntry({
         id, lexemeForm: {seh: headword}, citationForm: {}, note: {}, literalMeaning: {},
         senses: [{id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
-        components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+        components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
       } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
       ids.push(id);
     }
@@ -197,7 +196,7 @@ test('task drawer on a phone: a semantic domain picked in the drawer list stays 
     await api.createEntry({
       id, lexemeForm: {seh: '!!phonedomain'}, citationForm: {}, note: {}, literalMeaning: {},
       senses: [{id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
-      components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+      components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
     } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
     return id;
   });
@@ -249,7 +248,7 @@ test('task drawer: a tall entry on a short screen keeps Next on screen', async (
     await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
       id, lexemeForm: {seh: '!!tallentry'}, citationForm: {}, note: {}, literalMeaning: {},
       senses: [sense(), sense()],
-      components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+      components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
     } as unknown as Parameters<typeof window.__PLAYWRIGHT_UTILS__.demoApi.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
   });
 
@@ -264,4 +263,121 @@ test('task drawer: a tall entry on a short screen keeps Next on screen', async (
   await expect(next).toBeInViewport({ratio: 1});
   await next.click();
   await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '1 of 10 done');
+});
+
+/** Leaves these words, with this many meanings each, as the only ones that lack a part of speech. */
+async function leaveWithoutPartOfSpeech(page: Page, words: Record<string, number>) {
+  await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+  await page.evaluate(async (words) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const [noun] = await api.getPartsOfSpeech();
+    const entries = await api.getEntries({offset: 0, count: 5000, filter: {gridifyFilter: 'Senses.PartOfSpeechId='}} as Parameters<typeof api.getEntries>[0]);
+    for (const entry of entries) {
+      await api.updateEntry(entry, {...entry, senses: entry.senses.map(s => ({...s, partOfSpeechId: noun.id, partOfSpeech: noun}))});
+    }
+    for (const [headword, senseCount] of Object.entries(words)) {
+      const id = crypto.randomUUID();
+      function sense() {
+        return {id: crypto.randomUUID(), entryId: id, gloss: {en: 'gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []};
+      }
+      await api.createEntry({
+        id, lexemeForm: {seh: headword}, citationForm: {}, note: {}, literalMeaning: {},
+        senses: Array.from({length: senseCount}, sense),
+        components: [], complexForms: [], variantOf: [], variants: [], complexFormTypes: [], publishIn: [],
+      } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    }
+  }, words);
+  await expect(page.getByRole('row')).toHaveCount(Object.keys(words).length);
+}
+
+async function pickPartOfSpeechAndGoOn(dialog: Locator) {
+  await dialog.getByRole('combobox').first().click();
+  await dialog.page().getByRole('option', {checked: false}).first().click();
+  await dialog.getByRole('button', {name: 'Next'}).click();
+}
+
+test('task drawer: the total is what is left to fill in, not always 10', async ({page}) => {
+  await page.goto(`${tasksUrl}?taskId=missing-part-of-speech`);
+  await leaveWithoutPartOfSpeech(page, {'!!one': 1, '!!two': 2});
+  const dialog = page.getByRole('dialog');
+  const progress = dialog.getByRole('progressbar', {name: 'Progress'});
+
+  await test.step('from the last word only that word counts', async () => {
+    await page.getByRole('row', {name: /!!two/}).click();
+    await expect(progress).toHaveAttribute('aria-valuetext', '0 of 2 done');
+    await dialog.getByRole('button', {name: 'Close'}).last().click();
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step('from the first word it counts every meaning, and saving does not change it', async () => {
+    await page.getByRole('row', {name: /!!one/}).click();
+    await expect(progress).toHaveAttribute('aria-valuetext', '0 of 3 done');
+    await pickPartOfSpeechAndGoOn(dialog);
+    await expect(dialog.getByText('!!two')).toBeVisible();
+    await expect(progress).toHaveAttribute('aria-valuetext', '1 of 3 done');
+  });
+
+  await test.step('closing and going on keeps what was done', async () => {
+    await dialog.getByRole('button', {name: 'Close'}).last().click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('row')).toHaveCount(1);
+    await page.getByRole('row', {name: /!!two/}).click();
+    await expect(progress).toHaveAttribute('aria-valuetext', '1 of 3 done');
+    await pickPartOfSpeechAndGoOn(dialog);
+    await expect(progress).toHaveAttribute('aria-valuetext', '2 of 3 done');
+    await pickPartOfSpeechAndGoOn(dialog);
+    await expect(page.getByRole('heading', {name: 'This task is complete'})).toBeVisible();
+  });
+});
+
+test('task drawer: Skip leaves the total as it was', async ({page}) => {
+  await page.goto(`${tasksUrl}?taskId=missing-part-of-speech`);
+  await leaveWithoutPartOfSpeech(page, {'!!one': 1, '!!two': 1, '!!zwei': 1});
+  const dialog = page.getByRole('dialog');
+  const progress = dialog.getByRole('progressbar', {name: 'Progress'});
+  await page.getByRole('row', {name: /!!one/}).click();
+  await expect(progress).toHaveAttribute('aria-valuetext', '0 of 3 done');
+  // A recount would now never finish, and leave no total.
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    api.getEntries = () => new Promise(() => {});
+  });
+  await dialog.getByRole('button', {name: 'Skip'}).click();
+  await expect(dialog.getByText('!!two')).toBeVisible();
+  await expect(progress).toHaveAttribute('aria-valuetext', '0 of 3 done');
+});
+
+test('task drawer: a slow count for a closed word does not replace the total of the open one', async ({page}) => {
+  await page.goto(`${tasksUrl}?taskId=missing-part-of-speech`);
+  await leaveWithoutPartOfSpeech(page, {'!!one': 1, '!!two': 2});
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const getEntryIndex = api.getEntryIndex.bind(api);
+    let first = true;
+    api.getEntryIndex = async (...args) => {
+      if (first) {
+        first = false;
+        await new Promise((resolve) => window.addEventListener('first-count', resolve, {once: true}));
+      }
+      return getEntryIndex(...args);
+    };
+  });
+  const dialog = page.getByRole('dialog');
+  const progress = dialog.getByRole('progressbar', {name: 'Progress'});
+  await page.getByRole('row', {name: /!!one/}).click();
+  await dialog.getByRole('button', {name: 'Close'}).last().click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('row', {name: /!!two/}).click();
+  await expect(progress).toHaveAttribute('aria-valuetext', '0 of 2 done');
+  await page.evaluate(() => window.dispatchEvent(new Event('first-count')));
+  // the first count, 3, needs a moment to arrive
+  await page.waitForTimeout(1000);
+  await expect(progress).toHaveAttribute('aria-valuetext', '0 of 2 done');
+});
+
+test('task drawer: says which language to fill in, by name', async ({page}) => {
+  await page.goto(`${tasksUrl}?taskId=entry-no-headword-seh-fonipa-x-etic`);
+  await expect(page.getByRole('heading', {level: 1, name: 'Word or Display as'})).toBeVisible();
+  await page.getByRole('row').first().click();
+  await expect(page.getByRole('dialog').getByText('Sena seh', {exact: true})).toBeVisible();
 });

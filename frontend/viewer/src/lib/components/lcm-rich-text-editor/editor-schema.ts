@@ -25,6 +25,8 @@ export const textSchema = new Schema({
         return [
           'span',
           {
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access
+            'data-ws': node.attrs.richSpan.ws,
             // eslint-disable-next-line @typescript-eslint/no-unsafe-argument,@typescript-eslint/no-unsafe-member-access
             title: gt`Writing system: ${node.attrs.richSpan.ws}`,
             // eslint-disable-next-line @typescript-eslint/no-unsafe-argument

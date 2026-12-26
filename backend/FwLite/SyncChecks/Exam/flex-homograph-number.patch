@@ -1,0 +1,17 @@
+Planted: sync creates entries without a homograph number, and doesn't let liblcm number them again.
+Test: FullyQualifiedName~FlexJudgeGeneratedTests.FilledIn
+Finding: RejectedByFlex: Create, liblcm: wrong homograph number
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+index cb10d6f07..f9ec52722 100644
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -1186,8 +1186,7 @@ public class FwDataMiniLcmApi(
+                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
+                     UpdateLcmMultiString(lexEntry.LiteralMeaning, entry.LiteralMeaning);
+                     UpdateLcmMultiString(lexEntry.Comment, entry.Note);
+-                    lexEntry.HomographNumber = entry.HomographNumber;
+-                    EntriesRepository.CorrectHomographNumbers(lexEntry);
++                    lexEntry.HomographNumber = 0;
+ 
+                     foreach (var sense in entry.Senses)
+                     {

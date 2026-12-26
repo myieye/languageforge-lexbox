@@ -1,4 +1,5 @@
 using System.Text;
+using MiniLcm.Media;
 using MiniLcm.Tests.AutoFakerHelpers;
 using Soenneker.Utils.AutoBogus;
 
@@ -174,6 +175,34 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CanFilterByPartOfSpeech()
+    {
+        var noun = await Api.GetPartsOfSpeech().SingleAsync(p => p.Name["en"] == "Noun");
+        async Task<string[]> Filter(string filter) =>
+            await Api.GetEntries(new(Filter: new() { GridifyFilter = filter })).Select(e => e.LexemeForm["en"]).ToArrayAsync();
+
+        (await Filter($"Senses.PartOfSpeechId={noun.Id}")).Should().BeEquivalentTo(Banana, Kiwi);
+        (await Filter($"Senses.PartOfSpeechId={noun.Id.ToString().ToUpperInvariant()}")).Should().BeEquivalentTo(Banana, Kiwi);
+        (await Filter($"Senses.PartOfSpeechId!={noun.Id}")).Should().BeEquivalentTo(Peach);
+        (await Filter($"Senses.PartOfSpeechId={Guid.NewGuid()}")).Should().BeEmpty();
+        (await Filter("Senses.PartOfSpeechId=")).Should().BeEquivalentTo(Peach);
+        (await Filter("Senses.PartOfSpeechId!=")).Should().BeEquivalentTo(Banana, Kiwi);
+        (await Api.CountEntries(null, new(Filter: new() { GridifyFilter = $"Senses.PartOfSpeechId={noun.Id}" }))).Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("Senses.PartOfSpeechId=Noun")]
+    [InlineData("Senses.PartOfSpeechId!=Noun")]
+    [InlineData("Senses.PartOfSpeechId!=null")]
+    [InlineData("Senses.PartOfSpeechId=*4d2")]
+    public async Task FilterByPartOfSpeech_RefusesWhatIsNotAnId(string filter)
+    {
+        var query = async () => await Api.GetEntries(new(Filter: new() { GridifyFilter = filter })).ToArrayAsync();
+
+        await query.Should().ThrowAsync<Gridify.GridifyFilteringException>();
+    }
+
+    [Fact]
     public async Task CanFilterToMissingPartOfSpeech()
     {
         var results = await Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.PartOfSpeechId=" })).ToArrayAsync();
@@ -314,6 +343,29 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CanFilterToSentencesWithoutTranslation()
+    {
+        await BaseApi.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "es", Name = "Spanish", Abbreviation = "Es", Font = "Arial", Type = WritingSystemType.Vernacular });
+        ExampleSentence NoSentence() => new();
+        var blankSentence = new ExampleSentence { Sentence = { { "en", new RichString("") } } };
+        var onlyTranslation = new ExampleSentence { Translations = [new Translation { Text = { { "en", new RichString("no sentence yet") } } }] };
+        var sentenceInAnotherWritingSystem = new ExampleSentence { Sentence = { { "es", new RichString("una frase") } } };
+        // nothing to translate, though each has an example without a translation
+        await CreateEntryWithExamples("DoneButOneHasNoSentence", ExampleWith("translated"), NoSentence(), blankSentence);
+        await CreateEntryWithExamples("NoSentence", NoSentence());
+        await CreateEntryWithExamples("OnlyTranslation", onlyTranslation);
+        // something to translate
+        await CreateEntryWithExamples("OneLeft", ExampleWith("translated"), NoSentence(), ExampleWith());
+        await CreateEntryWithExamples("BlankTranslation", ExampleWith(""));
+        await CreateEntryWithExamples("AnotherWritingSystem", sentenceInAnotherWritingSystem);
+
+        QueryOptions options = new(Filter: new() { GridifyFilter = "Senses.ExampleSentences.SentenceTranslation[en]=" });
+        var results = await Api.GetEntries(options).ToArrayAsync();
+        results.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(Banana, "OneLeft", "BlankTranslation", "AnotherWritingSystem");
+        (await Api.CountEntries(null, options)).Should().Be(4);
+    }
+
+    [Fact]
     public async Task CanFilterTranslationText_ContainsDoesNotMatchAcrossTranslations()
     {
         await CreateEntryWithExamples("TwoTranslations", ExampleWith("first", "second"));
@@ -351,6 +403,21 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CanFilterSemanticDomainsById()
+    {
+        var domains = new[] { new SemanticDomain { Id = Guid.NewGuid() }, new SemanticDomain { Id = Guid.NewGuid() } };
+        foreach (var domain in domains)
+        {
+            await Api.CreateSemanticDomain(domain);
+            await Api.CreateEntry(new Entry { LexemeForm = { { "en", domain.Id.ToString() } }, Senses = [new() { SemanticDomains = [domain] }] });
+        }
+
+        var results = await Api.GetEntries(new(Filter: new() { GridifyFilter = $"Senses.SemanticDomains.Id={domains[0].Id}" })).ToArrayAsync();
+
+        results.Select(e => e.LexemeForm["en"]).Should().Equal(domains[0].Id.ToString());
+    }
+
+    [Fact]
     public async Task CanFilterToMissingSemanticDomains_AndSearch()
     {
         var results = await Api.SearchEntries(Peach, new(Filter: new() { GridifyFilter = "Senses.SemanticDomains=null" })).ToArrayAsync();
@@ -362,6 +429,24 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     {
         var results = await Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.SemanticDomains=[]" })).ToArrayAsync();
         results.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(Peach);
+    }
+
+    [Fact]
+    public async Task CanFilterByMissingPictures()
+    {
+        // like the other fields of a sense: an entry matches when any of its senses has none
+        await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "Illustrated" } },
+            Senses = [new Sense { Gloss = { { "en", "Fruit" } }, Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "localhost") }] }],
+        }, CreateEntryOptions.AsIs);
+
+        (await Headwords(Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.Pictures=null" })))).Should().BeEquivalentTo(Peach, Banana, Kiwi);
+        (await Headwords(Api.SearchEntries("Fruit", new(Filter: new() { GridifyFilter = "Senses.Pictures=null" })))).Should().NotContain("Illustrated");
+        (await Headwords(Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.Pictures!=null" })))).Should().BeEquivalentTo("Illustrated");
+
+        static async Task<string[]> Headwords(IAsyncEnumerable<Entry> entries) =>
+            await entries.Select(e => e.LexemeForm["en"]).ToArrayAsync();
     }
 
     [Fact]
@@ -888,6 +973,28 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
         var words = await Api.SearchEntries(searchTerm).Select(e => e.LexemeForm["en"]).ToArrayAsync();
         words.Should().NotContain(word);
         words.Should().NotContain(word.Normalize(NormalizationForm.FormD));
+    }
+
+    [Theory]
+    [InlineData("words ")]
+    [InlineData(" neele")]
+    [InlineData("\t neele \u00A0")]
+    [InlineData("ne ")] //crdt fts only kicks in at 3 chars
+    [InlineData("two words ")]
+    public async Task SpacesAroundTheSearchTextAreIgnored(string searchTerm)
+    {
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "neele two words" } });
+        (await Api.SearchEntries(searchTerm).Select(e => e.Id).ToArrayAsync()).Should().Equal(entry.Id);
+        (await Api.CountEntries(searchTerm)).Should().Be(1);
+        (await Api.GetEntryIndex(entry.Id, searchTerm)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task OnlySpacesIsNoSearch()
+    {
+        var all = await Api.CountEntries();
+        (await Api.CountEntries("  ")).Should().Be(all);
+        (await Api.SearchEntries("  ").CountAsync()).Should().Be(all);
     }
 
     [Theory]

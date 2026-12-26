@@ -5,6 +5,7 @@
   import TasksView from './project/tasks/TasksView.svelte';
   import DashboardView from './project/dashboard/DashboardView.svelte';
   import {initViewService} from '$lib/views/view-service.svelte';
+  import {initEntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
   import DialogsProvider from '$lib/DialogsProvider.svelte';
   import {navigate, Route, useLocation, useRouter} from 'svelte-routing';
   import ActivityView from '$lib/activity/ActivityView.svelte';
@@ -13,11 +14,15 @@
   import PluginStudioView from '$lib/plugins/studio/PluginStudioView.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import type {HTMLAttributes} from 'svelte/elements';
-  import {useIdleService} from '$lib/services/idle-service';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
   import {useFeatures} from '$lib/services/feature-service';
+  import {useProjectEventBus} from '$lib/services/event-bus';
+  import {useAudioSetupService, usePartsOfSpeech} from '$project/data';
   import {useProjectContext} from '$project/project-context.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
+  import WritingSystemFonts from '$lib/writing-system/WritingSystemFonts.svelte';
+  import {useAppStorage} from '$lib/storage';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
 
   const {
@@ -28,17 +33,27 @@
   } & HTMLAttributes<HTMLDivElement> = $props();
 
   initViewService();
+  initEntryAutosave();
   const features = useFeatures();
   const projectContext = useProjectContext();
+  // Entries take the names of their parts of speech from this list, and others may have renamed some
+  const partsOfSpeech = usePartsOfSpeech();
+  const projectEventBus = useProjectEventBus();
+  projectEventBus.onSync(() => void partsOfSpeech.refetch());
+  projectEventBus.onPartsOfSpeechChanged(() => void partsOfSpeech.refetch());
 
   // Load idle service into component context for inputs to use
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _idleService = useIdleService();
 
+  // e.g. a manager turned on audio
+  const audioSetup = useAudioSetupService();
+  projectEventBus.onWritingSystemsChanged(() => void audioSetup.refetch());
+
   onMount(() => {
     onloaded(true);
   });
-  let open = $state(true);
+  const {sidebarOpen} = useAppStorage();
   const {base} = useRouter();
   const location = useLocation();
 
@@ -57,9 +72,10 @@
   }
 </script>
 <svelte:window onmessage={onMessage}/>
+<WritingSystemFonts/>
 <DialogsProvider/>
 <div class="h-screen flex PortalTarget overflow-hidden shadcn-root" {...rest}>
-  <Sidebar.Provider bind:open>
+  <Sidebar.Provider bind:open={() => sidebarOpen.current !== 'false', (open) => void sidebarOpen.set(String(open))}>
     <ProjectSidebar/>
     <Sidebar.Inset class="flex-1 relative">
       <Route path="/browse">

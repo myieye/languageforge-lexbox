@@ -11,6 +11,8 @@
   import CommentItem from './CommentItem.svelte';
   import CommentReplyInput from './CommentReplyInput.svelte';
   import DevContent from '$lib/layout/DevContent.svelte';
+  import {useCommentDrafts} from './comment-drafts.svelte';
+  import {isOwnComment, useCommentAuthor} from '$project/data';
   import type {ThreadView} from './types';
   import {slide} from 'svelte/transition';
   import {prefersReducedMotion} from 'svelte/motion';
@@ -20,7 +22,6 @@
     canComment,
     canResolve,
     saving,
-    currentUserId,
     editingCommentId,
     expanded = false,
     hasUnread = false,
@@ -37,7 +38,6 @@
     canComment: boolean;
     canResolve: boolean;
     saving: boolean;
-    currentUserId?: string;
     editingCommentId?: string;
     expanded?: boolean;
     hasUnread?: boolean;
@@ -52,6 +52,8 @@
     onMarkUnread?: () => void;
   } = $props();
 
+  const commentAuthor = useCommentAuthor();
+
   // A new thread animates as one block; a comment animates itself, or the collapsed thread hiding it.
   const threadArrived = $derived(arrivals.has(`${threadView.thread.id}:${threadView.thread.status}`));
   const flash = $derived(
@@ -61,6 +63,9 @@
   const resolved = $derived(threadView.thread.status === ThreadStatus.Closed);
   const firstComment = $derived(threadView.comments[0]);
   const replyCount = $derived(Math.max(0, threadView.comments.length - 1));
+
+  const drafts = useCommentDrafts();
+  const hasDraft = $derived([threadView.thread, ...threadView.comments].some(({id}) => drafts.get(id)));
 
   function onOpenChange(next: boolean): void {
     if (next !== expanded) onToggle();
@@ -93,6 +98,9 @@
           </p>
         {/if}
       </div>
+      {#if !expanded && hasDraft}
+        <span class="shrink-0 text-[11px] text-primary">{$t`Draft`}</span>
+      {/if}
       {#if !expanded && replyCount > 0}
         <span class="shrink-0 text-[11px] text-muted-foreground">
           {replyCount === 1 ? $t`1 reply` : $t`${replyCount} replies`}
@@ -165,9 +173,9 @@
               {comment}
               compact={index > 0}
               arrived={!threadArrived && arrivals.has(comment.id)}
-              canEdit={Boolean(currentUserId && comment.authorId === currentUserId)}
+              canEdit={isOwnComment(commentAuthor.current, comment.authorId)}
               {saving}
-              editing={editingCommentId === comment.id}
+              editing={editingCommentId === comment.id || !!drafts.get(comment.id)}
               onStartEdit={() => onStartEdit(comment)}
               onCancelEdit={() => onCancelEdit(comment.id)}
               onSaveEdit={(text) => onSaveEdit(comment.id, text)}
@@ -177,7 +185,9 @@
 
         {#if canComment && !resolved}
           <div class="mt-2.5 border-t border-border px-1.5 pt-2.5">
-            <CommentReplyInput {saving} onSubmit={onReply} />
+            <CommentReplyInput
+              bind:value={() => drafts.text(threadView.thread.id), (text) => drafts.write(threadView.thread.id, text)}
+              {saving} onSubmit={onReply} />
           </div>
         {/if}
       </div>

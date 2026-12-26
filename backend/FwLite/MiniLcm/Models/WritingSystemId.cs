@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MiniLcm.Exceptions;
 using SIL.WritingSystems;
 
 namespace MiniLcm.Models;
@@ -53,12 +54,12 @@ public readonly record struct WritingSystemId: ISpanFormattable, ISpanParsable<W
 
     public WritingSystemId(string code)
     {
-        ArgumentException.ThrowIfNullOrEmpty(code);
+        ArgumentNullException.ThrowIfNull(code);
         if (code == "default")
         {
             Code = code;
         }
-        else if (IetfLanguageTag.TryGetParts(code,
+        else if (code.Length > 0 && IetfLanguageTag.TryGetParts(code,
                      out string? subtag,
                      out string? script,
                      out string? region,
@@ -70,8 +71,33 @@ public readonly record struct WritingSystemId: ISpanFormattable, ISpanParsable<W
         }
         else
         {
-            throw new ArgumentException($"Invalid writing system ID '{code}'", nameof(code));
+            throw new InvalidWritingSystemIdException(code);
         }
+    }
+
+    /// <summary>
+    /// The code with the usual capitals: pt-br is pt-BR (RFC 5646, section 2.1.1).
+    /// FieldWorks does the same with <see cref="IetfLanguageTag.Canonicalize"/>, which can't be used here,
+    /// because it only works after the SLDR has been initialized. That one also leaves out a script that is implied (en-Latn is en).
+    /// </summary>
+    public WritingSystemId WithStandardCapitals()
+    {
+        if (Code == "default") return this;
+        var parts = Code.Split('-');
+        var privateUse = Array.FindIndex(parts, part => part is "x" or "X");
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = parts[i];
+            if (privateUse >= 0 && i > privateUse)
+                parts[i] = StandardSubtags.CommonPrivateUseVariants.TryGet(part, out var known) ? known.Code : part;
+            else if (i > 0 && part.Length == 2)
+                parts[i] = part.ToUpperInvariant();
+            else if (i > 0 && part.Length == 4 && char.IsAsciiLetter(part[0]))
+                parts[i] = char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant();
+            else
+                parts[i] = part.ToLowerInvariant();
+        }
+        return new WritingSystemId(string.Join('-', parts));
     }
 
     public static implicit operator string(WritingSystemId ws) => ws.Code;

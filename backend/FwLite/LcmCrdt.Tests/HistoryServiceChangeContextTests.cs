@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -70,6 +71,45 @@ public class HistoryServiceChangeContextTests(ITestOutputHelper output) : Histor
         context.EntityType.Should().Be(nameof(Sense));
         ((Sense)context.PreviousSnapshot!).Gloss["en"].Should().Be("move fast");
         ((Sense)context.Snapshot!).Gloss["en"].Should().Be("go quickly");
+    }
+
+    /// <summary>A link to a sense doesn't store the entry</summary>
+    [Fact]
+    public async Task LoadChangeContext_VariantOfASense_HasTheEntryOfTheSense()
+    {
+        var variantId = await CreateEntry("colour");
+        var mainId = await CreateEntry("color");
+        var senseId = await CreateSense(mainId, "hue", 1);
+        var add = await DataModel.AddChange(ClientId, new AddVariantChange(Guid.NewGuid(), variantId, mainId, senseId), Meta());
+
+        var context = await Service.LoadChangeContext(add.Id, 0);
+
+        ((Variant)context.Snapshot!).MainEntryId.Should().Be(mainId);
+        context.AffectedEntries.Select(e => e.Id).Should().BeEquivalentTo([variantId, mainId]);
+    }
+
+    [Fact]
+    public async Task HistoryOfAVariantOfASense_HasTheEntryTheSenseWasInThen()
+    {
+        var variantId = await CreateEntry("colour");
+        var mainId = await CreateEntry("color");
+        var laterId = await CreateEntry("hue");
+        var senseId = await CreateSense(mainId, "hue", 1);
+        var linkId = Guid.NewGuid();
+        var add = await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, null, senseId), Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, laterId, 1), Meta());
+        var edit = await DataModel.AddChange(ClientId, new JsonPatchChange<Variant>(linkId, new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true)), Meta());
+
+        var added = await Service.LoadChangeContext(add.Id, 0);
+        ((Variant)added.Snapshot!).MainEntryId.Should().Be(mainId);
+        ((Variant)added.CurrentSnapshot!).MainEntryId.Should().Be(laterId);
+        ((Variant)(await Service.LoadChangeContext(edit.Id, 0)).PreviousSnapshot!).MainEntryId.Should().Be(laterId);
+        ((Variant)await Service.GetObject(add.Id, linkId)).MainEntryId.Should().Be(mainId);
+        ((Variant)await Service.GetObject(edit.Id, linkId)).MainEntryId.Should().Be(laterId);
+        var history = await Service.GetHistory(linkId);
+        history.Select(h => ((Variant?)h.Entity)?.MainEntryId).OfType<Guid>().Should().Equal(mainId, laterId);
+        foreach (var item in history.Where(h => h.SnapshotId is not null))
+            ((Variant)(await Service.GetSnapshot(item.SnapshotId!.Value))!.Entity.DbObject).MainEntryId.Should().Be(((Variant)item.Entity!).MainEntryId);
     }
 
     [Fact]

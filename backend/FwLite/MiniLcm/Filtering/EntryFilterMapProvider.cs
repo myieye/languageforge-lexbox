@@ -7,16 +7,23 @@ public abstract class EntryFilterMapProvider<T>
 {
     public abstract Expression<Func<T, object?>> EntrySensesSemanticDomains { get; }
     public abstract Expression<Func<T, object?>> EntrySensesSemanticDomainsCode { get; }
+    public abstract Expression<Func<T, object?>> EntrySensesSemanticDomainsId { get; }
     public virtual Func<string, object>? EntrySensesSemanticDomainsConverter { get; } = null;
     public abstract Expression<Func<T, object?>> EntrySensesExampleSentences { get; }
     public abstract Expression<Func<T, string, object>> EntrySensesExampleSentencesSentence { get; }
     public abstract Expression<Func<T, object?>> EntrySensesExampleSentencesTranslations { get; }
     public virtual Func<string, object>? EntrySensesExampleSentencesTranslationsConverter { get; } = null;
+    //EntrySensesExampleSentencesTranslationsText, but only for examples that have a sentence in some writing system,
+    //so "=" means there is a sentence left to translate
+    public abstract Expression<Func<T, string, object>> EntrySensesExampleSentencesSentenceTranslation { get; }
     //one value per example sentence: its non-empty translations in the writing system, joined with TranslationSeparator,
     //so "=" means none has text and "contains" can't match across two translations
     public const string TranslationSeparator = "";
     public abstract Expression<Func<T, string, object>> EntrySensesExampleSentencesTranslationsText { get; }
+    public abstract Expression<Func<T, object?>> EntrySensesPictures { get; }
+    public virtual Func<string, object>? EntrySensesPicturesConverter { get; } = null;
     public abstract Expression<Func<T, object?>> EntrySensesPartOfSpeechId { get; }
+    public virtual Func<string, object>? EntrySensesPartOfSpeechIdConverter { get; } = null;
     public abstract Expression<Func<T, object?>> EntrySenses { get; }
     public abstract Expression<Func<T, string, object>> EntrySensesGloss { get; }
     public abstract Expression<Func<T, string, object>> EntrySensesDefinition { get; }

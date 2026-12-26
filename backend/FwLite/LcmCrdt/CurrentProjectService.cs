@@ -1,4 +1,6 @@
+using MiniLcm.Exceptions;
 using System.Collections.Concurrent;
+using LcmCrdt.Data;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.Project;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SIL.Harmony;
+using SIL.Harmony.Config;
 
 namespace LcmCrdt;
 
@@ -84,7 +87,7 @@ public class CurrentProjectService(
 
     public async ValueTask<ProjectData> SetupProjectContext(string projectCode)
     {
-        return await SetupProjectContext(crdtProjectsService.GetProject(projectCode) ?? throw new InvalidOperationException($"Crdt Project '{projectCode}' not found"));
+        return await SetupProjectContext(crdtProjectsService.GetProject(projectCode) ?? throw NotFoundException.ForType<CrdtProject>(projectCode));
     }
 
     public async ValueTask<ProjectData> RefreshProjectData()
@@ -122,6 +125,7 @@ public class CurrentProjectService(
             try
             {
                 await using var dbContext = await DbContextFactory.CreateDbContextAsync();
+                await LeftoverMigrationLock.Remove(dbContext, logger);
                 await dbContext.Database.MigrateAsync();
                 await ReconcileModelVersions();
 
@@ -150,9 +154,33 @@ public class CurrentProjectService(
         catch (Exception e) when (!services.GetRequiredService<IOptions<LcmCrdtConfig>>().Value.ThrowOnModelVersionReconcileFailure)
         {
             //rolled back, so the snapshots are the ones the previous app version wrote; retried on the next app start
-            logger.LogError(e, "Failed to reconcile model versions for project {Project}", Project.Name);
+            var (projectId, storedVersion) = await DescribeForErrorReport();
+            //the names matter: AnalyticsErrorLoggerProvider reports the project id and the versions, but not the project's name
+            logger.LogError(e,
+                "Failed to reconcile model versions for project {Project} ({ProjectId}), from {StoredModelVersion} to {CurrentModelVersion}",
+                Project.Name, projectId, storedVersion, services.GetRequiredService<IOptions<HarmonyConfig>>().Value.CurrentModelVersion);
         }
     }
+
+    private async Task<(Guid? ProjectId, int? StoredModelVersion)> DescribeForErrorReport()
+    {
+        try
+        {
+            await using var dbContext = await DbContextFactory.CreateDbContextAsync();
+            var projectId = await dbContext.ProjectData.Select(p => (Guid?)p.Id).FirstOrDefaultAsync();
+            var stored = await services.GetRequiredService<DataModel>().GetLocalState<StoredModelVersion>("harmony:modelVersions");
+            //Harmony treats nothing stored as version 0
+            return (projectId, stored?.Version ?? 0);
+        }
+        catch (Exception e)
+        {
+            //the project still has to open, and the failure to report is the first one
+            logger.LogWarning(e, "Failed to look up the model version of project {Project}", Project.Name);
+            return (null, null);
+        }
+    }
+
+    private record StoredModelVersion(int Version);
 
     public async Task SetProjectSyncOrigin(Uri? domain, Guid? id)
     {
@@ -170,6 +198,13 @@ public class CurrentProjectService(
                     .SetProperty(p => p.Id, id));
         }
 
+        await RefreshProjectData();
+    }
+
+    internal async Task ChangeClientId(Guid clientId)
+    {
+        await using var dbContext = await DbContextFactory.CreateDbContextAsync();
+        await dbContext.ProjectData.ExecuteUpdateAsync(calls => calls.SetProperty(p => p.ClientId, clientId));
         await RefreshProjectData();
     }
 

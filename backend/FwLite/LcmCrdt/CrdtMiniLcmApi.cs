@@ -4,7 +4,7 @@ using MiniLcm.Media;
 
 namespace LcmCrdt;
 
-public class CrdtMiniLcmApi(
+public partial class CrdtMiniLcmApi(
     CurrentProjectService projectService,
     CrdtWritingSystemApi writingSystemApi,
     CrdtSemanticDomainsApi semanticDomainsApi,
@@ -13,17 +13,24 @@ public class CrdtMiniLcmApi(
     CrdtMorphTypeApi morphTypeApi,
     CrdtPartsOfSpeechApi partsOfSpeechApi,
     CrdtComplexFormTypesApi complexFormTypesApi,
+    CrdtVariantTypesApi variantTypesApi,
+    CrdtVariantApi variantApi,
     CrdtEntryApi entryApi,
+    CrdtMergeApi mergeApi,
     CrdtSenseApi senseApi,
     CrdtExampleSentenceApi exampleSentenceApi,
     CrdtPictureApi pictureApi,
     CrdtMediaApi mediaApi,
     CrdtCustomViewApi customViewApi,
     CrdtCommentApi commentApi,
-    CrdtPluginApi pluginApi) : IMiniLcmApi
+    CrdtPluginApi pluginApi,
+    CrdtCustomFieldApi customFieldApi,
+    CrdtReversalEntryApi reversalEntryApi) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
     public CrdtProject Project => projectService.Project;
+    /// <summary>What the sync with FieldWorks needs to know and write about merges</summary>
+    public CrdtMergeApi Merges => mergeApi;
 
     #region WritingSystemApi
     public Task<WritingSystems> GetWritingSystems()
@@ -277,6 +284,78 @@ public class CrdtMiniLcmApi(
     }
     #endregion
 
+    #region VariantApi
+    public IAsyncEnumerable<VariantType> GetVariantTypes()
+    {
+        return variantTypesApi.GetVariantTypes();
+    }
+
+    public async Task<VariantType?> GetVariantType(Guid id)
+    {
+        return await variantTypesApi.GetVariantType(id);
+    }
+
+    public async Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        return await variantTypesApi.CreateVariantType(variantType);
+    }
+
+    public async Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        await variantTypesApi.SubmitUpdateVariantType(id, update);
+    }
+
+    public async Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        return await variantTypesApi.UpdateVariantType(id, update);
+    }
+
+    public async Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        return await variantTypesApi.UpdateVariantType(before, after, api ?? this);
+    }
+
+    public async Task DeleteVariantType(Guid id)
+    {
+        await variantTypesApi.DeleteVariantType(id);
+    }
+
+    public async Task<Variant> CreateVariant(Variant variant)
+    {
+        return await variantApi.CreateVariant(variant);
+    }
+
+    public async Task SubmitCreateVariant(Variant variant)
+    {
+        await variantApi.SubmitCreateVariant(variant);
+    }
+
+    public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        return await variantApi.UpdateVariant(before, after, api ?? this);
+    }
+
+    public async Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        await variantApi.SubmitUpdateVariant(variant, update);
+    }
+
+    public async Task DeleteVariant(Variant variant)
+    {
+        await variantApi.DeleteVariant(variant);
+    }
+
+    public async Task AddVariantType(Variant variant, Guid variantTypeId)
+    {
+        await variantApi.AddVariantType(variant, variantTypeId);
+    }
+
+    public async Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        await variantApi.RemoveVariantType(variant, variantTypeId);
+    }
+    #endregion
+
     #region MorphTypeApi
     public IAsyncEnumerable<MorphType> GetMorphTypes()
     {
@@ -345,6 +424,11 @@ public class CrdtMiniLcmApi(
         return await entryApi.GetEntryIndex(entryId, query, options);
     }
 
+    public async Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        return await entryApi.GetEntryLetters(query, options);
+    }
+
     public async Task BulkCreateEntries(IAsyncEnumerable<Entry> entries)
     {
         await entryApi.BulkCreateEntries(entries);
@@ -374,6 +458,16 @@ public class CrdtMiniLcmApi(
     public async Task DeleteEntry(Guid id)
     {
         await entryApi.DeleteEntry(id);
+    }
+
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        return await mergeApi.MergeEntries(source, target, result, combinedSenses);
+    }
+
+    public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        return await mergeApi.UndoMergeEntries(mergedEntryId);
     }
     #endregion
 
@@ -424,6 +518,9 @@ public class CrdtMiniLcmApi(
     {
         await senseApi.SubmitMoveSense(entryId, senseId, position, kind);
     }
+
+    /// <inheritdoc cref="CrdtSenseApi.MoveLinksToTheirSensesEntry"/>
+    public Task<int> MoveLinksToTheirSensesEntry() => senseApi.MoveLinksToTheirSensesEntry();
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
     {
@@ -513,9 +610,9 @@ public class CrdtMiniLcmApi(
     }
 
     [Obsolete($"Use {nameof(AddTranslation)} instead")]
-    public async Task SetFirstTranslationIds(IDictionary<Guid, Guid> exampleSentenceIdToTranslationId)
+    public async Task SetMissingTranslationIds(IDictionary<Guid, Guid> firstTranslationIds, ILookup<Guid, Translation> laterTranslations)
     {
-        await exampleSentenceApi.SetFirstTranslationIds(exampleSentenceIdToTranslationId);
+        await exampleSentenceApi.SetMissingTranslationIds(firstTranslationIds, laterTranslations);
     }
     #endregion
 
@@ -580,6 +677,11 @@ public class CrdtMiniLcmApi(
     #endregion
 
     #region MediaApi
+    public Task<HashSet<Guid>> GetNeverUploadedMedia()
+    {
+        return mediaApi.GetNeverUploaded();
+    }
+
     public async Task<ReadFileResponse> GetFileStream(MediaUri mediaUri, bool downloadIfMissing = true)
     {
         return await mediaApi.GetFileStream(mediaUri, downloadIfMissing);
@@ -620,6 +722,38 @@ public class CrdtMiniLcmApi(
     public async Task DeleteCustomView(Guid id)
     {
         await customViewApi.DeleteCustomView(id);
+    }
+    #endregion
+
+    #region ReversalEntryApi
+    public IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
+    {
+        return reversalEntryApi.GetReversalEntries(writingSystem);
+    }
+
+    public async Task<ReversalEntry?> GetReversalEntry(Guid id)
+    {
+        return await reversalEntryApi.GetReversalEntry(id);
+    }
+
+    public IAsyncEnumerable<ReversalEntry> GetReversalEntriesForSense(Guid senseId)
+    {
+        return reversalEntryApi.GetReversalEntriesForSense(senseId);
+    }
+
+    public async Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        await reversalEntryApi.CreateReversalEntries(reversalEntries);
+    }
+
+    public async Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
+    {
+        await reversalEntryApi.UpdateReversalEntries(updates);
+    }
+
+    public async Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
+    {
+        await reversalEntryApi.DeleteReversalEntries(ids);
     }
     #endregion
 
@@ -731,9 +865,14 @@ public class CrdtMiniLcmApi(
         await commentApi.MarkCommentThreadRead(threadId);
     }
 
-    public async Task MarkAllCommentsRead()
+    public async Task<Guid[]> MarkAllCommentsRead()
     {
-        await commentApi.MarkAllCommentsRead();
+        return await commentApi.MarkAllCommentsRead();
+    }
+
+    public async Task MarkCommentsUnread(Guid[] commentIds)
+    {
+        await commentApi.MarkCommentsUnread(commentIds);
     }
     #endregion
 

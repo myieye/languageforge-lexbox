@@ -12,7 +12,10 @@
   import {tick} from 'svelte';
   import {computeCommandScore} from 'bits-ui';
   import CommandSeparator from '../ui/command/command-separator.svelte';
+  import MatchReason from '../ui/select/match-reason.svelte';
+  import type {IconClass} from '$lib/icon-class';
   import ReadonlyField from './readonly-field.svelte';
+  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
   import {
@@ -22,9 +25,12 @@
     OPTION_ROW,
     tabWithinFilter,
     trackActiveDescendant,
+    type OptionMatch,
   } from '../ui/select/select-list';
 
   type Value = ReadonlyDeep<MutableValue>;
+
+  const labelId = tryUseFieldBody()?.labelId;
 
   let {
     value = $bindable(),
@@ -32,32 +38,41 @@
   }: {
     value?: Value;
     options: ReadonlyArray<Value>;
+    /** Replaces the default filter, which only looks at the label */
+    search?: (filter: string) => OptionMatch<Value>[];
     readonly?: boolean;
     clearable?: boolean | 'row' | 'button';
     idSelector: ConditionalKeys<Value, Primitive> | ((value: Value) => Primitive);
     labelSelector: ConditionalKeys<Value, string> | ((value: Value) => string);
     groupSelector?: (value: Value) => string;
+    /** Options with a reason are shown with it, but can't be picked */
+    disabledReason?: (value: Value) => string | undefined;
     placeholder?: string;
     filterPlaceholder?: string;
     emptyResultsPlaceholder?: string;
     drawerTitle?: string;
     onchange?: (value: Value | undefined) => void;
     class?: string;
+    /** A last row that does something else than choosing a value; it gets what was typed in the filter */
+    action?: {label: string; icon: IconClass; onSelect: (filter: string) => void};
   } = $props();
 
   const {
     options,
+    search,
     readonly = false,
     clearable = false,
     idSelector,
     labelSelector,
     groupSelector,
+    disabledReason,
     placeholder,
     filterPlaceholder,
     emptyResultsPlaceholder,
     drawerTitle,
     onchange,
     class: className,
+    action,
   } = $derived(constProps);
 
   function getId(value: Value): Primitive {
@@ -135,7 +150,10 @@
     open = false;
   }
 
+  const searchMatches = $derived(filterValue ? search?.(filterValue) : undefined);
+  const matchReasons = $derived(new Map(searchMatches?.map(({option, reason}) => [getId(option), reason])));
   const filteredOptions = $derived.by(() => {
+    if (searchMatches) return searchMatches.map(({option}) => option);
     const filterValueLower = filterValue.toLocaleLowerCase();
     return options
       .map((option) => ({
@@ -193,6 +211,7 @@
 {/snippet}
 
 {#snippet trigger({props}: {props: Record<string, unknown>})}
+  <!-- Labelled by the field's label plus itself, so the chosen value stays part of the name -->
   <!-- Pressed here, not on the Button, so the chevron overlay moves with it. -->
   <div class="relative w-full transition-transform has-[>[role=combobox]:active]:press-wide">
     <Button
@@ -200,6 +219,7 @@
       variant="outline"
       {...props}
       role="combobox"
+      aria-labelledby={labelId && `${labelId} ${String(props.id)}`}
       aria-expanded={open}
       class={cn('w-full h-auto min-h-10 px-3 justify-between active:scale-100', OPEN_TRIGGER, className)}
     >
@@ -245,8 +265,15 @@
         {/if}
       </CommandInput>
     {/if}
-    <CommandList bind:ref={listRef} tabindex={-1} class={cn(useDrawer ? 'h-75' : 'max-h-72', 'outline-none')}>
-      <CommandEmpty>{emptyResultsPlaceholder ?? $t`No items found`}</CommandEmpty>
+    <CommandList
+      bind:ref={listRef}
+      tabindex={-1}
+      class={cn(useDrawer ? 'h-75' : 'max-h-72', 'outline-none', action && 'scroll-pb-15')}
+    >
+      <!-- The action counts as an item, so without results the message needs a push -->
+      <CommandEmpty forceMount={!!action && !!filterValue && !filteredOptions.length}
+        >{emptyResultsPlaceholder ?? $t`No items found`}</CommandEmpty
+      >
       {#if showNoneRow && !filterValue}
         <CommandGroup>
           <CommandItem
@@ -272,16 +299,25 @@
         <CommandGroup heading={group.heading}>
           {#each group.options as option (getId(option))}
             {@const label = getLabel(option)}
+            {@const reason = matchReasons.get(getId(option))}
             {@const selected = !!value && getId(value) === getId(option)}
+            {@const problem = disabledReason?.(option)}
             <CommandItem
+              disabled={!!problem}
               keywords={[label.toLocaleLowerCase()]}
               value={itemValue(option)}
               onSelect={() => selectValue(option)}
-              class={cn(OPTION_ROW, label || 'text-muted-foreground')}
-              aria-label={label}
+              class={cn(OPTION_ROW, label || 'text-muted-foreground', 'data-disabled:opacity-100')}
+              aria-label={problem ? `${label} (${problem})` : reason ? `${label}, ${reason}` : label}
               aria-checked={selected}
             >
-              <span class="min-w-0 flex-1 break-words">{label || $t`Untitled`}</span>
+              <span class="min-w-0 flex-1 break-words">
+                <span class={cn(problem && 'opacity-50')}>{label || $t`Untitled`}</span>
+                {#if problem}
+                  <span class="block text-xs text-muted-foreground">{problem}</span>
+                {/if}
+                <MatchReason {reason} filter={filterValue} />
+              </span>
               <OptionIndicator state={selected} />
             </CommandItem>
           {/each}
@@ -290,6 +326,22 @@
           {/if}
         </CommandGroup>
       {/each}
+      {#if action}
+        <CommandGroup class="sticky bottom-0 border-t bg-popover">
+          <CommandItem
+            value="action"
+            onSelect={() => {
+              const filter = filterValue;
+              open = false;
+              action.onSelect(filter);
+            }}
+            class={OPTION_ROW}
+          >
+            <Icon icon={action.icon} />
+            <span class="min-w-0 flex-1">{action.label}</span>
+          </CommandItem>
+        </CommandGroup>
+      {/if}
     </CommandList>
   </Command>
 {/snippet}

@@ -37,7 +37,9 @@ type ToastOptions = {
 }
 
 type PromiseToastOptions<T> = Omit<ToastOptions, 'type'> &
-  Pick<NonNullable<Parameters<typeof toast.promise<T>>[1]>, 'loading' | 'success' | 'error' | 'action'>;
+  Pick<NonNullable<Parameters<typeof toast.promise<T>>[1]>, 'loading' | 'success' | 'error' | 'action'> & {
+    errorAction?: NonNullable<Parameters<typeof toast.error>[1]>['action'];
+  };
 
 function getToaster(type: NotificationType): ToasterFn {
   return type === 'plain' ? toast : toast[type];
@@ -55,11 +57,18 @@ export class AppNotification {
     });
   }
 
-  public static error(message: string, detail?: string, clipboardText?: string): void {
+  /**
+   * @param id Replaces an open notification that has the same one.
+   * @returns a function that closes the message
+   */
+  public static error(message: string, detail?: string, clipboardText?: string, id?: string): () => void {
     clipboardText ??= `${message}${detail ? `\n\n${detail}` : ''}`;
-    toast.error(message, {
+    const toastId = toast.error(message, {
+      id,
       duration: INFINITY,
       description: detail,
+      // the icon masks the whole button, so it's only for this one without a label
+      classes: {actionButton: 'group-[.toast]:i-mdi-content-copy group-[.toast]:[&.copied]:i-mdi-check'},
       action: {
         label: '',
         onClick: (event) => {
@@ -73,6 +82,7 @@ export class AppNotification {
         },
       },
     });
+    return () => toast.dismiss(toastId);
   }
 
   /** A spinner toast the user can't close: the caller updates it in place and ends it with `dismiss` */
@@ -84,17 +94,29 @@ export class AppNotification {
     };
   }
 
+  /** `action` is offered only once the promise succeeds, `errorAction` only once it fails */
   public static promise<T>(promise: Promise<T>, options: PromiseToastOptions<T>) {
-    const { timeout = 'infinite', ...rest } = options;
-    return toast.promise(promise, { duration: pickDuration(timeout), ...rest });
+    const { timeout = 'infinite', action, errorAction, success, error, ...rest } = options;
+    const id = toast.promise(promise, { duration: pickDuration(timeout), success, error, ...rest });
+    // an action passed to toast.promise would show in every state
+    promise.then(
+      (result) => {
+        if (action && success) toast.success(typeof success === 'function' ? success(result) : success, { id, action });
+      },
+      (reason) => {
+        if (errorAction && error) toast.error(typeof error === 'function' ? error(reason) : error, { id, action: errorAction });
+      },
+    );
+    return id;
   }
 
-  public static displayAction(message: string, action: NotificationAction, options?: Omit<ToastOptions, 'timeout'> | NotificationType): void {
+  /** Returns a function that takes it away */
+  public static displayAction(message: string, action: NotificationAction, options?: ToastOptions | NotificationType): () => void {
     const optionsObj = typeof options === 'string' ? {type: options} : options ?? {};
-    const { type = 'plain', ...rest } = optionsObj;
+    const { type = 'plain', timeout = 'infinite', ...rest } = optionsObj;
     const toaster = getToaster(type);
-    toaster(message, {
-      duration: INFINITY,
+    const id = toaster(message, {
+      duration: pickDuration(timeout),
       action: {
         label: action.label,
         onClick: (event) => {
@@ -107,6 +129,7 @@ export class AppNotification {
       },
       ...rest,
     });
+    return () => toast.dismiss(id);
   }
 
   public static clear(): void {

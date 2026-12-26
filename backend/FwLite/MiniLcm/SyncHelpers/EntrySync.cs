@@ -28,17 +28,101 @@ public static class EntrySync
     }
 
     /// <summary>
-    /// Syncs only the complex forms and components of the before and after entries.
+    /// Syncs only the complex forms, components and variants of the before and after entries.
     /// <exception cref="InvalidOperationException">When the before and after entries do not match.</exception>
     /// </summary>
     public static async Task<int> SyncComplexFormsAndComponents(Entry[] beforeEntries,
         Entry[] afterEntries,
         IMiniLcmApi api)
     {
-        return await DiffCollection.Diff(beforeEntries, afterEntries,
+        // A link is on both entries. When both are here, the side of the complex form or variant is enough.
+        // The other side would even remove the link when its sense has moved, from the entry that had the sense
+        var entryIds = afterEntries.Select(e => e.Id).ToHashSet();
+        // A component names its sense's entry. When the sense has moved, it is still the same link
+        var senseOwners = afterEntries.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
+        beforeEntries = [.. beforeEntries.Select(WithoutRepeatedLinks).Select(WithoutLinksToOwnSenses).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
+        afterEntries = [.. afterEntries.Select(WithoutRepeatedLinks).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
+
+        // Every removed link goes before any is added: until then a new link can seem to close a loop, and would be dropped for good
+        var (changes, remainingEntries) = await RemoveComplexFormsAndComponents(beforeEntries, afterEntries, api);
+        return changes + await DiffCollection.Diff(remainingEntries, afterEntries,
             new ObjectWithIdCollectionReplaceDiffApi<Entry>(
                 (before, after) => SyncComplexFormsAndComponents(before, after, api)));
+
+        // Neither side shows a link from an entry to its own sense, but both keep it: a sense that moved there wasn't unlinked
+        Entry WithoutLinksToOwnSenses(Entry entry) =>
+            entry.VariantOf.Any(IsToOwnSense) ? entry with { VariantOf = [.. entry.VariantOf.Where(v => !IsToOwnSense(v))] } : entry;
+
+        bool IsToOwnSense(Variant v) => v.MainSenseId is { } senseId && senseOwners.GetValueOrDefault(senseId) == v.VariantEntryId;
+
+        Entry WithoutRepeatedLinks(Entry entry) =>
+            entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId)) || entry.ComplexForms.Any(c => entryIds.Contains(c.ComplexFormEntryId))
+                ? entry with
+                {
+                    Variants = [.. entry.Variants.Where(v => !entryIds.Contains(v.VariantEntryId))],
+                    ComplexForms = [.. entry.ComplexForms.Where(c => !entryIds.Contains(c.ComplexFormEntryId))],
+                }
+                : entry;
     }
+
+    private static Entry WithLinksOnTheirSensesEntry(Entry entry, Dictionary<Guid, Guid> senseOwners)
+    {
+        if (entry.Components.Concat(entry.ComplexForms).All(c => !Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId))) return entry;
+        return entry with
+        {
+            Components = OnTheirSensesEntry(entry.Components),
+            ComplexForms = OnTheirSensesEntry(entry.ComplexForms),
+        };
+
+        // An older sync can have saved a second link to the sense, with its old entry. Its place is out of date
+        List<ComplexFormComponent> OnTheirSensesEntry(List<ComplexFormComponent> links)
+        {
+            var alreadyThere = links.Select(ComponentKey).ToHashSet();
+            return [.. links.Select(l => (Link: l, Moved: Component(l)))
+                .Where(l => ReferenceEquals(l.Link, l.Moved) || !alreadyThere.Contains(ComponentKey(l.Moved)))
+                .Select(l => l.Moved)
+                .DistinctBy(ComponentKey)];
+        }
+
+        // Not into the entry that has the link: neither side reads a link from an entry to its own sense
+        bool Moved(Guid? senseId, Guid entryId, Guid linkedEntryId) =>
+            senseId is not null && senseOwners.TryGetValue(senseId.Value, out var owner) && owner != entryId && owner != linkedEntryId;
+
+        ComplexFormComponent Component(ComplexFormComponent c)
+        {
+            if (!Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId)) return c;
+            var moved = c.Copy();
+            moved.ComponentEntryId = senseOwners[c.ComponentSenseId!.Value];
+            return moved;
+        }
+    }
+
+    private static async Task<(int Changes, Entry[] Remaining)> RemoveComplexFormsAndComponents(Entry[] beforeEntries, Entry[] afterEntries, IMiniLcmApi api)
+    {
+        var changes = 0;
+        var afterLinks = afterEntries.SelectMany(e => e.Components.Concat(e.ComplexForms)).Select(ComponentKey).ToHashSet();
+        var afterVariants = afterEntries.SelectMany(e => e.VariantOf.Concat(e.Variants)).Select(v => v.Ends()).ToHashSet();
+        var remaining = beforeEntries.ToArray();
+        for (var i = 0; i < remaining.Length; i++)
+        {
+            var before = remaining[i];
+            if (before.Components.Concat(before.ComplexForms).All(c => afterLinks.Contains(ComponentKey(c)))
+                && before.VariantOf.Concat(before.Variants).All(v => afterVariants.Contains(v.Ends()))) continue;
+            remaining[i] = before with
+            {
+                Components = [.. before.Components.Where(c => afterLinks.Contains(ComponentKey(c)))],
+                ComplexForms = [.. before.ComplexForms.Where(c => afterLinks.Contains(ComponentKey(c)))],
+                VariantOf = [.. before.VariantOf.Where(v => afterVariants.Contains(v.Ends()))],
+                Variants = [.. before.Variants.Where(v => afterVariants.Contains(v.Ends()))],
+            };
+            changes += await SyncComplexFormsAndComponents(before, remaining[i], api);
+        }
+        return (changes, remaining);
+    }
+
+    // we can't use the ID as there's none defined by Fw so it won't work as a sync key
+    private static (Guid, Guid, Guid?) ComponentKey(ComplexFormComponent component) =>
+        (component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
 
     /// <summary>
     /// The viewer's updateEntry path. Re-parenting a translation between this entry's own example sentences
@@ -46,11 +130,31 @@ public static class EntrySync
     /// </summary>
     public static async Task<int> SyncFull(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api)
     {
+        (beforeEntry, afterEntry) = (WithOwnIdInLinks(beforeEntry), WithOwnIdInLinks(afterEntry));
         var context = SyncContext.For(beforeEntry, afterEntry);
         var changes = await SyncWithoutComplexFormsAndComponents(beforeEntry, afterEntry, api, context);
         changes += await context.FlushDeletes();
-        changes += await SyncComplexFormsAndComponents(beforeEntry, afterEntry, api);
+        changes += await SyncComplexFormsAndComponents([beforeEntry], [afterEntry], api);
         return changes;
+    }
+
+    /// <summary>Clients may leave out the entry's own id in its links, but it is part of the key they are compared by</summary>
+    private static Entry WithOwnIdInLinks(Entry entry)
+    {
+        return entry with
+        {
+            Components = [.. entry.Components.Select(c => c.ComplexFormEntryId == default ? Component(c, x => x.ComplexFormEntryId = entry.Id) : c)],
+            ComplexForms = [.. entry.ComplexForms.Select(c => c.ComponentEntryId == default ? Component(c, x => x.ComponentEntryId = entry.Id) : c)],
+            VariantOf = [.. entry.VariantOf.Select(v => v.VariantEntryId == default ? v with { VariantEntryId = entry.Id } : v)],
+            Variants = [.. entry.Variants.Select(v => v.MainEntryId == default ? v with { MainEntryId = entry.Id } : v)],
+        };
+
+        static ComplexFormComponent Component(ComplexFormComponent component, Action<ComplexFormComponent> setId)
+        {
+            var copy = component.Copy();
+            setId(copy);
+            return copy;
+        }
     }
 
     private static async Task<int> SyncWithoutComplexFormsAndComponents(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api, SyncContext context)
@@ -62,6 +166,7 @@ public static class EntrySync
             var changes = await SensesSync(afterEntry.Id, beforeEntry.Senses, afterEntry.Senses, api, context);
             changes += await Sync(afterEntry.Id, beforeEntry.ComplexFormTypes, afterEntry.ComplexFormTypes, api);
             changes += await SyncPublications(afterEntry.Id, beforeEntry.PublishIn, afterEntry.PublishIn, api);
+            changes += await CustomFieldValuesSync.Sync(afterEntry.Id, afterEntry.Id, beforeEntry, afterEntry, api);
             return changes + (updateObjectInput is null ? 0 : 1);
         }
         catch (Exception e)
@@ -77,11 +182,13 @@ public static class EntrySync
             var changes = 0;
             changes += await SyncComplexFormComponents(beforeEntry.Components, afterEntry.Components, api);
             changes += await SyncComplexForms(beforeEntry.ComplexForms, afterEntry.ComplexForms, api);
+            changes += await DiffCollection.Diff(beforeEntry.VariantOf, afterEntry.VariantOf, new VariantsDiffApi(api));
+            changes += await DiffCollection.Diff(beforeEntry.Variants, afterEntry.Variants, new VariantsDiffApi(api));
             return changes;
         }
         catch (Exception e)
         {
-            throw new SyncObjectException($"Failed to sync complex forms and components of entry {afterEntry.Id}", e);
+            throw new SyncObjectException($"Failed to sync complex forms, components and variants of entry {afterEntry.Id}", e);
         }
     }
 
@@ -155,12 +262,16 @@ public static class EntrySync
         {
             // a moved-in descendant still lives under its old parent, so it can't ride along in the create;
             // create the entry without it, then let the entry sync move it in.
-            if (!context.HasMovedInDescendants(afterEntry))
-                return (1, await api.CreateEntry(afterEntry, CreateEntryOptions.WithoutComplexFormsAndComponents));
-            var payload = context.WithoutMovedInDescendants(afterEntry);
+            var payload = context.HasMovedInDescendants(afterEntry) ? context.WithoutMovedInDescendants(afterEntry) : afterEntry;
             var created = await api.CreateEntry(payload, CreateEntryOptions.WithoutComplexFormsAndComponents);
-            var changes = 1 + await SyncWithoutComplexFormsAndComponents(payload, afterEntry, api, context);
-            return (changes, created with { Senses = afterEntry.Senses });
+            var changes = 1;
+            if (payload != afterEntry) changes += await SyncWithoutComplexFormsAndComponents(payload, afterEntry, api, context);
+            // When an earlier sync stopped half way, the entry exists there and can have new links. They would be taken for removed,
+            // so only links that both have count as synced. Those of variants have values that can differ
+            var variantOf = from existing in created.VariantOf
+                            join after in afterEntry.VariantOf on existing.Ends() equals after.Ends()
+                            select VariantSync.WithOnlyWhatBothHave(existing, after);
+            return (changes, created with { Senses = afterEntry.Senses, Components = [], ComplexForms = [], VariantOf = [.. variantOf], Variants = [] });
         }
 
         public override Task<int> Remove(Entry entry)
@@ -223,8 +334,7 @@ public static class EntrySync
     {
         public override (Guid, Guid, Guid?) GetId(ComplexFormComponent component)
         {
-            //we can't use the ID as there's none defined by Fw so it won't work as a sync key
-            return (component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
+            return ComponentKey(component);
         }
 
         public override async Task<int> Add(ComplexFormComponent after)
@@ -255,8 +365,7 @@ public static class EntrySync
     {
         public (Guid, Guid, Guid?) GetId(ComplexFormComponent component)
         {
-            // we can't use the ID as there's none defined by Fw so it won't work as a sync key
-            return (component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
+            return ComponentKey(component);
         }
 
         public async Task<int> Add(ComplexFormComponent after, BetweenPosition<ComplexFormComponent> between)
@@ -287,6 +396,25 @@ public static class EntrySync
             }
             throw new InvalidOperationException($"changing complex form components is not supported, they should just be deleted and recreated");
         }
+    }
+
+    private class VariantsDiffApi(IMiniLcmApi api) : CollectionDiffApi<Variant, (Guid, Guid)>
+    {
+        public override (Guid, Guid) GetId(Variant variant) => variant.Ends();
+
+        public override async Task<int> Add(Variant after)
+        {
+            await api.SubmitCreateVariant(after);
+            return 1;
+        }
+
+        public override async Task<int> Remove(Variant before)
+        {
+            await api.DeleteVariant(before);
+            return 1;
+        }
+
+        public override Task<int> Replace(Variant before, Variant after) => VariantSync.Sync(before, after, api);
     }
 
     internal class SensesDiffApi(IMiniLcmApi api, Guid entryId, SyncContext context) : IOrderableCollectionDiffApi<Sense, Guid>

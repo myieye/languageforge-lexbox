@@ -16,14 +16,16 @@
   import {AllSelection, EditorState, Selection, TextSelection} from 'prosemirror-state';
   import {keymap} from 'prosemirror-keymap';
   import {baseKeymap} from 'prosemirror-commands';
-  import {undo, redo, history} from 'prosemirror-history';
+  import {closeHistory, undo, redo, history} from 'prosemirror-history';
   import {onDestroy, onMount, untrack} from 'svelte';
   import {watch} from 'runed';
   import type {HTMLAttributes} from 'svelte/elements';
   import {IsUsingKeyboard} from 'bits-ui';
   import type {IRichSpan} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichSpan';
   import {on} from 'svelte/events';
+  import {same} from '$lib/entry-editor/merge-edit';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
+  import {isGivingFocusBack} from '$lib/utils/keep-focus';
   import {findNextTabbable} from '$lib/utils/tabbable';
   import {inputVariants} from '../ui/input/input.svelte';
 
@@ -44,7 +46,7 @@
   }: {
     value: IRichString | undefined;
     /**
-     * when set, we will underline text not in this writing system
+     * when set, we will underline text not in this writing system, and mark the text as being in it
      */
     normalWs?: string;
     label?: string;
@@ -83,6 +85,7 @@
         // todo: the distribution of props between the editor and the elementRef is not good
         // there should probably be a wrapper component that provides the elementRef to this one
         ...(id ? {id} : {}),
+        ...(normalWs ? {lang: normalWs} : {}),
         ...(ariaLabelledby ? {'aria-labelledby': ariaLabelledby} : {}),
         ...(ariaLabel ? {'aria-label': ariaLabel} : {}),
         role: 'textbox',
@@ -93,37 +96,25 @@
       editable() {
         return !readonly;
       },
-      handlePaste(view, _event, slice) {
+      handlePaste(view, event, slice) {
+        const lines = textSlice(event.clipboardData, slice);
+        if (!lines) return true; // e.g. a picture
         if (view.state.doc.content.size === 0) {
           // if the field is cleared, the resulting selection breaks paste (on older devices at least)
           selectAll(view);
         }
-
-        // When a user copies a whole field. It includes the trailing <br>.
-        // Pasting it often causes errors, so we remove them.
-        function withoutBrs(nodes: readonly Node[]): Node[] {
-          return nodes
-            .filter((node) => node.type.name !== textSchema.nodes.br.name)
-            .map((node) => {
-              if (node.isText) return node;
-              return node.copy(Fragment.fromArray(withoutBrs(node.content.content)));
-            });
-        }
-        const cleanFragment = Fragment.fromArray(withoutBrs(slice.content.content));
-        const cleanSlice = new Slice(cleanFragment, slice.openStart, slice.openEnd);
-
-        // Below code is copied from prosemirror's doPaste
-        // https://github.com/ProseMirror/prosemirror-view/blob/381c163b0abde96cabd609a8c4fc72ed2891b0e1/src/input.ts#L624
-        function sliceSingleNode(slice: Slice): Node | null {
-          return slice.openStart == 0 && slice.openEnd == 0 && slice.content.childCount == 1
-            ? slice.content.firstChild
-            : null;
-        }
-        let singleNode = sliceSingleNode(cleanSlice);
-        let tr = singleNode
-          ? view.state.tr.replaceSelectionWith(singleNode, false)
-          : view.state.tr.replaceSelection(cleanSlice);
+        const tr = view.state.tr.replaceSelection(lines);
         view.dispatch(tr.scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
+        return true;
+      },
+      handleDrop(view, event, slice, moved) {
+        const position = view.posAtCoords({left: event.clientX, top: event.clientY});
+        const lines = textSlice(event.dataTransfer, slice);
+        if (moved || !position || !lines) return false; // ProseMirror moves text within the field
+        const {tr} = view.state;
+        tr.setSelection(TextSelection.near(tr.doc.resolve(position.pos))).replaceSelection(lines);
+        view.focus();
+        view.dispatch(tr.setMeta('uiEvent', 'drop'));
         return true;
       },
       handleDOMEvents: {
@@ -132,11 +123,12 @@
           setTimeout(() => (pointerDown = false), 100); // yes, apparently we need a decently high timeout value
         },
         focus(editor) {
-          onfocus(editor, !pointerDown);
+          if (!isGivingFocusBack()) onfocus(editor, !pointerDown);
         },
         // Removing the focused editor from the DOM fires blur synchronously (in Chromium), inside the
         // {#if}/{#each} update that removed it. Svelte forbids writing state there unless untracked.
         blur: (view) => untrack(() => onblur(view)),
+        compositionstart: (view) => putCaretInSpan(view),
         keydown(_view, event) {
           if (event.key === 'Enter') {
             onEnterKey();
@@ -201,12 +193,94 @@
   });
 
   $effect(() => {
+    if (editor && canKeepDoc(editor, valueToDoc())) return;
     if (!editor) return;
     const newDoc = valueToDoc();
     if (newDoc.eq(editor.state.doc)) return;
+    // Replacing the same text while it is being typed would move the caret and break a composition (e.g. Korean)
+    if (editor.hasFocus() && isShown(newDoc, editor.state.doc)) return;
     editor.updateState(newState(newDoc));
     if (prevSelection) prevSelection = editor.state.selection;
   });
+
+  function canKeepDoc({composing, state: {doc}}: EditorView, newDoc: Node): boolean {
+    // Rendering the span again would interrupt the composition
+    return (composing && newDoc.textContent === doc.textContent) || onlyLacksBr(doc, newDoc);
+  }
+
+  /**
+   * Text typed in an empty field leaves out the final <br>, and removing that text leaves an empty span.
+   * Neither needs a new state, which would drop the undo history. Only a final line break needs the <br>.
+   */
+  function onlyLacksBr(doc: Node, newDoc: Node): boolean {
+    if (doc.childCount !== 1 || newDoc.childCount > 1 || doc.textContent.endsWith(newLine)) return false;
+    const span = doc.child(0);
+    const text = span.textContent ? [textSchema.text(span.textContent)] : [];
+    const withBr = span.copy(Fragment.from([...text, textSchema.node('br')]));
+    return withBr.eq(newDoc.childCount ? newDoc.child(0) : emptySpan());
+  }
+
+  /**
+   * ProseMirror wraps text typed outside a span, or after its <br>, in a new one. That replaces the text node
+   * being composed, so the browser starts the composition over and its text ends up in the field twice.
+   * The same happens when the text replaces a selection from the start of a span into another one.
+   */
+  function putCaretInSpan(view: EditorView): void {
+    const {doc, selection, tr} = view.state;
+    const {$from: from, $to: to} = selection;
+    const replacesWholeSpan = from.parentOffset === 0 && !from.sameParent(to);
+    if (from.depth > 0 && !replacesWholeSpan && !isBr(from.nodeBefore) && doc.textContent) return;
+
+    if (!selection.empty) {
+      tr.deleteSelection();
+      // the first span stays behind when all of its text goes
+      const caret = tr.selection.$from;
+      if (caret.depth > 0 && !caret.parent.textContent) tr.delete(caret.before(), caret.after());
+    }
+
+    if (!tr.doc.textContent) {
+      tr.replaceWith(0, tr.doc.content.size, emptySpan());
+      tr.setSelection(TextSelection.create(tr.doc, 1));
+    } else if (tr.selection.$from.depth === 0) {
+      const {pos, nodeBefore} = tr.selection.$from;
+      const caret = nodeBefore ? pos - 1 - (nodeBefore.lastChild?.isText ? 0 : 1) : pos + 1;
+      tr.setSelection(TextSelection.create(tr.doc, caret));
+    } else if (isBr(tr.selection.$from.nodeBefore)) {
+      tr.setSelection(TextSelection.create(tr.doc, tr.selection.from - 1));
+    }
+
+    if (selection.empty) {
+      view.updateState(view.state.apply(tr.setMeta('addToHistory', false)));
+      return;
+    }
+    // The history only adds the composed text to the same undo step if it goes where the last step made its change,
+    // so this is a single step that covers the whole field
+    const replaceAll = view.state.tr.replaceWith(0, doc.content.size, tr.doc.content);
+    const withCaret = replaceAll.setSelection(TextSelection.create(replaceAll.doc, tr.selection.from));
+    // Covering the whole field, it would otherwise join the undo step of an edit made elsewhere just before
+    view.dispatch(closeHistory(withCaret));
+  }
+
+  function isBr(node: Node | null): boolean {
+    return node?.type === textSchema.nodes.br;
+  }
+
+  // Browsers only keep the caret in an empty span if it has a <br>
+  function emptySpan(): Node {
+    return textSchema.node('span', {}, [textSchema.node('br')]);
+  }
+
+  /** Apart from what the backend changes when it saves: the text's encoding and a writing system for new text. */
+  function isShown(newDoc: Node, shownDoc: Node): boolean {
+    return (
+      newDoc.childCount === shownDoc.childCount &&
+      newDoc.children.every((node, i) => {
+        const span = richSpanFromNode(node);
+        const shown = richSpanFromNode(shownDoc.child(i));
+        return same(span, {...shown, ws: shown.ws ?? span.ws});
+      })
+    );
+  }
 
   function newState(doc: Node = valueToDoc()): EditorState {
     return EditorState.create({
@@ -232,7 +306,18 @@
             // If the field becomes empty, Siht+Enter results in a RangeError (seen in Chrome)
             // And there's no reason to add a new line to an empty field
             if (!state.doc.textContent) return true;
-            if (dispatch) dispatch(state.tr.insertText(newLine));
+            if (dispatch) {
+              const tr = state.tr.insertText(newLine);
+              // a line break at the end only shows if a <br> follows
+              if (tr.doc.lastChild?.lastChild?.isText) {
+                const textEnd = tr.doc.content.size - 1;
+                const caret = Math.min(tr.selection.from, textEnd);
+                tr.insert(textEnd, textSchema.node('br'));
+                // inserting moves the caret behind the <br>, where text can't go
+                tr.setSelection(TextSelection.create(tr.doc, caret));
+              }
+              dispatch(tr);
+            }
             return true;
           },
           // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -300,8 +385,37 @@
     ]);
   }
 
-  function richSpanFromNode(node: Node) {
-    return {...node.attrs.richSpan, text: replaceNewLineWithLineSeparator(node.textContent)};
+  function richSpanFromNode(node: Node): IRichSpan {
+    return {...(node.attrs.richSpan as IRichSpan), text: replaceNewLineWithLineSeparator(node.textContent)};
+  }
+
+  /**
+   * Pasted or dropped content as text of a single span. No formatting is kept, and only the plain text says
+   * where its lines end: ProseMirror joins the blocks of HTML, because the schema has none.
+   */
+  function textSlice(data: DataTransfer | null, {content}: Slice): Slice | undefined {
+    const html = data?.getData('text/html') ?? '';
+    let text = (data?.getData('text/plain') || content.textBetween(0, content.size)).replace(/\r\n?/g, newLine);
+    // other programs end the last line or spreadsheet row too. Text of an editor like this one has only its own breaks
+    if (!html.includes('data-pm-slice')) text = text.replace(/\n+$/, '');
+    // spreadsheets put quotes around a cell with several lines. In other tables quotes belong to the text.
+    // They name themselves in one of these tags; a table can also just mention one or link to it
+    if (/<(html|meta|google-sheets)[^<>]*(office:excel|LibreOffice|-html-origin)/.test(html)) {
+      text = text.replace(/(?<=^|[\t\n])"((?:[^"]|"")*)"(?=[\t\n]|$)/g, (quoted, cell: string) =>
+        cell.includes(newLine) ? cell.replaceAll('""', '"') : quoted,
+      );
+    }
+    text = text
+      // Word uses \v for a line break within a paragraph and \f for a page break
+      .replace(/[\v\f\u2028\u2029]/g, newLine)
+      // between spreadsheet cells. FieldWorks doesn't let tabs into these fields either
+      .replaceAll('\t', ' ')
+      // FieldWorks can't save other control characters: it drops them, so every sync would find a difference
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\0-\x08\x0e-\x1f\ufffe\uffff]/g, '');
+    if (!text) return;
+    // open on both sides, so that it joins the span it lands in
+    return new Slice(Fragment.from(textSchema.node('span', {}, textSchema.text(text))), 1, 1);
   }
 
   function selectAll(editor: EditorView) {
@@ -361,10 +475,10 @@
 {#if label}
   <div class={className} {...rest}>
     <Label>{label}</Label>
-    <div bind:this={elementRef}></div>
+    <div bind:this={elementRef} data-ws={normalWs}></div>
   </div>
 {:else}
-  <div bind:this={elementRef} class={className} {...rest}></div>
+  <div bind:this={elementRef} data-ws={normalWs} class={className} {...rest}></div>
 {/if}
 
 <style global>

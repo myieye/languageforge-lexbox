@@ -209,7 +209,7 @@ public class FolderSyncServiceTests : IAsyncLifetime
     {
         await _a.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
         // a synced with Lexbox before exporting, so its commits carry a Lexbox sync date
-        await _a.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow);
+        await MarkAllCommitsSynced(_a);
         await SyncWithFolder(_a, _folder.Path);
 
         await SyncWithFolder(_b, _folder.Path);
