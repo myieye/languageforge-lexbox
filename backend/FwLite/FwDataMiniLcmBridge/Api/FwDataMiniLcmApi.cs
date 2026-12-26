@@ -730,14 +730,35 @@ public class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
     {
+        return ReadReversalEntries(writingSystem).Entries.ToAsyncEnumerable();
+    }
+
+    /// <param name="UnreadIds">
+    /// Entries of an index that can't be read, for example because its writing system isn't valid. They exist, so a sync must not delete them.
+    /// </param>
+    public record ReversalEntriesResult(ReversalEntry[] Entries, Guid[] UnreadIds);
+
+    public ReversalEntriesResult ReadReversalEntries(WritingSystemId? writingSystem = null)
+    {
+        List<ReversalEntry> entries = [];
+        List<Guid> unreadIds = [];
         // LibLCM allows two indexes with the same writing system, so don't stop at the first one
-        return Cache.LangProject.LexDbOA.ReversalIndexesOC
-            // compared as text, so that an index with a missing or invalid code doesn't stop the others from being read
-            .Where(index => writingSystem is null || string.Equals(index.WritingSystem, writingSystem.Value.Code, StringComparison.OrdinalIgnoreCase))
-            .SelectMany(index => index.EntriesOC)
-            .SelectMany(WithSubentries)
-            .ToAsyncEnumerable()
-            .Select(FromLcmReversalEntry);
+        foreach (var index in Cache.LangProject.LexDbOA.ReversalIndexesOC)
+        {
+            // compared as text, because the code of an index can be missing or invalid
+            if (writingSystem is not null && !string.Equals(index.WritingSystem, writingSystem.Value.Code, StringComparison.OrdinalIgnoreCase)) continue;
+            var lcmEntries = index.EntriesOC.SelectMany(WithSubentries).ToArray();
+            try
+            {
+                entries.AddRange(lcmEntries.Select(FromLcmReversalEntry).ToArray());
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Skipped the reversal index {IndexId} with {Count} entries, because it can't be read", index.Guid, lcmEntries.Length);
+                unreadIds.AddRange(lcmEntries.Select(entry => entry.Guid));
+            }
+        }
+        return new([.. entries], [.. unreadIds]);
 
         static IEnumerable<IReversalIndexEntry> WithSubentries(IReversalIndexEntry entry)
         {
@@ -768,6 +789,7 @@ public class FwDataMiniLcmApi(
             Id = entry.Guid,
             WritingSystem = entry.ReversalIndex.WritingSystem,
             ParentId = (entry.Owner as IReversalIndexEntry)?.Guid,
+            Order = entry.Owner is IReversalIndexEntry ? entry.OwnOrd + 1 : 0,
             Form = FromLcmMultiString(entry.ReversalForm),
             PartOfSpeechId = entry.PartOfSpeechRA?.Guid,
             // merging two senses in FieldWorks can leave the surviving sense in the list twice

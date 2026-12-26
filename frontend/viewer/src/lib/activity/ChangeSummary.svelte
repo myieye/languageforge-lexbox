@@ -82,6 +82,7 @@
       complexFormTypes: $t`complex form types`,
       morphTypes: $t`morph types`,
       writingSystems: $t`writing systems`,
+      reversalEntries: $t`reversal entries`,
       customViews: $t`custom views`,
       plugins: $t`plugins`,
     };
@@ -108,6 +109,7 @@
       writingSystem: $t`writing system`,
       plugin: $t`plugin`,
       morphType: $t`morph type`,
+      reversalEntry: $t`reversal entry`,
       customView: $t`custom view`,
     };
     return nouns[object];

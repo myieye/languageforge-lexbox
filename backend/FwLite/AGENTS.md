@@ -224,8 +224,10 @@ This orchestrates the bidirectional sync:
    - If snapshot is generated from wrong source, future syncs will be wrong
 
 2. **Order of sync operations matters**
-   - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries
-   - Entries depend on the others; sync them last
+   - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries → ReversalEntries
+   - Entries depend on the others; sync them after those
+   - Reversal entries go one way, FieldWorks → CRDT, and come last: the entry sync still deletes senses they link to.
+     An index that can't be read keeps its entries in the CRDT (`FwDataMiniLcmApi.ReadReversalEntries`)
 
 3. **Complex forms sync is two-phase**
    - `SyncWithoutComplexFormsAndComponents` first
@@ -316,6 +318,7 @@ linq2db wraps every SQLite timestamp comparison in `strftime('...%f', ...)` — 
 `LcmCrdtDbContext` DbSets (`Entries`, `Senses`, etc.) are Harmony's **projected snapshot tables**. They contain only the latest, **un-deleted** state.
 
 - ❌ **Do NOT** add `DeletedAt is null` filters when querying these DbSets — soft-deleted rows are never present. The `DeletedAt` column exists on the entity types (it's used inside Change classes during change application — see above), but the projection drops deleted rows entirely, so filtering on it is dead code that misleads readers.
+- ⚠️ SQLite triggers on the `ReversalEntry` table fill `ReversalEntrySense` (sense → its reversal entries). EF rebuilds a table for many alterations, which drops its triggers without a word: a migration that does this to `ReversalEntry` must create them again (`20261225063426_AddReversalEntries`).
 - ✅ If you need deleted history, query the change/commit tables directly (see `HistoryService.cs`, `SnapshotAtCommitService.cs`).
 
 ---
@@ -329,7 +332,7 @@ Imperative validation in `MiniLcmApiValidationWrapper` (rules that need an async
 Error logs and their exceptions are sent to Mixpanel as error reports (`FwLiteShared/Analytics/ErrorScrubber.cs`). The scrubber can only redact what it can recognize:
 
 - Quote user data in exception messages with single quotes: `$"Project '{code}' not found"`. That covers project names and codes, entry text, writing system codes and filter values. Quoted values, paths, URLs and emails are redacted; anything else is sent as-is.
-- In log calls, pass user data as template arguments: `logger.LogError(e, "Failed to open {Project}", code)`. Only the template is sent, never the argument values.
+- In log calls, pass user data as template arguments: `logger.LogError(e, "Failed to open {Project}", code)`. Only the template is sent, never the argument values, except the ids and numbers listed in `AnalyticsErrorLoggerProvider.ReportedArguments`.
 - Not reported (`AnalyticsErrorLoggerProvider.ExcludedCategoryPrefixes`): SignalR client logs, EF `Database.Command`, linq2db `DataConnection`, MSAL's `LoggerAdapter`. A failed SQL command shows up only through its exception, so a `catch` that swallows one must `LogError` it to be seen. A push listener that stays down is only in the local log (`LexboxHubConnection` warnings).
 - `SqliteException` messages keep the error kind and table/column/constraint names (`ErrorScrubber.ScrubSqliteMessage`), plus `sqlite_error_code` properties. Never put user data in a table, column or constraint name.
 - Builds whose version isn't `vYYYY-MM-DD-<sha>` (local builds) send to the debug Mixpanel project, whatever the environment.

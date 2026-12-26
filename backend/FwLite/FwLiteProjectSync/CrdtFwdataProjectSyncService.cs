@@ -104,7 +104,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot);
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, fwdata);
 
         if (!dryRun)
         {
@@ -124,7 +124,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return new SyncResult(entryCount, 0);
     }
 
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, FwDataMiniLcmApi fwdata)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
@@ -152,7 +152,15 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
+        var currentCrdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
+        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, currentCrdtEntries, fwdataApi);
+
+        // Last and one way, FieldWorks to FW Lite. By now FieldWorks has unlinked the senses that were deleted in FW Lite.
+        // A sense that FW Lite doesn't have, for example in a dry run, would look like a new link at every sync.
+        var crdtSenseIds = currentCrdtEntries.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
+        var fwDataReversalEntries = fwdata.ReadReversalEntries();
+        foreach (var reversalEntry in fwDataReversalEntries.Entries) reversalEntry.SenseIds.RemoveAll(id => !crdtSenseIds.Contains(id));
+        crdtChanges += await ReversalEntrySync.Sync(fwDataReversalEntries.Entries, fwDataReversalEntries.UnreadIds.ToHashSet(), crdtApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
     }

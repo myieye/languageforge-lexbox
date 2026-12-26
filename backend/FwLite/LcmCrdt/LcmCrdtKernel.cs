@@ -47,6 +47,9 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    /// <summary>The next free number on this branch. Planned to be released as 6, after the links between entries and custom fields.</summary>
+    public const int ReversalEntriesModelVersion = 4;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -106,6 +109,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtCustomViewApi>();
         services.AddScoped<CrdtCommentApi>();
         services.AddScoped<CrdtPluginApi>();
+        services.AddScoped<CrdtReversalEntryApi>();
 
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
@@ -354,6 +358,15 @@ public static class LcmCrdtKernel
                 builder.Property(p => p.Contexts).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
                 builder.Property(p => p.Requires).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
             })
+            .Add<ReversalEntry>(builder =>
+            {
+                // No foreign keys: the stored parent and senses may be deleted
+                builder.Property(r => r.WritingSystem).UseCollation("NOCASE");
+                builder.Property(r => r.SenseIds)
+                    .HasColumnType("jsonb")
+                    .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => JsonSerializer.Deserialize<List<Guid>>(json, (JsonSerializerOptions?)null) ?? new());
+            })
             .Add<CommentThread>(builder =>
             {
                 builder.HasIndex(t => new { t.SubjectType, t.SubjectId });
@@ -466,7 +479,17 @@ public static class LcmCrdtKernel
             .Add(2, "Plugins", v => v
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
-                .Change<DeleteChange<Plugin>>());
+                .Change<DeleteChange<Plugin>>())
+            // no new changes: repairs projects that lost edits an older app stored without being able to read them
+            .AddMajor(3, "Rebuild")
+            .Add(ReversalEntriesModelVersion, "Reversal entries", v => v
+                .Change<CreateReversalEntryChange>()
+                .Change<JsonPatchChange<ReversalEntry>>()
+                .Change<DeleteChange<ReversalEntry>>()
+                .Change<SetReversalEntryParentChange>()
+                .Change<Changes.SetOrderChange<ReversalEntry>>()
+                .Change<AddReversalSenseChange>()
+                .Change<RemoveReversalSenseChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

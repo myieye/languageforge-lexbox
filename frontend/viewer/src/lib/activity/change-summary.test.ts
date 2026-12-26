@@ -204,6 +204,16 @@ describe('describeChange', () => {
       .toEqual([{kind: 'createObject', object: 'semanticDomain', label: '5.2 Food'}]);
   });
 
+  it('describes changes of a reversal entry', () => {
+    expect(describeChange(changeEntity({'$type': 'CreateReversalEntryChange', WritingSystem: 'en', Form: {en: 'fruit'}, EntityId: 'r'})))
+      .toEqual([{kind: 'createObject', object: 'reversalEntry', label: 'fruit'}]);
+    for (const type of ['AddReversalSenseChange', 'RemoveReversalSenseChange', 'SetParentChange:ReversalEntry', 'SetOrderChange:ReversalEntry']) {
+      expect(describeChange(changeEntity({'$type': type, EntityId: 'r'}))).toEqual([{kind: 'editObject', object: 'reversalEntry'}]);
+    }
+    expect(describeChange(changeEntity({'$type': 'jsonPatch:ReversalEntry', PatchDocument: [{op: 'replace', path: '/Form/en', value: 'fig'}], EntityId: 'r'})))
+      .toEqual([{kind: 'editObjectField', object: 'reversalEntry', field: 'Form', ws: 'en', value: 'fig'}]);
+  });
+
   it('labels an edited custom view with its name, like the create does', () => {
     expect(describeChange(changeEntity({'$type': 'EditCustomViewChange', Name: 'Example sentences (pt)', EntityId: 'v'})))
       .toEqual([{kind: 'editObject', object: 'customView', label: 'Example sentences (pt)'}]);

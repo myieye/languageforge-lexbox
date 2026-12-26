@@ -20,7 +20,8 @@ public class CrdtMiniLcmApi(
     CrdtMediaApi mediaApi,
     CrdtCustomViewApi customViewApi,
     CrdtCommentApi commentApi,
-    CrdtPluginApi pluginApi) : IMiniLcmApi
+    CrdtPluginApi pluginApi,
+    CrdtReversalEntryApi reversalEntryApi) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
     public CrdtProject Project => projectService.Project;
@@ -620,6 +621,38 @@ public class CrdtMiniLcmApi(
     public async Task DeleteCustomView(Guid id)
     {
         await customViewApi.DeleteCustomView(id);
+    }
+    #endregion
+
+    #region ReversalEntryApi
+    public IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
+    {
+        return reversalEntryApi.GetReversalEntries(writingSystem);
+    }
+
+    public async Task<ReversalEntry?> GetReversalEntry(Guid id)
+    {
+        return await reversalEntryApi.GetReversalEntry(id);
+    }
+
+    public IAsyncEnumerable<ReversalEntry> GetReversalEntriesForSense(Guid senseId)
+    {
+        return reversalEntryApi.GetReversalEntriesForSense(senseId);
+    }
+
+    public async Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        await reversalEntryApi.CreateReversalEntries(reversalEntries);
+    }
+
+    public async Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
+    {
+        await reversalEntryApi.UpdateReversalEntries(updates);
+    }
+
+    public async Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
+    {
+        await reversalEntryApi.DeleteReversalEntries(ids);
     }
     #endregion
 

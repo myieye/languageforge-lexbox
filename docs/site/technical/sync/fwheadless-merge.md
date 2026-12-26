@@ -85,6 +85,11 @@ morph types are synced before entries, because entries reference them. Complex f
 reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
+Reversal entries are the exception to all of this: they only go from FieldWorks to Harmony, because FieldWorks Lite
+can't edit them yet. After the entries, Harmony's reversal entries are made equal to FwData's, whatever the snapshot
+says. Reversal indexes with the same writing system count as one, and an index that can't be read, for example because
+its writing system code isn't valid, is logged and left as it is in Harmony.
+
 ## Failure modes
 
 A job ends in success (with counts of the changes made on each side) or a failure that names the step: the

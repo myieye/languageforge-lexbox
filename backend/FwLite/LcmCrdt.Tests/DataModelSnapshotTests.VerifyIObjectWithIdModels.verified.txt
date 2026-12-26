@@ -40,6 +40,10 @@
     TypeDiscriminator: Publication
   },
   {
+    DerivedType: ReversalEntry,
+    TypeDiscriminator: ReversalEntry
+  },
+  {
     DerivedType: SemanticDomain,
     TypeDiscriminator: SemanticDomain
   },

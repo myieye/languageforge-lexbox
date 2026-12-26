@@ -8126,5 +8126,25 @@
         "Money Market Account"
       ]
     }
+  },
+  {
+    "$type": "MiniLcmCrdtAdapter",
+    "Obj": {
+      "$type": "ReversalEntry",
+      "Id": "125bb578-44b9-3d14-f795-4976fed9e97a",
+      "DeletedAt": null,
+      "WritingSystem": "nem",
+      "ParentId": "b0fac403-d1fb-7b11-5ddf-324232015375",
+      "Order": 0,
+      "Form": {
+        "bgj": "USB",
+        "kwr": "Licensed Cotton Pants",
+        "aed": "human-resource"
+      },
+      "PartOfSpeechId": "de808eca-ca71-2932-bc5d-5f5403ee4013",
+      "SenseIds": [
+        "98f1f2ea-66f3-4347-c008-bffe19e7c2a9"
+      ]
+    }
   }
 ]
