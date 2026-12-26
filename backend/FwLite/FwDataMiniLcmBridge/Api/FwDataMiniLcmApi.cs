@@ -1523,6 +1523,7 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                lexEntry.KeepMsasWithinTheirEntries();
                 lexEntry.Delete();
             });
         return Task.CompletedTask;
@@ -1811,6 +1812,7 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                lexSense.Entry.KeepMsasWithinTheirEntries();
                 PromoteSubsenses(lexSense);
                 lexSense.Delete();
             });

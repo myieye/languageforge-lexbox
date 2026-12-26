@@ -81,6 +81,13 @@ public static class MorphoSyntaxExtensions
         }
     }
 
+    /// <summary>For before a delete in this entry, which would otherwise break the MSAs that it shares with other entries</summary>
+    public static void KeepMsasWithinTheirEntries(this ILexEntry entry)
+    {
+        var used = entry.AllSenses.Select(s => s.MorphoSyntaxAnalysisRA).OfType<IMoMorphSynAnalysis>();
+        foreach (var msa in entry.MorphoSyntaxAnalysesOC.Union(used).ToArray()) KeepMsaWithinItsEntry(msa);
+    }
+
     /// <summary>liblcm deletes the MSA once no sense uses it, and clears it in text analyses. Those that aren't of this sense get a copy.</summary>
     private static void KeepForOtherTextAnalyses(IMoMorphSynAnalysis msa, ILexSense sense)
     {
