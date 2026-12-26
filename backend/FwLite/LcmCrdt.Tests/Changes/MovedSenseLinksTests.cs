@@ -188,15 +188,16 @@ public class MovedSenseLinksTests : IAsyncLifetime
     [InlineData("delete, add, move", true)]
     public async Task AComponentThatAnOldAppReplaces_IsLostOnlyWhenItMovedBefore(string order, bool survives)
     {
+        const int newVersion = LcmCrdtKernel.ComponentLinksModelVersion;
         var component = (await First.GetEntry(_linked.Id))!.Components.Single();
         var time = DateTimeOffset.UtcNow;
         await _devices.First.DataModel.AddChange(Guid.NewGuid(), new MoveSenseToEntryChange(_senseId, _entryA.Id, 1));
         await _devices.Sync();
         var commits = order.Split(", ").Select((name, i) => name switch
         {
-            "move" => Commit(i, 4, new MoveComponentWithSenseChange(component.Id)),
-            "add" => Commit(i, 2, new AddEntryComponentChange(Guid.NewGuid(), 1, _linked.Id, _entryA.Id, _senseId)),
-            _ => Commit(i, 2, new DeleteChange<ComplexFormComponent>(component.Id)),
+            "move" => Commit(i, newVersion, new MoveComponentWithSenseChange(component.Id)),
+            "add" => Commit(i, newVersion - 1, new AddEntryComponentChange(Guid.NewGuid(), 1, _linked.Id, _entryA.Id, _senseId)),
+            _ => Commit(i, newVersion - 1, new DeleteChange<ComplexFormComponent>(component.Id)),
         }).ToArray();
 
         foreach (var commit in commits) await Receive(_devices.First, commit);
