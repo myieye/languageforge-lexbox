@@ -379,6 +379,41 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         await ShouldEndUpWithBothEdits(simulation);
     }
 
+    /// <summary>The clone is then the same file as before the merge, but the merge was sent, and somebody undid it on purpose</summary>
+    [Fact]
+    public async Task AMergeThatWasUndoneInFieldWorks_IsNotDoneAgainAfterAClone()
+    {
+        await using var simulation = await template.StartSimulation();
+        var beforeMerge = await File.ReadAllTextAsync(simulation.FwDataProject.FilePath);
+        await simulation.EditInLite("one");
+        simulation.Hub.NextFault = SendReceiveFault.AnswerLost;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        simulation.GlossesInFieldWorks().LiteWord.Should().Be("one");
+        simulation.Hub.EditInFieldWorks(_ => beforeMerge);
+        simulation.DeleteRepo();
+        (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(SyncSimulation.InitialGloss, SyncSimulation.InitialGloss));
+    }
+
+    /// <inheritdoc cref="AFileThatIsUncommittedAfterAClone_IsNotMistakenForTheMerge"/>
+    [Fact]
+    public async Task AFileThatIsUncommittedAfterAStopRightAfterAClone_IsNotMistakenForTheMerge()
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.PullFails);
+        simulation.DeleteRepo();
+        simulation.Hub.KillAfterNextClone = true;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        // A killed process doesn't clean up after the clone
+        simulation.Hub.CheckOut(simulation.FwDataProject);
+        simulation.Hub.HasOtherUncommittedFile = true;
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
     /// <inheritdoc cref="AFileThatIsUncommittedAfterAClone_IsNotMistakenForTheMerge"/>
     [Fact]
     public async Task AFileThatIsUncommittedAfterChorusUndidTheMerge_IsNotMistakenForTheMerge()

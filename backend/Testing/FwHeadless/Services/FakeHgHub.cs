@@ -54,6 +54,8 @@ internal sealed class FakeHgHub : ISendReceiveService
     /// <summary>A file next to the fwdata file, such as a picture, that the next Send/Receive commits</summary>
     public bool HasOtherUncommittedFile { get; set; }
 
+    public bool KillAfterNextClone { get; set; }
+
     /// <summary>The next question to hg about a commit gets no answer</summary>
     public bool NextContainsCommitFails { get; set; }
 
@@ -140,6 +142,11 @@ internal sealed class FakeHgHub : ISendReceiveService
         // The real one would clone into a folder with another name
         if (Directory.Exists(project.ProjectFolder)) return Failure("the folder already exists");
         CheckOut(project);
+        if (KillAfterNextClone)
+        {
+            KillAfterNextClone = false;
+            throw new SimulatedCrashException();
+        }
         return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("Clone success"));
     }
 
