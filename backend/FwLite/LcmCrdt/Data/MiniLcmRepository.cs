@@ -1,3 +1,4 @@
+using LcmCrdt.Changes;
 using System.Globalization;
 using System.Data;
 using Gridify;
@@ -378,8 +379,15 @@ public class MiniLcmRepository(
     public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
         dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
 
-    public async Task<bool> HasChange(Guid entityId, Func<IChange, bool> predicate) =>
-        (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == entityId))).Any(c => predicate(c.Change));
+    /// <summary>The entries or senses that were ever merged into this one</summary>
+    public async Task<Guid[]> GetMergedInto(Guid id) =>
+        (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == id)))
+        .Select(c => c.Change switch
+        {
+            TakeMergedChange<Entry> entry => entry.FromId,
+            TakeMergedChange<Sense> sense => sense.FromId,
+            _ => (Guid?)null
+        }).OfType<Guid>().Distinct().ToArray();
 
     public async Task<Guid[]> GetChangedIds(Guid commitId) =>
         await EntityFrameworkQueryableExtensions.ToArrayAsync(

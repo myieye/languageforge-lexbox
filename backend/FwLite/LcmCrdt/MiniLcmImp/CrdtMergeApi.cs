@@ -96,7 +96,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<bool> HasMerged(Guid id)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        return await repo.HasChange(id, change => change is TakeMergedChange<Entry> or TakeMergedChange<Sense>);
+        return (await repo.GetMergedInto(id)).Length > 0;
     }
 
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
