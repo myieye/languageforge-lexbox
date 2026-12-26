@@ -43,8 +43,7 @@ public class FwDataBridgeConfig
 
     /// <summary>
     /// For projects opened directly. Off until the app shows custom fields: then entries come with null <see cref="MiniLcm.Models.Entry.CustomFields"/>,
-    /// which means "not known". Reading them also makes liblcm write an empty element for an unused field
-    /// the next time it saves the object. The sync and the import read them in any case.
+    /// which means "not known". The sync and the import read them in any case.
     /// </summary>
     public bool ReadCustomFieldValues { get; set; } = false;
 

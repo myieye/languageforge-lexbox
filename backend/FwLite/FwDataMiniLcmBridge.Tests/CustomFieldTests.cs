@@ -269,7 +269,7 @@ public class CustomFieldTests : IAsyncLifetime
         (await Read())[Id("Text", "String")][AudioWs].Should().BeEquivalentTo(text);
     }
 
-    /// <summary>The app reads entries on several threads, and liblcm adds each unused field it is asked for to a dictionary</summary>
+    /// <summary>The app reads entries on several threads, and liblcm fills one dictionary with the values of all objects</summary>
     [Fact]
     public async Task ReadingOnSeveralThreads_Works()
     {
@@ -356,26 +356,50 @@ public class CustomFieldTests : IAsyncLifetime
         await FluentActions.Awaiting(() => Api.DeleteCustomFieldDefinition(field.Id)).Should().ThrowAsync<NotSupportedException>();
     }
 
-    /// <summary>
-    /// What liblcm does to the file by itself. Neither loses text. If one of these changes, the notes on it can go
-    /// </summary>
+    /// <summary>liblcm writes an empty element for every multilingual field that it was asked for</summary>
     [Theory, InlineData(false), InlineData(true)]
-    public async Task ReadingValues_OnlyLeavesAnEmptyElementWhenItIsSwitchedOn(bool readValues)
+    public async Task ReadingValues_ChangesNoCustomFieldInTheFile(bool readValues)
     {
-        AddField(LexSenseTags.kClassId, "Unused", CellarPropertyType.MultiUnicode, WritingSystemServices.kwsAnals);
-        AddField(LexSenseTags.kClassId, "Single", CellarPropertyType.String, WritingSystemServices.kwsAnal);
-        await Set(Id("Single", "String"), "en", new RichString("single"));
-        await SaveAndClose();
+        int[] classes = [LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId];
+        CellarPropertyType[] types = [CellarPropertyType.String, CellarPropertyType.MultiUnicode, CellarPropertyType.MultiString];
+        foreach (var classId in classes)
+        foreach (var type in types) AddField(classId, "Unused" + type, type, WritingSystemServices.kwsAnals);
+        foreach (var type in types) AddField(LexSenseTags.kClassId, "Used" + type, type, WritingSystemServices.kwsAnals);
+        await Set(Id("UsedString", "String"), "en", new RichString("single"));
+        await Set(Id("UsedMultiUnicode", "MultiUnicode"), "en", new RichString("one"));
+        await Set(Id("UsedMultiUnicode", "MultiUnicode"), "fr", new RichString("un"));
+        await Set(Id("UsedMultiString", "MultiString"), "fr", TwoLanguages());
+        var before = await SaveAndClose();
+        before.Where(c => c.Contains("<Custom ")).Should().HaveCount(3).And.OnlyContain(c => c.Contains("name=\"Used"));
         _config.ReadCustomFieldValues = readValues;
 
         var entries = await Api.GetEntries().ToArrayAsync();
         entries.Should().OnlyContain(e => (e.CustomFields != null) == readValues && e.Senses.All(s => (s.CustomFields != null) == readValues));
         (await Api.GetCustomFieldDefinitions().ToArrayAsync()).Should().OnlyContain(f => f.ValuesAreSynced == readValues);
+        await Api.UpdateEntry(_entryId, new UpdateObjectInput<Entry>().Set(e => e.CitationForm["en"], "changed"));
+        await Api.UpdateSense(_entryId, _senseId, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "changed"));
+        await Api.UpdateExampleSentence(_entryId, _senseId, _exampleId, new UpdateObjectInput<ExampleSentence>().Set(e => e.Reference, new RichString("changed", "en")));
+
+        (await SaveAndClose()).Should().Equal(before);
+        XDocument.Load(_project.FilePath).Descendants().Count(e => e.Value.Trim() == "changed" && e.Name.LocalName is "CitationForm" or "Gloss" or "Reference")
+            .Should().Be(3, "all three objects were saved again");
+    }
+
+    [Fact]
+    public async Task WritingNothingToAFieldWithoutTexts_WritesNothing()
+    {
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = AudioWs, Name = "audio", Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Analysis });
+        AddField(LexSenseTags.kClassId, "Text", CellarPropertyType.MultiUnicode, WritingSystemServices.kwsAnals);
+        AddField(LexSenseTags.kClassId, "Styled", CellarPropertyType.MultiString, WritingSystemServices.kwsAnals);
+        foreach (var fieldId in new[] { Id("Text", "MultiUnicode"), Id("Styled", "MultiString") })
+        {
+            await Set(fieldId, "en", null);
+            await Set(fieldId, "fr", new RichString(""));
+            await Set(fieldId, AudioWs, new RichString(MediaUri.NotFoundString, AudioWs));
+        }
         await Api.UpdateSense(_entryId, _senseId, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "changed"));
 
-        var values = (await SaveAndClose()).Where(c => c.StartsWith("LexSense <Custom ")).ToArray();
-        values.Should().ContainSingle(c => c.Contains("name=\"Single\"")).Which.Should().Contain("<AStr ws=\"en\">").And.Contain("single");
-        values.Where(c => c.Contains("name=\"Unused\"")).Should().Equal(readValues ? ["LexSense <Custom name=\"Unused\" />"] : []);
+        (await SaveAndClose()).Should().NotContain(c => c.Contains("<Custom "));
     }
 
     [Fact]
