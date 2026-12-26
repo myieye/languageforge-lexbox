@@ -30,6 +30,12 @@ public class SendReceiveService(IOptions<FwHeadlessConfig> config, SafeLoggingPr
         );
     }
 
+    public async Task RecoverInterruptedSendReceive(FwDataProject project)
+    {
+        if (await SendReceiveHelpers.RecoverInterruptedSendReceive(project, config.Value.FdoDataModelVersion, progress))
+            progress.WriteWarning("The last Send/Receive was interrupted, so the project file was rebuilt");
+    }
+
     public async Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode)
     {
         return await SendReceiveHelpers.PendingMercurialCommits(
@@ -63,7 +69,7 @@ public class SendReceiveService(IOptions<FwHeadlessConfig> config, SafeLoggingPr
         // -1 is used to mean "would pull/push all commits", e.g. if we don't have a local clone
         if (incoming < 0) return incoming;
         if (outgoing < 0) return outgoing;
-        return incoming + outgoing;
+        return incoming + outgoing + await SendReceiveHelpers.CountPulledButNotUpdatedTo(project.ProjectFolder, progress);
     }
 
     public async Task CommitFile(string filePath, string commitMessage)

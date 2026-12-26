@@ -97,5 +97,11 @@ immediately, before *and* after the merge. A blocked project is refused at the t
 checked again when its queued job starts. Only an admin can unblock it (or block a project by hand); there's no
 button for it.
 
+**A stopped Send/Receive.** LfMergeBridge first merges or updates the files in hg, and then rebuilds the project's
+`.fwdata` file from them. If FwHeadless is stopped in between, the next sync rebuilds that file before it does anything
+else. Otherwise the next Send/Receive would write the old file over what FieldWorks users have sent. The same goes for a
+Send/Receive that failed on the way. If FieldWorks users have upgraded the project to a newer data model since, such a
+project can't sync until FwHeadless supports that model.
+
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data.
