@@ -186,6 +186,7 @@ msgstr "Pelayan {0}"
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr ""
 
+#: src/project/ProjectSidebar.svelte
 #: src/project/sync/UnsentChanges.svelte
 msgid "{num, plural, one {# change on this device hasn't been sent yet.} other {# changes on this device haven't been sent yet.}}"
 msgstr ""
@@ -803,11 +804,7 @@ msgstr "Pengarang:"
 msgid "Auto"
 msgstr "Auto"
 
-#. Status indicator
 #: src/project/sync/FwLiteSyncView.svelte
-msgid "Auto syncing"
-msgstr "Segerakkan automatik"
-
 #: src/project/sync/SyncMethodList.svelte
 msgid "Auto syncing. Last sync: #"
 msgstr ""
@@ -1905,11 +1902,6 @@ msgstr "Sama dengan"
 msgid "Error checking for updates: {0}"
 msgstr "Ralat menyemak kemas kini: {0}"
 
-#. Error notification
-#: src/project/ProjectSidebar.svelte
-msgid "Error getting sync status"
-msgstr "Ralat mendapatkan status penyegerakan"
-
 #: src/project/tasks/TaskView.svelte
 msgid "Every entry already has this field filled in."
 msgstr "Setiap entri sudah mempunyai medan ini diisi."
@@ -2252,6 +2244,11 @@ msgstr "Cari perkataan..."
 #: src/project/tasks/ReviewList.svelte
 msgid "Finish"
 msgstr "Tamatkan"
+
+#. Under the button "Sync now" in the sync dialog, after the sync that it started. {0} = a time of day
+#: src/project/sync/FwLiteSyncView.svelte
+msgid "Finished at {0}."
+msgstr ""
 
 #: src/project/sync/FolderPicker.svelte
 msgid "Folder path"
@@ -4630,6 +4627,7 @@ msgstr "Segerakkan Perubahan"
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "Segerak selesai. {0} telah digunakan pada FieldWorks Classic. {1} telah digunakan pada FieldWorks Lite."
 
+#: src/project/ProjectSidebar.svelte
 #: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Sync failed"
@@ -4644,9 +4642,16 @@ msgstr "Segerakkan FieldWorks Lite dan FieldWorks Classic"
 msgid "Sync FieldWorks Lite and FieldWorks Classic in Lexbox"
 msgstr ""
 
+#. Button that starts a sync with Lexbox, a nearby device or a folder
 #: src/home/OpenFromFolderItem.svelte
+#: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Sync now"
+msgstr ""
+
+#. Tooltip and screen reader text of the dot beside "Sync Changes" in the sidebar, before the first sync has a result
+#: src/project/ProjectSidebar.svelte
+msgid "Sync status unknown"
 msgstr ""
 
 #: src/project/sync/FolderSyncSection.svelte
@@ -5092,6 +5097,11 @@ msgstr "Terjemahan"
 msgid "Translation {0}"
 msgstr "Terjemahan {0}"
 
+#. Under the button "Try again" in the sync dialog, after a sync that it started failed. {0} = a time of day
+#: src/project/sync/FwLiteSyncView.svelte
+msgid "Tried at {0}. It did not work."
+msgstr ""
+
 #. Menu item for help/debug
 #: src/home/HomeView.svelte
 #: src/home/HomeView.svelte
@@ -5216,7 +5226,6 @@ msgstr "Tidak Diketahui"
 
 #. Generic error notification
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/project/ProjectSidebar.svelte
 msgid "Unknown error"
 msgstr "Ralat tidak diketahui"
 
