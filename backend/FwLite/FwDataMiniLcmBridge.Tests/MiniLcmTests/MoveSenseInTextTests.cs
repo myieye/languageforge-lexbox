@@ -181,6 +181,44 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         oldEntry.AlternateFormsOS.Should().BeEmpty();
     }
 
+    /// <summary>
+    /// Earlier versions left the grammatical info behind too. LibLCM deletes that through the entry of the sense that used it last,
+    /// which leaves a deleted object in the entry that owns it.
+    /// </summary>
+    [Theory]
+    [InlineData(Target.WithoutSenses)]
+    [InlineData(Target.AfterItsSense)]
+    [InlineData(Target.AmongItsSubsenses)]
+    public async Task SensesWhoseGrammaticalInfoIsInAnotherEntry_TakeItAlong(Target where)
+    {
+        var (sense, targetId, position) = await MovableSense("old", "new", where);
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        AddSubsense(sense.Guid);
+        var subsense = sense.SensesOS[0];
+        var firstEntry = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject((await Api.CreateEntry(new Entry { LexemeForm = { { "en", "first" } } })).Id);
+        Edit(() =>
+        {
+            var msa = Cache.ServiceLocator.GetInstance<IMoStemMsaFactory>().Create();
+            firstEntry.MorphoSyntaxAnalysesOC.Add(msa);
+            msa.PartOfSpeechRA = Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(partOfSpeech.Id);
+            sense.MorphoSyntaxAnalysisRA = msa;
+            subsense.MorphoSyntaxAnalysisRA = msa;
+        });
+        sense.MorphoSyntaxAnalysisRA.Owner.Should().BeSameAs(firstEntry);
+        var words = new[] { AnalyseWordAs(sense), AnalyseWordAs(subsense) };
+
+        foreach (var moved in new[] { sense, subsense })
+        {
+            await Api.MoveSense(targetId, moved.Guid, position, MoveKind.Reparent);
+
+            moved.Entry.Guid.Should().Be(targetId);
+            foreach (var user in new[] { sense, subsense }) user.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(partOfSpeech.Id);
+            moved.MorphoSyntaxAnalysisRA.Owner.Should().BeSameAs(moved.Entry);
+            words.Select(w => w.MsaRA).Should().Equal(sense.MorphoSyntaxAnalysisRA, subsense.MorphoSyntaxAnalysisRA);
+            firstEntry.MorphoSyntaxAnalysesOC.Should().OnlyContain(msa => msa.IsValidObject);
+        }
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -191,6 +229,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         var entries = new List<ILexEntry>();
         var order = new Dictionary<Guid, List<Guid>>();
         var words = new List<(IWfiMorphBundle Word, ILexSense Sense, IMoForm? Variant)>();
+        var partsOfSpeech = new Dictionary<ILexSense, Guid?>();
         var verb = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
         var variant = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "variant" } } });
         var variantForm = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(variant.Id).LexemeFormOA;
@@ -209,6 +248,10 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
             foreach (var sense in entry.Senses.Select(s => Senses.GetObject(s.Id)))
             {
                 if (random.Next(2) == 0) await Api.SetSensePartOfSpeech(sense.Guid, verb.Id);
+                // As in FieldWorks, where equal ones are shared
+                var shared = sense.Entry.SensesOS[0].MorphoSyntaxAnalysisRA;
+                if (random.Next(2) == 0 && shared is not null) Edit(() => sense.MorphoSyntaxAnalysisRA = shared);
+                partsOfSpeech[sense] = sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId();
                 words.Add((AnalyseWordAs(sense), sense, null));
                 if (random.Next(3) == 0) words.Add((AnalyseWordAs(sense, variantForm), sense, variantForm));
             }
@@ -238,6 +281,12 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
                 word.MsaRA.Should().BeSameAs(sense.MorphoSyntaxAnalysisRA);
                 if (word.MsaRA is not null) word.MsaRA.Owner.Should().BeSameAs(sense.Entry);
             }
+            foreach (var (sense, partOfSpeech) in partsOfSpeech)
+            {
+                (sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId()).Should().Be(partOfSpeech);
+                if (partOfSpeech is not null) sense.MorphoSyntaxAnalysisRA!.Owner.Should().BeSameAs(sense.Entry);
+            }
+            foreach (var entry in entries) entry.MorphoSyntaxAnalysesOC.Should().OnlyContain(msa => msa.IsValidObject);
             foreach (var entry in entries) entry.AllAllomorphs.Select(f => f.Form.VernacularDefaultWritingSystem.Text).Should().OnlyHaveUniqueItems();
         }
     }
