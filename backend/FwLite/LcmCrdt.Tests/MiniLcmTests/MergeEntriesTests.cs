@@ -1,5 +1,6 @@
 using System.Data;
 using LcmCrdt.Changes.Comments;
+using LcmCrdt.Merging;
 using Microsoft.EntityFrameworkCore;
 using MiniLcm.Exceptions;
 using MiniLcm.Media;
@@ -10,6 +11,7 @@ namespace LcmCrdt.Tests.MiniLcmTests;
 
 public class MergeEntriesTests : MergeEntriesTestsBase
 {
+    private const string Audio = "en-Zxxx-x-audio";
     private readonly MiniLcmApiFixture _fixture = new();
 
     protected override async Task<IMiniLcmApi> NewApi()
@@ -77,6 +79,36 @@ public class MergeEntriesTests : MergeEntriesTestsBase
         await Merge();
 
         (await Api.GetEntry(Source.Id)).Should().BeNull();
+    }
+
+    /// <summary>The text of a recording is the name of its file, and two names in one text lead to neither</summary>
+    [Theory]
+    [InlineData("b", "a", "b")]
+    [InlineData("b; c", "c", "b; c")]
+    [InlineData("b", "", "b")]
+    [InlineData("", "a", "a")]
+    public void ATextThatIsThereAlready_OrTheSecondRecording_IsntAdded(string own, string other, string expected)
+    {
+        var joined = EntryMerge.Join(new() { [Audio] = new RichString(own, Audio), ["en"] = new RichString(own, "en") },
+            new() { [Audio] = new RichString(other, Audio), ["en"] = new RichString(other, "en") });
+
+        joined[Audio].GetPlainText().Should().Be(expected);
+        joined["en"].GetPlainText().Should().Be(own == "b" && other == "a" ? "b; a" : expected);
+    }
+
+    /// <summary>
+    /// The texts of the merged one go with it, except those that the caller chooses. A new kind of text needs a rule here, in <see cref="EntryMergeUndo"/> and in MergedTexts:
+    /// custom fields are joined, because no screen shows them yet, so nobody could choose. Without a rule they are lost in a project without FieldWorks.
+    /// </summary>
+    [Fact]
+    public void EveryPropertyOfAMergedEntryOrSense_HasARule()
+    {
+        string[] chosen = ["LexemeForm", "CitationForm", "LiteralMeaning", "Note", "MorphType", "Gloss", "Definition", "PartOfSpeech", "PartOfSpeechId"];
+        string[] fromBoth = ["Senses", "Components", "ComplexForms", "ComplexFormTypes", "VariantOf", "Variants", "PublishIn", "SemanticDomains", "ExampleSentences", "Pictures"];
+        string[] ofTheObject = ["Id", "DeletedAt", "MergedIntoId", "MergedInCommitId", "HomographNumber", "Order", "EntryId"];
+
+        new[] { typeof(Entry), typeof(Sense) }.SelectMany(t => t.GetProperties()).Where(p => p.CanWrite).Select(p => p.Name).Distinct()
+            .Should().BeEquivalentTo([.. chosen, .. fromBoth, .. ofTheObject]);
     }
 
     [Fact]
