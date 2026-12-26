@@ -14,93 +14,192 @@ namespace Testing.FwHeadless.Services;
 /// <summary>
 /// Uses the real LfMergeBridge and hg, with a local folder as the hub. Merges can't be finished here, because FixFwData doesn't run in the folder of these tests.
 /// </summary>
-public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.ProjectAfterSendReceive original)
-    : IClassFixture<InterruptedSendReceiveTests.ProjectAfterSendReceive>, IDisposable
+// Not in parallel with others that use FLEx Bridge in this process, because its metadata cache is static
+[Collection("FLEx Bridge")]
+public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Projects projects) : IClassFixture<InterruptedSendReceiveTests.Projects>
 {
-    private readonly TestProject _project = new(original.Project);
+    [Theory]
+    [InlineData(false)]
+    // The version that was running before this one leaves no trace but the merge itself
+    [InlineData(true)]
+    public async Task WhatFieldWorksSentIsKept_WhenStoppedDuringAMerge(bool olderVersion)
+    {
+        using var project = projects.StoppedDuringAMerge.Copy();
+        project.Hg("parents -T x").Should().Be("xx", "it should have stopped with an uncommitted merge");
+        if (olderVersion) File.Delete(project.UnfinishedSendReceive);
 
-    public void Dispose() => _project.Dispose();
+        (await project.Recover()).Should().BeTrue();
+
+        project.ShouldHaveDroppedTheMerge();
+    }
 
     [Fact]
-    public async Task WhatFieldWorksSentIsKept_WhenStoppedDuringAMerge()
+    public async Task WhatFieldWorksSentIsKept_WhenAMergeFailsAndCannotBeUndone()
     {
-        await _project.ChangeOurGloss("ours, new");
-        _project.ChangeTheirGloss();
-        await _project.InterruptSendReceive("Rebuild project file");
-        _project.Hg("parents -T x").Should().Be("xx", "it should have stopped with an uncommitted merge");
+        using var project = projects.BothSidesEdited.Copy();
+        // FixFwData fails in this folder, and then so does the update that would drop the merge
+        var hgrc = Path.Combine(project.FwData.ProjectFolder, ".hg", "hgrc");
+        var settings = await File.ReadAllTextAsync(hgrc);
+        await File.WriteAllTextAsync(hgrc, $"{settings}\n[hooks]\npreupdate.broken = test $HG_PARENT2\n");
+        (await project.SendReceive()).Output.Should().NotContain("Sync success");
+        await File.WriteAllTextAsync(hgrc, settings);
+        project.Hg("parents -T x").Should().Be("xx", "the merge should still be there");
 
-        await SendReceiveHelpers.RecoverInterruptedSendReceive(_project.FwData);
+        (await project.Recover()).Should().BeTrue();
 
-        // Neither has the other's change yet, and the next Send/Receive merges them
-        _project.Hg("parents -T x").Should().Be("x");
-        _project.Hg("status -mard").Should().BeEmpty();
-        _project.Hg("heads -T \"{desc}\\n\"").Should().Contain("theirs").And.Contain("[LfMergeBridge");
-        _project.FwDataShouldHave("ours, new", "theirs, old");
+        project.ShouldHaveDroppedTheMerge();
     }
 
     [Fact]
     public async Task WhatFieldWorksSentIsKept_WhenStoppedDuringAnUpdate()
     {
-        _project.ChangeTheirGloss();
-        await _project.InterruptSendReceive("Rebuild project file");
-        _project.FwDataShouldHave("ours, old", "theirs, old");
+        using var project = projects.StoppedDuringAnUpdate.Copy();
+        project.FwDataShouldHave("ours, old", "theirs, old");
 
-        await SendReceiveHelpers.RecoverInterruptedSendReceive(_project.FwData);
-        await _project.SendReceive();
+        await project.Recover();
+        (await project.SendReceive()).Output.Should().Contain("Sync success");
 
-        _project.FwDataShouldHave("ours, old", "theirs, new");
-        _project.Hg("log -r . -T {desc}").Should().Be("theirs", "there was nothing to commit");
+        project.FwDataShouldHave("ours, old", "theirs, new");
+        project.Hg("log -r . -T {desc}").Should().Be("theirs", "there was nothing to commit");
+    }
+
+    [Fact]
+    public async Task WhatFieldWorksSentIsKept_WhenThePreviousRevisionIsUnreadable()
+    {
+        using var project = projects.StoppedDuringAnUpdate.Copy();
+        await File.WriteAllTextAsync(project.UnfinishedSendReceive, "damaged");
+
+        (await project.Recover()).Should().BeTrue();
+
+        project.FwDataShouldHave("ours, old", "theirs, new");
     }
 
     [Fact]
     public async Task TheProjectCanBeSyncedAgain_WhenHgIsStoppedDuringAnUpdate()
     {
-        var before = _project.Hg("log -r . -T {node}");
-        _project.ChangeTheirGloss();
-        await _project.InterruptSendReceive("Rebuild project file");
+        using var project = projects.StoppedDuringAnUpdate.Copy();
         // hg writes down where it is only after it has updated the files
-        await File.WriteAllTextAsync(Path.Combine(_project.FwData.ProjectFolder, ".hg", "updatestate"), _project.Hg("log -r . -T {node}"));
-        _project.Hg($"debugsetparents {before}");
+        await File.WriteAllTextAsync(Path.Combine(project.FwData.ProjectFolder, ".hg", "updatestate"), project.Hg("log -r . -T {node}"));
+        project.Hg($"debugsetparents {await File.ReadAllTextAsync(project.UnfinishedSendReceive)}");
 
-        await SendReceiveHelpers.RecoverInterruptedSendReceive(_project.FwData);
-        await _project.ChangeOurGloss("ours, new");
-        await _project.SendReceive();
+        await project.Recover();
+        await project.ChangeOurGloss("ours, new");
+        (await project.SendReceive()).Output.Should().Contain("Sync success");
 
-        _project.FwDataShouldHave("ours, new", "theirs, new");
+        project.FwDataShouldHave("ours, new", "theirs, new");
     }
 
     [Fact]
-    public async Task OurChangesAreKept_WhenStoppedBeforeTheyAreCommitted()
+    public async Task TheProjectWaitsForAnUpdate_WhenStoppedAndFieldWorksUsersHaveANewerModel()
     {
-        await _project.ChangeOurGloss("ours, new");
-        _project.ChangeTheirGloss();
-        await _project.InterruptSendReceive("Storing changes in local repository");
+        using var project = projects.StoppedDuringAnUpdate.Copy();
+        project.PullCommitOnBranch("7500002.7000073");
 
-        (await SendReceiveHelpers.RecoverInterruptedSendReceive(_project.FwData)).Should().BeFalse();
+        await Assert.ThrowsAsync<SendReceiveException>(() => project.Recover());
+        project.FwDataShouldHave("ours, old", "theirs, old");
 
-        _project.FwDataShouldHave("ours, new", "theirs, old");
+        (await project.Recover("7000073")).Should().BeTrue();
+        project.FwDataShouldHave("ours, old", "theirs, new");
     }
 
     [Fact]
-    public async Task OurChangesAreKept_AfterASendReceiveThatWasNotStopped()
+    public async Task WhatFieldWorksSentIsKept_WhenStoppedAndTheNewestCommitHasAnOlderModel()
     {
-        _project.ChangeTheirGloss();
-        await _project.SendReceive();
-        await _project.ChangeOurGloss("ours, new");
+        using var project = projects.StoppedDuringAnUpdate.Copy();
+        project.PullCommitOnBranch("7500002.7000071");
 
-        (await SendReceiveHelpers.RecoverInterruptedSendReceive(_project.FwData)).Should().BeFalse();
+        (await project.Recover()).Should().BeTrue();
 
-        _project.FwDataShouldHave("ours, new", "theirs, new");
+        project.FwDataShouldHave("ours, old", "theirs, new");
     }
 
-    public sealed class ProjectAfterSendReceive : IAsyncLifetime
+    [Fact]
+    public async Task TheProjectFileIsRebuilt_WhenTheRecoveryIsStoppedToo()
     {
-        internal TestProject Project { get; } = new();
-        public Task InitializeAsync() => Project.Create();
+        using var project = projects.StoppedDuringAMerge.Copy();
+        // As if our change had been committed before this Send/Receive. Then hg is where it was when that started, once the merge is dropped.
+        await File.WriteAllTextAsync(project.UnfinishedSendReceive, project.Hg("log -r p1(.) -T {node}"));
+        await File.WriteAllTextAsync(project.FwData.FilePath, "<languageproject");
+
+        using var stoppedAgain = await project.StopAt("Processing data model version number", progress => project.Recover(progress: progress));
+        stoppedAgain.Hg("parents -T x").Should().Be("x");
+        (await stoppedAgain.Recover()).Should().BeTrue();
+
+        stoppedAgain.ShouldHaveDroppedTheMerge();
+    }
+
+    /// <summary>Without that file the project would be cloned again, and this repository deleted</summary>
+    [Fact]
+    public async Task WhatIsNotSentIsKept_WhenTheProjectFileIsMissing()
+    {
+        using var project = projects.AfterSendReceive.Copy();
+        await project.UploadPicture();
+        File.Delete(project.FwData.FilePath);
+
+        (await project.Recover()).Should().BeTrue();
+
+        project.FwDataShouldHave("ours, old", "theirs, old");
+        project.Hg("log -r . -T {desc}").Should().Be("Uploaded file picture.png");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    // Pictures are committed at once, so hg can move on although our changes still aren't committed
+    [InlineData(true)]
+    public async Task OurChangesAreKept_WhenStoppedBeforeTheyAreCommitted(bool pictureUploaded)
+    {
+        using var project = projects.StoppedBeforeTheCommit.Copy();
+        if (pictureUploaded) await project.UploadPicture();
+
+        (await project.Recover()).Should().BeFalse();
+
+        project.FwDataShouldHave("ours, new", "theirs, old");
+    }
+
+    [Fact]
+    public async Task ASendReceiveThatIsNotStoppedIsLeftAlone()
+    {
+        using var project = projects.AfterSendReceive.Copy();
+        project.ChangeTheirGloss();
+        Exception? recoveryMeanwhile = null;
+
+        (await project.SendReceive(new MessageProgress(message =>
+        {
+            if (message.StartsWith("Rebuild project file")) recoveryMeanwhile ??= Record.Exception(() => project.Recover().GetAwaiter().GetResult());
+        }))).Output.Should().Contain("Sync success");
+        recoveryMeanwhile.Should().BeOfType<IOException>();
+
+        await project.ChangeOurGloss("ours, new");
+        (await project.Recover()).Should().BeFalse();
+        project.FwDataShouldHave("ours, new", "theirs, new");
+    }
+
+    public sealed class Projects : IAsyncLifetime
+    {
+        internal TestProject AfterSendReceive { get; } = new();
+        internal TestProject BothSidesEdited { get; private set; } = null!;
+        internal TestProject StoppedBeforeTheCommit { get; private set; } = null!;
+        internal TestProject StoppedDuringAMerge { get; private set; } = null!;
+        internal TestProject StoppedDuringAnUpdate { get; private set; } = null!;
+
+        public async Task InitializeAsync()
+        {
+            await AfterSendReceive.Create();
+
+            using var onlyTheirs = AfterSendReceive.Copy();
+            onlyTheirs.ChangeTheirGloss();
+            BothSidesEdited = onlyTheirs.Copy();
+            await BothSidesEdited.ChangeOurGloss("ours, new");
+
+            StoppedDuringAnUpdate = await onlyTheirs.StopAt("Rebuild project file", onlyTheirs.SendReceive);
+            using var merging = BothSidesEdited.Copy();
+            StoppedBeforeTheCommit = await merging.StopAt("Storing changes in local repository", async progress =>
+                StoppedDuringAMerge = await merging.StopAt("Rebuild project file", merging.SendReceive, progress));
+        }
 
         public Task DisposeAsync()
         {
-            Project.Dispose();
+            foreach (var project in new[] { AfterSendReceive, BothSidesEdited, StoppedBeforeTheCommit, StoppedDuringAMerge, StoppedDuringAnUpdate }) project?.Dispose();
             return Task.CompletedTask;
         }
     }
@@ -120,10 +219,11 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
             FwData = new FwDataProject("fw", Path.Combine(_folder.FullName, "headless"));
         }
 
-        public TestProject(TestProject original) : this()
+        public TestProject Copy()
         {
-            Copy(original._folder.FullName, _folder.FullName);
-            (_ourSense, _ourEntryId) = (original._ourSense, original._ourEntryId);
+            var copy = new TestProject { _ourSense = _ourSense, _ourEntryId = _ourEntryId };
+            Copy(_folder.FullName, copy._folder.FullName);
+            return copy;
         }
 
         public void Dispose() => _folder.Delete(recursive: true);
@@ -147,7 +247,7 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
                 LexboxUrl = "", LexboxUsername = "", LexboxPassword = "", ProjectStorageRoot = "", MediaFileAuthority = ""
             }.SendReceiveBranchName);
             Hg($"init {HubFolder}");
-            await SendReceive();
+            (await SendReceive()).Output.Should().Contain("Sync success");
             Hg($"push --new-branch {HubFolder}");
         }
 
@@ -176,25 +276,52 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         }
 
         // Success would be false: Chorus can pull from a folder like this hub, but not push to it, and reports that
-        public async Task SendReceive() => (await SendReceive(new NullProgress())).Output.Should().Contain("Sync success");
+        public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(IProgress? progress = null) =>
+            SendReceiveHelpers.SendReceive(FwData, HubName, $"{_folder.FullName}/", progress: progress ?? new NullProgress());
 
-        private Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(IProgress progress) =>
-            SendReceiveHelpers.SendReceive(FwData, HubName, $"{_folder.FullName}/", progress: progress);
+        public Task<bool> Recover(string modelVersion = "7000072", IProgress? progress = null) =>
+            SendReceiveHelpers.RecoverInterruptedSendReceive(FwData, modelVersion, progress);
 
-        /// <summary>The project folder is then what a Send/Receive leaves behind that is killed right after this message</summary>
-        public async Task InterruptSendReceive(string message)
+        /// <summary>What would be left if we were killed right after this message</summary>
+        public async Task<TestProject> StopAt(string message, Func<IProgress, Task> action, IProgress? alsoReportTo = null)
         {
-            var killed = Path.Combine(_folder.FullName, "killed");
-            await SendReceive(new MessageProgress(reported =>
+            TestProject? stopped = null;
+            await action(new MessageProgress(reported =>
             {
-                if (reported.StartsWith(message) && !Directory.Exists(killed)) Copy(FwData.ProjectFolder, killed);
+                alsoReportTo?.WriteMessage("{0}", reported);
+                if (reported.StartsWith(message)) stopped ??= Copy();
             }));
-            Directory.Exists(killed).Should().BeTrue("the Send/Receive should have got there");
-            Directory.Delete(FwData.ProjectFolder, recursive: true);
-            Directory.Move(killed, FwData.ProjectFolder);
+            stopped.Should().NotBeNull("it should have got there");
+            return stopped!;
         }
 
+        public async Task UploadPicture()
+        {
+            var picture = Path.Combine(FwData.ProjectFolder, "LinkedFiles", "Pictures", "picture.png");
+            Directory.CreateDirectory(Path.GetDirectoryName(picture)!);
+            await File.WriteAllTextAsync(picture, "picture");
+            await SendReceiveHelpers.CommitFile(picture, "Uploaded file picture.png");
+        }
+
+        public void PullCommitOnBranch(string branch)
+        {
+            Hg($"branch {branch}", HubFolder);
+            Hg("commit -u fieldworks -m other-model", HubFolder);
+            Hg($"pull {HubFolder}");
+        }
+
+        public string UnfinishedSendReceive => Path.Combine(FwData.ProjectFolder, ".hg", "unfinished-send-receive");
+
         public void FwDataShouldHave(params string[] glosses) => File.ReadAllText(FwData.FilePath).Should().ContainAll(glosses);
+
+        /// <summary>Neither side has the other's change yet, and the next Send/Receive merges them</summary>
+        public void ShouldHaveDroppedTheMerge()
+        {
+            Hg("parents -T x").Should().Be("x");
+            Hg("status -mard").Should().BeEmpty();
+            Hg("heads -T \"{desc}\\n\"").Should().Contain("theirs").And.Contain("[LfMergeBridge");
+            FwDataShouldHave("ours, new", "theirs, old");
+        }
 
         public string Hg(string arguments, string? folder = null)
         {
@@ -215,6 +342,7 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
 
     private sealed class MessageProgress(Action<string> onMessage) : NullProgress, IProgress
     {
-        void IProgress.WriteMessage(string message, params object[] args) => onMessage(message);
+        void IProgress.WriteMessage(string message, params object[] args) => onMessage(args.Length == 0 ? message : string.Format(message, args));
+        void IProgress.WriteVerbose(string message, params object[] args) => onMessage(message);
     }
 }

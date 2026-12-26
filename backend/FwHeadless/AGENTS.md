@@ -155,7 +155,8 @@ public async Task<int> PendingCommitCount(FwDataProject project, string? project
 
 4. **An interrupted Send/Receive leaves an old `.fwdata` file**
    - LfMergeBridge merges or updates the split files in hg first, and rebuilds `.fwdata` from them afterwards
-   - `RecoverInterruptedSendReceive` notices that by `.hg/unfinished-send-receive` and rebuilds the file. Call it before every Send/Receive that starts a sync, and before anything is saved to FwData: what isn't committed gets lost
+   - `RecoverInterruptedSendReceive` notices that by `.hg/unfinished-send-receive`, an uncommitted merge or a missing `.fwdata`, and rebuilds the file. Call it at the start of every sync, before anything is saved to FwData: what isn't committed gets lost
+   - Uploaded files are committed at any time, so a new revision doesn't mean that the `.fwdata` file was committed
 
 ---
 

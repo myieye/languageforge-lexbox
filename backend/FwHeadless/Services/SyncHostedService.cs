@@ -395,9 +395,9 @@ public class SyncWorker(
 
     protected virtual async Task<FwDataMiniLcmApi> SetupFwData(FwDataProject fwDataProject, string projectCode)
     {
+        await srService.RecoverInterruptedSendReceive(fwDataProject);
         if (File.Exists(fwDataProject.FilePath))
         {
-            await srService.RecoverInterruptedSendReceive(fwDataProject);
             var pendingHgCommits = await srService.PendingCommitCountBothWays(fwDataProject, projectCode);
             if (pendingHgCommits == 0)
             {
