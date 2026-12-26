@@ -1723,10 +1723,15 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                if (lexSense.Entry != lexEntry)
+                if (lexSense.Entry == lexEntry)
                 {
-                    foreach (var subsense in lexSense.SensesOS) _separatedParents[subsense.Guid] = lexSense.Guid;
-                    PromoteSubsenses(lexSense);
+                    InsertSense(lexEntry, lexSense, between);
+                    return;
+                }
+                foreach (var subsense in lexSense.SensesOS) _separatedParents[subsense.Guid] = lexSense.Guid;
+                PromoteSubsenses(lexSense);
+                lexSense.MoveToEntry(lexEntry, () =>
+                {
                     // LibLCM gives the words of texts a form of the new entry only if the sense goes
                     // straight from the top level of one entry to that of another
                     var oldSenses = lexSense.Entry.SensesOS;
@@ -1742,8 +1747,8 @@ public class FwDataMiniLcmApi(
                         word.SenseRA = lexSense;
                         word.MsaRA = lexSense.MorphoSyntaxAnalysisRA ?? (msa is { IsValidObject: true } ? msa : null);
                     }
-                }
-                InsertSense(lexEntry, lexSense, between);
+                    InsertSense(lexEntry, lexSense, between);
+                });
             });
         return Task.CompletedTask;
     }
@@ -1790,24 +1795,11 @@ public class FwDataMiniLcmApi(
 
     private void SetSensePartOfSpeech(ILexSense lexSense, Guid? partOfSpeechId)
     {
-        if (partOfSpeechId.HasValue)
-        {
-            if (!PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out var partOfSpeech))
-                throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
-            if (lexSense.MorphoSyntaxAnalysisRA == null)
-            {
-                lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
-            }
-            else
-            {
-                lexSense.MorphoSyntaxAnalysisRA.SetMsaPartOfSpeech(partOfSpeech);
-            }
-        }
-        else
-        {
-            // if it's null already (?.), do nothing
-            lexSense.MorphoSyntaxAnalysisRA?.SetMsaPartOfSpeech(null);
-        }
+        IPartOfSpeech? partOfSpeech = null;
+        if (partOfSpeechId.HasValue && !PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out partOfSpeech))
+            throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
+
+        lexSense.SetPartOfSpeech(partOfSpeech);
     }
 
     public Task DeleteSense(Guid entryId, Guid senseId)
