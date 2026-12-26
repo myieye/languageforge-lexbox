@@ -223,6 +223,46 @@ public class MergeEntriesTests : MergeEntriesTestsBase
         Task<Publication> Publication(string name) => Api.CreatePublication(new() { Id = Guid.NewGuid(), Name = { { "en", name } } });
     }
 
+    /// <summary>Both words go into a third one, or one into the other and that into the third. What only the restored one brought goes back with it</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undo_LeavesWhatAnotherMergedWordHad(bool isChain)
+    {
+        var last = await CreateEntry("last", Sense("l1"));
+        var type = new ComplexFormType { Id = Guid.NewGuid(), Name = new() { { "en", "type" } } };
+        await Api.CreateComplexFormType(type);
+        List<Publication> publications = [];
+        foreach (var name in new[] { "both", "source" }) publications.Add(await Api.CreatePublication(new() { Id = Guid.NewGuid(), Name = { { "en", name } } }));
+        foreach (var entry in new[] { Source, Target })
+        {
+            await Api.AddPublication(entry.Id, publications[0].Id);
+            await Api.AddComplexFormType(entry.Id, type.Id);
+        }
+        await Api.AddPublication(Source.Id, publications[1].Id);
+        await Api.AddSemanticDomainToSense(Source.Senses[0].Id, Domains[1]);
+        await Reload();
+        var (source, target) = (Source, Target);
+
+        if (isChain) await Merge(null, (Source.Senses[0], Target.Senses[0]));
+        else
+        {
+            Target = last;
+            await Merge(null, (Source.Senses[0], last.Senses[0]));
+        }
+        (Source, Target) = ((await Api.GetEntry(target.Id))!, (await Api.GetEntry(last.Id))!);
+        await Merge(null, (Source.Senses[0], Target.Senses[0]));
+        (await Api.GetEntry(last.Id))!.Senses[0].SemanticDomains.Should().HaveCount(2);
+
+        var restored = (await Api.UndoMergeEntries(source.Id))[0];
+
+        restored.Should().BeEquivalentTo(source);
+        var remaining = (await Api.GetEntry(last.Id))!;
+        remaining.PublishIn.Select(p => p.Id).Should().Equal(publications[0].Id);
+        remaining.ComplexFormTypes.Select(t => t.Id).Should().Equal(type.Id);
+        remaining.Senses[0].SemanticDomains.Select(d => d.Id).Should().Equal(Domains[1].Id);
+    }
+
     [Fact]
     public async Task Undo_KeepsALaterMorphType()
     {
