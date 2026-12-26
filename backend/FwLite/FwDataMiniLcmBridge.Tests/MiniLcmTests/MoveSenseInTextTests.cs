@@ -256,6 +256,41 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         sense.Entry.MorphoSyntaxAnalysesOC.Should().HaveCount(2).And.Contain([presentMsa, sense.MorphoSyntaxAnalysisRA]);
     }
 
+    /// <summary>LibLCM gives the sense the grammatical info of that word, and deletes it when the sense gets its own back</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWordOfTheNewEntryWithSimilarGrammaticalInfo_KeepsThat(bool isEqual)
+    {
+        var (sense, targetId, position) = await MovableSense("old", "new", Target.AfterItsSense);
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        await Api.SetSensePartOfSpeech(sense.Guid, partOfSpeech.Id);
+        var target = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(targetId);
+        var word = AnalyseWordAs(target.SensesOS[0]);
+        IMoStratum stratum = null!;
+        Edit(() =>
+        {
+            stratum = Cache.ServiceLocator.GetInstance<IMoStratumFactory>().Create();
+            Cache.LangProject.MorphologicalDataOA.StrataOS.Add(stratum);
+            var msa = Cache.ServiceLocator.GetInstance<IMoStemMsaFactory>().Create();
+            target.MorphoSyntaxAnalysesOC.Add(msa);
+            msa.PartOfSpeechRA = ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).PartOfSpeechRA;
+            msa.StratumRA = stratum;
+            if (isEqual) ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).StratumRA = stratum;
+            word.SenseRA = null;
+            word.MsaRA = msa;
+        });
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        word.MsaRA.Should().NotBeNull();
+        word.MsaRA.Owner.Should().BeSameAs(target);
+        word.MsaRA.GetPartOfSpeechId().Should().Be(partOfSpeech.Id);
+        ((IMoStemMsa)word.MsaRA).StratumRA.Should().BeSameAs(stratum);
+        ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).StratumRA.Should().BeSameAs(isEqual ? stratum : null);
+        target.MorphoSyntaxAnalysesOC.Should().HaveCount(isEqual ? 1 : 2);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
