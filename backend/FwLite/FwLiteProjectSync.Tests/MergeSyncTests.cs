@@ -1349,4 +1349,31 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         var text = ofASense ? entry.Senses.Single(s => s.Id == Id("a1") || s.Id == Id("b1")).Definition["en"] : entry.Note["en"];
         text.GetPlainText().Split([' ', ';'], StringSplitOptions.RemoveEmptyEntries).Order().Should().Equal("one", "two");
     }
+
+    /// <summary>B had no text at the last sync. The side that merged wrote "dog" there, and the other one changed that of A</summary>
+    [Theory, InlineData(false, false), InlineData(false, true), InlineData(true, false), InlineData(true, true)]
+    public async Task AChangedText_ThatHasTheWordsOfTheRemainingOne_DoesntReplaceIt(bool isMergedInLite, bool isKilled)
+    {
+        await Edit(FwData, "A", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("cat"), NoteText("cat")));
+        await Sync();
+
+        await Edit(isMergedInLite ? FwData : Crdt, "A", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("dog food"), NoteText("dog food")));
+        if (isMergedInLite)
+        {
+            await MergeInLite("A", "B", result => (result.Note["en"], result.Senses[0].Definition["en"]) = (NoteText("dog; cat"), NoteText("dog; cat")), ("a1", "b1"));
+        }
+        else
+        {
+            await Edit(FwData, "B", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("dog"), NoteText("dog")));
+            MergeInFieldWorks("A", "B", ("a1", "b1"));
+            // As a sync did that stopped after that
+            if (isKilled) await MergeInLite("A", "B", ("a1", "b1"));
+        }
+        if (isMergedInLite && isKilled) await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        await SyncTwice();
+
+        var b = await Entry(FwData, "B");
+        foreach (var text in new[] { b.Note["en"], b.Senses.Single(s => s.Id == Id("b1")).Definition["en"] })
+            text.GetPlainText().Should().BeOneOf("dog; dog food", "dog dog food"); // FieldWorks joins some with only a space
+    }
 }

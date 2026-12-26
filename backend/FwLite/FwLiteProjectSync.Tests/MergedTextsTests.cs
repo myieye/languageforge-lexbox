@@ -43,7 +43,7 @@ public class MergedTextsTests
         static Sense Of(string text) => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = text }, Definition = new() { ["en"] = new RichString(text, "en") } };
         var (own, fwData) = (Of(before), Of(merged));
 
-        MergedTexts.CarryOver(new(own, Of(edited), mergedInLite), new MergedTexts.Target<Sense>(own, Of(merged), fwData, Of(edited)));
+        MergedTexts.CarryOver(new(own, Of(edited), mergedInLite, mergedInLite), new MergedTexts.Target<Sense>(own, Of(merged), fwData, Of(edited)));
 
         fwData.Gloss["en"].Should().Be(expected);
         fwData.Definition["en"].GetPlainText().Should().Be(expected);
@@ -69,6 +69,55 @@ public class MergedTextsTests
 
         fwData.Gloss["en"].Should().Be(expected);
         fwData.Definition["en"].GetPlainText().Should().Be(expected);
+    }
+
+    /// <summary>
+    /// The text of the merged word changed on the side that didn't join any texts, so what else is in the joined one isn't in the changed one, even if it has the same words
+    /// </summary>
+    [Theory]
+    [InlineData(false, null, "dog; cat", "dog food", "dog; dog food")]
+    [InlineData(false, null, "cat; dog", "dog food", "dog food; dog")]
+    [InlineData(false, null, "cat", "dog food", "dog food")]
+    [InlineData(false, "dog", "dog; cat", "dog food", "dog; dog food")]
+    [InlineData(false, "dog food", "dog food; cat", "dog", "dog food; dog")] // and the other way round
+    [InlineData(false, "dog food", "cat; dog food", "food", "food; dog food")]
+    [InlineData(false, "dog", "dog uno", "uno", "dog uno")] // a sync that was killed had put it there
+    [InlineData(true, null, "dog; cat", "dog food", "dog; dog food")] // merged there the same way, for example by a sync that was killed
+    [InlineData(true, "dog", "dog; cat", "dog food", "dog; dog food")]
+    public void ATextOfTheMergedOne_OnlyTakesThePlaceOfItsOldOne(bool isMergedToo, string? before, string merged, string edited, string expected)
+    {
+        static Sense Of(string? text) => new()
+        {
+            Id = Guid.NewGuid(),
+            Gloss = text is null ? [] : new() { ["en"] = text },
+            Definition = text is null ? [] : new() { ["en"] = new RichString(text, "en") },
+        };
+        var (into, fwData) = (Of(before), Of(merged));
+
+        MergedTexts.CarryOver(new(Of("cat"), Of(edited), isMergedToo), new MergedTexts.Target<Sense>(into, Of(merged), fwData, into));
+
+        fwData.Gloss["en"].Should().Be(expected);
+        fwData.Definition["en"].GetPlainText().Should().Be(expected);
+    }
+
+    /// <summary>Merged the other way round there: the text of the one that is merged here is the joined one there</summary>
+    [Theory]
+    [InlineData(null, "dog; cat", "dog, cat")]
+    [InlineData("dog", "dog; cat", "cat and dog")]
+    public void AJoinedTextOfTheMergedOne_TakesThePlaceOfAll(string? before, string merged, string edited)
+    {
+        static Sense Of(string? text) => new()
+        {
+            Id = Guid.NewGuid(),
+            Gloss = text is null ? [] : new() { ["en"] = text },
+            Definition = text is null ? [] : new() { ["en"] = new RichString(text, "en") },
+        };
+        var (into, fwData) = (Of(before), Of(merged));
+
+        MergedTexts.CarryOver(new(Of("cat"), Of(edited), true, true), new MergedTexts.Target<Sense>(into, Of(merged), fwData, into));
+
+        fwData.Gloss["en"].Should().Be(edited);
+        fwData.Definition["en"].GetPlainText().Should().Be(edited);
     }
 
     /// <summary>Also when that has formatting. The rest keeps its own</summary>
