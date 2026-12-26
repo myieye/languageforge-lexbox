@@ -131,13 +131,14 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
     {
         var sense = entry.Senses[0];
         var example = sense.ExampleSentences[0];
+        var picture = sense.Pictures.FirstOrDefault();
         string Text(MultiString texts) => texts.Values.TryGetValue(AudioWs, out var text) ? text : "";
         string RichText(RichMultiString texts) => texts.TryGetValue(AudioWs, out var text) ? text.GetPlainText() : "";
         return
         [
             Text(entry.LexemeForm), Text(entry.CitationForm), Text(sense.Gloss),
-            RichText(entry.LiteralMeaning), RichText(entry.Note), RichText(sense.Definition), RichText(sense.Pictures[0].Caption), RichText(example.Sentence), RichText(example.Translations[0].Text),
-            sense.Pictures[0].MediaUri == MediaUri.NotFound ? "" : sense.Pictures[0].MediaUri.ToString()
+            RichText(entry.LiteralMeaning), RichText(entry.Note), RichText(sense.Definition), RichText(picture?.Caption ?? []), RichText(example.Sentence), RichText(example.Translations[0].Text),
+            picture is null || picture.MediaUri == MediaUri.NotFound ? "" : picture.MediaUri.ToString()
         ];
     }
 
@@ -374,6 +375,9 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
 
     private record WordWithMedia(Guid Id, string Place, MediaUri Media);
 
+    /// <summary>A picture without a file would be enough to have its word looked at</summary>
+    private readonly MediaUri _imageWithFile = new(Guid.NewGuid(), "lexbox.test");
+
     /// <param name="isNew">to FieldWorks. Otherwise, only the recording is.</param>
     private async Task<List<WordWithMedia>> CreateWordsWithOneMediaEach(bool isNew)
     {
@@ -390,6 +394,7 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
             ["translation"] = (e, uri) => e.Senses[0].ExampleSentences[0].Translations[0].Text[AudioWs] = Rich(uri)!,
             ["picture"] = (e, uri) => e.Senses[0].Pictures[0].MediaUri = uri,
         };
+        _files.Add(_imageWithFile);
         var words = new List<WordWithMedia>();
         foreach (var (place, setMedia) in places)
         {
@@ -400,6 +405,8 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
             sense.Id = Guid.NewGuid();
             sense.EntryId = entry.Id;
             sense.Pictures[0].Id = Guid.NewGuid();
+            sense.Pictures[0].MediaUri = _imageWithFile;
+            if (place is not ("caption" or "picture")) sense.Pictures.Clear();
             sense.ExampleSentences[0].Id = Guid.NewGuid();
             sense.ExampleSentences[0].SenseId = sense.Id;
             sense.ExampleSentences[0].Translations[0].Id = Guid.NewGuid();
@@ -421,8 +428,8 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         return words;
     }
 
-    private static async Task<string[]> MediaOf(IMiniLcmApi api, Guid entryId) =>
-        [.. Media((await api.GetEntry(entryId))!).Where(uri => uri != "")];
+    private async Task<string[]> MediaOf(IMiniLcmApi api, Guid entryId) =>
+        [.. Media((await api.GetEntry(entryId))!).Where(uri => uri != "" && uri != _imageWithFile.ToString())];
 
     /// <summary>As the app does. Without a usable name the server can't reserve a path for the file.</summary>
     private async Task<MediaUri> NewUnsentRecording()
