@@ -57,11 +57,11 @@ public class CrdtCustomFieldApi(MiniLcmRepositoryFactory repoFactory, HarmonyCha
 
     /// <summary>
     /// Values go in changes of their own, beside the one that creates the object: an older app would drop them from a change it knows.
+    /// For a deleted object only what differs: the rest comes back by itself, and sending it could undo a newer edit from another device.
     /// </summary>
     internal static IEnumerable<IChange> NewObjectChanges<T>(Guid objectId, T obj, KnownCustomFields known) where T : class, IHasCustomFields
     {
-        var leftOut = CustomFieldValues.Diff(known.BeforeDelete.GetValueOrDefault(objectId), obj.CustomFields).Where(t => t.Text is null);
-        return leftOut.Concat(CustomFieldValues.All(obj.CustomFields))
+        return CustomFieldValues.Diff(known.BeforeDelete.GetValueOrDefault(objectId) ?? new(), obj.CustomFields)
             .Where(t => known.Ids.Contains(t.FieldId))
             .Select(t => new SetCustomFieldTextChange<T>(objectId, t.FieldId, t.Ws, t.Text));
     }
