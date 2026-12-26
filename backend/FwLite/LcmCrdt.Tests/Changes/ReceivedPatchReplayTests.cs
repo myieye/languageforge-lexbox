@@ -43,12 +43,12 @@ public class ReceivedPatchReplayTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// What was dropped before the fix stays dropped after the update, until all snapshots are rebuilt. So the first model version after 2 has to be a major one.
+    /// What was dropped before the fix stays dropped after the update, until all snapshots are rebuilt. So the first model version after 2 is a major one.
     /// </summary>
     [Fact]
-    public async Task ADroppedEditOnlyComesBackWithAFullRebuild()
+    public async Task AnEditThatVersion2Dropped_ComesBackWithTheUpdate()
     {
-        await ReceiveDefinition(versionsAhead: 1);
+        await ReceiveDefinition(versionsAhead: 0);
         // The state that the old code left: the change is there, and the snapshots don't have it
         await _fixture.DbContext.Database.ExecuteSqlRawAsync("UPDATE Snapshots SET Entity = replace(Entity, 'formatted', 'before')");
         await _fixture.DbContext.Database.ExecuteSqlRawAsync("UPDATE Sense SET Definition = replace(Definition, 'formatted', 'before')");
@@ -57,7 +57,8 @@ public class ReceivedPatchReplayTests : IAsyncLifetime
         (await _fixture.DataModel.ReconcileModelVersions()).FullRegeneration.Should().BeFalse();
         (await GetTexts()).Should().Be(("gloss", "before"));
 
-        await _fixture.DataModel.RegenerateSnapshots();
+        await OlderApp.StoreModelVersion(_fixture.DataModel, 2);
+        (await _fixture.DataModel.ReconcileModelVersions()).FullRegeneration.Should().BeTrue();
         (await GetTexts()).Should().Be(("gloss", "formatted"));
     }
 

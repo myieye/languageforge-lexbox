@@ -47,6 +47,10 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    /// <summary>
+    /// Links authored before this version keep the rules they were added with. It has to be the number of the version
+    /// that these rules are released in, and changes with it if the versions are renumbered.
+    /// </summary>
     public const int ComponentLinksModelVersion = 4;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
