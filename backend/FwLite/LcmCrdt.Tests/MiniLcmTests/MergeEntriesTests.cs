@@ -277,6 +277,26 @@ public class MergeEntriesTests : MergeEntriesTestsBase
         (await Api.GetEntry(Target.Id)).Should().BeEquivalentTo(Target);
     }
 
+    /// <summary>The other meaning was in the remaining word, which is gone by now</summary>
+    [Fact]
+    public async Task Undo_LeavesWhatCameFromAMeaningThatCantComeBack()
+    {
+        await Api.AddSemanticDomainToSense(Target.Senses[1].Id, Domains[0]);
+        var picture = await AddPicture(Target.Senses[1]);
+        var elsewhere = await CreateEntry("elsewhere");
+        await Reload();
+        var remaining = Target.Senses[0].Id;
+        await Merge(null, (Source.Senses[0], Target.Senses[0]), (Target.Senses[1], Target.Senses[0]));
+        await Api.MoveSense(elsewhere.Id, remaining, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteEntry(Target.Id);
+
+        await Api.UndoMergeEntries(Source.Id);
+
+        var sense = (await Api.GetSense(remaining))!;
+        sense.SemanticDomains.Select(d => d.Id).Should().BeEquivalentTo(Domains.Select(d => d.Id));
+        sense.Pictures.Should().ContainSingle().Which.Id.Should().Be(picture.Id);
+    }
+
     [Fact]
     public async Task Undo_LeavesWhatSomebodyAddedLater_AfterItWasRemovedBetweenTwoMerges()
     {
