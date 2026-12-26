@@ -252,7 +252,8 @@
     <XButton onclick={close} class="absolute right-2 top-2 z-10" />
     <Drawer.Header class="flex-row flex-nowrap items-center gap-3 pe-10">
       <Progress value={completed} max={shownTotal ?? total} class="h-3 flex-1" aria-label={$t`Progress`} aria-valuetext={progressText} />
-      <span class="text-sm text-muted-foreground tabular-nums whitespace-nowrap" aria-hidden="true">{progressText}</span>
+      <!-- As high as its text from the start, or the field below moves when the total arrives -->
+      <span class="min-h-5 text-sm text-muted-foreground tabular-nums whitespace-nowrap" aria-hidden="true">{progressText}</span>
 <!--      <Drawer.Title class="text-3xl text-center">{entry ? writingSystemService.headword(entry) : ''}</Drawer.Title>-->
     </Drawer.Header>
     <UnsavedAlert />
