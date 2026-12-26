@@ -106,10 +106,19 @@
   const historyService = useHistoryService();
   const restoreEntry = useRestoreEntry();
   // Also for an entry that was deleted before it was opened, e.g. through a link
+  const deletedId = $derived(deleted || (!entryResource.loading && !entryResource.current) ? dedupedEntryId : undefined);
   const deletedEntry = resource(
-    () => deleted || (!entryResource.loading && !entryResource.current) ? dedupedEntryId : undefined,
+    () => deletedId,
     async (id) => id ? historyService.getDeletedEntry(id) : undefined,
   );
+  // A sync may have sent the deletion. Not refetch(): its loading state would take the Restore button off the screen.
+  eventBus.onSync(() => {
+    const id = deletedId;
+    if (!id) return;
+    void historyService.getDeletedEntry(id).then(found => {
+      if (found && id === deletedId) deletedEntry.mutate(found);
+    });
+  });
 
   async function restore() {
     const id = entryId;
