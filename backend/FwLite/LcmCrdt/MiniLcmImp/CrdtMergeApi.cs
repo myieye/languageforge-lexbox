@@ -2,6 +2,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Merging;
+using LinqToDB.EntityFrameworkCore;
 using MiniLcm.Exceptions;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -28,10 +29,13 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
         await harmonyChangeWriter.AddCommit([
             .. EntryMerge.MergeEntries(contents, source.Id, target.Id, combinedSenses),
-            .. ChosenValues(source, target, result with { Senses = [.. remaining] })
+            .. ChosenValues(source, target, result with { Senses = [.. remaining] }),
+            .. (await CustomTexts(repo)).MergeEntries(contents, source, target, result, combinedSenses)
         ]);
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
+
+    private static async Task<CustomTextMerge> CustomTexts(MiniLcmRepository repo) => new(await repo.CustomFieldDefinitions.ToArrayAsyncEF());
 
     /// <summary>Only what differs from what the user saw, so that somebody else's edit since then stays</summary>
     private static IEnumerable<IChange> ChosenValues(Entry source, Entry target, Entry result)
@@ -118,6 +122,6 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         await using var repo = await repoFactory.CreateRepoAsync();
         await using var before = await dataModel.OpenBeforeCommit(commitId) ?? throw new InvalidOperationException("Nothing comes before the merge");
         await using var after = await dataModel.OpenAtCommit(commitId);
-        return await new EntryMergeUndo(dataModel, repo, before, after, entry).Plan();
+        return await new EntryMergeUndo(dataModel, repo, before, after, entry, await CustomTexts(repo)).Plan();
     }
 }

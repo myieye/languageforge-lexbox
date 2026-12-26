@@ -2155,7 +2155,16 @@ public partial class FwDataMiniLcmApi(
             UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge Entries",
                 "Revert merge",
                 Cache.ServiceLocator.ActionHandler,
-                () => new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen));
+                () =>
+                {
+                    new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen);
+                    WriteCustomFieldTexts(lexTarget, CustomFieldValues.Diff(target.CustomFields, result.CustomFields));
+                    foreach (var sense in result.Senses)
+                    {
+                        if (target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id) is { } before && SenseRepository.TryGetObject(sense.Id, out var lexSense))
+                            WriteCustomFieldTexts(lexSense, CustomFieldValues.Diff(before.CustomFields, sense.CustomFields));
+                    }
+                });
         }
         catch
         {

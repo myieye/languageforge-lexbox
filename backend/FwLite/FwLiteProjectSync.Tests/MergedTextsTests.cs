@@ -42,7 +42,7 @@ public class MergedTextsTests
         static Sense Of(string text) => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = text }, Definition = new() { ["en"] = new RichString(text, "en") } };
         var (own, fwData) = (Of(before), Of(merged));
 
-        MergedTexts.CarryOver(new(own, Of(edited)), new MergedTexts.Target<Sense>(own, Of(merged), fwData));
+        MergedTexts.CarryOver(new(own, Of(edited)), new MergedTexts.Target<Sense>(own, Of(merged), fwData), new HashSet<Guid>());
 
         fwData.Gloss["en"].Should().Be(expected);
         fwData.Definition["en"].GetPlainText().Should().Be(expected);

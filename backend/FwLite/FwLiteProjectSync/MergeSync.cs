@@ -246,9 +246,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// is wanted there, and so it also comes back in the CRDT.
     /// </summary>
     /// <param name="snapshot">without the merges of the CRDT</param>
-    /// <param name="firstDiff">FieldWorks's entries as the CRDT got them, with its own merges</param>
     /// <param name="crdtEntries">with everything that FieldWorks changed</param>
-    public async Task<Result> RepeatInFwData(Entry[] snapshot, Entry[] fwData, Entry[] firstDiff, Entry[] crdtEntries)
+    public async Task<Result> RepeatInFwData(Entry[] snapshot, Entry[] fwData, Entry[] crdtEntries)
     {
         var target = crdtEntries.ToDictionary(e => e.Id);
         var targetSenses = crdtEntries.SelectMany(e => e.Senses.Select(s => (Entry: e, Sense: s))).ToDictionary(s => s.Sense.Id);
@@ -297,10 +296,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
 
         if (_isDryRun) return new(new MergedEntries(mergedEntries, mergedSenses).ApplyTo([.. entries.Values]), crdtEntries, changes, 0);
         var after = await fwdataApi.GetAllEntries().ToArrayAsync();
-        var crdtChanges = await JoinCustomTexts(snapshot, fwData, after, firstDiff, crdtEntries, new(
-            mergedEntries.Where(m => !refused.Contains(m.Key)).ToDictionary(), mergedSenses.Where(m => !refused.Contains(m.Key)).ToDictionary()));
         var (numbered, numberChanges) = await SyncHomographNumbers(fwData, after, crdtEntries);
-        return new(after, WithRefused(numbered, after), changes, crdtChanges + numberChanges);
+        return new(after, WithRefused(numbered, after), changes, numberChanges);
 
         // liblcm takes back what it did until then. If this stopped the sync, it would also stop every later one
         async Task<bool> TryMerge(Guid id, Guid intoId, Func<Task> merge)
@@ -337,44 +334,6 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             entries[id] = await fwdataApi.CreateEntry(WithoutContents(target[id]), CreateEntryOptions.WithoutComplexFormsAndComponents);
             changes++;
         }
-    }
-
-    /// <summary>
-    /// Merging in the CRDT leaves the custom texts of a merged entry or sense behind, but FieldWorks joins them. The second diff would take that for
-    /// something to undo. So they come to the CRDT here. Changes <paramref name="crdtEntries"/> too.
-    /// </summary>
-    private async Task<int> JoinCustomTexts(Entry[] snapshot, Entry[] fwDataBefore, Entry[] fwDataNow, Entry[] firstDiff, Entry[] crdtEntries, MergedEntries merges)
-    {
-        var changes = 0;
-        var crdtSenses = crdtEntries.SelectMany(e => e.Senses.Select(s => (Entry: e, Sense: s))).ToDictionary(s => s.Sense.Id);
-        await Join(merges.Entries, snapshot, fwDataBefore, fwDataNow, firstDiff, crdtEntries, id => id);
-        await Join(merges.Senses, Senses(snapshot), Senses(fwDataBefore), Senses(fwDataNow), Senses(firstDiff), [.. crdtSenses.Values.Select(s => s.Sense)], id => crdtSenses[id].Entry.Id);
-        return changes;
-
-        static Sense[] Senses(Entry[] entries) => [.. entries.SelectMany(e => e.Senses)];
-
-        async Task Join<T>(IReadOnlyDictionary<Guid, Guid> merged, T[] snapshot, T[] fwDataBefore, T[] fwDataNow, T[] firstDiff, T[] crdtObjects, Func<Guid, Guid> entryIdOf)
-            where T : class, IObjectWithId, IHasCustomFields, IMergeable
-        {
-            foreach (var sources in merged.GroupBy(m => m.Value, m => m.Key))
-            {
-                if (Find(crdtObjects, sources.Key) is not { } into || Find(fwDataNow, sources.Key) is not { } now) continue;
-                List<MergedTexts.Edit<T>> edits = [];
-                foreach (var id in sources)
-                {
-                    if (Find(snapshot, id) is { } before && await crdt.Merges.GetEvenIfMerged<T>(id) is { } edited) edits.Add(new(before, edited));
-                }
-                // One that didn't exist in FieldWorks was just created there, as it is in the CRDT
-                var texts = MergedTexts.CustomFieldsAfterMerge(Find(fwDataBefore, into.Id) ?? into, now, Find(firstDiff, into.Id) ?? into, into, edits, singleTextFields);
-                var diff = CustomFieldValues.Diff(into.CustomFields, texts);
-                if (diff.Length == 0) continue;
-                await crdtApi.SetCustomFieldTexts<T>(entryIdOf(into.Id), into.Id, diff);
-                into.CustomFields = texts;
-                changes++;
-            }
-        }
-
-        static T? Find<T>(T[] objects, Guid id) where T : class, IObjectWithId => Array.Find(objects, o => o.Id == id);
     }
 
     /// <summary>FieldWorks numbers the homographs again when it merges. The second diff would put the old numbers back, and the next sync the new ones.</summary>

@@ -46,7 +46,7 @@ public class EntryMerge
             merge._changes.Add(new RepointChange<Sense>(sense.Id, sourceId, targetId, ++order));
             merge._entryOfSense[sense.Id] = targetId;
         }
-        foreach (var sense in contents.Senses.OrderBy(s => s.EntryId == sourceId).ThenBy(s => s.Order).ThenBy(s => s.Id))
+        foreach (var sense in InOrder(contents.Senses, sourceId))
         {
             if (combinedSenses?.TryGetValue(sense.Id, out var intoId) is true) merge.Combine(sense.Id, intoId);
         }
@@ -54,6 +54,10 @@ public class EntryMerge
         merge._changes.AddRange([new MergeChange<Entry>(sourceId, targetId), new TakeMergedChange<Entry>(targetId, sourceId)]);
         return [.. merge._changes];
     }
+
+    /// <summary>Those of the target first</summary>
+    internal static IEnumerable<Sense> InOrder(IEnumerable<Sense> senses, Guid sourceId) =>
+        senses.OrderBy(s => s.EntryId == sourceId).ThenBy(s => s.Order).ThenBy(s => s.Id);
 
     public static IChange[] CombineSenses(EntryContents contents, Guid senseId, Guid intoId)
     {
@@ -130,8 +134,8 @@ public class EntryMerge
         {
             if (text.IsEmpty) continue;
             if (!joined.TryGetValue(ws, out var ownText) || ownText.IsEmpty) joined[ws] = text;
-            else if (!ws.IsAudio && !HasPart(ownText.GetPlainText(), text.GetPlainText()))
-                joined[ws] = new RichString([.. ownText.Spans, new RichSpan { Text = Separator, Ws = ws }, .. text.Spans]);
+            else if (!ws.IsAudio && text.Spans is not [{ Ws.IsAudio: true }] && ownText.Spans is not [{ Ws.IsAudio: true }] && !HasPart(ownText.GetPlainText(), text.GetPlainText()))
+                joined[ws] = new RichString([.. ownText.Spans, new RichSpan { Text = Separator, Ws = ownText.Spans[^1].Ws }, .. text.Spans]);
         }
         return joined;
     }

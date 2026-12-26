@@ -12,7 +12,7 @@ namespace LcmCrdt.Merging;
 /// Puts back what the commit of a merge changed, wherever it is still as that commit left it, or went along when something was merged again.
 /// Later edits stay, and so does what someone moved elsewhere since.
 /// </summary>
-internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, ModelAtCommit before, ModelAtCommit after, Entry merged)
+internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, ModelAtCommit before, ModelAtCommit after, Entry merged, CustomTextMerge customTexts)
 {
     private readonly List<IChange> _changes = [];
     private readonly HashSet<Guid> _otherEntryIds = [];
@@ -64,6 +64,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         Revert(reverted.Note, old.Note, left.Note);
         if (now.MorphType == left.MorphType) reverted.MorphType = old.MorphType;
         _changes.AddRange(EntryMerge.Edits(now, reverted));
+        _changes.AddRange(customTexts.Revert(now, old, left));
         _changes.AddRange(Added(now.PublishIn, old.PublishIn, left.PublishIn).Select(id => new RemovePublicationChange(old.Id, id)));
         _changes.AddRange(Added(now.ComplexFormTypes, old.ComplexFormTypes, left.ComplexFormTypes).Select(id => new RemoveComplexFormTypeChange(old.Id, id)));
         _otherEntryIds.Add(old.Id);
@@ -85,6 +86,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
             Revert(reverted.Definition, old.Definition, left.Definition);
             if (now.PartOfSpeechId == left.PartOfSpeechId) reverted.PartOfSpeechId = old.PartOfSpeechId;
             _changes.AddRange(EntryMerge.Edits(now, reverted));
+            _changes.AddRange(customTexts.Revert(now, old, left));
             _otherEntryIds.Add(now.EntryId);
         }
         // One of the other entry can have been merged later
@@ -169,7 +171,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         await dataModel.GetLatest<T>(id) is { DeletedAt: null } now ? now : null;
 
     /// <summary>Each text that the merge changed, and nobody since</summary>
-    private static void Revert<T>(IDictionary<WritingSystemId, T> now, IDictionary<WritingSystemId, T> old, IDictionary<WritingSystemId, T> left) where T : class
+    internal static void Revert<T>(IDictionary<WritingSystemId, T> now, IDictionary<WritingSystemId, T> old, IDictionary<WritingSystemId, T> left) where T : class
     {
         foreach (var ws in old.Keys.Union(left.Keys).ToArray())
         {

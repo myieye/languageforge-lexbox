@@ -12,6 +12,7 @@ using MiniLcm.SyncHelpers;
 using MiniLcm.Tests;
 using MiniLcm.Validators;
 using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
 using Xunit.Abstractions;
 
 namespace FwLiteProjectSync.Tests;
@@ -34,6 +35,8 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
     private readonly Dictionary<string, string> _combinedInFieldWorks = [];
     private HashSet<string> _synced = [];
     private ILookup<string, Guid> _syncedSensesOf = null!;
+    /// <summary>What was written in custom fields in FieldWorks, which wins when both sides change the same text</summary>
+    private readonly HashSet<string> _fieldWorksTexts = [];
 
     [Theory]
     [InlineData(1)]
@@ -56,7 +59,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
         for (var i = 0; i < Histories; i++)
         {
             _random = new Random(seed * 10_000 + i);
-            foreach (var collection in new ICollection<string>[] { _log, _undoable, _synced }) collection.Clear();
+            foreach (var collection in new ICollection<string>[] { _log, _undoable, _synced, _fieldWorksTexts }) collection.Clear();
             _combinedInFieldWorks.Clear();
             Names.Clear();
             try
@@ -74,6 +77,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
 
     private async Task RunHistory(bool withKills, bool withDeletes)
     {
+        CreateCustomFields(CellarPropertyType.String, CellarPropertyType.MultiUnicode);
         for (var i = 0; i < 4; i++) await CreateEntry(FwData, NextName("W"), Sense(NextName("s"), NextName("e")), Sense(NextName("s"), NextName("e")));
         await Import();
         await Synced();
@@ -243,7 +247,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
             Log($"{who} deletes {name}");
             return;
         }
-        switch (_random.Next(6))
+        switch (_random.Next(8))
         {
             case 0:
                 var word = NextName("W");
@@ -270,6 +274,9 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
                 });
                 Log($"{who} edits {name}: {text}");
                 break;
+            case 6 or 7:
+                await AddCustomText(api, who, entry);
+                break;
             case 4 or 5:
                 var other = Pick(entries);
                 if (other == entry) return;
@@ -288,6 +295,20 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
                 Log($"{who} links {name}{(isVariant ? "~" : ">")}{toSense ?? Names[other.Id]}");
                 break;
         }
+    }
+
+    /// <summary>After the one that is there, as people do</summary>
+    private async Task AddCustomText(IMiniLcmApi api, string who, Entry entry)
+    {
+        var sense = entry.Senses.Count > 0 && _random.Next(2) == 0 ? Pick(entry.Senses) : null;
+        var field = Field(_random.Next(2) == 0 ? CellarPropertyType.String : CellarPropertyType.MultiUnicode, sense is not null);
+        var word = NextName("c") + ".";
+        var before = (sense is null ? entry.CustomFields : sense.CustomFields)!.Texts.GetValueOrDefault(field)?["en"].GetPlainText();
+        CustomFieldText[] texts = [new(field, "en", new RichString(before is null ? word : $"{before}{(_random.Next(2) == 0 ? "; " : " ")}{word}", "en"))];
+        if (sense is null) await api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, texts);
+        else await api.SetCustomFieldTexts<Sense>(entry.Id, sense.Id, texts);
+        if (who == "FieldWorks") _fieldWorksTexts.Add(word);
+        Log($"{who} adds {word} to a custom text of {Names[sense?.Id ?? entry.Id]}");
     }
 
     /// <summary>
@@ -355,6 +376,8 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
             if (name[0] == 't' ? await SubjectOf(name) is { } subject && there.Contains(subject) : name[0] == 's' && await IsPartOfAnother(name)) continue;
             lost.Add(name);
         }
+        var customTexts = string.Join(' ', entries.SelectMany(e => e.Senses.Select(s => s.CustomFields).Append(e.CustomFields)).SelectMany(c => c!.Texts.Values).Select(t => t["en"].GetPlainText()));
+        lost.AddRange(_fieldWorksTexts.Where(t => !customTexts.Contains(t)));
         lost.Should().BeEmpty();
 
         async Task<bool> IsPartOfAnother(string sense)

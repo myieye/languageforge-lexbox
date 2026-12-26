@@ -88,6 +88,7 @@ public partial interface IMiniLcmWriteApi
     /// <param name="result">
     /// <paramref name="target"/> with the values that the user chose. Only the texts and morph type count, and those and the part of speech of its senses:
     /// nothing else of <paramref name="source"/> is kept, also when the target has no value of its own. The lists come from the merge.
+    /// Custom field texts are the exception, because not every screen shows them: where the result has the target's, the source's text is added to it.
     /// </param>
     /// <param name="combinedSenses">Senses of the two, and the sense of the two that each becomes part of. The others stay as they are</param>
     Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null);

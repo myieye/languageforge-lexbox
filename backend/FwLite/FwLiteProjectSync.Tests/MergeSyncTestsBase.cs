@@ -10,6 +10,8 @@ using MiniLcm.Media;
 using MiniLcm.Models;
 using SIL.Harmony;
 using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Infrastructure;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -118,6 +120,23 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
     protected ILexEntry LexEntry(string name) => FwData.EntriesRepository.GetObject(Id(name));
     protected ILexSense LexSense(string name) => FwData.SenseRepository.GetObject(Id(name));
     protected T Create<T>() where T : class => FwData.Cache.ServiceLocator.GetInstance<T>();
+    /// <summary>One of each type for entries and one for senses, named like the type</summary>
+    protected void CreateCustomFields(params CellarPropertyType[] types)
+    {
+        FwData.ReadCustomFieldValues = true;
+        foreach (var classId in new[] { LexEntryTags.kClassId, LexSenseTags.kClassId })
+        foreach (var type in types)
+        {
+            FieldDescription.ClearDataAbout();
+            if (FieldDescription.FieldDescriptors(FwData.Cache).Any(f => f.IsCustomField && f.Class == classId && f.Name == type.ToString())) continue;
+            var field = new FieldDescription(FwData.Cache) { Class = classId, Name = type.ToString(), Userlabel = type.ToString(), HelpString = "", Type = type, WsSelector = -1 };
+            FwData.Do(field.UpdateCustomField);
+        }
+    }
+
+    protected static Guid Field(CellarPropertyType type, bool ofASense) =>
+        CustomFieldDefinition.MakeId(ofASense ? CustomFieldClass.Sense : CustomFieldClass.Entry, type.ToString(), type.ToString());
+
     protected static string[] Allomorphs(ILexEntry entry) => [.. entry.AlternateFormsOS.Select(f => f.Form.VernacularDefaultWritingSystem.Text)];
 
     protected async Task<ProjectSnapshot> SavedSnapshot() =>

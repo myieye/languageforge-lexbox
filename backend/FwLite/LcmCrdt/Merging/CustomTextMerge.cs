@@ -1,0 +1,74 @@
+using LcmCrdt.Changes;
+using SIL.Harmony.Changes;
+
+namespace LcmCrdt.Merging;
+
+/// <summary>
+/// The custom field texts of a merge, written like its other texts: as edits in the same commit, from what their author has. What replays the merge knows nothing of them.
+/// Those of the merged ones are added to those of the remaining one, unless the caller chose others. Only texts that become different are written.
+/// </summary>
+internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
+{
+    private readonly Dictionary<Guid, CustomFieldDefinition> _fields = fields.Where(f => f.IsText).ToDictionary(f => f.Id);
+
+    public IEnumerable<IChange> MergeEntries(EntryContents contents, Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses)
+    {
+        var entries = contents.Entries.ToDictionary(e => e.Id);
+        foreach (var change in Changes(entries[target.Id], [entries[source.Id]], target, result)) yield return change;
+
+        var into = EntryMerge.InOrder(contents.Senses, source.Id).ToLookup(s => combinedSenses?.TryGetValue(s.Id, out var id) is true ? id : (Guid?)null);
+        foreach (var sense in into[null])
+        {
+            var before = target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id);
+            var after = before is null ? null : result.Senses.FirstOrDefault(s => s.Id == sense.Id);
+            foreach (var change in Changes(sense, into[sense.Id], before, after)) yield return change;
+        }
+    }
+
+    /// <param name="before">the remaining one as the user saw it</param>
+    /// <param name="chosen">what the user made of that. A text that is the same as before wasn't chosen</param>
+    private IEnumerable<IChange> Changes<T>(T into, IEnumerable<T> merged, T? before, T? chosen) where T : class, IObjectWithId, IHasCustomFields
+    {
+        var texts = into.CustomFields?.Copy() ?? new();
+        foreach (var other in merged)
+        {
+            foreach (var (fieldId, otherTexts) in other.CustomFields?.Texts ?? [])
+            {
+                if (_fields.TryGetValue(fieldId, out var field)) Join(texts, field, otherTexts);
+            }
+        }
+        foreach (var (fieldId, ws, text) in CustomFieldValues.Diff(before?.CustomFields, chosen?.CustomFields))
+        {
+            if (_fields.TryGetValue(fieldId, out var field)) texts.SetText(field, ws, text);
+        }
+        return Edits<T>(into.Id, into.CustomFields, texts);
+    }
+
+    private static void Join(CustomFieldValues values, CustomFieldDefinition field, RichMultiString other)
+    {
+        var own = values.Texts.GetValueOrDefault(field.Id) ?? [];
+        // There is room for only one, so it is the same text in any language
+        if (field.Type == CustomFieldType.SingleText && own.Count > 0 && other.Count > 0) other = new() { [own.First().Key] = other.First().Value };
+        foreach (var (ws, text) in EntryMerge.Join(own, other)) values.SetText(field, ws, text);
+    }
+
+    /// <summary>For an undo: each text that the merge changed, and nobody since</summary>
+    public IEnumerable<IChange> Revert<T>(T now, T old, T left) where T : class, IObjectWithId, IHasCustomFields
+    {
+        var texts = now.CustomFields?.Copy() ?? new();
+        foreach (var field in _fields.Values)
+        {
+            var (nowTexts, oldTexts, leftTexts) = (Of(now), Of(old), Of(left));
+            if (field.Type != CustomFieldType.SingleText) EntryMergeUndo.Revert(nowTexts, oldTexts, leftTexts);
+            else if (nowTexts.Count == leftTexts.Count && nowTexts.All(t => leftTexts.TryGetValue(t.Key, out var text) && text.Equals(t.Value))) nowTexts = oldTexts;
+            if (nowTexts.Count == 0) texts.Texts.Remove(field.Id);
+            else texts.Texts[field.Id] = nowTexts;
+
+            RichMultiString Of(T obj) => obj.CustomFields?.Texts.GetValueOrDefault(field.Id)?.Copy() ?? [];
+        }
+        return Edits<T>(now.Id, now.CustomFields, texts);
+    }
+
+    private static IEnumerable<IChange> Edits<T>(Guid id, CustomFieldValues? before, CustomFieldValues after) where T : class, IHasCustomFields =>
+        CustomFieldValues.Diff(before ?? new(), after).Select(t => new SetCustomFieldTextChange<T>(id, t.FieldId, t.Ws, t.Text));
+}

@@ -4,6 +4,7 @@ using MiniLcm;
 using MiniLcm.Models;
 using SIL.LCModel;
 using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.Text;
 using SIL.LCModel.Infrastructure;
 
 namespace FwLiteProjectSync.Tests;
@@ -32,15 +33,7 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        FwData.ReadCustomFieldValues = true;
-        foreach (var classId in new[] { LexEntryTags.kClassId, LexSenseTags.kClassId })
-        foreach (var type in Types)
-        {
-            FieldDescription.ClearDataAbout();
-            if (FieldDescription.FieldDescriptors(FwData.Cache).Any(f => f.IsCustomField && f.Class == classId && f.Name == type.ToString())) continue;
-            var field = new FieldDescription(FwData.Cache) { Class = classId, Name = type.ToString(), Userlabel = type.ToString(), HelpString = "", Type = type, WsSelector = -1 };
-            FwData.Do(field.UpdateCustomField);
-        }
+        CreateCustomFields(Types);
 
         if ((await FwData.GetWritingSystems()).Analysis.All(ws => ws.WsId.Code != "fr"))
             await FwData.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "fr", Name = "fr", Abbreviation = "fr", Font = "Arial", Type = WritingSystemType.Analysis });
@@ -48,9 +41,6 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         await CreateEntry(FwData, "A", Sense("a1", "ea"));
         await CreateEntry(FwData, "B", Sense("b1", "eb"));
     }
-
-    private static Guid Field(CellarPropertyType type, bool ofASense) =>
-        CustomFieldDefinition.MakeId(ofASense ? CustomFieldClass.Sense : CustomFieldClass.Entry, type.ToString(), type.ToString());
 
     private async Task Set(IMiniLcmApi api, string name, CellarPropertyType type, string? text, string ws = "en")
     {
@@ -195,12 +185,8 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         }
     }
 
-    /// <summary>
-    /// Pending: whether a merge carries these is a question for the format of #224. Today its changes leave the custom texts of A on the deleted A, and
-    /// MergeEntries doesn't look at the CustomFields of the chosen result. They come back with the next sync, from FieldWorks' own merge. They don't when
-    /// FieldWorks never had A or its text, and in a project that never syncs with FieldWorks. An undo has them again, because the deleted A keeps them.
-    /// </summary>
-    [Theory(Skip = "Pending: merging in FW Lite alone leaves the custom texts of the merged entry behind (#224 with #202)")]
+    /// <summary>The merge itself has them, also in a project that never syncs with FieldWorks</summary>
+    [Theory]
     [InlineData(false), InlineData(true)]
     public async Task MergingInLite_KeepsTheTextsWithoutAFieldWorksThatKnowsThem(bool ofASense)
     {
@@ -211,6 +197,118 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
 
         (await Text(Crdt, CellarPropertyType.MultiUnicode, ofASense)).Should().Be("one");
         (await SyncedText(CellarPropertyType.MultiUnicode, ofASense)).Should().Be("one");
+    }
+
+    /// <summary>The changes are in both projects, but the snapshot is from before</summary>
+    [Theory, MemberData(nameof(Cases))]
+    public async Task ASyncThatWasKilled_WritesNothingTwice(bool inLite, CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Set(FwData, b, type, "two");
+        await Import();
+        await Set(Crdt, a, type, "uno");
+        await Merge(inLite);
+        await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+
+        // FieldWorks joins with a space
+        (await SyncedText(type, ofASense)).Should().MatchRegex("^two;? uno$");
+    }
+
+    [Theory]
+    [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
+    [InlineData(CellarPropertyType.MultiUnicode, false), InlineData(CellarPropertyType.MultiUnicode, true)]
+    [InlineData(CellarPropertyType.MultiString, false), InlineData(CellarPropertyType.MultiString, true)]
+    public async Task TheSameMergeOnBothSides(CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Set(FwData, b, type, "two");
+        await Import();
+
+        await Merge(inLite: true);
+        await Merge(inLite: false);
+
+        (await SyncedText(type, ofASense)).Should().Be("two; one");
+    }
+
+    /// <summary>It knows custom fields, but not merges: it writes the joined text, and goes on showing both words</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
+    [InlineData(CellarPropertyType.MultiUnicode, false), InlineData(CellarPropertyType.MultiUnicode, true)]
+    [InlineData(CellarPropertyType.MultiString, false), InlineData(CellarPropertyType.MultiString, true)]
+    public async Task AnOlderFwHeadless_SyncedTheJoinedTextFirst(CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Set(FwData, b, type, "two");
+        await Import();
+        await Set(Crdt, b, type, "two; one");
+        await Sync();
+
+        await Merge(inLite: true);
+
+        (await SyncedText(type, ofASense)).Should().Be("two; one");
+    }
+
+    [Theory]
+    [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
+    [InlineData(CellarPropertyType.MultiUnicode, false), InlineData(CellarPropertyType.MultiUnicode, true)]
+    [InlineData(CellarPropertyType.MultiString, false), InlineData(CellarPropertyType.MultiString, true)]
+    public async Task UndoneInLite_AfterTheSync(CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Set(FwData, b, type, "two");
+        await Import();
+        await Merge(inLite: true);
+        await SyncTwice();
+
+        await Crdt.UndoMergeEntries(Id("A"));
+
+        (await SyncedText(type, ofASense)).Should().Be("two");
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var entry = await Entry(api, "A");
+            (ofASense ? entry.Senses.Single().CustomFields : entry.CustomFields)!.Texts[Field(type, ofASense)]["en"].GetPlainText().Should().Be("one");
+        }
+    }
+
+    /// <summary>FieldWorks refuses the merge after it moved texts. The refused one keeps all it had, and nothing is lost</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AMergeThatLiblcmRefuses_KeepsTheTexts(bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        var classId = ofASense ? LexSenseTags.kClassId : LexEntryTags.kClassId;
+        var metaData = Create<IFwMetaDataCacheManaged>();
+        var paragraphs = metaData.AddCustomField(ofASense ? "LexSense" : "LexEntry", "Paragraphs", CellarPropertyType.OwningAtomic, StTextTags.kClassId);
+        var refused = metaData.AddCustomField(ofASense ? "LexSense" : "LexEntry", "Refused", CellarPropertyType.OwningAtomic, LexPronunciationTags.kClassId);
+        var hvo = ofASense ? LexSense("a1").Hvo : LexEntry("A").Hvo;
+        var data = FwData.Cache.DomainDataByFlid;
+        FwData.Do(() =>
+        {
+            var text = (IStText)FwData.Cache.ServiceLocator.GetObject(data.MakeNewObject(StTextTags.kClassId, hvo, paragraphs, -2));
+            text.AddNewTextPara(null).Contents = TsStringUtils.MakeString("paragraph", FwData.Cache.DefaultAnalWs);
+            data.MakeNewObject(LexPronunciationTags.kClassId, hvo, refused, -2);
+        });
+        foreach (var type in Types)
+        {
+            await Set(FwData, a, type, "one");
+            await Set(FwData, b, type, "two");
+        }
+        await Import();
+
+        await Merge(inLite: true);
+        await Sync();
+
+        ((IStText)FwData.Cache.ServiceLocator.GetObject(data.get_ObjectProp(hvo, paragraphs))).ParagraphsOS.Should().ContainSingle();
+        foreach (var type in Types)
+        {
+            (await SyncedText(type, ofASense)).Should().Be("two; one");
+            var entries = await FwData.GetAllEntries().ToArrayAsync();
+            var kept = (IHasCustomFields)(ofASense ? entries.SelectMany(e => e.Senses).Single(s => s.Id == Id("a1")) : entries.Single(e => e.Id == Id("A")));
+            kept.CustomFields!.Texts[Field(type, ofASense)]["en"].GetPlainText().Should().Be("one");
+        }
     }
 
     /// <summary>FieldWorks repoints them, and the CRDT gets them from there. In the CRDT they don't keep a meaning from being merged</summary>

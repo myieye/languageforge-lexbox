@@ -187,6 +187,35 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         };
     }
 
+    /// <summary>FieldWorks joins them. What the user changed in the result wins, as for the other texts</summary>
+    [Fact]
+    public async Task ACustomText_CanBeChosen()
+    {
+        FwDataApi.ReadCustomFieldValues = true;
+        var metaData = Create<IFwMetaDataCacheManaged>();
+        foreach (var name in new[] { "chosen", "joined" }) metaData.AddCustomField("LexEntry", name, CellarPropertyType.String, 0);
+        metaData.AddCustomField("LexSense", "chosen", CellarPropertyType.String, 0);
+        Guid Field(string @class, string name) => CustomFieldDefinition.MakeId(@class, CustomFieldType.SingleText, name);
+        var (chosen, joined, ofSense) = (Field(CustomFieldClass.Entry, "chosen"), Field(CustomFieldClass.Entry, "joined"), Field(CustomFieldClass.Sense, "chosen"));
+        foreach (var (entry, text) in new[] { (Source, "one"), (Target, "two") })
+        {
+            var value = new RichString(text, "en");
+            await Api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, [new(chosen, "en", value), new(joined, "en", value)]);
+            await Api.SetCustomFieldTexts<Sense>(entry.Id, entry.Senses[0].Id, [new(ofSense, "en", value)]);
+        }
+        await Reload();
+
+        var merged = await Merge(result =>
+        {
+            result.CustomFields!.Texts[chosen]["en"] = new RichString("three", "en");
+            result.Senses[0].CustomFields!.Texts.Remove(ofSense);
+        }, (Source.Senses[0], Target.Senses[0]));
+
+        merged.CustomFields!.Texts.ToDictionary(t => t.Key, t => t.Value["en"].GetPlainText()).Should()
+            .Equal(new Dictionary<Guid, string> { [chosen] = "three", [joined] = "two one" });
+        merged.Senses[0].CustomFields!.Texts.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task ACustomLineInBoth_IsJoinedOnce()
     {

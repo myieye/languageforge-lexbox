@@ -248,7 +248,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         await RemoveDeletedReferences(crdtEntries, crdtApi);
         // Before the merges are repeated in FieldWorks, which joins the texts of the merged ones
         customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries);
-        var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, mergedFwDataEntries, crdtEntries);
+        var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
         crdtChanges += merged.CrdtChanges;
         fwdataChanges += merged.FwDataChanges;
         crdtEntries = merged.Crdt;
