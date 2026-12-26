@@ -161,26 +161,31 @@
 
   // How many entries the offered button would bring back: the same count again with the filter it leaves.
   // Until it is in, nothing is claimed.
-  let hidden = $state.raw<{query: EntryQuery, count: number}>();
+  let hidden = $state.raw<{query: EntryQuery, count: number, nothingAtAll: boolean}>();
   const saysWhatIsHidden = $derived(!!onClearFilters && !!onShowAll);
   const filterAfterButton = $derived(filtersActive ? clearedGridifyFilter : undefined);
   watch(() => [results, saysWhatIsHidden, miniLcmApi, filterAfterButton] as const, ([shown, wanted, api, gridifyFilter]) => {
     if (!shown || !wanted || !api || !shown.query.gridifyFilter) return;
     const isCurrent = () => shown === results && gridifyFilter === filterAfterButton;
-    void api.countEntries(shown.query.search || undefined, {
+    const countWith = (gridifyFilter?: string) => api.countEntries(shown.query.search || undefined, {
       filter: gridifyFilter ? {gridifyFilter} : undefined,
       matchDiacritics: shown.query.matchDiacritics,
-    }).then(total => {
-      if (isCurrent()) hidden = {query: shown.query, count: Math.max(0, total - shown.count)};
+    });
+    void countWith(gridifyFilter).then(async total => {
+      const count = Math.max(0, total - shown.count);
+      // Clearing the filters is also the way to what only the view hides, so that is asked too
+      const nothingAtAll = !total && !(gridifyFilter && await countWith());
+      if (isCurrent()) hidden = {query: shown.query, count, nothingAtAll};
     }).catch((error: unknown) => {
       console.error('Failed to count the entries hidden by filters', error);
       if (isCurrent()) hidden = undefined;
     });
   });
   // Another sort order hides just as many, so the line stays put.
-  const hiddenCount = $derived(hidden && results && hidden.query.search === results.query.search
+  const knownHidden = $derived(hidden && results && hidden.query.search === results.query.search
     && hidden.query.gridifyFilter === results.query.gridifyFilter
-    && hidden.query.matchDiacritics === results.query.matchDiacritics ? hidden.count : 0);
+    && hidden.query.matchDiacritics === results.query.matchDiacritics ? hidden : undefined);
+  const hiddenCount = $derived(knownHidden?.count ?? 0);
 
   // --- Results from definitions and examples: a second section under the word results ---
   // Definitions, examples and their translations, minus the entries the word results have.
@@ -628,7 +633,7 @@
     class={className}
     showDiacriticsHint={shownMatchDiacritics && !!shownSearch}
     onIgnoreDiacritics={() => matchDiacritics = false}
-    {filtersActive}
+    filtersActive={filtersActive && !knownHidden?.nothingAtAll}
     {hiddenCount}
     {onClearFilters}
     {onShowAll} />

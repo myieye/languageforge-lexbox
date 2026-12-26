@@ -160,6 +160,51 @@ test.describe('Words hidden by a filter', () => {
     await expect(headwords()).toHaveCount(2);
   });
 
+  test('without results, Clear filters goes only once it is known to bring nothing back', async () => {
+    await filterMissing('Senses');
+    // Holds the counts without the user's filter, which say how many it hides
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const countEntries = api.countEntries.bind(api);
+      const answered = new Promise(resolve => window.addEventListener('answer-counts', resolve, {once: true}));
+      api.countEntries = async (query, options) => {
+        if (!options?.filter?.gridifyFilter?.includes('Senses=null')) {
+          await answered;
+          if (query === 'qfails') throw new Error('Not counted');
+        }
+        return countEntries(query, options);
+      };
+    });
+    const status = projectPage.entriesList.table.getByRole('status');
+    await listSearch().fill('qnothing');
+    await expect(status).toContainText('No words found');
+    await page.waitForTimeout(500);
+    await expect(status).toContainText('Filters are on.');
+
+    await page.evaluate(() => void window.dispatchEvent(new Event('answer-counts')));
+    await expect(status).toHaveText('No words found');
+
+    await listSearch().fill('qfails');
+    await expect(status).toContainText('Filters are on.');
+    await page.waitForTimeout(500);
+    await status.getByRole('button', {name: 'Clear filters'}).click();
+    await expect(status).toHaveText('No words found');
+  });
+
+  test('without results, Clear filters stays when it uncovers a word that the view hides', async () => {
+    await applyMorphTypeFilter();
+    await projectPage.api.createEntryWithForms({seh: 'qtwice'}, MorphTypeKind.Suffix);
+    await filterMissing('Senses');
+    const status = projectPage.entriesList.table.getByRole('status');
+    await listSearch().fill('qtwice');
+    await expect(status).toContainText('Filters are on.');
+    await page.waitForTimeout(500);
+    await status.getByRole('button', {name: 'Clear filters'}).click();
+    await expect(status).toContainText('1 hidden by this view.');
+    await status.getByRole('button', {name: 'Show all'}).click();
+    await expect(headwords()).toHaveText(['-qtwice']);
+  });
+
   test('another sort order leaves the line in place', async () => {
     await applyMorphTypeFilter();
     await createWords('qsort', 2);
