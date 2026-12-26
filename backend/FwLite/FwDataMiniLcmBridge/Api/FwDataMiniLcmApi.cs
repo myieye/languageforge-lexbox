@@ -113,15 +113,40 @@ public class FwDataMiniLcmApi(
     {
         var writingSystems = new WritingSystems
         {
-            Vernacular = WritingSystemContainer.CurrentVernacularWritingSystems.Select((definition, index) =>
-                FromLcmWritingSystem(definition, WritingSystemType.Vernacular, index)).ToArray(),
-            Analysis = WritingSystemContainer.CurrentAnalysisWritingSystems.Select((definition, index) =>
-                FromLcmWritingSystem(definition, WritingSystemType.Analysis, index)).ToArray()
+            Vernacular = Current(Cache.LangProject.CurVernWss, WritingSystemType.Vernacular),
+            Analysis = Current(Cache.LangProject.CurAnalysisWss, WritingSystemType.Analysis),
         };
         // Not used and not implemented in CRDT (also not done in GetWritingSystem())
         // CompleteExemplars(writingSystems);
         return Task.FromResult(writingSystems);
+
+        // Leaving out one that liblcm couldn't load would make it look removed, and a sync would remove it
+        WritingSystem[] Current(string codes, WritingSystemType type) =>
+            SplitCodes(codes).Select((code, index) => FromLcmWritingSystem(LoadedWritingSystem(code), type, index)).ToArray();
     }
+
+    /// <summary>
+    /// The codes of all writing systems of the project, also of those that are hidden in FieldWorks.
+    /// Throws if one couldn't be loaded, because its text is then missing from everything we read.
+    /// </summary>
+    public string[] GetAllWritingSystemCodes()
+    {
+        var project = Cache.LangProject;
+        return [.. SplitCodes($"{project.CurVernWss} {project.CurAnalysisWss} {project.VernWss} {project.AnalysisWss}")
+            .Distinct().Select(code => LoadedWritingSystem(code).Id)];
+    }
+
+    /// <summary>
+    /// Whether the project folder has settings for exactly this code, also when no list has it. FieldWorks then uses the code as it is,
+    /// even an old one that it would shorten when making it, e.g. en-Latn.
+    /// </summary>
+    public bool HasSettingsForWritingSystem(string code) =>
+        Cache.ServiceLocator.WritingSystemManager.TryGet(code, out var ws) && ws.Id == code;
+
+    private static string[] SplitCodes(string codes) => codes.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    private CoreWritingSystemDefinition LoadedWritingSystem(string code) =>
+        Cache.ServiceLocator.WritingSystemManager.TryGet(code, out var ws) ? ws : throw new MissingWritingSystemException(code);
 
     private WritingSystem FromLcmWritingSystem(CoreWritingSystemDefinition ws, WritingSystemType type, int index = default)
     {
@@ -186,8 +211,14 @@ public class FwDataMiniLcmApi(
             "Remove writing system",
             async () =>
             {
+                // Asking the manager isn't enough: it also finds definitions that are left over in the project folder
+                var isNew = !WritingSystemContainer.VernacularWritingSystems.Concat(WritingSystemContainer.AnalysisWritingSystems)
+                    .Any(existing => existing.Id == writingSystem.WsId);
                 Cache.ServiceLocator.WritingSystemManager.GetOrSet(writingSystem.WsId.Code, out ws);
-                ws.Abbreviation = writingSystem.Abbreviation;
+                // One FieldWorks already has (in the other list, or hidden) keeps its details
+                if (isNew) ws.Abbreviation = writingSystem.Abbreviation;
+                // FieldWorks only knows the names of registered languages, not of private-use ones.
+                if (isNew && writingSystem.HasName()) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
                 // writingSystem.Font is intentionally not applied: we want to default to liblcm's per-language default.
                 // If FwLite ever lets users pick fonts, revisit this and UpdateWritingSystemProxy.Font (which already applies changes)
                 switch (type)
@@ -288,6 +319,10 @@ public class FwDataMiniLcmApi(
 
                     if (index < 0)
                         throw new InvalidOperationException("unable to find writing system with id " + between.Previous + " or " + between.Next);
+
+                    // Taking it out of its old place shifts everything after it
+                    var oldIndex = CollectionExtensions.IndexOf(list, ws);
+                    if (oldIndex >= 0 && oldIndex < index) index--;
 
                     LcmHelpers.AddOrMoveInList(list, index, ws);
                 }

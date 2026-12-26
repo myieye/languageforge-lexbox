@@ -7,8 +7,9 @@ public static class WritingSystemCollationExtractor
 {
     public static (string? IcuCollationRules, string? SystemCollationLocale) Extract(CoreWritingSystemDefinition ws)
     {
+        // null when the writing system's file has no collation
         var cd = ws.DefaultCollation;
-        cd.Validate(out _);
+        cd?.Validate(out _);
 
         return cd switch
         {
