@@ -1,3 +1,4 @@
+using System.Globalization;
 using MiniLcm.Models;
 
 namespace FwLiteProjectSync;
@@ -176,9 +177,27 @@ internal static class MergedTexts
         if (IndexOfPart(current, edited) >= 0) return null;
         if (isOwn && current == before) return null;
         var index = string.IsNullOrEmpty(old) ? -1 : IndexOfPart(current, old);
+        // Both sides merged the two, and each joined the texts in its own way
+        if (isOwn && index >= 0 && Parts(current.Remove(index, old!.Length)).All(part => HasWords(edited, part))) return edited;
         // The same text can have been in both
         if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0)) return current[..index] + edited + current[(index + old!.Length)..];
         return isOwn ? null : current + Separator + edited;
+    }
+
+    private static IEnumerable<string> Parts(string text) => text.Split(Separator).Select(part => part.Trim()).Where(part => part.Length > 0);
+
+    /// <summary>However the user joined them. "cat" isn't in "cats"</summary>
+    private static bool HasWords(string text, string words)
+    {
+        for (var i = text.IndexOf(words, StringComparison.Ordinal); i >= 0; i = text.IndexOf(words, i + 1, StringComparison.Ordinal))
+        {
+            var end = i + words.Length;
+            if ((i == 0 || !IsInWord(text[i - 1])) && (end == text.Length || !IsInWord(text[end]))) return true;
+        }
+        return false;
+
+        static bool IsInWord(char c) => char.IsLetterOrDigit(c) || char.IsSurrogate(c)
+            || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
     }
 
     private static int IndexOfPart(string text, string part)

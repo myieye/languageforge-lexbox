@@ -236,6 +236,33 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         relation.TargetsRS.Select(t => ((t as ILexEntry) ?? ((ILexSense)t).Entry).Guid).Distinct().Should().BeEquivalentTo([Target.Id, other.Id]);
     }
 
+    /// <summary>
+    /// MergeObject refuses this kind of field, after the texts were moved. Taking that back leaves an empty mark for the text that the target had got,
+    /// and with it liblcm can't delete the target
+    /// </summary>
+    [Fact]
+    public async Task ARefusedMerge_LeavesBothAsTheyWere()
+    {
+        var metaData = Create<IFwMetaDataCacheManaged>();
+        var longText = metaData.AddCustomField("LexEntry", "Long text", CellarPropertyType.OwningAtomic, StTextTags.kClassId);
+        var refused = metaData.AddCustomField("LexEntry", "Refused", CellarPropertyType.OwningAtomic, LexPronunciationTags.kClassId);
+        var data = Cache.DomainDataByFlid;
+        FwDataApi.Do(() =>
+        {
+            var text = (IStText)Cache.ServiceLocator.GetObject(data.MakeNewObject(StTextTags.kClassId, Lex(Source).Hvo, longText, -2));
+            text.AddNewTextPara(null).Contents = TsStringUtils.MakeString("source", Cache.DefaultAnalWs);
+            data.MakeNewObject(LexPronunciationTags.kClassId, Lex(Source).Hvo, refused, -2);
+        });
+
+        await FluentActions.Awaiting(() => Merge()).Should().ThrowAsync<Exception>();
+
+        (await Api.GetEntry(Source.Id)).Should().BeEquivalentTo(Source);
+        (await Api.GetEntry(Target.Id)).Should().BeEquivalentTo(Target);
+        ((IStText)Cache.ServiceLocator.GetObject(data.get_ObjectProp(Lex(Source).Hvo, longText))).ParagraphsOS.Should().ContainSingle();
+        await Api.DeleteEntry(Target.Id);
+        await Api.DeleteEntry(Source.Id);
+    }
+
     [Fact]
     public async Task ASenseCanBecomePartOfItsOwnSubsense()
     {

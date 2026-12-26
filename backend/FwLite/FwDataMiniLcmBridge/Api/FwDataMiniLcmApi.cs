@@ -2150,10 +2150,18 @@ public partial class FwDataMiniLcmApi(
             SenseSync.SenseDiffToUpdate(before, sense)?.Apply(chosenSense);
             if (before.PartOfSpeechId != sense.PartOfSpeechId) chosenSense.PartOfSpeechId = sense.PartOfSpeechId;
         }
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge Entries",
-            "Revert merge",
-            Cache.ServiceLocator.ActionHandler,
-            () => new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen));
+        try
+        {
+            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge Entries",
+                "Revert merge",
+                Cache.ServiceLocator.ActionHandler,
+                () => new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen));
+        }
+        catch
+        {
+            LexEntryMerge.ForgetEmptiedFields(Cache);
+            throw;
+        }
         return Task.FromResult(FromLexEntry(lexTarget));
 
         ILexEntry FindEntry(Guid id) => EntriesRepository.TryGetObject(id, out var entry) ? entry : throw NotFoundException.ForType<Entry>(id);
@@ -2166,17 +2174,25 @@ public partial class FwDataMiniLcmApi(
     public async Task CombineSenses(Guid senseId, Guid intoId, Sense result)
     {
         var (sense, into) = (SenseRepository.GetObject(senseId), SenseRepository.GetObject(intoId));
-        await Cache.DoUsingNewOrCurrentUOW("Merge Senses",
-            "Revert merge",
-            async () =>
-            {
-                LexEntryMerge.KeepGrammaticalInfoWithinEntry(sense.Entry);
-                if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
-                // liblcm only takes it along when neither is a subsense
-                LexEntryMerge.KeepGrammaticalInfoWithinEntry(into.Entry);
-                new LexEntryMerge(this).CombineSenses(sense, into, result.PartOfSpeechId);
-                WriteTexts(into, result);
-            });
+        try
+        {
+            await Cache.DoUsingNewOrCurrentUOW("Merge Senses",
+                "Revert merge",
+                async () =>
+                {
+                    LexEntryMerge.KeepGrammaticalInfoWithinEntry(sense.Entry);
+                    if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+                    // liblcm only takes it along when neither is a subsense
+                    LexEntryMerge.KeepGrammaticalInfoWithinEntry(into.Entry);
+                    new LexEntryMerge(this).CombineSenses(sense, into, result.PartOfSpeechId);
+                    WriteTexts(into, result);
+                });
+        }
+        catch
+        {
+            LexEntryMerge.ForgetEmptiedFields(Cache);
+            throw;
+        }
     }
 
     public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
