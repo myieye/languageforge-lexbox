@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MiniLcm;
 
 public record CreateEntryOptions(
@@ -9,6 +11,12 @@ public record CreateEntryOptions(
     bool AutoAddMainPublication = false
 )
 {
+    /// <summary>
+    /// Called with the id of an existing entry that gets a homograph number because the new entry has the same headword.
+    /// </summary>
+    [JsonIgnore]
+    public Action<Guid>? OnHomographRenumbered { get; init; }
+
     /// <summary>Create the entry exactly as given — no main publication injected.</summary>
     public static readonly CreateEntryOptions AsIs = new();
 
