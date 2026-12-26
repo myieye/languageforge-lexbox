@@ -146,6 +146,8 @@ public class Attack243(ITestOutputHelper output) : IDisposable
         return sb.ToString();
     }
     List<string> problems = [];
+    readonly SortedDictionary<string, (int N, string First)> tally = [];
+    void Tally(string k, string d) => tally[k] = tally.TryGetValue(k, out var c) ? (c.N + 1, c.First) : (1, k == "right" ? "" : d);
     void Bad(string kind, string detail) => problems.Add(kind + (detail.Contains("+delete") ? "+delete" : "") + ": " + detail);
     void Integrity(string at)
     {
@@ -318,6 +320,7 @@ public class Attack243(ITestOutputHelper output) : IDisposable
                             at += " +delete E" + x.Id.ToString()[..8];
                         }
                         log = $"{at} sync moved {string.Join(",", moved.Select(m => m.ToString()[..8]))} deleted {deleted.Count}";
+                        var below = Get<ILexSenseRepository>().AllInstances().ToDictionary(q => q.Guid, q => q.AllSenses.Select(x => x.Guid).ToHashSet());
                         await EntrySync.SyncFull([.. b4], [.. af], api);
                         var gone = b4.Select(e => e.Id).Except(af.Select(e => e.Id)).ToHashSet();
                         // words that use something of a deleted entry: LibLCM must clear that
@@ -326,6 +329,22 @@ public class Attack243(ITestOutputHelper output) : IDisposable
                         Compare(w0, s0, u0, moved, deleted, at);
                         var now = new List<Entry>(); foreach (var e in af) now.Add((await api.GetEntry(e.Id))!);
                         for (var j = 0; j < af.Count; j++) if (!now[j].Senses.Select(s => s.Id).SequenceEqual(af[j].Senses.Select(s => s.Id))) if (moved.Count > 0) Bad("SYNCORDER", at + "\nwant " + string.Join(",", af[j].Senses.Select(s => s.Id.ToString()[..8])) + "\n got " + string.Join(",", now[j].Senses.Select(s => s.Id.ToString()[..8])));
+                        if (Env("CLASSIFY", 0) == 1)
+                        {
+                            // why is the order not the wanted one?
+                            for (var j = 0; j < af.Count; j++)
+                            {
+                                var want = af[j].Senses.Select(s => s.Id).ToList();
+                                if (now[j].Senses.Select(s => s.Id).SequenceEqual(want)) { Tally("right", at); continue; }
+                                var torn = Get<ILexEntryRepository>().GetObject(af[j].Id).AllSenses
+                                    .Where(s => { var l = s.AllSenses.Select(x => x.Guid).ToHashSet(); return want.Skip(want.IndexOf(s.Guid)).Take(l.Count).Count(l.Contains) != l.Count; }).ToArray();
+                                var keptNesting = torn.All(s => s.AllSenses.Any(x => x != s && below[s.Guid].Contains(x.Guid)));
+                                var reordered = !b4.First(e => e.Id == af[j].Id).Senses.Select(q => q.Id).Where(want.Contains).SequenceEqual(want.Where(q => b4.First(e => e.Id == af[j].Id).Senses.Any(z => z.Id == q)));
+                                Tally(torn.Length == 0 ? "WRONG, tree allows it" : (keptNesting ? "wrong, tree kept" : "WRONG, tree new") + (reordered ? ", reordered within entry" : ", NOT REORDERED") + (torn.Any(s => s.AllSenses.Any(x => want.IndexOf(x.Guid) < want.IndexOf(s.Guid))) ? ", above parent" : ", others between"), at + "\n" + log + "\nwant " + string.Join(",", want.Select(q => q.ToString()[..8])) + "\nBEFORE\n" + before + "AFTER\n" + Dump());
+                            }
+                            problems.Clear();
+                            continue;
+                        }
                         var stable = Dump();
                         // not possible in LibLCM: a sense listed before the parent it stays under
                         if (Get<ILexSenseRepository>().AllInstances().Any(x => x.Owner is ILexSense y && af.Any(e => e.Senses.FindIndex(q => q.Id == x.Guid) is var ix && ix >= 0 && e.Senses.FindIndex(q => q.Id == y.Guid) > ix))) { problems.RemoveAll(q => q.StartsWith("SYNCORDER")); continue; }
@@ -350,6 +369,7 @@ public class Attack243(ITestOutputHelper output) : IDisposable
             if (disk && Directory.Exists(project.ProjectFolder)) Directory.Delete(project.ProjectFolder, true);
         }
         foreach (var (k, v) in counts) output.WriteLine($"## {k} in {v.N} seeds. First: {v.First}\n");
+        foreach (var (k, v) in tally) output.WriteLine($"@@ {k}: {v.N}. First: {v.First}\n");
         counts.Keys.Should().BeEmpty();
     }
 
