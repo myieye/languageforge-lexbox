@@ -53,14 +53,21 @@ public static class MorphoSyntaxExtensions
 
         // before the move, because liblcm deletes an unused MSA through the entry of the sense that used it last
         foreach (var user in senses) KeepMsaWithinItsEntry(user.MorphoSyntaxAnalysisRA);
+        var copies = new List<(ILexSense User, IMoMorphSynAnalysis Msa)>();
         foreach (var users in senses.GroupBy(s => s.MorphoSyntaxAnalysisRA).ToArray())
         {
-            var copy = CopyMsa(users.Key, newEntry);
-            foreach (var user in users) user.MorphoSyntaxAnalysisRA = copy;
+            // liblcm may replace the first by one of the new entry that it takes for equal, and deletes it then
+            var (copy, spare) = (CopyMsa(users.Key, newEntry), CopyMsa(users.Key, newEntry));
+            foreach (var user in users)
+            {
+                user.MorphoSyntaxAnalysisRA = copy;
+                copies.Add((user, spare));
+            }
         }
 
         move();
 
+        foreach (var (user, msa) in copies) user.MorphoSyntaxAnalysisRA = msa;
         foreach (var moved in senses) MergeIntoEqualMsa(moved);
         // liblcm clears the MSA of text analyses without a sense when it deletes an unused one
         foreach (var (bundle, bundleSense, user) in textAnalyses)
