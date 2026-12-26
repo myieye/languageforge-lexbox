@@ -85,3 +85,20 @@ test("the sidebar's dot claims nothing before the first result, and counts again
     await expect(button).toHaveAccessibleName(`Sync Changes ${says}`);
   }
 });
+
+test("the sidebar's dot stops saying Synced when an edit gets no answer from the server", async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  const button = page.getByRole('button', {name: 'Sync Changes'});
+  await page.evaluate(async status => {
+    const {demoApi, setSyncState} = window.__PLAYWRIGHT_UTILS__;
+    const state = {status, unsent: 0};
+    await setSyncState(state);
+    // Edits whose sync never ends
+    setInterval(() => {
+      state.unsent = 3;
+      void demoApi.getEntries().then(([entry]) => demoApi.updateEntry(entry, entry));
+    }, 1000);
+  }, SyncStatus.Success);
+  await expect(button).toHaveAccessibleName('Sync Changes Synced');
+  await expect(button).toHaveAccessibleName(`Sync Changes ${threeUnsent}`, {timeout: 15_000});
+});

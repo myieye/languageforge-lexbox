@@ -10,6 +10,7 @@
   import ProjectDropdown from './ProjectDropdown.svelte';
   import {plural, t} from 'svelte-i18n-lingui';
   import ThemePicker from '$lib/components/ThemePicker.svelte';
+  import {onDestroy} from 'svelte';
   import {navigate, useRouter} from 'svelte-routing';
   import type {IProjectModel} from '$lib/dotnet-types';
   import {usePrimaryAction} from './SidebarPrimaryAction.svelte';
@@ -44,12 +45,19 @@
     syncStatus = e.status;
     syncCount++;
   });
-  // An edit starts a sync, so counting after each one is enough, and the dot doesn't flash on every edit
+  // An edit starts a sync, so counting after each sync is usually enough, and the dot doesn't flash on every edit
   const unsent = resource([() => projectContext.syncService, () => syncCount], async ([service], _prev, {signal}) => {
     const count = await service?.countUnsentChanges();
     signal.throwIfAborted();
     return count ?? undefined;
   });
+  // On a bad connection that sync can take minutes, and meanwhile the dot shouldn't say that everything was sent
+  let recount: ReturnType<typeof setTimeout> | undefined;
+  projectEventBus.onEntriesChanged(() => recount ??= setTimeout(() => {
+    recount = undefined;
+    void unsent.refetch();
+  }, 5000));
+  onDestroy(() => clearTimeout(recount));
   const unsentCount = $derived(unsent.error ? undefined : unsent.current);
   const syncLabel = $derived.by(() => {
     switch (syncStatus) {

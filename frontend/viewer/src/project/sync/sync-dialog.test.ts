@@ -438,6 +438,20 @@ describe('SyncDialog', () => {
       expect(text()).toMatch(/Tried at \d+:\d\d.*\. It did not work\./);
     }, 60_000);
 
+    it("doesn't say that a sync finished when it threw", async () => {
+      const syncService = fakeSyncService();
+      const rejected = vi.fn((reason: unknown) => String(reason));
+      process.once('unhandledRejection', rejected);
+      syncService.executeSync.mockRejectedValue(new Error('refused'));
+      await openDialog(syncService, false, SyncStatus.UnknownError);
+      await vi.waitFor(() => expect(text()).toContain('Sync failed'));
+
+      getButton(/Try again/).click();
+      await vi.waitFor(() => expect(rejected).toHaveBeenCalled());
+      await vi.waitFor(() => expect(text()).toMatch(/Tried at \d+:\d\d.*\. It did not work\./));
+      expect(text()).not.toContain('Finished at');
+    }, 60_000);
+
     it('keeps saying when a sync that was started here finished', async () => {
       const syncService = fakeSyncService();
       let finish = () => {};

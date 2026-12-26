@@ -11,11 +11,12 @@ export interface DemoSyncState {
   toReceive?: number;
 }
 
-export function demoSyncService({status, unsent, toReceive}: DemoSyncState, server: ILexboxServer): ISyncServiceJsInvokable {
+/** Reads `state` at each call, so a test can change it without an event */
+export function demoSyncService(state: DemoSyncState, server: ILexboxServer): ISyncServiceJsInvokable {
   const implemented: Partial<ISyncServiceJsInvokable> = {
-    countUnsentChanges: () => Promise.resolve(unsent),
-    countPendingCrdtCommits: () => toReceive === undefined ? new Promise(() => {}) : Promise.resolve({local: unsent, remote: toReceive}),
-    executeSync: () => Promise.resolve({isSynced: status === SyncStatus.Success, missingFromLocal: [], missingFromRemote: []}),
+    countUnsentChanges: () => Promise.resolve(state.unsent),
+    countPendingCrdtCommits: () => state.toReceive === undefined ? new Promise(() => {}) : Promise.resolve({local: state.unsent, remote: state.toReceive}),
+    executeSync: () => Promise.resolve({isSynced: state.status === SyncStatus.Success, missingFromLocal: [], missingFromRemote: []}),
     getLatestSyncedCommitDate: () => Promise.resolve(new Date().toISOString()),
     getCurrentServer: () => Promise.resolve(server),
   };
