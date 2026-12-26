@@ -203,6 +203,61 @@ public class MergeEntriesTests : MergeEntriesTestsBase
         target.Senses.Select(s => s.Id).Should().Equal([.. Target.Senses.Select(s => s.Id), late.Id]);
     }
 
+    [Fact]
+    public async Task Undo_LeavesWhatBothHad()
+    {
+        await Api.AddSemanticDomainToSense(Source.Senses[0].Id, Domains[1]);
+        var (shared, ofSource) = (await Publication("shared"), await Publication("of source"));
+        foreach (var (entry, publication) in new[] { (Source, shared), (Source, ofSource), (Target, shared) }) await Api.AddPublication(entry.Id, publication.Id);
+        await Reload();
+        var merged = await Merge(null, (Source.Senses[0], Target.Senses[0]));
+        merged.Senses[0].SemanticDomains.Should().HaveCount(2);
+
+        await Api.UndoMergeEntries(Source.Id);
+
+        var target = (await Api.GetEntry(Target.Id))!;
+        target.Senses[0].SemanticDomains.Should().ContainSingle().Which.Id.Should().Be(Domains[1].Id);
+        target.PublishIn.Should().ContainSingle().Which.Id.Should().Be(shared.Id);
+        (await Api.GetEntry(Source.Id)).Should().BeEquivalentTo(Source);
+
+        Task<Publication> Publication(string name) => Api.CreatePublication(new() { Id = Guid.NewGuid(), Name = { { "en", name } } });
+    }
+
+    [Fact]
+    public async Task Undo_KeepsALaterMorphType()
+    {
+        await Merge(result => result.MorphType = MorphTypeKind.Root);
+        await Api.UpdateEntry(Target.Id, new UpdateObjectInput<Entry>().Set(e => e.MorphType, MorphTypeKind.BoundRoot));
+
+        await Api.UndoMergeEntries(Source.Id);
+
+        (await Api.GetEntry(Target.Id))!.MorphType.Should().Be(MorphTypeKind.BoundRoot);
+    }
+
+    /// <summary>The merge dropped the link of the source, because the target had the same. Deleting that one later says nothing about the other</summary>
+    [Fact]
+    public async Task Undo_BringsARepeatedLinkBack_AlsoWhenTheOtherWasDeletedLater()
+    {
+        var (other, complexForm) = (await CreateEntry("other"), await CreateEntry("complex form"));
+        foreach (var entry in new[] { Source, Target })
+        {
+            await Api.CreateVariant(Variant.FromEntries(entry, other));
+            await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, entry));
+        }
+        await Reload();
+        var merged = await Merge();
+        await Api.DeleteVariant(merged.VariantOf.Single());
+        await Api.DeleteComplexFormComponent(merged.ComplexForms.Single());
+
+        var source = (await Api.UndoMergeEntries(Source.Id))[0];
+
+        source.VariantOf.Should().ContainSingle().Which.MainEntryId.Should().Be(other.Id);
+        source.ComplexForms.Should().ContainSingle().Which.ComplexFormEntryId.Should().Be(complexForm.Id);
+        var target = (await Api.GetEntry(Target.Id))!;
+        target.VariantOf.Should().BeEmpty();
+        target.ComplexForms.Should().BeEmpty();
+    }
+
     /// <summary>The other entry was merged too, and what came with the first merge went along</summary>
     [Fact]
     public async Task Undo_AfterTheTargetWasMerged()
