@@ -798,6 +798,45 @@ public class EntryRestoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AMergedEntry_ComesBackAsBeforeTheMerge()
+    {
+        var target = await CreateEntry("target", NewSense("stays"));
+        var source = await CreateEntry("source", NewSense("combined"), NewSense("moves"));
+        await Api.MergeEntries(source, target, target, new Dictionary<Guid, Guid> { [source.Senses[0].Id] = target.Senses[0].Id });
+        (await Service.GetDeletedEntry(source.Id)).Should().NotBeNull();
+
+        var changed = new List<Guid>();
+        var restored = await Service.RestoreEntry(source.Id, changed);
+
+        restored.LeftOut.Should().BeEmpty();
+        restored.Entry.Senses.Select(s => s.Id).Should().Equal(source.Senses.Select(s => s.Id));
+        (await Api.GetEntry(target.Id))!.Senses.Select(s => s.Id).Should().Equal(target.Senses[0].Id);
+        changed.Should().BeEquivalentTo([source.Id, target.Id], "a window that shows the other word has to know");
+    }
+
+    [Fact]
+    public async Task AnEntryThatOthersWereMergedInto_ComesBackWithWhatCameFromThem()
+    {
+        var target = await CreateEntry("target", NewSense("stays"));
+        var source = await CreateEntry("source", NewSense("combined"), NewSense("moves"));
+        var variant = await CreateEntry("variant");
+        await Api.CreateVariant(Variant.FromEntries(variant, source, source.Senses[0].Id));
+        await Api.MergeEntries((await Api.GetEntry(source.Id))!, target, target, new Dictionary<Guid, Guid> { [source.Senses[0].Id] = target.Senses[0].Id });
+        var merged = (await Api.GetEntry(target.Id))!;
+        merged.Senses.Should().HaveCount(2);
+        await Api.DeleteEntry(target.Id);
+
+        var changed = new List<Guid>();
+        var restored = await Service.RestoreEntry(target.Id, changed);
+
+        restored.LeftOut.Should().BeEmpty();
+        restored.Entry.Senses.Select(s => s.Id).Should().Equal(merged.Senses.Select(s => s.Id));
+        restored.Entry.Variants.Should().ContainSingle().Which.Ends().Should().Be((variant.Id, target.Senses[0].Id));
+        changed.Should().Contain([target.Id, variant.Id]);
+        (await Api.GetEntry(source.Id)).Should().BeNull("it is still merged");
+    }
+
+    [Fact]
     public async Task VariantLinkEditedOfflineWhileDeleted_IsRestoredWithTheEdit()
     {
         var main = await CreateEntry("main entry");

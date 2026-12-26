@@ -72,13 +72,9 @@ public class HistoryServiceJsInvokable(
     [JSInvokable]
     public async Task<RestoredEntry> RestoreEntry(Guid entryId)
     {
-        var restored = await Task.Run(() => restoreService.RestoreEntry(entryId));
-        eventBus.PublishEntriesChanged(project,
-        [
-            entryId,
-            .. restored.Entry.Components.Select(c => c.ComponentEntryId),
-            .. restored.Entry.ComplexForms.Select(c => c.ComplexFormEntryId),
-        ], []);
+        var changedEntryIds = new List<Guid>();
+        var restored = await Task.Run(() => restoreService.RestoreEntry(entryId, changedEntryIds));
+        eventBus.PublishEntriesChanged(project, [.. changedEntryIds, entryId], []);
         backgroundSyncService.TriggerSync(project);
         return restored;
     }

@@ -57,11 +57,37 @@ public class EntryRestoreService(
         return new DeletedEntry(entry, deletion?.SyncDate() is not null);
     }
 
-    /// <summary>Does nothing when the entry isn't deleted.</summary>
-    public async Task<RestoredEntry> RestoreEntry(Guid entryId)
+    /// <summary>
+    /// Does nothing when the entry isn't deleted. One that was merged into another, here or in FieldWorks, gets its senses and links back from there.
+    /// </summary>
+    /// <param name="changedEntryIds">gets the ids of all entries that look different now</param>
+    public async Task<RestoredEntry> RestoreEntry(Guid entryId, ICollection<Guid>? changedEntryIds = null)
     {
         if (await api.GetEntry(entryId) is { } liveEntry) return new RestoredEntry(liveEntry, []);
         if (await dataModel.GetLatest<IObjectWithId>(entryId) is not Entry entry) throw NotFoundException.ForType<Entry>(entryId);
+        Entry[] others = [];
+        RestoredEntry restored;
+        if (entry.MergedIntoId is null) restored = await RestoreDeletedEntry(entry);
+        else
+        {
+            others = await api.UndoMergeEntries(entryId);
+            restored = new RestoredEntry(await api.GetEntry(entryId) ?? throw NotFoundException.ForType<Entry>(entryId), []);
+        }
+        foreach (var id in others.Select(e => e.Id).Append(entryId).Concat(LinkedEntryIds(restored.Entry)).Distinct()) changedEntryIds?.Add(id);
+        return restored;
+    }
+
+    private static IEnumerable<Guid> LinkedEntryIds(Entry entry) =>
+    [
+        .. entry.Components.Select(c => c.ComponentEntryId),
+        .. entry.ComplexForms.Select(c => c.ComplexFormEntryId),
+        .. entry.VariantOf.Select(v => v.MainEntryId),
+        .. entry.Variants.Select(v => v.VariantEntryId),
+    ];
+
+    private async Task<RestoredEntry> RestoreDeletedEntry(Entry entry)
+    {
+        var entryId = entry.Id;
 
         await using var db = await dbContextFactory.CreateDbContextAsync();
         await using var history = await PartsHistory.Load(dataModel, db, entryId);
@@ -266,13 +292,13 @@ public class EntryRestoreService(
 
         public async Task<T?> GetBefore<T>(Guid id) where T : class => beforeDelete is null ? null : await beforeDelete.Get<T>(id);
 
-        /// <summary>Parts that are deleted now, unless somebody deleted the part itself.</summary>
+        /// <summary>Parts that are deleted now, unless somebody deleted the part itself or merged it.</summary>
         public async Task<List<T>> GetDeleted<T>() where T : class, IObjectWithId
         {
             var deleted = new List<T>();
             foreach (var id in partIds[typeof(T)].Order())
             {
-                if (DeletedBy(changes[id]) is null && await dataModel.GetLatest<T>(id) is { DeletedAt: not null } part) deleted.Add(part);
+                if (DeletedBy(changes[id]) is null && await dataModel.GetLatest<T>(id) is { DeletedAt: not null } part and not IMergeable { MergedIntoId: not null }) deleted.Add(part);
             }
             return deleted;
         }
