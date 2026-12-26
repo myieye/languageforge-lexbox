@@ -10,6 +10,7 @@ using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 
@@ -238,6 +239,28 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         (await crdtApi.GetSense(_testEntry.Id, targetSense.Id))!.ExampleSentences.Select(e => e.Id).Should().Equal(example.Id);
         (await fwdataApi.GetEntry(targetEntry.Id))!.Senses.Select(s => s.Id).Should().Equal(sourceSense.Id);
         (await fwdataApi.GetSense(targetEntry.Id, sourceSense.Id))!.ExampleSentences.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task RebuildingAllSnapshots_LeavesNothingToSync()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pear" } }, Senses = [new Sense { Gloss = { { "en", "Pear" } } }] });
+        await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        // what FwHeadless does after an update, before its next merge
+        var dataModel = _fixture.Services.GetRequiredService<DataModel>();
+        await dataModel.RemoveLocalState("harmony:modelVersions");
+        (await dataModel.ReconcileModelVersions()).FullRegeneration.Should().BeTrue();
+
+        AssertSnapshotsAreEquivalent(projectSnapshot, await crdtApi.TakeProjectSnapshot());
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        result.CrdtChanges.Should().Be(0);
+        result.FwdataChanges.Should().Be(0);
     }
 
     [Fact]
