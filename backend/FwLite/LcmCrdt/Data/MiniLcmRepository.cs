@@ -14,6 +14,7 @@ using MiniLcm.Culture;
 using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony.Changes;
 using SIL.Harmony.Db;
 
 namespace LcmCrdt.Data;
@@ -113,14 +114,16 @@ public class MiniLcmRepository(
         return await AsyncExtensions.FirstOrDefaultAsync(WritingSystemsOrdered, ws => ws.WsId == id && ws.Type == type);
     }
 
-    public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(
+    public async Task<IChange[]> CreateComplexFormComponentChanges(
         ComplexFormComponent complexFormComponent,
         BetweenPosition? between = null)
     {
-        complexFormComponent.Order = await OrderPicker.PickOrder(
+        var placement = await OrderPicker.Place(
             dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId),
+            complexFormComponent.MaybeId ?? Guid.Empty,
             between);
-        return new AddEntryComponentChange(complexFormComponent);
+        complexFormComponent.Order = placement.Order;
+        return [new AddEntryComponentChange(complexFormComponent), .. placement.MovedChanges<ComplexFormComponent>()];
     }
 
     public async Task<ComplexFormComponent?> FindComplexFormComponent(ComplexFormComponent complexFormComponent)

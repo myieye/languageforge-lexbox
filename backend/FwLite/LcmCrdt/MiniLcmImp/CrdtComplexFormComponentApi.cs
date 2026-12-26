@@ -19,13 +19,12 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
             // This aligns with FwData (which ignores the ID entirely) and prevents
             // Harmony duplicate-ID pitfalls during sync.
             complexFormComponent.Id = Guid.NewGuid();
-            var addEntryComponentChange = await repo.CreateComplexFormComponentChange(complexFormComponent, betweenIds);
-            await harmonyChangeWriter.AddChange(addEntryComponentChange);
+            await harmonyChangeWriter.AddChanges(await repo.CreateComplexFormComponentChanges(complexFormComponent, betweenIds));
             return;
         }
 
         // The orderable diff sends (null, null) for singletons; skip the move so
-        // revisits in one sync don't bump Order via PickOrder.
+        // revisits in one sync don't bump Order.
         if (between is { Previous: not null } or { Next: not null })
         {
             await MoveComplexFormComponent(existing, between);
@@ -60,8 +59,8 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
             throw NotFoundException.ForType<ComplexFormComponent>("missing ID");
         }
         var betweenIds = await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
-        var order = await OrderPicker.PickOrder(repo.ComplexFormComponents.Where(s => s.ComplexFormEntryId == component.ComplexFormEntryId), betweenIds);
-        await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ComplexFormComponent>(id.Value, order));
+        var placement = await OrderPicker.Place(repo.ComplexFormComponents.Where(s => s.ComplexFormEntryId == component.ComplexFormEntryId), id.Value, betweenIds);
+        await harmonyChangeWriter.AddChanges([new Changes.SetOrderChange<ComplexFormComponent>(id.Value, placement.Order), .. placement.MovedChanges<ComplexFormComponent>()]);
     }
 
     public async Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent)
