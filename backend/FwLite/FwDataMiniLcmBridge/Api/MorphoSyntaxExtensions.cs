@@ -49,7 +49,7 @@ public static class MorphoSyntaxExtensions
     {
         var senses = sense.AllSenses.Where(s => s.MorphoSyntaxAnalysisRA is not null).ToArray();
         var textAnalyses = senses.SelectMany(s => s.MorphoSyntaxAnalysisRA.ReferringObjects.OfType<IWfiMorphBundle>()
-            .Select(bundle => (bundle, bundle.SenseRA, s))).ToArray();
+            .Select(bundle => (bundle, s))).ToArray();
 
         // before the move, because liblcm deletes an unused MSA through the entry of the sense that used it last
         foreach (var user in senses) KeepMsaWithinItsEntry(user.MorphoSyntaxAnalysisRA);
@@ -74,11 +74,7 @@ public static class MorphoSyntaxExtensions
         }
         foreach (var moved in senses) MergeIntoEqualMsa(moved);
         // liblcm clears the MSA of text analyses without a sense when it deletes an unused one
-        foreach (var (bundle, bundleSense, user) in textAnalyses)
-        {
-            // left alone if the move cleared the whole bundle: grammatical info alone would be a leftover
-            if (bundle.SenseRA == bundleSense) bundle.MsaRA ??= user.MorphoSyntaxAnalysisRA;
-        }
+        foreach (var (bundle, user) in textAnalyses) bundle.MsaRA ??= user.MorphoSyntaxAnalysisRA;
     }
 
     /// <summary>For before a delete in this entry, which would otherwise break the MSAs that it shares with other entries</summary>
