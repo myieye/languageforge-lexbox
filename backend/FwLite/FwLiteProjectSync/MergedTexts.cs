@@ -38,7 +38,7 @@ internal static class MergedTexts
             if (string.IsNullOrEmpty(text) || text == Text(editBefore)) continue;
             // What FieldWorks changed in the one that stays wins as always
             var current = Text(fwData) == Text(before) ? Text(merged) : Text(fwData);
-            if (Join(current, Text(editBefore), text, Text(before), ReferenceEquals(editBefore, before)) is not { } joined) continue;
+            if (Join(current, Text(editBefore), text, Text(before), ReferenceEquals(editBefore, before), ws.IsAudio) is not { } joined) continue;
             fwData[ws] = joined;
             isChanged = true;
 
@@ -54,7 +54,7 @@ internal static class MergedTexts
         {
             if (text.IsEmpty || text.Equals(Value(editBefore))) continue;
             var current = Equals(Value(fwData), Value(before)) ? Value(merged) : Value(fwData);
-            var joined = Join(current?.GetPlainText(), Text(editBefore), text.GetPlainText(), Text(before), ReferenceEquals(editBefore, before));
+            var joined = Join(current?.GetPlainText(), Text(editBefore), text.GetPlainText(), Text(before), ReferenceEquals(editBefore, before), ws.IsAudio);
             if (joined is null) continue;
             fwData[ws] = joined == text.GetPlainText() ? text
                 : current!.Spans.Count == 1 && text.Spans.Count == 1 ? new RichString([current.Spans[0] with { Text = joined }])
@@ -73,10 +73,12 @@ internal static class MergedTexts
     /// </summary>
     /// <param name="before">the text of the one that stays, at the last sync</param>
     /// <param name="isOwn">the edit is of the one that stays. Then it only counts where it became part of a joined text</param>
+    /// <param name="isRecording">The text is the name of a file, so two of them can't be joined. The one that is there stays</param>
     /// <returns>null if nothing has to change</returns>
-    private static string? Join(string? current, string? old, string edited, string? before, bool isOwn)
+    private static string? Join(string? current, string? old, string edited, string? before, bool isOwn, bool isRecording)
     {
         if (string.IsNullOrEmpty(current)) return isOwn ? null : edited;
+        if (isRecording && current != old) return null;
         // Also after a sync that was killed
         if (IndexOfPart(current, edited) >= 0) return null;
         if (isOwn && current == before) return null;
