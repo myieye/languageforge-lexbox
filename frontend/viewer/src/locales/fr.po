@@ -512,8 +512,13 @@ msgstr ""
 #. Action: Opens file picker to upload MP3/WAV/etc
 #: src/lib/components/audio/AudioDialog.svelte
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/field-editors/audio-input.svelte
 msgid "Add audio"
 msgstr "Ajouter de l'audio"
+
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Add audio ({0})"
+msgstr "Ajouter de l'audio ({0})"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -2922,6 +2927,12 @@ msgstr ""
 msgid "Font"
 msgstr ""
 
+#. Small text below a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "For Lat, Cyr"
+#: src/lib/components/field-editors/multi-ws-input.svelte
+#: src/lib/components/field-editors/rich-multi-ws-input.svelte
+msgid "For {0}"
+msgstr "Pour {0}"
+
 #. Contact information in feedback dialog
 #: src/lib/about/FeedbackDialog.svelte
 msgid "For any other inquiries, feel free to send us an email."
@@ -3125,6 +3136,11 @@ msgstr "Aide & plus"
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Hide"
 msgstr "Cacher"
+
+#. Menu item, opposite of "Show player"
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Hide player"
+msgstr "Masquer le lecteur"
 
 #. Button in the activity view's change preview. It hides again the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -4285,6 +4301,11 @@ msgstr ""
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "Un commit FieldWorks Classic peut contenir des modifications à plusieurs entrées ou champs. D'un autre côté, un commit ne peut affecter que les données qui ne sont pas synchronisées avec FieldWorks Lite."
+
+#. In the recording dialog, when the recording belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "One recording for: {0}"
+msgstr "Un seul enregistrement pour : {0}"
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
@@ -5666,6 +5687,11 @@ msgstr ""
 msgid "Show or hide captions"
 msgstr "Afficher ou masquer les légendes"
 
+#. Menu item that shows a time slider below the text field, to jump within a recording
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Show player"
+msgstr "Afficher le lecteur"
+
 #. Floating button over the entries list, shown when the selected entry is off screen. Scrolls back to it.
 #: src/project/browse/ShowSelectedButton.svelte
 msgid "Show selected"
@@ -6157,6 +6183,10 @@ msgstr ""
 #: src/lib/restore/DeletedEntryAlert.svelte
 msgid "This {0} was deleted"
 msgstr "Cet {0} a été supprimé"
+
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "This can't be changed any more, so the audio can't be saved here. Download it to keep it."
+msgstr ""
 
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte

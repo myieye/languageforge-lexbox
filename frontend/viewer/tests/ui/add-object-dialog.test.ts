@@ -99,9 +99,8 @@ test.describe('Add sense/example dialog', () => {
     await projectPage.entryView.addSenseButton.click();
     await expect(page.locator('[data-field-id="pictures"]')).toHaveCount(initialSenseCount + 1);
     await projectPage.entryView.waitForEntrySaved();
-    const senses = (await projectPage.api.getEntry(entryId))!.senses;
-    expect(senses).toHaveLength(initialSenseCount + 1);
-    expect(JSON.stringify(senses)).not.toContain('kept-for-later');
+    expect(await projectPage.api.getEntrySenseCount(entryId)).toBe(initialSenseCount + 1);
+    expect(JSON.stringify(await projectPage.api.getEntry(entryId))).not.toContain('kept-for-later');
 
     await useViewWithSenseFields('Glosses only', 'gloss');
     await projectPage.entryView.addSenseButton.click();
