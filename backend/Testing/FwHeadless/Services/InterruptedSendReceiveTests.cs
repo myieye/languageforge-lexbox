@@ -196,6 +196,21 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         project.FwDataShouldHave("ours, new", "theirs, new");
     }
 
+    /// <summary>hg has moved on by itself then, but not to other files than before</summary>
+    [Fact]
+    public async Task TheProjectFileIsRebuilt_WhenStoppedWhileItIsWrittenAndOnlyAPictureCameIn()
+    {
+        using var project = projects.AfterSendReceive.Copy();
+        project.SendTheirPicture();
+        using var stopped = await project.StopAt("Copying temporary fwdata file to main file", project.SendReceive);
+        // LfMergeBridge copies over the file that is there
+        await using (var file = File.OpenWrite(stopped.FwData.FilePath)) file.SetLength(file.Length / 2);
+
+        (await stopped.Recover()).Should().BeTrue();
+
+        stopped.FwDataShouldHave("ours, old", "theirs, old", "</languageproject>");
+    }
+
     public sealed class Projects : IAsyncLifetime
     {
         internal TestProject AfterSendReceive { get; } = new();
@@ -297,6 +312,16 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
             Hg("commit -u fieldworks -m theirs", HubFolder);
         }
 
+        public void SendTheirPicture()
+        {
+            Hg("update --clean tip", HubFolder);
+            var pictures = Directory.CreateDirectory(Path.Combine(HubFolder, "LinkedFiles", "Pictures")).FullName;
+            File.WriteAllText(Path.Combine(pictures, "theirs.png"), "their picture");
+            Hg("commit --addremove -u fieldworks -m theirs", HubFolder);
+        }
+
+        public void PullFromHub() => Hg($"pull {HubFolder}");
+
         // Success would be false: Chorus can pull from a folder like this hub, but not push to it, and reports that
         public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(IProgress? progress = null) =>
             SendReceiveHelpers.SendReceive(FwData, HubName, $"{_folder.FullName}/", progress: progress ?? new NullProgress());
@@ -329,7 +354,7 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         {
             Hg($"branch {branch}", HubFolder);
             Hg("commit -u fieldworks -m other-model", HubFolder);
-            Hg($"pull {HubFolder}");
+            PullFromHub();
         }
 
         public string UnfinishedSendReceive => Path.Combine(FwData.ProjectFolder, ".hg", "unfinished-send-receive");

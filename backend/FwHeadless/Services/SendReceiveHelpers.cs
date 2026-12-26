@@ -251,6 +251,15 @@ public static class SendReceiveHelpers
     private static async Task<bool> HgWasStoppedWhileItChangedFiles(string folder, IProgress progress) =>
         (await CheckedOutRevisions(folder, progress)).Length > 1 || File.Exists(Path.Join(folder, ".hg", "updatestate"));
 
+    // LfMergeBridge writes over the file that is there, and may be stopped halfway
+    private static bool HasWholeFwData(FwDataProject project)
+    {
+        if (!File.Exists(project.FilePath)) return false;
+        using var file = File.OpenRead(project.FilePath);
+        file.Seek(-Math.Min(file.Length, 100), SeekOrigin.End);
+        return new StreamReader(file).ReadToEnd().TrimEnd().EndsWith("</languageproject>", StringComparison.Ordinal);
+    }
+
     // Uploaded files are committed at any time, so a new revision alone doesn't say that LfMergeBridge has committed or updated the others
     private static async Task<bool> HasOtherFilesThan(string revision, string folder, IProgress progress)
     {
@@ -276,7 +285,7 @@ public static class SendReceiveHelpers
         {
             // The version that ran before this one may not have written the file. Without a fwdata file, the project would be cloned again,
             // and this repository deleted, with everything that isn't sent yet.
-            if (File.Exists(project.FilePath) && !await HgWasStoppedWhileItChangedFiles(folder, progress)) return false;
+            if (HasWholeFwData(project) && !await HgWasStoppedWhileItChangedFiles(folder, progress)) return false;
             await File.WriteAllTextAsync(unfinished, "");
         }
 
@@ -294,7 +303,7 @@ public static class SendReceiveHelpers
             repository.RecoverFromInterruptedTransactionIfNeeded();
         });
         // LfMergeBridge commits before it merges or updates, so then nothing is uncommitted. Otherwise the fwdata file may have the only copy of our changes.
-        var mustRebuild = revisionBefore == "" || !File.Exists(project.FilePath)
+        var mustRebuild = revisionBefore == "" || !HasWholeFwData(project)
             || await HgWasStoppedWhileItChangedFiles(folder, progress)
             || await HasOtherFilesThan(revisionBefore, folder, progress);
         if (mustRebuild)
