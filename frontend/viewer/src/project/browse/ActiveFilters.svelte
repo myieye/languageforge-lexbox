@@ -15,6 +15,8 @@
   import {ops} from './filter/OpFilter.svelte';
   import {morphTypesOf} from './list-query';
 
+  const {onAllRemoved}: {onAllRemoved: () => void} = $props();
+
   const browseState = useBrowseState();
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
@@ -72,8 +74,9 @@
   let listElem = $state<HTMLElement>();
   async function remove(index: number) {
     active[index].remove();
-    // The pressed button is gone, so the one that took its place gets the focus
     await tick();
+    if (!active.length) return onAllRemoved();
+    // The pressed button is gone, so the one that took its place gets the focus
     const buttons = listElem?.querySelectorAll('button');
     buttons?.[Math.min(index, buttons.length - 1)]?.focus();
   }

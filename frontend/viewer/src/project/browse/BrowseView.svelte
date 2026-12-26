@@ -108,6 +108,7 @@
   }
 
   let entriesList: EntriesList | undefined = $state();
+  let searchFilter = $state<SearchFilter>();
 
   // The word may have been deleted while another page was open. Read before MasterDetailView changes it.
   const restoredId = untrack(() => browseState.selectedId);
@@ -154,7 +155,7 @@
     {#snippet master({selectedId: masterSelectedId, select})}
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
         <div class="md:mr-3">
-          <SearchFilter {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
+          <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
           <div class="my-2 flex items-center gap-2">
             <SortMenu bind:choice={query.sort} autoField={autoSortField} />
             <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
@@ -166,7 +167,7 @@
             </div>
           </div>
           {#if browseState.filtersReady}
-            <ActiveFilters />
+            <ActiveFilters onAllRemoved={() => searchFilter?.focusFiltersToggle()} />
           {/if}
         </div>
         {#if browseState.filtersReady}

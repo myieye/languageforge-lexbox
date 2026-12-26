@@ -32,7 +32,7 @@ async function enableComments(): Promise<void> {
  * Leaves the demo page for the one the app uses, which is on screen before its project is open.
  * The demo's data stands in for the backend. Opening it again reads the saved state, as a reload does.
  */
-async function openLikeTheApp(type: 'project' | 'fwdata' = 'project'): Promise<void> {
+async function openLikeTheApp({type = 'project', empty = false}: {type?: 'project' | 'fwdata', empty?: boolean} = {}): Promise<void> {
   await page.evaluate(() => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi as unknown as Record<string, (...args: unknown[]) => unknown>;
     class FakeDotNetObject {
@@ -51,7 +51,7 @@ async function openLikeTheApp(type: 'project' | 'fwdata' = 'project'): Promise<v
   await goTo('/project/another/nowhere');
   await expect(projectPage.entriesList.table).toHaveCount(0);
   await goTo(`/${type}/stand-in/browse`);
-  await expect(headwords().first()).toBeVisible();
+  await expect(empty ? projectPage.entriesList.table : headwords().first()).toBeVisible();
 }
 
 /** A page load would lose the demo's data. */
@@ -229,10 +229,28 @@ test.describe('Words hidden by a filter', () => {
     await expect(page.getByRole('button', {name: 'Remove filter: Affixes'})).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(active).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Toggle filters'})).toBeFocused();
     await expect(page.getByRole('button', {name: 'Toggle filters'}).locator('.i-mdi-filter-outline')).toBeVisible();
     // every filter is off, the view's own choice too, as after Clear filters
     await page.getByRole('button', {name: 'Toggle filters'}).click();
     await expect(page.getByRole('button', {name: 'Any morph type'})).toBeVisible();
+  });
+
+  test('no kind of filter is left out of the names', async () => {
+    await openLikeTheApp();
+    const names = await page.evaluate(async () => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const [[semanticDomain], [partOfSpeech], [publication]] = await Promise.all([
+        demoApi.getSemanticDomains(), demoApi.getPartsOfSpeech(), demoApi.getPublications()]);
+      const filters = {includeSubDomains: true, field: 'senses.gloss', fieldOp: 'equals', fieldText: 'a', missing: 'examples', comments: 'unread',
+        morphTypes: {base: 'FwLite', filter: ['Suffix']}};
+      sessionStorage.setItem('browse-state:crdt:stand-in', JSON.stringify({query: {search: '', moreFields: false, filters},
+        itemIds: {semanticDomain: semanticDomain.id, partOfSpeech: partOfSpeech.id, publication: publication.id}, selectedId: ''}));
+      return [`${semanticDomain.code} ${semanticDomain.name.en} and subdomains`, partOfSpeech.name.en, publication.name.en];
+    });
+    await openLikeTheApp({empty: true});
+    await expect(page.getByTestId('active-filters').getByRole('button'))
+      .toHaveText(['suffix', ...names, 'Missing: Example sentences', 'With unread comments', 'Gloss: Equals “a”']);
   });
 
   test('another sort order leaves the line in place', async () => {
@@ -317,7 +335,7 @@ test.describe('The list is as it was left', () => {
     await expect(projectPage.entriesList.selectedEntry).toContainText('qkept2');
 
     await test.step('a FieldWorks project of the same name has its own', async () => {
-      await openLikeTheApp('fwdata');
+      await openLikeTheApp({type: 'fwdata'});
       await expect(listSearch()).toHaveValue('');
     });
   });
@@ -465,6 +483,7 @@ test.describe('Next and previous word', () => {
     await expect(headwords()).toHaveText(['qextra1', 'zz1', 'zz2', 'zz3']);
     await headwords().nth(2).click();
     await expect(openHeadword('zz2')).toBeVisible();
+    await expect(page.getByTestId('place-in-list')).toHaveText('3 of 4');
     await nextWord().click();
     await expect(openHeadword('zz3')).toBeVisible();
     await expect(nextWord()).toHaveAttribute('aria-disabled', 'true');

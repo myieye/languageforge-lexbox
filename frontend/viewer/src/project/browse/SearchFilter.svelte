@@ -61,6 +61,11 @@
 
   let inputRef = $state<HTMLInputElement | null>(null);
   let morphTypeTrigger = $state<HTMLElement | null>(null);
+  let filtersToggle = $state<HTMLElement | null>(null);
+
+  export function focusFiltersToggle() {
+    filtersToggle?.focus();
+  }
 
   function focusSearch() {
     inputRef?.focus();
@@ -125,7 +130,7 @@
           </Button>
         {/snippet}
         {#snippet trigger({ props })}
-          <Button {...props} variant="ghost"
+          <Button {...props} bind:ref={filtersToggle} variant="ghost"
             size={IsMobile.value ? 'icon-sm' : 'icon-xs'}
             icon={filtersActive ? 'i-mdi-filter' : 'i-mdi-filter-outline'}
             aria-label={$t`Toggle filters`} />
