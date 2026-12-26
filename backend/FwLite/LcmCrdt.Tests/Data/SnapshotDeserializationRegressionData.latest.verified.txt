@@ -942,375 +942,6 @@
   {
     "$type": "MiniLcmCrdtAdapter",
     "Obj": {
-      "$type": "Entry",
-      "Id": "15a5cd38-3cc6-1eae-c60f-fcf45168dae3",
-      "DeletedAt": null,
-      "LexemeForm": {
-        "fie": "initiatives",
-        "xmv": "mindshare"
-      },
-      "CitationForm": {
-        "krw": "Avon",
-        "ngi": "HTTP",
-        "lzz": "firewall",
-        "ajp": "Michigan"
-      },
-      "LiteralMeaning": {
-        "auq": {
-          "Spans": [
-            {
-              "Text": "Cotton",
-              "Ws": "auq",
-              "Tags": [
-                "e39aa71e-8da4-4e6d-b83a-2a5c54ac3dde"
-              ]
-            }
-          ]
-        },
-        "gse": {
-          "Spans": [
-            {
-              "Text": "Tasty Fresh Hat",
-              "Ws": "teu",
-              "Bold": "Off",
-              "FontSize": -809122582,
-              "ForeColor": "#FF0000",
-              "Tags": [
-                "c8126032-a68d-3916-5f4f-f0e354154493"
-              ]
-            },
-            {
-              "Text": "bluetooth",
-              "Ws": "xmt",
-              "Bold": "Invert",
-              "FontSize": 2124637236,
-              "ForeColor": "#00000000",
-              "Tags": [
-                "4f019610-1de0-f44c-a606-63446eca79aa"
-              ]
-            }
-          ]
-        }
-      },
-      "MorphType": "Root",
-      "HomographNumber": -185339398,
-      "Senses": [],
-      "Note": {
-        "tsc": {
-          "Spans": [
-            {
-              "Text": "Baby, Electronics \u0026 Health",
-              "Ws": "tmy",
-              "Bold": "Invert",
-              "FontSize": 1752218426,
-              "ForeColor": "#00000000",
-              "Tags": [
-                "954f68d2-a6e7-3429-6bc5-462d873ff415"
-              ]
-            }
-          ]
-        },
-        "xvo": {
-          "Spans": [
-            {
-              "Text": "New Mexico",
-              "Ws": "xvo",
-              "Tags": [
-                "0e246d50-5cf1-46a2-9d15-957e8c730a32"
-              ]
-            },
-            {
-              "Text": "Wells",
-              "Ws": "xvo",
-              "Tags": [
-                "c1e8695c-c527-4e91-af93-02a06b7bbe70"
-              ]
-            },
-            {
-              "Text": "Baht",
-              "Ws": "xvo",
-              "Tags": [
-                "eb3a1138-287f-4c13-97dd-e6a9496a3f41"
-              ]
-            }
-          ]
-        },
-        "adp": {
-          "Spans": [
-            {
-              "Text": "Phased",
-              "Ws": "adp",
-              "Tags": [
-                "8f628ea0-2316-46a9-977d-0d479d86fe49"
-              ]
-            },
-            {
-              "Text": "Kids, Health \u0026 Toys",
-              "Ws": "tea",
-              "Bold": "Off",
-              "FontSize": 1664079588,
-              "ForeColor": "#ADFF2F",
-              "Tags": [
-                "9200b7a1-35ad-78a3-6c53-ff5512b3e99f"
-              ]
-            },
-            {
-              "Text": "Lead",
-              "Ws": "adp",
-              "Tags": [
-                "cd905f2c-0e9e-4d15-94ee-a98526c45362"
-              ]
-            }
-          ]
-        }
-      },
-      "Components": [],
-      "ComplexForms": [],
-      "ComplexFormTypes": [
-        {
-          "Id": "74b20261-eb1c-d7a0-f7fd-2a932eeac8da",
-          "Name": {
-            "mas": "Tasty Plastic Chicken",
-            "hsh": "Tennessee"
-          },
-          "DeletedAt": null
-        }
-      ],
-      "VariantOf": [
-        {
-          "Id": "412dc76a-e60d-3961-fc29-55756468682e",
-          "MaybeId": "412dc76a-e60d-3961-fc29-55756468682e",
-          "DeletedAt": null,
-          "VariantEntryId": "e4913144-feab-2603-4b1a-93db16decc67",
-          "VariantHeadword": "Streamlined",
-          "MainEntryId": "9f4d76bb-2032-9f71-a892-b060d007e6ad",
-          "MainSenseId": "540a19ae-312c-e81c-cc6d-f1b39aecc88e",
-          "MainHeadword": "blockchains",
-          "Types": [
-            {
-              "Id": "a2a17d20-7350-2f87-c076-538064f22f3a"
-            }
-          ],
-          "HideMinorEntry": true,
-          "Comment": {
-            "ksl": {
-              "Spans": [
-                {
-                  "Text": "Rustic",
-                  "Ws": "cbu",
-                  "Bold": "On",
-                  "FontSize": -1634918005,
-                  "ForeColor": "#00FFFF",
-                  "Tags": [
-                    "0fb84bee-d115-bda6-fa01-b5259bea5ee9"
-                  ]
-                },
-                {
-                  "Text": "Grocery",
-                  "Ws": "ksl",
-                  "Tags": [
-                    "cdb8c52f-35c8-46f3-8ce8-3437a63afbd2"
-                  ]
-                }
-              ]
-            },
-            "pum": {
-              "Spans": [
-                {
-                  "Text": "deposit",
-                  "Ws": "bav",
-                  "Bold": "Off",
-                  "FontSize": -354570068,
-                  "ForeColor": "#00FFFF",
-                  "Tags": [
-                    "78acebb8-cbc5-ce0c-9300-5af05d3e19a4"
-                  ]
-                },
-                {
-                  "Text": "Licensed",
-                  "Ws": "pum",
-                  "Tags": [
-                    "fa999b68-8e14-4410-a754-f860b5811945"
-                  ]
-                }
-              ]
-            }
-          }
-        }
-      ],
-      "Variants": [
-        {
-          "Id": "a4955336-a6f3-d001-3e17-700d6cef7c72",
-          "MaybeId": "a4955336-a6f3-d001-3e17-700d6cef7c72",
-          "DeletedAt": null,
-          "VariantEntryId": "d5098999-c56e-41ae-7772-9d5c76ff2564",
-          "VariantHeadword": "pricing structure",
-          "MainEntryId": "18ed6ded-f27b-39de-d9cf-dba99d15e48b",
-          "MainSenseId": "38222c3a-8b45-46e7-e881-4230ac91be66",
-          "MainHeadword": "system",
-          "Types": [
-            {
-              "Id": "ce4ac247-0523-7c39-363e-d27860a5bd42"
-            }
-          ],
-          "HideMinorEntry": true,
-          "Comment": {
-            "rmn": {
-              "Spans": [
-                {
-                  "Text": "Incredible",
-                  "Ws": "rmn",
-                  "Tags": [
-                    "59a3a7c7-ffab-4ee4-a0c4-e85f756bb96a"
-                  ]
-                },
-                {
-                  "Text": "National",
-                  "Ws": "vsn",
-                  "Bold": "On",
-                  "FontSize": 1250285505,
-                  "ForeColor": "#ADFF2F",
-                  "Tags": [
-                    "aa9bf19b-4762-e4bd-5dce-8073895a7647"
-                  ]
-                },
-                {
-                  "Text": "streamline",
-                  "Ws": "rmn",
-                  "Tags": [
-                    "045effdb-3467-428a-bc05-a91feefc80f5"
-                  ]
-                }
-              ]
-            },
-            "whu": {
-              "Spans": [
-                {
-                  "Text": "morph",
-                  "Ws": "skj",
-                  "Bold": "Off",
-                  "FontSize": 2087838576,
-                  "ForeColor": "#A52A2A",
-                  "Tags": [
-                    "125fb6bb-d286-8705-8a5f-55e7b75b7b1c"
-                  ]
-                },
-                {
-                  "Text": "Human",
-                  "Ws": "whu",
-                  "Tags": [
-                    "4ad291b9-02fa-4c60-90c4-b31b94681bab"
-                  ]
-                }
-              ]
-            },
-            "lbj": {
-              "Spans": [
-                {
-                  "Text": "Refined",
-                  "Ws": "ays",
-                  "Bold": "Off",
-                  "FontSize": 178100729,
-                  "ForeColor": "#00FFFF",
-                  "Tags": [
-                    "03376c72-5583-ccfa-b518-8eab0242275a"
-                  ]
-                },
-                {
-                  "Text": "Money Market Account",
-                  "Ws": "ajt",
-                  "Bold": "Invert",
-                  "FontSize": 1199621493,
-                  "ForeColor": "#A52A2A",
-                  "Tags": [
-                    "91006e18-05f2-e9af-03a6-54e923025247"
-                  ]
-                },
-                {
-                  "Text": "compress",
-                  "Ws": "lbj",
-                  "Tags": [
-                    "e9f87e1d-6b63-42ab-8f81-a8b2fe051fc0"
-                  ]
-                },
-                {
-                  "Text": "Gorgeous Plastic Gloves",
-                  "Ws": "avn",
-                  "Bold": "Invert",
-                  "FontSize": -502428896,
-                  "ForeColor": "#00000000",
-                  "Tags": [
-                    "ecc0f07d-2d62-d7b5-6926-a857cb1ca84f"
-                  ]
-                }
-              ]
-            },
-            "bho": {
-              "Spans": [
-                {
-                  "Text": "Afghani",
-                  "Ws": "bho",
-                  "Tags": [
-                    "724e8760-aa1b-4400-b556-e3df9e71775f"
-                  ]
-                }
-              ]
-            }
-          }
-        }
-      ],
-      "PublishIn": [
-        {
-          "Id": "80fcd5bf-6d28-7b3b-f625-64f6ffadfa05",
-          "DeletedAt": null,
-          "IsMain": false,
-          "Name": {
-            "cwa": "Specialist",
-            "ign": "Berkshire",
-            "vut": "core",
-            "mnb": "Organized"
-          }
-        }
-      ],
-      "CustomFields": {
-        "Texts": {
-          "e585dbcc-e913-4f77-a76e-693b146aabc1": {
-            "twm": {
-              "Spans": [
-                {
-                  "Text": "Auto Loan Account",
-                  "Ws": "twm",
-                  "Tags": [
-                    "c657c8b8-cadc-49c6-8461-67f038142ca9"
-                  ]
-                },
-                {
-                  "Text": "deposit",
-                  "Ws": "twm",
-                  "Tags": [
-                    "4b3a333a-65b3-4c3d-8183-1cc105c275b7"
-                  ]
-                },
-                {
-                  "Text": "Island",
-                  "Ws": "lks",
-                  "Bold": "On",
-                  "FontSize": 308266112,
-                  "ForeColor": "#A52A2A",
-                  "Tags": [
-                    "40d36e70-36a4-8828-f99b-5700906756ae"
-                  ]
-                }
-              ]
-            }
-          }
-        }
-      }
-    }
-  },
-  {
-    "$type": "MiniLcmCrdtAdapter",
-    "Obj": {
       "$type": "Sense",
       "Id": "a8155784-7db4-0de4-9336-85443372209a",
       "Order": 0,
@@ -1805,6 +1436,315 @@
       "SenseIds": [
         "98f1f2ea-66f3-4347-c008-bffe19e7c2a9"
       ]
+    }
+  },
+  {
+    "$type": "MiniLcmCrdtAdapter",
+    "Obj": {
+      "$type": "Entry",
+      "Id": "efc39282-c964-a902-4529-b5f1f631197a",
+      "DeletedAt": null,
+      "LexemeForm": {
+        "yuk": "Well",
+        "mas": "indexing",
+        "bmj": "Lodge"
+      },
+      "CitationForm": {
+        "kwn": "Practical Plastic Keyboard"
+      },
+      "LiteralMeaning": {
+        "hds": {
+          "Spans": [
+            {
+              "Text": "HDD",
+              "Ws": "ncp",
+              "Bold": "Invert",
+              "FontSize": 1477188351,
+              "ForeColor": "#0000FF",
+              "Tags": [
+                "3cf988de-2fe9-7f3d-1652-9accc0b6fc78"
+              ]
+            },
+            {
+              "Text": "needs-based",
+              "Ws": "kpn",
+              "Bold": "Invert",
+              "FontSize": 1023349309,
+              "ForeColor": "#00FFFF",
+              "Tags": [
+                "63a5b370-d98b-48a3-48d4-8678c4672897"
+              ]
+            },
+            {
+              "Text": "Metal",
+              "Ws": "hds",
+              "Tags": [
+                "e4eed2ef-c4f2-44fe-9ae7-470efe3597a6"
+              ]
+            },
+            {
+              "Text": "Practical Fresh Towels",
+              "Ws": "hds",
+              "Tags": [
+                "cb323ae1-2b21-407f-9d04-6a6723bb195d"
+              ]
+            }
+          ]
+        }
+      },
+      "MorphType": "Suprafix",
+      "HomographNumber": 1340740343,
+      "Senses": [],
+      "Note": {
+        "yzg": {
+          "Spans": [
+            {
+              "Text": "bricks-and-clicks",
+              "Ws": "taw",
+              "Bold": "On",
+              "FontSize": 1329586290,
+              "ForeColor": "#0000FF",
+              "Tags": [
+                "3b68640a-09d9-c6e1-ce70-d4f237d526a2"
+              ]
+            },
+            {
+              "Text": "Chief",
+              "Ws": "yzg",
+              "Tags": [
+                "7fef78eb-67be-4f54-a79c-d4aac157031f"
+              ]
+            },
+            {
+              "Text": "Berkshire",
+              "Ws": "siw",
+              "Bold": "Invert",
+              "FontSize": 955541525,
+              "ForeColor": "#A52A2A",
+              "Tags": [
+                "afbc4151-2c34-d195-2388-da210a726103"
+              ]
+            },
+            {
+              "Text": "Executive",
+              "Ws": "fia",
+              "Bold": "On",
+              "FontSize": 1237961193,
+              "ForeColor": "#A52A2A",
+              "Tags": [
+                "8867569a-794f-b445-e56a-d55a708a5f5d"
+              ]
+            }
+          ]
+        }
+      },
+      "Components": [],
+      "ComplexForms": [],
+      "ComplexFormTypes": [
+        {
+          "Id": "683f1039-b5e6-2c43-368e-3a16e0c7d676",
+          "Name": {
+            "xqt": "Ranch",
+            "ame": "invoice",
+            "cjn": "cross-platform"
+          },
+          "DeletedAt": null
+        }
+      ],
+      "VariantOf": [
+        {
+          "Id": "2859a46d-b4f6-3eeb-a1a4-61a4c2af570e",
+          "MaybeId": "2859a46d-b4f6-3eeb-a1a4-61a4c2af570e",
+          "DeletedAt": null,
+          "VariantEntryId": "e758bd2e-e5f9-137e-47d7-ae2bd4591d0f",
+          "VariantHeadword": "Exclusive",
+          "MainSenseId": "fba62e91-5b2d-da24-1995-b1d2ed52834d",
+          "LinkedEntryId": null,
+          "MainHeadword": "Tasty Concrete Shirt",
+          "Types": [
+            {
+              "Id": "4896221c-2f54-b5e5-a6a6-25286e453cca"
+            }
+          ],
+          "HideMinorEntry": true,
+          "Comment": {
+            "kwt": {
+              "Spans": [
+                {
+                  "Text": "optical",
+                  "Ws": "kwt",
+                  "Tags": [
+                    "c9c63056-cfbb-4ec6-8fa0-c3c25df64835"
+                  ]
+                },
+                {
+                  "Text": "hard drive",
+                  "Ws": "ybe",
+                  "Bold": "Invert",
+                  "FontSize": 1895804166,
+                  "ForeColor": "#00000000",
+                  "Tags": [
+                    "839f6fe0-a1fb-2f8b-c768-7129c2655c1f"
+                  ]
+                }
+              ]
+            },
+            "nnh": {
+              "Spans": [
+                {
+                  "Text": "Practical Soft Shoes",
+                  "Ws": "nnh",
+                  "Tags": [
+                    "a3653879-eed3-4b7b-a295-c5d3a9ec10c4"
+                  ]
+                },
+                {
+                  "Text": "firewall",
+                  "Ws": "nnh",
+                  "Tags": [
+                    "122573e1-b16b-43b8-8cf6-f92ee70ec5f7"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "Variants": [
+        {
+          "Id": "b07f864d-fef8-a499-2caa-b5432f1c42b5",
+          "MaybeId": "b07f864d-fef8-a499-2caa-b5432f1c42b5",
+          "DeletedAt": null,
+          "VariantEntryId": "1cd140f6-01e7-98c2-f71a-b1f68c9324e9",
+          "VariantHeadword": "benchmark",
+          "MainSenseId": "559219eb-52dc-7061-3e83-5b049cb6c4d6",
+          "LinkedEntryId": null,
+          "MainHeadword": "Junction",
+          "Types": [
+            {
+              "Id": "a3e88401-620c-da17-82ac-716f6868e36d"
+            }
+          ],
+          "HideMinorEntry": true,
+          "Comment": {
+            "dsn": {
+              "Spans": [
+                {
+                  "Text": "COM",
+                  "Ws": "myp",
+                  "Bold": "Off",
+                  "FontSize": 1376935416,
+                  "ForeColor": "#A52A2A",
+                  "Tags": [
+                    "33f6ad6d-6b87-9984-92e0-619dbc75e657"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "PublishIn": [
+        {
+          "Id": "5292c6c6-9d05-5602-fdb3-bf63fd661da7",
+          "DeletedAt": null,
+          "IsMain": false,
+          "Name": {
+            "bwn": "Rapid",
+            "qvw": "Small Concrete Computer",
+            "ayi": "engage"
+          }
+        }
+      ],
+      "CustomFields": {
+        "Texts": {
+          "f64968d0-3a94-440a-9321-37bc3739e9a5": {
+            "lot": {
+              "Spans": [
+                {
+                  "Text": "Central",
+                  "Ws": "nlu",
+                  "Bold": "Off",
+                  "FontSize": 1538288614,
+                  "ForeColor": "#00000000",
+                  "Tags": [
+                    "ec264f0e-7822-7952-f9d3-dd4e047c3c2f"
+                  ]
+                },
+                {
+                  "Text": "asymmetric",
+                  "Ws": "kzs",
+                  "Bold": "Off",
+                  "FontSize": -649977721,
+                  "ForeColor": "#00000000",
+                  "Tags": [
+                    "142d055f-219c-93b5-1531-49da68316962"
+                  ]
+                },
+                {
+                  "Text": "syndicate",
+                  "Ws": "lot",
+                  "Tags": [
+                    "ed381875-d863-4995-9596-bbed751bc07f"
+                  ]
+                }
+              ]
+            },
+            "mkr": {
+              "Spans": [
+                {
+                  "Text": "robust",
+                  "Ws": "rm",
+                  "Bold": "On",
+                  "FontSize": -1220821219,
+                  "ForeColor": "#00000000",
+                  "Tags": [
+                    "35577408-4ab6-3f74-0edd-b10c5f1893f5"
+                  ]
+                },
+                {
+                  "Text": "payment",
+                  "Ws": "mkr",
+                  "Tags": [
+                    "2b66fa1e-1bd7-4187-b20d-1967a4b75717"
+                  ]
+                }
+              ]
+            },
+            "lgs": {
+              "Spans": [
+                {
+                  "Text": "Frozen",
+                  "Ws": "sfs",
+                  "Bold": "Off",
+                  "FontSize": 763939610,
+                  "ForeColor": "#A52A2A",
+                  "Tags": [
+                    "2c606f3c-4f72-4013-a1bf-1b947bd0dcc9"
+                  ]
+                },
+                {
+                  "Text": "payment",
+                  "Ws": "wja",
+                  "Bold": "On",
+                  "FontSize": 1329087048,
+                  "ForeColor": "#00FFFF",
+                  "Tags": [
+                    "b0d62e5d-96f7-3a02-2aa5-f07456f59d7b"
+                  ]
+                },
+                {
+                  "Text": "XML",
+                  "Ws": "lgs",
+                  "Tags": [
+                    "f4a5a6b6-27d7-4f5e-93da-e8c8cab0d7da"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
     }
   }
 ]
