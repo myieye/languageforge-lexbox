@@ -34,6 +34,8 @@ for (const {name, viewport} of [
       await liteMethod.click();
       await expect(dialog.getByText('Sync failed')).toBeVisible();
       await expect(dialog.getByText(threeUnsent)).toBeVisible();
+      await dialog.getByRole('button', {name: 'Try again'}).click();
+      await expect(dialog.getByRole('status').filter({hasText: 'It did not work.'})).toBeInViewport();
       await expect(dialog.getByRole('button', {name: 'Try again'})).toBeEnabled();
     });
 
@@ -50,7 +52,53 @@ for (const {name, viewport} of [
       await expect(liteMethod).toContainText(allSent);
       await liteMethod.click();
       await expect(dialog.getByText('Up to date')).toBeVisible();
+      await dialog.getByRole('button', {name: 'Sync now'}).click();
+      await expect(dialog.getByText(/^Finished at .*\.$/)).toBeInViewport();
       await expect(dialog.getByText(allSent)).toBeVisible();
     });
   });
 }
+
+for (const {status, unsent, color, says} of [
+  {status: SyncStatus.Success, unsent: 0, color: 'bg-green-500', says: 'Synced'},
+  {status: SyncStatus.Success, unsent: 3, color: 'bg-amber-500', says: threeUnsent},
+  {status: SyncStatus.NoServer, unsent: 0, color: 'bg-muted-foreground', says: 'No server configured'},
+  {status: SyncStatus.Offline, unsent: 3, color: 'bg-red-500', says: 'Offline'},
+]) {
+  test(`the sidebar's dot is ${color} and says "${says}" with status ${status} and ${unsent} unsent`, async ({page}) => {
+    await new DemoProjectPage(page).goto();
+    await page.evaluate(state => window.__PLAYWRIGHT_UTILS__.setSyncState(state), {status, unsent});
+    const button = page.getByRole('button', {name: 'Sync Changes'});
+    await expect(button).toHaveAccessibleName(`Sync Changes ${says}`);
+    await expect(button.getByTitle(says)).toHaveClass(new RegExp(`(^| )${color}( |$)`));
+  });
+}
+
+test("the sidebar's dot claims nothing before the first result, and counts again after every sync", async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setSyncState({unsent: 0}));
+  const button = page.getByRole('button', {name: 'Sync Changes'});
+  await expect(button).toHaveAccessibleName('Sync Changes Sync status unknown');
+
+  for (const {unsent, says} of [{unsent: 0, says: 'Synced'}, {unsent: 3, says: threeUnsent}, {unsent: 0, says: 'Synced'}]) {
+    await page.evaluate(state => window.__PLAYWRIGHT_UTILS__.setSyncState(state), {status: SyncStatus.Success, unsent});
+    await expect(button).toHaveAccessibleName(`Sync Changes ${says}`);
+  }
+});
+
+test("the sidebar's dot stops saying Synced when an edit gets no answer from the server", async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  const button = page.getByRole('button', {name: 'Sync Changes'});
+  await page.evaluate(async status => {
+    const {demoApi, setSyncState} = window.__PLAYWRIGHT_UTILS__;
+    const state = {status, unsent: 0};
+    await setSyncState(state);
+    // Edits whose sync never ends
+    setInterval(() => {
+      state.unsent = 3;
+      void demoApi.getEntries().then(([entry]) => demoApi.updateEntry(entry, entry));
+    }, 1000);
+  }, SyncStatus.Success);
+  await expect(button).toHaveAccessibleName('Sync Changes Synced');
+  await expect(button).toHaveAccessibleName(`Sync Changes ${threeUnsent}`, {timeout: 15_000});
+});

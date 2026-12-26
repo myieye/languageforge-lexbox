@@ -23,7 +23,8 @@ Pick a question and step through what happens. Tap any colored label (**automati
 ## If someone doesn't see your changes
 
 Open **Sync Changes** in the sidebar (on a phone, tap ☰ first). The dot beside it is green
-when the last sync worked. The dialog lists the ways to sync; tap one to open it, and use the back arrow to return to the list. Each row is one step in the diagram:
+when the last sync worked and everything on this device was sent, amber when something hasn't been sent yet, and red
+when the last sync failed or couldn't run. It is grey for a project without a server, and until the first sync has finished. The dialog lists the ways to sync; tap one to open it, and use the back arrow to return to the list. Each row is one step in the diagram:
 
 <table className="app-map">
   <tbody>
@@ -38,7 +39,8 @@ when the last sync worked. The dialog lists the ways to sync; tap one to open it
           <li><span className="app-chip">Up to date</span>: your changes have reached Lexbox, and you have everyone else's.</li>
           <li>
             <span className="app-chip">Pending</span>: some changes are still waiting. Press{' '}
-            <span className="app-chip app-chip--button">Auto syncing</span> to send them now.
+            <span className="app-chip app-chip--button">Sync now</span> to send them now. It then
+            says when it finished, or that it didn't work.
           </li>
           <li>
             <strong>Offline</strong>: no connection. Your changes are safe on your device and go
@@ -51,7 +53,7 @@ when the last sync worked. The dialog lists the ways to sync; tap one to open it
             If your role was changed to one that can't edit, the project becomes read-only, and those changes stay on your device.
           </li>
         </ul>
-        <span className="app-chip app-chip--button">Auto syncing</span> is <em>not</em> the Sync
+        <span className="app-chip app-chip--button">Sync now</span> is <em>not</em> the Sync
         button in FieldWorks Classic (in Lexbox): it only moves changes between your device and Lexbox.
       </td>
     </tr>

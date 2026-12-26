@@ -9,6 +9,7 @@
   import flexLogo from '$lib/assets/flex-logo.png';
   import SyncMethodButton from './SyncMethodButton.svelte';
   import NearbyDevicesIcon from './NearbyDevicesIcon.svelte';
+  import SyncStatusDot from './SyncStatusDot.svelte';
   import UnsentChanges from './UnsentChanges.svelte';
   import {shortFolderPath} from './folder-sync-messages';
   import type {SyncMethod} from './sync-target';
@@ -51,11 +52,7 @@
     {#snippet icon()}<Icon icon={cloudIcon} class="size-8" />{/snippet}
     {#snippet description()}
       <span class="flex items-center gap-1.5">
-        <span class="size-2 shrink-0 rounded-full"
-          class:bg-green-500={syncStatus === SyncStatus.Success && !unsent.current}
-          class:bg-amber-500={syncStatus === SyncStatus.Success && !!unsent.current}
-          class:bg-red-500={syncStatus && syncStatus !== SyncStatus.Success}
-          class:bg-muted-foreground={!syncStatus}></span>
+        <SyncStatusDot {syncStatus} unsent={unsent.current} />
         {#if syncStatus === SyncStatus.Success}
           <span>
             <T msg="Auto syncing. Last sync: #">
