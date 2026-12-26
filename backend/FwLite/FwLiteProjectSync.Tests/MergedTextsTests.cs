@@ -24,7 +24,7 @@ public class MergedTextsTests
         };
         var fwData = Of(merged);
 
-        MergedTexts.CarryOver(new(Of(editBefore), Of(edited)), new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData), new HashSet<Guid>());
+        MergedTexts.CarryOver(new(Of(editBefore), Of(edited)), new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData, Of(before)), new HashSet<Guid>());
 
         fwData.Gloss[Audio].Should().Be(expected);
         fwData.Definition[Audio].GetPlainText().Should().Be(expected);
@@ -43,9 +43,57 @@ public class MergedTextsTests
         static Sense Of(string text) => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = text }, Definition = new() { ["en"] = new RichString(text, "en") } };
         var (own, fwData) = (Of(before), Of(merged));
 
-        MergedTexts.CarryOver(new(own, Of(edited), mergedInLite), new MergedTexts.Target<Sense>(own, Of(merged), fwData), new HashSet<Guid>());
+        MergedTexts.CarryOver(new(own, Of(edited), mergedInLite), new MergedTexts.Target<Sense>(own, Of(merged), fwData, Of(edited)), new HashSet<Guid>());
 
         fwData.Gloss["en"].Should().Be(expected);
         fwData.Definition["en"].GetPlainText().Should().Be(expected);
+    }
+
+    /// <summary>The other side wrote a text for each of the two, and the one that stays has none after the merge</summary>
+    [Theory]
+    [InlineData(null, "dog", "dog; cat")]
+    [InlineData("old", "old", "cat")] // FieldWorks took it away, and nobody wrote it again
+    [InlineData("old", "dog", "dog; cat")]
+    [InlineData(null, "not a cat", "not a cat; cat")] // nothing was joined yet, so this isn't a part of it
+    public void AnEditedText_GoesAfterTheOneThatTheSameSideWrote(string? before, string? edited, string expected)
+    {
+        static Sense Of(string? text) => new()
+        {
+            Id = Guid.NewGuid(),
+            Gloss = text is null ? [] : new() { ["en"] = text },
+            Definition = text is null ? [] : new() { ["en"] = new RichString(text, "en") },
+        };
+        var fwData = Of(null);
+
+        MergedTexts.CarryOver(new(Of(null), Of("cat")), new MergedTexts.Target<Sense>(Of(before), Of(null), fwData, Of(edited)), new HashSet<Guid>());
+
+        fwData.Gloss["en"].Should().Be(expected);
+        fwData.Definition["en"].GetPlainText().Should().Be(expected);
+    }
+
+    /// <summary>Also when that has formatting. The rest keeps its own</summary>
+    [Fact]
+    public void AnEditedText_TakesThePlaceOfTheOldOne_WithItsFormatting()
+    {
+        static Sense Of(params (string Text, string Style)[] spans) => new() { Id = Guid.NewGuid(), Definition = new() { ["en"] = new RichString([.. spans.Select(s => new RichSpan { Text = s.Text, Ws = "en", NamedStyle = s.Style })]) } };
+        var merged = Of(("two; on", "Strong"), ("e", "Emphasized Text"), ("; three", "Strong"));
+        var (before, fwData) = (Of(("two", "Strong")), merged.Copy());
+
+        MergedTexts.CarryOver(new(Of(("one", "Strong")), Of(("uno", "Hyperlink"))), new MergedTexts.Target<Sense>(before, merged, fwData, before), new HashSet<Guid>());
+
+        fwData.Definition["en"].Spans.Select(s => (s.Text, s.NamedStyle)).Should().Equal(("two; ", "Strong"), ("uno", "Hyperlink"), ("; three", "Strong"));
+    }
+
+    [Fact]
+    public void TwoTextsOfTheSameSide_KeepTheirFormatting()
+    {
+        static Sense Of(string text, string style) => new() { Id = Guid.NewGuid(), Definition = new() { ["en"] = new RichString([new RichSpan { Text = text, Ws = "en", NamedStyle = style }]) } };
+        var (none, fwData) = (new Sense { Id = Guid.NewGuid() }, new Sense { Id = Guid.NewGuid() });
+
+        MergedTexts.CarryOver(new(new Sense(), Of("cat", "Strong")), new MergedTexts.Target<Sense>(none, none, fwData, Of("dog", "Emphasized Text")), new HashSet<Guid>());
+
+        fwData.Definition["en"].GetPlainText().Should().Be("dog; cat");
+        fwData.Definition["en"].Spans[0].NamedStyle.Should().Be("Emphasized Text");
+        fwData.Definition["en"].Spans[^1].NamedStyle.Should().Be("Strong");
     }
 }

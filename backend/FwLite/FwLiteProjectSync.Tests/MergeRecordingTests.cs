@@ -95,13 +95,47 @@ public class MergeRecordingTests(SyncFixture fixture) : MergeSyncTestsBase(fixtu
         ((await SingleTextOf("A")), (await SingleTextOf("B"))).Should().Be(("en: one", $"{AudioWs}: {recording}"));
     }
 
-    private Task SetSingleText(string name, string text, string ws = "en") =>
-        FwData.SetCustomFieldTexts<Entry>(Id(name), Id(name), [new(Field(CellarPropertyType.String, false), ws, new RichString(text, ws))]);
+    [Theory]
+    [InlineData(false, true, false), InlineData(false, false, true), InlineData(false, true, true)]
+    [InlineData(true, true, false), InlineData(true, false, true), InlineData(true, true, true)]
+    public async Task TheFirstTextsOfBoth_WhereThereIsRoomForOne(bool isMergedInLite, bool isARecorded, bool isBRecorded)
+    {
+        CreateCustomFields(CellarPropertyType.String);
+        await Sync();
+        var own = await Recording("own.wav");
+        await Merge(isMergedInLite);
+        var side = isMergedInLite ? FwData : (IMiniLcmApi)Crdt;
+        await (isARecorded ? SetSingleText("A", await Recording("other.wav"), AudioWs, side) : SetSingleText("A", "one", api: side));
+        await (isBRecorded ? SetSingleText("B", own, AudioWs, side) : SetSingleText("B", "two", api: side));
+
+        await SyncTwice();
+
+        (await SingleTextOf("B")).Should().Be(!isBRecorded ? "en: two" : isARecorded ? $"{AudioWs}: {own}" : "en: one");
+    }
+
+    private Task SetSingleText(string name, string text, string ws = "en", IMiniLcmApi? api = null) =>
+        (api ?? FwData).SetCustomFieldTexts<Entry>(Id(name), Id(name), [new(Field(CellarPropertyType.String, false), ws, new RichString(text, ws))]);
 
     private async Task<string> SingleTextOf(string name)
     {
         var (ws, text) = (await Entry(FwData, name)).CustomFields!.Texts[Field(CellarPropertyType.String, false)].Single();
         return $"{ws.Code}: {text.GetPlainText()}";
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenBothWordsWereRecorded_TheRemainingWordKeepsItsOwn(bool isMergedInLite)
+    {
+        var (own, other) = (await Recording("own.wav"), await Recording("other.wav"));
+        await Merge(isMergedInLite);
+        var side = isMergedInLite ? FwData : (IMiniLcmApi)Crdt;
+        await Edit(side, "A", e => e.CitationForm[AudioWs] = other);
+        await Edit(side, "B", e => e.CitationForm[AudioWs] = own);
+
+        await SyncTwice();
+
+        (await Entry(FwData, "B")).CitationForm[AudioWs].Should().Be(own);
     }
 
     private async Task Merge(bool inLite)

@@ -16,28 +16,29 @@ internal static class MergedTexts
     public record struct Edit<T>(T Before, T Now, bool IsMergedToo = false);
 
     /// <summary>The entry or sense that stays: at the last sync, on the side that merged, and as the first diff gets it, which is changed here</summary>
-    public record struct Target<T>(T Before, T Merged, T FwData);
+    /// <param name="Edited">as it is on the side that didn't merge, the one of <see cref="Edit{T}"/></param>
+    public record struct Target<T>(T Before, T Merged, T FwData, T Edited);
 
     /// <param name="singleTextFields">Custom fields with room for one text, whatever its language</param>
     /// <returns>whether anything was carried over</returns>
     public static bool CarryOver(Edit<Entry> edit, Target<Entry> into, IReadOnlySet<Guid> singleTextFields)
     {
-        return CarryOver(edit.Before.Note, edit.Now.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, edit.IsMergedToo)
-            | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, edit.IsMergedToo)
-            | CarryOver(edit.Before.LexemeForm, edit.Now.LexemeForm, into.Before.LexemeForm, into.Merged.LexemeForm, into.FwData.LexemeForm, edit.IsMergedToo, onlyRecordings: true)
-            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, edit.IsMergedToo, onlyRecordings: true)
-            | CarryOverCustomFields(edit.Before, edit.Now, into.Before, into.Merged, into.FwData, singleTextFields, edit.IsMergedToo);
+        return CarryOver(edit.Before.Note, edit.Now.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note, edit.IsMergedToo)
+            | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning, edit.IsMergedToo)
+            | CarryOver(edit.Before.LexemeForm, edit.Now.LexemeForm, into.Before.LexemeForm, into.Merged.LexemeForm, into.FwData.LexemeForm, into.Edited.LexemeForm, edit.IsMergedToo, onlyRecordings: true)
+            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, onlyRecordings: true)
+            | CarryOverCustomFields(edit.Before, edit.Now, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields, edit.IsMergedToo);
     }
 
     /// <inheritdoc cref="CarryOver(Edit{Entry}, Target{Entry}, IReadOnlySet{Guid})"/>
     public static bool CarryOver(Edit<Sense> edit, Target<Sense> into, IReadOnlySet<Guid> singleTextFields)
     {
-        return CarryOver(edit.Before.Gloss, edit.Now.Gloss, into.Before.Gloss, into.Merged.Gloss, into.FwData.Gloss, edit.IsMergedToo)
-            | CarryOver(edit.Before.Definition, edit.Now.Definition, into.Before.Definition, into.Merged.Definition, into.FwData.Definition, edit.IsMergedToo)
-            | CarryOverCustomFields(edit.Before, edit.Now, into.Before, into.Merged, into.FwData, singleTextFields, edit.IsMergedToo);
+        return CarryOver(edit.Before.Gloss, edit.Now.Gloss, into.Before.Gloss, into.Merged.Gloss, into.FwData.Gloss, into.Edited.Gloss, edit.IsMergedToo)
+            | CarryOver(edit.Before.Definition, edit.Now.Definition, into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition, edit.IsMergedToo)
+            | CarryOverCustomFields(edit.Before, edit.Now, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields, edit.IsMergedToo);
     }
 
-    private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, bool isMergedToo, bool onlyRecordings = false)
+    private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, MultiString edited, bool isMergedToo, bool onlyRecordings = false)
     {
         var isOwn = ReferenceEquals(editBefore, before);
         var isChanged = false;
@@ -48,7 +49,10 @@ internal static class MergedTexts
             if (text == Text(editBefore) && !wasOverwritten) continue;
             // What FieldWorks changed in the one that stays wins as always, unless that is this edit: then it has to find its place in what Lite chose
             var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text && IsJoinedPart(Text(merged), Text(editBefore))) ? Text(merged) : Text(fwData);
-            if (FindPlace(current, Text(editBefore), text, Text(before), isOwn, isMergedToo, ws.IsAudio) is not { } place) continue;
+            // Otherwise this text would replace the first one that the same side gave the one that stays
+            if (!isOwn && string.IsNullOrEmpty(current) && Text(edited) != Text(before)) current = Text(edited);
+            var isApart = !isOwn && !isMergedToo && Text(edited) != Text(before) && current != Text(merged) && StartsWith(current, Text(edited));
+            if (FindPlace(current, Text(editBefore), text, Text(before), isOwn, isMergedToo, ws.IsAudio, isApart) is not { } place) continue;
             fwData[ws] = current?[..place.Start] + (place.IsAfterTheRest ? Separator : "") + text + current?[place.End..];
             isChanged = true;
 
@@ -57,17 +61,17 @@ internal static class MergedTexts
         return isChanged;
     }
 
-    private static bool CarryOverCustomFields(IHasCustomFields editBefore, IHasCustomFields editNow, IHasCustomFields before, IHasCustomFields merged, IHasCustomFields fwData, IReadOnlySet<Guid> singleTextFields, bool isMergedToo)
+    private static bool CarryOverCustomFields(IHasCustomFields editBefore, IHasCustomFields editNow, IHasCustomFields before, IHasCustomFields merged, IHasCustomFields fwData, IHasCustomFields edited, IReadOnlySet<Guid> singleTextFields, bool isMergedToo)
     {
         // Null is "not known"
         if (editBefore.CustomFields is not { } oldValues || editNow.CustomFields is not { } newValues || before.CustomFields is not { } beforeValues
-            || merged.CustomFields is not { } mergedValues || fwData.CustomFields is not { } fwDataValues) return false;
+            || merged.CustomFields is not { } mergedValues || fwData.CustomFields is not { } fwDataValues || edited.CustomFields is not { } editedValues) return false;
         var isChanged = false;
         foreach (var fieldId in newValues.Texts.Keys)
         {
             var isSingle = singleTextFields.Contains(fieldId);
             var texts = Of(fwDataValues);
-            if (!CarryOver(Of(oldValues), Of(newValues), Of(beforeValues), Of(mergedValues), texts, ReferenceEquals(editBefore, before), isMergedToo)) continue;
+            if (!CarryOver(Of(oldValues), Of(newValues), Of(beforeValues), Of(mergedValues), texts, Of(editedValues), ReferenceEquals(editBefore, before), isMergedToo)) continue;
             Store(fwDataValues, fieldId, texts, isSingle);
             isChanged = true;
 
@@ -91,45 +95,49 @@ internal static class MergedTexts
         else values.Texts[fieldId] = isSingle ? new() { [texts.First().Value.Spans[0].Ws] = texts.First().Value } : texts;
     }
 
-    private static bool CarryOver(RichMultiString editBefore, RichMultiString editNow, RichMultiString before, RichMultiString merged, RichMultiString fwData, bool isMergedToo) =>
-        CarryOver(editBefore, editNow, before, merged, fwData, ReferenceEquals(editBefore, before), isMergedToo);
+    private static bool CarryOver(RichMultiString editBefore, RichMultiString editNow, RichMultiString before, RichMultiString merged, RichMultiString fwData, RichMultiString edited, bool isMergedToo) =>
+        CarryOver(editBefore, editNow, before, merged, fwData, edited, ReferenceEquals(editBefore, before), isMergedToo);
 
-    private static bool CarryOver(RichMultiString editBefore, RichMultiString editNow, RichMultiString before, RichMultiString merged, RichMultiString fwData, bool isOwn, bool isMergedToo)
+    private static bool CarryOver(RichMultiString editBefore, RichMultiString editNow, RichMultiString before, RichMultiString merged, RichMultiString fwData, RichMultiString edited, bool isOwn, bool isMergedToo)
     {
         var isChanged = false;
         foreach (var (ws, text) in editNow)
         {
             if (text.IsEmpty) continue;
-            // Where there is room for one, the merge puts a text in place of a recording
-            var hadRoom = Value(before) is not { } textBefore || (EntryMerge.IsRecording(textBefore) && !EntryMerge.IsRecording(text));
-            var wasOverwritten = !isOwn && hadRoom && WasOverwritten(text.GetPlainText(), Value(merged)?.GetPlainText(), Value(fwData)?.GetPlainText());
+            // Where there is room for one, the merge puts a text in place of a recording, see CustomTextMerge
+            var hadRoom = string.IsNullOrEmpty(Text(before)) || IsRecordingBefore(text, Value(before));
+            var wasOverwritten = !isOwn && hadRoom && WasOverwritten(text.GetPlainText(), Text(merged), Text(fwData));
             if (text.Equals(Value(editBefore)) && !wasOverwritten) continue;
-            var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Value(merged)?.GetPlainText(), Value(editBefore)?.GetPlainText())) ? Value(merged) : Value(fwData);
-            if (Joined(current, Value(editBefore), text, Value(before), isOwn, isMergedToo) is not { } joined) continue;
-            fwData[ws] = joined;
+            var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Text(merged), Text(editBefore))) ? Value(merged) : Value(fwData);
+            if (!isOwn && current is not { IsEmpty: false } && !Equals(Value(edited), Value(before))) current = Value(edited);
+            if (!isOwn && IsRecordingBefore(text, current)) current = null;
+            var isApart = !isOwn && !isMergedToo && !Equals(Value(edited), Value(before)) && !Equals(current, Value(merged)) && StartsWith(current?.GetPlainText(), Text(edited));
+            if (FindPlace(current?.GetPlainText(), Text(editBefore), text.GetPlainText(), Text(before), isOwn, isMergedToo, EntryMerge.IsRecording(text), isApart) is not { } place) continue;
+            fwData[ws] = current is null ? text : Joined(current, text, place);
             isChanged = true;
 
             RichString? Value(RichMultiString texts) => texts.TryGetValue(ws, out var value) ? value : null;
+            string? Text(RichMultiString texts) => Value(texts)?.GetPlainText();
         }
         return isChanged;
     }
 
+    private static bool IsRecordingBefore(RichString text, RichString? before) =>
+        before is not null && EntryMerge.IsRecording(before) && !EntryMerge.IsRecording(text);
+
     /// <summary>
-    /// The merge gave the text to the one that stays, which had none, and somebody wrote another one there on the other side. Nobody took this one out, so it must not go
+    /// The merge gave this text to the one that stays, which had none, and somebody wrote another one there on the other side. Nobody took this one out, so it must not go
     /// </summary>
     private static bool WasOverwritten(string text, string? merged, string? fwData) =>
         !string.IsNullOrEmpty(fwData) && fwData != merged && IsJoinedPart(merged, text);
 
-    /// <inheritdoc cref="FindPlace"/>
-    private static RichString? Joined(RichString? current, RichString? old, RichString edited, RichString? before, bool isOwn, bool isMergedToo)
+    private static bool StartsWith(string? text, string? start) =>
+        text is not null && !string.IsNullOrEmpty(start) && (text + Separator).StartsWith(start + Separator, StringComparison.Ordinal);
+
+    private static RichString Joined(RichString current, RichString edited, Place place)
     {
-        // There is room for only one of them, see CustomTextMerge
-        if (!isOwn && current is not null && EntryMerge.IsRecording(current) && !EntryMerge.IsRecording(edited)) return edited;
-        var place = FindPlace(current?.GetPlainText(), old?.GetPlainText(), edited.GetPlainText(), before?.GetPlainText(), isOwn, isMergedToo, EntryMerge.IsRecording(edited));
-        if (place is not { } found) return null;
-        if (current is null || current.IsEmpty) return edited;
-        RichSpan[] separator = found.IsAfterTheRest ? [new RichSpan { Text = Separator, Ws = current.Spans[^1].Ws }] : [];
-        return new RichString([.. Part(0, found.Start), .. separator, .. edited.Spans, .. Part(found.End, int.MaxValue)]);
+        RichSpan[] separator = place.IsAfterTheRest ? [new RichSpan { Text = Separator, Ws = current.Spans[^1].Ws }] : [];
+        return new RichString([.. Part(0, place.Start), .. separator, .. edited.Spans, .. Part(place.End, int.MaxValue)]);
 
         IEnumerable<RichSpan> Part(int start, int end)
         {
@@ -155,11 +163,13 @@ internal static class MergedTexts
     /// <param name="before">the text of the one that stays, at the last sync</param>
     /// <param name="isOwn">the edit is of the one that stays. Then it only counts where it became part of a joined text</param>
     /// <param name="isRecording">The text is the name of a file, so two of them can't be joined. The one that is there stays</param>
+    /// <param name="isApart">The current text is what the side of the edit wrote for the one that stays, so nothing in it comes from a merge</param>
     /// <returns>null if nothing has to change</returns>
-    private static Place? FindPlace(string? current, string? old, string edited, string? before, bool isOwn, bool isMergedToo, bool isRecording)
+    private static Place? FindPlace(string? current, string? old, string edited, string? before, bool isOwn, bool isMergedToo, bool isRecording, bool isApart)
     {
         if (string.IsNullOrEmpty(current)) return isOwn ? null : new(0, 0);
         if (isRecording && current != old) return null;
+        if (isApart) return IsJoinedPart(current, edited) ? null : new(current.Length, current.Length);
         // Also after a sync that was killed
         if (IndexOfPart(current, edited) >= 0) return null;
         if (isOwn && current == before) return null;

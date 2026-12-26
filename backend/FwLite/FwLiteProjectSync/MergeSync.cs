@@ -137,7 +137,10 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             {
                 if (entriesBefore.TryGetValue(id, out var before) && entriesEdited.TryGetValue(id, out var now)
                     && entriesMerged.TryGetValue(entry.Id, out var intoMerged))
-                    isChanged |= MergedTexts.CarryOver(new(before, now, isMergedToo), new MergedTexts.Target<Entry>(entriesBefore.GetValueOrDefault(entry.Id) ?? new() { CustomFields = new() }, intoMerged, copy), singleTextFields);
+                {
+                    var intoBefore = entriesBefore.GetValueOrDefault(entry.Id) ?? new() { CustomFields = new() };
+                    isChanged |= MergedTexts.CarryOver(new(before, now, isMergedToo), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy, entriesEdited.GetValueOrDefault(entry.Id, intoBefore)), singleTextFields);
+                }
             }
             foreach (var sense in copy.Senses)
             {
@@ -146,7 +149,10 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                 {
                     if (sensesBefore.TryGetValue(id, out var before) && sensesEdited.TryGetValue(id, out var now)
                         && sensesMerged.TryGetValue(sense.Id, out var intoMerged))
-                        isChanged |= MergedTexts.CarryOver(new(before, now, isSenseMergedToo), new MergedTexts.Target<Sense>(sensesBefore.GetValueOrDefault(sense.Id) ?? new() { CustomFields = new() }, intoMerged, sense), singleTextFields);
+                    {
+                        var intoBefore = sensesBefore.GetValueOrDefault(sense.Id) ?? new() { CustomFields = new() };
+                        isChanged |= MergedTexts.CarryOver(new(before, now, isSenseMergedToo), new MergedTexts.Target<Sense>(intoBefore, intoMerged, sense, sensesEdited.GetValueOrDefault(sense.Id, intoBefore)), singleTextFields);
+                    }
                 }
             }
             return isChanged ? copy : entry;
