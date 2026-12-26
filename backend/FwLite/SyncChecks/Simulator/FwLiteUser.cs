@@ -165,6 +165,13 @@ public sealed class FwLiteUser : IAsyncDisposable
 
     public Task Delete(int entry) => Api.DeleteEntry(SimulatedProject.EntryId(entry));
 
+    public async Task MergeEntries(int entry, int targetEntry)
+    {
+        var source = (await Api.GetEntry(SimulatedProject.EntryId(entry)))!;
+        var target = (await Api.GetEntry(SimulatedProject.EntryId(targetEntry)))!;
+        await Api.MergeEntries(source, target, target.Copy());
+    }
+
     /// <summary>Moves a sense to the end of another entry.</summary>
     public Task MoveSense(int entry, int sense, int targetEntry) => Api.MoveSense(
         SimulatedProject.EntryId(targetEntry), SimulatedProject.SenseId(entry, sense), new BetweenPosition(SimulatedProject.SenseId(targetEntry, 2), null), MoveKind.Reparent);

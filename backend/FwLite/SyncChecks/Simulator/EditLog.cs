@@ -28,6 +28,9 @@ public record Creation(int Number, string Author, App App, ImmutableHashSet<int>
 /// <param name="Contents">What was in the object when the author deleted it, which goes with it</param>
 public record Deletion(int Number, string Author, App App, ImmutableHashSet<int> Known, string Object, IReadOnlyList<string> Contents) : Edit(Number, Author, App, Known);
 
+/// <summary>Deletes an entry whose senses have moved to another one. What else was in it is there too, where the oracle doesn't look.</summary>
+public record Merge(int Number, string Author, App App, ImmutableHashSet<int> Known, string Object, string Into) : Deletion(Number, Author, App, Known, Object, []);
+
 /// <param name="Order">The whole list as the author then saw it</param>
 public record Reorder(int Number, string Author, App App, ImmutableHashSet<int> Known, string List, string Item, IReadOnlyList<string> Order) : Edit(Number, Author, App, Known);
 
@@ -60,6 +63,9 @@ public class EditLog
 
     public void Delete(string author, App app, string deletedObject, params IReadOnlyList<string> contents) =>
         Add(new Deletion(NextNumber, author, app, Reached(author), deletedObject, contents));
+
+    /// <summary>Log the new owner of the senses first.</summary>
+    public void Merge(string author, App app, string mergedObject, string into) => Add(new Merge(NextNumber, author, app, Reached(author), mergedObject, into));
 
     public void Reorder(string author, App app, string list, string item, IReadOnlyList<string> order) =>
         Add(new Reorder(NextNumber, author, app, Reached(author), list, item, order));

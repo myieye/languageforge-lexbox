@@ -95,6 +95,8 @@ public class FullEntry(RawProject files)
     private static readonly HashSet<string> MayBeEmpty =
         ["DeletedAt", "Order", "HomographNumber", "MorphType", "ComplexForms", "SenseId", "MaybeId", "ComponentSenseId", "ComplexFormHeadword", "ComponentHeadword",
             "MainSenseId", "MainHeadword", "VariantHeadword",
+            // Only a deleted entry or sense has them
+            nameof(IMergeable.MergedIntoId), nameof(IMergeable.MergedInCommitId),
             // FwLite has no screen that edits them yet. CustomFieldSyncTests judge their sync
             nameof(IHasCustomFields.CustomFields)];
 

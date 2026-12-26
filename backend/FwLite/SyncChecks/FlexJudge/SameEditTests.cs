@@ -116,6 +116,33 @@ public class SameEditTests(ITestOutputHelper output)
         });
     });
 
+    /// <summary>FLEx's "Merge with entry", with entries that have no texts to join. Sync uses the same method, and must not undo any of it.</summary>
+    [Fact]
+    public Task Entries_Merged() => Check(SyncedProject.Untidy, (flex, files) =>
+    {
+        var entries = files.PlainEntries().Where(e => files.Senses(e).Length > 0).Take(2).ToArray();
+        flex.Get<ILexEntry>(entries[1].Id).MergeObject(flex.Get<ILexEntry>(entries[0].Id), true);
+        return async api =>
+        {
+            var (source, target) = ((await api.GetEntry(entries[0].Guid))!, (await api.GetEntry(entries[1].Guid))!);
+            await api.MergeEntries(source, target, target.Copy());
+        };
+    });
+
+    /// <summary>And then "Merge sense into". Texts are analysed with these senses.</summary>
+    [Fact]
+    public Task EntriesWithAnalysedSenses_Merged() => Check(SyncedProject.Sena3, (flex, files) =>
+    {
+        var senses = AnalysedSenses(files).Where(s => files.PlainEntries().Any(e => e.Id == s.OwnerId) && files.Senses(files.Objects[s.OwnerId!]).Length == 1).DistinctBy(s => s.OwnerId).Take(2).ToArray();
+        var (sourceId, targetId) = (Guid.Parse(senses[0].OwnerId!), Guid.Parse(senses[1].OwnerId!));
+        flex.Get<ILexEntry>(senses[1].OwnerId!).MergeObject(flex.Get<ILexEntry>(senses[0].OwnerId!), true);
+        return async api =>
+        {
+            var (source, target) = ((await api.GetEntry(sourceId))!, (await api.GetEntry(targetId))!);
+            await api.MergeEntries(source, target, target.Copy());
+        };
+    });
+
     [Fact]
     public Task Components_Added() => Check(SyncedProject.Untidy, (flex, files) =>
     {

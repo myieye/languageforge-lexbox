@@ -89,13 +89,6 @@ public static class ReplayKnownFailures
             (WrongValue, "PartOfSpeech.Abbreviation", [("2612c66affb0", 1), ("e1173e162cf7", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx merged an entry into another. Sync deletes the merged entry with everything in it that FwLite does not know, where FLEx moved those objects to the other entry.",
-            (Damaged, "CmMedia.(deleted)", [("f84968209677", 3)]),
-            (Damaged, "LexPronunciation.(deleted)", [("f84968209677", 1)]),
-            (Damaged, "LexSense.MorphoSyntaxAnalysis", [("f84968209677", 2)]),
-            (Damaged, "MoStemMsa.(deleted)", [("f84968209677", 2)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a subsense, or moved a sense between being a subsense and a sense of the entry. FwLite has only one level, so the sense keeps its old owner or gets the wrong one.",
             (Damaged, "LexEntry.Senses", [("46de7b5cf060", 1), ("594857a4001e", 1)]),
             (WrongValue, "LexEntry.Senses", [("46de7b5cf060", 9), ("594857a4001e", 2)]),
@@ -122,11 +115,6 @@ public static class ReplayKnownFailures
             "liblcm leaves out an empty list of pronunciations when it saves an entry. Nothing is lost. The wrong value is such an entry, in which FLEx added a pronunciation that FwLite doesn't support.",
             (Damaged, "LexEntry.Pronunciations (EmptyVsMissing)", [("cf1566a28cb7", 941)]),
             (WrongValue, "LexEntry.Pronunciations", [("cf1566a28cb7", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
-            "Sync reads every custom field. liblcm then writes an empty element for each one that can have several languages and has no text, when it saves the entry (EmptyCustomTextTests). No text is changed or lost.",
-            (Damaged, "LexEntry.(custom field) (EmptyVsMissing)", [("e1173e162cf7", 1), ("594857a4001e", 17), ("935e6a9e7834", 6), ("547cdc6ee4d9", 274), ("2612c66affb0", 415), ("9fa123437514", 6), ("4cebe65071e9", 2), ("ee20d4b44b2c", 5), ("5e66522f02bc", 9), ("d2f0459cd6ce", 8), ("a57a55e0f7d1", 2), ("fad224e434ea", 6), ("89ec3eceb976", 339), ("46de7b5cf060", 249), ("c93f67042186", 1), ("6d53fedf07fb", 1), ("cf1566a28cb7", 584), ("7d341a841af1", 34), ("b6e15dc63109", 2), ("73f56f17d9d2", 5), ("38ee99cf1304", 22), ("cdaa868cb260", 54)]),
-            (WrongValue, "LexEntry.(custom field) (EmptyVsMissing)", [("e1173e162cf7", 1), ("594857a4001e", 13), ("2612c66affb0", 2), ("9fa123437514", 8), ("e3a3f92e7352", 1), ("374edfb2d120", 2), ("5e66522f02bc", 1), ("a57a55e0f7d1", 3), ("fad224e434ea", 8), ("46de7b5cf060", 316), ("c93f67042186", 7), ("6d53fedf07fb", 7), ("cf1566a28cb7", 1), ("38ee99cf1304", 4)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives an object a new modified date though nothing in it changed, after a change to other entries",

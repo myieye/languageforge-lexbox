@@ -22,6 +22,8 @@ public static class SimulatorKnownFailures
         KilledWhileNoting(FindingKind.LostEdit, "LexSense.Gloss", 1),
         KilledWhileNoting(FindingKind.Diverged, "LexSense.Gloss", 1),
         .. FoundByRandomPlans,
+        EmptyAfterMerge(World.RightAfterMerge),
+        EmptyAfterMerge(""),
         new(FindingKind.EqualOrder, "LexEntry.(order)", KnownFailure.NoIssueFound,
             """
             An FwLite user moves the last sense to the top, and a FLEx user adds one at the end at the same time. Sync puts the new sense after the one that used to be last,
@@ -39,6 +41,20 @@ public static class SimulatorKnownFailures
         """)
     {
         Scenarios = new Dictionary<string, int> { [$"{nameof(FaultScenarios.TheServerIsKilled)} {CrashPoint.HalfNoted}"] = count },
+    };
+
+    private static KnownFailure EmptyAfterMerge(string when) => new(FindingKind.Damaged, "LexEntry.(custom field) (EmptyVsMissing)" + when, KnownFailure.NoIssueFound,
+        """
+        FieldWorks' own merge of two entries reads every custom field of both, and liblcm then writes an empty element for each one that can have several languages and has no text.
+        Sync uses that merge, so it does the same as FLEx. No text is changed or lost.
+        """)
+    {
+        Scenarios = new Dictionary<string, int>
+        {
+            [nameof(WordMergeScenarios.MergedInFwLite_WhileOthersEditBoth)] = 2,
+            [nameof(WordMergeScenarios.MergedInFlex_WhileOthersEditBoth)] = 2,
+            [nameof(WordMergeScenarios.MergedInFwLite_AndMovedOn)] = 2,
+        },
     };
 
     // A random plan is here with its seed, as long as it runs into one of these before anything else. The list changes whenever PlanGenerator does.

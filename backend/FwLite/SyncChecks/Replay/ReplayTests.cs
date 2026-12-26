@@ -44,6 +44,10 @@ public class ReplayPart1Tests(ITestOutputHelper output) : ReplayTests(output)
 {
     [Theory, Pairs(0)]
     public Task SyncGivesWhatFlexMade(string before, string after) => Replay(before, after);
+
+    /// <summary>A normal run doesn't choose it. A merge isn't a kind of change of its own there, and this commit has nothing else that is rare.</summary>
+    [Fact]
+    public Task EntriesMergedInFlex() => Replay("6fb5e15e24d0", "f84968209677");
 }
 
 public class ReplayPart2Tests(ITestOutputHelper output) : ReplayTests(output)

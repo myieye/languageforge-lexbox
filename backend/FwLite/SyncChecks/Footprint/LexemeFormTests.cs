@@ -128,7 +128,7 @@ public class LexemeFormTests(ITestOutputHelper output) : FootprintTests(output)
                 new(merged.Id, "Entry.(deleted)", ""),
                 .. senses.Select(s => new ObjectChange(s.Id, "Sense.(owner)", $"{into}")),
             ],
-            StoredChanges = new Dictionary<string, int> { ["jsonPatch:Entry"] = 1, ["delete:Entry"] = 1, ["MoveSenseToEntryChange"] = senses.Length },
+            StoredChanges = new Dictionary<string, int> { ["jsonPatch:Entry"] = 1, ["Repoint:Sense"] = senses.Length, ["Merge:Entry"] = 1, ["TakeMerged:Entry"] = 1 },
         };
     }
 }

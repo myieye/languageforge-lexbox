@@ -8,10 +8,13 @@ using SyncChecks.Projects;
 
 namespace SyncChecks.GeneratedProjects;
 
-/// <summary>What liblcm does by itself, without any code of FwLite. The replays list the empty custom texts that this leads to.</summary>
+/// <summary>
+/// What liblcm does by itself, without any code of FwLite. That is why FwDataMiniLcmApi looks for a custom text in liblcm's dictionary before it reads one.
+/// When this changes, that isn't needed any more.
+/// </summary>
 public class EmptyCustomTextTests
 {
-    /// <param name="read">As FLEx does to show an entry, and as sync does for every entry since it knows custom fields</param>
+    /// <param name="read">As FLEx does to show an entry</param>
     [Theory, InlineData(false), InlineData(true)]
     public async Task ReadingACustomFieldWithoutTexts_AddsAnEmptyElement_AndEveryTextStays(bool read)
     {

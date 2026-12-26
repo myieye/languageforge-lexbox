@@ -17,7 +17,7 @@ public static partial class FwLiteChanges
     private static readonly HashSet<string> OwnerIds = [nameof(Sense.EntryId), nameof(ExampleSentence.SenseId)];
     // They are in the id of a link already
     private static readonly HashSet<string> LinkedEntries =
-        [nameof(Variant.VariantEntryId), nameof(Variant.VariantHeadword), nameof(Variant.MainEntryId), nameof(Variant.MainSenseId), nameof(Variant.MainHeadword)];
+        [nameof(Variant.VariantEntryId), nameof(Variant.VariantHeadword), nameof(Variant.MainEntryId), nameof(Variant.MainSenseId), nameof(Variant.LinkedEntryId), nameof(Variant.MainHeadword)];
 
     private record FwLiteObject(string Class, string? OwnerId, IReadOnlyDictionary<string, string> Values);
 

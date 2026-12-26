@@ -20,6 +20,11 @@ public static class UntouchedData
         // A deleted object that is back has to be complete, so it is only skipped while it is gone
         var skipped = before.Objects.Values.Where(obj => deleted.Contains(NameOf(obj)) && !result.Objects.ContainsKey(obj.Id))
             .SelectMany(before.WithOwned).Select(obj => obj.Id).ToHashSet();
+        // What was in a merged entry is in the other one now, for example its form as an allomorph. It has to be there, whole, and only the lists may differ.
+        var mergedInto = log.Edits.OfType<Merge>().ToLookup(merge => merge.Into, merge => merge.Object);
+        var movedAlong = before.Objects.Values.Where(obj => obj.OwnerId is not null && mergedInto.Any(m => m.Contains(NameOf(before.Objects[obj.OwnerId]))) && !obj.Class.EndsWith("Msa"))
+            .Select(obj => obj.Id).ToHashSet();
+        skipped.ExceptWith(movedAlong.SelectMany(id => before.WithOwned(before.Objects[id])).Select(obj => obj.Id));
         var withNewGrammaticalInfo = before.Objects.Values
             .Where(obj => obj.Class == "LexSense" && edited.Contains(new(NameOf(obj), FinalState.PartOfSpeech))).Select(obj => obj.OwnerId!).ToHashSet();
         // The oracle judges what was added. The entry's own list of senses then differs too.
@@ -41,16 +46,21 @@ public static class UntouchedData
             .Where(obj => !skipped.Contains(obj.Id) && !(obj.Class == RawProject.OtherFileClass && SplitFwData.Any(obj.Id.StartsWith)) && !(obj.Class.EndsWith("Msa") && withNewGrammaticalInfo.Contains(obj.OwnerId!)))
             .ToDictionary(obj => obj.Id, obj => obj with
             {
-                OwnerId = moved.Contains(NameOf(obj)) ? null : obj.OwnerId,
+                // As an allomorph, the checks call a form something else than as the lexeme form
+                Class = movedAlong.Contains(obj.Id) ? "(moved from a merged entry)" : obj.Class,
+                OwnerId = moved.Contains(NameOf(obj)) || movedAlong.Contains(obj.Id) ? null : obj.OwnerId,
                 Parts = obj.Parts.Where(part => !IsEdited(obj, part.Key)).ToDictionary(),
-                OwnedObjects = obj.OwnedObjects.Where(owned => !(owned.Key is "Senses" or "Examples" && MayDiffer(obj)) && !(owned.Key == GrammaticalInfo && withNewGrammaticalInfo.Contains(obj.Id))).ToDictionary(),
+                OwnedObjects = obj.OwnedObjects.Where(owned => !(owned.Key is "Senses" or "Examples" && MayDiffer(obj)) && !(owned.Key == GrammaticalInfo && withNewGrammaticalInfo.Contains(obj.Id)) && !IsTakenOver(obj, owned.Key)).ToDictionary(),
             }));
+
+        bool IsTakenOver(RawObject obj, string property) => property == "AlternateForms" && mergedInto.Contains(NameOf(obj));
 
         // The oracle judges the order of these too
         bool MayDiffer(RawObject owner) => withAddedSense.Contains(owner.Id) || reordered.Contains(NameOf(owner));
 
         bool IsEdited(RawObject obj, PropertyPart part) => part.Property switch
         {
+            _ when IsTakenOver(obj, part.Property) => true,
             DateModified => true,
             GrammaticalInfo => withNewGrammaticalInfo.Contains(obj.Id),
             "Senses" or "Examples" when MayDiffer(obj) => true,

@@ -121,6 +121,9 @@ public sealed class World : IAsyncDisposable
         Log.EnterText(user, AppOf(user), new(name, FinalState.Gloss, "en"));
         Log.Create(user, AppOf(user), name);
         Log.SetValue(user, AppOf(user), new(name, Field.Owner), EntryName(entry));
+        // Its author doesn't know that somebody merged the entry. The sense has to follow, so for the log, whoever merged them moved this one too
+        if (Log.Edits.OfType<Merge>().FirstOrDefault(merge => merge.Object == EntryName(entry)) is { } merged)
+            Log.SetValue(merged.Author, merged.App, new(name, Field.Owner), merged.Into);
         await ShouldBeStored(user, new(name, FinalState.Gloss, "en"), text);
     }
 
@@ -196,6 +199,23 @@ public sealed class World : IAsyncDisposable
         else _flexUsers[user].Edit(cache => cache.Entry(entry).Delete());
         Log.Delete(user, AppOf(user), name, [.. senses, .. senses.SelectMany(sense => before.Lists[sense])]);
         (await Read(user)).Objects.Should().NotContain(name, "a delete that didn't happen proves nothing");
+    }
+
+    /// <summary>
+    /// Merges an entry into another one. For the log, its senses move and then it is deleted. The target keeps its own values.
+    /// </summary>
+    public async Task MergeEntries(string user, int entry, int targetEntry)
+    {
+        var (name, target) = (EntryName(entry), EntryName(targetEntry));
+        var senses = (await Read(user)).Lists[name];
+        senses.Should().NotBeEmpty("a merge without senses is only a delete");
+        if (_fwLiteUsers.TryGetValue(user, out var fwLite)) await fwLite.MergeEntries(entry, targetEntry);
+        else _flexUsers[user].Edit(cache => cache.Entry(targetEntry).MergeObject(cache.Entry(entry), true));
+        foreach (var sense in senses) Log.SetValue(user, AppOf(user), new(sense, Field.Owner), target);
+        Log.Merge(user, AppOf(user), name, target);
+        var after = await Read(user);
+        after.Objects.Should().NotContain(name, "a merge that didn't happen proves nothing");
+        after.Lists[target].Should().Contain(senses);
     }
 
     public async Task DeleteSense(string user, int entry, int sense)
