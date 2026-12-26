@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
-  import {type IActivityChangeInfo, type IChangeContext, type IChangeEntity, type IComplexFormComponent, type IEntry, type IExampleSentence, type ISense} from '$lib/dotnet-types';
+  import {type IActivityChangeInfo, type IChangeContext, type IChangeEntity, type IEntry, type IExampleSentence, type ISense, type IVariant} from '$lib/dotnet-types';
   import {T, t} from 'svelte-i18n-lingui';
   import {formatJsonForUi} from './utils';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -9,13 +9,15 @@
   import DiffSensePrimitive from '$lib/entry-editor/diff-view/DiffSensePrimitive.svelte';
   import DiffExamplePrimitive from '$lib/entry-editor/diff-view/DiffExamplePrimitive.svelte';
   import DiffFieldRows from '$lib/entry-editor/diff-view/DiffFieldRows.svelte';
+  import DiffMultiSelect from '$lib/entry-editor/diff-view/DiffMultiSelect.svelte';
+  import DiffNoVisibleChanges from '$lib/entry-editor/diff-view/DiffNoVisibleChanges.svelte';
   import {objectDiffRows, type ObjectType} from '$lib/entry-editor/diff-view/diff-fields';
   import DiffAnchor from '$lib/entry-editor/diff-view/DiffAnchor.svelte';
   import {entryAnchor, exampleAnchor, objectAnchor, senseAnchor, type AnchorText} from '$lib/entry-editor/diff-view/anchor-text';
-  import {useWritingSystemService} from '$project/data';
+  import {useVariantTypeNames, useWritingSystemService} from '$project/data';
   import ActivityChangeHeader from './ActivityChangeHeader.svelte';
   import {senseInEntry, senseLabel} from '$lib/entry-editor/sense-ref';
-  import {changeBadge, changeKind, isReorder, parentCrumb} from './change-header';
+  import {changeBadge, changeKind, isLink, isReorder, linkEnds, parentCrumb} from './change-header';
   import {pt} from '$lib/views/view-text';
   import {existing, type SinceThen} from './since-then';
   import {cn} from '$lib/utils';
@@ -36,6 +38,7 @@
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
+  const variantTypeNames = useVariantTypeNames();
 
   const affectedEntry = $derived(context.affectedEntries.length === 1 ? context.affectedEntries[0] : undefined);
 
@@ -74,18 +77,18 @@
     }
   });
 
-  const cfc = $derived(kind === 'complexFormComponent' ? anySnapshot as IComplexFormComponent | undefined : undefined);
-  const complexForm = $derived(cfc && context.affectedEntries.find(e => e.id === cfc.complexFormEntryId));
-  const component = $derived(cfc && context.affectedEntries.find(e => e.id === cfc.componentEntryId));
+  const link = $derived(linkEnds(kind, anySnapshot));
+  const fromEntry = $derived(link && context.affectedEntries.find(e => e.id === link.from.id));
+  const toEntry = $derived(link && context.affectedEntries.find(e => e.id === link.to.id));
 
   function live(e: IEntry | undefined): IEntry | undefined {
     return e && !e.deletedAt ? e : undefined;
   }
-  const liveComplexForm = $derived(live(complexForm));
-  const liveComponent = $derived(live(component));
+  const liveFrom = $derived(live(fromEntry));
+  const liveTo = $derived(live(toEntry));
 
   // Something deleted, by this change or since, can't be edited or gone to
-  const actionsEntry = $derived(kind !== 'complexFormComponent' ? live(affectedEntry) : undefined);
+  const actionsEntry = $derived(isLink(kind) ? undefined : live(affectedEntry));
 
   const actions = $derived.by(() => {
     if (hideEntryActions) return [];
@@ -93,18 +96,23 @@
     function headword(e: IEntry): string {
       return writingSystemService.viewBestHeadwordWithHomograph(e, currentView) || $t`Untitled`;
     }
-    if (kind !== 'complexFormComponent') return actionsEntry ? [{entryId: actionsEntry.id, headword: headword(actionsEntry)}] : [];
+    if (!isLink(kind)) return actionsEntry ? [{entryId: actionsEntry.id, headword: headword(actionsEntry)}] : [];
+    const [from, to] = kind === 'variant' ? [
+      {editLabel: $t`Edit variant`, goToLabel: $t`Go to variant`},
+      {editLabel: pt($t`Edit main entry`, $t`Edit main word`, currentView), goToLabel: pt($t`Go to main entry`, $t`Go to main word`, currentView)},
+    ] : [
+      {editLabel: $t`Edit component`, goToLabel: $t`Go to component`},
+      {editLabel: pt($t`Edit complex form`, $t`Edit whole word`, currentView), goToLabel: pt($t`Go to complex form`, $t`Go to whole word`, currentView)},
+    ];
     // In the sentence's order
     return [
-      liveComponent && {entryId: liveComponent.id, headword: headword(liveComponent),
-        editLabel: $t`Edit component`, goToLabel: $t`Go to component`},
-      liveComplexForm && {entryId: liveComplexForm.id, headword: headword(liveComplexForm),
-        editLabel: pt($t`Edit complex form`, $t`Edit whole word`, currentView), goToLabel: pt($t`Go to complex form`, $t`Go to whole word`, currentView)},
+      liveFrom && {entryId: liveFrom.id, headword: headword(liveFrom), ...from},
+      liveTo && {entryId: liveTo.id, headword: headword(liveTo), ...to},
     ].filter(a => !!a);
   });
 
-  const componentSense = $derived.by(() => {
-    const found = cfc && senseInEntry(component, cfc.componentSenseId);
+  const linkedSense = $derived.by(() => {
+    const found = link && (senseInEntry(fromEntry, link.from.senseId) ?? senseInEntry(toEntry, link.to.senseId));
     if (!found) return undefined;
     if (found === 'deleted') return {deleted: true, label: $t`(deleted sense)`};
     const label = senseLabel(writingSystemService, viewService.currentView, found);
@@ -119,7 +127,16 @@
     return changed ? actionsEntry : undefined;
   });
 
-  const crumbs = $derived(kind === 'complexFormComponent' ? [] : parentCrumb(kind, info));
+  const crumbs = $derived(isLink(kind) ? [] : parentCrumb(kind, info));
+
+  const typesBefore = $derived(variantTypeRefs(before));
+  const typesAfter = $derived(variantTypeRefs(after));
+  function variantTypeRefs(variant: object | undefined): IVariant['types'] {
+    return kind === 'variant' && variant ? (variant as IVariant).types : [];
+  }
+  // The comment and the "hide minor entry" flag of a link aren't shown anywhere yet
+  const onlyHiddenVariantChanges = $derived(kind === 'variant' && !!before && !!after
+    && typesBefore.map(type => type.id).join() === typesAfter.map(type => type.id).join());
 </script>
 
 {#snippet anchorIdentity()}
@@ -144,13 +161,20 @@
   </span>
 {/snippet}
 
-{#snippet componentIdentity()}
+{#snippet linkIdentity()}
   <!-- Muted connector between equal-weight headwords: neither end of the link outranks the other -->
   <span class="wrap-break-word text-base font-normal text-muted-foreground">
-    <T msg="# part of #" cmt="A link between two dictionary entries: first # is the component (a word plus maybe its sense), second # is the complex form it belongs to">
-      {@render linkEnd(component, cfc?.componentHeadword)}{#if componentSense}{@render senseSuffix(componentSense)}{/if}
-      {#snippet second()}{@render linkEnd(complexForm, cfc?.complexFormHeadword)}{/snippet}
+    {#if kind === 'variant'}
+    <T msg="# variant of #" cmt="A link between two dictionary entries: first # is the variant (e.g. another spelling, a dialect form or an irregular plural), second # is the main entry (a word plus maybe its sense)">
+      {@render linkEnd(fromEntry, link?.from.headword)}
+      {#snippet second()}{@render linkEnd(toEntry, link?.to.headword)}{#if linkedSense}{@render senseSuffix(linkedSense)}{/if}{/snippet}
     </T>
+    {:else}
+    <T msg="# part of #" cmt="A link between two dictionary entries: first # is the component (a word plus maybe its sense), second # is the complex form it belongs to">
+      {@render linkEnd(fromEntry, link?.from.headword)}{#if linkedSense}{@render senseSuffix(linkedSense)}{/if}
+      {#snippet second()}{@render linkEnd(toEntry, link?.to.headword)}{/snippet}
+    </T>
+    {/if}
   </span>
 {/snippet}
 
@@ -167,10 +191,10 @@
 {/snippet}
 
 <div class={cn(gone && 'diff-gone', fresh && 'diff-new')}>
-  {#if anchor || cfc}
+  {#if anchor || link}
     <div class="mb-3">
       <ActivityChangeHeader label={context.changeName} {crumbs} {badge} {actions} {now}
-                            identity={cfc ? componentIdentity : anchorIdentity} />
+                            identity={link ? linkIdentity : anchorIdentity} />
     </div>
   {/if}
 
@@ -180,6 +204,15 @@
     </div>
   {:else if kind === 'complexFormComponent'}
     <!-- The header says it all: which link, between which entries -->
+  {:else if kind === 'variant'}
+    {#if typesBefore.length || typesAfter.length}
+      <div class="mb-1 text-sm text-muted-foreground">{$t`Variant types`}</div>
+      <DiffMultiSelect before={typesBefore} after={typesAfter} sortValuesBy="selectionOrder"
+        idSelector={(type) => type.id} labelSelector={(type) => variantTypeNames([type])[0] ?? '–'} />
+    {/if}
+    {#if onlyHiddenVariantChanges}
+      <DiffNoVisibleChanges />
+    {/if}
   {:else if kind === 'unknown'}
     <div class="whitespace-pre-wrap font-mono text-sm">
       {formatJsonForUi(anySnapshot)}

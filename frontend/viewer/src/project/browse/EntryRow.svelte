@@ -2,8 +2,11 @@
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
+  import VariantBadge from '$lib/entry-editor/VariantBadge.svelte';
+  import {isVariant, mainHeadwords} from '$lib/entry-editor/variant-links';
   import Badge from '$lib/components/ui/badge/badge.svelte';
   import type {IEntry} from '$lib/dotnet-types';
+  import {showsField} from '$lib/views/view-data';
   import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import type {WithoutChildrenOrChild} from 'bits-ui';
   import type {Snippet} from 'svelte';
@@ -31,7 +34,7 @@
   const partOfSpeechService = usePartsOfSpeech();
   const viewService = useViewService();
   const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossVal(entry?.senses?.[0], viewService.currentView));
-  const partOfSpeech = $derived(entry?.senses?.[0]?.partOfSpeech);
+  const partOfSpeech = $derived(showsField(viewService.currentView, 'partOfSpeechId') ? entry?.senses?.[0]?.partOfSpeech : undefined);
 
   // Generate random widths for skeleton UI elements
   function randomWidth(min: number, max: number): string {
@@ -73,7 +76,10 @@
         {/if}
         {#if best?.value}{best.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
       </span>
-      {@render badge?.()}
+      <span class="flex shrink-0 items-center gap-1">
+        <VariantBadge {entry} />
+        {@render badge?.()}
+      </span>
     </h2>
     {#if entry.senses.length}
       <div class="flex justify-between items-end">
@@ -86,6 +92,9 @@
           </Badge>
         {/if}
       </div>
+    {:else if isVariant(entry)}
+      <!-- Usually has no senses of its own, so the row would look like an empty entry -->
+      <div class="text-sm text-muted-foreground wrap-break-word" data-no-search-highlight>{$t`Variant of ${mainHeadwords(entry)}`}</div>
     {/if}
   {/if}
 </ListItem>

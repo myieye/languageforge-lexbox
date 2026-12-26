@@ -33,6 +33,11 @@ export function fieldRecord<T extends FieldId>(fields: TypedViewField<T>[]): Par
   return Object.fromEntries(fields.map(f => [f.fieldId, f])) as Partial<Record<T, TypedViewField<T>>>;
 }
 
+export function showsField(view: View, fieldId: FieldId): boolean {
+  const fields: TypedViewField<FieldId>[] = [...view.entryFields, ...view.senseFields, ...view.exampleFields];
+  return fields.some(f => f.fieldId === fieldId && f.show);
+}
+
 interface BuiltInFieldView {
   show: boolean;
   order: number;
@@ -53,9 +58,11 @@ export const FW_LITE_VIEW: RootView = {
       complexForms: {show: true, order: 4},
       complexFormTypes: {show: false, order: 5},
       components: {show: true, order: 6},
-      literalMeaning: {show: false, order: 7},
-      note: {show: true, order: 8},
-      publishIn: {show: false, order: 9},
+      variantOf: {show: true, order: 7},
+      variants: {show: true, order: 8},
+      literalMeaning: {show: false, order: 9},
+      note: {show: true, order: 10},
+      publishIn: {show: false, order: 11},
     },
     sense: {
       gloss: {show: true, order: 1},

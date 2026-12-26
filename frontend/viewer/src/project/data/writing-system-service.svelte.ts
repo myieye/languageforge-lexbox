@@ -12,7 +12,7 @@ import type {
 import {firstTruthy} from '$lib/utils';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import type {DetachedResourceReturn} from '$project/detached-resource';
-import type {View} from '$lib/views/view-data';
+import {showsField, type View} from '$lib/views/view-data';
 import type {ReadonlyDeep} from 'type-fest';
 import {type MorphTypesService, useMorphTypesService} from './morph-types.svelte';
 import {homographSubscript} from '$lib/components/dictionary/homograph-subscript';
@@ -232,13 +232,15 @@ export class WritingSystemService {
     return this.first(sense.definition, this.analysis) || this.first(sense.gloss, this.analysis) || '';
   }
 
-  /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems. */
+  /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems and leaves out the fields it hides. */
   viewFirstDefOrGlossVal(sense: ISense | undefined, view: View): string {
     if (!sense) return '';
     const viewAnalysis = this.viewAnalysis(view).filter(ws => !ws.isAudio);
-    return this.first(sense.definition, viewAnalysis)
-      || this.first(sense.gloss, viewAnalysis)
-      || this.firstDefOrGlossVal(sense);
+    const definition = showsField(view, 'definition') ? sense.definition : {};
+    const gloss = showsField(view, 'gloss') ? sense.gloss : {};
+    return this.first(definition, viewAnalysis)
+      || this.first(gloss, viewAnalysis)
+      || this.firstDefOrGlossVal({...sense, definition, gloss});
   }
 
   /** Gloss before definition, preferring the view's analysis writing systems. */

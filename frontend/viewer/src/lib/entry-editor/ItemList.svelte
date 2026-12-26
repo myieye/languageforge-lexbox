@@ -2,6 +2,8 @@
   import type {Snippet} from 'svelte';
 
   export interface ItemListProps<T> extends Omit<ItemListItemProps<T>, 'item'> {
+    /** Keeps an item's open menu when a save replaces the item with an equal one. Must be unique. */
+    getKey?: (item: T) => string;
     actions?: Snippet;
   }
 </script>
@@ -15,6 +17,7 @@
     items = $bindable(),
     actions,
     readonly = false,
+    getKey,
     ...rest
   } : ItemListProps<T> = $props();
 
@@ -24,7 +27,7 @@
   <ReadonlyField />
 {:else}
   <div class="flex gap-2 flex-wrap items-center">
-    {#each items as item (item)}
+    {#each items as item (getKey?.(item) ?? item)}
       <ItemListItem
         {item}
         bind:items

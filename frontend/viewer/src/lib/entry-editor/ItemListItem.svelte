@@ -7,8 +7,11 @@
     readonly: boolean;
     orderable?: boolean;
     getDisplayName: (item: T) => string | undefined;
+    /** Shown less prominently after the name */
+    getDetail?: (item: T) => string | undefined;
     onchange?: (value: T[]) => void;
     menuItems?: Snippet<[T]>;
+    onMenuClose?: () => void;
   };
 </script>
 
@@ -25,11 +28,14 @@
     readonly,
     orderable = false,
     getDisplayName,
+    getDetail,
     onchange,
     menuItems,
+    onMenuClose,
   } : ItemListItemProps<T> = $props();
 
   const displayName = $derived(getDisplayName(item) || '–');
+  const detail = $derived(getDetail?.(item));
 
   function remove(item: T): void {
     items = items.filter((_item) => _item !== item);
@@ -37,9 +43,13 @@
   }
 </script>
 
-<DropdownMenu.Root>
+<DropdownMenu.Root onOpenChange={(open) => open || onMenuClose?.()}>
   <DropdownMenu.Trigger class={badgeVariants({ class: 'max-w-full space-x-2 pr-1 text-sm' })}>
     <span class="truncate" title={displayName}>{displayName}</span>
+    {#if detail}
+      <!-- Gives way before the name does -->
+      <span class="min-w-12 shrink-[999] truncate font-normal opacity-80" title={detail}>{detail}</span>
+    {/if}
     <Icon icon="i-mdi-dots-vertical" class="shrink-0" />
   </DropdownMenu.Trigger>
   <DropdownMenu.Content>

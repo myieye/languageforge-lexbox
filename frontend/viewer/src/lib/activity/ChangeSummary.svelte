@@ -1,7 +1,7 @@
 <script lang="ts">
   import {T, t} from 'svelte-i18n-lingui';
   import {Icon} from '$lib/components/ui/icon';
-  import {getEntityConfig} from '$lib/views/entity-config';
+  import {findField} from '$lib/views/entity-config';
   import {pt, tvt, type ViewText} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useWritingSystemService} from '$project/data';
@@ -45,8 +45,7 @@
   }
 
   function fieldLabel(entity: SummaryEntity, fieldId: string): string {
-    const config = getEntityConfig(entity) as Record<string, {label?: ViewText}>;
-    const label = config[fieldId]?.label;
+    const label = findField(entity, fieldId)?.label;
     return label ? resolve(label) : fieldId;
   }
 
@@ -219,6 +218,10 @@
     {$t`Added component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {:else}{$t`Removed component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {/if}
+{:else if fact.kind === 'variantLink'}
+  {#if fact.action === 'add'}{$t`Linked as a variant of`}{:else if fact.action === 'remove'}{$t`Unlinked as a variant of`}{:else}{$t`Edited the link as a variant of`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}&nbsp;–{/if}
+{:else if fact.kind === 'variantType'}
+  {#if fact.action === 'add'}{$t`Added variant type`}{:else}{$t`Removed variant type`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
 {:else if fact.kind === 'setDefaultTranslation'}
   {$t`Set default translation`}
 {:else if fact.kind === 'createObject'}
