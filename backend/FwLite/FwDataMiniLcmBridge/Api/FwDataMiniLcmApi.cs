@@ -140,6 +140,13 @@ public class FwDataMiniLcmApi(
             .Distinct().Select(code => LoadedWritingSystem(code).Id)];
     }
 
+    /// <summary>
+    /// Whether the project folder has settings for exactly this code, also when no list has it. FieldWorks then uses the code as it is,
+    /// even an old one that it would shorten when making it, e.g. en-Latn.
+    /// </summary>
+    public bool HasSettingsForWritingSystem(string code) =>
+        Cache.ServiceLocator.WritingSystemManager.TryGet(code, out var ws) && ws.Id == code;
+
     private static string[] SplitCodes(string codes) => codes.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     private CoreWritingSystemDefinition LoadedWritingSystem(string code) =>
