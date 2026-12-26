@@ -124,6 +124,9 @@ merge reports. That number is counted by hand for each kind of change, and a mis
 file's time, so a merge waits 2 seconds if the file was written just before. The record also has a hash of the file, for a copy of the project folder
 that lost the times.
 
+Only the merge itself may be committed with its id. After a new clone, or once Chorus has undone the merge, FwData doesn't have it any more,
+and whatever is uncommitted is something else, such as a picture. FwHeadless then sends that without the id.
+
 Starting over costs nobody an edit, because nothing of the merge had left the fork. Once a merge is sent to FieldWorks, it's never
 started over: FW Lite users may already have it, and may have edited it again.
 

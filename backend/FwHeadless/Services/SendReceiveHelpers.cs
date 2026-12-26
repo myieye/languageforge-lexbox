@@ -154,12 +154,18 @@ public static class SendReceiveHelpers
         return lines.Count();
     }
 
-    public static async Task<bool> ContainsCommit(string folder, string commitMessage, IProgress? progress = null)
+    public static Task<bool> ContainsCommit(string folder, string commitMessage, IProgress? progress = null) =>
+        // When a commit doesn't pass validation, Chorus undoes it with a second commit on top. The first one stays in the history.
+        HasRevision($"ancestors(.) and desc('{commitMessage}') and not parents(ancestors(.) and desc('Backout due to validation failure'))", folder, progress);
+
+    public static async Task<bool> EverHadCommit(string folder, string commitMessage, IProgress? progress = null) =>
+        // LfMergeBridge handles a missing repository itself
+        Directory.Exists(Path.Join(folder, ".hg")) && await HasRevision($"desc('{commitMessage}')", folder, progress);
+
+    private static async Task<bool> HasRevision(string revisions, string folder, IProgress? progress)
     {
         using var activity = FwHeadlessActivitySource.Value.StartActivity();
         activity?.SetTag("app.folder", folder);
-        // When a commit doesn't pass validation, Chorus undoes it with a second commit on top. The first one stays in the history.
-        var revisions = $"ancestors(.) and desc('{commitMessage}') and not parents(ancestors(.) and desc('Backout due to validation failure'))";
         var result = await Task.Run(() => HgRunner.Run($"hg log -r {EscapeShellArg(revisions)} -T \"node: {{node}}\\n\"", folder, 60, progress ?? new NullProgress()));
         if (result.ExitCode != 0) throw new InvalidOperationException($"Failed to look for a commit, exit code {result.ExitCode}: {result.StandardError}");
         return result.StandardOutput.Contains("node: ");
