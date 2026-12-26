@@ -52,6 +52,15 @@ public class HarmonyChangeWriter(
         await dataModel.AddManyChanges(ClientId, changes, commitMetadata: NewMetadata);
     }
 
+    /// <summary>Writes all changes in one commit, however many there are.</summary>
+    public async Task AddCommit(IEnumerable<IChange> changes, Action<CommitMetadata> label)
+    {
+        AssertWritable();
+        var metadata = NewMetadata();
+        label(metadata);
+        await dataModel.AddChanges(ClientId, changes, metadata);
+    }
+
     /// <summary>
     /// For comment changes, which roles that can't edit the project (Commenter) may still make.
     /// </summary>
