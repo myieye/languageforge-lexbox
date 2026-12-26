@@ -1,5 +1,5 @@
 import {expect, test} from '@playwright/test';
-
+import type {MorphTypeKind} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 // The demo API ignores the morph type clause, so this covers the filter UI state, not the entry list.
@@ -11,6 +11,14 @@ test('Lite morph type preset follows the view and Reset', async ({page}) => {
   const resetButton = page.getByRole('button', {name: 'Reset'});
   function morphTypeTrigger(name: string) {
     return page.getByRole('button', {name: `Morph type ${name}`, exact: true});
+  }
+
+  function setMorphType(id: string, morphType: string) {
+    return page.evaluate(async ({id, morphType}) => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const entry = (await demoApi.getEntry(id))!;
+      await demoApi.updateEntry(entry, {...entry, morphType: morphType as MorphTypeKind});
+    }, {id, morphType});
   }
 
   await test.step('Lite starts with the words-and-phrases preset', async () => {
@@ -42,14 +50,54 @@ test('Lite morph type preset follows the view and Reset', async ({page}) => {
     await expect(stemOption).toBeVisible();
     const stemCount = Number(/\((\d+)\)/.exec(await stemOption.innerText())?.[1]);
     expect(stemCount).toBeGreaterThan(0);
-    await expect(page.getByRole('option', {name: 'circumfix (0)', exact: true})).toBeVisible();
+    // No word is a circumfix
+    await expect(page.getByRole('option', {name: /^circumfix/})).toBeHidden();
     await stemOption.click();
-    await expect(morphTypeTrigger('18 morph types')).toBeVisible();
+    await expect(morphTypeTrigger('6 morph types')).toBeVisible();
 
     await page.getByRole('option', {name: 'Words and phrases'}).click();
     await expect(morphTypeTrigger('Any morph type')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('option', {name: 'Words and phrases'})).toBeHidden();
+  });
+
+  await test.step('A type is offered once a word uses it, and stays while it is selected', async () => {
+    await expect(morphTypeTrigger('Any morph type')).toBeVisible();
+    const {id} = await projectPage.api.createEntryWithForms({seh: 'qcircumfix'});
+    await setMorphType(id, 'Circumfix');
+    const circumfix = page.getByRole('option', {name: /^circumfix/});
+    await morphTypeTrigger('Any morph type').click();
+    await expect(circumfix).toHaveText(/\(1\)/);
+    await page.getByRole('option', {name: 'All morph types'}).click();
+    await circumfix.click();
+    await page.keyboard.press('Escape');
+    await expect(circumfix).toBeHidden();
+
+    await setMorphType(id, 'Stem');
+    await morphTypeTrigger('circumfix').click();
+    await expect(circumfix).toHaveText(/\(0\)/);
+    await expect(circumfix).toHaveAttribute('aria-selected', 'true');
+    await circumfix.click();
+    await expect(circumfix).toBeHidden();
+    await expect(page.getByRole('option', {name: /^prefix/})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(morphTypeTrigger('Any morph type')).toBeVisible();
+  });
+
+  await test.step('A type that comes into use belongs to the groups that stayed selected', async () => {
+    await morphTypeTrigger('Any morph type').click();
+    await page.getByRole('option', {name: 'All morph types'}).click();
+    await page.getByRole('option', {name: 'Affixes'}).click();
+    await expect(page.getByRole('option', {name: 'Affixes'})).not.toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    const {id} = await projectPage.api.createEntryWithForms({seh: 'qparticle'});
+    await setMorphType(id, 'Particle');
+    await page.getByRole('button', {name: /^Morph type/}).click();
+    await expect(page.getByRole('option', {name: 'particle (1)'})).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('option', {name: /^prefix/})).not.toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('option', {name: 'Affixes'}).click();
+    await page.keyboard.press('Escape');
+    await expect(morphTypeTrigger('Any morph type')).toBeVisible();
   });
 
   await test.step('Classic has no morph type filter', async () => {

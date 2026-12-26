@@ -3,6 +3,7 @@
   import MasterDetailView from '$lib/components/master-detail/MasterDetailView.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import EntryView from './EntryView.svelte';
+  import ActiveFilters from './ActiveFilters.svelte';
   import SearchFilter, {type SearchMoreFieldsMode} from './SearchFilter.svelte';
   import EntriesList from './EntriesList.svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -107,6 +108,7 @@
   }
 
   let entriesList: EntriesList | undefined = $state();
+  let searchFilter = $state<SearchFilter>();
 
   // The word may have been deleted while another page was open. Read before MasterDetailView changes it.
   const restoredId = untrack(() => browseState.selectedId);
@@ -127,6 +129,7 @@
       void entriesList?.step(direction);
     },
     can: (direction: 1 | -1) => !!entriesList?.canStep(direction),
+    place: () => entriesList?.place(),
   };
 
   async function onClose() {
@@ -152,7 +155,7 @@
     {#snippet master({selectedId: masterSelectedId, select})}
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
         <div class="md:mr-3">
-          <SearchFilter {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
+          <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
           <div class="my-2 flex items-center gap-2">
             <SortMenu bind:choice={query.sort} autoField={autoSortField} />
             <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
@@ -163,6 +166,9 @@
               <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
             </div>
           </div>
+          {#if browseState.filtersReady}
+            <ActiveFilters onAllRemoved={() => searchFilter?.focusFiltersToggle()} />
+          {/if}
         </div>
         {#if browseState.filtersReady}
           <EntriesList bind:this={entriesList}

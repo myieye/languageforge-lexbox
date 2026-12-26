@@ -24,6 +24,7 @@
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import * as Alert from '$lib/components/ui/alert';
   import {pt} from '$lib/views/view-text';
+  import {formatNumber} from '$lib/components/ui/format';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
@@ -54,7 +55,7 @@
     showClose?: boolean;
     showComments?: boolean;
     /** Previous and next in the word list. Left out when there is no list to step through. */
-    step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean};
+    step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean, place: () => {number: number, count: number} | undefined};
   } = $props();
 
   // Reactive firewall:
@@ -204,11 +205,18 @@
             {@const next = pt($t`Next entry`, $t`Next word`, viewService.currentView)}
             <!-- Up and down, as in the list, so there is nothing to mirror in a right-to-left interface.
                  aria-disabled keeps the focus on the button at the end of the list. -->
-            <div class="contents" bind:this={stepButtons}>
-              <Button variant="ghost" size="icon" icon="i-mdi-chevron-up" title={previous} aria-label={previous} aria-keyshortcuts="Alt+PageUp"
-                aria-disabled={!step.can(-1)} class="aria-disabled:opacity-50" onclick={() => step.to(-1)} />
-              <Button variant="ghost" size="icon" icon="i-mdi-chevron-down" title={next} aria-label={next} aria-keyshortcuts="Alt+PageDown"
-                aria-disabled={!step.can(1)} class="aria-disabled:opacity-50" onclick={() => step.to(1)} />
+            {@const place = step.place()}
+            <div class="flex items-center max-md:flex-col-reverse">
+              <!-- Read out after a step. Under the buttons on a phone, where the title needs the width. -->
+              <span class="px-1 text-xs text-muted-foreground tabular-nums whitespace-nowrap max-md:min-h-4" aria-live="polite" data-testid="place-in-list">
+                {#if place}{$t`${formatNumber(place.number)} of ${formatNumber(place.count)}`}{/if}
+              </span>
+              <div class="flex" bind:this={stepButtons}>
+                <Button variant="ghost" size="icon" icon="i-mdi-chevron-up" title={previous} aria-label={previous} aria-keyshortcuts="Alt+PageUp"
+                  aria-disabled={!step.can(-1)} class="aria-disabled:opacity-50" onclick={() => step.to(-1)} />
+                <Button variant="ghost" size="icon" icon="i-mdi-chevron-down" title={next} aria-label={next} aria-keyshortcuts="Alt+PageDown"
+                  aria-disabled={!step.can(1)} class="aria-disabled:opacity-50" onclick={() => step.to(1)} />
+              </div>
             </div>
           {/if}
           {#if features.comments}
