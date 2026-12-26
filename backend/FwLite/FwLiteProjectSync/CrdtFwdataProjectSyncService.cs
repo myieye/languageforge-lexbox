@@ -183,7 +183,6 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
         crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes), mergedFwDataEntries, crdtApi);
-        crdtChanges += await mergeSync.UndoAgain();
 
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync());
         crdtChanges += merged.CrdtChanges;

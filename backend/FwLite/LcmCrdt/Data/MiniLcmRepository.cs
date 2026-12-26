@@ -389,19 +389,6 @@ public class MiniLcmRepository(
             _ => (Guid?)null
         }).OfType<Guid>().Distinct().ToArray();
 
-    /// <summary>The newest merge of this entry, also if it was undone since</summary>
-    public async Task<(Guid CommitId, Guid IntoId, Dictionary<Guid, Guid> Senses)?> FindLastMerge(Guid entryId)
-    {
-        var changes = await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == entryId));
-        var intoIds = changes.Where(c => c.Change is MergeChange<Entry>).ToDictionary(c => c.CommitId, c => ((MergeChange<Entry>)c.Change).IntoId);
-        if (intoIds.Count == 0) return null;
-        var commitIds = intoIds.Keys.ToArray();
-        var commitId = await EntityFrameworkQueryableExtensions.FirstAsync(((ICrdtDbContext)dbContext).Commits.Where(c => commitIds.Contains(c.Id)).DefaultOrderDescending().Select(c => c.Id));
-        var senses = (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId)))
-            .Select(c => c.Change).OfType<MergeChange<Sense>>().ToDictionary(c => c.EntityId, c => c.IntoId);
-        return (commitId, intoIds[commitId], senses);
-    }
-
     public async Task<Guid[]> GetChangedIds(Guid commitId) =>
         await EntityFrameworkQueryableExtensions.ToArrayAsync(
             dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());

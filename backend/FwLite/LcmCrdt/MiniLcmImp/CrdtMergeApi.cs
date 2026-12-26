@@ -49,9 +49,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     /// The same merge as somebody made it in FieldWorks: without checks or chosen values, because the sync brings those.
     /// Only when both entries exist here, and with those combined senses that do.
     /// </summary>
-    /// <param name="mustGo">Whether the merged entry is deleted if it can't be merged</param>
     /// <returns>whether there was anything to merge</returns>
-    public async Task<bool> SubmitMergeEntries(Guid sourceId, Guid targetId, IReadOnlyDictionary<Guid, Guid> combinedSenses, bool mustGo = true)
+    public async Task<bool> SubmitMergeEntries(Guid sourceId, Guid targetId, IReadOnlyDictionary<Guid, Guid> combinedSenses)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         var contents = await repo.GetContents(sourceId, targetId);
@@ -60,7 +59,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).ToDictionary();
         await harmonyChangeWriter.AddCommit(EntryMerge.MergeEntries(contents, sourceId, targetId, combined));
         // It stays when one of its links would close a loop. That link must go in any case
-        if (mustGo && await repo.GetEntry(sourceId) is not null) await harmonyChangeWriter.AddChange(new DeleteChange<Entry>(sourceId));
+        if (await repo.GetEntry(sourceId) is not null) await harmonyChangeWriter.AddChange(new DeleteChange<Entry>(sourceId));
         return true;
     }
 
@@ -100,45 +99,6 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         return (await repo.GetMergedInto(id)).Length > 0;
     }
 
-    /// <summary>The last merge of this entry, if somebody undid it</summary>
-    public async Task<UndoneMerge?> FindUndoneMerge(Guid entryId)
-    {
-        if (await dataModel.GetLatest<Entry>(entryId) is not { DeletedAt: null }) return null;
-        await using var repo = await repoFactory.CreateRepoAsync();
-        if (await repo.FindLastMerge(entryId) is not var (commitId, intoId, senses)) return null;
-        await using var after = await dataModel.OpenAtCommit(commitId);
-        // It did nothing if something still pointed at the entry
-        if (await after.GetSnapshot(entryId) is not { EntityIsDeleted: true } || await after.Get<Entry>(intoId) is not { } into) return null;
-        List<Sense> changedSenses = [];
-        foreach (var id in await repo.GetChangedIds(commitId))
-        {
-            if (await after.GetSnapshot(id) is { EntityIsDeleted: false, Entity.DbObject: Sense sense }) changedSenses.Add(sense);
-        }
-        var existing = (await repo.GetEntryAndSenseIds()).ToHashSet();
-        return new(entryId, commitId, senses.Where(s => existing.Contains(s.Key)).ToDictionary(), into with { Senses = changedSenses });
-    }
-
-    /// <summary>For the sync, which has merged the entry once more</summary>
-    /// <param name="merge">the merge that somebody undid</param>
-    public async Task UndoAgain(UndoneMerge merge)
-    {
-        if (await dataModel.GetLatest<Entry>(merge.EntryId) is not { } entry) return;
-        await using var repo = await repoFactory.CreateRepoAsync();
-        if (await repo.FindLastMerge(merge.EntryId) is var (commitId, intoId, _) && commitId != merge.CommitId)
-        {
-            // It stayed if one of its links would close a loop, but its contents went to the other one all the same
-            var merged = entry.DeletedAt is null ? entry with { DeletedAt = DateTimeOffset.UtcNow, MergedIntoId = intoId, MergedInCommitId = commitId } : entry;
-            var undo = await PlanUndo(repo, merged, commitId);
-            await harmonyChangeWriter.AddCommit(undo.Changes);
-        }
-        // The second merge knows nothing of the texts that were chosen in the first one
-        await using var before = await dataModel.OpenBeforeCommit(merge.CommitId) ?? throw new InvalidOperationException("Nothing comes before the merge");
-        await using var after = await dataModel.OpenAtCommit(merge.CommitId);
-        entry = entry with { DeletedAt = null, MergedIntoId = null, MergedInCommitId = merge.CommitId };
-        var changes = await new EntryMergeUndo(dataModel, repo, before, after, entry).PlanTexts();
-        if (changes.Length > 0) await harmonyChangeWriter.AddCommit(changes);
-    }
-
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
     {
         var undo = await PlanUndo(mergedEntryId);
@@ -156,17 +116,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         if (entry.DeletedAt is null) return ([], new HashSet<Guid>());
         if (entry.MergedInCommitId is not { } commitId) throw NotFoundException.ForType<Entry>(mergedEntryId);
         await using var repo = await repoFactory.CreateRepoAsync();
-        return await PlanUndo(repo, entry, commitId);
-    }
-
-    private async Task<(IChange[] Changes, IReadOnlySet<Guid> OtherEntryIds)> PlanUndo(MiniLcmRepository repo, Entry entry, Guid commitId)
-    {
         await using var before = await dataModel.OpenBeforeCommit(commitId) ?? throw new InvalidOperationException("Nothing comes before the merge");
         await using var after = await dataModel.OpenAtCommit(commitId);
         return await new EntryMergeUndo(dataModel, repo, before, after, entry).Plan();
     }
 }
-
-/// <param name="Senses">that were merged into others by the same commit and exist again</param>
-/// <param name="Into">as the merge left it, with those of its senses that the merge changed</param>
-public record UndoneMerge(Guid EntryId, Guid CommitId, IReadOnlyDictionary<Guid, Guid> Senses, Entry Into);

@@ -163,23 +163,6 @@ internal static class MergedTexts
             || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
     }
 
-    /// <summary>Whether a merge replaced a text by another one, which is still there</summary>
-    public static bool HasReplaced(Entry before, Entry left, Entry now) =>
-        HasReplaced(before.LexemeForm, left.LexemeForm, now.LexemeForm) || HasReplaced(before.CitationForm, left.CitationForm, now.CitationForm)
-        || HasReplaced(before.Note, left.Note, now.Note) || HasReplaced(before.LiteralMeaning, left.LiteralMeaning, now.LiteralMeaning);
-
-    /// <inheritdoc cref="HasReplaced(Entry, Entry, Entry)"/>
-    public static bool HasReplaced(Sense before, Sense left, Sense now) =>
-        HasReplaced(before.Gloss, left.Gloss, now.Gloss) || HasReplaced(before.Definition, left.Definition, now.Definition);
-
-    private static bool HasReplaced(MultiString before, MultiString left, MultiString now) => HasReplaced(before.Values, left.Values, now.Values, text => text);
-    private static bool HasReplaced(RichMultiString before, RichMultiString left, RichMultiString now) => HasReplaced(before, left, now, text => text.GetPlainText());
-
-    private static bool HasReplaced<T>(IDictionary<WritingSystemId, T> before, IDictionary<WritingSystemId, T> left, IDictionary<WritingSystemId, T> now, Func<T, string> plain) where T : class =>
-        before.Any(b => plain(b.Value) is { Length: > 0 } old
-            && (now.TryGetValue(b.Key, out var text) ? plain(text) : "") is var nowText && (left.TryGetValue(b.Key, out var leftText) ? plain(leftText) : "") == nowText
-            && !Has(nowText, old));
-
     /// <summary>In a text that somebody chose, "cat" isn't a part of "cat food"</summary>
     private static bool IsJoinedPart(string? text, string? part) =>
         !string.IsNullOrEmpty(part) && (Separator + text + Separator).Contains(Separator + part + Separator, StringComparison.Ordinal);

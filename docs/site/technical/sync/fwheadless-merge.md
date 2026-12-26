@@ -99,8 +99,6 @@ FieldWorks, comments and new senses in FieldWorks Lite.
 - When the other side changed a note, literal meaning, gloss or definition of a merged entry or sense since the last sync, the new text takes
   the place of the old one in the remaining entry or sense, or comes after its text. A changed headword or citation form isn't carried over.
 - When FieldWorks Lite merged into an entry or sense without such a text, and somebody wrote one there in FieldWorks meanwhile, both are kept.
-- When a merge from FieldWorks Lite reached FieldWorks, but the snapshot wasn't written, and somebody undid it since, the undo wins
-  if FieldWorks lacks a text that the undo brought back. If it has them all, that looks like a merge made in FieldWorks, and both sides get it.
 - When FieldWorks can't make a merge, the senses still move. The rest of the entry stays in FieldWorks and comes back in FieldWorks Lite.
 
 ### Variants
