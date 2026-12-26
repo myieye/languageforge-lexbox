@@ -9,8 +9,7 @@ namespace Testing.FwHeadless.Services;
 /// A sync that fails or stops anywhere must not cost anyone an edit: after the next syncs, everything has to be
 /// as if nothing had gone wrong.
 /// </summary>
-[Collection(nameof(SyncSimulationTemplate))]
-public class InterruptedSyncTests(SyncSimulationTemplate template)
+public class InterruptedSyncTests(SyncSimulationTemplate template) : IClassFixture<SyncSimulationTemplate>
 {
     private static readonly SyncSimulation.Glosses BothEdits = new("two", "fieldworks");
 
@@ -423,6 +422,26 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         // Send/Receive rebuilds the file, and doesn't format it like liblcm
         await File.AppendAllTextAsync(simulation.FwDataProject.FilePath, "\n");
         simulation.Hub.HasOtherUncommittedFile = true;
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    /// <summary>
+    /// hg has the merge, but in another head, because it was sent back to the server's newest commit. If that one changed no words, for example only pictures,
+    /// the project file is the same as before the merge, although the next Send/Receive brings the merge back.
+    /// </summary>
+    [Fact]
+    public async Task AMergeInAnotherHead_IsFinishedAlthoughTheProjectFileIsAsBefore()
+    {
+        await using var simulation = await template.StartSimulation();
+        var beforeMerge = await File.ReadAllTextAsync(simulation.FwDataProject.FilePath);
+        await simulation.EditInLite("one");
+        simulation.Hub.NextFault = SendReceiveFault.PushFails;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        simulation.Hub.EditInFieldWorks(fwdata => fwdata);
+        simulation.Hub.SwitchToServerHead(simulation.FwDataProject, beforeMerge);
+        await simulation.EditInLite("two");
+        simulation.EditInFieldWorks("fieldworks");
 
         await ShouldEndUpWithBothEdits(simulation);
     }
