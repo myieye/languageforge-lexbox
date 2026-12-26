@@ -25,7 +25,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         _changes.Add(new JsonPatchChange<Entry>(merged.Id, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)));
         foreach (var sense in old.OfType<Sense>())
         {
-            if (await dataModel.GetLatest<Sense>(sense.Id) is { } now && IsRestored(sense, now)) _restoredIds.Add(sense.Id);
+            if (await IsRestored(sense)) _restoredIds.Add(sense.Id);
         }
         // Each needs what it is in or points at, so that comes first
         foreach (var entry in old.OfType<Entry>()) await PutBack(entry);
@@ -105,9 +105,10 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         IEnumerable<Guid> Ids(T? obj) => obj is null ? [] : items(obj).Select(i => i.Id);
     }
 
-    /// <summary>One of the other entry can have been merged later</summary>
-    private bool IsRestored(Sense old, Sense now) =>
-        now is { DeletedAt: not null, MergedIntoId: not null } && (old.EntryId == merged.Id || now.MergedInCommitId == merged.MergedInCommitId);
+    /// <summary>Those of the merged entry, also when they were merged later, and those that the same commit merged, if the entry they were in still exists</summary>
+    private async Task<bool> IsRestored(Sense old) =>
+        await dataModel.GetLatest<Sense>(old.Id) is { DeletedAt: not null, MergedIntoId: not null } now
+        && (old.EntryId == merged.Id || (now.MergedInCommitId == merged.MergedInCommitId && await Now<Entry>(await Follow(old.EntryId)) is not null));
 
     private async Task PutBack(Sense old)
     {
@@ -127,7 +128,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
             _changes.AddRange(EntryMerge.Edits(now, reverted));
             _otherEntryIds.Add(now.EntryId);
         }
-        else if (now is not null && IsRestored(old, now))
+        else if (now is not null && _restoredIds.Contains(old.Id))
         {
             var into = await Now<Sense>(await Follow(old.Id));
             Guid[] pictures = into is null ? [] : [.. now.Pictures.Select(p => p.Id).Intersect(into.Pictures.Select(p => p.Id))];
