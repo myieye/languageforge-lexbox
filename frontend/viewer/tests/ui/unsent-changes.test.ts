@@ -34,6 +34,8 @@ for (const {name, viewport} of [
       await liteMethod.click();
       await expect(dialog.getByText('Sync failed')).toBeVisible();
       await expect(dialog.getByText(threeUnsent)).toBeVisible();
+      await dialog.getByRole('button', {name: 'Try again'}).click();
+      await expect(dialog.getByRole('status').filter({hasText: 'It did not work.'})).toBeInViewport();
       await expect(dialog.getByRole('button', {name: 'Try again'})).toBeEnabled();
     });
 
@@ -50,6 +52,8 @@ for (const {name, viewport} of [
       await expect(liteMethod).toContainText(allSent);
       await liteMethod.click();
       await expect(dialog.getByText('Up to date')).toBeVisible();
+      await dialog.getByRole('button', {name: 'Sync now'}).click();
+      await expect(dialog.getByText(/^Finished at .*\.$/)).toBeInViewport();
       await expect(dialog.getByText(allSent)).toBeVisible();
     });
   });

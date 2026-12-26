@@ -799,11 +799,7 @@ msgstr "Author:"
 msgid "Auto"
 msgstr "Auto"
 
-#. Status indicator
 #: src/project/sync/FwLiteSyncView.svelte
-msgid "Auto syncing"
-msgstr "Auto syncing"
-
 #: src/project/sync/SyncMethodList.svelte
 msgid "Auto syncing. Last sync: #"
 msgstr "Auto syncing. Last sync: #"
@@ -2239,6 +2235,11 @@ msgstr "Find word..."
 #: src/project/tasks/ReviewList.svelte
 msgid "Finish"
 msgstr "Finish"
+
+#. Under the button "Sync now" in the sync dialog, after the sync that it started. {0} = a time of day
+#: src/project/sync/FwLiteSyncView.svelte
+msgid "Finished at {0}."
+msgstr "Finished at {0}."
 
 #: src/project/sync/FolderPicker.svelte
 msgid "Folder path"
@@ -4632,7 +4633,9 @@ msgstr "Sync FieldWorks Lite and FieldWorks Classic"
 msgid "Sync FieldWorks Lite and FieldWorks Classic in Lexbox"
 msgstr "Sync FieldWorks Lite and FieldWorks Classic in Lexbox"
 
+#. Button that starts a sync with Lexbox, a nearby device or a folder
 #: src/home/OpenFromFolderItem.svelte
+#: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Sync now"
 msgstr "Sync now"
@@ -5084,6 +5087,11 @@ msgstr "Translation"
 #: src/lib/entry-editor/object-editors/ExampleEditorPrimitive.svelte
 msgid "Translation {0}"
 msgstr "Translation {0}"
+
+#. Under the button "Try again" in the sync dialog, after a sync that it started failed. {0} = a time of day
+#: src/project/sync/FwLiteSyncView.svelte
+msgid "Tried at {0}. It did not work."
+msgstr "Tried at {0}. It did not work."
 
 #. Menu item for help/debug
 #: src/home/HomeView.svelte

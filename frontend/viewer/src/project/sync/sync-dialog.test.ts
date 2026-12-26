@@ -77,13 +77,13 @@ describe('SyncDialog', () => {
     await chooseMethod('Other FieldWorks Lite users');
     await vi.waitFor(() => expect(document.body.textContent).toContain('Pending'));
 
-    const button = getButton(/Auto syncing/);
+    const button = getButton(/Sync now/);
     button.click();
     flushSync();
     // Both labels stay in the button so it keeps its size; only the current one is visible
     expect(visibleLabel(button)).toBe('Syncing...');
 
-    await vi.waitFor(() => expect(visibleLabel(button)).toBe('Auto syncing'));
+    await vi.waitFor(() => expect(visibleLabel(button)).toBe('Sync now'));
     expect(syncService.executeSync).toHaveBeenCalledOnce();
     // Only loaded once FieldWorks Classic is chosen
     expect(syncService.getSyncStatus).not.toHaveBeenCalled();
@@ -435,6 +435,25 @@ describe('SyncDialog', () => {
       await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledOnce());
       await vi.waitFor(() => expect(visibleLabel(getButton(/Try again/))).toBe('Try again'));
       expect(text()).toContain(threeUnsent);
+      expect(text()).toMatch(/Tried at \d+:\d\d.*\. It did not work\./);
+    }, 60_000);
+
+    it('keeps saying when a sync that was started here finished', async () => {
+      const syncService = fakeSyncService();
+      let finish = () => {};
+      syncService.executeSync.mockImplementation(() => new Promise(resolve => finish = () => resolve({isSynced: true, missingFromLocal: [], missingFromRemote: []})));
+      await openDialog(syncService, false, SyncStatus.Success);
+      await vi.waitFor(() => expect(text()).toContain('Pending'));
+      expect(text()).not.toContain('Finished at');
+
+      getButton(/Sync now/).click();
+      await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledOnce());
+      expect(text()).not.toContain('Finished at');
+      finish();
+      await vi.waitFor(() => expect(document.querySelector('[role="status"]')?.textContent).toMatch(/Finished at \d+:\d\d.*\./));
+      (app as {notifySync: (status: SyncStatus) => void}).notifySync(SyncStatus.Success);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(text()).toContain('Finished at');
     }, 60_000);
 
     it.each(['list', 'details'])('counts again in the %s when an edit from another window could not be sent', async (view) => {
@@ -473,7 +492,7 @@ describe('SyncDialog', () => {
 
       // an edit made while the sync ran
       syncService.countUnsentChanges.mockResolvedValue(1);
-      getButton(/Auto syncing/).click();
+      getButton(/Sync now/).click();
       await vi.waitFor(() => expect(text()).toContain(`1 change on this device hasn't been sent yet.`));
       expect(text()).not.toContain('Up to date');
     }, 60_000);

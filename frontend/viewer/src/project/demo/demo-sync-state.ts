@@ -1,6 +1,6 @@
 import type {ILexboxServer} from '$lib/dotnet-types';
 import type {ISyncServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
-import type {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
+import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
 
 /** What a test wants a demo project with a server to report */
 export interface DemoSyncState {
@@ -11,10 +11,11 @@ export interface DemoSyncState {
   toReceive?: number;
 }
 
-export function demoSyncService({unsent, toReceive}: DemoSyncState, server: ILexboxServer): ISyncServiceJsInvokable {
+export function demoSyncService({status, unsent, toReceive}: DemoSyncState, server: ILexboxServer): ISyncServiceJsInvokable {
   const implemented: Partial<ISyncServiceJsInvokable> = {
     countUnsentChanges: () => Promise.resolve(unsent),
     countPendingCrdtCommits: () => toReceive === undefined ? new Promise(() => {}) : Promise.resolve({local: unsent, remote: toReceive}),
+    executeSync: () => Promise.resolve({isSynced: status === SyncStatus.Success, missingFromLocal: [], missingFromRemote: []}),
     getLatestSyncedCommitDate: () => Promise.resolve(new Date().toISOString()),
     getCurrentServer: () => Promise.resolve(server),
   };

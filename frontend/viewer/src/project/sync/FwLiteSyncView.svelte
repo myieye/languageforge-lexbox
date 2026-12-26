@@ -1,6 +1,6 @@
 <script lang="ts">
   import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
-  import {FormatRelativeDate} from '$lib/components/ui/format';
+  import {formatDate, FormatRelativeDate} from '$lib/components/ui/format';
   import {Icon} from '$lib/components/ui/icon';
   import LoginButton from '$lib/auth/LoginButton.svelte';
   import {Button} from '$lib/components/ui/button';
@@ -79,14 +79,24 @@
   const heading = $derived($t`Sync your changes with other FieldWorks Lite users`);
   const cloudIcon = $derived(syncStatus === SyncStatus.Offline ? 'i-mdi-cloud-off-outline' : 'i-mdi-cloud-outline');
 
+  // How the sync that the user started here ended. The button alone looks the same before and after it.
+  let lastTry = $state<{date: Date, synced: boolean}>();
+  const lastTryTime = $derived(formatDate(lastTry?.date, {dateStyle: undefined}));
+
   async function sync() {
+    let synced = false;
     try {
       const result = await service.triggerCrdtSync();
+      synced = result.isSynced;
       // Couldn't sync (offline, server unreachable, or not logged in): the backend has already published the
       // real sync status, which re-renders this view, so only give gentle feedback.
       if (!result.isSynced) AppNotification.display($t`Couldn't sync right now — your local changes are safe.`, {type: 'warning', timeout: 'short'});
     } finally {
-      await Promise.all([local.refetch(), remote.refetch()]);
+      lastTry = {date: new Date(), synced};
+      const remoteReload = remote.refetch();
+      await local.refetch();
+      // After a failure the server may not answer for a long time, and trying again shouldn't wait for that
+      if (synced) await remoteReload;
     }
   }
 
@@ -97,6 +107,13 @@
     });
   }
 </script>
+{#snippet lastSync()}
+  {#if !lastLocalSyncDate}
+    <span>{$t`Never`}</span>
+  {:else}
+    <FormatRelativeDate date={lastLocalSyncDate} showActualDate live />
+  {/if}
+{/snippet}
 {#if explainFieldWorksSync || showHeading}
 <p class="mb-4 max-md:px-10 text-sm text-muted-foreground text-center">
   {#if explainFieldWorksSync}
@@ -115,13 +132,11 @@
 {/if}
 <div class="text-center my-2">
   <span class="text-foreground/80">
-    <T msg="Last sync: #">
-      {#if !lastLocalSyncDate}
-        <span>{$t`Never`}</span>
-      {:else}
-        <FormatRelativeDate date={lastLocalSyncDate} showActualDate live />
-      {/if}
-    </T>
+    {#if syncStatus === SyncStatus.Success}
+      <T msg="Auto syncing. Last sync: #">{@render lastSync()}</T>
+    {:else}
+      <T msg="Last sync: #">{@render lastSync()}</T>
+    {/if}
   </span>
   <UnsentChanges count={localToRemoteCount} class="block" />
 </div>
@@ -161,7 +176,7 @@
             iconProps={{ class: 'size-5' }}>
             <!-- Both labels take space so the button doesn't resize -->
             <span class="grid">
-              <span class="col-start-1 row-start-1" class:invisible={syncing === 'lite'}>{syncStatus === SyncStatus.UnknownError ? $t`Try again` : $t`Auto syncing`}</span>
+              <span class="col-start-1 row-start-1" class:invisible={syncing === 'lite'}>{syncStatus === SyncStatus.UnknownError ? $t`Try again` : $t`Sync now`}</span>
               <span class="col-start-1 row-start-1" class:invisible={syncing !== 'lite'}>{$t`Syncing...`}</span>
             </span>
           </Button>
@@ -193,6 +208,17 @@
       <div>
         <!-- blank spacer-->
       </div>
+  </div>
+
+  <div class="col-span-full text-center text-sm" role="status">
+    {#if lastTry && syncing !== 'lite'}
+      {#if lastTry.synced}
+        {$t`Finished at ${lastTryTime}.`}
+      {:else if syncStatus !== SyncStatus.Success}
+        <!-- not once a later sync in the background has worked -->
+        {$t`Tried at ${lastTryTime}. It did not work.`}
+      {/if}
+    {/if}
   </div>
 
   <!--  local box-->
