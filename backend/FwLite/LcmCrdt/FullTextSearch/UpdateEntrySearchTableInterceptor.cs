@@ -14,8 +14,13 @@ namespace LcmCrdt.FullTextSearch;
 //   * ISaveChangesInterceptor — direct EF writes to the projected tables (e.g. tests, and any code
 //     that edits the projected DbSets and calls SaveChanges) still go through EF change tracking.
 // A given write goes through exactly one of these paths, so there is no double processing.
-public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProjectedEntityInterceptor
+public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProjectedTablesRebuiltInterceptor
 {
+    public async ValueTask OnProjectedTablesRebuilt(ICrdtDbContext dbContext)
+    {
+        if (dbContext is LcmCrdtDbContext lcmDbContext) await EntrySearchService.RegenerateEntrySearchTable(lcmDbContext);
+    }
+
     public async ValueTask OnProjectedEntitiesChanged(ProjectedEntityBatch batch)
     {
         if (batch.DbContext is not LcmCrdtDbContext dbContext) return;
