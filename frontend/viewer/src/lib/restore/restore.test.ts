@@ -106,6 +106,22 @@ describe('restoring a deleted entry', () => {
     expect(api.createEntry.mock.calls.map(([entry]) => entry)).toEqual([known, known]);
   });
 
+  it('keeps one notice for an entry that was deleted again, and leaves an entry alone that is already back', async () => {
+    const {toast} = await import('svelte-sonner');
+    const live = {id: 'entry-id'} as IEntry;
+    const api = {getEntry: vi.fn(() => Promise.resolve(live)), createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry))};
+    app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+    const {notice} = app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}};
+    const deletedNotices = () => toast.getActiveToasts().filter(({title}) => typeof title === 'string' && title.includes('was deleted'));
+    // In between, somebody else restored it
+    for (let i = 0; i < 2; i++) (await notice.prepare('entry-id', 'pear'))();
+    expect(deletedNotices()).toHaveLength(1);
+
+    (deletedNotices()[0].action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
+    await vi.waitFor(() => expect(deletedNotices()).toHaveLength(0));
+    expect(api.createEntry).not.toHaveBeenCalled();
+  });
+
   it('says the entry was deleted without offering Restore to people who cannot edit', async () => {
     await show({write: false, deletionSynced: true});
     await vi.waitFor(() => expect(document.body.textContent).toMatch(/This \w+ was deleted/));

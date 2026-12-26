@@ -2,6 +2,7 @@
 const notices = new Map<string, () => void>();
 
 export function keepDeletedNotice(entryId: string, dismiss: () => void) {
+  dismissDeletedNotice(entryId);
   notices.set(entryId, dismiss);
 }
 
