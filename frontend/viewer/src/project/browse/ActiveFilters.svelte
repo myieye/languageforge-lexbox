@@ -11,7 +11,7 @@
   import {useBrowseState} from './browse-state.svelte';
   import {commentOptions} from './filter/CommentSelect.svelte';
   import {missingOptions} from './filter/MissingSelect.svelte';
-  import {isNoFilter, sameFilter, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
+  import {isNoFilter, offeredMorphTypes, sameFilter, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
   import {ops} from './filter/OpFilter.svelte';
   import {morphTypesOf} from './list-query';
 
@@ -29,9 +29,9 @@
     return writingSystemService.pickBestAlternative(item.name, 'analysis') || $t`Untitled`;
   }
 
-  // Kinds the project doesn't list are left out, as in MorphTypeSelect
+  // Kinds that aren't offered are left out, as in MorphTypeSelect
   function morphTypesLabel(filter: Exclude<MorphTypeFilter, 'all'>): string {
-    const listed = morphTypesService.current.filter(type => !type.deletedAt);
+    const listed = offeredMorphTypes(filter, morphTypesService);
     const chosen = listed.filter(({kind}) => filter.includes(kind));
     const group = MORPH_TYPE_GROUPS.find(({kinds}) =>
       chosen.length && chosen.every(({kind}) => kinds.includes(kind)) && chosen.length === listed.filter(({kind}) => kinds.includes(kind)).length);
