@@ -54,6 +54,7 @@ public class MergedTextsTests
     [InlineData(null, "dog", "dog; cat")]
     [InlineData("old", "old", "cat")] // FieldWorks took it away, and nobody wrote it again
     [InlineData("old", "dog", "dog; cat")]
+    [InlineData(null, "not a cat", "not a cat; cat")] // nothing was joined yet, so this isn't a part of it
     public void AnEditedText_GoesAfterTheOneThatTheSameSideWrote(string? before, string? edited, string expected)
     {
         static Sense Of(string? text) => new()
@@ -68,5 +69,31 @@ public class MergedTextsTests
 
         fwData.Gloss["en"].Should().Be(expected);
         fwData.Definition["en"].GetPlainText().Should().Be(expected);
+    }
+
+    /// <summary>Also when that has formatting. The rest keeps its own</summary>
+    [Fact]
+    public void AnEditedText_TakesThePlaceOfTheOldOne_WithItsFormatting()
+    {
+        static Sense Of(params (string Text, string Style)[] spans) => new() { Id = Guid.NewGuid(), Definition = new() { ["en"] = new RichString([.. spans.Select(s => new RichSpan { Text = s.Text, Ws = "en", NamedStyle = s.Style })]) } };
+        var merged = Of(("two; on", "Strong"), ("e", "Emphasized Text"), ("; three", "Strong"));
+        var (before, fwData) = (Of(("two", "Strong")), merged.Copy());
+
+        MergedTexts.CarryOver(new(Of(("one", "Strong")), Of(("uno", "Hyperlink"))), new MergedTexts.Target<Sense>(before, merged, fwData, before));
+
+        fwData.Definition["en"].Spans.Select(s => (s.Text, s.NamedStyle)).Should().Equal(("two; ", "Strong"), ("uno", "Hyperlink"), ("; three", "Strong"));
+    }
+
+    [Fact]
+    public void TwoTextsOfTheSameSide_KeepTheirFormatting()
+    {
+        static Sense Of(string text, string style) => new() { Id = Guid.NewGuid(), Definition = new() { ["en"] = new RichString([new RichSpan { Text = text, Ws = "en", NamedStyle = style }]) } };
+        var (none, fwData) = (new Sense { Id = Guid.NewGuid() }, new Sense { Id = Guid.NewGuid() });
+
+        MergedTexts.CarryOver(new(new Sense(), Of("cat", "Strong")), new MergedTexts.Target<Sense>(none, none, fwData, Of("dog", "Emphasized Text")));
+
+        fwData.Definition["en"].GetPlainText().Should().Be("dog; cat");
+        fwData.Definition["en"].Spans[0].NamedStyle.Should().Be("Emphasized Text");
+        fwData.Definition["en"].Spans[^1].NamedStyle.Should().Be("Strong");
     }
 }
