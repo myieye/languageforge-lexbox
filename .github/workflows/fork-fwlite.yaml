@@ -31,13 +31,15 @@ jobs:
   dotnet:
     name: ${{ matrix.name }}
     timeout-minutes: 45
-    # The sync checks take longer than all the other tests together. Every test runs in exactly one of the two jobs.
+    # The sync checks take longer than all the other tests together. Every test runs in exactly one of these jobs.
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.' }
-          - { name: Sync checks, tests: 'FullyQualifiedName~SyncChecks.' }
+          - { name: Sync checks, tests: 'FullyQualifiedName~SyncChecks.&FullyQualifiedName!~SyncChecks.Simulator.' }
+          - { name: Sync simulator, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios&FullyQualifiedName!~KilledMergeScenarios' }
+          - { name: Sync simulator (killed server), tests: 'FullyQualifiedName~SyncChecks.Simulator.&(FullyQualifiedName~FaultScenarios|FullyQualifiedName~KilledMergeScenarios)' }
     runs-on: ubuntu-24.04 # hg 6.5.1 in SIL.Chorus.Mercurial crashes on 26.04's Python 3.14
     steps:
       - name: Checkout
@@ -67,7 +69,7 @@ jobs:
         run: task fw-lite:has-stale-generated-types -- --no-build
 
       - name: Cache the sync checks' test project
-        if: matrix.name == 'Sync checks'
+        if: startsWith(matrix.name, 'Sync ')
         # Without it, SyncChecks downloads 750 MB to keep about 20 MB
         uses: actions/cache@v4
         with:
