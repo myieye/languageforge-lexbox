@@ -1,0 +1,204 @@
+using System.Data;
+using LcmCrdt.Changes.Comments;
+using Microsoft.EntityFrameworkCore;
+using MiniLcm.Exceptions;
+using MiniLcm.Media;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+
+namespace LcmCrdt.Tests.MiniLcmTests;
+
+public class MergeEntriesTests : MergeEntriesTestsBase
+{
+    private readonly MiniLcmApiFixture _fixture = new();
+
+    protected override async Task<IMiniLcmApi> NewApi()
+    {
+        await _fixture.InitializeAsync();
+        return _fixture.Api;
+    }
+
+    public override async Task DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await _fixture.DisposeAsync();
+    }
+
+    private Task<int> CountCommits() => _fixture.DbContext.Set<Commit>().CountAsync();
+    private Task<Picture> AddPicture(Sense sense) =>
+        Api.CreatePicture(sense.EntryId, sense.Id, new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "test") });
+    private async Task<Guid> AddComment(Guid subjectId, SubjectType type)
+    {
+        var id = Guid.NewGuid();
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new CreateCommentThreadChange(new CommentThread { Id = id, SubjectId = subjectId, SubjectType = type }));
+        return id;
+    }
+
+    /// <summary>In a second commit, what is stored inside the merged ones wouldn't come along</summary>
+    [Fact]
+    public async Task AMergeWithMoreThan100Changes_IsOneCommit()
+    {
+        var combined = Sense("combined", Noun);
+        combined.ExampleSentences = [.. Enumerable.Range(0, 80).Select(i => new ExampleSentence { Id = Guid.NewGuid(), Sentence = { { "en", new RichString("example " + i) } } })];
+        Source = await CreateEntry("source", [.. Enumerable.Range(0, 40).Select(i => Sense("s" + i)), combined]);
+        var picture = await AddPicture(Source.Senses[^1]);
+        await Reload();
+        var commits = await CountCommits();
+
+        var merged = await Merge(result => result.Note["en"] = new RichString("chosen", "en"), (Source.Senses[^1], Target.Senses[0]));
+
+        (await CountCommits()).Should().Be(commits + 1);
+        merged.Senses.Should().HaveCount(42);
+        merged.Senses[0].ExampleSentences.Should().HaveCount(81);
+        merged.Senses[0].Pictures.Should().ContainSingle().Which.Id.Should().Be(picture.Id);
+    }
+
+    [Fact]
+    public async Task CommentsMoveToWhatStays()
+    {
+        var onEntry = await AddComment(Source.Id, SubjectType.Entry);
+        var onSense = await AddComment(Source.Senses[0].Id, SubjectType.Sense);
+
+        await Merge(null, (Source.Senses[0], Target.Senses[0]));
+
+        (await Api.GetCommentThreads(SubjectType.Entry, Target.Id).ToArrayAsync()).Should().ContainSingle().Which.Id.Should().Be(onEntry);
+        (await Api.GetCommentThreads(SubjectType.Sense, Target.Senses[0].Id).ToArrayAsync()).Should().ContainSingle().Which.Id.Should().Be(onSense);
+    }
+
+    /// <summary>The app doesn't show such a link, but it points at the source</summary>
+    [Fact]
+    public async Task AVariantOfItsOwnSense_DoesntKeepTheEntry()
+    {
+        await Api.CreateVariant(Variant.FromEntries(Source, Target, Target.Senses[0].Id));
+        await Api.MoveSense(Source.Id, Target.Senses[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Reload();
+        Source.VariantOf.Should().BeEmpty();
+
+        await Merge();
+
+        (await Api.GetEntry(Source.Id)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AReader_CantMerge()
+    {
+        await _fixture.GetService<CurrentProjectService>().UpdateUserRole(UserProjectRole.Observer);
+
+        await FluentActions.Awaiting(() => Merge()).Should().ThrowAsync<ReadOnlyException>();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undo_BringsEverythingBack(bool combined)
+    {
+        var (main, variant, complexForm, other) = (await CreateEntry("main"), await CreateEntry("variant"), await CreateEntry("complex form"), await CreateEntry("other"));
+        List<VariantType> types = [];
+        foreach (var name in new[] { "source", "target" }) types.Add(await Api.CreateVariantType(new() { Id = Guid.NewGuid(), Name = new() { { "en", name } } }));
+        foreach (var (entry, type) in new[] { (Source, types[0]), (Target, types[1]) })
+        {
+            var publication = await Api.CreatePublication(new() { Id = Guid.NewGuid(), Name = { { "en", "publication" } } });
+            await Api.AddPublication(entry.Id, publication.Id);
+            var comment = new RichMultiString { { "en", new RichString("comment " + type.Name["en"]) } };
+            await Api.CreateVariant(Variant.FromEntries(entry, main) with { Types = [type.ToRef()], Comment = comment.Copy() });
+            await Api.CreateVariant(Variant.FromEntries(variant, entry, entry.Senses[0].Id) with { Types = [type.ToRef()], Comment = comment.Copy() });
+            await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, entry));
+            await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry, other));
+            await AddPicture(entry.Senses[0]);
+            await AddComment(entry.Id, SubjectType.Entry);
+            await AddComment(entry.Senses[0].Id, SubjectType.Sense);
+        }
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(Target, Source));
+        await Api.CreateVariant(Variant.FromEntries(Target, Source, Source.Senses[1].Id));
+        await SetTexts(Source, "source");
+        await SetTexts(Target, "target");
+        var before = await Everything();
+
+        await Merge(result =>
+        {
+            result.LexemeForm["en"] = "source";
+            result.CitationForm.Values.Remove("en");
+            result.Note["en"] = new RichString("both", "en");
+            result.LiteralMeaning["fr"] = new RichString("new", "fr");
+            result.MorphType = MorphTypeKind.Root;
+            result.Senses[0].Gloss["en"] = "t1; s1";
+            result.Senses[0].PartOfSpeechId = Verb.Id;
+            result.Senses[0].PartOfSpeech = Verb;
+            result.Senses[1].Gloss["en"] = "changed, or part of the first one";
+        }, combined ? [(Source.Senses[0], Target.Senses[0]), (Target.Senses[1], Target.Senses[0])] : []);
+        var commits = await CountCommits();
+        var undone = await Api.UndoMergeEntries(Source.Id);
+
+        (await CountCommits()).Should().Be(commits + 1);
+        undone.Select(e => e.Id).Should().Equal(Source.Id, Target.Id);
+        (await Everything()).Should().BeEquivalentTo(before);
+        (await Api.UndoMergeEntries(Source.Id)).Should().ContainSingle().Which.Id.Should().Be(Source.Id);
+        (await CountCommits()).Should().Be(commits + 1, "a second undo has nothing to do");
+
+        async Task<object> Everything() => new
+        {
+            Entries = await Api.GetEntriesByIds([Source.Id, Target.Id, main.Id, variant.Id, complexForm.Id, other.Id]),
+            Threads = (await _fixture.DbContext.CommentThreads.AsNoTracking().OrderBy(t => t.Id).ToArrayAsync()).Select(t => (t.Id, t.SubjectId)).ToArray(),
+        };
+    }
+
+    [Fact]
+    public async Task Undo_KeepsWhatCameAfterTheMerge()
+    {
+        await SetTexts(Target, "target");
+        var elsewhere = await CreateEntry("elsewhere");
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(Source, elsewhere));
+        await Reload();
+        await Merge(result =>
+        {
+            result.Note["en"] = new RichString("chosen", "en");
+            result.CitationForm["en"] = "chosen";
+        });
+        await Api.UpdateEntry(Target.Id, new UpdateObjectInput<Entry>().Set(e => e.Note["en"], new RichString("edited", "en")));
+        await Api.UpdateSense(Target.Id, Source.Senses[0].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited"));
+        await Api.MoveSense(elsewhere.Id, Source.Senses[1].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteComplexFormComponent((await Api.GetEntry(Target.Id))!.Components.Single());
+        var late = await Api.CreateSense(Target.Id, Sense("late"));
+
+        var undone = await Api.UndoMergeEntries(Source.Id);
+
+        undone[0].Senses.Select(s => s.Gloss["en"]).Should().Equal("edited");
+        undone[0].Components.Should().BeEmpty("somebody deleted it");
+        (await Api.GetEntry(elsewhere.Id))!.Senses.Should().ContainSingle().Which.Id.Should().Be(Source.Senses[1].Id);
+        var target = (await Api.GetEntry(Target.Id))!;
+        Text(target.Note).Should().Be("en: edited");
+        target.CitationForm["en"].Should().Be("target citation");
+        target.Senses.Select(s => s.Id).Should().Equal([.. Target.Senses.Select(s => s.Id), late.Id]);
+    }
+
+    /// <summary>The other entry was merged too, and what came with the first merge went along</summary>
+    [Fact]
+    public async Task Undo_AfterTheTargetWasMerged()
+    {
+        var component = await CreateEntry("component");
+        var last = await CreateEntry("last", Sense("l1"));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(Source, component));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(last, component));
+        await Reload();
+        var before = Source;
+        await Merge(null, (Source.Senses[0], Target.Senses[0]));
+        (Source, Target) = ((await Api.GetEntry(Target.Id))!, (await Api.GetEntry(last.Id))!);
+        await Merge(null, (Source.Senses[0], Target.Senses[0]));
+
+        var undone = await Api.UndoMergeEntries(before.Id);
+
+        undone[0].Should().BeEquivalentTo(before);
+        undone.Select(e => e.Id).Should().Equal(before.Id, last.Id);
+        (await Api.GetEntry(last.Id))!.Senses.Select(s => s.Gloss["en"]).Should().Equal("l1", "t2");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Undo_OfSomethingThatWasntMerged_IsRefused(bool existed)
+    {
+        await Api.DeleteEntry(Source.Id);
+
+        await FluentActions.Awaiting(() => Api.UndoMergeEntries(existed ? Source.Id : Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
+    }
+}

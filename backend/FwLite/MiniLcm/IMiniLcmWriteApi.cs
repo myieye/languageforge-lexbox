@@ -79,6 +79,24 @@ public partial interface IMiniLcmWriteApi
 
     Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null);
     Task DeleteEntry(Guid id);
+    /// <summary>
+    /// Merges an entry into another one: its senses, links, comments, publications and complex form types go there, and it is gone.
+    /// What both have, or link to, is there once. A link between the two goes.
+    /// </summary>
+    /// <param name="source">The entry that goes, as the user saw it</param>
+    /// <param name="target">The entry that stays, as the user saw it</param>
+    /// <param name="result">
+    /// <paramref name="target"/> with the values that the user chose. Only the texts and morph type count, and those and the part of speech of its senses:
+    /// nothing else of <paramref name="source"/> is kept, also when the target has no value of its own. The lists come from the merge.
+    /// </param>
+    /// <param name="combinedSenses">Senses of the two, and the sense of the two that each becomes part of. The others stay as they are</param>
+    Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null);
+    /// <summary>
+    /// Brings a merged entry back, with what it had and the values that both had. What was edited, or moved elsewhere, since then stays as it is.
+    /// Only CRDT projects support it.
+    /// </summary>
+    /// <returns>The entry that is back, and then the others that changed</returns>
+    Task<Entry[]> UndoMergeEntries(Guid mergedEntryId);
     Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null);
     Task MoveComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent> between);
     Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent);

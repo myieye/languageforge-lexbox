@@ -77,7 +77,11 @@ public partial class MiniLcmApiNotifyWrapper(
     }
 
     private static IEnumerable<Guid> LinkedEntryIds(Entry entry) =>
-        entry.Components.Concat<IObjectWithId>(entry.ComplexForms).Concat(entry.VariantOf).Concat(entry.Variants).SelectMany(EntryOwnership.GetOwners).Select(owner => owner.Id);
+    [
+        // Not EntryOwnership: that names the sense of a variant link, because a stored one doesn't have its entry
+        .. entry.Components.Concat(entry.ComplexForms).SelectMany(c => new[] { c.ComplexFormEntryId, c.ComponentEntryId }),
+        .. entry.VariantOf.Concat(entry.Variants).SelectMany(v => new[] { v.VariantEntryId, v.MainEntryId }),
+    ];
 
     // ********** Overrides go here **********
 
@@ -249,6 +253,36 @@ public partial class MiniLcmApiNotifyWrapper(
         await _api.DeleteEntry(id);
         if (entry is not null) NotifyEntriesChanged([.. LinkedEntryIds(entry)]);
         NotifyEntryDeleted(id);
+    }
+
+    private void NotifyLinkedEntriesChanged(Entry entry) => NotifyEntriesChanged([.. LinkedEntryIds(entry)]);
+
+    async Task<Entry> IMiniLcmWriteApi.MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses)
+    {
+        await using var _ = BeginTrackingChanges();
+        // The links of the source, and those between the two, are gone afterwards
+        var before = await _api.GetEntriesByIds([source.Id, target.Id]);
+        var merged = await _api.MergeEntries(source, target, result, combinedSenses);
+        foreach (var entry in before.Append(merged)) NotifyLinkedEntriesChanged(entry);
+        NotifyEntryChanged(target.Id);
+        // It stays when someone else added something to it in the meantime
+        if (await _api.GetEntry(source.Id) is null) NotifyEntryDeleted(source.Id);
+        else NotifyEntryChanged(source.Id);
+        NotifyCommentsChanged();
+        return merged;
+    }
+
+    async Task<Entry[]> IMiniLcmWriteApi.UndoMergeEntries(Guid mergedEntryId)
+    {
+        await using var _ = BeginTrackingChanges();
+        var changed = await _api.UndoMergeEntries(mergedEntryId);
+        foreach (var entry in changed)
+        {
+            NotifyLinkedEntriesChanged(entry);
+            NotifyEntryChanged(entry.Id);
+        }
+        NotifyCommentsChanged();
+        return changed;
     }
 
     async Task IMiniLcmWriteApi.DeleteSense(Guid entryId, Guid senseId)

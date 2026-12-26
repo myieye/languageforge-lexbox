@@ -183,6 +183,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <item>Per collection, FieldWorks's changes go to the CRDT first. The CRDT is read again after that, or the second diff would undo them.</item>
     /// <item>What entries refer to is synced before the entries, and only then are the entries read: deleting a type takes it off them.</item>
     /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
+    /// <item>Merges of entries and senses are repeated on the other side, not synced as moves and deletes: FieldWorks's before the first diff,
+    /// and those of the CRDT between the two diffs, because until then only the CRDT knows where what FieldWorks changed goes.</item>
     /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
     /// <item>Reversal entries come last, one way: by then FieldWorks has unlinked the senses that were deleted in FW Lite.</item>
     /// </list>
@@ -232,17 +234,28 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNeverUploadedMedia());
-        var snapshotEntries = await WithVariantsAddedOnBothSides(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
+        var mergeSync = new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger);
+        var (syncedEntries, editedFwDataEntries, repeatedMerges) = await mergeSync.RepeatInCrdt(projectSnapshot.Entries, currentFwDataEntries);
+        crdtChanges += repeatedMerges;
+        var keptEntries = await mergeSync.WithWhatLiteMergedInto(syncedEntries, editedFwDataEntries);
+        var (mergedSyncedEntries, mergedFwDataEntries) = await mergeSync.WithMergesOfLite(
+            await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);
         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
-        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(snapshotEntries, knownVariantTypes), currentFwDataEntries, crdtApi);
+        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes), mergedFwDataEntries, crdtApi);
+
         var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
         await RemoveDeletedReferences(crdtEntries, crdtApi);
-        customFields.KeepTextsThatCrdtDidNotTake(currentFwDataEntries, crdtEntries);
-        UnresolvedMedia.UseFwDataValues(crdtEntries, currentFwDataEntries, fwdata);
+        // Before the merges are repeated in FieldWorks, which joins the texts of the merged ones
+        customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries);
+        var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
+        crdtChanges += merged.CrdtChanges;
+        fwdataChanges += merged.FwDataChanges;
+        crdtEntries = merged.Crdt;
+        UnresolvedMedia.UseFwDataValues(crdtEntries, merged.FwData, fwdata);
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
-        fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(currentFwDataEntries, crdtVariantTypes),
+        fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes),
             WithoutOtherVariantTypes(crdtEntries, crdtVariantTypes), fwdataApi);
 
         // Last and one way, FieldWorks to FW Lite. By now FieldWorks has unlinked the senses that were deleted in FW Lite.

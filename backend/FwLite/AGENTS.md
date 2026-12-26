@@ -264,6 +264,8 @@ Assume any object owned by an entry or sense can show up under a different paren
 - **Move Sense to a New Entry**, promote/demote: senses move.
 - Drag-and-drop in the entry editor moves an item of an owning sequence to another owner of the same field (`SliceTreeNode.OnDragDrop` → `MoveOwnSeq`), so likely examples and pictures too.
 
+Merges are the exception: `MergeSync` repeats them on the other side with that side's own merge, before the ordinary diffs see them as moves and a delete. A delete would take along what only the other side knows is in there: allomorphs, pronunciations and text links in FieldWorks, comments and new senses in the CRDT. FieldWorks leaves no record of a merge, so `MergedEntries.Find` recognizes it by where the senses, examples and pictures went. The CRDT's are the deleted objects with a `MergedIntoId` that the snapshot still has. FieldWorks's delete of something that Lite merged into isn't passed on: it is created again. A new kind of object that points at entries or senses, or is stored in them, also needs a line in `MergedEntries.ApplyTo`, or the first diff deletes it. A new text of entries or senses needs one in `MergedTexts`, or an edit of the merged one is lost.
+
 Sync supports moving senses, examples and pictures. A moved translation still throws `MoveNotSupportedException` (`SyncContext.VerifyNoUnsupportedMoves`), but FLEx can't move one: `Translations` is an owning collection, so a drag-and-drop move fails, and no merge or LIFT import re-owns a translation (Chorus merge and Bulk Edit unchecked).
 
 On CRDT a picture is part of its sense's row, so a picture move is a remove plus a same-id create carrying the data as of the sync. An edit or delete another client made to the picture under its old sense doesn't follow it, and two concurrent moves leave it in both senses. Fixing that needs one change that edits both senses (harmony#48); FW Lite can't reparent a picture yet, so it can't happen today.
@@ -323,6 +325,12 @@ Changes may reference deleted objects (due to sync timing). Always check:
 ```csharp
 if (entity?.DeletedAt is not null) return;
 ```
+
+### ⚠️ Handle Merged References
+
+An entry or sense that was merged into another one is deleted with a `MergedIntoId`. A change that names an entry or sense resolves the id with `context.FollowMerges(id)` first, so that what someone adds offline goes to the remaining one. A new kind of object that points at one implements `IRepointable` and gets a `RepointChange<T>`. If it isn't in `GetReferences()`, also check for it in `MergeChange`. What is stored inside the merged object, like a sense's pictures, is taken over by `TakeMergedChange<T>`, right after the merge in the same commit: a copy made before the merge is in both when the merge does nothing, and FieldWorks refuses the same id twice. For the same reason a merged sense comes back with `UndoSenseMergeChange`, not by clearing `DeletedAt`.
+
+Never write these changes yourself: `EntryMerge` (`LcmCrdt/Merging/`) builds them, for one commit (`HarmonyChangeWriter.AddCommit`, because `AddChanges` splits at 100 and `TakeMergedChange` then does nothing). `EntryMergeUndo` puts back what the commit changed. In FwData, `LexEntryMerge` is the only place that calls liblcm's `MergeObject`: it does what that needs before and after. A new field that can be chosen in a merge goes in `EntryDiffToUpdate`/`SenseDiffToUpdate` and in the `PutBack` methods of `EntryMergeUndo`.
 
 ---
 

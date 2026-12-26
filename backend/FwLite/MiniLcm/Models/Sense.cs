@@ -4,12 +4,25 @@ using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
-public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields
+public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields, IMergeable, IRepointable
 {
     public virtual Guid Id { get; set; }
     [MiniLcmInternal]
     public double Order { get; set; }
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Whatever brings the object back also ends the merge, so that a later delete is an ordinary one again</summary>
+    public DateTimeOffset? DeletedAt
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is null) MergedIntoId = MergedInCommitId = null;
+        }
+    }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? MergedIntoId { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? MergedInCommitId { get; set; }
     public Guid EntryId { get; set; }
     public virtual RichMultiString Definition { get; set; } = new();
     public virtual MultiString Gloss { get; set; } = new();
@@ -45,6 +58,13 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields
         CustomFields?.RemoveReference(id);
     }
 
+    public bool Repoint(Guid fromId, Guid intoId)
+    {
+        if (EntryId != fromId) return false;
+        EntryId = intoId;
+        return true;
+    }
+
     public Sense Copy()
     {
         return new Sense
@@ -53,6 +73,8 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields
             EntryId = EntryId,
             Order = Order,
             DeletedAt = DeletedAt,
+            MergedIntoId = MergedIntoId,
+            MergedInCommitId = MergedInCommitId,
             Definition = Definition.Copy(),
             Gloss = Gloss.Copy(),
             PartOfSpeech = PartOfSpeech?.Copy(),

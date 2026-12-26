@@ -16,6 +16,7 @@ public partial class CrdtMiniLcmApi(
     CrdtVariantTypesApi variantTypesApi,
     CrdtVariantApi variantApi,
     CrdtEntryApi entryApi,
+    CrdtMergeApi mergeApi,
     CrdtSenseApi senseApi,
     CrdtExampleSentenceApi exampleSentenceApi,
     CrdtPictureApi pictureApi,
@@ -28,6 +29,8 @@ public partial class CrdtMiniLcmApi(
 {
     public ProjectData ProjectData => projectService.ProjectData;
     public CrdtProject Project => projectService.Project;
+    /// <summary>What the sync with FieldWorks needs to know and write about merges</summary>
+    public CrdtMergeApi Merges => mergeApi;
 
     #region WritingSystemApi
     public Task<WritingSystems> GetWritingSystems()
@@ -455,6 +458,16 @@ public partial class CrdtMiniLcmApi(
     public async Task DeleteEntry(Guid id)
     {
         await entryApi.DeleteEntry(id);
+    }
+
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        return await mergeApi.MergeEntries(source, target, result, combinedSenses);
+    }
+
+    public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        return await mergeApi.UndoMergeEntries(mergedEntryId);
     }
     #endregion
 

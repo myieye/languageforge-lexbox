@@ -30,10 +30,11 @@ public class CreateSensePictureChange: EditChange<Sense>, ISelfNamedType<CreateS
     public MediaUri MediaUri { get; set; }
     public BetweenPosition? Between { get; set; }
 
-    public override ValueTask ApplyChange(Sense entity, IChangeContext context)
+    public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
+        if (entity is { DeletedAt: not null, MergedIntoId: not null } && !await BringBack(entity, context)) return;
         // Skip creating if this is a duplicate change
-        if (entity.Pictures.Any(pic => pic.Id == PictureId)) return ValueTask.CompletedTask;
+        if (entity.Pictures.Any(pic => pic.Id == PictureId)) return;
         Order = OrderPicker.PickOrder(entity.Pictures, Between);
         var pic = new Picture
         {
@@ -44,6 +45,16 @@ public class CreateSensePictureChange: EditChange<Sense>, ISelfNamedType<CreateS
         };
         entity.Pictures.Add(pic);
         entity.Pictures.Sort(Picture.ComparePictures);
-        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// A picture is part of its sense, and a change can't edit the sense this one was merged into. So that the picture isn't lost,
+    /// the merged sense comes back with that picture, next to the other one.
+    /// </summary>
+    private async ValueTask<bool> BringBack(Sense sense, IChangeContext context)
+    {
+        var mergedInto = await context.GetCurrent<Sense>(await context.FollowMerges(sense.Id));
+        if (mergedInto is not { DeletedAt: null } || mergedInto.Pictures.Any(pic => pic.Id == PictureId)) return false;
+        return await context.BringBack(sense, mergedInto.EntryId);
     }
 }

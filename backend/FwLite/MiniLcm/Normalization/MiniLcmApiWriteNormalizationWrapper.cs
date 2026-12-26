@@ -330,6 +330,16 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         return _api.DeleteEntry(id);
     }
 
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        return await _api.MergeEntries(NormalizeEntry(source), NormalizeEntry(target), NormalizeEntry(result), combinedSenses);
+    }
+
+    public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        return _api.UndoMergeEntries(mergedEntryId);
+    }
+
     public async Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
     {
         return await _api.CreateComplexFormComponent(NormalizeComplexFormComponent(complexFormComponent), position);

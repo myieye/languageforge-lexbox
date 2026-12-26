@@ -1,0 +1,53 @@
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Merging;
+using LcmCrdt.MiniLcmImp;
+using SIL.Harmony.Changes;
+
+namespace LcmCrdt.Tests.Merging;
+
+/// <summary>What an app writes, in one commit, when someone merges two words or undoes that</summary>
+internal static class MergeWriter
+{
+    public static IChange[] Merge(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine = null) =>
+        EntryMerge.MergeEntries(words, source, target, combine);
+
+    /// <summary>The same merge with the change types there were before</summary>
+    public static IChange[] MergeWithOldTypes(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine = null)
+    {
+        List<IChange> changes = [];
+        foreach (var sense in words.Senses.Where(s => s.EntryId == source))
+        {
+            changes.AddRange([
+                new MoveSenseToEntryChange(sense.Id, target, 2),
+                .. words.Components.Where(c => c.ComponentSenseId == sense.Id).Select(c => new MoveComponentWithSenseChange(c.Id))
+            ]);
+            if (combine?.TryGetValue(sense.Id, out var into) is not true) continue;
+            changes.AddRange([
+                .. words.Examples.Where(e => e.SenseId == sense.Id).Select(e => new MoveExampleSentenceToSenseChange(e.Id, into, 2)),
+                .. sense.Pictures.Select(p => new CreateSensePictureChange(p, into)),
+                .. ReplaceLinks(sense.Id, into),
+                new DeleteChange<Sense>(sense.Id)
+            ]);
+        }
+        return [.. changes, .. ReplaceLinks(source, target), new DeleteChange<Entry>(source)];
+
+        IEnumerable<IChange> ReplaceLinks(Guid from, Guid into)
+        {
+            Guid New(Guid id) => id == from ? into : id;
+            foreach (var c in words.Components.Where(c => c.ComplexFormEntryId == from || (c.ComponentSenseId ?? c.ComponentEntryId) == from))
+            {
+                yield return new DeleteChange<ComplexFormComponent>(c.Id);
+                yield return new AddEntryComponentChange(Guid.NewGuid(), c.Order, New(c.ComplexFormEntryId), New(c.ComponentEntryId), c.ComponentSenseId is { } id ? New(id) : null);
+            }
+            foreach (var v in words.Variants.Where(v => v.VariantEntryId == from || (v.MainSenseId ?? v.MainEntryId) == from))
+            {
+                yield return new DeleteChange<Variant>(v.Id);
+                yield return new AddVariantChange(Guid.NewGuid(), New(v.VariantEntryId), New(v.MainEntryId), v.MainSenseId is { } id ? New(id) : null);
+            }
+        }
+    }
+
+    public static async Task<IChange[]> Undo(MergeDevices.Device device, Guid merged) =>
+        (await device.Fixture.GetService<CrdtMergeApi>().PlanUndo(merged)).Changes;
+}

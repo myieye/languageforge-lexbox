@@ -200,6 +200,14 @@
     TypeDiscriminator: jsonPatch:WritingSystem
   },
   {
+    DerivedType: MergeChange<Entry>,
+    TypeDiscriminator: Merge:Entry
+  },
+  {
+    DerivedType: MergeChange<Sense>,
+    TypeDiscriminator: Merge:Sense
+  },
+  {
     DerivedType: MoveExampleSentenceToSenseChange,
     TypeDiscriminator: MoveExampleSentenceToSenseChange
   },
@@ -226,6 +234,26 @@
   {
     DerivedType: ReplaceSemanticDomainChange,
     TypeDiscriminator: ReplaceSemanticDomainChange
+  },
+  {
+    DerivedType: RepointChange<CommentThread>,
+    TypeDiscriminator: Repoint:CommentThread
+  },
+  {
+    DerivedType: RepointChange<ComplexFormComponent>,
+    TypeDiscriminator: Repoint:ComplexFormComponent
+  },
+  {
+    DerivedType: RepointChange<ExampleSentence>,
+    TypeDiscriminator: Repoint:ExampleSentence
+  },
+  {
+    DerivedType: RepointChange<Sense>,
+    TypeDiscriminator: Repoint:Sense
+  },
+  {
+    DerivedType: RepointChange<Variant>,
+    TypeDiscriminator: Repoint:Variant
   },
   {
     DerivedType: SetCustomFieldTextChange<Entry>,
@@ -270,6 +298,18 @@
   {
     DerivedType: SetReversalEntryParentChange,
     TypeDiscriminator: SetParentChange:ReversalEntry
+  },
+  {
+    DerivedType: TakeMergedChange<Entry>,
+    TypeDiscriminator: TakeMerged:Entry
+  },
+  {
+    DerivedType: TakeMergedChange<Sense>,
+    TypeDiscriminator: TakeMerged:Sense
+  },
+  {
+    DerivedType: UndoSenseMergeChange,
+    TypeDiscriminator: UndoSenseMergeChange
   },
   {
     DerivedType: UpdateSensePictureChange,
