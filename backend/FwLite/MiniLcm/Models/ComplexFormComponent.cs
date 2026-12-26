@@ -4,7 +4,7 @@ using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
-public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrderable
+public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrderable, IRepointable
 {
     public static ComplexFormComponent FromEntries(Entry complexFormEntry,
         Entry componentEntry,
@@ -67,6 +67,15 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
     {
         if (ComponentEntryId == id || ComplexFormEntryId == id || ComponentSenseId == id)
             DeletedAt = time;
+    }
+
+    public bool Repoint(Guid fromId, Guid intoId)
+    {
+        if (ComplexFormEntryId != fromId && ComponentEntryId != fromId && ComponentSenseId != fromId) return false;
+        if (ComplexFormEntryId == fromId) ComplexFormEntryId = intoId;
+        if (ComponentEntryId == fromId) ComponentEntryId = intoId;
+        if (ComponentSenseId == fromId) ComponentSenseId = intoId;
+        return true;
     }
 
     public ComplexFormComponent Copy()

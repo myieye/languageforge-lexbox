@@ -157,6 +157,46 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
     private record ChangeWithDependencies(IChange Change, IEnumerable<IChange>? Dependencies = null);
 
+    /// <summary>One word with one of everything, merged into another</summary>
+    private static IEnumerable<ChangeWithDependencies> GetMergeChanges(Entry linkedEntry, IChange createLinkedEntry)
+    {
+        var (source, target) = (new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "merge source" } } }, new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "merge target" } } });
+        var (sourceSense, targetSense) = (new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "merge source" } } }, new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "merge target" } } });
+        IChange createSource = new CreateEntryChange(source), createTarget = new CreateEntryChange(target);
+        yield return new ChangeWithDependencies(createSource);
+        yield return new ChangeWithDependencies(createTarget);
+        var createSourceSense = new CreateSenseChange(sourceSense, source.Id);
+        var createTargetSense = new CreateSenseChange(targetSense, target.Id);
+        yield return new ChangeWithDependencies(createSourceSense, [createSource]);
+        yield return new ChangeWithDependencies(createTargetSense, [createTarget]);
+        var createExample = new CreateExampleSentenceChange(new ExampleSentence { Id = Guid.NewGuid() }, sourceSense.Id);
+        var createComponent = new AddEntryComponentChange(Guid.NewGuid(), 1, linkedEntry.Id, source.Id);
+        var createVariant = new AddVariantChange(Guid.NewGuid(), linkedEntry.Id, source.Id, sourceSense.Id);
+        var createThread = new CreateCommentThreadChange(new CommentThread { Id = Guid.NewGuid(), SubjectId = source.Id, SubjectType = SubjectType.Entry });
+        yield return new ChangeWithDependencies(createExample, [createSourceSense]);
+        yield return new ChangeWithDependencies(createComponent, [createSource, createLinkedEntry]);
+        yield return new ChangeWithDependencies(createVariant, [createSourceSense, createLinkedEntry]);
+        yield return new ChangeWithDependencies(createThread, [createSource]);
+
+        IChange[] moves =
+        [
+            new RepointChange<Sense>(sourceSense.Id, source.Id, target.Id, 2),
+            new RepointChange<ExampleSentence>(createExample.EntityId, sourceSense.Id, targetSense.Id, 2),
+            new RepointChange<ComplexFormComponent>(createComponent.EntityId, source.Id, target.Id),
+            new RepointChange<Variant>(createVariant.EntityId, sourceSense.Id, targetSense.Id),
+            new RepointChange<CommentThread>(createThread.EntityId, source.Id, target.Id),
+        ];
+        IChange[] created = [createTargetSense, createExample, createComponent, createVariant, createThread];
+        foreach (var move in moves) yield return new ChangeWithDependencies(move, created);
+        var mergeSense = new MergeChange<Sense>(sourceSense.Id, targetSense.Id);
+        yield return new ChangeWithDependencies(mergeSense, moves);
+        yield return new ChangeWithDependencies(new TakeMergedChange<Sense>(targetSense.Id, sourceSense.Id), [mergeSense]);
+        yield return new ChangeWithDependencies(new UndoSenseMergeChange(sourceSense.Id, source.Id, targetSense.Id, [Guid.NewGuid()]), [mergeSense]);
+        var mergeEntry = new MergeChange<Entry>(source.Id, target.Id);
+        yield return new ChangeWithDependencies(mergeEntry, [mergeSense]);
+        yield return new ChangeWithDependencies(new TakeMergedChange<Entry>(target.Id, source.Id), [mergeEntry]);
+    }
+
     private static IEnumerable<ChangeWithDependencies> GetAllChanges()
     {
         var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "test entry" } } };
@@ -433,5 +473,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         var closeCommentThreadChange = new SetCommentThreadStatusChange(commentThread.Id, ThreadStatus.Closed, DateTimeOffset.UtcNow);
         yield return new ChangeWithDependencies(closeCommentThreadChange, [createCommentThreadChange]);
+
+        foreach (var change in GetMergeChanges(entry, createEntryChange)) yield return change;
     }
 }

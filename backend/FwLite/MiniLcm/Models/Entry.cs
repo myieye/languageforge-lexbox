@@ -1,10 +1,26 @@
 
+using System.Text.Json.Serialization;
+using MiniLcm.Attributes;
+
 namespace MiniLcm.Models;
 
-public record Entry : IObjectWithId<Entry>
+public record Entry : IObjectWithId<Entry>, IMergeable
 {
     public Guid Id { get; set; }
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Whatever brings the object back also ends the merge, so that a later delete is an ordinary one again</summary>
+    public DateTimeOffset? DeletedAt
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is null) MergedIntoId = MergedInCommitId = null;
+        }
+    }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? MergedIntoId { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? MergedInCommitId { get; set; }
 
     public virtual MultiString LexemeForm { get; set; } = new();
 
@@ -86,6 +102,8 @@ public record Entry : IObjectWithId<Entry>
         {
             Id = Id,
             DeletedAt = DeletedAt,
+            MergedIntoId = MergedIntoId,
+            MergedInCommitId = MergedInCommitId,
             LexemeForm = LexemeForm.Copy(),
             CitationForm = CitationForm.Copy(),
             LiteralMeaning = LiteralMeaning.Copy(),

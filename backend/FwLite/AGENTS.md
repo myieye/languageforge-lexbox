@@ -312,6 +312,10 @@ Changes may reference deleted objects (due to sync timing). Always check:
 if (entity?.DeletedAt is not null) return;
 ```
 
+### ⚠️ Handle Merged References
+
+An entry or sense that was merged into another one is deleted with a `MergedIntoId`. A change that names an entry or sense resolves the id with `context.FollowMerges(id)` first, so that what someone adds offline goes to the remaining one. A new kind of object that points at one implements `IRepointable` and gets a `RepointChange<T>`. If it isn't in `GetReferences()`, also check for it in `MergeChange`. What is stored inside the merged object, like a sense's pictures, is taken over by `TakeMergedChange<T>`, right after the merge in the same commit: a copy made before the merge is in both when the merge does nothing, and FieldWorks refuses the same id twice. For the same reason a merged sense comes back with `UndoSenseMergeChange`, not by clearing `DeletedAt`.
+
 ---
 
 ## 🚨 linq2db and timestamps

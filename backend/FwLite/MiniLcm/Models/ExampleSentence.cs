@@ -5,7 +5,7 @@ using UUIDNext;
 
 namespace MiniLcm.Models;
 
-public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable
+public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable, IRepointable
 {
     public virtual Guid Id { get; set; }
     [MiniLcmInternal]
@@ -27,6 +27,13 @@ public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable
     {
         if (id == SenseId)
             DeletedAt = time;
+    }
+
+    public bool Repoint(Guid fromId, Guid intoId)
+    {
+        if (SenseId != fromId) return false;
+        SenseId = intoId;
+        return true;
     }
 
     public ExampleSentence Copy()
