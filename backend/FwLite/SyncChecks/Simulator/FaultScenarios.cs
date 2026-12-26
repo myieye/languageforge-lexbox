@@ -267,6 +267,7 @@ public class FaultScenarios : IAsyncLifetime
     [InlineData(CrashPoint.Published)]
     public async Task TheServerIsRolledBackAndUpdatedAgain_AndTheSameWordIsEdited(CrashPoint? killedAt)
     {
+        await Start();
         await EditOnBothSides();
         await _world.Sync(FwLite);
         await _world.Sync(X);
