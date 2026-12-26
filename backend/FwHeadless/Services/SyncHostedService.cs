@@ -74,6 +74,7 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        DeleteUnrecordedMerges();
         await foreach (var projectId in _projectsToSync.Reader.ReadAllAsync(stoppingToken))
         {
             MarkSyncStarted(projectId);
@@ -106,6 +107,24 @@ public class SyncHostedService(IServiceProvider services, ILogger<SyncHostedServ
             // Only our own database has what was merged, so it's up to the scheduler to try again
             if (result.Status == SyncJobStatusEnum.CrdtSyncFailed)
                 services.GetRequiredService<HarmonySyncScheduler>().RequestSync(projectId);
+        }
+    }
+
+    /// <summary>What is left of merges that were killed. A project may not be synced again for months.</summary>
+    private void DeleteUnrecordedMerges()
+    {
+        try
+        {
+            using var scope = services.CreateScope();
+            var config = scope.ServiceProvider.GetRequiredService<IOptions<FwHeadlessConfig>>().Value;
+            var pendingMergeService = scope.ServiceProvider.GetRequiredService<PendingMergeService>();
+            foreach (var projectId in config.HeadlessHarmonyProjectIds())
+                pendingMergeService.DeleteUnrecorded(config.GetFwDataProject(projectId));
+        }
+        catch (Exception e)
+        {
+            // Must not keep FwHeadless from starting. The next start or sync tries again
+            logger.LogWarning(e, "Failed to delete unfinished merges");
         }
     }
 
@@ -425,6 +444,10 @@ public class SyncWorker(
         var fwDataProject = fwdataApi.Project;
         SyncResult result;
         PendingMerge? pendingMerge = null;
+        using var deleteUnrecorded = Defer.Action(() =>
+        {
+            if (pendingMerge is null) DeleteUnrecordedMerge(fwDataProject);
+        });
         await using (var fork = await projectsService.CreateFork(crdtProject, pendingMergeService.NewForkPath(fwDataProject), FieldWorksClientId))
         {
             using var stampFieldWorks = StampFieldWorks(fork.Services);
@@ -483,6 +506,19 @@ public class SyncWorker(
         return await PublishAndFinish(pendingMerge, fwDataProject) ?? new SyncJobResult(result);
     }
 
+    private void DeleteUnrecordedMerge(FwDataProject fwDataProject)
+    {
+        try
+        {
+            pendingMergeService.DeleteUnrecorded(fwDataProject);
+        }
+        catch (Exception e)
+        {
+            // Must not hide why the merge failed
+            logger.LogWarning(e, "Failed to delete an unfinished merge, the next sync will do it");
+        }
+    }
+
     /// <summary>
     /// Gives a merge that FieldWorks already has to everyone else: the fork sends it to Lexbox, and our own database gets it from there.
     /// If that fails, our own database gets it from the fork, and the <see cref="HarmonySyncScheduler"/> sends it.
@@ -499,13 +535,13 @@ public class SyncWorker(
             {
                 await fork.Services.GetRequiredService<CrdtSyncService>().SyncHarmonyProject();
                 await crdtSyncService.SyncHarmonyProject();
-                await EnsureMergeArrived(pendingMerge, fork.Services);
+                await EnsureMergeArrived(pendingMerge, fork.Services, services);
             }
             catch (Exception e)
             {
                 logger.LogError(e, "Lexbox didn't get the merge {MergeId}, it will be sent later", pendingMerge.Id);
                 await crdtSyncService.SyncWithFork(fork.Services.GetRequiredService<DataModel>());
-                await EnsureMergeArrived(pendingMerge, fork.Services);
+                await EnsureMergeArrived(pendingMerge, fork.Services, services);
                 failure = new SyncJobResult(SyncJobStatusEnum.CrdtSyncFailed, $"FieldWorks has the changes, but Lexbox doesn't have them yet: {e.Message}");
             }
         }
@@ -514,9 +550,9 @@ public class SyncWorker(
     }
 
     // Harmony decides by time and client which commits to send, so it could leave some out without saying so
-    private async Task EnsureMergeArrived(PendingMerge pendingMerge, IServiceProvider forkServices)
+    internal static async Task EnsureMergeArrived(PendingMerge pendingMerge, IServiceProvider forkServices, IServiceProvider ourServices)
     {
-        var missing = (await GetMergeCommits(forkServices)).Except(await GetMergeCommits(services)).Count();
+        var missing = (await GetMergeCommits(forkServices)).Except(await GetMergeCommits(ourServices)).Count();
         if (missing > 0) throw new InvalidOperationException($"{missing} commits of the merge {pendingMerge.Id} didn't arrive");
     }
 
@@ -533,11 +569,14 @@ public class SyncWorker(
     {
         FinishInterruptedSave(fwDataProject);
         var pendingMerge = await pendingMergeService.Get(fwDataProject);
+        // A Harmony sync leaves that to the next full sync too
+        var outdatedMerge = !onlyHarmony && pendingMerge?.IsOutdated is true ? pendingMerge : null;
+        if (outdatedMerge is not null) pendingMerge = null;
         // Then there is nothing left to do here, only in our Harmony database
         if (pendingMerge?.Sent is true) pendingMerge = null;
         // A Harmony sync leaves it to the next full sync, so that it works even if the merge can't be sent
         var leavePendingMerge = onlyHarmony && pendingMerge is not null;
-        if (!leavePendingMerge && pendingMerge?.MayBeSaved(fwDataProject) is false)
+        if (!leavePendingMerge && pendingMerge is not null && await PendingMergeService.WasNeverSaved(fwDataProject, pendingMerge))
         {
             // Must happen before a Send/Receive: that could commit something else with the id of this merge
             logger.LogWarning("The merge {MergeId} from {StartedAt} was never saved to FwData, starting over", pendingMerge.Id, pendingMerge.StartedAt);
@@ -551,8 +590,8 @@ public class SyncWorker(
             {
                 logger.LogInformation("No Send/Receive before the Harmony sync, because the merge {MergeId} is pending", pendingMerge!.Id);
             }
-            // A pending merge may not be committed yet, which isn't counted
-            else if (pendingMerge is null && await srService.PendingCommitCountBothWays(fwDataProject, projectCode) == 0)
+            // A pending or outdated merge may not be committed yet, which isn't counted
+            else if (pendingMerge is null && outdatedMerge is null && await srService.PendingCommitCountBothWays(fwDataProject, projectCode) == 0)
             {
                 logger.LogInformation("No Send/Receive needed before CRDT sync as there are no pending commits");
             }
@@ -628,6 +667,7 @@ public class SyncWorker(
         // Before a pending merge is given up: it may be in the newest repo, which can still come back
         if (!onlyHarmony) await CheckRepoAfterReset(fwDataProject);
         if (pendingMerge is not null && !leavePendingMerge) await MarkSentOrAbandon(pendingMerge, fwDataProject);
+        if (outdatedMerge is not null) pendingMergeService.SetAside(fwDataProject, outdatedMerge);
 
         var fwdataApi = fwDataFactory.GetFwDataMiniLcmApi(fwDataProject, true);
         return fwdataApi;

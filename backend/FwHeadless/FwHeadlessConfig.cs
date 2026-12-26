@@ -56,6 +56,7 @@ public class FwHeadlessConfig
     ///       │   └── ...other FW data files
     ///       ├── crdt.sqlite                     ← FwHeadlessConfig.GetCrdtFile()
     ///       ├── pending_merge/                  ← the fork of the current merge, or of one that is still to be finished, see PendingMergeService
+    ///       ├── pending_merge_outdated_*/       ← merges that weren't finished, because the project was synced without them after a rollback
     ///       └── {FwDataSubFolder}_snapshot.json
     /// </summary>
     public string GetProjectFolder(string projectCode, Guid projectId)
