@@ -2,8 +2,11 @@ using SIL.Harmony.Config;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SIL.Harmony.Core;
@@ -39,6 +42,29 @@ public partial class MigrationTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await _helper.DisposeAsync();
+    }
+
+    /// <summary>Between any two migrations of an old project. The rebuild comes after them, so it has to happen after the recovery.</summary>
+    [Theory]
+    [InlineData("AddSemanticDomainExtendedFields")]
+    [InlineData("HarmonyCheckpointsAndModelVersions")]
+    [InlineData("RemoveCommitHashChain")]
+    public async Task AnAppKilledBetweenMigrations_MigratesAndRebuildsOnTheNextStart(string lastMigration)
+    {
+        await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2, async dbContext =>
+        {
+            var migration = dbContext.Database.GetMigrations().Single(m => m.EndsWith($"_{lastMigration}"));
+            await dbContext.GetService<IMigrator>().MigrateAsync(migration);
+            await dbContext.Database.ExecuteSqlRawAsync(
+                """INSERT INTO "__EFMigrationsLock" ("Id", "Timestamp") VALUES (1, '2020-01-01 00:00:00+00:00')""");
+        });
+
+        await using var dbContext = await _helper.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        (await dbContext.Database.GetPendingMigrationsAsync()).Should().BeEmpty();
+        var stored = await _helper.Services.GetRequiredService<DataModel>().GetLocalState<JsonNode>("harmony:modelVersions");
+        stored!["Version"]!.GetValue<int>().Should().Be(_helper.Services.GetRequiredService<IOptions<HarmonyConfig>>().Value.CurrentModelVersion);
+        var entries = await _helper.Services.GetRequiredService<IMiniLcmApi>().GetEntries().ToArrayAsync();
+        entries.Should().NotBeEmpty();
     }
 
     [Theory]

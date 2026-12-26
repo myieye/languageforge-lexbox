@@ -15,7 +15,12 @@ public static class TestingKernel
             .AddTestFwDataBridge(mockFwProjectLoader)
             .AddFwLiteProjectSync()
             .Configure<FwDataBridgeConfig>(c => c.ProjectsFolder = Path.Combine(".", projectName, "FwData"))
-            .Configure<LcmCrdtConfig>(c => c.ProjectPath = Path.Combine(".", projectName, "LcmCrdt"))
+            .Configure<LcmCrdtConfig>(c =>
+            {
+                c.ProjectPath = Path.Combine(".", projectName, "LcmCrdt");
+                // as in FwHeadless, or a saved project with other model versions than ours is tested without its upgrade
+                c.ThrowOnModelVersionReconcileFailure = true;
+            })
             .AddLogging(builder => builder.AddDebug()
                 .SetMinimumLevel(LogLevel.Warning));
     }
