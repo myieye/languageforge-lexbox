@@ -18,8 +18,7 @@ namespace Testing.FwHeadless.Services;
 /// After each sync, everyone must have what a much simpler model says.
 /// The output of a failure has the seed. To run only that one, or many others, set RANDOM_SYNC_SEEDS, for example to 7 or 1000-1200.
 /// </summary>
-[Collection(nameof(CustomFieldSimulationCollection))]
-public class RandomCustomFieldSyncTests(SyncSimulationTemplate template, ITestOutputHelper output)
+public class RandomCustomFieldSyncTests(SyncSimulationTemplate template, ITestOutputHelper output) : IClassFixture<SyncSimulationTemplate>
 {
     [Fact]
     public async Task EveryoneEndsUpWithWhatTheModelSays()
