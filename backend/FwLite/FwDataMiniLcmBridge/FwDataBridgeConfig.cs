@@ -43,8 +43,7 @@ public class FwDataBridgeConfig
 
     /// <summary>
     /// Off until the sync compares custom fields: then entries come with null <see cref="MiniLcm.Models.Entry.CustomFields"/>,
-    /// which the sync takes as "not known". Reading them also makes liblcm write an empty element for an unused field
-    /// the next time it saves the object.
+    /// which the sync takes as "not known".
     /// </summary>
     public bool ReadCustomFieldValues { get; set; } = false;
 
