@@ -129,7 +129,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var (sensesBefore, sensesMerged, sensesEdited) = (Senses(snapshot), Senses(merged), Senses(edited));
         return [.. fwData.Select(entry =>
         {
-            var copy = entry with { Note = entry.Note.Copy(), LiteralMeaning = entry.LiteralMeaning.Copy(), CustomFields = entry.CustomFields?.Copy(), Senses = [.. entry.Senses.Select(s => s.Copy())] };
+            var copy = entry with { LexemeForm = entry.LexemeForm.Copy(), CitationForm = entry.CitationForm.Copy(), Note = entry.Note.Copy(), LiteralMeaning = entry.LiteralMeaning.Copy(), CustomFields = entry.CustomFields?.Copy(), Senses = [.. entry.Senses.Select(s => s.Copy())] };
             var isChanged = false;
             var isMergedToo = merges.Entries.Any(m => m.Value == entry.Id && entriesEdited.GetValueOrDefault(m.Key) is { MergedIntoId: not null });
             foreach (var id in From(merges.Entries, entry.Id))
