@@ -27,6 +27,8 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         using var project = projects.StoppedDuringAMerge.Copy();
         project.Hg("parents -T x").Should().Be("xx", "it should have stopped with an uncommitted merge");
         if (olderVersion) File.Delete(project.UnfinishedSendReceive);
+        // Of a process on another machine: hg only removes a lock by itself if it can see that the process is gone
+        else File.CreateSymbolicLink(Path.Combine(project.FwData.ProjectFolder, ".hg", "wlock"), "another-pod:1");
 
         (await project.Recover()).Should().BeTrue();
 
@@ -44,6 +46,26 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         (await project.SendReceive()).Output.Should().NotContain("Sync success");
         await File.WriteAllTextAsync(hgrc, settings);
         project.Hg("parents -T x").Should().Be("xx", "the merge should still be there");
+
+        (await project.Recover()).Should().BeTrue();
+
+        project.ShouldHaveDroppedTheMerge();
+    }
+
+    /// <summary>Here hg drops the merge, and then the project file can't be rebuilt, for example because the disk is full</summary>
+    [Fact]
+    public async Task TheProjectFileIsRebuilt_WhenThatFailedAfterAFailedMerge()
+    {
+        using var project = projects.BothSidesEdited.Copy();
+        var modelVersion = Path.Combine(project.FwData.ProjectFolder, "FLExProject.ModelVersion");
+        var rebuilds = 0;
+        (await project.SendReceive(new MessageProgress(message =>
+        {
+            if (message.StartsWith("Rebuild project file") && ++rebuilds == 2) File.Move(modelVersion, modelVersion + ".hidden");
+        }))).Output.Should().NotContain("Sync success");
+        rebuilds.Should().Be(2);
+        File.Move(modelVersion + ".hidden", modelVersion);
+        await File.WriteAllTextAsync(project.FwData.FilePath, "<languageproject");
 
         (await project.Recover()).Should().BeTrue();
 
@@ -118,7 +140,7 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
     {
         using var project = projects.StoppedDuringAMerge.Copy();
         // As if our change had been committed before this Send/Receive. Then hg is where it was when that started, once the merge is dropped.
-        await File.WriteAllTextAsync(project.UnfinishedSendReceive, project.Hg("log -r p1(.) -T {node}"));
+        await File.WriteAllTextAsync(project.UnfinishedSendReceive, project.Hg("log -r . -T {node}"));
         await File.WriteAllTextAsync(project.FwData.FilePath, "<languageproject");
 
         using var stoppedAgain = await project.StopAt("Processing data model version number", progress => project.Recover(progress: progress));

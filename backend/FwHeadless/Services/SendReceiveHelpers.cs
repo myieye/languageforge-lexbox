@@ -362,12 +362,11 @@ public static class SendReceiveHelpers
         if (commitMessage is not null) flexBridgeOptions["commitMessage"] = commitMessage;
 
         var unfinished = UnfinishedSendReceivePath(project.ProjectFolder);
-        // If there still is one, an earlier Send/Receive has failed, and hg may have moved on since then
-        if (Directory.Exists(Path.GetDirectoryName(unfinished)) && !File.Exists(unfinished)
+        if (Directory.Exists(Path.GetDirectoryName(unfinished))
             && (await CheckedOutRevisions(project.ProjectFolder, progress ?? new NullProgress())).FirstOrDefault() is { } revision)
         {
             await File.WriteAllTextAsync($"{unfinished}.tmp", revision);
-            File.Move($"{unfinished}.tmp", unfinished);
+            File.Move($"{unfinished}.tmp", unfinished, overwrite: true);
         }
         LfMergeBridgeResult result;
         // Open while this runs, which keeps a recovery away. If the process is killed, that ends too.
