@@ -97,18 +97,19 @@ public class MergeEntriesTests : MergeEntriesTestsBase
     }
 
     /// <summary>
-    /// The texts of the merged one go with it, except those that the caller chooses. A new kind of text needs a rule here, in <see cref="EntryMergeUndo"/> and in MergedTexts:
-    /// custom fields are joined, because no screen shows them yet, so nobody could choose. Without a rule they are lost in a project without FieldWorks.
+    /// The texts of the merged one go with it, except those that the caller chooses. A new kind of text needs a rule here, in <see cref="EntryMergeUndo"/> and in MergedTexts.
+    /// Without a rule they are lost in a project without FieldWorks.
     /// </summary>
     [Fact]
     public void EveryPropertyOfAMergedEntryOrSense_HasARule()
     {
         string[] chosen = ["LexemeForm", "CitationForm", "LiteralMeaning", "Note", "MorphType", "Gloss", "Definition", "PartOfSpeech", "PartOfSpeechId"];
+        string[] joinedUnlessChosen = ["CustomFields"]; // CustomTextMerge
         string[] fromBoth = ["Senses", "Components", "ComplexForms", "ComplexFormTypes", "VariantOf", "Variants", "PublishIn", "SemanticDomains", "ExampleSentences", "Pictures"];
         string[] ofTheObject = ["Id", "DeletedAt", "MergedIntoId", "MergedInCommitId", "HomographNumber", "Order", "EntryId"];
 
         new[] { typeof(Entry), typeof(Sense) }.SelectMany(t => t.GetProperties()).Where(p => p.CanWrite).Select(p => p.Name).Distinct()
-            .Should().BeEquivalentTo([.. chosen, .. fromBoth, .. ofTheObject]);
+            .Should().BeEquivalentTo([.. chosen, .. joinedUnlessChosen, .. fromBoth, .. ofTheObject]);
     }
 
     [Fact]
