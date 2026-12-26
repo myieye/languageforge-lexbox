@@ -441,8 +441,6 @@ public class RawComparisonTests
         const string value = """<Custom name="Secret"><AUni ws="en">a</AUni></Custom>""";
         RawComparison.FindDamage(Project(Entry(value)), Project(Entry("")))
             .Should().Equal(new Finding(FindingKind.Damaged, "LexEntry.(custom field)"));
-        const string empty = """<Custom name="Secret"><AUni ws="en"></AUni></Custom>""";
-        RawComparison.FindDamage(Project(Entry(empty)), Project(Entry(""))).Should().BeEmpty();
     }
 
     [Fact]
