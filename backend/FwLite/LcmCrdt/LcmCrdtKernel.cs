@@ -144,7 +144,7 @@ public static class LcmCrdtKernel
     /// Pools are keyed by the exact connection string, so clearing a project's pool must use this string too:
     /// the builder quotes a path with a space, so a hand-built string would name a different (empty) pool.
     /// </summary>
-    internal static string DbConnectionString(string dbPath) =>
+    public static string DbConnectionString(string dbPath) =>
         new SqliteConnectionStringBuilder { DataSource = dbPath }.ConnectionString;
 
     public static void ConfigureDbOptions(IServiceProvider provider, DbContextOptionsBuilder builder)
