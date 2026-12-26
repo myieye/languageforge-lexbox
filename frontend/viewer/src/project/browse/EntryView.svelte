@@ -13,7 +13,6 @@
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
   import {copy, EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
-  import {createEntryOptions} from '$lib/create-entry-options';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {findFirstTabbable} from '$lib/utils/tabbable';
@@ -103,13 +102,23 @@
     }
   });
 
+  let deleted = $state(false);
   const historyService = useHistoryService();
   const restoreEntry = useRestoreEntry();
   // Also for an entry that was deleted before it was opened, e.g. through a link
+  const deletedId = $derived(deleted || (!entryResource.loading && !entryResource.current) ? dedupedEntryId : undefined);
   const deletedEntry = resource(
-    () => deleted || (!entryResource.loading && !entryResource.current) ? dedupedEntryId : undefined,
+    () => deletedId,
     async (id) => id ? historyService.getDeletedEntry(id) : undefined,
   );
+  // A sync may have sent the deletion. Not refetch(): its loading state would take the Restore button off the screen.
+  eventBus.onSync(() => {
+    const id = deletedId;
+    if (!id) return;
+    void historyService.getDeletedEntry(id).then(found => {
+      if (found && id === deletedId) deletedEntry.mutate(found);
+    });
+  });
 
   async function restore() {
     const id = entryId;
@@ -121,7 +130,7 @@
       // text that was typed when the entry was deleted elsewhere, so it was never saved
       if (before && onScreen) restored = await miniLcmApi.updateEntry(before, onScreen);
     } else if (onScreen) {
-      restored = await miniLcmApi.createEntry(onScreen, createEntryOptions.asIs);
+      restored = await restoreEntry(id, onScreen);
     } else return;
     if (id === entryId) setEntry(restored);
   }
@@ -142,7 +151,6 @@
   }
   const sticky = $derived(dictionaryPreview === 'sticky');
 
-  let deleted = $state(false);
   const showCommentDialog = $derived(showComments && features.comments);
 
   const entryUnreadResource = resource(

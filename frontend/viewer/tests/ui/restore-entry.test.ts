@@ -1,6 +1,10 @@
 import {expect, test, type Page} from '@playwright/test';
-import type {ICreateEntryOptions} from '$lib/dotnet-types';
+import type {ICreateEntryOptions, IEntry} from '$lib/dotnet-types';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
+import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
+import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
+import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
+import {ProjectDataFormat} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ProjectDataFormat';
 import {DemoProjectPage} from './demo-project.page';
 
 // The demo has no history, like a FieldWorks project, so this restores the copy on the screen
@@ -19,24 +23,38 @@ test('an entry deleted while it is open can be restored', async ({page}) => {
 });
 
 /** Deletes the entry and gives the demo a history that can bring it back as it was then. */
-async function deleteWithHistory(page: Page, entryId: string) {
-  await page.evaluate(async (id) => {
+async function deleteWithHistory(page: Page, entryId: string, {synced = true} = {}) {
+  await page.evaluate(async ({id, synced}) => {
     const {demoApi, setHistoryService} = window.__PLAYWRIGHT_UTILS__;
     const saved = structuredClone((await demoApi.getEntry(id))!);
     let deleted = true;
+    window.addEventListener('deletion-sent', () => synced = true);
     // Do what the backend does with a deleted entry
     const [getEntry, updateEntry] = [demoApi.getEntry.bind(demoApi), demoApi.updateEntry.bind(demoApi)];
     demoApi.getEntry = async (entryId) => deleted && entryId === id ? undefined! : getEntry(entryId);
     demoApi.updateEntry = (before, after) => deleted ? Promise.reject(new Error('Not found')) : updateEntry(before, after);
     setHistoryService({
-      getDeletedEntry: () => Promise.resolve(deleted ? {entry: saved, deletionSynced: true} : undefined),
+      getDeletedEntry: () => Promise.resolve(deleted ? {entry: saved, deletionSynced: synced} : undefined),
       restoreEntry: async () => {
         deleted = false;
         return {entry: await demoApi.createEntry(structuredClone(saved), {} as ICreateEntryOptions), leftOut: []};
       },
     } as unknown as IHistoryServiceJsInvokable);
     await demoApi.deleteEntry(id);
-  }, entryId);
+  }, {id: entryId, synced});
+}
+
+/** What the backend does when a sync has sent the deletion */
+async function sendDeletion(page: Page) {
+  await page.evaluate(({type, projectEvent, status, dataFormat}) => {
+    window.dispatchEvent(new Event('deletion-sent'));
+    const {projectName} = window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {projectName: string};
+    window.lexbox.EventBus!.notifyEvent({
+      type: projectEvent, isGlobal: true,
+      project: {name: projectName, dataFormat},
+      event: {type, isGlobal: false, status},
+    } as IProjectEvent);
+  }, {type: FwEventType.Sync, projectEvent: FwEventType.ProjectEvent, status: SyncStatus.Success, dataFormat: ProjectDataFormat.Harmony});
 }
 
 test('text that was typed but not saved when the entry was deleted is kept', async ({page}) => {
@@ -77,6 +95,93 @@ test('an entry that was deleted before it is opened can be restored', async ({pa
 
   await expect(page.getByText(/This word was deleted/)).toBeHidden();
   await projectPage.entryView.waitForEntryLoaded();
+});
+
+for (const opened of ['before', 'after']) {
+  test(`the note about FieldWorks appears once a sync has sent the deletion of an entry opened ${opened} it`, async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+    await projectPage.selectEntryByFilter(headword);
+    if (opened === 'after') await page.getByRole('button', {name: 'Dashboard'}).click();
+    await deleteWithHistory(page, entryId, {synced: false});
+    if (opened === 'after') await page.goBack();
+
+    const restore = page.getByRole('button', {name: 'Restore'});
+    await expect(restore).toBeVisible();
+    await expect(page.getByText(/may be gone/)).toBeHidden();
+    await restore.focus();
+
+    await sendDeletion(page);
+    await expect(page.getByText(/may be gone/)).toBeVisible();
+    await expect(restore).toBeFocused();
+  });
+}
+
+/** Deletes through the menu of the word's row */
+async function deleteFromList(page: Page, projectPage: DemoProjectPage, headword: string) {
+  await projectPage.entriesList.filterByText(headword);
+  await projectPage.entriesList.entryWithText(headword).click({button: 'right'});
+  await page.getByRole('menuitem', {name: 'Delete Word'}).click();
+  await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
+}
+
+function notice(page: Page) {
+  return page.locator('[data-sonner-toast]').filter({hasText: 'was deleted'});
+}
+
+test('a word deleted from the list can be restored from the notice, also on another page', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {id} = await projectPage.api.createEntryWithForms({seh: 'qdeleted'});
+  await deleteFromList(page, projectPage, 'qdeleted');
+  await expect(notice(page)).toContainText('qdeleted');
+  await expect(projectPage.entriesList.entryRows.filter({hasText: 'qdeleted', hasNotText: 'Add to dictionary'})).toHaveCount(0);
+  const stored = () => page.evaluate(async id => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))?.lexemeForm.seh, id);
+  expect(await stored()).toBeUndefined();
+
+  await page.getByRole('button', {name: 'Dashboard'}).click();
+  await notice(page).getByRole('button', {name: 'Restore'}).dblclick();
+  await expect(notice(page)).toHaveCount(0);
+  await expect(page.getByText(/qdeleted.* was restored/)).toHaveCount(1);
+  expect(await stored()).toBe('qdeleted');
+  await page.getByRole('button', {name: 'Browse'}).click();
+  await projectPage.entriesList.filterByText('qdeleted');
+  await expect(projectPage.entriesList.entryWithText('qdeleted')).toBeVisible();
+});
+
+test('the notice goes when the word is restored elsewhere, and when the project is closed', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  for (const word of ['qnoticea', 'qnoticeb']) await projectPage.api.createEntryWithForms({seh: word});
+  await projectPage.selectEntryByFilter('qnoticea');
+  await deleteFromList(page, projectPage, 'qnoticea');
+  await expect(notice(page)).toBeVisible();
+  await page.locator('header, [role="alert"]').getByRole('button', {name: 'Restore'}).first().click();
+  await expect(notice(page)).toHaveCount(0);
+
+  await deleteFromList(page, projectPage, 'qnoticeb');
+  await expect(notice(page)).toBeVisible();
+  await page.getByRole('button', {name: 'Close Dictionary'}).click();
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test('only the last deletion has a notice, and it goes when another window restores the word', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  await projectPage.api.createEntryWithForms({seh: 'qnoticea'});
+  const {id} = await projectPage.api.createEntryWithForms({seh: 'qnoticeb'});
+  for (const word of ['qnoticea', 'qnoticeb']) {
+    await deleteFromList(page, projectPage, word);
+    await expect(notice(page).filter({hasText: word})).toBeVisible();
+  }
+  await expect(notice(page)).toHaveCount(1);
+
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
+    id, lexemeForm: {seh: 'qnoticeb'}, citationForm: {}, literalMeaning: {}, note: {}, morphType: 'Stem', homographNumber: 0,
+    senses: [], components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+  } as unknown as IEntry, {} as ICreateEntryOptions), id);
+  await expect(notice(page)).toHaveCount(0);
 });
 
 test.describe('on a phone', () => {

@@ -16,6 +16,7 @@
   import {useIdleService} from '$lib/services/idle-service';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectContext} from '$project/project-context.svelte';
+  import {watchOpenNotice} from '$lib/restore/open-notice';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
@@ -38,6 +39,7 @@
   onMount(() => {
     onloaded(true);
   });
+  watchOpenNotice();
   let open = $state(true);
   const {base} = useRouter();
   const location = useLocation();

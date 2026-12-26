@@ -56,8 +56,9 @@ again afterwards.
 
 ## I deleted a word by mistake. Can I get it back?
 
-Yes, if you can edit the project. Open **Activity**, choose the line that says the word was
-deleted, and choose **Restore**. The word comes back with its meanings, example sentences and links
+Yes, if you can edit the project. When you delete a word from the word list, a message says so. Choose
+**Restore** in it. If the message is gone, open **Activity**, choose the line that says the word was
+deleted, and choose **Restore** there. The word comes back with its meanings, example sentences and links
 to other words, and with any changes that others made to it in the meantime. If you open a
 link to a deleted word, **Restore** is offered there too.
 
@@ -71,7 +72,9 @@ Some things may not come back:
   only after you restored the word. Ask them to add it again.
 
 If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
-You can only choose **Restore** while the deleted word is still open. It adds the word again with
+You can only choose **Restore** while the deleted word is still open, or in the message after you
+deleted it from the word list. That message goes when you delete
+another word or close the project. **Restore** adds the word again with
 what FieldWorks Lite shows. Everything that only FieldWorks Classic knows is lost, such as
 pronunciations, grammar notes, the creation date and links from texts. To get
 that back, use a FieldWorks backup from before the deletion.
