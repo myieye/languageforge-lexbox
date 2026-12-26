@@ -9,8 +9,11 @@ namespace LcmCrdt.Tests;
 
 /// <summary>Experiment: why is every search compiled again at the end of a long test run?</summary>
 [Collection("Performance")]
-public class ZzScratchTests(ITestOutputHelper o)
+public class ZzScratchTests(ITestOutputHelper output)
 {
+    private readonly Log o = new(output);
+    private class Log(ITestOutputHelper output) { public void WriteLine(string s) { output.WriteLine(s); File.AppendAllText("/tmp/probe.txt", s + "\n"); } }
+
     private static readonly BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
     private static object? Field(object x, string name) => x.GetType().GetField(name, Any)!.GetValue(x);
 
@@ -48,7 +51,11 @@ public class ZzScratchTests(ITestOutputHelper o)
         try
         {
             await Measure("as is", null);
-            await Measure("cap 100", 100);
+            // As after many hits: every stored query may stay for 12 hours, and the cache is full
+            var buckets = ((IEnumerable)Field(QueryCache.Default, "_cache")!).Cast<object>().Select(p => p.GetType().GetProperty("Value")!.GetValue(p)!).ToArray();
+            var entries = buckets.SelectMany(b => ((IEnumerable)Field(b, "Entries")!).Cast<object>()).ToArray();
+            foreach (var e in entries) e.GetType().GetField("ExpiresAtTicks", Any)!.SetValue(e, Stopwatch.GetTimestamp() + 12L * 3600 * Stopwatch.Frequency);
+            await Measure("full of hot queries", entries.Length);
         }
         finally { QueryCache.Default.MaxEntriesOverride = null; }
     }

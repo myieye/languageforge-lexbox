@@ -81,5 +81,7 @@ jobs:
         env:
           TZ: America/New_York
           SYNC_CHECKS_CACHE: ${{ runner.temp }}/sync-checks
-        run: dotnet test FwLiteCore.slnf --logger GitHubActions --logger "console;verbosity=normal" --no-build -p:BuildAndroid=false --filter "Category!=Benchmark&${{ matrix.tests }}"
-
+        run: dotnet test FwLiteCore.slnf --logger GitHubActions --no-build -p:BuildAndroid=false --filter "Category!=Benchmark&${{ matrix.tests }}"
+      - name: Probe
+        if: always()
+        run: cat /tmp/probe.txt
