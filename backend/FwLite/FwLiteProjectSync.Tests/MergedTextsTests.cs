@@ -32,17 +32,18 @@ public class MergedTextsTests
 
     /// <summary>FieldWorks merged the two. In Lite, somebody merged them as well and joined the texts, or only changed the text of the one that stays</summary>
     [Theory]
-    [InlineData("dog", "dog cat", "dog, cat", "dog, cat")]
-    [InlineData("dog", "dog; cat; cow", "cow and cat and dog", "cow and cat and dog")]
-    [InlineData("dog", "dog; cat", "cats", "cats; cat")]
-    [InlineData("dog", "dog; cat", "concat, my cat", "concat, my cat")]
-    [InlineData("dog", "dog; cat; cow", "dog; cat", "dog; cat; cow")]
-    public void TheOwnText_TakesThePlaceOfAJoinedOne_ThatItHasAllOf(string before, string merged, string edited, string expected)
+    [InlineData(true, "dog", "dog cat", "dog, cat", "dog, cat")]
+    [InlineData(true, "dog", "dog; cat; cow", "cow and cat and dog", "cow and cat and dog")]
+    [InlineData(true, "dog", "dog; cat", "cats", "cats; cat")]
+    [InlineData(true, "dog", "dog; cat", "concat, my cat", "concat, my cat")]
+    [InlineData(true, "dog", "dog; cat; cow", "dog; cat", "dog; cat; cow")]
+    [InlineData(false, "dog", "dog; cat", "my cat", "my cat; cat")]
+    public void TheOwnText_TakesThePlaceOfAJoinedOne_ThatItHasAllOf(bool mergedInLite, string before, string merged, string edited, string expected)
     {
         static Sense Of(string text) => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = text }, Definition = new() { ["en"] = new RichString(text, "en") } };
         var (own, fwData) = (Of(before), Of(merged));
 
-        MergedTexts.CarryOver(new(own, Of(edited)), new MergedTexts.Target<Sense>(own, Of(merged), fwData));
+        MergedTexts.CarryOver(new(own, Of(edited), mergedInLite), new MergedTexts.Target<Sense>(own, Of(merged), fwData));
 
         fwData.Gloss["en"].Should().Be(expected);
         fwData.Definition["en"].GetPlainText().Should().Be(expected);
