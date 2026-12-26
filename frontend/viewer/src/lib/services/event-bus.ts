@@ -182,6 +182,10 @@ export class ProjectEventBus {
     this.notifyProjectEvent({readStatusOnly, type: FwEventType.CommentsChanged, isGlobal: false} satisfies ICommentsChangedEvent);
   }
 
+  public notifyWritingSystemsChanged() {
+    this.notifyProjectEvent({type: FwEventType.WritingSystemsChanged, isGlobal: false});
+  }
+
   private notifyProjectEvent<T extends IFwEvent>(event: T) {
     this.eventBus.notifyEvent({
       type: FwEventType.ProjectEvent,
@@ -231,6 +235,13 @@ export class ProjectEventBus {
       if (isPartsOfSpeechChangedEvent(event)) {
         callback(event);
       }
+    });
+  }
+
+  // One callback per sync that brought any; consumers re-query.
+  public onWritingSystemsChanged(callback: () => void) {
+    this.onProjectEvent(event => {
+      if (event.type === FwEventType.WritingSystemsChanged) callback();
     });
   }
 

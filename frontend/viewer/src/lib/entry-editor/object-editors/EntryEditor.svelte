@@ -268,7 +268,7 @@
 <div class="flex min-h-0 gap-4">
   <Editor.Root bind:ref bind:this={editor} class="min-w-0 flex-1">
     <Editor.Grid bind:ref={editorElem}>
-      <EntryEditorPrimitive bind:entry {readonly} {autofocus} {modalMode} onchange={(entry) => onchange?.({entry})} />
+      <EntryEditorPrimitive bind:entry {readonly} {autofocus} {modalMode} offerAudio={!modalMode} onchange={(entry) => onchange?.({entry})} />
 
     {#if showSenses}
       {#each entry.senses as sense, i (sense.id)}

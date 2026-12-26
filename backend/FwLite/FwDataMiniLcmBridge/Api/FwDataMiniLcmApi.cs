@@ -99,6 +99,10 @@ public partial class FwDataMiniLcmApi(
     {
         if (cacheLazy.Value.IsDisposed) return;
         logger.LogInformation("Saving FW data file {Name}", Cache.ProjectId.Name);
+        // liblcm only does this when it closes the project, but the files can be sent before that. FieldWorks' own dialog saves them at once too.
+        // First, so the project never lists a writing system that has no file
+        var writingSystems = Cache.ServiceLocator.WritingSystemManager;
+        if (writingSystems.WritingSystems.Any(ws => ws.IsChanged)) writingSystems.Save();
         Cache.ActionHandlerAccessor.Commit();
     }
 
@@ -203,7 +207,8 @@ public partial class FwDataMiniLcmApi(
     public async Task<WritingSystem> CreateWritingSystem(WritingSystem writingSystem, BetweenPosition<WritingSystemId?>? between = null)
     {
         var type = writingSystem.Type;
-        var exitingWs = type == WritingSystemType.Analysis ? Cache.ServiceLocator.WritingSystems.AnalysisWritingSystems : Cache.ServiceLocator.WritingSystems.VernacularWritingSystems;
+        // One that is only hidden in FieldWorks is shown again, or creating it would fail in every sync
+        var exitingWs = type == WritingSystemType.Analysis ? WritingSystemContainer.CurrentAnalysisWritingSystems : WritingSystemContainer.CurrentVernacularWritingSystems;
         if (exitingWs.Any(ws => ws.Id == writingSystem.WsId))
         {
             throw new DuplicateObjectException($"Writing system '{writingSystem.WsId.Code}' already exists");
@@ -221,6 +226,8 @@ public partial class FwDataMiniLcmApi(
                 if (isNew) ws.Abbreviation = writingSystem.Abbreviation;
                 // FieldWorks only knows the names of registered languages, not of private-use ones.
                 if (isNew && writingSystem.HasName()) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
+                // An audio one takes the font of its written language, as a copy made in FieldWorks does
+                if (isNew && writingSystem.IsAudio && !string.IsNullOrEmpty(writingSystem.Font)) ws.DefaultFont = new FontDefinition(writingSystem.Font);
                 // writingSystem.Font is intentionally not applied: we want to default to liblcm's per-language default.
                 // If FwLite ever lets users pick fonts, revisit this and UpdateWritingSystemProxy.Font (which already applies changes)
                 switch (type)

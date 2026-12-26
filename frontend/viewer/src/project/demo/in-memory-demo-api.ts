@@ -37,7 +37,7 @@ import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
 import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, variantTypes, writingSystems} from './demo-entry-data';
 
-import {WritingSystemService} from '../data/writing-system-service.svelte';
+import {useWritingSystemService, WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
 import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
@@ -165,6 +165,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     window.lexbox.ServiceProvider.setService(DotnetService.UpdateService, mockUpdateService);
     window.lexbox.ServiceProvider.setService(DotnetService.JsEventListener, mockJsEventListener);
     const customViewService = useCustomViewService();
+    const writingSystemService = useWritingSystemService();
     window.__PLAYWRIGHT_UTILS__ = {
       demoApi: inMemoryLexboxApi,
       async setWrite(write: boolean) {
@@ -174,6 +175,15 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       async setOpenWithFlex(openWithFlex: boolean) {
         inMemoryLexboxApi.setOpenWithFlex(openWithFlex);
         await projectContext.refetchFeatures();
+      },
+      /** Call before opening an entry */
+      async removeAudio() {
+        inMemoryLexboxApi.removeAudio();
+        await writingSystemService.refetch();
+      },
+      async receiveAudio(audioWsId: string) {
+        await inMemoryLexboxApi.turnOnAudio(audioWsId);
+        inMemoryLexboxApi.#projectEventBus.notifyWritingSystemsChanged();
       },
       setHasHardwareKeyboard(value: boolean) {
         hasHardwareKeyboard = value;
@@ -615,7 +625,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   getWritingSystems(): Promise<IWritingSystems> {
-    return Promise.resolve(writingSystems);
+    return Promise.resolve(this.#writingSystems);
   }
 
   async searchEntries(query: string, options: IQueryOptions | undefined): Promise<IEntry[]> {
@@ -846,6 +856,30 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     sense.pictures = pictures;
     this.#projectEventBus.notifyEntryUpdated(entry);
     return Promise.resolve();
+  }
+
+  #writingSystems: IWritingSystems = {...writingSystems};
+
+  /** Test-only: a project that was set up without audio. */
+  removeAudio() {
+    this.#writingSystems = {...writingSystems, vernacular: writingSystems.vernacular.filter(ws => !ws.isAudio)};
+  }
+
+  /** Simpler than the backend: the demo has no unlisted languages. */
+  getMissingAudioWritingSystems(): Promise<IWritingSystem[]> {
+    const {vernacular} = this.#writingSystems;
+    const language = (ws: IWritingSystem) => ws.wsId.split('-')[0];
+    const withAudio = vernacular.filter(ws => ws.isAudio).map(language);
+    return Promise.resolve(vernacular
+      .filter((ws, i) => !withAudio.includes(language(ws)) && vernacular.findIndex(other => language(other) === language(ws)) === i)
+      .map(ws => ({...ws, id: `${language(ws)}-Zxxx-x-audio`, wsId: `${language(ws)}-Zxxx-x-audio`, isAudio: true, exemplars: []})));
+  }
+
+  async turnOnAudio(audioWsId: string): Promise<IWritingSystem> {
+    const audio = (await this.getMissingAudioWritingSystems()).find(ws => ws.wsId === audioWsId);
+    if (!audio) throw new Error(`${audioWsId} can't be added`);
+    this.#writingSystems = {...this.#writingSystems, vernacular: [...this.#writingSystems.vernacular, audio]};
+    return audio;
   }
 
   createWritingSystem(_type: WritingSystemType, _writingSystem: IWritingSystem): Promise<IWritingSystem> {

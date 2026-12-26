@@ -86,10 +86,12 @@ public class SyncResultsProcessor(
     }
 
     /// <summary>
-    /// Tells the UI which entries changed, and whether any user comments or comment threads did.
+    /// Tells the UI which entries changed, and whether any writing systems, user comments or comment threads did.
     /// </summary>
     public async Task SendNotifications(SyncResults syncResults)
     {
+        // First: entries can have text in a new writing system
+        SendWritingSystemNotifications(syncResults);
         await SendEntryNotifications(syncResults);
         SendCommentNotifications(syncResults);
     }
@@ -125,6 +127,26 @@ public class SyncResultsProcessor(
         {
             logger.LogError(e, "Failed to send notifications, continuing");
         }
+    }
+
+    private void SendWritingSystemNotifications(SyncResults syncResults)
+    {
+        try
+        {
+            if (!SyncResultsHaveWritingSystemChanges(syncResults)) return;
+            changeEventBus.PublishEvent(currentProjectService.Project, new WritingSystemsChangedEvent());
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed to send writing system notifications, continuing");
+        }
+    }
+
+    public static bool SyncResultsHaveWritingSystemChanges(SyncResults syncResults)
+    {
+        return syncResults.MissingFromLocal
+            .SelectMany(c => c.ChangeEntities, (_, change) => change.Change)
+            .Any(change => change.EntityType == typeof(WritingSystem));
     }
 
     private void SendCommentNotifications(SyncResults syncResults)

@@ -28,6 +28,10 @@ declare global {
       setHistoryService: (historyService: IHistoryServiceJsInvokable) => void;
       /** Connects the demo project to a server and reports this sync state. */
       setSyncState: (state: DemoSyncState) => Promise<void>;
+      /** Turns the demo into a project that was set up without audio. */
+      removeAudio: () => Promise<void>;
+      /** Turns on audio as a teammate would, and announces it like a sync does. */
+      receiveAudio: (audioWsId: string) => Promise<void>;
     };
   }
 }

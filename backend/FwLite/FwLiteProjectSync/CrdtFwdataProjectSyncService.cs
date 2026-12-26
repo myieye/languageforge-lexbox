@@ -194,6 +194,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         crdtChanges += await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
+        crdtChanges += await KeepFwDataDefaults(currentFwDataWritingSystems, crdtApi);
         var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems,
             WithoutRemovedOldCodes(await crdtApi.GetWritingSystems(), currentFwDataWritingSystems, projectSnapshot.WritingSystems), fwdataApi);
 
@@ -314,6 +315,24 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             : e with { VariantOf = [.. e.VariantOf.Select(Filtered)], Variants = [.. e.Variants.Select(Filtered)] })];
 
         Variant Filtered(Variant variant) => variant with { Types = [.. variant.Types.Where(t => types.Contains(t.Id))] };
+    }
+
+    /// <summary>
+    /// The first writing system is FieldWorks' default. One that FieldWorks doesn't show (hidden or removed there)
+    /// is shown again, but must not become the default, so it goes behind the first one that is shown.
+    /// </summary>
+    private static async Task<int> KeepFwDataDefaults(WritingSystems fwData, IMiniLcmApi crdtApi)
+    {
+        var crdt = await crdtApi.GetWritingSystems();
+        return await Keep(fwData.Vernacular, crdt.Vernacular) + await Keep(fwData.Analysis, crdt.Analysis);
+
+        async Task<int> Keep(WritingSystem[] shown, WritingSystem[] all)
+        {
+            var first = all.FirstOrDefault(ws => shown.Any(other => other.WsId == ws.WsId));
+            if (first is null || first == all[0]) return 0;
+            await crdtApi.MoveWritingSystem(first.WsId, first.Type, new BetweenPosition<WritingSystemId?>(null, all[0].WsId));
+            return 1;
+        }
     }
 
     private void LogRecordedRun(IMiniLcmApi api, string type)

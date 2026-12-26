@@ -1,4 +1,4 @@
-import type {IEntry, ISense, IWritingSystem, IWritingSystems} from '$lib/dotnet-types';
+import type {IEntry, IExampleSentence, ISense, IWritingSystem, IWritingSystems} from '$lib/dotnet-types';
 import {describe, expect, it} from 'vitest';
 
 import type {MorphTypesService} from './morph-types.svelte';
@@ -41,6 +41,14 @@ function serviceWith(vernacular: IWritingSystem[], analysis: IWritingSystem[] = 
   const projectContext = {apiResource: () => ({current: writingSystems})} as unknown as ProjectContext;
   return new WritingSystemService(projectContext, morphTypes);
 }
+
+describe('firstSentenceOrTranslationVal', () => {
+  it('skips a recording', () => {
+    const service = serviceWith([audioWs('seh-Zxxx-x-audio'), ws('seh')], [ws('en')]);
+    const recorded = {sentence: {'seh-Zxxx-x-audio': {spans: [{text: 'sil-media://1', ws: 'seh-Zxxx-x-audio'}]}}, translations: []};
+    expect(service.firstSentenceOrTranslationVal(recorded as unknown as IExampleSentence)).toBe('');
+  });
+});
 
 describe('uniqueWritingSystems', () => {
   it('drops a writing system present in both lists, keeping the first (vernacular) occurrence', () => {

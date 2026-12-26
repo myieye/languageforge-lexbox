@@ -202,9 +202,29 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public Task<WritingSystem> CreateWritingSystem(WritingSystemType type, WritingSystem writingSystem)
+    public async Task<WritingSystem> CreateWritingSystem(WritingSystemType type, WritingSystem writingSystem)
     {
-        return Task.Run(async () => await _wrappedApi.CreateWritingSystem(writingSystem));
+        var createdWritingSystem = await Task.Run(async () => await _wrappedApi.CreateWritingSystem(writingSystem));
+        OnDataChanged();
+        return createdWritingSystem;
+    }
+
+    /// <summary>The audio writing systems that can still be added, one per vernacular language.</summary>
+    [JSInvokable]
+    public async Task<WritingSystem[]> GetMissingAudioWritingSystems()
+    {
+        return AudioWritingSystems.FindMissing(await _wrappedApi.GetWritingSystems());
+    }
+
+    [JSInvokable]
+    public async Task<WritingSystem> TurnOnAudio(WritingSystemId audioWsId)
+    {
+        // Like custom views and plugins: it changes the project for everyone
+        if (api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.Role != UserProjectRole.Manager)
+            throw new UnauthorizedAccessException("Only managers can turn on audio.");
+        var writingSystem = await _wrappedApi.TurnOnAudio(audioWsId);
+        OnDataChanged();
+        return writingSystem;
     }
 
     [JSInvokable]

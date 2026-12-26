@@ -60,6 +60,10 @@ export class WritingSystemService {
     return this.#wsResource.loaded || !!this.#wsResource.error;
   }
 
+  async refetch(): Promise<void> {
+    await this.#wsResource.refetch();
+  }
+
   allWritingSystems(selection: Extract<WritingSystemSelection, 'vernacular-analysis' | 'analysis-vernacular'> = 'vernacular-analysis'): IWritingSystem[] {
     return this.pickWritingSystems(selection);
   }
@@ -260,7 +264,7 @@ export class WritingSystemService {
 
   firstSentenceOrTranslationVal(example: IExampleSentence | undefined): string {
     if (!example) return '';
-    return this.first(example.sentence, this.vernacular) || this.firstTranslationVal(example);
+    return this.first(example.sentence, this.vernacularNoAudio) || this.firstTranslationVal(example);
   }
 
   firstTranslationVal(example: IExampleSentence | undefined): string {

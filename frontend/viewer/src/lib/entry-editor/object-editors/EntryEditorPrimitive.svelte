@@ -7,6 +7,7 @@
   import {cn} from '$lib/utils';
   import {useComplexFormTypes, usePublications, useWritingSystemService} from '$project/data';
   import {MultiSelect, MultiWsInput, RichMultiWsInput, Select, type WsInputNote} from '$lib/components/field-editors';
+  import TurnOnAudioFieldButton from '$lib/components/audio/TurnOnAudioFieldButton.svelte';
   import ComplexFormComponents from '../field-editors/ComplexFormComponents.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
   import VariantLinks from '../field-editors/VariantLinks.svelte';
@@ -29,6 +30,8 @@
     publishInDescription?: Snippet;
     /** A new entry can get any morph type, an existing one only those FieldWorks can change it to without losing data */
     newEntry?: boolean;
+    /** Offers to turn on audio when the project has none */
+    offerAudio?: boolean;
     lexemeFormNotes?: Partial<Record<string, WsInputNote>>;
     /** Defaults to the view's vernacular writing systems */
     lexemeFormWs?: IWritingSystem[];
@@ -42,6 +45,7 @@
     modalMode = false,
     publishInDescription,
     newEntry = false,
+    offerAudio = false,
     lexemeFormNotes,
     lexemeFormWs,
     ...rest
@@ -89,6 +93,9 @@
           {autofocus}
           notes={lexemeFormNotes}
           writingSystems={lexemeFormWritingSystems} />
+      {#if offerAudio && !readonly}
+        <TurnOnAudioFieldButton />
+      {/if}
     </Editor.Field.Body>
   </Editor.Field.Root>
 

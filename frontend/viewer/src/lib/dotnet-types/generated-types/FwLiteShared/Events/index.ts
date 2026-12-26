@@ -13,5 +13,6 @@ export * from './IProjectEvent';
 export * from './IProjectRoleChangedEvent';
 export * from './ISyncEvent';
 export * from './IUserNotificationEvent';
+export * from './IWritingSystemsChangedEvent';
 export * from './UserNotificationDuration';
 export * from './UserNotificationType';
