@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +9,9 @@ namespace LcmCrdt.Tests.Data;
 
 public class ModelVersionUpgradeTests : IAsyncLifetime
 {
-    private const string ModelVersionsKey = "harmony:modelVersions";
+    /// <summary>The last one that added links with the old rules</summary>
+    private const int OldRulesVersion = 3;
+
     private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create();
 
     public Task InitializeAsync() => _fixture.InitializeAsync();
@@ -29,37 +30,37 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         return id;
     }
 
-    /// <summary>A device that receives the fixture's changes as if an app on model version 2 had made them</summary>
-    private async Task<MiniLcmApiFixture> ReceiveAsWrittenByVersion2(Guid? exceptEntity = null)
+    /// <summary>A device that receives the fixture's changes as if an app with the old rules had made them</summary>
+    private async Task<MiniLcmApiFixture> ReceiveAsWrittenByOldApp(Guid? exceptEntity = null)
     {
         var device = MiniLcmApiFixture.Create(seedWs: false, projectId: _fixture.GetService<CurrentProjectService>().ProjectData.Id);
         await device.InitializeAsync();
         var commits = (await _fixture.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
-        foreach (var change in commits.SelectMany(c => c.ChangeEntities).Where(c => c.EntityId != exceptEntity || c.Change is DeleteChange<ComplexFormComponent>)) change.AuthoredModelVersion = 2;
+        foreach (var change in commits.SelectMany(c => c.ChangeEntities).Where(c => c.EntityId != exceptEntity || c.Change is DeleteChange<ComplexFormComponent>)) change.AuthoredModelVersion = OldRulesVersion;
         await ((ISyncable)device.DataModel).AddRangeFromSync(commits);
         return device;
     }
 
-    private async Task<(Guid, Guid, Guid?)[]> VisibleLinksWhenWrittenByVersion2(Guid? exceptEntity = null)
+    private async Task<(Guid, Guid, Guid?)[]> VisibleLinksWhenWrittenByOldApp(Guid? exceptEntity = null)
     {
-        await using var device = await ReceiveAsWrittenByVersion2(exceptEntity);
+        await using var device = await ReceiveAsWrittenByOldApp(exceptEntity);
         return [.. (await device.Api.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Components)
             .Select(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId))];
     }
 
     [Fact]
-    public async Task ALinkFromVersion2_KeepsItsEntry()
+    public async Task ALinkFromAnOldApp_KeepsItsEntry()
     {
         var complexForm = await CreateEntry("complex form");
         var named = await CreateEntry("named");
         var owner = await CreateEntry("owner of the sense");
         await AddLink(complexForm, named, owner.Senses[0].Id);
 
-        (await VisibleLinksWhenWrittenByVersion2()).Should().Equal((complexForm.Id, named.Id, owner.Senses[0].Id));
+        (await VisibleLinksWhenWrittenByOldApp()).Should().Equal((complexForm.Id, named.Id, owner.Senses[0].Id));
     }
 
     [Fact]
-    public async Task AWrongEntryThatVersion2Repaired_DoesNotLoseTheLink()
+    public async Task AWrongEntryThatAnOldAppRepaired_DoesNotLoseTheLink()
     {
         var complexForm = await CreateEntry("complex form");
         var named = await CreateEntry("named");
@@ -69,11 +70,11 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         await AddLink(complexForm, owner, owner.Senses[0].Id);
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new DeleteChange<ComplexFormComponent>(wrong));
 
-        (await VisibleLinksWhenWrittenByVersion2()).Should().Equal((complexForm.Id, owner.Id, owner.Senses[0].Id));
+        (await VisibleLinksWhenWrittenByOldApp()).Should().Equal((complexForm.Id, owner.Id, owner.Senses[0].Id));
     }
 
     [Fact]
-    public async Task ALinkThatVersion2Dropped_DoesNotReplaceALaterOne()
+    public async Task ALinkThatAnOldAppDropped_DoesNotReplaceALaterOne()
     {
         var a = await CreateEntry("a");
         var b = await CreateEntry("b");
@@ -81,7 +82,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         await AddLink(b, a);
         await AddLink(a, b);
 
-        (await VisibleLinksWhenWrittenByVersion2()).Should().BeEquivalentTo([(a.Id, b.Id, (Guid?)b.Senses[0].Id), (a.Id, b.Id, null)]);
+        (await VisibleLinksWhenWrittenByOldApp()).Should().BeEquivalentTo([(a.Id, b.Id, (Guid?)b.Senses[0].Id), (a.Id, b.Id, null)]);
     }
 
     /// <summary>
@@ -91,7 +92,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ALinkFromVersion3ThatVersion2Replaces_IsLostWhenTheNewOneIsAddedFirst(bool addFirst)
+    public async Task ANewLinkThatAnOldAppReplaces_IsLostWhenTheNewOneIsAddedFirst(bool addFirst)
     {
         var complexForm = await CreateEntry("complex form");
         var oldOwner = await CreateEntry("old owner");
@@ -103,12 +104,14 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new DeleteChange<ComplexFormComponent>(link));
         if (!addFirst) await AddLink(complexForm, newOwner, senseId);
 
-        (await VisibleLinksWhenWrittenByVersion2(exceptEntity: link)).Should().BeEquivalentTo(
+        (await VisibleLinksWhenWrittenByOldApp(exceptEntity: link)).Should().BeEquivalentTo(
             addFirst ? [] : new[] { (complexForm.Id, newOwner.Id, (Guid?)senseId) });
     }
 
-    [Fact]
-    public async Task LinksFromVersion3ThatVersion2Received_AreReplayed()
+    [Theory]
+    [InlineData(2)]
+    [InlineData(OldRulesVersion)]
+    public async Task NewLinksThatAnOldAppReceived_AreReplayed(int version)
     {
         var a = await CreateEntry("a");
         var b = await CreateEntry("b");
@@ -122,7 +125,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         var closesLoop = await AddLink(c, a);
         var expected = await Snapshots();
 
-        // What version 2 stored: the change's own entry, and no loops through a sense
+        // What the old app stored: the change's own entry, and no loops through a sense
         await Execute($"""
             UPDATE "Snapshots" SET
                 "Entity" = json_set("Entity", '$.Obj.ComponentEntryId', {a.Id.ToString()}, '$.Obj.ComponentHeadword', 'a'),
@@ -135,14 +138,14 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             UPDATE "Snapshots" SET "EntityIsDeleted" = 1, "Entity" = json_set("Entity", '$.Obj.DeletedAt', '2026-01-01T00:00:00+00:00')
             WHERE "EntityId" = {closesLoop}
             """);
-        await StoreModelVersion(_fixture.DataModel, 2);
+        await OlderApp.StoreModelVersion(_fixture.DataModel, version);
         (await ComponentEntries(other)).Should().BeEquivalentTo([a.Id, b.Id, a.Id]);
         (await ComponentEntries(c)).Should().BeEmpty();
 
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
-        result.StoredVersion.Should().Be(2);
-        result.FullRegeneration.Should().BeTrue();
+        result.StoredVersion.Should().Be(version);
+        result.FullRegeneration.Should().Be(version < OldRulesVersion);
         (await ComponentEntries(other)).Should().BeEquivalentTo([a.Id, b.Id, c.Id]);
         (await ComponentEntries(c)).Should().Equal(a.Id);
         var upgraded = await Snapshots();
@@ -159,16 +162,6 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
 
     private async Task Execute(FormattableString sql) =>
         (await _fixture.DbContext.Database.ExecuteSqlAsync(sql)).Should().Be(1);
-
-    /// <summary>Makes the database look like one that an app at this version used last</summary>
-    internal static async Task StoreModelVersion(DataModel dataModel, int version)
-    {
-        var stored = (await dataModel.GetLocalState<JsonNode>(ModelVersionsKey))!;
-        var versions = stored["Versions"]!.AsArray();
-        while (versions.Count > version + 1) versions.RemoveAt(versions.Count - 1);
-        stored["Version"] = version;
-        await dataModel.SetLocalState(ModelVersionsKey, stored);
-    }
 
     /// <summary>
     /// The stored text of every link. Plain strings, because a row type would be added to the EF model that
