@@ -220,6 +220,44 @@ public class FaultScenarios : IAsyncLifetime
         await _world.SettleAndJudge($"{nameof(TheServerIsKilled)} {point}");
     }
 
+    public static IEnumerable<object[]> SendReceiveSteps() =>
+        from afterAFailedOne in new[] { false, true }
+        from message in new[] { "Split up project file", "Storing changes", "Merging ", "Rebuild project file", "Checking project for merge problems", "Finished rebuilding" }
+        select new object[] { afterAFailedOne, message };
+
+    /// <summary>LfMergeBridge first merges the files in hg, and then rebuilds the fwdata file from them</summary>
+    /// <param name="afterAFailedOne">The merge couldn't be sent before, and the Send/Receive that is killed is the one that finishes it</param>
+    [Theory]
+    [MemberData(nameof(SendReceiveSteps))]
+    public async Task TheServerIsKilledInASendReceive_AndTheSameWordIsEditedAgain(bool afterAFailedOne, string message)
+    {
+        await _world.AddFlexUser(Y);
+        await EditOnBothSides();
+        await _world.EditGloss(Y, 0, 1);
+        await _world.Sync(FwLite);
+        await _world.Sync(X);
+        var server = _world.Simulation.Server;
+        if (afterAFailedOne)
+        {
+            await _world.FailToSend(() => _world.Sync(Y), server.SendReceives.DisconnectHub);
+        }
+        else
+        {
+            // so that the only Send/Receive is the one after the merge
+            await _world.Merge();
+            await _world.EditGloss(FwLite, 0, 0);
+            await _world.Sync(FwLite);
+            server.Steps.At(MergeStep.Synced, () => _world.Sync(Y));
+        }
+
+        await _world.Simulation.CrashDuringSendReceive(message);
+
+        await _world.EditGloss(FwLite, 0, 0);
+        await _world.Sync(FwLite);
+        await _world.MergeAfterUnknownCrash();
+        await _world.SettleAndJudge($"{nameof(TheServerIsKilledInASendReceive_AndTheSameWordIsEditedAgain)} {afterAFailedOne} {message}");
+    }
+
     [Fact]
     public async Task AnFwLiteEditArrives_BeforeTheServerNotesWhatIsSynced()
     {
