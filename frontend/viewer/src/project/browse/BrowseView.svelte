@@ -3,6 +3,7 @@
   import MasterDetailView from '$lib/components/master-detail/MasterDetailView.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import EntryView from './EntryView.svelte';
+  import ActiveFilters from './ActiveFilters.svelte';
   import SearchFilter, {type SearchMoreFieldsMode} from './SearchFilter.svelte';
   import EntriesList from './EntriesList.svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -127,6 +128,7 @@
       void entriesList?.step(direction);
     },
     can: (direction: 1 | -1) => !!entriesList?.canStep(direction),
+    place: () => entriesList?.place(),
   };
 
   async function onClose() {
@@ -163,6 +165,9 @@
               <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
             </div>
           </div>
+          {#if browseState.filtersReady}
+            <ActiveFilters />
+          {/if}
         </div>
         {#if browseState.filtersReady}
           <EntriesList bind:this={entriesList}

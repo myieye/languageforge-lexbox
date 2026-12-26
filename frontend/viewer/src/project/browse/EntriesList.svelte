@@ -521,6 +521,12 @@
     return placeBeside(selectedPlace, direction) !== undefined;
   }
 
+  /** Where the selected entry is among the ones to step through. Undefined when it isn't one of them, or that isn't known yet. */
+  export function place(): {number: number, count: number} | undefined {
+    if (selectedPlace === undefined || selectedPlace < 0) return undefined;
+    return {number: selectedPlace + 1, count: placeCount};
+  }
+
   let destroyed = false;
   onDestroy(() => destroyed = true);
   async function stepOnce(direction: 1 | -1): Promise<void> {

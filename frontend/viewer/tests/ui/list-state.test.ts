@@ -205,6 +205,36 @@ test.describe('Words hidden by a filter', () => {
     await expect(headwords()).toHaveText(['-qtwice']);
   });
 
+  test('the active filters are named, and each can be removed by itself', async () => {
+    const active = page.getByTestId('active-filters');
+    const names = active.getByRole('button');
+    await expect(active).toHaveCount(0);
+    await filterMissing('Pictures');
+    await expect(names).toHaveText(['Missing: Pictures']);
+
+    await page.getByRole('button', {name: 'Toggle filters'}).click();
+    await page.getByPlaceholder('Filter for...').fill('a');
+    // an affix group on top of the view's own choice
+    await page.getByRole('button', {name: 'Words and phrases'}).click();
+    await page.getByRole('option', {name: 'Affixes'}).click();
+    await page.getByRole('option', {name: 'Words and phrases'}).click();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(names).toHaveText(['Affixes', 'Missing: Pictures', 'Word: Contains “a”']);
+
+    await names.nth(1).press('Enter');
+    await expect(names).toHaveText(['Affixes', 'Word: Contains “a”']);
+    await expect(page.getByRole('button', {name: 'Remove filter: Word: Contains “a”'})).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', {name: 'Remove filter: Affixes'})).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(active).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Toggle filters'}).locator('.i-mdi-filter-outline')).toBeVisible();
+    // every filter is off, the view's own choice too, as after Clear filters
+    await page.getByRole('button', {name: 'Toggle filters'}).click();
+    await expect(page.getByRole('button', {name: 'Any morph type'})).toBeVisible();
+  });
+
   test('another sort order leaves the line in place', async () => {
     await applyMorphTypeFilter();
     await createWords('qsort', 2);
@@ -226,7 +256,7 @@ test.describe('Words hidden by a filter', () => {
   test('Pictures is one of the things a word can miss', async () => {
     await filterMissing('Pictures');
     await page.getByRole('button', {name: 'Toggle filters'}).click();
-    await expect(page.getByRole('button', {name: 'Missing: Pictures'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Missing: Pictures', exact: true})).toBeVisible();
   });
 });
 
@@ -325,6 +355,7 @@ test.describe('The list is as it was left', () => {
     await openLikeTheApp();
     await expect(headwords()).toHaveText(['qpub1']);
     await expect(filterIcon).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Remove filter: School Dictionary'})).toBeVisible();
     // Not even for a moment, while the publications load
     expect(await page.evaluate(() => (window as unknown as {sawHidden?: boolean}).sawHidden)).toBe(false);
 
@@ -368,6 +399,23 @@ test.describe('The list is as it was left', () => {
 });
 
 test.describe('Next and previous word', () => {
+  for (const viewport of [{width: 1280, height: 720}, PHONE]) {
+    test(`say which word of how many it is, at ${viewport.width} pixels`, async () => {
+      await createWords('qplace', 3);
+      await page.setViewportSize(viewport);
+      if (viewport === PHONE) await page.waitForTimeout(300);
+      await listSearch().fill('qplace');
+      await expect(headwords()).toHaveText(['qplace1', 'qplace2', 'qplace3']);
+      await headwords().nth(1).click();
+      const place = page.getByTestId('place-in-list');
+      await expect(place).toHaveText('2 of 3');
+      await nextWord().click();
+      await expect(place).toHaveText('3 of 3');
+      await expect(place).toBeInViewport({ratio: 1});
+      await expect(nextWord()).toBeInViewport({ratio: 1});
+    });
+  }
+
   test('follow the list, also with quick presses, and stop at its ends', async () => {
     await createWords('qstep', 4);
     await listSearch().fill('qstep');

@@ -126,6 +126,11 @@ msgstr "{0} activity types"
 msgid "{0} ago"
 msgstr "{0} ago"
 
+#. Names an active filter above the entry list. {0} = a semantic domain, e.g. "7.2 Move". Words in domains below it are listed too
+#: src/project/browse/ActiveFilters.svelte
+msgid "{0} and subdomains"
+msgstr "{0} and subdomains"
+
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} authors"
 msgstr "{0} authors"
@@ -168,6 +173,11 @@ msgstr "{0} KB to {1} KB, no new permissions"
 #: src/lib/components/audio/audio-editor.svelte
 msgid "{0} MB"
 msgstr "{0} MB"
+
+#. Beside the previous and next buttons of an open entry: {0} = its place in the list, {1} = how many entries the list has, e.g. "13 of 56"
+#: src/project/browse/EntryView.svelte
+msgid "{0} of {1}"
+msgstr "{0} of {1}"
 
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
@@ -220,6 +230,7 @@ msgstr "{num, plural, one {# more result} other {# more results}}"
 
 #. Text on the morph type filter dropdown trigger, summarizing the selection. # is the number of selected morph types.
 #. Morph type: linguistic category of an entry (e.g. stem, prefix, clitic).
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
 msgid "{num, plural, one {# morph type} other {# morph types}}"
 msgstr "{num, plural, one {# morph type} other {# morph types}}"
@@ -1988,10 +1999,12 @@ msgstr "Example fields"
 msgid "Example sentence"
 msgstr "Example sentence"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Example sentences"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
 msgstr "Example translations"
@@ -2265,6 +2278,7 @@ msgid "Filter..."
 msgstr "Filter..."
 
 #. Header in entry filter panel
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Filters"
 msgstr "Filters"
@@ -2978,6 +2992,7 @@ msgstr "Missing Word {0}"
 #. Filter result label
 #. Shows "Missing: Definition" or "Missing: Example" in filtered results
 #. {0} = field name (Definition, Gloss, Example sentence, etc.)
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Missing: {0}"
 msgstr "Missing: {0}"
@@ -3585,6 +3600,7 @@ msgstr "part of speech"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "Part of speech"
 
@@ -3678,6 +3694,7 @@ msgstr "Picture not found"
 
 #. Sense-level field label in the entry editor for the FieldWorks Pictures field (attached images)
 #: src/lib/views/entity-config.ts
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Pictures"
 msgstr "Pictures"
 
@@ -3873,6 +3890,7 @@ msgstr "publication"
 #. Publication type/dictionary for entries
 #. Used to organize entries by which publication(s) they should appear in
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Publication"
 msgstr "Publication"
 
@@ -4071,6 +4089,11 @@ msgstr "Remove"
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Remove audio"
 msgstr "Remove audio"
+
+#. Screen reader name of a button that shows an active filter with an x. {0} = the filter, e.g. "Missing: Pictures"
+#: src/project/browse/ActiveFilters.svelte
+msgid "Remove filter: {0}"
+msgstr "Remove filter: {0}"
 
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Remove from project"
@@ -4387,6 +4410,7 @@ msgstr "semantic domain"
 #. Used to organize and filter entries by meaning category
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Semantic domain"
 msgstr "Semantic domain"
 
@@ -4445,6 +4469,11 @@ msgstr "Sense fields"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "senses"
 msgstr "senses"
+
+#. Option in the filter for incomplete entries: entries without a sense
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Senses"
+msgstr "Senses"
 
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
@@ -5378,6 +5407,7 @@ msgstr "Unsaved changes"
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
