@@ -1,5 +1,6 @@
 using FwDataMiniLcmBridge.Api;
 using LcmCrdt;
+using LcmCrdt.MiniLcmImp;
 using Microsoft.Extensions.Logging;
 using MiniLcm;
 using MiniLcm.Models;
@@ -24,8 +25,13 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     public async Task<(Entry[] Snapshot, Entry[] FwData, int Changes)> RepeatInCrdt(Entry[] snapshot, Entry[] fwData)
     {
         var merges = MergedEntries.Find(snapshot, fwData, fwdata.GetForms);
+        var undone = await FindUndoneMerges(snapshot, fwData, merges);
+        _undoneMerges.AddRange(undone.Select(u => u.Merge));
+        // What was written since the undo stays where it is
+        var ownMerges = merges.Without(undone.Select(u => u.Merge.EntryId).ToHashSet(), undone.SelectMany(u => u.Senses.Keys).ToHashSet());
+        merges = merges.With(undone.Select(u => KeyValuePair.Create(u.Merge.EntryId, u.IntoId)), undone.SelectMany(u => u.Senses));
         if (merges.IsEmpty) return (snapshot, fwData, 0);
-        _mergedInFwData = merges;
+        _mergedInFwData = ownMerges;
         var changes = 0;
         var lastSync = snapshot;
         var edited = await EditedInCrdt(snapshot, merges);
@@ -64,7 +70,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         foreach (var (sourceId, targetId) in merges.Entries)
         {
             var intoId = await FollowMerges(targetId);
-            if (!await crdt.Merges.SubmitMergeEntries(sourceId, intoId, merges.Senses)) continue;
+            if (!await crdt.Merges.SubmitMergeEntries(sourceId, intoId, merges.Senses, mustGo: ownMerges.Entries.ContainsKey(sourceId))) continue;
             Record(crdtApi, sourceId, intoId, merges.Senses);
             changes++;
         }
@@ -75,9 +81,58 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             Record(crdtApi, senseId, intoId);
             changes++;
         }
-        return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, merges, new(Merged(edited), Merged(edited.SelectMany(e => e.Senses)))), changes);
+        return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, ownMerges, new(Merged(edited), Merged(edited.SelectMany(e => e.Senses)))), changes);
 
         static Dictionary<Guid, Guid> Merged(IEnumerable<IMergeable> edited) => edited.Where(e => e.MergedIntoId is not null).ToDictionary(e => e.Id, e => e.MergedIntoId!.Value);
+    }
+
+    private readonly List<UndoneMerge> _undoneMerges = [];
+
+    /// <summary>
+    /// A sync can bring a merge of the CRDT to FieldWorks and stop before it writes the snapshot. When somebody then undoes the merge,
+    /// it looks like one that was made in FieldWorks, or like a delete. The next sync makes it once more, so that both sides have the same,
+    /// and undoes it after the first diff, see <see cref="UndoAgain"/>.
+    /// </summary>
+    private async Task<List<(UndoneMerge Merge, Guid IntoId, Dictionary<Guid, Guid> Senses)>> FindUndoneMerges(Entry[] snapshot, Entry[] fwData, MergedEntries merges)
+    {
+        var fwDataEntries = fwData.ToDictionary(e => e.Id);
+        var fwDataSenses = fwData.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
+        List<(UndoneMerge, Guid, Dictionary<Guid, Guid>)> undone = [];
+        foreach (var entry in snapshot.Where(e => !fwDataEntries.ContainsKey(e.Id)))
+        {
+            if (await crdt.Merges.FindUndoneMerge(entry.Id) is not { } merge) continue;
+            if (await WhereInFwData(merge.Into.Id, fwDataEntries.ContainsKey, merges.Entries) is not { } intoId) continue;
+            if (await crdt.GetEntry(await FollowMerges(intoId)) is null) continue;
+            var gone = snapshot.SelectMany(e => e.Senses).Where(s => merge.Senses.ContainsKey(s.Id) && !fwDataSenses.Contains(s.Id)).ToArray();
+            if (!merges.IsUndone(entry, fwDataEntries[intoId], snapshot.FirstOrDefault(e => e.Id == intoId), merge, gone, fwdata.GetForms(intoId))) continue;
+            Dictionary<Guid, Guid> senses = [];
+            foreach (var sense in gone)
+            {
+                if (await WhereInFwData(merge.Senses[sense.Id], fwDataSenses.Contains, merges.Senses) is { } intoSenseId) senses[sense.Id] = intoSenseId;
+            }
+            undone.Add((merge, intoId, senses));
+        }
+        return undone;
+
+        // Either side can have merged it into another one since
+        async Task<Guid?> WhereInFwData(Guid id, Func<Guid, bool> isThere, IReadOnlyDictionary<Guid, Guid> fwDataMerges)
+        {
+            if (isThere(id)) return id;
+            if (fwDataMerges.TryGetValue(id, out var intoId)) return intoId;
+            intoId = await FollowMerges(id);
+            return isThere(intoId) ? intoId : null;
+        }
+    }
+
+    /// <summary>Has to run after the first diff, which has everything of FieldWorks where the merge put it, and before the second one, which brings the undo to FieldWorks</summary>
+    public async Task<int> UndoAgain()
+    {
+        foreach (var merge in Enumerable.Reverse(_undoneMerges))
+        {
+            await crdt.Merges.UndoAgain(merge);
+            (crdtApi as RecordingMiniLcmApi)?.RunRecords.Add(new("UndoMergeEntries", $"Undo the merge of entry {merge.EntryId}"));
+        }
+        return _undoneMerges.Count;
     }
 
     /// <summary>What was merged in FieldWorks, and what it was merged into, as they are in the CRDT. After a sync that was killed it can have merged them already.</summary>
