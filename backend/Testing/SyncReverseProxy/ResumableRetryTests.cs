@@ -25,6 +25,8 @@ namespace Testing.SyncReverseProxy;
 /// <summary>
 /// Runs Chorus' own resumable client through the real proxy, with a fake hgresume behind it.
 /// </summary>
+// Chorus keeps the login in a static setting, so not in parallel with tests that Send/Receive as another user
+[Collection("FLEx Bridge")]
 public class ResumableRetryTests : IAsyncLifetime
 {
     private const string ProjectCode = "test-project";
