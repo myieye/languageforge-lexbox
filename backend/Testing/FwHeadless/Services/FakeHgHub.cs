@@ -26,6 +26,7 @@ public class SimulatedCrashException() : Exception("FwHeadless was killed here")
 /// <summary>
 /// Send/Receive against an in-memory hg history whose revisions are whole fwdata files. It does what LfMergeBridge does,
 /// in the same order: pull, commit, merge the heads, push, update. Merges take whole objects, and ours win.
+/// Custom fields are always theirs, because only FieldWorks changes them.
 /// It outlives the FwHeadless "process", like a repository on disk and a server do.
 /// </summary>
 internal sealed class FakeHgHub : ISendReceiveService
@@ -211,7 +212,16 @@ internal sealed class FakeHgHub : ISendReceiveService
     {
         _workingCopy = revision;
         if (!File.Exists(project.FilePath) || !SameObjects(File.ReadAllText(project.FilePath), revision.FwData))
+        {
             File.WriteAllText(project.FilePath, revision.FwData);
+            AgeFwDataFile(project);
+        }
+    }
+
+    /// <summary>After a recent write, <see cref="PendingMergeService.Start"/> waits for two seconds. In most tests, that was most of the time.</summary>
+    public static void AgeFwDataFile(FwDataProject project)
+    {
+        if (File.Exists(project.FilePath)) File.SetLastWriteTimeUtc(project.FilePath, File.GetLastWriteTimeUtc(project.FilePath).AddSeconds(-10));
     }
 
     private static HashSet<Revision> Ancestors(Revision revision)
@@ -229,11 +239,16 @@ internal sealed class FakeHgHub : ISendReceiveService
     private static Dictionary<string, string> Objects(XDocument fwdata) =>
         fwdata.Root!.Elements("rt").ToDictionary(rt => rt.Attribute("guid")!.Value.ToLowerInvariant(), rt => rt.ToString(SaveOptions.DisableFormatting));
 
+    private static HashSet<string> CustomFields(XDocument fwdata) =>
+        [.. fwdata.Descendants("CustomField").Select(f => string.Join('|', f.Attribute("class")!.Value, f.Attribute("name")!.Value, f.Attribute("type")!.Value, f.Attribute("label")?.Value))];
+
     private static bool SameObjects(string fwdata, string otherFwdata)
     {
         if (fwdata == otherFwdata) return true;
-        var objects = Objects(XDocument.Parse(fwdata));
-        var others = Objects(XDocument.Parse(otherFwdata));
+        var (document, other) = (XDocument.Parse(fwdata), XDocument.Parse(otherFwdata));
+        if (!CustomFields(document).SetEquals(CustomFields(other))) return false;
+        var objects = Objects(document);
+        var others = Objects(other);
         return objects.Count == others.Count && objects.All(o => others.GetValueOrDefault(o.Key) == o.Value);
     }
 

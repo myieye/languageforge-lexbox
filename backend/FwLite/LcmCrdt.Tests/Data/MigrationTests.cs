@@ -401,6 +401,9 @@ public partial class MigrationTests : IAsyncLifetime
             await api.GetWritingSystems(),
             await api.GetVariantTypes()
                 .OrderBy(t => t.Id)
+                .ToArrayAsync(),
+            await api.GetCustomFieldDefinitions()
+                .OrderBy(f => f.Id)
                 .ToArrayAsync());
     }
 

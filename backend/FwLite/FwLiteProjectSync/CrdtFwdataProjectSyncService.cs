@@ -64,6 +64,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         // liblcm would save by itself after 5 minutes, and a sync that stops after that would leave half of a merge in FwData.
         if (!dryRun) fwdata.StopAutoSave();
+        fwdata.ReadCustomFieldValues = true;
 
         // Project snapshot logic/handling is done outside of this class so that Sync vs Import is explicit.
         // We still choose to explicitly verify a consistent state to avoid accidental misuse.
@@ -178,6 +179,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <remarks>
     /// The order matters:
     /// <list type="bullet">
+    /// <item>Custom field definitions come first, one way: the sync stops there if it would delete texts in FwData.</item>
     /// <item>Per collection, FieldWorks's changes go to the CRDT first. The CRDT is read again after that, or the second diff would undo them.</item>
     /// <item>What entries refer to is synced before the entries, and only then are the entries read: deleting a type takes it off them.</item>
     /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
@@ -187,8 +189,11 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// </remarks>
     private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata)
     {
+        // First, because everything else writes to FwData, and this stops the sync if it would delete texts there
+        var (customFields, crdtChanges) = await CustomFieldsSync.Start(crdtApi, fwdataApi, projectSnapshot, logger);
+
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
-        var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
+        crdtChanges += await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
         var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems,
             WithoutRemovedOldCodes(await crdtApi.GetWritingSystems(), currentFwDataWritingSystems, projectSnapshot.WritingSystems), fwdataApi);
 
@@ -232,6 +237,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(snapshotEntries, knownVariantTypes), currentFwDataEntries, crdtApi);
         var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
         await RemoveDeletedReferences(crdtEntries, crdtApi);
+        customFields.KeepTextsThatCrdtDidNotTake(currentFwDataEntries, crdtEntries);
         UnresolvedMedia.UseFwDataValues(crdtEntries, currentFwDataEntries, fwdata);
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();

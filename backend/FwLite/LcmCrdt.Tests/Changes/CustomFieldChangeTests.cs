@@ -418,4 +418,22 @@ public class CustomFieldChangeTests
         await using var devices = await TwoDevices.Create();
         await FluentActions.Awaiting(() => devices.First.Api.CreateCustomFieldDefinition(Field() with { Id = Guid.NewGuid() })).Should().ThrowAsync<ArgumentException>();
     }
+
+    /// <summary>As an app from before custom fields stored them, copied from its database</summary>
+    [Fact]
+    public void ChangesThatAnOlderAppStored_AreRead()
+    {
+        var options = TestJsonOptions.Harmony();
+        var definition = JsonSerializer.Deserialize<IChange>("""
+            {"$type":"CreateCustomFieldDefinitionChange","class":"LexEntry","type":"String","name":"Singular","label":"Singular","help":"help","wsSelector":-1,"valuesAreSynced":true,"entityId":"6d94dc7b-fff5-5779-855f-26054e67ed2b"}
+            """, options);
+        definition.Should().BeOfType<CreateCustomFieldDefinitionChange>().Which.Should().BeEquivalentTo(new CreateCustomFieldDefinitionChange(
+            new Guid("6d94dc7b-fff5-5779-855f-26054e67ed2b"), "LexEntry", "String", "Singular", "Singular", "help", -1, true));
+
+        var text = JsonSerializer.Deserialize<IChange>("""
+            {"$type":"SetCustomFieldText:Sense","fieldId":"ec8dfb88-d631-517b-b4dc-1f6cad4cf2f3","ws":"en","text":{"spans":[{"text":"a note","ws":"en"}]},"entityId":"41c948f2-73e7-4a07-b802-1b5434ddcf0b"}
+            """, options);
+        text.Should().BeOfType<SetCustomFieldTextChange<Sense>>().Which.Should().BeEquivalentTo(new SetCustomFieldTextChange<Sense>(
+            new Guid("41c948f2-73e7-4a07-b802-1b5434ddcf0b"), new Guid("ec8dfb88-d631-517b-b4dc-1f6cad4cf2f3"), "en", new RichString("a note", "en")));
+    }
 }

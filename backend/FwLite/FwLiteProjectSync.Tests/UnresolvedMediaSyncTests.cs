@@ -12,6 +12,9 @@ using MiniLcm.SyncHelpers;
 using SIL.Harmony;
 using SIL.Harmony.Resource;
 using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.DomainServices;
+using SIL.LCModel.Infrastructure;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -43,7 +46,7 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
     public UnresolvedMediaSyncTests()
     {
         _fixture = SyncFixture.Create("unresolved-media-" + Guid.NewGuid().ToString("N")[..8], nameof(UnresolvedMediaSyncTests),
-            services => services.AddSingleton<IMediaAdapter>(_files));
+            configureServices: services => services.AddSingleton<IMediaAdapter>(_files));
     }
 
     /// <summary>Like the server's: what has a row in the Files table has a path, whether the file is there or not</summary>
@@ -77,8 +80,10 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
     private async Task<SyncResult> Sync(Action? beforeSnapshot = null)
     {
         // The server opens it for every sync
+        var (project, readCustomFieldValues) = (FwData.Project, FwData.ReadCustomFieldValues);
         FwData.Dispose();
-        _fixture.FwDataApi = _fixture.Services.GetRequiredService<FwDataFactory>().GetFwDataMiniLcmApi(FwData.Project, false);
+        _fixture.FwDataApi = _fixture.Services.GetRequiredService<FwDataFactory>().GetFwDataMiniLcmApi(project, false);
+        FwData.ReadCustomFieldValues = readCustomFieldValues;
         var snapshots = _fixture.Services.GetRequiredService<ProjectSnapshotService>();
         var snapshot = await snapshots.GetProjectSnapshot(FwData.Project);
         // as PendingMergeService does
@@ -284,6 +289,56 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         await SyncShouldDoNothing();
 
         (await Crdt.GetEntry(other.Id))!.Senses.Single().Gloss[AudioWs].Should().Be(recording.ToString());
+    }
+
+    /// <summary>In a single text, a recording replaces the text in another language</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String, false)]
+    [InlineData(CellarPropertyType.MultiString, false)]
+    [InlineData(CellarPropertyType.MultiString, true)]
+    public async Task ARecordingInACustomField_IsSyncedWhenItsFileArrives(CellarPropertyType type, bool snapshotOnlyKnowsFwLite)
+    {
+        var isSingle = type == CellarPropertyType.String;
+        foreach (var classId in new[] { LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId })
+        {
+            var field = new FieldDescription(FwData.Cache) { Class = classId, Name = "Field", Userlabel = "Field", HelpString = "", Type = type, WsSelector = WritingSystemServices.kwsAnal };
+            NonUndoableUnitOfWorkHelper.Do(FwData.Cache.ActionHandlerAccessor, field.UpdateCustomField);
+        }
+        FwData.ReadCustomFieldValues = true;
+        await SetCustomTexts(FwData, "en", new RichString("text", "en"));
+        await Sync();
+        var recording = await NewUnsentRecording();
+        if (!isSingle) await SetCustomTexts(Crdt, "en", null);
+        await SetCustomTexts(Crdt, AudioWs, Rich(recording));
+
+        (await Sync()).FwdataChanges.Should().Be(isSingle ? 0 : 3, "clearing the text doesn't have to wait");
+        if (snapshotOnlyKnowsFwLite) await _fixture.RegenerateAndGetSnapshot();
+        for (var i = 0; i < 2; i++) await SyncShouldDoNothing();
+        (await CustomTexts(Crdt)).Should().Equal(Enumerable.Repeat($"{AudioWs}: {recording}", 3));
+        (await CustomTexts(FwData)).Should().Equal(isSingle ? Enumerable.Repeat("en: text", 3) : []);
+
+        _files.Add(recording);
+        await Sync();
+        (await CustomTexts(FwData)).Should().Equal(Enumerable.Repeat($"{AudioWs}: {recording}", 3));
+        await SetCustomTexts(FwData, AudioWs, null);
+        await Sync();
+        (await CustomTexts(Crdt)).Should().BeEmpty("it was deleted in FieldWorks");
+        await SyncShouldDoNothing();
+
+        async Task SetCustomTexts(IMiniLcmApi api, string ws, RichString? text)
+        {
+            CustomFieldText[] Texts(string @class) => [new(CustomFieldDefinition.MakeId(@class, type.ToString(), "Field"), ws, text?.Copy())];
+            await api.SetCustomFieldTexts<Entry>(_entry.Id, _entry.Id, Texts(CustomFieldClass.Entry));
+            await api.SetCustomFieldTexts<Sense>(_entry.Id, _entry.Senses[0].Id, Texts(CustomFieldClass.Sense));
+            await api.SetCustomFieldTexts<ExampleSentence>(_entry.Id, _entry.Senses[0].ExampleSentences[0].Id, Texts(CustomFieldClass.ExampleSentence));
+        }
+
+        async Task<string[]> CustomTexts(IMiniLcmApi api)
+        {
+            var entry = (await api.GetEntry(_entry.Id))!;
+            return [.. new[] { entry.CustomFields, entry.Senses[0].CustomFields, entry.Senses[0].ExampleSentences[0].CustomFields }
+                .SelectMany(c => c!.Texts.Values).SelectMany(t => t).Select(t => $"{t.Key}: {t.Value.GetPlainText()}")];
+        }
     }
 
     /// <summary>What else changes in the same word still goes both ways</summary>

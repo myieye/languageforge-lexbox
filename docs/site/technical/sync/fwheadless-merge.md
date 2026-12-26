@@ -96,6 +96,15 @@ variant types and morph types are synced before entries, because entries referen
 are two-phase for the same reason: links between entries come last, and removed links go before new ones. Before the diff, links whose sense was moved on another device are put on the sense's current entry, so that deleting the old entry doesn't take them along. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
+**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label and
+type, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
+(dates, numbers, lists, paragraphs) are only listed by name. Because a field that disappears takes all its
+texts along, a field that FW Lite lost comes back with FieldWorks' texts, and the job fails before it changes anything if FW Lite still doesn't
+have the same fields as FieldWorks. The job also fails if FW Lite has texts in a field that neither FieldWorks nor the snapshot has, for example
+because an older backup was restored and accepted: FW Lite can't create the field in FieldWorks, and deleting it would delete the texts. The message names the
+fields. Create them again in FieldWorks with the same name and type (`String` is the choice "first analysis" or "first vernacular" writing system,
+`MultiUnicode` any other), do a Send/Receive, and the next job puts the texts back. A snapshot from before custom fields were synced says nothing about their texts, so the first merge after that only adds.
+
 ### Variants
 
 FieldWorks keeps "variant of" on the variant entry, in a reference that can name several main entries or senses at
