@@ -279,6 +279,12 @@ msgstr "**형태소 유형 감소** (*뿌리*, *결합된 뿌리*, *줄기*, *�
 msgid "**Simpler terminology** (e.g. *Word* instead of *Lexeme form*, *Meaning* instead of *Sense*)"
 msgstr "**간단한 용어 사용** (예: *어휘 형태* 대신 *단어*, *의미* 대신 *의미*)"
 
+#. Button in the field "Variant of": opens a dialog to pick the main entry or word
+#. # is the headword of the open entry, which is the variant
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "# is a variant of…"
+msgstr ""
+
 #. A link between two dictionary entries: first # is the component (a word plus maybe its sense), second # is the complex form it belongs to
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "# part of #"
@@ -433,6 +439,12 @@ msgstr "활동"
 #. Error boundary title shown if the whole Activity view crashes while rendering.
 #: src/lib/activity/ActivityView.svelte
 msgid "Activity view failed"
+msgstr ""
+
+#. Button in the field "Variants": opens a dialog to pick the entry or word that is a variant
+#. # is the headword of the open entry, which is the main one
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "Add a variant of #…"
 msgstr ""
 
 #. List item under the heading "A plugin can"; it completes that sentence.
@@ -5586,17 +5598,15 @@ msgstr ""
 msgid "Uses the internet"
 msgstr ""
 
-#. Small badge on an entry that is a variant of another one, and the button that adds a variant to an entry
+#. Small badge on an entry that is a variant of another one, and why such an entry can't be picked as its main entry
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/entry-editor/VariantBadge.svelte
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "Variant"
 msgstr ""
 
 #. Field label: the main entries this entry is a variant of. Also the button that adds one
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/views/entity-config.ts
 msgid "Variant of"
 msgstr ""
@@ -5610,6 +5620,12 @@ msgstr ""
 #: src/lib/entry-editor/VariantBadge.svelte
 #: src/project/browse/EntryRow.svelte
 msgid "Variant of {0}"
+msgstr ""
+
+#. Line under the title of an open entry or word
+#. # is one or more main entries as links, each with its types of variant, e.g. "colour (Spelling Variant)"
+#: src/lib/entry-editor/VariantOfLine.svelte
+msgid "Variant of #"
 msgstr ""
 
 #. Noun in activity-log lines such as "Created variant type". A variant type is a category like "Plural" or "Dialectal Variant"
