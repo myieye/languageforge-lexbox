@@ -83,6 +83,17 @@ public class ContainsCommitTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RemembersACommitThatDidNotPassValidation()
+    {
+        (await SendReceiveHelpers.EverHadCommit(_folder.FullName, Message)).Should().BeFalse();
+        CommitMerge();
+        Hg("--config ui.username=test backout -r tip -m \"[Backout due to validation failure]\"");
+
+        (await SendReceiveHelpers.EverHadCommit(_folder.FullName, Message)).Should().BeTrue();
+        (await SendReceiveHelpers.EverHadCommit(_folder.FullName, "FieldWorks Lite sync ffffffff")).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task FindsTheCommit_WhenALaterOneDidNotPassValidation()
     {
         CommitMerge();

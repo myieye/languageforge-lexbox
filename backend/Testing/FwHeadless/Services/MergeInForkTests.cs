@@ -12,8 +12,7 @@ namespace Testing.FwHeadless.Services;
 /// The merge writes to a copy of the Harmony database. Nobody may see anything of it before it has reached FieldWorks,
 /// and what others write in the meantime may not get mixed up with it.
 /// </summary>
-[Collection(nameof(SyncSimulationTemplate))]
-public class MergeInForkTests(SyncSimulationTemplate template)
+public class MergeInForkTests(SyncSimulationTemplate template) : IClassFixture<SyncSimulationTemplate>
 {
     private const string Initial = SyncSimulation.InitialGloss;
 
