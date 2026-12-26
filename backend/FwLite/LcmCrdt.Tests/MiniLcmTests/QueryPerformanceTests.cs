@@ -4,6 +4,7 @@ using LcmCrdt.FullTextSearch;
 using LinqToDB;
 using LinqToDB.Data;
 using LinqToDB.EntityFrameworkCore;
+using LinqToDB.Internal.Linq;
 using MiniLcm.Culture;
 using Xunit.Abstractions;
 
@@ -16,7 +17,13 @@ public class QueryPerformanceTests(ITestOutputHelper outputHelper) : IAsyncLifet
     private readonly MiniLcmApiFixture _fixture = new();
     private IMiniLcmApi Api => _fixture.Api;
 
-    public Task InitializeAsync() => _fixture.InitializeAsync();
+    public async Task InitializeAsync()
+    {
+        // Each test project before this one left its compiled queries in the cache for the whole process. When that is full (10,000), it no longer
+        // keeps new ones, and every search is compiled again. An app has one set of queries.
+        Query.ClearCaches();
+        await _fixture.InitializeAsync();
+    }
 
     public Task DisposeAsync() => _fixture.DisposeAsync();
 

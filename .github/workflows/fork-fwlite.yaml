@@ -38,8 +38,8 @@ jobs:
         include:
           - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.' }
           - { name: Sync checks, tests: 'FullyQualifiedName~SyncChecks.&FullyQualifiedName!~SyncChecks.Simulator.' }
-          - { name: Sync simulator, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios&FullyQualifiedName!~KilledMergeScenarios' }
-          - { name: Sync simulator (killed server), tests: 'FullyQualifiedName~SyncChecks.Simulator.&(FullyQualifiedName~FaultScenarios|FullyQualifiedName~KilledMergeScenarios)' }
+          - { name: Sync simulator, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios' }
+          - { name: Sync simulator (faults), tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName~FaultScenarios' }
     runs-on: ubuntu-24.04 # hg 6.5.1 in SIL.Chorus.Mercurial crashes on 26.04's Python 3.14
     steps:
       - name: Checkout
