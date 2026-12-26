@@ -9,8 +9,7 @@ namespace Testing.FwHeadless.Services;
 /// A sync that fails or stops anywhere must not cost anyone an edit: after the next syncs, everything has to be
 /// as if nothing had gone wrong.
 /// </summary>
-[Collection(nameof(SyncSimulationTemplate))]
-public class InterruptedSyncTests(SyncSimulationTemplate template)
+public class InterruptedSyncTests(SyncSimulationTemplate template) : IClassFixture<SyncSimulationTemplate>
 {
     private static readonly SyncSimulation.Glosses BothEdits = new("two", "fieldworks");
 
