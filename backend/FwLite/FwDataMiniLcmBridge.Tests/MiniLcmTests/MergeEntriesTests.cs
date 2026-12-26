@@ -70,6 +70,20 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         Allomorphs(Lex(Target)).Should().Equal("target");
     }
 
+    /// <summary>It can have text in another language only. FLEx fills that form then, and a replay of a real project showed that we made another one</summary>
+    [Fact]
+    public async Task ATargetWithoutAHeadword_KeepsItsFormObject()
+    {
+        var form = Lex(Target).LexemeFormOA;
+        FwDataApi.Do(() => form.Form.SetVernacularDefaultWritingSystem(""));
+
+        await Merge(result => result.LexemeForm["en"] = "source");
+
+        Lex(Target).LexemeFormOA.Should().Be(form);
+        FormOf(Lex(Target)).Should().Be("source");
+        Lex(Target).AlternateFormsOS.Should().BeEmpty();
+    }
+
     /// <summary>MergeObject throws when the entry that goes has such a field</summary>
     [Theory]
     [InlineData(true, false, true)]
