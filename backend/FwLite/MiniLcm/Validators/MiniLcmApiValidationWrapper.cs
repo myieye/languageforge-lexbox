@@ -1,4 +1,5 @@
 using FluentValidation;
+using MiniLcm.Exceptions;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
@@ -384,6 +385,55 @@ public partial class MiniLcmApiValidationWrapper(
     public Task DeleteEntry(Guid id)
     {
         return _api.DeleteEntry(id);
+    }
+
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        await validators.ValidateAndThrow(result);
+        if (result.Id != target.Id) throw new ValidationException("The result of a merge must be the entry that stays.");
+        if (source.Id == target.Id) throw new ValidationException("An entry can't be merged into itself.");
+        // Not as the user saw them: others may have changed them since
+        var currentSource = await ReadApi.GetEntry(source.Id) ?? throw NotFoundException.ForType<Entry>(source.Id);
+        var currentTarget = await ReadApi.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
+        if (currentSource.MorphType.IsAffix() != currentTarget.MorphType.IsAffix() || result.MorphType.IsAffix() != currentTarget.MorphType.IsAffix())
+            throw new ValidationException("An affix can't be merged with an entry that isn't one.");
+        ThrowIfSensesCantBeCombined(currentSource, currentTarget, combinedSenses);
+        if (await IsLinkedThroughOthers(currentSource, currentTarget) || await IsLinkedThroughOthers(currentTarget, currentSource))
+            throw new ValidationException("These entries can't be merged, because their links would create a loop through another entry.");
+        return await _api.MergeEntries(source, target, result, combinedSenses);
+    }
+
+    private static void ThrowIfSensesCantBeCombined(Entry source, Entry target, IReadOnlyDictionary<Guid, Guid>? combinedSenses)
+    {
+        foreach (var (senseId, intoId) in combinedSenses ?? new Dictionary<Guid, Guid>())
+        {
+            foreach (var id in new[] { senseId, intoId })
+            {
+                if (source.Senses.Concat(target.Senses).All(s => s.Id != id)) throw NotFoundException.ForType<Sense>(id);
+            }
+            if (combinedSenses!.ContainsKey(intoId))
+                throw new ValidationException($"Sense {senseId} can't become part of {intoId}, because that one becomes part of another sense.");
+        }
+    }
+
+    /// <summary>A direct link just goes when the two are merged. One through another entry would then lead back to where it started.</summary>
+    private async Task<bool> IsLinkedThroughOthers(Entry from, Entry to)
+    {
+        return await LinkGraph.WouldCreateLoop(new(to.Id, from.Id, false), LinksFrom, throughSenses: true);
+
+        async IAsyncEnumerable<LinkGraph.Link> LinksFrom(Guid entryId)
+        {
+            if ((entryId == from.Id ? from : await ReadApi.GetEntry(entryId)) is not { } entry) yield break;
+            foreach (var link in entry.Components.Select(ToLink).Concat(entry.VariantOf.Select(ToLink)))
+            {
+                if (entryId != from.Id || link.ToEntryId != to.Id) yield return link;
+            }
+        }
+    }
+
+    public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        return _api.UndoMergeEntries(mergedEntryId);
     }
 
     public async Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)

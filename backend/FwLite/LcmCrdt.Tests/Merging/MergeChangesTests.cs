@@ -1,6 +1,7 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Merging;
 using MiniLcm.Media;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -174,7 +175,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(second, Merge("A", "B", ("a1", "b1")));
         (await Result()).Should().Be("B[publication type]#t(b1[domain]#ta:ea:eb+pa+pb) C() D() C>B D~b1");
 
-        await devices.Ann.Commit(third, await MergeWriter.Undo(devices.Ann, _words, Merge("A", "B")));
+        await devices.Ann.Commit(third, await MergeWriter.Undo(devices.Ann, Id("A")));
         (await Result()).Should().StartWith("A[publication type]#t(a1[domain]#ta:ea+pa) B(b1:eb+pb)");
     }
 
@@ -210,7 +211,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         var merge = Merge("A", "B", ("a1", "b1"));
         await devices.Ben.Commit(first, Picture("late", "a1"));
         await devices.Ann.Commit(second, merge);
-        await devices.Ann.Commit(third, await MergeWriter.Undo(devices.Ann, _words, merge));
+        await devices.Ann.Commit(third, await MergeWriter.Undo(devices.Ann, Id("A")));
         (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+late+pb) C() D() C>A D~a1");
     }
 
@@ -226,11 +227,10 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         var merge = Merge("A", "B", ("a1", "b1"));
         await devices.Ann.Commit(devices.Now(), merge);
         await devices.SyncAll();
-        var before = _words;
         _words = await devices.Ben.Words();
         await devices.Ben.Commit(devices.Now(), Merge("B", "C", ("b1", "c1")));
         if (known) await devices.SyncAll();
-        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, before, merge));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         (await Result()).Should().Be(known
             ? "A#t(a1#ta:ea+pa) C(c1:eb+pb) D() C>A D~a1"
             : "A(a1) C#t(c1#ta:ea:eb+pa+pb) D() D~c1");
@@ -345,10 +345,10 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(devices.Now(), merge);
         await devices.SyncAll();
         await devices.Ben.Commit(devices.Now(), Example("late", combined ? "b1" : "a1"), Sense("b2", "B"));
-        var undo = await MergeWriter.Undo(devices.Ben, _words, merge);
+        var undo = await MergeWriter.Undo(devices.Ben, Id("A"));
         await devices.Ben.Commit(devices.Now(), undo);
         // Ann undoes it too, before she sees that Ben did
-        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, _words, merge));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         await devices.SyncAll();
 
         (await Result()).Should().Be(combined
@@ -379,7 +379,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     {
         var merge = Merge("A", "B", ("a1", "b1"));
         await devices.Ann.Commit(devices.Now(), merge);
-        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, _words, merge));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         await devices.Ann.Commit(devices.Now(), new DeleteChange<Sense>(Id("a1")));
         await devices.Ann.Commit(devices.Now(), Example("late", "a1"));
         (await Result()).Should().Be("A#t() B(b1:eb+pb) C() D() C>A");
@@ -398,7 +398,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     [Fact]
     public async Task UndoOfAMeaning_WhoseWordWasMerged_PutsItIntoTheRemainingWord()
     {
-        await devices.Ann.Commit(devices.Now(), MergeWriter.Combine(_words, Id("a1"), Id("b1")));
+        await devices.Ann.Commit(devices.Now(), EntryMerge.CombineSenses(_words, Id("a1"), Id("b1")));
         _words = await devices.Ann.Words();
         await devices.Ann.Commit(devices.Now(), Merge("A", "C"));
         await devices.Ann.Commit(devices.Now(), new UndoSenseMergeChange(Id("a1"), Id("A"), Id("b1"), [Id("pa")]), new RemoveSensePictureChange(Id("pa"), Id("b1")));

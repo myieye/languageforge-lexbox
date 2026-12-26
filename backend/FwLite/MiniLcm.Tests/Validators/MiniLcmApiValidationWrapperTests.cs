@@ -27,6 +27,9 @@ public class MiniLcmApiValidationWrapperTests
             // One run per validatable parameter, with validators keyed to reject only that parameter
             foreach (var target in method.GetParameters().Where(p => validatable.Contains(p.ParameterType)))
             {
+                // How the user saw the two entries, which may be as invalid as a "before"
+                if (method.Name == nameof(IMiniLcmWriteApi.MergeEntries) && target.Name is "source" or "target") continue;
+
                 var args = method.GetParameters().Select(p => BuildArgument(p.ParameterType)).ToArray();
                 var argToValidate = args[target.Position] ?? throw new InvalidOperationException($"couldn't build a {target.ParameterType.Name}");
                 var validator = RejectingValidators(argToValidate);
