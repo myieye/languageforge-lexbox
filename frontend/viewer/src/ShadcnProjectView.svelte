@@ -17,15 +17,13 @@
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectEventBus} from '$lib/services/event-bus';
-  import {usePartsOfSpeech} from '$project/data';
+  import {useAudioSetupService, usePartsOfSpeech} from '$project/data';
   import {useProjectContext} from '$project/project-context.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
   import WritingSystemFonts from '$lib/writing-system/WritingSystemFonts.svelte';
   import {useAppStorage} from '$lib/storage';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
-  import {useProjectEventBus} from '$lib/services/event-bus';
-  import {useAudioSetupService} from '$project/data';
 
   const {
     onloaded,
@@ -50,7 +48,7 @@
 
   // e.g. a manager turned on audio
   const audioSetup = useAudioSetupService();
-  useProjectEventBus().onWritingSystemsChanged(() => void audioSetup.refetch());
+  projectEventBus.onWritingSystemsChanged(() => void audioSetup.refetch());
 
   onMount(() => {
     onloaded(true);

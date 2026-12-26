@@ -295,6 +295,7 @@
       }
     ]
   },
+  "CustomFieldDefinitions": [],
   "ReversalEntries": null,
   "VariantTypes": [
     {
