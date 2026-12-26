@@ -7,6 +7,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MiniLcm.Media;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Db;
@@ -55,6 +56,26 @@ public class ModelVersionRebuildTests : IAsyncLifetime
         await using var dbContext = await NewDbContext(app);
         (await dbContext.Set<EntrySearchRecord>().SingleAsync()).Definition.Should().Be("formatted");
         _errors.Should().BeEmpty();
+    }
+
+    /// <summary>The release before the last one doesn't know plugins, so it stored their changes without applying them.</summary>
+    [Fact]
+    public async Task AppliesNewKindsOfChangesThatAnOlderAppStored()
+    {
+        var plugin = Guid.NewGuid();
+        await _oldApp.DataModel.AddChange(Guid.NewGuid(), new CreatePluginChange(plugin, new Plugin { Name = "plugin", MediaUri = MediaUri.NotFound }));
+        await _oldApp.DataModel.AddChange(Guid.NewGuid(), new EditPluginChange(plugin, new Plugin { Name = "edited", MediaUri = MediaUri.NotFound, Contexts = ["entry"] }));
+        (await OlderApp.StoreChanges(_oldApp, version: 1)).Should().BeEquivalentTo(nameof(CreatePluginChange), nameof(EditPluginChange));
+        await _oldApp.DbContext.Database.ExecuteSqlAsync($"DELETE FROM Plugin WHERE Id = {plugin}");
+        await _oldApp.DbContext.Database.ExecuteSqlAsync($"DELETE FROM Snapshots WHERE EntityId = {plugin}");
+        await OlderApp.StoreModelVersion(_oldApp.DataModel, version: 1);
+
+        await using var app = await Open(await CopyDatabase());
+
+        _errors.Should().BeEmpty();
+        var upgraded = await app.GetRequiredService<DataModel>().GetLatest<Plugin>(plugin);
+        upgraded!.Name.Should().Be("edited");
+        upgraded.Contexts.Should().Equal("entry");
     }
 
     [Fact]
@@ -221,13 +242,7 @@ public class ModelVersionRebuildTests : IAsyncLifetime
         return () => JsonSerializer.Deserialize<Commit[]>(json, options)!;
     }
 
-    private async Task StoreLastReleasedVersion()
-    {
-        var stored = (await _oldApp.DataModel.GetLocalState<JsonNode>(ModelVersionsKey))!;
-        stored["Version"] = LastReleasedVersion;
-        stored["Versions"] = new JsonArray([.. stored["Versions"]!.AsArray().Take(LastReleasedVersion + 1).Select(v => v!.DeepClone())]);
-        await _oldApp.DataModel.SetLocalState(ModelVersionsKey, stored);
-    }
+    private Task StoreLastReleasedVersion() => OlderApp.StoreModelVersion(_oldApp.DataModel, LastReleasedVersion);
 
     /// <summary>A copy, because a process migrates and rebuilds each path only once.</summary>
     private async Task<string> CopyDatabase(LcmCrdtDbContext? source = null)
