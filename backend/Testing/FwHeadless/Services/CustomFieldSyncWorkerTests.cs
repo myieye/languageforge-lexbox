@@ -64,7 +64,7 @@ public class CustomFieldSyncWorkerTests(SyncSimulationTemplate template)
             await SyncSimulation.SetCustomText(api, simulation.LiteWord, "text", "aaa");
         });
 
-        await ShouldStopWithoutATrace(simulation, "unable to find writing system with id 'aaa'");
+        await ShouldStopWithoutATrace(simulation, "Not found: aaa (WritingSystem)");
 
         await simulation.InLexbox(async (api, _) => await api.CreateWritingSystem(new WritingSystem
         {

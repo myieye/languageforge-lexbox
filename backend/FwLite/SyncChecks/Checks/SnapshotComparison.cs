@@ -106,7 +106,10 @@ public static class SnapshotComparison
         {
             if (JsonNode.DeepEquals(x, y)) return;
             // Releases from before custom fields wrote nothing about them
-            if (allowNewProperties && x is null && (path == nameof(ProjectSnapshot.CustomFieldDefinitions) || path.EndsWith($".{nameof(IHasCustomFields.CustomFields)}"))) return;
+            if (allowNewProperties && x is null && path == nameof(ProjectSnapshot.CustomFieldDefinitions)) return;
+            // An edit that says nothing about custom texts leaves an object without any
+            if (x is null && path.EndsWith($".{nameof(IHasCustomFields.CustomFields)}")
+                && (allowNewProperties || y![nameof(CustomFieldValues.Texts)]!.AsObject().Count == 0)) return;
             if (x is JsonArray xs && y is JsonArray ys) CompareLists(path, xs, ys);
             else if (x is JsonObject xObject && y is JsonObject yObject && !IsText(xObject) && !IsText(yObject))
             {

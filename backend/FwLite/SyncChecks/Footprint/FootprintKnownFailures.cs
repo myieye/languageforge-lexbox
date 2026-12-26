@@ -8,7 +8,7 @@ public static class FootprintKnownFailures
     private const string DeletedListItem =
         "Sync deletes the item in FLEx before it reads the entries, and FLEx takes it out of their lists. Sync takes that for an edit in FLEx, so it removes the item again. That stores a pointless change and loses nothing.";
 
-    private const string HiddenWritingSystem = "FLEx keeps a hidden writing system. Sync takes it for deleted, and fails because it can't create it again.";
+    private const string HiddenWritingSystem = "FLEx keeps a hidden writing system. Sync takes it for deleted in FLEx and new in FwLite, so FLEx shows it again.";
 
     private const string DeletedWritingSystem = "Sync doesn't delete writing systems in FwLite, so it takes one that FLEx deleted for new and adds it to FLEx again.";
 
@@ -48,19 +48,17 @@ public static class FootprintKnownFailures
             new(NotApplied, "MoAffixAllomorph.Form", 2),
             new(NotApplied, "MoAffixAllomorph.MorphType", 2),
         ]),
-        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.WritingSystem_HiddenInFlex", [CannotCreateInFlex("Sync")]),
-        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.DefaultWritingSystem_HiddenInFlex", [CannotCreateInFlex("Sync")]),
-        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.HiddenWritingSystem_ShownAgainInFlex", [CannotCreateInFlex("First edit")]),
+        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.WritingSystem_HiddenInFlex", [new(Damaged, "LangProject.CurVernWss")]),
+        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.DefaultWritingSystem_HiddenInFlex", [new(Damaged, "LangProject.CurVernWss")]),
+        .. Bug("#3204", "A hidden writing system that FLEx shows again must not become its default, so it goes behind the first shown one in FwLite too.",
+            "WritingSystemTests.DefaultWritingSystem_HiddenInFlex",
+            [new(Damaged, "FwLite WritingSystems.Vernacular"), new(StoredChangesDiffer, "SetOrderChange:WritingSystem, expected 0")]),
+        .. Bug(KnownFailure.NoIssueFound, DefaultWritingSystem, "WritingSystemTests.DefaultWritingSystem_HiddenInFlex", HeadwordsDiffer),
+        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.WritingSystem_HiddenTwiceInFlex", [new(Damaged, "LangProject.CurVernWss")]),
         .. Bug("#3204", DeletedWritingSystem, "WritingSystemTests.WritingSystem_DeletedInFlex", DeletedWritingSystemIsBack),
         .. Bug("#3204", DeletedWritingSystem, "WritingSystemTests.WritingSystem_DeletedInFlexWhileTextInItIsEditedInFwLite",
             [.. DeletedWritingSystemIsBack, new(Damaged, "MoStemAllomorph.Form")]),
-        .. Bug(KnownFailure.NoIssueFound, DefaultWritingSystem, "WritingSystemTests.DefaultWritingSystem_MovedToTheEndInFlex",
-        [
-            new(SidesDiffer, "Entries.ComplexForms.ComplexFormHeadword", 4),
-            new(SidesDiffer, "Entries.ComplexForms.ComponentHeadword", 4),
-            new(SidesDiffer, "Entries.Components.ComplexFormHeadword", 4),
-            new(SidesDiffer, "Entries.Components.ComponentHeadword", 4),
-        ]),
+        .. Bug(KnownFailure.NoIssueFound, DefaultWritingSystem, "WritingSystemTests.DefaultWritingSystem_MovedToTheEndInFlex", HeadwordsDiffer),
         .. Bug("#2770", "A writing system that is in both lists is one object in FLEx and two in FwLite. The other one gets the change with the next sync.",
             "WritingSystemTests.WritingSystemInBothLists_EditedInFwLite",
             [new(SidesDiffer, "WritingSystems.Analysis.Abbreviation"), new(SecondSyncNotEmpty, "jsonPatch:WritingSystem")]),
@@ -90,7 +88,13 @@ public static class FootprintKnownFailures
         new(Damaged, "(shared settings).(created)"),
     ];
 
-    private static Finding CannotCreateInFlex(string step) => new(Crash, $"{step}: DuplicateObjectException in FwDataMiniLcmApi.CreateWritingSystem");
+    private static Finding[] HeadwordsDiffer =>
+    [
+        new(SidesDiffer, "Entries.ComplexForms.ComplexFormHeadword", 4),
+        new(SidesDiffer, "Entries.ComplexForms.ComponentHeadword", 4),
+        new(SidesDiffer, "Entries.Components.ComplexFormHeadword", 4),
+        new(SidesDiffer, "Entries.Components.ComponentHeadword", 4),
+    ];
 
     /// <summary>All that one bug leads to in one scenario.</summary>
     private static IEnumerable<KnownFailure> Bug(string issue, string situation, string scenario, Finding[] findings) =>

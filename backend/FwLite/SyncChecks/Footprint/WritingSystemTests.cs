@@ -132,11 +132,12 @@ public class WritingSystemTests(ITestOutputHelper output) : FootprintTests(outpu
     });
 
     [Fact]
-    public Task HiddenWritingSystem_ShownAgainInFlex() => Check(SyncedProject.Untidy, files => new()
+    // Showing it again in FLEx would change nothing, because the first sync did that
+    public Task WritingSystem_HiddenTwiceInFlex() => Check(SyncedProject.Untidy, files => new()
     {
         FirstInFlex = Hide(files.Vernacular[1]),
-        InFlex = flex => flex.Cache.LangProject.AddToCurrentVernacularWritingSystems(WritingSystem(flex, files.Vernacular[1])),
-        Edited = new(files.LangProject.Id, "LangProject.CurVernWss", string.Join(' ', [.. files.Vernacular.Where((_, i) => i != 1), files.Vernacular[1]])),
+        InFlex = Hide(files.Vernacular[1]),
+        Edited = new(files.LangProject.Id, "LangProject.CurVernWss", string.Join(' ', files.Vernacular.Where((_, i) => i != 1))),
     });
 
     [Fact]

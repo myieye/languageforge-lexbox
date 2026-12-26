@@ -42,13 +42,16 @@ public class SnapshotComparisonTests
     public void CustomTexts_AreCompared()
     {
         var field = Guid.NewGuid();
-        var (known, changed, unknown) = (Entry.Copy(), Entry.Copy(), Entry.Copy());
+        var (known, changed, unknown, none) = (Entry.Copy(), Entry.Copy(), Entry.Copy(), Entry.Copy());
+        none.CustomFields = new();
         known.CustomFields = new() { Texts = { [field] = new() { ["en"] = new RichString("a", "en") } } };
         changed.CustomFields = new() { Texts = { [field] = new() { ["en"] = new RichString("b", "en") } } };
 
         Compare(WithEntry(known), WithEntry(changed)).Should().NotBeEmpty();
         Compare(WithEntry(known), WithEntry(unknown)).Should().NotBeEmpty();
         Compare(WithEntry(unknown), WithEntry(known)).Should().NotBeEmpty();
+        Compare(WithEntry(none), WithEntry(unknown)).Should().NotBeEmpty();
+        Compare(WithEntry(unknown), WithEntry(none)).Should().BeEmpty("an edit that says nothing about custom texts sets none");
         SnapshotComparison.CompareWithEarlier(FindingKind.DiffersFromImport, SnapshotComparison.ToFullJson(WithEntry(unknown)), WithEntry(known))
             .Should().BeEmpty("an older release didn't know them");
         SnapshotComparison.CompareWithEarlier(FindingKind.DiffersFromImport, SnapshotComparison.ToFullJson(WithEntry(known)), WithEntry(unknown))
