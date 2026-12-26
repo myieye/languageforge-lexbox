@@ -219,6 +219,43 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         }
     }
 
+    /// <summary>LibLCM takes grammatical info for equal that differs in what FW Lite doesn't show</summary>
+    [Theory]
+    [InlineData(Target.BeforeItsSense, false)]
+    [InlineData(Target.BeforeItsSense, true)]
+    [InlineData(Target.AfterItsSense, true)]
+    [InlineData(Target.AmongItsSubsenses, false)]
+    [InlineData(Target.AmongItsSubsenses, true)]
+    public async Task GrammaticalInfoWithAnotherStratum_IsKept(Target where, bool isSubsense)
+    {
+        var (sense, targetId, position) = await MovableSense("old", "new", where);
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        var present = Senses.GetObject((position.Previous ?? position.Next)!.Value);
+        if (isSubsense)
+        {
+            var parent = await Api.CreateSense(sense.Entry.Guid, new Sense { Gloss = { { "en", "parent" } } });
+            Edit(() => Senses.GetObject(parent.Id).SensesOS.Add(sense));
+        }
+        foreach (var user in new[] { sense, present }) await Api.SetSensePartOfSpeech(user.Guid, partOfSpeech.Id);
+        IMoStratum stratum = null!;
+        Edit(() =>
+        {
+            stratum = Cache.ServiceLocator.GetInstance<IMoStratumFactory>().Create();
+            Cache.LangProject.MorphologicalDataOA.StrataOS.Add(stratum);
+            ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).StratumRA = stratum;
+        });
+        var presentMsa = present.MorphoSyntaxAnalysisRA;
+        var word = AnalyseWordAs(sense);
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).StratumRA.Should().BeSameAs(stratum);
+        word.MsaRA.Should().BeSameAs(sense.MorphoSyntaxAnalysisRA);
+        present.MorphoSyntaxAnalysisRA.Should().BeSameAs(presentMsa);
+        ((IMoStemMsa)presentMsa).StratumRA.Should().BeNull();
+        sense.Entry.MorphoSyntaxAnalysesOC.Should().HaveCount(2).And.Contain([presentMsa, sense.MorphoSyntaxAnalysisRA]);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
