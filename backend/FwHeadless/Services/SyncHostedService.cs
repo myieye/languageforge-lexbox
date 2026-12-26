@@ -397,6 +397,7 @@ public class SyncWorker(
     {
         if (File.Exists(fwDataProject.FilePath))
         {
+            await srService.RecoverInterruptedSendReceive(fwDataProject);
             var pendingHgCommits = await srService.PendingCommitCountBothWays(fwDataProject, projectCode);
             if (pendingHgCommits == 0)
             {

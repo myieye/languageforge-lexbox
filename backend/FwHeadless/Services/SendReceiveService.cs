@@ -30,6 +30,12 @@ public class SendReceiveService(IOptions<FwHeadlessConfig> config, SafeLoggingPr
         );
     }
 
+    public async Task RecoverInterruptedSendReceive(FwDataProject project)
+    {
+        if (await SendReceiveHelpers.RecoverInterruptedSendReceive(project, config.Value.FdoDataModelVersion, progress))
+            progress.WriteWarning("The last Send/Receive was interrupted, so the project file was rebuilt");
+    }
+
     public async Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode)
     {
         return await SendReceiveHelpers.PendingMercurialCommits(
