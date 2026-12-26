@@ -244,8 +244,11 @@ public static class SendReceiveHelpers
         (await ExecuteHgSuccess("hg parents -T \"{node}\\n\"", folder, progress, timeoutSeconds: 60))
         .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+    // hg has the revision here that it is updating to or merging
+    private static string UpdateStatePath(string folder) => Path.Join(folder, ".hg", "updatestate");
+
     private static async Task<bool> HgWasStoppedWhileItChangedFiles(string folder, IProgress progress) =>
-        (await CheckedOutRevisions(folder, progress)).Length > 1 || File.Exists(Path.Join(folder, ".hg", "updatestate"));
+        (await CheckedOutRevisions(folder, progress)).Length > 1 || File.Exists(UpdateStatePath(folder));
 
     // LfMergeBridge writes over the file that is there, and may be stopped halfway
     private static bool HasWholeFwData(FwDataProject project)
@@ -327,8 +330,13 @@ public static class SendReceiveHelpers
     private static async Task RebuildFwData(string folder, string fdoDataModelVersion, IProgress progress)
     {
         await ThrowIfProjectHasNewerModel(folder, fdoDataModelVersion, progress);
-        // Drops a merge that isn't committed. The next Send/Receive does it again. After an interrupted clone there may be no revision yet.
+        // After an interrupted clone there may be no revision yet
         var revision = (await CheckedOutRevisions(folder, progress)).FirstOrDefault() ?? "tip";
+        // If hg was stopped while it wrote a new file, half of that can be left, and would be committed as ours. This replaces it, and the next update removes it.
+        var updateState = UpdateStatePath(folder);
+        if (File.Exists(updateState) && await File.ReadAllTextAsync(updateState) is { Length: 40 } interruptedUpdate)
+            await ExecuteHgSuccess($"hg update --clean {interruptedUpdate}", folder, progress, timeoutSeconds: 600);
+        // Drops a merge that isn't committed. The next Send/Receive does it again.
         await ExecuteHgSuccess($"hg update --clean {revision}", folder, progress, timeoutSeconds: 600);
         var result = await CallLfMergeBridge("Language_Forge_Clone", new Dictionary<string, string>
         {

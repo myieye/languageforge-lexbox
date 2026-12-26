@@ -96,6 +96,25 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         project.FwDataShouldHave("ours, old", "theirs, new");
     }
 
+    /// <summary>Otherwise the next Send/Receive commits it as ours, and hg waits for somebody to resolve the conflict</summary>
+    [Fact]
+    public async Task HalfAPictureIsRemoved_WhenHgIsStoppedDuringAMerge()
+    {
+        using var project = projects.AfterSendReceive.Copy();
+        project.SendTheirPicture();
+        project.PullFromHub();
+        await project.UploadPicture();
+        var revisionBefore = project.Hg("log -r . -T {node}");
+        await File.WriteAllTextAsync(Path.Combine(project.FwData.ProjectFolder, ".hg", "updatestate"), project.Hg("log -r \"desc(theirs)\" -T {node}"));
+        var picture = Path.Combine(project.FwData.ProjectFolder, "LinkedFiles", "Pictures", "theirs.png");
+        await File.WriteAllTextAsync(picture, "their pi");
+
+        (await project.Recover()).Should().BeTrue();
+
+        File.Exists(picture).Should().BeFalse("only the merge brings it in");
+        project.Hg("log -r . -T {node}").Should().Be(revisionBefore);
+    }
+
     [Fact]
     public async Task TheProjectCanBeSyncedAgain_WhenHgIsStoppedDuringAnUpdate()
     {
