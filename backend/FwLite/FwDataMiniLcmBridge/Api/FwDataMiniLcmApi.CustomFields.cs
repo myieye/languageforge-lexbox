@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using FwDataMiniLcmBridge.Api.UpdateProxy;
 using MiniLcm.Exceptions;
 using MiniLcm.Models;
@@ -90,7 +91,7 @@ public partial class FwDataMiniLcmApi
             {
                 CustomFieldType.SingleText => ReadSingleText(obj, flid),
                 CustomFieldType.PlainMultiText => ReadPlainTexts(obj, flid),
-                _ => FromLcmMultiString((IMultiString)GetCustomMultiString(obj, flid))
+                _ => FindCustomMultiString(obj, flid) is { } value ? FromLcmMultiString((IMultiString)value) : []
             };
             if (texts.Count > 0) values.Texts[field.Id] = texts;
         }
@@ -98,13 +99,24 @@ public partial class FwDataMiniLcmApi
     }
 
     /// <summary>
-    /// Even reading one adds it to liblcm's dictionary of custom values. Entries are read on several threads,
-    /// and liblcm locks the cache too when it fills that dictionary while loading an object.
+    /// Only for writing: liblcm adds an empty value where there is none, and writes that to the file as an empty element.
     /// </summary>
-    private ITsMultiString GetCustomMultiString(ICmObject obj, int flid)
+    private ITsMultiString GetOrAddCustomMultiString(ICmObject obj, int flid)
     {
         lock (Cache) return Cache.DomainDataByFlid.get_MultiStringProp(obj.Hvo, flid);
     }
+
+    /// <summary>
+    /// Null where there is no value. liblcm has no public way to ask for one without adding it.
+    /// It adds values on other threads too while it loads objects, and locks the cache for that.
+    /// </summary>
+    private ITsMultiString? FindCustomMultiString(ICmObject obj, int flid)
+    {
+        lock (Cache) return (ITsMultiString?)CustomProperties(Cache).GetValueOrDefault(Tuple.Create(obj, flid));
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field)]
+    private static extern ref readonly Dictionary<Tuple<ICmObject, int>, object> CustomProperties(LcmCache cache);
 
     private void SetCustomString(ICmObject obj, int flid, ITsString? value)
     {
@@ -125,7 +137,8 @@ public partial class FwDataMiniLcmApi
     private RichMultiString ReadPlainTexts(ICmObject obj, int flid)
     {
         var texts = new RichMultiString();
-        foreach (var (ws, text) in FromLcmMultiString(GetCustomMultiString(obj, flid)).Values)
+        if (FindCustomMultiString(obj, flid) is not { } value) return texts;
+        foreach (var (ws, text) in FromLcmMultiString(value).Values)
         {
             texts[ws] = new RichString(text, ws);
         }
@@ -149,7 +162,7 @@ public partial class FwDataMiniLcmApi
         foreach (var (fieldId, ws, text) in texts)
         {
             var (field, flid) = fields[fieldId];
-            if (field.Type != CustomFieldType.SingleText) WriteMultiText(GetCustomMultiString(obj, flid), field, ws, text);
+            if (field.Type != CustomFieldType.SingleText) WriteMultiText(obj, flid, field, ws, text);
             // A new text replaces the old one, and if it can't be written yet, the old one must stay
             else if (text is { IsEmpty: false } || !texts.Any(t => t.FieldId == fieldId && t.Text is { IsEmpty: false })) WriteSingleText(obj, flid, ws, text);
         }
@@ -173,11 +186,16 @@ public partial class FwDataMiniLcmApi
         SetCustomString(obj, flid, RichTextMapping.ToTsString(text, id => GetWritingSystemHandle(id)));
     }
 
-    private void WriteMultiText(ITsMultiString value, CustomFieldDefinition field, WritingSystemId ws, RichString? text)
+    private void WriteMultiText(ICmObject obj, int flid, CustomFieldDefinition field, WritingSystemId ws, RichString? text)
     {
-        if (text is null || text.IsEmpty) value.set_String(GetWritingSystemHandle(ws), null);
-        else if (!UpdateRichMultiStringDictionaryProxy.ShouldSet(ws, text)) return;
-        else if (field.Type == CustomFieldType.PlainMultiText) value.SetString(this, ws, text.GetPlainText());
+        if (text is null || text.IsEmpty)
+        {
+            FindCustomMultiString(obj, flid)?.set_String(GetWritingSystemHandle(ws), null);
+            return;
+        }
+        if (!UpdateRichMultiStringDictionaryProxy.ShouldSet(ws, text)) return;
+        var value = GetOrAddCustomMultiString(obj, flid);
+        if (field.Type == CustomFieldType.PlainMultiText) value.SetString(this, ws, text.GetPlainText());
         else value.SetString(this, ws, text);
     }
 }
