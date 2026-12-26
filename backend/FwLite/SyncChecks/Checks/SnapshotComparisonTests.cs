@@ -39,7 +39,7 @@ public class SnapshotComparisonTests
     }
 
     [Fact]
-    public void CustomTexts_AreComparedOnlyWhereBothCopiesKnowThem()
+    public void CustomTexts_AreCompared()
     {
         var field = Guid.NewGuid();
         var (known, changed, unknown) = (Entry.Copy(), Entry.Copy(), Entry.Copy());
@@ -47,8 +47,10 @@ public class SnapshotComparisonTests
         changed.CustomFields = new() { Texts = { [field] = new() { ["en"] = new RichString("b", "en") } } };
 
         Compare(WithEntry(known), WithEntry(changed)).Should().NotBeEmpty();
-        Compare(WithEntry(known), WithEntry(unknown)).Should().BeEmpty();
-        Compare(WithEntry(unknown), WithEntry(known)).Should().BeEmpty();
+        Compare(WithEntry(known), WithEntry(unknown)).Should().NotBeEmpty();
+        Compare(WithEntry(unknown), WithEntry(known)).Should().NotBeEmpty();
+        SnapshotComparison.CompareWithEarlier(FindingKind.DiffersFromImport, SnapshotComparison.ToFullJson(WithEntry(unknown)), WithEntry(known))
+            .Should().BeEmpty("an older release didn't know them");
         SnapshotComparison.CompareWithEarlier(FindingKind.DiffersFromImport, SnapshotComparison.ToFullJson(WithEntry(known)), WithEntry(unknown))
             .Should().NotBeEmpty("a FwLite project that no longer has its custom texts lost them");
     }

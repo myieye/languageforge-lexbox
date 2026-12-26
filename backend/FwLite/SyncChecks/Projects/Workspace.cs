@@ -36,6 +36,8 @@ public sealed class Workspace : IAsyncDisposable
                 c.ProjectsFolder = FlexFolder;
                 // Old commits are from before the current version of the FLEx data model
                 c.AutoMigrateLcmData = true;
+                // As the sync does, so that both copies have the custom texts
+                c.ReadCustomFieldValues = true;
             })
             .Configure<LcmCrdtConfig>(c =>
             {
