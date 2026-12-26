@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
+using FwLiteShared.Analytics;
 using LcmCrdt;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
@@ -341,6 +342,14 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         await Sync();
         foreach (var api in new IMiniLcmApi[] { _fixture.FwDataApi, _fixture.CrdtApi })
             (await api.GetEntry(entryId))!.LexemeForm["es-Latn"].Should().Be("text");
+    }
+
+    /// <summary>A code can tell which project it is. Analytics only leaves out what is quoted.</summary>
+    [Fact]
+    public void WritingSystemErrors_DoNotSendCodesToAnalytics()
+    {
+        foreach (var error in new Exception[] { new MissingWritingSystemException("qaa-x-secret"), new WritingSystemCodeException("qaa-x-secret", "qaa-x-Secret") })
+            ErrorScrubber.ScrubMessage(error.Message).Should().NotContainEquivalentOf("secret").And.Contain("<redacted>");
     }
 
     [Fact]
