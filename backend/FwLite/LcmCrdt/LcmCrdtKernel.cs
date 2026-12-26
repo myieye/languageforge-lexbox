@@ -47,6 +47,9 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    /// <summary>The next free number on this branch. Planned to be released as 5, after the links between entries.</summary>
+    public const int CustomFieldsModelVersion = 4;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -106,6 +109,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtCustomViewApi>();
         services.AddScoped<CrdtCommentApi>();
         services.AddScoped<CrdtPluginApi>();
+        services.AddScoped<CrdtCustomFieldApi>();
 
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
@@ -387,7 +391,8 @@ public static class LcmCrdtKernel
                     component.ComplexFormEntryId,
                     component.ComponentEntryId
                 }).IsUnique().HasFilter($"{componentSenseId} IS NULL");
-            });
+            })
+            .Add<CustomFieldDefinition>();
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
         // (see model versions below); the default Throw would stop every older client from syncing.
@@ -466,7 +471,16 @@ public static class LcmCrdtKernel
             .Add(2, "Plugins", v => v
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
-                .Change<DeleteChange<Plugin>>());
+                .Change<DeleteChange<Plugin>>())
+            // no new changes: repairs projects that lost edits an older app stored without being able to read them
+            .AddMajor(3, "Rebuild")
+            .Add(CustomFieldsModelVersion, "Custom fields", v => v
+                .Change<CreateCustomFieldDefinitionChange>()
+                .Change<EditCustomFieldDefinitionChange>()
+                .Change<DeleteChange<CustomFieldDefinition>>()
+                .Change<SetCustomFieldTextChange<Entry>>()
+                .Change<SetCustomFieldTextChange<Sense>>()
+                .Change<SetCustomFieldTextChange<ExampleSentence>>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

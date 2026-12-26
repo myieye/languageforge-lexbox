@@ -4,7 +4,7 @@ using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
-public class Sense : IObjectWithId<Sense>, IOrderable
+public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields
 {
     public virtual Guid Id { get; set; }
     [MiniLcmInternal]
@@ -20,11 +20,12 @@ public class Sense : IObjectWithId<Sense>, IOrderable
     public virtual IList<SemanticDomain> SemanticDomains { get; set; } = [];
     public virtual List<ExampleSentence> ExampleSentences { get; set; } = [];
     public virtual List<Picture> Pictures { get; set; } = [];
+    public virtual CustomFieldValues? CustomFields { get; set; }
 
     public Guid[] GetReferences()
     {
         ReadOnlySpan<Guid> pos = PartOfSpeechId.HasValue ? [PartOfSpeechId.Value] : [];
-        return [EntryId, ..pos, ..SemanticDomains.Select(sd => sd.Id)];
+        return [EntryId, ..pos, ..SemanticDomains.Select(sd => sd.Id), ..CustomFields?.GetReferences() ?? []];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
@@ -37,6 +38,7 @@ public class Sense : IObjectWithId<Sense>, IOrderable
             PartOfSpeech = null;
         }
         SemanticDomains = [..SemanticDomains.Where(sd => sd.Id != id)];
+        CustomFields?.RemoveReference(id);
     }
 
     public Sense Copy()
@@ -54,6 +56,7 @@ public class Sense : IObjectWithId<Sense>, IOrderable
             SemanticDomains = [..SemanticDomains.Select(s => s.Copy())],
             ExampleSentences = [..ExampleSentences.Select(s => s.Copy())],
             Pictures = [..Pictures.Select(s => s.Copy())],
+            CustomFields = CustomFields?.Copy(),
         };
     }
 }

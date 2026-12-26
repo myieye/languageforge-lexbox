@@ -1,4 +1,4 @@
-import {ActivitySort, type IEntry, type IMiniLcmJsInvokable, type IPartOfSpeech, type IWritingSystem, MorphTypeKind, SortField, SubjectType} from '$lib/dotnet-types';
+import {ActivitySort, type IEntry, type IExampleSentence, type IMiniLcmJsInvokable, type IPartOfSpeech, type ISense, type IWritingSystem, MorphTypeKind, SortField, SubjectType} from '$lib/dotnet-types';
 import type {IQueryOptions} from '$lib/dotnet-types';
 import type {IUploadFileResponse} from '$lib/dotnet-types/generated-types/MiniLcm/Media/IUploadFileResponse';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
@@ -446,8 +446,8 @@ export class PluginApiAdapter implements PluginApiMethods {
    */
   private async prepareUpdate(beforeInput: unknown, afterInput: unknown, partOfSpeechNames = this.partOfSpeechLookup()): Promise<PreparedWrite | null> {
     // Drop the computed `headword` so it never reaches the real diff/apply — it's not a model field.
-    const before = stripHeadword(beforeInput as IEntry);
-    const after = stripHeadword(afterInput as IEntry);
+    let before = stripHeadword(beforeInput as IEntry);
+    let after = stripHeadword(afterInput as IEntry);
     if (!before?.id || !after?.id || before.id !== after.id) {
       throw new PluginApiException('invalid-args', 'updateEntry requires before and after versions of the same entry');
     }
@@ -455,6 +455,8 @@ export class PluginApiAdapter implements PluginApiMethods {
     if (!current) {
       throw new PluginApiException('conflict', 'The entry no longer exists — it may have been deleted');
     }
+    before = withUnmentionedFields(before, current);
+    after = withUnmentionedFields(after, current);
     if (diffSummary(before, current).length > 0) {
       throw new PluginApiException('conflict',
         'The entry changed since it was fetched — fetch it again, reapply your edit, and retry');
@@ -468,6 +470,26 @@ export class PluginApiAdapter implements PluginApiMethods {
       apply: async () => (await this.withHeadwords([await this.api.updateEntry(before, after)]))[0],
     };
   }
+}
+
+/** Plugins from before custom fields rebuild an entry without them: left out means unchanged, not removed. */
+function withUnmentionedFields(entry: IEntry, current: IEntry): IEntry {
+  const currentObjects = [current, ...current.senses, ...current.senses.flatMap(sense => sense.exampleSentences)];
+  const currentCustomFields = new Map(currentObjects.map(object => [object.id, object.customFields]));
+  function withCustomFields<T extends IEntry | ISense | IExampleSentence>(object: T): T {
+    // the plugin's input isn't checked before this
+    if (typeof object !== 'object' || object === null || object.customFields || !currentCustomFields.get(object.id)) return object;
+    return {...object, customFields: currentCustomFields.get(object.id)};
+  }
+  return {
+    ...withCustomFields(entry),
+    ...Array.isArray(entry.senses) && {
+      senses: entry.senses.map(sense => {
+        const filled = withCustomFields(sense);
+        return Array.isArray(filled?.exampleSentences) ? {...filled, exampleSentences: filled.exampleSentences.map(withCustomFields)} : filled;
+      }),
+    },
+  };
 }
 
 type PartOfSpeechLookup = (entries: IEntry[]) => Promise<ReadonlyMap<string, string>>;

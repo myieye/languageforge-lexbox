@@ -26,7 +26,7 @@ using CollectionExtensions = SIL.Extensions.CollectionExtensions;
 
 namespace FwDataMiniLcmBridge.Api;
 
-public class FwDataMiniLcmApi(
+public partial class FwDataMiniLcmApi(
     Lazy<LcmCache> cacheLazy,
     bool onCloseSave,
     ILogger<FwDataMiniLcmApi> logger,

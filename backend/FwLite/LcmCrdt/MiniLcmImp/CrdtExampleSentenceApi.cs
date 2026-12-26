@@ -19,7 +19,9 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         exampleSentence.Order = await OrderPicker.PickOrder(repo.ExampleSentences.Where(s => s.SenseId == senseId), between);
-        await harmonyChangeWriter.AddChange(new CreateExampleSentenceChange(exampleSentence, senseId));
+        // first, because it gives a new example its id
+        var createChange = new CreateExampleSentenceChange(exampleSentence, senseId);
+        await harmonyChangeWriter.AddChanges([createChange, .. CrdtCustomFieldApi.NewObjectChanges(createChange.EntityId, exampleSentence, await repo.GetKnownCustomFields(exampleSentence))]);
     }
 
     public async Task<ExampleSentence> CreateExampleSentence(Guid entryId,
