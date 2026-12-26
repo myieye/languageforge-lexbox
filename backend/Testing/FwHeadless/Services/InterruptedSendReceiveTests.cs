@@ -464,6 +464,7 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
 
         public void PullCommitOnBranch(string branch)
         {
+            Hg("update --clean tip", HubFolder);
             Hg($"branch {branch}", HubFolder);
             Hg("commit -u fieldworks -m other-model", HubFolder);
             PullFromHub();
