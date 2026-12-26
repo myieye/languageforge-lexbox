@@ -53,6 +53,7 @@ switch (args[0])
     case "seed": Seed(args[1]); break;
     case "bulk": await Bulk(args[1], args[2], int.Parse(args[3])); break;
     case "fwedit": FwEdit(args[1], args[2], args[3..]); break;
+    case "lab": await Scenarios.Run(args[1..], root, Services, () => Seed("lab")); break;
     default: throw new ArgumentException(args[0]);
 }
 
@@ -247,6 +248,7 @@ async Task Bulk(string dir, string code, int count)
 /// Stands in for Lexbox's Files table, by the same rules as MediaFileService
 class TableMedia : IMediaAdapter
 {
+    public static bool Unresolved, NoUpload;
     record Row(Guid Id, string Path, int Revision);
     private List<Row>? _rows;
     private static string Table(LcmCache c) => Path.Combine(c.ProjectId.ProjectFolder, "files-table.json");
@@ -273,11 +275,12 @@ class TableMedia : IMediaAdapter
         {
             if (r.Remote) { await media.DeleteResource(r.Id); continue; }
             var name = r.Metadata?.Filename; if (string.IsNullOrEmpty(name)) continue;
+            if (Unresolved && !r.Remote) continue; // as when the name of the file isn't known
             var sub = r.Metadata!.MimeType.StartsWith("image") ? "Pictures" : r.Metadata.MimeType.StartsWith("audio") || r.Metadata.MimeType.StartsWith("video") ? "AudioVisual" : "";
             var path = $"LinkedFiles/{sub}/{r.Id}/{name}";
             // "uploaded": the file is put where Lexbox would put it
             var full = Path.Join(c.ProjectId.ProjectFolder, path); Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-            if (r.LocalPath is not null && File.Exists(r.LocalPath)) File.Copy(r.LocalPath, full, true);
+            if (!NoUpload && r.LocalPath is not null && File.Exists(r.LocalPath)) File.Copy(r.LocalPath, full, true);
             Rows(c).Add(new(r.Id, path, File.Exists(full) ? 1 : 0));
         }
     }
