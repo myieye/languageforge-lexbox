@@ -1,6 +1,5 @@
 using System.Text.Json;
 using LcmCrdt.Changes;
-using LcmCrdt.Tests.Data;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -58,7 +57,7 @@ public class ReceivedPatchReplayTests : IAsyncLifetime
         (await _fixture.DataModel.ReconcileModelVersions()).FullRegeneration.Should().BeFalse();
         (await GetTexts()).Should().Be(("gloss", "before"));
 
-        await ModelVersionUpgradeTests.StoreModelVersion(_fixture.DataModel, 2);
+        await OlderApp.StoreModelVersion(_fixture.DataModel, 2);
         (await _fixture.DataModel.ReconcileModelVersions()).FullRegeneration.Should().BeTrue();
         (await GetTexts()).Should().Be(("gloss", "formatted"));
     }

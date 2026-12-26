@@ -47,7 +47,14 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
-    public const int ComponentLinksModelVersion = 3;
+    /// <summary>
+    /// Links authored before this version keep the rules they were added with. It has to be the number of the version
+    /// that these rules are released in, and changes with it if the versions are renumbered.
+    /// </summary>
+    public const int ComponentLinksModelVersion = 4;
+
+    /// <summary>The next free number on this branch. Planned to be released as 7, after custom fields and reversal entries.</summary>
+    public const int MergeModelVersion = 5;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -506,11 +513,12 @@ public static class LcmCrdtKernel
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
-            //major, because older apps dropped edits that they had stored in camelCase, see ReceivedPatchReplayTests
-            .AddMajor(ComponentLinksModelVersion, "Component links", v => v
+            // no new changes: repairs projects that lost edits an older app stored without being able to read them
+            .AddMajor(3, "Rebuild")
+            .Add(ComponentLinksModelVersion, "Links between entries", v => v
                 //a link takes its entry from its sense, and loops through a sense are kept. Only for links added from this version on
-                .Change<AddEntryComponentChange>())
-            .Add(4, "Variants", v => v
+                //its loop check also follows variants
+                .Change<AddEntryComponentChange>()
                 .Change<CreateVariantTypeChange>()
                 .Change<JsonPatchChange<VariantType>>()
                 .Change<DeleteChange<VariantType>>()
@@ -519,10 +527,8 @@ public static class LcmCrdtKernel
                 .Change<DeleteChange<Variant>>()
                 .Change<AddVariantTypeChange>()
                 .Change<RemoveVariantTypeChange>()
-                .Change<MoveComponentWithSenseChange>()
-                //its loop check now also follows variants
-                .Change<AddEntryComponentChange>())
-            .Add(5, "Merge entries and senses", v => v
+                .Change<MoveComponentWithSenseChange>())
+            .Add(MergeModelVersion, "Merge entries and senses", v => v
                 .Change<MergeChange<Entry>>()
                 .Change<MergeChange<Sense>>()
                 .Change<RepointChange<Sense>>()
