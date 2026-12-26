@@ -151,8 +151,8 @@ public class SnapshotComparisonTests
             }
         }
         seen.Should().Contain([typeof(Entry), typeof(Sense), typeof(ExampleSentence), typeof(Picture), typeof(WritingSystem)]);
-        // Worked out from the id of the example sentence
-        notCompared.Should().Equal("ExampleSentence.DefaultFirstTranslationId");
+        // Worked out from the id of the example sentence, and from the type of the field
+        notCompared.Should().BeEquivalentTo("ExampleSentence.DefaultFirstTranslationId", "CustomFieldDefinition.IsText");
     }
 
     private static IReadOnlyList<Finding> Compare(ProjectSnapshot x, ProjectSnapshot y) => SnapshotComparison.Compare(FindingKind.DiffersFromImport, x, y);
