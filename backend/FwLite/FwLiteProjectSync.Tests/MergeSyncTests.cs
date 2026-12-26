@@ -1013,6 +1013,36 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Be("chosen");
     }
 
+    /// <summary>FieldWorks joins glosses and definitions with a semicolon, and the others with a space. In Lite the user chose the texts</summary>
+    [Theory]
+    [InlineData("; ")]
+    [InlineData(" ")]
+    [InlineData(" and ")]
+    public async Task TheSameMergeOnBothSides_WithJoinedTexts(string separator)
+    {
+        foreach (var (entry, sense) in new[] { ("A", "a1"), ("B", "b1") })
+        {
+            await Edit(FwData, entry, e => (e.Note["en"], e.LiteralMeaning["en"], e.Senses[0].Definition["en"]) =
+                (new RichString(entry + " note", "en"), new RichString(entry + " literal", "en"), new RichString(sense + " def", "en")));
+        }
+        await Sync();
+        string Joined(string end) => $"B {end}{separator}A {end}";
+        await MergeInLite("A", "B", result =>
+        {
+            (result.Note["en"], result.LiteralMeaning["en"]) = (new RichString(Joined("note"), "en"), new RichString(Joined("literal"), "en"));
+            (result.Senses[0].Gloss["en"], result.Senses[0].Definition["en"]) = ($"b1{separator}a1", new RichString($"b1 def{separator}a1 def", "en"));
+        }, ("a1", "b1"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        await SyncTwice();
+
+        var b = await Entry(FwData, "B");
+        b.Note["en"].GetPlainText().Should().Be(Joined("note"));
+        b.LiteralMeaning["en"].GetPlainText().Should().Be(Joined("literal"));
+        b.Senses[0].Gloss["en"].Should().Be($"b1{separator}a1");
+        b.Senses[0].Definition["en"].GetPlainText().Should().Be($"b1 def{separator}a1 def");
+    }
+
     /// <summary>Someone who hadn't got the merge yet edited the word, and Send/Receive kept that edit</summary>
     [Fact]
     public async Task AMergedWordThatCameBackInFieldWorks_IsBackInLite()
