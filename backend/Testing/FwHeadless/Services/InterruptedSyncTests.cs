@@ -161,9 +161,15 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
     {
         await using var simulation = await template.StartSimulation();
         var fwDataFile = simulation.FwDataProject.FilePath;
-        // as if a Send/Receive had just written the file, at the start of a second
-        while (DateTime.UtcNow.Millisecond > 50) await Task.Delay(10);
-        File.SetLastWriteTimeUtc(fwDataFile, WholeSeconds(DateTime.UtcNow));
+        // As if a Send/Receive had just written the file, at the start of the second in which it's saved again.
+        // The time has to be set before the project is loaded, because liblcm doesn't save a file that was changed since.
+        var lastWrite = WholeSeconds(DateTime.UtcNow.AddSeconds(15));
+        File.SetLastWriteTimeUtc(fwDataFile, lastWrite);
+        simulation.DuringNextMerge = async () =>
+        {
+            DateTime.UtcNow.Should().BeBefore(lastWrite, "the merge has to be ready to save by then");
+            while (DateTime.UtcNow < lastWrite) await Task.Delay(10);
+        };
 
         await FailASyncAndEditAgain(simulation, SendReceiveFault.PullFails);
         File.SetLastWriteTimeUtc(fwDataFile, WholeSeconds(File.GetLastWriteTimeUtc(fwDataFile)));
