@@ -313,6 +313,16 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         (await project.CountPending()).Should().Be(0, "a Send/Receive wouldn't bring it in");
     }
 
+    /// <summary>A Send/Receive can't bring that in, and the rebuild after it would leave the project at a revision that can't be synced</summary>
+    [Fact]
+    public async Task ABranchThatSomebodyHasClosedIsNotPending()
+    {
+        using var project = projects.AfterSendReceive.Copy();
+        project.PullClosedBranch();
+
+        (await project.CountPending()).Should().Be(0);
+    }
+
     public sealed class Projects : IAsyncLifetime
     {
         internal TestProject AfterSendReceive { get; } = new();
@@ -467,6 +477,13 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
             Hg("update --clean tip", HubFolder);
             Hg($"branch {branch}", HubFolder);
             Hg("commit -u fieldworks -m other-model", HubFolder);
+            PullFromHub();
+        }
+
+        public void PullClosedBranch()
+        {
+            Hg("update --clean tip", HubFolder);
+            Hg("commit --close-branch -u fieldworks -m closed", HubFolder);
             PullFromHub();
         }
 

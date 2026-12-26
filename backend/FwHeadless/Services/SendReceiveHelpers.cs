@@ -149,8 +149,9 @@ public static class SendReceiveHelpers
     }
 
     /// <summary>A Send/Receive that was stopped or has failed may leave commits like that, which hg doesn't count as incoming</summary>
-    public static async Task<int> CountPulledButNotUpdatedTo(string folder, IProgress? progress = null) =>
-        (await ExecuteHgSuccess("hg log -r \"(descendants(.) - .) and branch(.)\" -T x", folder, progress, allowedExitCodes: [0, 255], timeoutSeconds: 60)).Count(c => c == 'x');
+    public static async Task<int> CountPulledButNotUpdatedTo(string folder, IProgress progress) =>
+        // Only open heads: a branch that somebody has closed has nothing left to update to
+        (await ExecuteHgSuccess("hg log -r \"(head() and descendants(.) and branch(.)) - . - closed()\" -T x", folder, progress, allowedExitCodes: [0, 255], timeoutSeconds: 60)).Count(c => c == 'x');
 
     public static async Task CommitFile(string filePath, string commitMessage, IProgress? progress = null)
     {
