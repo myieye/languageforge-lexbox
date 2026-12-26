@@ -452,7 +452,7 @@ public class SyncWorker(
         {
             using var stampFieldWorks = StampFieldWorks(fork.Services);
             result = await syncService.Sync(fork.Api, fwdataApi, projectSnapshot,
-                beforeSave: async () => pendingMerge = await pendingMergeService.Start(fork.Api, fwDataProject));
+                beforeSave: async () => pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi));
 
             logger.LogInformation("Sync result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}", result.CrdtChanges, result.FwdataChanges);
 

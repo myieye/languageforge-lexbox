@@ -62,10 +62,11 @@ public class SyncFixture : IAsyncLifetime
     private static readonly Lock _preCleanupLock = new();
     private static readonly HashSet<string> _preCleanupDone = [];
 
-    public static SyncFixture Create([CallerMemberName] string projectName = "", [CallerMemberName] string projectFolder = "", bool mockFwProjectLoader = true) =>
-        new(projectName, projectFolder, mockFwProjectLoader);
+    public static SyncFixture Create([CallerMemberName] string projectName = "", [CallerMemberName] string projectFolder = "", bool mockFwProjectLoader = true,
+        Action<IServiceCollection>? configureServices = null) =>
+        new(projectName, projectFolder, mockFwProjectLoader, configureServices);
 
-    private SyncFixture(string projectName, string projectFolder, bool mockFwProjectLoader = true)
+    private SyncFixture(string projectName, string projectFolder, bool mockFwProjectLoader = true, Action<IServiceCollection>? configureServices = null)
     {
         // projectName doubles as the CRDT project code and must satisfy CrdtProjectsService.ProjectCode()
         // (lowercase letters, digits, '-'). It can arrive as a [CallerMemberName] test name (PascalCase,
@@ -75,6 +76,7 @@ public class SyncFixture : IAsyncLifetime
         _mockFwProjectLoader = mockFwProjectLoader;
         var crdtServices = new ServiceCollection()
             .AddSyncServices(projectFolder, mockFwProjectLoader);
+        configureServices?.Invoke(crdtServices);
         var rootServiceProvider = crdtServices.BuildServiceProvider();
         _cleanup = Defer.Action(() => rootServiceProvider.Dispose());
         _services = rootServiceProvider.CreateAsyncScope();
