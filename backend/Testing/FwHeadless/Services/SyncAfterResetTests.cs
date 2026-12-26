@@ -7,8 +7,7 @@ namespace Testing.FwHeadless.Services;
 /// A project reset deletes the FieldWorks project here, but not the Harmony database and the snapshot.
 /// Only a repo that builds on the last merge may be merged with those.
 /// </summary>
-[Collection(nameof(SyncSimulationTemplate))]
-public class SyncAfterResetTests(SyncSimulationTemplate template)
+public class SyncAfterResetTests(SyncSimulationTemplate template) : IClassFixture<SyncSimulationTemplate>
 {
     private const string Initial = SyncSimulation.InitialGloss;
     private static readonly SyncSimulation.Glosses Synced = new("lite", "fieldworks");
@@ -242,14 +241,17 @@ public class SyncAfterResetTests(SyncSimulationTemplate template)
         simulation.MediaSyncs.Should().BeGreaterThan(before);
     }
 
-    [Fact]
-    public async Task APendingMerge_IsKept_UntilTheRepoHasEverythingAgain()
+    [Theory]
+    [InlineData(SendReceiveFault.AnswerLost, false)]
+    // Neither project has the merge, so a file that is committed after the clone must not be taken for it
+    [InlineData(SendReceiveFault.PushFails, true)]
+    public async Task APendingMerge_IsKept_UntilTheRepoHasEverythingAgain(SendReceiveFault fault, bool hasOtherUncommittedFile)
     {
         await using var simulation = await template.StartSimulation();
         var oldBackup = simulation.Hub.Backup();
         await simulation.EditInLite("lite");
         simulation.EditInFieldWorks("fieldworks");
-        simulation.Hub.NextFault = SendReceiveFault.AnswerLost;
+        simulation.Hub.NextFault = fault;
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
         var newBackup = simulation.Hub.Backup();
         await simulation.ResetProject();
@@ -258,6 +260,7 @@ public class SyncAfterResetTests(SyncSimulationTemplate template)
         await simulation.EditInLite("newer");
 
         simulation.Hub.SendFromFieldWorks(newBackup);
+        simulation.Hub.HasOtherUncommittedFile = hasOtherUncommittedFile;
 
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("newer", "fieldworks"));
