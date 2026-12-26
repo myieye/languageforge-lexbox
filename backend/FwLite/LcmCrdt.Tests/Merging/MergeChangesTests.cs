@@ -448,8 +448,11 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             (p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
             && (p.Name.Contains("Entry") || p.Name.Contains("Sense") || p.Name == nameof(CommentThread.SubjectId)))).ToArray();
 
-        kinds.Should().BeEquivalentTo([typeof(Sense), typeof(ExampleSentence), typeof(ComplexFormComponent), typeof(Variant), typeof(CommentThread)]);
-        kinds.Should().OnlyContain(kind => kind.IsAssignableTo(typeof(IRepointable)));
+        // Only the sync writes these. FieldWorks repoints its own, and the sync takes them over: MergeCustomFieldTests.ReversalEntries_LeadToTheRemainingMeaning.
+        // They need a change that repoints them before an app can edit them
+        Type[] comeFromFieldWorks = [typeof(ReversalEntry)];
+        kinds.Should().BeEquivalentTo([typeof(Sense), typeof(ExampleSentence), typeof(ComplexFormComponent), typeof(Variant), typeof(CommentThread), .. comeFromFieldWorks]);
+        kinds.Except(comeFromFieldWorks).Should().OnlyContain(kind => kind.IsAssignableTo(typeof(IRepointable)));
     }
 
     /// <summary>
@@ -485,6 +488,13 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             "CreateSensePictureChange.PictureId", "UpdateSensePictureChange.PictureId", "ReorderSensePictureChange.PictureId",
             "RemoveSensePictureChange.PictureId", "UndoSenseMergeChange.PictureIds",
             "CreateUserCommentChange.CommentThreadId", "CreateUserCommentChange.PreviousCommentId",
+            "SetCustomFieldText:Entry.FieldId", "SetCustomFieldText:Sense.FieldId", "SetCustomFieldText:ExampleSentence.FieldId",
+            "CreateReversalEntryChange.ParentId", "CreateReversalEntryChange.PartOfSpeechId", "SetParentChange:ReversalEntry.ParentId",
+        ];
+        // See EveryKindThatNamesAnEntryOrSense_CanBeRepointed
+        string[] comeFromFieldWorks =
+        [
+            "CreateReversalEntryChange.SenseIds", "AddReversalSenseChange.SenseId", "AddReversalSenseChange.AfterSenseId", "RemoveReversalSenseChange.SenseId",
         ];
 
         LcmCrdtKernel.AllRegisteredChanges()
@@ -492,7 +502,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
                 .Where(p => p.Name != nameof(IChange.EntityId))
                 .Where(p => p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
                 .Select(p => $"{change.Discriminator}.{p.Name}"))
-            .Should().BeEquivalentTo([.. followsMerges, .. partOfAMerge, .. namesSomethingElse]);
+            .Should().BeEquivalentTo([.. followsMerges, .. partOfAMerge, .. namesSomethingElse, .. comeFromFieldWorks]);
     }
 
     private async Task OneAfterTheOther(IChange[] first, Func<IChange[]> merge)

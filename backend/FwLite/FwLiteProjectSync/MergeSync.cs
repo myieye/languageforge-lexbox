@@ -12,7 +12,7 @@ namespace FwLiteProjectSync;
 /// </summary>
 /// <param name="crdtApi">what the sync writes to, which records it in a dry run</param>
 /// <param name="fwdataApi">the same for FieldWorks</param>
-internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ILogger logger)
+internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ILogger logger, IReadOnlySet<Guid> singleTextFields)
 {
     /// <summary>A dry run writes to a copy of the CRDT, but not to FieldWorks</summary>
     private readonly bool _isDryRun = fwdataApi is RecordingMiniLcmApi;
@@ -96,19 +96,19 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// <param name="fwData">what the first diff gets. Only copies of its entries are changed</param>
     /// <param name="merged">the entries of the side that merged, as they are now</param>
     /// <param name="edited">the entries of the other side</param>
-    private static Entry[] WithEditedTexts(Entry[] snapshot, Entry[] fwData, Entry[] merged, Entry[] edited, MergedEntries merges)
+    private Entry[] WithEditedTexts(Entry[] snapshot, Entry[] fwData, Entry[] merged, Entry[] edited, MergedEntries merges)
     {
         var (entriesBefore, entriesMerged, entriesEdited) = (snapshot.ToDictionary(e => e.Id), merged.ToDictionary(e => e.Id), edited.ToDictionary(e => e.Id));
         var (sensesBefore, sensesMerged, sensesEdited) = (Senses(snapshot), Senses(merged), Senses(edited));
         return [.. fwData.Select(entry =>
         {
-            var copy = entry with { Note = entry.Note.Copy(), LiteralMeaning = entry.LiteralMeaning.Copy(), Senses = [.. entry.Senses.Select(s => s.Copy())] };
+            var copy = entry with { Note = entry.Note.Copy(), LiteralMeaning = entry.LiteralMeaning.Copy(), CustomFields = entry.CustomFields?.Copy(), Senses = [.. entry.Senses.Select(s => s.Copy())] };
             var isChanged = false;
             foreach (var id in From(merges.Entries, entry.Id))
             {
                 if (entriesBefore.TryGetValue(id, out var before) && entriesEdited.TryGetValue(id, out var now)
                     && entriesBefore.TryGetValue(entry.Id, out var intoBefore) && entriesMerged.TryGetValue(entry.Id, out var intoMerged))
-                    isChanged |= MergedTexts.CarryOver(new(before, now), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy));
+                    isChanged |= MergedTexts.CarryOver(new(before, now), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy), singleTextFields);
             }
             foreach (var sense in copy.Senses)
             {
@@ -116,7 +116,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                 {
                     if (sensesBefore.TryGetValue(id, out var before) && sensesEdited.TryGetValue(id, out var now)
                         && sensesBefore.TryGetValue(sense.Id, out var intoBefore) && sensesMerged.TryGetValue(sense.Id, out var intoMerged))
-                        isChanged |= MergedTexts.CarryOver(new(before, now), new MergedTexts.Target<Sense>(intoBefore, intoMerged, sense));
+                        isChanged |= MergedTexts.CarryOver(new(before, now), new MergedTexts.Target<Sense>(intoBefore, intoMerged, sense), singleTextFields);
                 }
             }
             return isChanged ? copy : entry;
@@ -246,8 +246,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// is wanted there, and so it also comes back in the CRDT.
     /// </summary>
     /// <param name="snapshot">without the merges of the CRDT</param>
+    /// <param name="firstDiff">FieldWorks's entries as the CRDT got them, with its own merges</param>
     /// <param name="crdtEntries">with everything that FieldWorks changed</param>
-    public async Task<Result> RepeatInFwData(Entry[] snapshot, Entry[] fwData, Entry[] crdtEntries)
+    public async Task<Result> RepeatInFwData(Entry[] snapshot, Entry[] fwData, Entry[] firstDiff, Entry[] crdtEntries)
     {
         var target = crdtEntries.ToDictionary(e => e.Id);
         var targetSenses = crdtEntries.SelectMany(e => e.Senses.Select(s => (Entry: e, Sense: s))).ToDictionary(s => s.Sense.Id);
@@ -296,8 +297,10 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
 
         if (_isDryRun) return new(new MergedEntries(mergedEntries, mergedSenses).ApplyTo([.. entries.Values]), crdtEntries, changes, 0);
         var after = await fwdataApi.GetAllEntries().ToArrayAsync();
+        var crdtChanges = await JoinCustomTexts(snapshot, fwData, after, firstDiff, crdtEntries, new(
+            mergedEntries.Where(m => !refused.Contains(m.Key)).ToDictionary(), mergedSenses.Where(m => !refused.Contains(m.Key)).ToDictionary()));
         var (numbered, numberChanges) = await SyncHomographNumbers(fwData, after, crdtEntries);
-        return new(after, WithRefused(numbered, after), changes, numberChanges);
+        return new(after, WithRefused(numbered, after), changes, crdtChanges + numberChanges);
 
         // liblcm takes back what it did until then. If this stopped the sync, it would also stop every later one
         async Task<bool> TryMerge(Guid id, Guid intoId, Func<Task> merge)
@@ -334,6 +337,44 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             entries[id] = await fwdataApi.CreateEntry(WithoutContents(target[id]), CreateEntryOptions.WithoutComplexFormsAndComponents);
             changes++;
         }
+    }
+
+    /// <summary>
+    /// Merging in the CRDT leaves the custom texts of a merged entry or sense behind, but FieldWorks joins them. The second diff would take that for
+    /// something to undo. So they come to the CRDT here. Changes <paramref name="crdtEntries"/> too.
+    /// </summary>
+    private async Task<int> JoinCustomTexts(Entry[] snapshot, Entry[] fwDataBefore, Entry[] fwDataNow, Entry[] firstDiff, Entry[] crdtEntries, MergedEntries merges)
+    {
+        var changes = 0;
+        var crdtSenses = crdtEntries.SelectMany(e => e.Senses.Select(s => (Entry: e, Sense: s))).ToDictionary(s => s.Sense.Id);
+        await Join(merges.Entries, snapshot, fwDataBefore, fwDataNow, firstDiff, crdtEntries, id => id);
+        await Join(merges.Senses, Senses(snapshot), Senses(fwDataBefore), Senses(fwDataNow), Senses(firstDiff), [.. crdtSenses.Values.Select(s => s.Sense)], id => crdtSenses[id].Entry.Id);
+        return changes;
+
+        static Sense[] Senses(Entry[] entries) => [.. entries.SelectMany(e => e.Senses)];
+
+        async Task Join<T>(IReadOnlyDictionary<Guid, Guid> merged, T[] snapshot, T[] fwDataBefore, T[] fwDataNow, T[] firstDiff, T[] crdtObjects, Func<Guid, Guid> entryIdOf)
+            where T : class, IObjectWithId, IHasCustomFields, IMergeable
+        {
+            foreach (var sources in merged.GroupBy(m => m.Value, m => m.Key))
+            {
+                if (Find(crdtObjects, sources.Key) is not { } into || Find(fwDataNow, sources.Key) is not { } now) continue;
+                List<MergedTexts.Edit<T>> edits = [];
+                foreach (var id in sources)
+                {
+                    if (Find(snapshot, id) is { } before && await crdt.Merges.GetEvenIfMerged<T>(id) is { } edited) edits.Add(new(before, edited));
+                }
+                // One that didn't exist in FieldWorks was just created there, as it is in the CRDT
+                var texts = MergedTexts.CustomFieldsAfterMerge(Find(fwDataBefore, into.Id) ?? into, now, Find(firstDiff, into.Id) ?? into, into, edits, singleTextFields);
+                var diff = CustomFieldValues.Diff(into.CustomFields, texts);
+                if (diff.Length == 0) continue;
+                await crdtApi.SetCustomFieldTexts<T>(entryIdOf(into.Id), into.Id, diff);
+                into.CustomFields = texts;
+                changes++;
+            }
+        }
+
+        static T? Find<T>(T[] objects, Guid id) where T : class, IObjectWithId => Array.Find(objects, o => o.Id == id);
     }
 
     /// <summary>FieldWorks numbers the homographs again when it merges. The second diff would put the old numbers back, and the next sync the new ones.</summary>

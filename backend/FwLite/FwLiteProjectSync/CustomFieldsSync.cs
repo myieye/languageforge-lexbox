@@ -12,6 +12,8 @@ namespace FwLiteProjectSync;
 /// <param name="lastTexts">By entry, sense or example sentence: the texts of the last sync</param>
 internal class CustomFieldsSync(Dictionary<Guid, CustomFieldValues> lastTexts, HashSet<Guid> singleTextFields, ILogger logger)
 {
+    public IReadOnlySet<Guid> SingleTextFields => singleTextFields;
+
     /// <summary>
     /// Makes FW Lite's fields equal to FieldWorks', and prepares the snapshot for comparing the values.
     /// Has to run before anything is written to FwData, because it throws if syncing would delete texts there.
@@ -82,6 +84,7 @@ internal class CustomFieldsSync(Dictionary<Guid, CustomFieldValues> lastTexts, H
     /// somebody changed it in FW Lite, and so FieldWorks still has the text of the last sync. If it has another one, FW Lite didn't take it.
     /// That should never happen, but if it does, FieldWorks keeps its text.
     /// </summary>
+    /// <param name="fwDataEntries">What the first half took as FieldWorks' entries, so with the merges that were made in FW Lite</param>
     public void KeepTextsThatCrdtDidNotTake(Entry[] fwDataEntries, Entry[] crdtEntries)
     {
         var crdtObjects = crdtEntries.SelectMany(ObjectsWithCustomFields).ToDictionary(o => o.Id, o => o.Object);

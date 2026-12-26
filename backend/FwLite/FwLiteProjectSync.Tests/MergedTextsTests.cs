@@ -24,7 +24,7 @@ public class MergedTextsTests
         };
         var fwData = Of(merged);
 
-        MergedTexts.CarryOver(new(Of(editBefore), Of(edited)), new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData));
+        MergedTexts.CarryOver(new(Of(editBefore), Of(edited)), new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData), new HashSet<Guid>());
 
         fwData.Gloss[Audio].Should().Be(expected);
         fwData.Definition[Audio].GetPlainText().Should().Be(expected);

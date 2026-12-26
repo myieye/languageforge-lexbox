@@ -234,7 +234,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNeverUploadedMedia());
-        var mergeSync = new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger);
+        var mergeSync = new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger, customFields.SingleTextFields);
         var (syncedEntries, editedFwDataEntries, repeatedMerges) = await mergeSync.RepeatInCrdt(projectSnapshot.Entries, currentFwDataEntries);
         crdtChanges += repeatedMerges;
         var keptEntries = await mergeSync.WithWhatLiteMergedInto(syncedEntries, editedFwDataEntries);
@@ -248,7 +248,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         await RemoveDeletedReferences(crdtEntries, crdtApi);
         // Before the merges are repeated in FieldWorks, which joins the texts of the merged ones
         customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries);
-        var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
+        var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, mergedFwDataEntries, crdtEntries);
         crdtChanges += merged.CrdtChanges;
         fwdataChanges += merged.FwDataChanges;
         crdtEntries = merged.Crdt;

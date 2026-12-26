@@ -129,6 +129,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
                     .WithoutStrictOrderingFor(x => x.VariantTypes)
                     .WithoutStrictOrderingFor(info => info.ParentType == typeof(Variant) && info.Path.EndsWith($".{nameof(Variant.Types)}"))
                     .WithoutStrictOrderingFor(x => x.ReversalEntries)
+                    .WithoutStrictOrderingFor(x => x.CustomFieldDefinitions)
                     //when excluding properties consider https://github.com/sillsdev/languageforge-lexbox/issues/1912
                     .Using<double>(Exclude)
                     .When(info => info.RuntimeType == typeof(double) && info.Path.EndsWith(".Order") && excludeOrderTypes.Contains(info.ParentType))

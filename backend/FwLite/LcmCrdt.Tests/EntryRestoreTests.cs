@@ -218,10 +218,15 @@ public class EntryRestoreTests : IAsyncLifetime
     // Fails for a new property until CreateFullEntry sets it, which makes RestoresEverything compare it.
     private static void AssertEveryPropertyIsSet(Entry entry)
     {
+        string[] notContent =
+        [
+            nameof(IObjectWithId.DeletedAt), nameof(IMergeable.MergedIntoId), nameof(IMergeable.MergedInCommitId),
+            // MainEntryId once more, but only for a link without a sense. The entry has one of those too
+            nameof(Variant.LinkedEntryId),
+        ];
         foreach (var obj in new object[] { entry, entry.Senses[0], entry.Senses[0].ExampleSentences[0], entry.Senses[0].Pictures[0], entry.VariantOf.Single(v => v.MainSenseId is not null) })
         {
-            // LinkedEntryId is MainEntryId once more, but only for a link without a sense. The entry has one of those too
-            foreach (var property in obj.GetType().GetProperties().Where(p => p.CanWrite && p.Name is not (nameof(IObjectWithId.DeletedAt) or nameof(Variant.LinkedEntryId))))
+            foreach (var property in obj.GetType().GetProperties().Where(p => p.CanWrite && !notContent.Contains(p.Name)))
             {
                 var value = property.GetValue(obj);
                 var isSet = value switch
