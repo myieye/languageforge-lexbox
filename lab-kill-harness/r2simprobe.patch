@@ -1,0 +1,245 @@
+diff --git a/backend/FwLite/SyncChecks/Simulator/HubSendReceive.cs b/backend/FwLite/SyncChecks/Simulator/HubSendReceive.cs
+index 01df0c1c4..e82d72dae 100644
+--- a/backend/FwLite/SyncChecks/Simulator/HubSendReceive.cs
++++ b/backend/FwLite/SyncChecks/Simulator/HubSendReceive.cs
+@@ -25,9 +25,27 @@ public class SendReceiveObserver(MergeSteps steps)
+     /// <summary>Gets every message of the next Send/Receive. That is the last thing the server does: whatever would follow didn't happen if it was killed.</summary>
+     public Action<string>? OnMessage { get; set; }
+ 
+-    private sealed class MessageProgress(Action<string> onMessage) : GenericProgress
++    /// <summary>The same for the next recovery of a Send/Receive that was stopped, if there is one.</summary>
++    public Action<string>? OnRecoveryMessage { get; set; }
++
++    public async Task ObserveRecovery(IProgress progress, Func<IProgress, Task> recover)
++    {
++        var onMessage = OnRecoveryMessage;
++        OnRecoveryMessage = null;
++        if (onMessage is null)
++        {
++            await recover(progress);
++            return;
++        }
++        await recover(new CombiningProgress(progress, new MessageProgress(onMessage)));
++        onMessage("new|after");
++        throw new InvalidOperationException("The server was killed in this recovery");
++    }
++
++    private sealed class MessageProgress(Action<string> onMessage) : GenericProgress, IProgress
+     {
+         public override void WriteMessage(string message, params object[] args) => onMessage(message);
++        void IProgress.WriteVerbose(string message, params object[] args) => onMessage(message);
+         public override void WriteMessageWithColor(string color, string message, params object[] args) => onMessage(message);
+     }
+ 
+@@ -85,7 +103,8 @@ public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLogging
+     public Task<SendReceiveHelpers.LfMergeBridgeResult> Clone(FwDataProject project, string? projectCode) =>
+         SendReceiveHelpers.CloneProject(project, projectCode, hub.Url, FlexUser.HubLogin, progress: progress);
+ 
+-    public Task RecoverInterruptedSendReceive(FwDataProject project) => SendReceiveHelpers.RecoverInterruptedSendReceive(project, progress: progress);
++    public Task RecoverInterruptedSendReceive(FwDataProject project) =>
++        observer.ObserveRecovery(progress, observed => SendReceiveHelpers.RecoverInterruptedSendReceive(project, progress: observed));
+ 
+     public Task<int> PendingCommitCountIncoming(FwDataProject project, string? projectCode) =>
+         CountPending(project, projectCode, SendReceiveHelpers.PendingCommitDirection.Incoming);
+diff --git a/backend/FwLite/SyncChecks/Simulator/Probe258.cs b/backend/FwLite/SyncChecks/Simulator/Probe258.cs
+new file mode 100644
+index 000000000..035abb059
+--- /dev/null
++++ b/backend/FwLite/SyncChecks/Simulator/Probe258.cs
+@@ -0,0 +1,146 @@
++using FwHeadless.Services;
++using LexCore.Utils;
++
++namespace SyncChecks.Simulator;
++
++public class Probe258 : IAsyncLifetime
++{
++    private const string FwLite = "FwLite";
++    private const string X = "x";
++    private const string Y = "y";
++    private World _world = null!;
++
++    public async Task InitializeAsync()
++    {
++        _world = await World.Start();
++        await _world.AddFwLiteUser(FwLite);
++        await _world.AddFlexUser(X);
++    }
++
++    public async Task DisposeAsync() => await _world.DisposeAsync();
++
++    private async Task Edit()
++    {
++        await _world.EditGloss(FwLite, 0, 0);
++        await _world.AddSense(FwLite, 1);
++        await _world.EditGloss(X, 3, 0);
++        await _world.AddSense(X, 4);
++        await _world.Sync(FwLite);
++        await _world.Sync(X);
++    }
++
++    private async Task Upload()
++    {
++        var picture = Path.Combine(_world.Simulation.Server.FlexFolder, "LinkedFiles", "Pictures", "picture.png");
++        Directory.CreateDirectory(Path.GetDirectoryName(picture)!);
++        await File.WriteAllTextAsync(picture, "picture");
++        await SendReceiveHelpers.CommitFile(picture, "Uploaded file picture.png");
++    }
++
++    private void Marker(string when)
++    {
++        var m = Path.Combine(_world.Simulation.Server.FlexFolder, ".hg", "unfinished-send-receive");
++        Console.WriteLine($"PROBE {when}: marker {(File.Exists(m) ? "[" + File.ReadAllText(m) + "]" : "none")}");
++    }
++
++    [Theory]
++    [InlineData("Split up project file", false)]
++    [InlineData("Storing changes", false)]
++    [InlineData("Storing changes", true)]
++    [InlineData("hub", false)]
++    public async Task PictureUploadedAfterAStop(string at, bool newerEdit)
++    {
++        await Edit();
++        // a merge first, so that the only Send/Receive of the next one is the one after it
++        await _world.Merge();
++        await _world.EditGloss(FwLite, 0, 0);
++        await _world.Sync(FwLite);
++        if (at == "hub") await _world.FailToSend(() => Task.CompletedTask, _world.Simulation.Server.SendReceives.DisconnectHub);
++        else await _world.Simulation.CrashDuringSendReceive(at);
++        Marker(at);
++        await Upload();
++        if (newerEdit)
++        {
++            await _world.EditGloss(FwLite, 0, 0);
++            await _world.Sync(FwLite);
++        }
++        await _world.MergeAfterUnknownCrash();
++        Marker("after");
++        await _world.SettleAndJudge($"{nameof(PictureUploadedAfterAStop)} {at}");
++    }
++
++    public static IEnumerable<object[]> RecoverySteps() =>
++        from message in new[] { "Processing data model version number", "Copying temporary fwdata", "new|after" }
++        from twice in new[] { false, true }
++        select new object[] { message, twice };
++
++    [Theory]
++    [MemberData(nameof(RecoverySteps))]
++    public async Task KilledInTheRecovery(string message, bool twice)
++    {
++        await _world.AddFlexUser(Y);
++        await Edit();
++        await _world.Merge();
++        await _world.EditGloss(FwLite, 0, 0);
++        await _world.EditGloss(Y, 0, 1);
++        await _world.Sync(FwLite);
++        _world.Simulation.Server.Steps.At(MergeStep.Synced, () => _world.Sync(Y));
++        await _world.Simulation.CrashDuringSendReceive("Rebuild project file");
++        for (var i = 0; i < (twice ? 2 : 1); i++)
++        {
++            Marker("before recovery");
++            await _world.Simulation.CrashDuringRecovery(message);
++            Marker("killed in recovery");
++        }
++        await _world.EditGloss(FwLite, 0, 0);
++        await _world.Sync(FwLite);
++        await _world.MergeAfterUnknownCrash();
++        await _world.SettleAndJudge($"{nameof(KilledInTheRecovery)} {message} {twice}");
++    }
++
++    [Fact]
++    public async Task TheRebuiltFileIsTheSameAsBeforeTheMerge()
++    {
++        await _world.EditGloss(X, 3, 0);
++        await _world.Sync(X);
++        // Leaves a file that FLEx Bridge has built
++        await _world.Merge();
++        await _world.EditGloss(FwLite, 0, 0);
++        await _world.Sync(FwLite);
++        var before = await File.ReadAllBytesAsync(Path.Combine(_world.Simulation.Server.FlexFolder, "fw.fwdata"));
++        // The merge is committed, but not sent
++        await _world.Simulation.CrashDuringSendReceive("Sending");
++        // Changes nothing that is in the .fwdata file
++        _world.Simulation.AddPictureInFlex(X);
++        await _world.Sync(X);
++        await _world.Simulation.CrashDuringSendReceive("Checking project for merge problems");
++        // drops the merge and rebuilds the file, and then can't merge again
++        using (_world.Simulation.Server.SendReceives.DisconnectHub()) await _world.Simulation.Server.Merge();
++        _world.Simulation.Server.TakeLoggedErrors();
++        Marker("after failure");
++        Console.WriteLine("PROBE same file: " + Enumerable.SequenceEqual(before, await File.ReadAllBytesAsync(Path.Combine(_world.Simulation.Server.FlexFolder, "fw.fwdata"))));
++        Console.WriteLine("PROBE gloss " + _world.Simulation.Server.ReadFlexFiles().Gloss(0, 0));
++        await _world.EditGloss(FwLite, 0, 0);
++        await _world.Sync(FwLite);
++        await _world.MergeAfterUnknownCrash();
++        await _world.SettleAndJudge(nameof(TheRebuiltFileIsTheSameAsBeforeTheMerge));
++    }
++
++    [Theory]
++    [InlineData(false)]
++    [InlineData(true)]
++    public async Task TheFlexFileIsMissing(bool harmonyFirst)
++    {
++        await Edit();
++        await _world.FailToSend(() => Task.CompletedTask, _world.Simulation.Server.SendReceives.DisconnectHub);
++        File.Delete(Path.Combine(_world.Simulation.Server.FlexFolder, "fw.fwdata"));
++        if (harmonyFirst) await _world.Simulation.Server.SyncWithLexboxOnly();
++        var picture = Path.Combine(_world.Simulation.Server.FlexFolder, "LinkedFiles", "Pictures", "picture.png");
++        Directory.CreateDirectory(Path.GetDirectoryName(picture)!);
++        await File.WriteAllTextAsync(picture, "picture");
++        await _world.EditGloss(FwLite, 0, 0);
++        await _world.Sync(FwLite);
++        await _world.MergeAfterUnknownCrash();
++        await _world.SettleAndJudge(nameof(TheFlexFileIsMissing));
++    }
++}
+diff --git a/backend/FwLite/SyncChecks/Simulator/Simulation.cs b/backend/FwLite/SyncChecks/Simulator/Simulation.cs
+index 97a1d7084..43e434f2e 100644
+--- a/backend/FwLite/SyncChecks/Simulator/Simulation.cs
++++ b/backend/FwLite/SyncChecks/Simulator/Simulation.cs
+@@ -88,17 +88,29 @@ public sealed class Simulation : IAsyncDisposable
+     /// <summary>
+     /// Kills the server right after the given message of its next Send/Receive, and starts it again with the files that it and the hub had at that moment.
+     /// </summary>
+-    public async Task CrashDuringSendReceive(string message)
++    public Task CrashDuringSendReceive(string message) => CrashAt(message, onMessage => Server.SendReceives.OnMessage = onMessage);
++
++    /// <summary>The same in the recovery of a Send/Receive that was stopped before.</summary>
++    public Task CrashDuringRecovery(string message) => CrashAt(message, onMessage => Server.SendReceives.OnRecoveryMessage = onMessage);
++
++    public void AddPictureInFlex(string user)
++    {
++        var picture = Path.Combine(_folder, user, SimulatedProject.Code, "LinkedFiles", "Pictures", "flex.png");
++        Directory.CreateDirectory(Path.GetDirectoryName(picture)!);
++        File.WriteAllText(picture, "picture");
++    }
++
++    private async Task CrashAt(string message, Action<Action<string>> listen)
+     {
+         var server = ServerStorage + "-killed";
+         var hub = HgHub.RepositoryFolder(SimulatedProject.Code);
+         var hubCopy = Path.Combine(_folder, "hub-killed");
+-        Server.SendReceives.OnMessage = reported =>
++        listen(reported =>
+         {
+             if (!reported.StartsWith(message) || Directory.Exists(server)) return;
+             ProjectFiles.Copy(ServerStorage, server);
+             ProjectFiles.Copy(hub, hubCopy);
+-        };
++        });
+         await Server.Merge();
+         Directory.Exists(server).Should().BeTrue("the Send/Receive has to get as far as the crash");
+         await Server.DisposeAsync();
+diff --git a/backend/FwLite/SyncChecks/Simulator/UntouchedData.cs b/backend/FwLite/SyncChecks/Simulator/UntouchedData.cs
+index c438db741..e9c6fe886 100644
+--- a/backend/FwLite/SyncChecks/Simulator/UntouchedData.cs
++++ b/backend/FwLite/SyncChecks/Simulator/UntouchedData.cs
+@@ -35,7 +35,7 @@ public static class UntouchedData
+         return RawComparison.FindDamage(WithoutEdits(before), WithoutEdits(result));
+ 
+         RawProject WithoutEdits(RawProject project) => new(project.Objects.Values
+-            .Where(obj => !skipped.Contains(obj.Id) && !(obj.Class == RawProject.OtherFileClass && SplitFwData.Any(obj.Id.StartsWith)) && !(obj.Class.EndsWith("Msa") && withNewGrammaticalInfo.Contains(obj.OwnerId!)))
++            .Where(obj => !skipped.Contains(obj.Id) && !(obj.Class == RawProject.OtherFileClass && (obj.Id.StartsWith("LinkedFiles") || SplitFwData.Any(obj.Id.StartsWith))) && !(obj.Class.EndsWith("Msa") && withNewGrammaticalInfo.Contains(obj.OwnerId!)))
+             .ToDictionary(obj => obj.Id, obj => obj with
+             {
+                 OwnerId = moved.Contains(NameOf(obj)) ? null : obj.OwnerId,
