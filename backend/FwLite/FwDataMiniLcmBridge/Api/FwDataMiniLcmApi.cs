@@ -1740,7 +1740,7 @@ public class FwDataMiniLcmApi(
                     {
                         word.MorphRA = form;
                         word.SenseRA = lexSense;
-                        word.MsaRA = lexSense.MorphoSyntaxAnalysisRA ?? msa;
+                        word.MsaRA = lexSense.MorphoSyntaxAnalysisRA ?? (msa is { IsValidObject: true } ? msa : null);
                     }
                 }
                 InsertSense(lexEntry, lexSense, between);
