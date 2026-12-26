@@ -127,6 +127,43 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         }
     }
 
+    /// <summary>The sense has no grammatical info, but the word does. LibLCM deletes that during the move if nothing else uses it.</summary>
+    [Theory]
+    [InlineData(Target.WithoutSenses, false)]
+    [InlineData(Target.WithoutSenses, true)]
+    [InlineData(Target.AmongItsSubsenses, false)]
+    [InlineData(Target.AmongItsSubsenses, true)]
+    public async Task AWordAnalysedWithAVariant_AndGrammaticalInfoThatItsSenseLacks(Target where, bool anotherSenseUsesIt)
+    {
+        var (sense, targetId, position) = await MovableSense("go", "walk", where);
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        var other = await Api.CreateSense(sense.Entry.Guid, new Sense { Gloss = { { "en", "other" } }, PartOfSpeechId = partOfSpeech.Id });
+        var msa = Senses.GetObject(other.Id).MorphoSyntaxAnalysisRA;
+        var oldEntry = sense.Entry;
+        var variant = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "went" } } });
+        var variantForm = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(variant.Id).LexemeFormOA;
+        var word = AnalyseWordAs(sense, variantForm);
+        Edit(() =>
+        {
+            if (!anotherSenseUsesIt)
+            {
+                msa = Cache.ServiceLocator.GetInstance<IMoStemMsaFactory>().Create();
+                oldEntry.MorphoSyntaxAnalysesOC.Add(msa);
+            }
+            word.MsaRA = msa;
+        });
+        sense.MorphoSyntaxAnalysisRA.Should().BeNull();
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        word.MorphRA.Should().BeSameAs(variantForm);
+        word.SenseRA.Should().BeSameAs(sense);
+        msa.IsValidObject.Should().Be(anotherSenseUsesIt);
+        if (anotherSenseUsesIt) word.MsaRA.Should().BeSameAs(msa);
+        else word.MsaRA.Should().BeNull();
+        oldEntry.MorphoSyntaxAnalysesOC.Should().OnlyContain(m => m.IsValidObject);
+    }
+
     /// <summary>Earlier versions left the form behind when they moved a sense</summary>
     [Fact]
     public async Task ASenseThatReturnsToTheEntryOfItsWordsForm_KeepsIt()
