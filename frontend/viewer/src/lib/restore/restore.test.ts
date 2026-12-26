@@ -84,7 +84,7 @@ describe('restoring a deleted entry', () => {
       getEntry: vi.fn((_: string) => Promise.resolve<IEntry>(undefined!)),
       createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
     };
-    const known = {id: 'entry-id'} as IEntry;
+    const known = {id: 'entry-id', components: [] as unknown[], complexForms: [] as unknown[]} as IEntry;
     api.getEntry.mockResolvedValueOnce(known);
     app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
     const show = await (app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}}).notice.prepare('entry-id', 'apple');
@@ -120,6 +120,37 @@ describe('restoring a deleted entry', () => {
     (deletedNotices()[0].action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
     await vi.waitFor(() => expect(deletedNotices()).toHaveLength(0));
     expect(api.createEntry).not.toHaveBeenCalled();
+  });
+
+  it('brings a FieldWorks entry back without its links to what is gone, and says so', async () => {
+    const {toast} = await import('svelte-sonner');
+    const link = {id: 'link', complexFormEntryId: 'entry-id', componentEntryId: 'other'};
+    const components = [
+      {...link, componentHeadword: 'kept'},
+      {...link, componentSenseId: 'kept-sense', componentHeadword: 'kept sense'},
+      {...link, componentSenseId: 'gone-sense', componentHeadword: 'gone sense'},
+      {...link, componentEntryId: 'gone', componentHeadword: 'gone word'},
+    ];
+    const complexForms = [
+      {...link, componentEntryId: 'entry-id', complexFormEntryId: 'gone', complexFormHeadword: 'gone compound'},
+      {...link, componentEntryId: 'entry-id', complexFormEntryId: 'other', complexFormHeadword: 'kept compound'},
+    ];
+    const known = {id: 'entry-id', components, complexForms} as unknown as IEntry;
+    const other = {id: 'other', senses: [{id: 'kept-sense'}]} as unknown as IEntry;
+    const api = {
+      getEntry: vi.fn((id: string) => Promise.resolve<IEntry>(id === 'other' ? other : undefined!)),
+      createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
+    };
+    api.getEntry.mockResolvedValueOnce(known);
+    app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+    (await (app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}}).notice.prepare('entry-id', 'plum'))();
+    const shown = toast.getActiveToasts().find(({title}) => typeof title === 'string' && title.includes('plum'))!;
+    (shown.action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
+
+    await vi.waitFor(() => expect(api.createEntry).toHaveBeenCalledExactlyOnceWith(
+      {...known, components: components.slice(0, 2), complexForms: [complexForms[1]]}, expect.anything()));
+    await vi.waitFor(() => expect(toast.getActiveToasts().map(t => t.description))
+      .toContainEqual(expect.stringMatching(/^Component: gone sense\nComponent: gone word\n.+: gone compound$/)));
   });
 
   it('says the entry was deleted without offering Restore to people who cannot edit', async () => {

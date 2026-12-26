@@ -13,7 +13,6 @@
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
   import {copy, EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
-  import {createEntryOptions} from '$lib/create-entry-options';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {findFirstTabbable} from '$lib/utils/tabbable';
@@ -31,7 +30,6 @@
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
   import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
-  import {dismissDeletedNotice} from '$lib/restore/open-notices';
   import {useRestoreEntry} from '$lib/restore/use-restore-entry';
   import {useHistoryService} from '$lib/services/history-service';
 
@@ -132,8 +130,7 @@
       // text that was typed when the entry was deleted elsewhere, so it was never saved
       if (before && onScreen) restored = await miniLcmApi.updateEntry(before, onScreen);
     } else if (onScreen) {
-      restored = await miniLcmApi.createEntry(onScreen, createEntryOptions.asIs);
-      dismissDeletedNotice(id);
+      restored = await restoreEntry(id, onScreen);
     } else return;
     if (id === entryId) setEntry(restored);
   }

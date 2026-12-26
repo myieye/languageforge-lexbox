@@ -1,14 +1,20 @@
 import {gt} from 'svelte-i18n-lingui';
-import type {IEntry, ILeftOutPart} from '$lib/dotnet-types';
+import {createEntryOptions} from '$lib/create-entry-options';
+import type {IEntry, ILeftOutPart, IRestoredEntry} from '$lib/dotnet-types';
 import {LeftOutPartKind} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
 import {useHistoryService} from '$lib/services/history-service';
 import {useViewService} from '$lib/views/view-service.svelte';
+import {useProjectContext} from '$project/project-context.svelte';
 import {dismissDeletedNotice} from './open-notices';
 import {pt} from '$lib/views/view-text';
 
-/** Restores a deleted entry and tells the user about anything that could not come back. */
-export function useRestoreEntry(): (entryId: string) => Promise<IEntry> {
+/**
+ * Restores a deleted entry and tells the user about anything that could not come back.
+ * A project without a history (FieldWorks) adds `known` again, the entry as it was last seen.
+ */
+export function useRestoreEntry(): (entryId: string, known?: IEntry) => Promise<IEntry> {
+  const projectContext = useProjectContext();
   const historyService = useHistoryService();
   const viewService = useViewService();
 
@@ -25,8 +31,28 @@ export function useRestoreEntry(): (entryId: string) => Promise<IEntry> {
     return `${labels[kind]}: ${name || gt`Untitled`}`;
   }
 
-  return async (entryId) => {
-    const {entry, leftOut} = await historyService.restoreEntry(entryId);
+  /** The backend refuses an entry with a link to something that is gone, so such links stay out. */
+  async function recreate(known: IEntry): Promise<IRestoredEntry> {
+    const {api} = projectContext;
+    const live = await api.getEntry(known.id);
+    if (live) return {entry: live, leftOut: []};
+
+    const linkedIds = [...known.components.map(c => c.componentEntryId), ...known.complexForms.map(c => c.complexFormEntryId)];
+    const linked = new Map(await Promise.all([...new Set(linkedIds)].map(async id => [id, await api.getEntry(id)] as const)));
+    const components = known.components.filter(({componentEntryId, componentSenseId}) => {
+      const component = linked.get(componentEntryId);
+      return component && (!componentSenseId || component.senses.some(({id}) => id === componentSenseId));
+    });
+    const complexForms = known.complexForms.filter(({complexFormEntryId}) => linked.get(complexFormEntryId));
+    const entry = await api.createEntry({...known, components, complexForms}, createEntryOptions.asIs);
+    return {entry, leftOut: [
+      ...known.components.filter(c => !components.includes(c)).map(c => ({kind: LeftOutPartKind.Component, name: c.componentHeadword})),
+      ...known.complexForms.filter(c => !complexForms.includes(c)).map(c => ({kind: LeftOutPartKind.ComplexForm, name: c.complexFormHeadword})),
+    ]};
+  }
+
+  return async (entryId, known) => {
+    const {entry, leftOut} = known && !historyService.loaded ? await recreate(known) : await historyService.restoreEntry(entryId);
     dismissDeletedNotice(entryId);
     if (leftOut.length) {
       AppNotification.display(gt`Restored without these, because they no longer exist:`, {

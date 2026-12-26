@@ -1,11 +1,10 @@
 import {gt} from 'svelte-i18n-lingui';
-import {createEntryOptions} from '$lib/create-entry-options';
 import type {IEntry} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
 import {useHistoryService} from '$lib/services/history-service';
 import {useProjectContext} from '$project/project-context.svelte';
 import {useRestoreEntry} from './use-restore-entry';
-import {dismissDeletedNotice, keepDeletedNotice} from './open-notices';
+import {keepDeletedNotice} from './open-notices';
 
 /** For a deletion that leaves nothing on the screen: says what was deleted, and offers to restore it until it is closed. */
 export function useDeletedNotice() {
@@ -23,7 +22,6 @@ export function useDeletedNotice() {
   };
 
   function show(entryId: string, headword: string, known: IEntry | undefined) {
-    const {api} = projectContext;
     // Keeps a right-to-left word from reordering the sentence around it
     const name = `\u2068${headword}\u2069`;
     let restoring = false;
@@ -32,9 +30,7 @@ export function useDeletedNotice() {
       if (restoring) return;
       restoring = true;
       try {
-        if (historyService.loaded) await restoreEntry(entryId);
-        else if (known && !await api.getEntry(entryId)) await api.createEntry(known, createEntryOptions.asIs);
-        dismissDeletedNotice(entryId);
+        await restoreEntry(entryId, known);
         AppNotification.display(gt`${name} was restored`, {type: 'success', timeout: 'short'});
       } finally {
         restoring = false;
