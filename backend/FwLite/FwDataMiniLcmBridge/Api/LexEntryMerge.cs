@@ -112,6 +112,13 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         }
     }
 
+    /// <summary>Call this after a merge that failed: taking it back also empties fields</summary>
+    public static void ForgetEmptiedFields(LcmCache cache)
+    {
+        var properties = CustomProperties(cache);
+        foreach (var (key, _) in properties.Where(p => p.Value is null).ToArray()) properties.Remove(key);
+    }
+
     /// <summary>For an emptied field it keeps null, which it can't handle when it deletes the owner</summary>
     [UnsafeAccessor(UnsafeAccessorKind.Field)]
     private static extern ref Dictionary<Tuple<ICmObject, int>, object> CustomProperties(LcmCache cache);

@@ -1872,10 +1872,18 @@ public class FwDataMiniLcmApi(
             SenseSync.SenseDiffToUpdate(before, sense)?.Apply(chosenSense);
             if (before.PartOfSpeechId != sense.PartOfSpeechId) chosenSense.PartOfSpeechId = sense.PartOfSpeechId;
         }
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge Entries",
-            "Revert merge",
-            Cache.ServiceLocator.ActionHandler,
-            () => new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen));
+        try
+        {
+            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge Entries",
+                "Revert merge",
+                Cache.ServiceLocator.ActionHandler,
+                () => new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen));
+        }
+        catch
+        {
+            LexEntryMerge.ForgetEmptiedFields(Cache);
+            throw;
+        }
         return Task.FromResult(FromLexEntry(lexTarget));
 
         ILexEntry FindEntry(Guid id) => EntriesRepository.TryGetObject(id, out var entry) ? entry : throw NotFoundException.ForType<Entry>(id);

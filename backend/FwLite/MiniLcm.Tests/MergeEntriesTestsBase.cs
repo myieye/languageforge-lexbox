@@ -263,6 +263,20 @@ public abstract class MergeEntriesTestsBase : MiniLcmTestBase
         (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentSenseId.Should().Be(toSenses ? Target.Senses[0].Id : null);
     }
 
+    /// <summary>"cat" isn't in "cats and dogs", although its letters are</summary>
+    [Fact]
+    public async Task ACommentWhoseLettersAreInTheOther_IsKept()
+    {
+        var variant = await CreateEntry("variant");
+        foreach (var (entry, comment) in new[] { (Source, "cat"), (Target, "cats and dogs") })
+            await Api.CreateVariant(Variant.FromEntries(variant, entry) with { Comment = new() { { "en", new RichString(comment, "en") } } });
+        await Reload();
+
+        var merged = await Merge();
+
+        Text(merged.Variants.Should().ContainSingle().Subject.Comment).Should().Be("en: cats and dogs; cat");
+    }
+
     [Fact]
     public async Task AnEntryWithItself_IsRefused()
     {
