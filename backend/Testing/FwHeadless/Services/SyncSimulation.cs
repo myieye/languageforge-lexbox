@@ -2,6 +2,7 @@ using System.Xml.Linq;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
+using FwDataMiniLcmBridge.Media;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless;
 using FwHeadless.Routes;
@@ -18,11 +19,13 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MiniLcm;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.Validators;
 using Moq;
 using SIL.Harmony;
 using SIL.Harmony.Core;
+using SIL.LCModel;
 
 namespace Testing.FwHeadless.Services;
 
@@ -165,6 +168,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     /// <summary>Runs when a pending merge is finished or given up</summary>
     public Action? BeforeRemovingPendingMerge { get; set; }
+
+    /// <summary>The Files table of Lexbox: ids with paths in the project folder</summary>
+    public Dictionary<Guid, string> MediaFiles { get; } = [];
 
     private bool _killed;
 
@@ -390,7 +396,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         .Single(rt => rt.Attribute("guid")!.Value == word.SenseId.ToString())
         .Element("Gloss")!.Elements("AUni").Single(uni => uni.Attribute("ws")!.Value == "en");
 
-    private async Task InLexbox(Func<IMiniLcmApi, DataModel, Task> action)
+    public async Task InLexbox(Func<IMiniLcmApi, DataModel, Task> action)
     {
         await using var scope = LexboxServices.CreateAsyncScope();
         var api = await scope.ServiceProvider.OpenCrdtProject(_lexboxProject);
@@ -407,6 +413,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         services.Configure<LcmCrdtConfig>(c => c.ProjectPath = folder.FullName);
         services.AddFwLiteProjectSync();
         services.AddSingleton(this);
+        services.AddSingleton<IMediaAdapter, FilesTable>();
         services.AddScoped<CrdtFwdataProjectSyncService, InterruptibleMerge>();
         services.AddScoped<PendingMergeService>(sp => new KillablePendingMerges(this, sp.GetRequiredService<ProjectSnapshotService>()));
         services.AddSingleton<ISendReceiveService>(Hub);
@@ -448,6 +455,20 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     }
 
+    /// <summary>Like LexboxFwDataMediaAdapter</summary>
+    private sealed class FilesTable(SyncSimulation simulation) : IMediaAdapter
+    {
+        public MediaUri MediaUriFromPath(string path, LcmCache cache)
+        {
+            var relativePath = Path.GetRelativePath(cache.ProjectId.ProjectFolder, path).Replace('\\', '/');
+            var id = simulation.MediaFiles.FirstOrDefault(f => f.Value == relativePath).Key;
+            return id == default ? MediaUri.NotFound : new MediaUri(id, simulation.Config.MediaFileAuthority);
+        }
+
+        public string? PathFromMediaUri(MediaUri mediaUri, LcmCache cache) =>
+            simulation.MediaFiles.TryGetValue(mediaUri.FileId, out var path) ? Path.Join(cache.ProjectId.ProjectFolder, path) : null;
+    }
+
     private sealed class InterruptibleMerge(SyncSimulation simulation, MiniLcmImport import, ILogger<CrdtFwdataProjectSyncService> logger,
         MiniLcmApiValidationWrapperFactory validation, CrdtProjectsService projects, FwDataFactory factory)
         : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory)
@@ -471,9 +492,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     private sealed class KillablePendingMerges(SyncSimulation simulation, ProjectSnapshotService snapshots) : PendingMergeService(snapshots, NullLogger<PendingMergeService>.Instance)
     {
-        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project)
+        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataMiniLcmApi fwdataApi)
         {
-            var pendingMerge = await base.Start(fork, project);
+            var pendingMerge = await base.Start(fork, fwdataApi);
             simulation.CrashAt(CrashPoint.BeforeSavingFwData);
             return pendingMerge;
         }

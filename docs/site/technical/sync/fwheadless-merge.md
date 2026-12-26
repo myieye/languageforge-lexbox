@@ -73,6 +73,9 @@ arrives during a merge isn't in the snapshot, and the next merge brings it to Fi
 The new one is written beside the old one and then moved into place, so a crash can't leave half a file.
 The [sync worker](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwHeadless/Services/SyncHostedService.cs) explains why both details matter.
 
+One thing in the snapshot isn't from the Harmony data: a recording or picture whose file the server can't find.
+FwData doesn't get it, so the snapshot keeps what FwData has there. It stays in FieldWorks Lite, and the first merge that can find the file sends it.
+
 ## Merge semantics
 
 [The merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs) computes two directional diffs per entity type against the snapshot:
