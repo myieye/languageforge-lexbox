@@ -16,11 +16,17 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
 {
     private readonly List<IChange> _changes = [];
     private readonly HashSet<Guid> _otherEntryIds = [];
+    /// <summary>The merged entry and the merged senses that come back</summary>
+    private readonly HashSet<Guid> _restoredIds = [merged.Id];
 
     public async Task<(IChange[] Changes, IReadOnlySet<Guid> OtherEntryIds)> Plan()
     {
         var old = await ReadBefore();
         _changes.Add(new JsonPatchChange<Entry>(merged.Id, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)));
+        foreach (var sense in old.OfType<Sense>())
+        {
+            if (await dataModel.GetLatest<Sense>(sense.Id) is { } now && IsRestored(sense, now)) _restoredIds.Add(sense.Id);
+        }
         // Each needs what it is in or points at, so that comes first
         foreach (var entry in old.OfType<Entry>()) await PutBack(entry);
         await TakeBackLists();
@@ -85,17 +91,23 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         {
             await using var opened = commitId == merged.MergedInCommitId ? null : await dataModel.OpenBeforeCommit(commitId);
             var beforeMerge = opened ?? before;
-            if (next == source) fromSource.UnionWith(Ids(await beforeMerge.Get<T>(source.Id)));
-            fromOthers.UnionWith(Ids(await beforeMerge.Get<T>(id)));
+            var itemsBefore = Ids(await beforeMerge.Get<T>(next.Id));
+            if (next == source) fromSource.UnionWith(itemsBefore);
+            else fromSource.IntersectWith(itemsBefore);
+            if (!_restoredIds.Contains(id)) fromOthers.UnionWith(Ids(await beforeMerge.Get<T>(id)));
             foreach (var otherId in await repo.GetMergedInto(id))
             {
-                if (otherId != next.Id && await dataModel.GetLatest<T>(otherId) is { DeletedAt: not null } other && other.MergedIntoId == id) fromOthers.UnionWith(Ids(other));
+                if (otherId != next.Id && !_restoredIds.Contains(otherId) && await dataModel.GetLatest<T>(otherId) is { DeletedAt: not null } other && other.MergedIntoId == id) fromOthers.UnionWith(Ids(other));
             }
         }
         return [.. Ids(into).Intersect(fromSource).Except(fromOthers)];
 
         IEnumerable<Guid> Ids(T? obj) => obj is null ? [] : items(obj).Select(i => i.Id);
     }
+
+    /// <summary>One of the other entry can have been merged later</summary>
+    private bool IsRestored(Sense old, Sense now) =>
+        now is { DeletedAt: not null, MergedIntoId: not null } && (old.EntryId == merged.Id || now.MergedInCommitId == merged.MergedInCommitId);
 
     private async Task PutBack(Sense old)
     {
@@ -115,12 +127,11 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
             _changes.AddRange(EntryMerge.Edits(now, reverted));
             _otherEntryIds.Add(now.EntryId);
         }
-        // One of the other entry can have been merged later
-        else if (now is { MergedIntoId: not null } && (old.EntryId == merged.Id || now.MergedInCommitId == merged.MergedInCommitId))
+        else if (now is not null && IsRestored(old, now))
         {
             var into = await Now<Sense>(await Follow(old.Id));
             Guid[] pictures = into is null ? [] : [.. now.Pictures.Select(p => p.Id).Intersect(into.Pictures.Select(p => p.Id))];
-            _changes.Add(new UndoSenseMergeChange(old.Id, old.EntryId, into?.Id ?? now.MergedIntoId.Value, pictures));
+            _changes.Add(new UndoSenseMergeChange(old.Id, old.EntryId, into?.Id ?? now.MergedIntoId!.Value, pictures));
             if (now.Order != old.Order) _changes.Add(new Changes.SetOrderChange<Sense>(old.Id, old.Order));
             if (into is null) return;
             _changes.AddRange(pictures.Select(id => new RemoveSensePictureChange(id, into.Id)));
