@@ -11,7 +11,7 @@ public class MiniLcmApiValidationWrapperFactory(MiniLcmValidators validators) : 
 {
     public IMiniLcmApi Create(IMiniLcmApi api, IProjectIdentifier _unused) => Create(api);
 
-    public IMiniLcmApi Create(IMiniLcmApi api)
+    public virtual IMiniLcmApi Create(IMiniLcmApi api)
     {
         return new MiniLcmApiValidationWrapper(api, validators);
     }

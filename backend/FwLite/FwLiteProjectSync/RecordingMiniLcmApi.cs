@@ -179,8 +179,14 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
 
     public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
     {
-        RunRecords.Add(new RunRecord(nameof(MergeEntries), $"Merge entry {source.Id} into {target.Id}, senses: {string.Join(", ", (combinedSenses ?? new Dictionary<Guid, Guid>()).Select(c => $"{c.Key} into {c.Value}"))}"));
+        RecordMergeEntries(source.Id, target.Id, combinedSenses);
         return await _api.MergeEntries(source, target, result, combinedSenses);
+    }
+
+    internal void RecordMergeEntries(Guid sourceId, Guid targetId, IReadOnlyDictionary<Guid, Guid>? combinedSenses)
+    {
+        RunRecords.Add(new RunRecord(nameof(MergeEntries),
+            $"Merge entry {sourceId} into {targetId}, senses: {string.Join(", ", (combinedSenses ?? new Dictionary<Guid, Guid>()).Select(c => $"{c.Key} into {c.Value}"))}"));
     }
 
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
