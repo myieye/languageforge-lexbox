@@ -37,13 +37,14 @@ internal static class MergedTexts
 
     private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, bool isMergedToo)
     {
+        var isOwn = ReferenceEquals(editBefore, before);
         var isChanged = false;
         foreach (var (ws, text) in editNow.Values)
         {
             if (string.IsNullOrEmpty(text) || text == Text(editBefore)) continue;
-            // What FieldWorks changed in the one that stays wins as always
-            var current = Text(fwData) == Text(before) ? Text(merged) : Text(fwData);
-            if (Join(current, Text(editBefore), text, Text(before), ReferenceEquals(editBefore, before), isMergedToo, ws.IsAudio) is not { } joined) continue;
+            // What FieldWorks changed in the one that stays wins as always, unless that is this edit: then it has to find its place in what Lite chose
+            var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text) ? Text(merged) : Text(fwData);
+            if (Join(current, Text(editBefore), text, Text(before), isOwn, isMergedToo, ws.IsAudio) is not { } joined) continue;
             fwData[ws] = joined;
             isChanged = true;
 
@@ -95,7 +96,7 @@ internal static class MergedTexts
         foreach (var (ws, text) in editNow)
         {
             if (text.IsEmpty || text.Equals(Value(editBefore))) continue;
-            var current = Equals(Value(fwData), Value(before)) ? Value(merged) : Value(fwData);
+            var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData))) ? Value(merged) : Value(fwData);
             if (Joined(current, Value(editBefore), text, Value(before), isOwn, isMergedToo) is not { } joined) continue;
             fwData[ws] = joined;
             isChanged = true;
