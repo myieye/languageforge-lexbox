@@ -1,5 +1,6 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import {DemoProjectPage} from './demo-project.page';
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 
 /** Drags a finger down from just below the top of `locator` (CDP, so chromium only) */
@@ -45,4 +46,30 @@ test.describe('Manage Custom Views on mobile', () => {
 
     await openManage();
   });
+});
+
+test('editing a view keeps fields only a newer app version knows', async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  const id = await page.evaluate(async ({base, role}) => {
+    const {addCustomView, setProjectRole} = window.__PLAYWRIGHT_UTILS__;
+    setProjectRole(role);
+    const created = await addCustomView({
+      id: crypto.randomUUID(), name: 'Newer view', base,
+      entryFields: [{fieldId: 'lexemeForm'}, {fieldId: 'fromTheFuture'}], senseFields: [], exampleFields: [],
+    });
+    return created.id;
+  }, {base: ViewBase.FwLite, role: UserProjectRole.Manager});
+
+  await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
+  await page.getByRole('button', {name: 'Manage custom views'}).click();
+  await page.getByRole('button', {name: 'Edit Newer view'}).click();
+  const edit = page.getByRole('dialog', {name: 'Edit Custom View'});
+  await edit.getByRole('checkbox', {name: 'Note'}).click();
+  await edit.getByRole('checkbox', {name: 'Display as'}).click();
+  await edit.getByRole('checkbox', {name: 'Note'}).click();
+  await edit.getByRole('button', {name: 'Save View'}).click();
+  await expect(edit).toBeHidden();
+
+  const saved = await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getCustomView(id), id);
+  expect(saved?.entryFields.map(f => f.fieldId)).toEqual(['lexemeForm', 'fromTheFuture', 'citationForm']);
 });

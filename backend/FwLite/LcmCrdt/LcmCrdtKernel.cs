@@ -47,7 +47,11 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
-    public const int ComponentLinksModelVersion = 3;
+    /// <summary>
+    /// Links authored before this version keep the rules they were added with. It has to be the number of the version
+    /// that these rules are released in, and changes with it if the versions are renumbered.
+    /// </summary>
+    public const int ComponentLinksModelVersion = 4;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -204,7 +208,9 @@ public static class LcmCrdtKernel
                     .Entity<ComplexFormComponent>().Property(c => c.ComponentHeadword).IsExpression(c => EntryQueryHelpers.QueryComponentEntry(c)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "componentHeadword")
                     .Entity<ComplexFormComponent>().Property(c => c.ComplexFormHeadword).IsExpression(c => EntryQueryHelpers.QueryComplexFormEntry(c)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "complexFormHeadword")
                     .Entity<Variant>().Association(v => EntryQueryHelpers.QueryVariantEntry(v), v => v.VariantEntryId, e => e!.Id)
-                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryMainEntry(v), v => v.MainEntryId, e => e!.Id)
+                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryMainSense(v), v => v.MainSenseId, s => s!.Id)
+                    .Entity<Variant>().Property(v => v.MainEntryId).IsExpression(v => v.LinkedEntryId ?? EntryQueryHelpers.QueryMainSense(v)!.EntryId, isColumn: true, alias: "mainEntryId")
+                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryMainEntry(v), (v, e) => e!.Id == (v.LinkedEntryId ?? EntryQueryHelpers.QueryMainSense(v)!.EntryId))
                     .Entity<Variant>().Property(v => v.VariantHeadword).IsExpression(v => EntryQueryHelpers.QueryVariantEntry(v)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "variantHeadword")
                     .Entity<Variant>().Property(v => v.MainHeadword).IsExpression(v => EntryQueryHelpers.QueryMainEntry(v)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "mainHeadword")
                     .Entity<RichString>().Member(r => r.GetPlainText()).IsExpression(r => Json.GetPlainText(r))
@@ -271,7 +277,7 @@ public static class LcmCrdtKernel
                     .OnDelete(DeleteBehavior.NoAction);
                 builder.HasMany(e => e.Variants)
                     .WithOne()
-                    .HasForeignKey(v => v.MainEntryId)
+                    .HasForeignKey(v => v.LinkedEntryId)
                     .OnDelete(DeleteBehavior.NoAction);
                 builder
                     .Property(e => e.ComplexFormTypes)
@@ -420,11 +426,7 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
                         json => JsonSerializer.Deserialize<List<VariantTypeRef>>(json, (JsonSerializerOptions?)null) ?? new());
-                //two indexes, because sqlite takes rows with a null sense as different
-                builder.HasIndex(v => new { v.VariantEntryId, v.MainEntryId, v.MainSenseId })
-                    .IsUnique().HasFilter($"{nameof(Variant.MainSenseId)} IS NOT NULL");
-                builder.HasIndex(v => new { v.VariantEntryId, v.MainEntryId })
-                    .IsUnique().HasFilter($"{nameof(Variant.MainSenseId)} IS NULL");
+                builder.Ignore(v => v.MainEntryId);
             });
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
@@ -505,10 +507,12 @@ public static class LcmCrdtKernel
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
-            .Add(ComponentLinksModelVersion, "Component links", v => v
+            // no new changes: repairs projects that lost edits an older app stored without being able to read them
+            .AddMajor(3, "Rebuild")
+            .Add(ComponentLinksModelVersion, "Links between entries", v => v
                 //a link takes its entry from its sense, and loops through a sense are kept. Only for links added from this version on
-                .Change<AddEntryComponentChange>())
-            .Add(4, "Variants", v => v
+                //its loop check also follows variants
+                .Change<AddEntryComponentChange>()
                 .Change<CreateVariantTypeChange>()
                 .Change<JsonPatchChange<VariantType>>()
                 .Change<DeleteChange<VariantType>>()
@@ -517,10 +521,7 @@ public static class LcmCrdtKernel
                 .Change<DeleteChange<Variant>>()
                 .Change<AddVariantTypeChange>()
                 .Change<RemoveVariantTypeChange>()
-                .Change<MoveVariantWithSenseChange>()
-                .Change<MoveComponentWithSenseChange>()
-                //its loop check now also follows variants
-                .Change<AddEntryComponentChange>());
+                .Change<MoveComponentWithSenseChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration
@@ -535,6 +536,9 @@ public static class LcmCrdtKernel
             else
                 options.TypeInfoResolver = (options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
                     .WithAddedModifier(Json.ExampleSentenceTranslationModifier);
+            // This also runs for the options of the viewer and the web API, which are camelCase and need the main entry
+            if (options.PropertyNamingPolicy is null)
+                options.TypeInfoResolver = options.TypeInfoResolver.WithAddedModifier(Json.StoredVariantModifier);
         });
 
         if (addRemoteResourceEntity)

@@ -26,9 +26,11 @@ internal class FastProjection
         _crdtConfig = crdtConfig.Value;
     }
 
+    /// <param name="restoredSnapshots">already saved snapshots of entities not in <paramref name="snapshots"/>, only projected</param>
     public async Task AddSnapshotsRawAsync(
         ICrdtDbContext dbContext,
         IReadOnlyCollection<ObjectSnapshot> snapshots,
+        IReadOnlyCollection<ObjectSnapshot>? restoredSnapshots = null,
         Func<IReadOnlyCollection<ObjectSnapshot>, ValueTask>? afterProjectedWrite = null)
     {
         // AddSnapshots is normally called inside a caller-managed transaction; reuse it so the raw
@@ -45,7 +47,7 @@ internal class FastProjection
 
             if (_crdtConfig.EnableProjectedTables)
             {
-                var latest = LatestPerEntity(snapshots);
+                var latest = LatestPerEntity([.. snapshots, .. restoredSnapshots ?? []]);
                 await ProjectAsync(dbContext, latest);
                 if (latest.Count > 0 && afterProjectedWrite is not null)
                 {
@@ -58,6 +60,38 @@ internal class FastProjection
         finally
         {
             if (ownTransaction is not null) await ownTransaction.DisposeAsync();
+        }
+    }
+
+    /// <summary>
+    /// Inserts the snapshot rows without EF's change tracker, which is several times faster for the many snapshots of a
+    /// rebuild.
+    /// </summary>
+    public async Task InsertSnapshotRowsAsync(ICrdtDbContext dbContext, IReadOnlyCollection<ObjectSnapshot> snapshots)
+    {
+        var connection = dbContext.Database.GetDbConnection();
+        var transaction = dbContext.Database.CurrentTransaction!.GetDbTransaction();
+        var info = GetTableInfo(dbContext, typeof(ObjectSnapshot), dbContext.Database.GetService<ISqlGenerationHelper>());
+        await UpsertPerQueryAsync(connection, transaction, info, snapshots, snapshot => snapshot);
+    }
+
+    /// <summary>
+    /// Writes every live snapshot into projected tables the caller just emptied, a chunk at a time. Expects one snapshot
+    /// per entity and doesn't order rows, so the caller's transaction must defer foreign key checks.
+    /// </summary>
+    public async Task RefillAsync(ICrdtDbContext dbContext, IAsyncEnumerable<ObjectSnapshot> snapshots, int chunkSize = 1000)
+    {
+        EnsureSupportedProvider(dbContext.Database.ProviderName);
+        var connection = dbContext.Database.GetDbConnection();
+        var transaction = dbContext.Database.CurrentTransaction!.GetDbTransaction();
+        var sqlHelper = dbContext.Database.GetService<ISqlGenerationHelper>();
+        await foreach (var chunk in snapshots.Where(s => !s.EntityIsDeleted).Chunk(chunkSize))
+        {
+            foreach (var byType in chunk.GroupBy(s => s.Entity.DbObject.GetType()))
+            {
+                var info = GetTableInfo(dbContext, byType.Key, sqlHelper);
+                await UpsertPerQueryAsync(connection, transaction, info, byType.ToList());
+            }
         }
     }
 
@@ -137,6 +171,12 @@ internal class FastProjection
     private static async Task UpsertPerQueryAsync(
         DbConnection connection, DbTransaction transaction, ProjectedTableInfo info, List<ObjectSnapshot> rows)
     {
+        await UpsertPerQueryAsync(connection, transaction, info, rows, snapshot => snapshot.Entity.DbObject);
+    }
+
+    private static async Task UpsertPerQueryAsync(DbConnection connection, DbTransaction transaction, ProjectedTableInfo info,
+        IReadOnlyCollection<ObjectSnapshot> rows, Func<ObjectSnapshot, object> rowObject)
+    {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = info.InsertSql;
@@ -152,7 +192,7 @@ internal class FastProjection
 
         foreach (var snapshot in rows)
         {
-            var dbObject = snapshot.Entity.DbObject;
+            var dbObject = rowObject(snapshot);
             for (var i = 0; i < info.Columns.Count; i++)
             {
                 parameters[i].Value = ToParameterValue(GetProviderValue(info.Columns[i], snapshot, dbObject));
