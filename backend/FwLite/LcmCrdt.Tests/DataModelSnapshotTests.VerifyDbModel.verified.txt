@@ -141,6 +141,31 @@
       Relational:TableName: ComplexFormType
       Relational:ViewName: 
       Relational:ViewSchema: 
+  EntityType: CustomFieldDefinition
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      Class (string) Required
+      DeletedAt (DateTimeOffset?)
+      Help (string)
+      Label (string) Required
+      Name (string) Required
+      SnapshotId (no field, Guid?) Shadow FK Index
+      Type (string) Required
+      ValuesAreSynced (bool) Required
+      WsSelector (int) Required
+    Keys: 
+      Id PK
+    Foreign keys: 
+      CustomFieldDefinition {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+    Indexes: 
+      SnapshotId Unique
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: CustomFieldDefinition
+      Relational:ViewName: 
+      Relational:ViewSchema: 
   EntityType: CustomView
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
@@ -185,6 +210,10 @@
       ComplexFormTypes (List<ComplexFormType>) Required
         Annotations: 
           Relational:ColumnType: jsonb
+      CustomFields (CustomFieldValues) Required ValueGenerated.OnAdd
+        Annotations: 
+          Relational:ColumnType: jsonb
+          Relational:DefaultValueSql: '{}'
       DeletedAt (DateTimeOffset?)
       HomographNumber (int) Required
       LexemeForm (MultiString) Required
@@ -221,6 +250,10 @@
   EntityType: ExampleSentence
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      CustomFields (CustomFieldValues) Required ValueGenerated.OnAdd
+        Annotations: 
+          Relational:ColumnType: jsonb
+          Relational:DefaultValueSql: '{}'
       DeletedAt (DateTimeOffset?)
       Order (double) Required
       Reference (RichString)
@@ -390,6 +423,10 @@
   EntityType: Sense
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      CustomFields (CustomFieldValues) Required ValueGenerated.OnAdd
+        Annotations: 
+          Relational:ColumnType: jsonb
+          Relational:DefaultValueSql: '{}'
       Definition (RichMultiString) Required
         Annotations: 
           Relational:ColumnType: jsonb

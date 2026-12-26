@@ -7,7 +7,7 @@ using MiniLcm.Models;
 
 namespace MiniLcm;
 
-public interface IMiniLcmReadApi
+public partial interface IMiniLcmReadApi
 {
     Task<WritingSystems> GetWritingSystems();
     Task<WritingSystem?> GetWritingSystem(WritingSystemId id, WritingSystemType type);

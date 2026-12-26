@@ -5,6 +5,12 @@ namespace FwDataMiniLcmBridge.Api.UpdateProxy;
 
 public class UpdateExampleSentenceProxy(ILexExampleSentence sentence, FwDataMiniLcmApi lexboxLcmApi) : ExampleSentence
 {
+    public override CustomFieldValues? CustomFields
+    {
+        get => throw new NotImplementedException();
+        set => throw new NotImplementedException();
+    }
+
     public override Guid Id
     {
         get => sentence.Guid;

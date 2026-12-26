@@ -12,6 +12,10 @@
     TypeDiscriminator: ComplexFormType
   },
   {
+    DerivedType: CustomFieldDefinition,
+    TypeDiscriminator: CustomFieldDefinition
+  },
+  {
     DerivedType: CustomView,
     TypeDiscriminator: CustomView
   },

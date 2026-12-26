@@ -59,18 +59,27 @@
               },
               "Translations": [],
               "Reference": null,
+              "CustomFields": {
+                "Texts": {}
+              },
               "SenseId": "d510aa82-5557-4dd4-8b1f-1ec89facb979",
               "DeletedAt": null
             }
           ],
-          "Pictures": []
+          "Pictures": [],
+          "CustomFields": {
+            "Texts": {}
+          }
         }
       ],
       "Note": {},
       "Components": [],
       "ComplexForms": [],
       "ComplexFormTypes": [],
-      "PublishIn": []
+      "PublishIn": [],
+      "CustomFields": {
+        "Texts": {}
+      }
     }
   ],
   "PartsOfSpeech": [
@@ -283,5 +292,6 @@
         "Order": 0
       }
     ]
-  }
+  },
+  "CustomFieldDefinitions": []
 }

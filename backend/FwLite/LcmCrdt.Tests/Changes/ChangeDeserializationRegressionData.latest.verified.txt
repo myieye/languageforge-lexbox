@@ -2442,5 +2442,118 @@
   {
     "$type": "delete:Plugin",
     "EntityId": "13ced028-f898-d4db-113c-5ed794c2f9b5"
+  },
+  {
+    "$type": "CreateCustomFieldDefinitionChange",
+    "Class": "networks",
+    "Type": "purple",
+    "Name": "leverage",
+    "Label": "Hollow",
+    "Help": "Spring",
+    "WsSelector": -589603055,
+    "ValuesAreSynced": true,
+    "EntityId": "bcbb0f50-809b-043a-6f86-669c734148d2"
+  },
+  {
+    "$type": "EditCustomFieldDefinitionChange",
+    "Label": "Usability",
+    "Help": "3rd generation",
+    "WsSelector": 1801105310,
+    "ValuesAreSynced": true,
+    "EntityId": "94f89d60-d81f-7de0-79c2-614d35133349"
+  },
+  {
+    "$type": "delete:CustomFieldDefinition",
+    "EntityId": "fe13bb0e-b2c8-fd99-4dce-deee552b9797"
+  },
+  {
+    "$type": "SetCustomFieldText:Entry",
+    "FieldId": "38e379d6-4e2e-c5c1-e700-edc8586573d0",
+    "Ws": "xsi",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "SMTP",
+          "Ws": "gmz",
+          "Bold": "Invert",
+          "FontSize": 572836594,
+          "ForeColor": "#00FFFF",
+          "Tags": [
+            "8411020a-cd45-681f-d478-79ba04337754"
+          ]
+        },
+        {
+          "Text": "Generic Cotton Car",
+          "Ws": "bvf",
+          "Bold": "On",
+          "FontSize": -1972816319,
+          "ForeColor": "#A52A2A",
+          "Tags": [
+            "b1cbb976-2117-d41c-deff-1bc751a66425"
+          ]
+        }
+      ]
+    },
+    "EntityId": "847fa9b6-884a-3d8f-3fda-e426294d04dd"
+  },
+  {
+    "$type": "SetCustomFieldText:Sense",
+    "FieldId": "784f5e29-ba92-1e47-8e8c-6f060c0d42f7",
+    "Ws": "pbs",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "Generic Cotton Chair",
+          "Ws": "weu",
+          "Bold": "Invert",
+          "FontSize": -176966429,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "74f08677-4bdd-be00-d73a-f3543bd882a7"
+          ]
+        },
+        {
+          "Text": "logistical",
+          "Ws": "nud",
+          "Bold": "Invert",
+          "FontSize": 1423528432,
+          "ForeColor": "#0000FF",
+          "Tags": [
+            "7dcbf07c-aba8-de63-1f28-cc4e07eb7afc"
+          ]
+        }
+      ]
+    },
+    "EntityId": "0f090f7b-e964-71d6-d191-795006777d56"
+  },
+  {
+    "$type": "SetCustomFieldText:ExampleSentence",
+    "FieldId": "6170d5e8-797d-8877-1420-231c2dfe8b66",
+    "Ws": "ddd",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "JSON",
+          "Ws": "kbz",
+          "Bold": "Off",
+          "FontSize": -1650164098,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "8a05deee-a9de-97f2-cf0c-bc051054f928"
+          ]
+        },
+        {
+          "Text": "Small Soft Chicken",
+          "Ws": "zsa",
+          "Bold": "Invert",
+          "FontSize": -295253521,
+          "ForeColor": "#00FFFF",
+          "Tags": [
+            "87e84d02-779f-b0d4-363e-37ab680d2369"
+          ]
+        }
+      ]
+    },
+    "EntityId": "591f6de6-8f95-e8b4-5174-4cbcf862fd5f"
   }
 ]

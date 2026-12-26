@@ -4,7 +4,7 @@ using MiniLcm.Media;
 
 namespace LcmCrdt;
 
-public class CrdtMiniLcmApi(
+public partial class CrdtMiniLcmApi(
     CurrentProjectService projectService,
     CrdtWritingSystemApi writingSystemApi,
     CrdtSemanticDomainsApi semanticDomainsApi,
@@ -20,7 +20,8 @@ public class CrdtMiniLcmApi(
     CrdtMediaApi mediaApi,
     CrdtCustomViewApi customViewApi,
     CrdtCommentApi commentApi,
-    CrdtPluginApi pluginApi) : IMiniLcmApi
+    CrdtPluginApi pluginApi,
+    CrdtCustomFieldApi customFieldApi) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
     public CrdtProject Project => projectService.Project;
@@ -580,6 +581,11 @@ public class CrdtMiniLcmApi(
     #endregion
 
     #region MediaApi
+    public Task<HashSet<Guid>> GetNeverUploadedMedia()
+    {
+        return mediaApi.GetNeverUploaded();
+    }
+
     public async Task<ReadFileResponse> GetFileStream(MediaUri mediaUri, bool downloadIfMissing = true)
     {
         return await mediaApi.GetFileStream(mediaUri, downloadIfMissing);

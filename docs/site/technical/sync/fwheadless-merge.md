@@ -73,6 +73,9 @@ arrives during a merge isn't in the snapshot, and the next merge brings it to Fi
 The new one is written beside the old one and then moved into place, so a crash can't leave half a file.
 The [sync worker](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwHeadless/Services/SyncHostedService.cs) explains why both details matter.
 
+One thing in the snapshot isn't from the Harmony data: a recording or picture whose file the server can't find.
+FwData doesn't get it, so the snapshot keeps what FwData has there. It stays in FieldWorks Lite, and the first merge that can find the file sends it.
+
 ## Merge semantics
 
 [The merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs) computes two directional diffs per entity type against the snapshot:
@@ -92,6 +95,15 @@ Entity order matters. Writing systems, publications, parts of speech, semantic d
 morph types are synced before entries, because entries reference them. Complex forms are two-phase for the same
 reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
+
+**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label and
+type, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
+(dates, numbers, lists, paragraphs) are only listed by name. Because a field that disappears takes all its
+texts along, a field that FW Lite lost comes back with FieldWorks' texts, and the job fails before it changes anything if FW Lite still doesn't
+have the same fields as FieldWorks. The job also fails if FW Lite has texts in a field that neither FieldWorks nor the snapshot has, for example
+because an older backup was restored and accepted: FW Lite can't create the field in FieldWorks, and deleting it would delete the texts. The message names the
+fields. Create them again in FieldWorks with the same name and type (`String` is the choice "first analysis" or "first vernacular" writing system,
+`MultiUnicode` any other), do a Send/Receive, and the next job puts the texts back. A snapshot from before custom fields were synced says nothing about their texts, so the first merge after that only adds.
 
 ## Failure modes
 

@@ -128,11 +128,17 @@
                   }
                 ]
               },
+              "CustomFields": {
+                "Texts": {}
+              },
               "SenseId": "b9440091-a9fc-4769-82b1-2ee8d030808d",
               "DeletedAt": null
             }
           ],
-          "Pictures": []
+          "Pictures": [],
+          "CustomFields": {
+            "Texts": {}
+          }
         }
       ],
       "Note": {
@@ -168,7 +174,10 @@
           "DeletedAt": null
         }
       ],
-      "PublishIn": []
+      "PublishIn": [],
+      "CustomFields": {
+        "Texts": {}
+      }
     },
     {
       "Id": "75050583-70d7-4605-a6e6-872b8f36c482",
@@ -229,11 +238,17 @@
               },
               "Translations": [],
               "Reference": null,
+              "CustomFields": {
+                "Texts": {}
+              },
               "SenseId": "241d95a7-6d90-411b-8569-5648cc40b42b",
               "DeletedAt": null
             }
           ],
-          "Pictures": []
+          "Pictures": [],
+          "CustomFields": {
+            "Texts": {}
+          }
         }
       ],
       "Note": {},
@@ -252,7 +267,10 @@
       ],
       "ComplexForms": [],
       "ComplexFormTypes": [],
-      "PublishIn": []
+      "PublishIn": [],
+      "CustomFields": {
+        "Texts": {}
+      }
     },
     {
       "Id": "9e84db09-1885-4bbb-9482-4891a46f6f49",
@@ -313,18 +331,27 @@
               },
               "Translations": [],
               "Reference": null,
+              "CustomFields": {
+                "Texts": {}
+              },
               "SenseId": "1b423127-deb2-468d-8100-e1f1bff20826",
               "DeletedAt": null
             }
           ],
-          "Pictures": []
+          "Pictures": [],
+          "CustomFields": {
+            "Texts": {}
+          }
         }
       ],
       "Note": {},
       "Components": [],
       "ComplexForms": [],
       "ComplexFormTypes": [],
-      "PublishIn": []
+      "PublishIn": [],
+      "CustomFields": {
+        "Texts": {}
+      }
     },
     {
       "Id": "d9f70cf9-a479-4141-92e5-44155d063da2",
@@ -385,18 +412,27 @@
               },
               "Translations": [],
               "Reference": null,
+              "CustomFields": {
+                "Texts": {}
+              },
               "SenseId": "c77d7553-209d-45be-a83e-d07e69808873",
               "DeletedAt": null
             }
           ],
-          "Pictures": []
+          "Pictures": [],
+          "CustomFields": {
+            "Texts": {}
+          }
         }
       ],
       "Note": {},
       "Components": [],
       "ComplexForms": [],
       "ComplexFormTypes": [],
-      "PublishIn": []
+      "PublishIn": [],
+      "CustomFields": {
+        "Texts": {}
+      }
     }
   ],
   "PartsOfSpeech": [
@@ -777,5 +813,6 @@
         "Order": 3
       }
     ]
-  }
+  },
+  "CustomFieldDefinitions": []
 }

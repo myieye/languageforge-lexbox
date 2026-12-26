@@ -3,6 +3,7 @@ using FwHeadless.Services;
 using LexCore.Sync;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using MiniLcm;
 using MiniLcm.Models;
 
 namespace Testing.FwHeadless.Services;
@@ -145,6 +146,35 @@ public class OutdatedMergeTests(SyncSimulationTemplate template) : IClassFixture
 
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("one", Initial));
         SetAside(simulation).Should().ContainSingle();
+    }
+
+    /// <summary>FieldWorks doesn't have a recording whose file wasn't uploaded yet, and the merge that is set aside knows that too</summary>
+    [Theory]
+    [InlineData(SendReceiveFault.PullFails)]
+    [InlineData(SendReceiveFault.PushFails)]
+    public async Task ARecordingThatWaitsForItsFile_Stays(SendReceiveFault fault)
+    {
+        const string audioWs = "en-Zxxx-x-audio";
+        var recording = $"sil-media://localhost/{Guid.NewGuid()}";
+        await using var simulation = await template.StartSimulation();
+        await simulation.InLexbox(async (api, _) => await api.CreateWritingSystem(new WritingSystem
+        {
+            Id = Guid.NewGuid(), WsId = audioWs, Name = "audio", Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Vernacular
+        }));
+        // The older version can't merge a writing system that FieldWorks has already
+        await SyncSuccessfully(simulation);
+        await simulation.InLexbox(async (api, _) =>
+            await api.UpdateEntry(simulation.LiteWord.EntryId, new UpdateObjectInput<Entry>().Set(e => e.CitationForm[audioWs], recording)));
+        await LeaveAMerge(simulation, fault);
+        await WhileRolledBack(simulation, () => SyncSuccessfully(simulation));
+        await simulation.EditInLite("two");
+
+        await SyncSuccessfully(simulation);
+
+        SetAside(simulation).Should().ContainSingle();
+        await simulation.InLexbox(async (api, _) =>
+            (await api.GetEntry(simulation.LiteWord.EntryId))!.CitationForm[audioWs].Should().Be(recording));
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "fieldworks one"));
     }
 
     /// <summary>Then the project's snapshot has the same content as when the merge started</summary>
