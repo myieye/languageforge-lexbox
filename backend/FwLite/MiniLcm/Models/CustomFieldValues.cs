@@ -15,7 +15,7 @@ public class CustomFieldValues
 {
     private Dictionary<Guid, RichMultiString> _texts = [];
 
-    /// <summary>By field id. A <see cref="CustomFieldType.SingleText"/> has one writing system: that of its first run</summary>
+    /// <summary>By field id. A <see cref="CustomFieldType.SingleText"/> has one writing system: see <see cref="SingleTextWs"/></summary>
     public Dictionary<Guid, RichMultiString> Texts
     {
         get => _texts;
@@ -39,12 +39,24 @@ public class CustomFieldValues
         }
         else
         {
-            if (field.Type == CustomFieldType.SingleText) value.Clear();
+            if (field.Type == CustomFieldType.SingleText)
+            {
+                value.Clear();
+                text = new RichString([.. text.Copy().Spans.Where(s => !string.IsNullOrEmpty(s.Text))]);
+                text.EnsureWs(ws);
+                ws = SingleTextWs(text);
+            }
             value[ws] = field.Type == CustomFieldType.PlainMultiText ? new RichString(text.GetPlainText(), ws) : text.Copy();
         }
         if (value.Count == 0) Texts.Remove(field.Id);
         else Texts[field.Id] = value;
     }
+
+    /// <summary>
+    /// FieldWorks stores no language beside a <see cref="CustomFieldType.SingleText"/>, and drops empty parts.
+    /// So it is in the language of its first part with text.
+    /// </summary>
+    public static WritingSystemId SingleTextWs(RichString text) => text.Spans.First(s => !string.IsNullOrEmpty(s.Text)).Ws;
 
     /// <summary>
     /// What to set to get from <paramref name="before"/> to <paramref name="after"/>. Nothing when either is null:

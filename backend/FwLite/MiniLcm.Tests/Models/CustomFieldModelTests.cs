@@ -81,6 +81,39 @@ public class CustomFieldModelTests
         string.Join(",", values.Texts[field.Id].Keys).Should().Be(expected);
     }
 
+    private static RichString Text(params (string Text, string? Ws)[] spans) =>
+        new([.. spans.Select(s => new RichSpan { Text = s.Text, Ws = s.Ws ?? default(WritingSystemId) })]);
+
+    // FieldWorks returns it like this, so anything else would be written again by every sync, or stop it
+    public static TheoryData<RichString, string, RichString> SingleTexts => new()
+    {
+        { Text(("un", "fr")), "fr", Text(("un", "fr")) },
+        { Text(("", "en"), ("un", "fr")), "fr", Text(("un", "fr")) },
+        { Text(("", "fr"), ("one", "en")), "en", Text(("one", "en")) },
+        { Text(("un", "fr"), ("", "en"), (" deux", "fr")), "fr", Text(("un deux", "fr")) },
+        { Text(("one", null)), "en", Text(("one", "en")) },
+    };
+
+    [Theory]
+    [MemberData(nameof(SingleTexts))]
+    public void SetText_ASingleTextIsInTheLanguageItStartsIn(RichString text, string expectedWs, RichString expected)
+    {
+        var field = Field(CustomFieldType.SingleText);
+        var values = new CustomFieldValues();
+        values.SetText(field, "en", text);
+        values.Texts[field.Id].Should().ContainSingle();
+        values.Texts[field.Id][expectedWs].Should().Be(expected);
+    }
+
+    [Fact]
+    public void SetText_OtherTextsStayInTheLanguageOfTheChange()
+    {
+        var field = Field(CustomFieldType.RichMultiText);
+        var values = new CustomFieldValues();
+        values.SetText(field, "en", Text(("", "en"), ("un", "fr")));
+        values.Texts[field.Id]["en"].Should().Be(Text(("", "en"), ("un", "fr")));
+    }
+
     [Theory]
     [InlineData(CustomFieldType.SingleText)]
     [InlineData(CustomFieldType.PlainMultiText)]

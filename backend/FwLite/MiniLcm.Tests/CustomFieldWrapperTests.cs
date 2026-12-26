@@ -112,6 +112,18 @@ public class CustomFieldWrapperTests
 
     [Theory]
     [MemberData(nameof(WaysToWrite))]
+    public async Task ASingleTextStartsWithItsFirstPartThatHasText(string way)
+    {
+        CustomFieldValues StartsEmpty(string ws) => new()
+        {
+            Texts = { [_single.Id] = new() { [ws] = new RichString([new RichSpan { Text = "", Ws = "en" }, new RichSpan { Text = "un", Ws = "fr" }]) } }
+        };
+        await FluentActions.Awaiting(() => WriteToSense(way, StartsEmpty("en"))).Should().ThrowAsync<ValidationException>().WithMessage("*starts in 'fr'*");
+        await WriteToSense(way, StartsEmpty("fr"));
+    }
+
+    [Theory]
+    [MemberData(nameof(WaysToWrite))]
     public async Task ASecondLanguageInASingleText_IsRefused(string way)
     {
         CustomFieldValues TwoLanguages(CustomFieldDefinition field) =>

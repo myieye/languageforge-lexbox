@@ -56,10 +56,10 @@ public partial class MiniLcmApiValidationWrapper
             if (field.Type != CustomFieldType.SingleText) continue;
             if (fieldTexts.Count() > 1)
                 throw new ValidationException($"The custom field {fieldId} holds only one text, but there are texts for {string.Join(", ", fieldTexts.Select(t => $"'{t.Ws}'"))}.");
-            // FieldWorks stores no language beside the text, so the next sync would move it to that of its first run
             var text = fieldTexts.Single();
-            if (text.Text!.Spans[0].Ws != text.Ws)
-                throw new ValidationException($"The text of the custom field {fieldId} starts in '{text.Text.Spans[0].Ws}', so it can't be set for '{text.Ws}'.");
+            var ws = CustomFieldValues.SingleTextWs(text.Text!);
+            if (ws != text.Ws)
+                throw new ValidationException($"The text of the custom field {fieldId} starts in '{ws}', so it can't be set for '{text.Ws}'.");
         }
     }
 
