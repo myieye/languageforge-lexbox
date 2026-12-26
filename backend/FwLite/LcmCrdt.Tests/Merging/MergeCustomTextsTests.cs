@@ -278,6 +278,38 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
         if (!opposite) left.Should().NotContain("one; one");
     }
 
+    /// <summary>
+    /// The field and its texts come from a sync that Ben hasn't got yet. His merge can't take texts along that he doesn't know, but every device
+    /// has to make the same of it, they stay on the merged one for the next sync, and an undo brings them back.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADeviceMergesThatDoesNotKnowTheField(bool mergedFirst)
+    {
+        var id = CustomFieldDefinition.MakeId(CustomFieldClass.Entry, CustomFieldType.RichMultiText, $"unknown {mergedFirst}");
+        if (mergedFirst) await Merge(Ben, _source, _target, null, (_source.Senses[0], _target.Senses[0]));
+        await devices.Ann.Commit(devices.Now(), new CreateCustomFieldDefinitionChange(id, CustomFieldClass.Entry, CustomFieldType.RichMultiText, "unknown", "unknown", null, -1, true));
+        await Ann.SetCustomFieldTexts<Entry>(_source.Id, _source.Id, [new(id, "en", Text("one"))]);
+        await Ann.SetCustomFieldTexts<Entry>(_target.Id, _target.Id, [new(id, "en", Text("two"))]);
+        if (!mergedFirst) await Merge(Ben, _source, _target, null, (_source.Senses[0], _target.Senses[0]));
+
+        (await TextsOf(_target.Id)).Should().Be("two");
+        (await Ann.GetEntry(_source.Id)).Should().BeNull();
+        var merged = (Entry)(await devices.Server.Latest(_source.Id))!;
+        merged.CustomFields!.Texts[id]["en"].GetPlainText().Should().Be("one");
+
+        await Ann.UndoMergeEntries(_source.Id);
+
+        (await TextsOf(_source.Id), await TextsOf(_target.Id)).Should().Be(("one", "two"));
+
+        async Task<string> TextsOf(Guid entryId)
+        {
+            await devices.SyncAll();
+            return await devices.ShouldAgree(async device => (await Api(device).GetEntry(entryId))!.CustomFields!.Texts[id].Single().Value.GetPlainText());
+        }
+    }
+
     [Fact]
     public async Task AChain_HasTheTextsOfAll()
     {

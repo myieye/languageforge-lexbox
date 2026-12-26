@@ -85,6 +85,30 @@ public sealed class Simulation : IAsyncDisposable
         await StartServer();
     }
 
+    /// <summary>
+    /// Kills the server right after the given message of its next Send/Receive, and starts it again with the files that it and the hub had at that moment.
+    /// </summary>
+    public async Task CrashDuringSendReceive(string message)
+    {
+        var server = ServerStorage + "-killed";
+        var hub = HgHub.RepositoryFolder(SimulatedProject.Code);
+        var hubCopy = Path.Combine(_folder, "hub-killed");
+        Server.SendReceives.OnMessage = reported =>
+        {
+            if (!reported.StartsWith(message) || Directory.Exists(server)) return;
+            ProjectFiles.Copy(ServerStorage, server);
+            ProjectFiles.Copy(hub, hubCopy);
+        };
+        await Server.Merge();
+        Directory.Exists(server).Should().BeTrue("the Send/Receive has to get as far as the crash");
+        await Server.DisposeAsync();
+        Directory.Delete(ServerStorage, true);
+        Directory.Move(server, ServerStorage);
+        Directory.Delete(hub, true);
+        Directory.Move(hubCopy, hub);
+        await StartServer();
+    }
+
     public async Task<FlexUser> AddFlexUser(string name)
     {
         var folder = Path.Combine(_folder, name);

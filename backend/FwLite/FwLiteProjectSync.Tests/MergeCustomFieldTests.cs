@@ -164,6 +164,23 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         (await SyncedText(type, ofASense)).Should().MatchRegex(FieldWorksDropsIt(inLite, type) ? "^due$" : "^due;? uno$");
     }
 
+    [Theory]
+    [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
+    [InlineData(CellarPropertyType.MultiUnicode, false), InlineData(CellarPropertyType.MultiUnicode, true)]
+    [InlineData(CellarPropertyType.MultiString, false), InlineData(CellarPropertyType.MultiString, true)]
+    public async Task OnlyTheRemainingOneWasChangedInFieldWorks_WhenLiteMerged(CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Set(FwData, b, type, "two");
+        await Import();
+
+        await Set(FwData, b, type, "due");
+        await Merge(inLite: true);
+
+        (await SyncedText(type, ofASense)).Should().Be("due; one");
+    }
+
     [Theory, MemberData(nameof(Cases))]
     public async Task ATextInAnotherLanguage_IsKept(bool inLite, CellarPropertyType type, bool ofASense)
     {
@@ -249,6 +266,115 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         await Merge(inLite: true);
 
         (await SyncedText(type, ofASense)).Should().Be("two; one");
+    }
+
+    /// <summary>A phone that was offline, or has an older app, merges without the texts of fields that it doesn't know. The server knows them</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String, false, null), InlineData(CellarPropertyType.String, true, null)]
+    [InlineData(CellarPropertyType.MultiUnicode, false, null), InlineData(CellarPropertyType.MultiUnicode, true, null)]
+    [InlineData(CellarPropertyType.MultiString, false, null), InlineData(CellarPropertyType.MultiString, true, null)]
+    [InlineData(CellarPropertyType.String, false, "uno"), InlineData(CellarPropertyType.String, true, "uno")]
+    [InlineData(CellarPropertyType.MultiString, false, "uno"), InlineData(CellarPropertyType.MultiString, true, "uno")]
+    public async Task ADeviceMergedThatDoesNotKnowTheField(CellarPropertyType type, bool ofASense, string? editedElsewhere)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Set(FwData, b, type, "two");
+        await Import();
+
+        await MergeWithoutCustomTexts(editedElsewhere is null ? null : () => Set(Crdt, a, type, editedElsewhere));
+
+        (await SyncedText(type, ofASense)).Should().MatchRegex($"^two;? {editedElsewhere ?? "one"}$");
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task ADeviceMergedThatDoesNotKnowTheField_AndTheRemainingOneHadNoText(bool ofASense)
+    {
+        await Set(FwData, Pair(ofASense).A, CellarPropertyType.String, "one");
+        await Import();
+
+        await MergeWithoutCustomTexts();
+
+        (await SyncedText(CellarPropertyType.String, ofASense)).Should().Be("one");
+    }
+
+    /// <summary>The first sync that brings the field here also brings the merge to FieldWorks</summary>
+    [Theory, MemberData(nameof(Cases))]
+    public async Task TheFieldIsNew_InTheSameSyncAsTheMerge(bool inLite, CellarPropertyType type, bool ofASense)
+    {
+        await Import();
+        var field = CreateCustomField($"New{type}{ofASense}{inLite}", type, ofASense);
+        var (a, b) = Pair(ofASense);
+        await SetField(FwData, a, field, "one");
+        await SetField(FwData, b, field, "two");
+
+        await Merge(inLite);
+        await SyncTwice();
+
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+            (await TextOfB(api, field, ofASense)).Should().MatchRegex(FieldWorksDropsIt(inLite, type) ? "^two$" : "^two;? one$");
+    }
+
+    /// <summary>The snapshot of a server from before custom fields says nothing about them</summary>
+    [Theory, MemberData(nameof(Cases))]
+    public async Task TheFirstSyncWithCustomFields_AlsoHasAMerge(bool inLite, CellarPropertyType type, bool ofASense)
+    {
+        FwData.ReadCustomFieldValues = false;
+        await Import();
+        foreach (var field in await Crdt.GetCustomFieldDefinitions().ToArrayAsync()) await Crdt.DeleteCustomFieldDefinition(field.Id);
+        var old = await SavedSnapshot();
+        FwData.ReadCustomFieldValues = true;
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Set(FwData, b, type, "two");
+
+        await Merge(inLite);
+        await Fixture.SyncService.Sync(Crdt, FwData, old with
+        {
+            CustomFieldDefinitions = null,
+            Entries = [.. old.Entries.Select(e => e with { CustomFields = null, Senses = [.. e.Senses.Select(WithoutCustomFields)] })]
+        });
+        await Fixture.RegenerateAndGetSnapshot();
+        await ShouldBeInSync();
+
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+            (await Text(api, type, ofASense)).Should().MatchRegex(FieldWorksDropsIt(inLite, type) ? "^two$" : "^two;? one$");
+
+        static Sense WithoutCustomFields(Sense sense)
+        {
+            var copy = sense.Copy();
+            copy.CustomFields = null;
+            return copy;
+        }
+    }
+
+    /// <param name="meanwhile">What others do before they get the merge</param>
+    private async Task MergeWithoutCustomTexts(Func<Task>? meanwhile = null)
+    {
+        if (meanwhile is not null) await meanwhile();
+        (await Crdt.Merges.SubmitMergeEntries(Id("A"), Id("B"), new Dictionary<Guid, Guid> { [Id("a1")] = Id("b1") })).Should().BeTrue();
+    }
+
+    private Guid CreateCustomField(string name, CellarPropertyType type, bool ofASense)
+    {
+        FieldDescription.ClearDataAbout();
+        var field = new FieldDescription(FwData.Cache) { Class = ofASense ? LexSenseTags.kClassId : LexEntryTags.kClassId, Name = name, Userlabel = name, HelpString = "", Type = type, WsSelector = -1 };
+        FwData.Do(field.UpdateCustomField);
+        return CustomFieldDefinition.MakeId(ofASense ? CustomFieldClass.Sense : CustomFieldClass.Entry, type.ToString(), name);
+    }
+
+    private async Task SetField(IMiniLcmApi api, string name, Guid fieldId, string text)
+    {
+        CustomFieldText[] texts = [new(fieldId, "en", new RichString(text, "en"))];
+        if (char.IsLower(name[0])) await api.SetCustomFieldTexts<Sense>(await EntryOf(api, name), Id(name), texts);
+        else await api.SetCustomFieldTexts<Entry>(Id(name), Id(name), texts);
+    }
+
+    private async Task<string> TextOfB(IMiniLcmApi api, Guid fieldId, bool ofASense)
+    {
+        var entry = await Entry(api, "B");
+        var values = (ofASense ? entry.Senses.Single(s => s.Id == Id("b1")).CustomFields : entry.CustomFields)!;
+        return values.Texts.TryGetValue(fieldId, out var texts) ? texts.Single().Value.GetPlainText() : "";
     }
 
     [Theory]

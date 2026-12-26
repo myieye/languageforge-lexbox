@@ -101,6 +101,31 @@ public sealed class World : IAsyncDisposable
         EnterText(user, new(EntryName(entry), FinalState.CitationForm, "seh"), (fwLite, text) => fwLite.Edit(entry, e => e.CitationForm["seh"] = text),
             (cache, text) => cache.SetCitationForm(entry, text));
 
+    public Task<string> EditCustomText(string user, int entry) =>
+        EnterText(user, new(EntryName(entry), FinalState.CustomText, "en"),
+            (fwLite, text) => fwLite.Api.SetCustomFieldTexts<Entry>(SimulatedProject.EntryId(entry), SimulatedProject.EntryId(entry),
+                [new(FinalState.CustomFieldId, "en", new RichString(text, "en"))]),
+            (cache, text) => cache.SetCustomField(entry, text));
+
+    /// <summary>A recording of the citation form whose file never reached the server. FLEx users can't get it, and it has to stay in FwLite.</summary>
+    public async Task<string> AddRecordingWithoutFile(string fwLiteUser, int entry)
+    {
+        var recording = $"sil-media://media.example/{Guid.NewGuid()}";
+        await _fwLiteUsers[fwLiteUser].Edit(entry, e => e.CitationForm[Audio] = recording);
+        return recording;
+    }
+
+    /// <returns>The recordings of the citation form on this device, on a new one, and on the server</returns>
+    public async Task<string?[]> RecordingsOf(string fwLiteUser, int entry)
+    {
+        var id = SimulatedProject.EntryId(entry);
+        var (device, _) = await ReadNewDevice();
+        Entry?[] entries = [await _fwLiteUsers[fwLiteUser].Api.GetEntry(id), await device.Api.GetEntry(id), (await Simulation.Server.ReadFwLite()).Contents.Entries.Single(e => e.Id == id)];
+        return [.. entries.Select(e => e!.CitationForm.Values.GetValueOrDefault(Audio))];
+    }
+
+    private const string Audio = "seh-Zxxx-x-audio";
+
     /// <summary>Only FwLite users can do this so far.</summary>
     public async Task SetPartOfSpeech(string fwLiteUser, int entry, int sense, Guid partOfSpeech)
     {
@@ -207,7 +232,8 @@ public sealed class World : IAsyncDisposable
     public async Task MergeEntries(string user, int entry, int targetEntry)
     {
         var (name, target) = (EntryName(entry), EntryName(targetEntry));
-        var senses = (await Read(user)).Lists[name];
+        var before = await Read(user);
+        var senses = before.Lists[name];
         senses.Should().NotBeEmpty("a merge without senses is only a delete");
         if (_fwLiteUsers.TryGetValue(user, out var fwLite)) await fwLite.MergeEntries(entry, targetEntry);
         else _flexUsers[user].Edit(cache => cache.Entry(targetEntry).MergeObject(cache.Entry(entry), true));
@@ -216,6 +242,11 @@ public sealed class World : IAsyncDisposable
         var after = await Read(user);
         after.Objects.Should().NotContain(name, "a merge that didn't happen proves nothing");
         after.Lists[target].Should().Contain(senses);
+        var customText = new Field(target, FinalState.CustomText, "en");
+        if (before.Values.GetValueOrDefault(customText with { Object = name }) is not { } moved) return;
+        var joined = after.Values.GetValueOrDefault(customText);
+        joined.Should().ContainAll(new[] { moved, before.Values.GetValueOrDefault(customText) }.OfType<string>(), "whoever merges has to keep both texts");
+        Log.SetValue(user, AppOf(user), customText, joined);
     }
 
     public async Task DeleteSense(string user, int entry, int sense)
@@ -371,6 +402,13 @@ public sealed class World : IAsyncDisposable
         using (Simulation.Server.OpenInAnotherProgram()) await Simulation.Server.Merge();
         Simulation.Server.TakeLoggedErrors().Should().NotBeEmpty("the server has to notice that it can't open the project");
         await CheckHubs(" (after a failed merge)");
+    }
+
+    /// <summary>A merge after a kill that the log doesn't know the outcome of: what the hubs hold is only judged after it.</summary>
+    public async Task MergeAfterUnknownCrash()
+    {
+        await MergeUnchecked();
+        await CheckHubs(RightAfterMerge);
     }
 
     public async Task CrashDuringMerge(CrashPoint point)

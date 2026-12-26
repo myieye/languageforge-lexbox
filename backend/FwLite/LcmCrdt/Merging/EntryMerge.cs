@@ -1,3 +1,4 @@
+using System.Globalization;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Objects;
@@ -141,6 +142,20 @@ public class EntryMerge
     }
 
     private static bool HasPart(string text, string part) => $"{Separator}{text}{Separator}".Contains($"{Separator}{part}{Separator}");
+
+    /// <summary>However the user joined them. "cat" isn't in "cats"</summary>
+    public static bool HasWords(string text, string words)
+    {
+        for (var i = text.IndexOf(words, StringComparison.Ordinal); i >= 0; i = text.IndexOf(words, i + 1, StringComparison.Ordinal))
+        {
+            var end = i + words.Length;
+            if ((i == 0 || !IsInWord(text[i - 1])) && (end == text.Length || !IsInWord(text[end]))) return true;
+        }
+        return false;
+
+        static bool IsInWord(char c) => char.IsLetterOrDigit(c) || char.IsSurrogate(c)
+            || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
+    }
 
     private static double MaxOrder(IEnumerable<IOrderableNoId> items) => MaxOrder(items.Select(i => i.Order));
     private static double MaxOrder(IEnumerable<double> orders) => orders.DefaultIfEmpty().Max();

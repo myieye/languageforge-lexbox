@@ -44,6 +44,23 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
         return Edits<T>(into.Id, into.CustomFields, texts);
     }
 
+    /// <summary>What the merged one has and the remaining one doesn't, however the texts were joined: what to set there</summary>
+    public CustomFieldText[] Missing<T>(T merged, T into) where T : class, IHasCustomFields
+    {
+        var texts = into.CustomFields?.Copy() ?? new();
+        foreach (var (fieldId, mergedTexts) in merged.CustomFields?.Texts ?? [])
+        {
+            if (_fields.TryGetValue(fieldId, out var field)) Join(texts, field, mergedTexts);
+        }
+        return [.. CustomFieldValues.Diff(into.CustomFields ?? new(), texts).Where(t => !HasAlready(t))];
+
+        // FieldWorks joins some with only a space
+        bool HasAlready(CustomFieldText joined) =>
+            into.CustomFields?.Texts.GetValueOrDefault(joined.FieldId) is { } own && merged.CustomFields!.Texts.GetValueOrDefault(joined.FieldId) is { } other
+            && own.TryGetValue(joined.Ws, out var ownText)
+            && EntryMerge.HasWords(ownText.GetPlainText(), (other.TryGetValue(joined.Ws, out var text) ? text : other.First().Value).GetPlainText());
+    }
+
     private static void Join(CustomFieldValues values, CustomFieldDefinition field, RichMultiString other)
     {
         var own = values.Texts.GetValueOrDefault(field.Id) ?? [];

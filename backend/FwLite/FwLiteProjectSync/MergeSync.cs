@@ -17,6 +17,31 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// <summary>A dry run writes to a copy of the CRDT, but not to FieldWorks</summary>
     private readonly bool _isDryRun = fwdataApi is RecordingMiniLcmApi;
 
+    /// <summary>
+    /// Merges in the CRDT since the last sync whose author didn't know a custom field, for example with an older app. FieldWorks would join the texts,
+    /// and then that would look like something to undo. Has to run before the merges of FieldWorks are repeated: their texts come with the first diff.
+    /// </summary>
+    public async Task<int> TakeCustomTextsAlong(Entry[] snapshot)
+    {
+        var changes = 0;
+        foreach (var (id, intoId) in await crdt.Merges.GetMergedInto(Ids(snapshot)))
+        {
+            CustomFieldText[] texts = [];
+            if (await crdt.GetEntry(intoId) is { } entry)
+            {
+                texts = await crdt.Merges.FindCustomTextsLeftBehind(id, entry);
+                if (texts.Length > 0) await crdtApi.SetCustomFieldTexts<Entry>(intoId, intoId, texts);
+            }
+            else if (await crdt.GetSense(intoId) is { } sense)
+            {
+                texts = await crdt.Merges.FindCustomTextsLeftBehind(id, sense);
+                if (texts.Length > 0) await crdtApi.SetCustomFieldTexts<Sense>(sense.EntryId, intoId, texts);
+            }
+            if (texts.Length > 0) changes++;
+        }
+        return changes;
+    }
+
     /// <summary>Merges made in FieldWorks since the last sync</summary>
     /// <returns>The snapshot with those merges, so that only the rest is synced. And FieldWorks's entries, with what the CRDT changed in a merged text</returns>
     public async Task<(Entry[] Snapshot, Entry[] FwData, int Changes)> RepeatInCrdt(Entry[] snapshot, Entry[] fwData)

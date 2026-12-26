@@ -20,6 +20,9 @@ public static class FinalState
     /// <summary>Each domain of a sense counts as a value of its own, because two people can add one each. Its id takes the place of the writing system.</summary>
     public const string SemanticDomains = nameof(SemanticDomains);
     public const string Added = "added";
+    /// <summary>The text of entries that the known entries' custom field has, called as in the files</summary>
+    public const string CustomText = "Custom:Singular";
+    public static readonly Guid CustomFieldId = CustomFieldDefinition.MakeId(CustomFieldClass.Entry, CustomFieldType.SingleText, "Singular");
 
     public static PlaceState Read(RawProject files)
     {
@@ -30,6 +33,7 @@ public static class FinalState
             state.Objects.Add(name);
             foreach (var form in files.Owned(entry, LexemeForm)) AddTexts(name, LexemeForm, form, "Form");
             AddTexts(name, CitationForm, entry, CitationForm);
+            AddTexts(name, CustomText, entry, CustomText);
             var senses = files.Senses(entry).SelectMany(WithSubsenses).ToArray();
             state.Lists[name] = [.. senses.Select(Name)];
             foreach (var sense in senses) AddSense(sense, name);
@@ -77,6 +81,7 @@ public static class FinalState
             state.Objects.Add(name);
             foreach (var (ws, text) in entry.LexemeForm.Values) state.AddText(name, LexemeForm, ws.Code, text);
             foreach (var (ws, text) in entry.CitationForm.Values) state.AddText(name, CitationForm, ws.Code, text);
+            AddRichTexts(name, CustomText, entry.CustomFields?.Texts.GetValueOrDefault(CustomFieldId) ?? []);
             state.Lists[name] = [.. entry.Senses.Select(sense => SimulatedProject.NameOf("LexSense", sense.Id))];
             foreach (var sense in entry.Senses) AddSense(sense, name);
         }

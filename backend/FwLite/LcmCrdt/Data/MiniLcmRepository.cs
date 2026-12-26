@@ -422,6 +422,10 @@ public class MiniLcmRepository(
         await EntityFrameworkQueryableExtensions.ToArrayAsync(
             dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());
 
+    public async Task<Guid[]> GetCustomFieldsSetBy(Guid commitId, Guid entityId) =>
+        [.. (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId && c.EntityId == entityId)))
+            .Select(c => c.Change).OfType<ISetCustomFieldTextChange>().Select(c => c.FieldId).Distinct()];
+
     public async Task<Guid?> GetSenseEntryId(Guid senseId)
     {
         return await AsyncExtensions.SingleOrDefaultAsync(Senses.Where(s => s.Id == senseId).Select(s => (Guid?)s.EntryId));

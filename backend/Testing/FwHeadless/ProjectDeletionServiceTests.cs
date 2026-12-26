@@ -189,6 +189,8 @@ public class ProjectDeletionServiceTests : IDisposable
 
         void CreateTable()
         {
+            // The connection never creates it
+            if (!File.Exists(_crdtFile)) File.Create(_crdtFile).Dispose();
             using var connection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(_crdtFile));
             connection.Open();
             using var command = connection.CreateCommand();

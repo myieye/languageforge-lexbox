@@ -72,7 +72,7 @@ public static class FlexEdits
                 on ? (int)FwTextPropVar.ktpvEnum : -1, on ? (int)FwTextToggleVal.kttvForceOn : -1);
         }
 
-        /// <summary>A field that FwLite doesn't know.</summary>
+        /// <summary>A custom field of entries with one text</summary>
         public void SetCustomField(int entry, string text)
         {
             var field = cache.MetaDataCacheAccessor.GetFieldId("LexEntry", "Singular", true);

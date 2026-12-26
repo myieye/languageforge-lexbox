@@ -96,6 +96,24 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<T?> GetEvenIfMerged<T>(Guid id) where T : class, IMergeable =>
         await dataModel.GetLatest<T>(id) is { } latest && (latest.DeletedAt is null || latest.MergedIntoId is not null) ? latest : null;
 
+    /// <summary>
+    /// The custom texts of a merged entry or sense that its merge didn't take along, because its author's app didn't know the field or the text yet.
+    /// Whoever knew them has written them, or something else, in the merge.
+    /// </summary>
+    /// <returns>what to set on the one it is in now</returns>
+    public async Task<CustomFieldText[]> FindCustomTextsLeftBehind<T>(Guid mergedId, T into) where T : class, IMergeable, IHasCustomFields
+    {
+        if (await dataModel.GetLatest<T>(mergedId) is not { MergedIntoId: { } intoId, MergedInCommitId: { } commitId, CustomFields.Texts.Count: > 0 } merged) return [];
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var customTexts = await CustomTexts(repo);
+        var missing = customTexts.Missing(merged, into);
+        if (missing.Length == 0) return [];
+        await using var after = await dataModel.OpenAtCommit(commitId);
+        var missingThen = await after.Get<T>(intoId) is { } intoThen ? customTexts.Missing(merged, intoThen).Select(t => t.FieldId).ToHashSet() : [];
+        missingThen.ExceptWith(await repo.GetCustomFieldsSetBy(commitId, intoId));
+        return [.. missing.Where(t => missingThen.Contains(t.FieldId))];
+    }
+
     /// <summary>Whether an entry or sense was ever merged into this one</summary>
     public async Task<bool> HasMerged(Guid id)
     {
