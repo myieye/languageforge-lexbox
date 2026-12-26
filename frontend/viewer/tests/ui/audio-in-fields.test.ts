@@ -268,7 +268,10 @@ test.describe('while someone adds audio', () => {
   for (const [change, happen] of Object.entries(changes)) {
     test(`and ${change}, the audio can still be downloaded`, async ({page}) => {
       const errors: Error[] = [];
-      page.on('pageerror', (error) => errors.push(error));
+      page.on('pageerror', (error) => {
+        // Harmless, global-errors.ts ignores it too
+        if (!error.message.includes('ResizeObserver loop completed with undelivered notifications')) errors.push(error);
+      });
       const id = await openWord(page, [seh, recording]);
       await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
       await chooseFile(page);
