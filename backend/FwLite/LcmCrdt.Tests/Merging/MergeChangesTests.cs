@@ -427,11 +427,12 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
 
     /// <summary>Such a link keeps the entry it names, but the merged meaning isn't in that one</summary>
     [Fact]
-    public async Task ALinkFromBeforeModelVersion3_FollowsTheMeaning()
+    public async Task ALinkWithTheOldRules_FollowsTheMeaning()
     {
         await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
         await devices.Ann.Commit(devices.Now(), Entry("E"), new MoveSenseToEntryChange(Id("b1"), Id("E"), 1));
         var link = Utils.SyncedCommit.Create(devices.Now(), new AddEntryComponentChange(Id("old"), 1, Id("C"), Id("A"), Id("a1")));
+        link.ChangeEntities.Single().AuthoredModelVersion = LcmCrdtKernel.ComponentLinksModelVersion - 1;
         await ((SIL.Harmony.ISyncable)devices.Ann.Fixture.DataModel).AddRangeFromSync([link]);
         (await Result()).Should().Be("B#t() C() D() E(b1#ta:ea:eb+pa+pb) C>B C>b1 D~b1");
     }
