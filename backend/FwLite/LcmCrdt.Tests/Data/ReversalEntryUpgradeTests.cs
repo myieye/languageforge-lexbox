@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using LcmCrdt.Changes;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Changes;
@@ -8,17 +7,16 @@ namespace LcmCrdt.Tests.Data;
 
 public class ReversalEntryUpgradeTests : IAsyncLifetime
 {
-    private const string ModelVersionsKey = "harmony:modelVersions";
     private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create();
 
     public Task InitializeAsync() => _fixture.InitializeAsync();
     public Task DisposeAsync() => _fixture.DisposeAsync();
 
-    /// <summary>An app or FwHeadless at an older version stores the changes, but can't apply them. Its own edits to the linked sense work</summary>
+    /// <summary>An app or FwHeadless that doesn't know reversal entries stores the changes, but can't apply them. Its own edits to the linked sense work</summary>
     [Theory]
     [InlineData(2)]
-    [InlineData(5)]
-    public async Task ReversalEntriesStoredByAnOlderVersion_AreThereAfterTheUpgrade(int version)
+    [InlineData(LcmCrdtKernel.ReversalEntriesModelVersion - 1)]
+    public async Task ReversalEntriesStoredByAnOlderApp_AreThereAfterTheUpgrade(int version)
     {
         var entry = await _fixture.Api.CreateEntry(new()
         {
@@ -41,19 +39,19 @@ public class ReversalEntryUpgradeTests : IAsyncLifetime
         var expected = await Read();
         expected.Should().HaveCount(2);
 
-        // What the older version has: every commit, but no reversal entries
+        // What the old app has: every commit, but no reversal entries
         await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"ReversalEntry\"");
         await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"Snapshots\" WHERE \"TypeName\" = 'ReversalEntry'");
-        await _fixture.DbContext.Database.ExecuteSqlAsync($"""
-            UPDATE "ChangeEntities" SET "AuthoredModelVersion" = {version} WHERE json_extract("Change", '$."$type"') NOT LIKE '%Reversal%'
-            """);
-        await StoreModelVersion(version);
+        (await OlderApp.StoreChanges(_fixture, version)).Should().BeEquivalentTo(
+            "CreateReversalEntryChange", "AddReversalSenseChange", "RemoveReversalSenseChange", "SetParentChange:ReversalEntry",
+            "SetOrderChange:ReversalEntry", "jsonPatch:ReversalEntry", "delete:ReversalEntry");
+        await OlderApp.StoreModelVersion(_fixture.DataModel, version);
         (await Read()).Should().BeEmpty();
 
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
         result.StoredVersion.Should().Be(version);
-        result.FullRegeneration.Should().Be(version < LcmCrdtKernel.ComponentLinksModelVersion, "version 3 is a major one");
+        result.FullRegeneration.Should().Be(version == 2);
         (await Read()).Should().BeEquivalentTo(expected);
         var upgraded = await _fixture.Api.GetReversalEntriesForSense(sense.Id).SingleAsync();
         upgraded.Should().BeEquivalentTo(new ReversalEntry
@@ -68,14 +66,5 @@ public class ReversalEntryUpgradeTests : IAsyncLifetime
     private async Task Apply(params IChange[] changes)
     {
         foreach (var change in changes) await _fixture.DataModel.AddChange(Guid.NewGuid(), change);
-    }
-
-    private async Task StoreModelVersion(int version)
-    {
-        var stored = (await _fixture.DataModel.GetLocalState<JsonNode>(ModelVersionsKey))!;
-        var versions = stored["Versions"]!.AsArray();
-        while (versions.Count > version + 1) versions.RemoveAt(versions.Count - 1);
-        stored["Version"] = version;
-        await _fixture.DataModel.SetLocalState(ModelVersionsKey, stored);
     }
 }
