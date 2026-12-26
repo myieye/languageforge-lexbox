@@ -427,6 +427,26 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         await ShouldEndUpWithBothEdits(simulation);
     }
 
+    /// <summary>
+    /// hg has the merge, but in another head, because it was sent back to the server's newest commit. If that one changed no words, for example only pictures,
+    /// the project file is the same as before the merge, although the next Send/Receive brings the merge back.
+    /// </summary>
+    [Fact]
+    public async Task AMergeInAnotherHead_IsFinishedAlthoughTheProjectFileIsAsBefore()
+    {
+        await using var simulation = await template.StartSimulation();
+        var beforeMerge = await File.ReadAllTextAsync(simulation.FwDataProject.FilePath);
+        await simulation.EditInLite("one");
+        simulation.Hub.NextFault = SendReceiveFault.PushFails;
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
+        simulation.Hub.EditInFieldWorks(fwdata => fwdata);
+        simulation.Hub.SwitchToServerHead(simulation.FwDataProject, beforeMerge);
+        await simulation.EditInLite("two");
+        simulation.EditInFieldWorks("fieldworks");
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
     [Fact]
     public async Task RegeneratingTheSnapshot_IsRefusedWhileASyncIsQueued()
     {
