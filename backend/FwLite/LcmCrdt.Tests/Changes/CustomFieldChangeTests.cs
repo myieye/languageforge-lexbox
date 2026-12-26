@@ -274,6 +274,75 @@ public class CustomFieldChangeTests
         await BothHave(devices, seeded, "en=new", "en=new", "en=new");
     }
 
+    private static async Task<(CustomFieldDefinition[] Fields, Entry AsLastSeen)> SeedWithTexts(TwoDevices devices)
+    {
+        CustomFieldDefinition[] fields = [Field(@class: CustomFieldClass.Entry), Field(), Field(@class: CustomFieldClass.ExampleSentence)];
+        var entry = await Seed(devices.First, fields);
+        foreach (var field in fields)
+        {
+            await Set(devices.First, entry, field, "en", "old");
+            await Set(devices.First, entry, field, "fr", "vieux");
+        }
+        await devices.Sync();
+        return (fields, (await devices.First.Api.GetEntry(entry.Id))!);
+    }
+
+    private static Entry WithText(Entry entry, CustomFieldDefinition[] fields, string ws, string text)
+    {
+        entry = entry.Copy();
+        IHasCustomFields[] objects = [entry, entry.Senses[0], entry.Senses[0].ExampleSentences[0]];
+        foreach (var (obj, field) in objects.Zip(fields)) obj.CustomFields!.Texts[field.Id][ws] = new RichString(text, ws);
+        return entry;
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task RestoringOnTwoDevices_OnlyTheTextsThatSomeoneChangedCount(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var (fields, asLastSeen) = await SeedWithTexts(devices);
+        await devices.First.Api.DeleteEntry(asLastSeen.Id);
+        await devices.Sync();
+
+        await devices.First.Api.CreateEntry(WithText(asLastSeen, fields, "en", "new"));
+        await devices.Second.Api.CreateEntry(WithText(asLastSeen, fields, "fr", "nouveau"));
+        await devices.Sync(order);
+
+        const string expected = "en=new|fr=nouveau";
+        await BothHave(devices, asLastSeen, expected, expected, expected);
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task RestoringWithoutKnowingAnEdit_KeepsTheEdit(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var (fields, asLastSeen) = await SeedWithTexts(devices);
+
+        foreach (var field in fields) await Set(devices.First, asLastSeen, field, "en", "edited");
+        await devices.Second.Api.DeleteEntry(asLastSeen.Id);
+        await devices.Second.Api.CreateEntry(asLastSeen.Copy());
+        await devices.Sync(order);
+
+        const string expected = "en=edited|fr=vieux";
+        await BothHave(devices, asLastSeen, expected, expected, expected);
+    }
+
+    [Fact]
+    public async Task RestoringAWordThatWasDeletedAgain_BringsBackWhatWasOnScreen()
+    {
+        await using var devices = await TwoDevices.Create();
+        var (fields, asLastSeen) = await SeedWithTexts(devices);
+        await devices.First.Api.DeleteEntry(asLastSeen.Id);
+        await devices.First.Api.CreateEntry(WithText(asLastSeen, fields, "en", "new"));
+        await devices.First.Api.DeleteEntry(asLastSeen.Id);
+        await devices.Sync();
+
+        await devices.Second.Api.CreateEntry(asLastSeen.Copy());
+        await devices.Sync();
+
+        const string expected = "en=old|fr=vieux";
+        await BothHave(devices, asLastSeen, expected, expected, expected);
+    }
+
     [Fact]
     public async Task ValuesOfUnknownFields_AreIgnored()
     {
