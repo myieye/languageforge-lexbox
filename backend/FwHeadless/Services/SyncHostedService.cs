@@ -540,7 +540,9 @@ public class SyncWorker(
         if (pendingMerge?.Sent is true) pendingMerge = null;
         // A Harmony sync leaves it to the next full sync, so that it works even if the merge can't be sent
         var leavePendingMerge = onlyHarmony && pendingMerge is not null;
-        if (!leavePendingMerge && pendingMerge is { FwDataWasReplaced: false } && await PendingMergeService.WasNeverSaved(fwDataProject, pendingMerge))
+        if (!leavePendingMerge && pendingMerge is { FwDataWasReplaced: false } && await PendingMergeService.WasNeverSaved(fwDataProject, pendingMerge)
+            // hg can have the merge although the file is as before it: Send/Receive rebuilds the file, and not always from our own commit
+            && !await srService.EverHadCommit(fwDataProject, pendingMerge.CommitMessage))
         {
             // Must happen before a Send/Receive: that could commit something else with the id of this merge
             logger.LogWarning("The merge {MergeId} from {StartedAt} was never saved to FwData, starting over", pendingMerge.Id, pendingMerge.StartedAt);
