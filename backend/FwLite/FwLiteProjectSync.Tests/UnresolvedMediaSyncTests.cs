@@ -58,12 +58,21 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         public void Add(MediaUri uri) => _paths[uri.FileId] = $"{uri.FileId:N}.wav";
         public void Remove(MediaUri uri) => _paths.Remove(uri.FileId);
 
+        /// <summary>These arrive as soon as somebody has asked for them</summary>
+        public HashSet<MediaUri> OnTheirWay { get; } = [];
+
         public MediaUri MediaUriFromPath(string path, LcmCache cache) =>
             _paths.FirstOrDefault(p => p.Value == Path.GetFileName(path)).Key is var id && id == default ? MediaUri.NotFound : new MediaUri(id, "lexbox.test");
 
-        public string? PathFromMediaUri(MediaUri mediaUri, LcmCache cache) => _paths.TryGetValue(mediaUri.FileId, out var name)
-            ? Path.Join(cache.LangProject.LinkedFilesRootDir, FwDataMiniLcmApi.AudioVisualFolder, name)
-            : null;
+        public string? PathFromMediaUri(MediaUri mediaUri, LcmCache cache)
+        {
+            if (OnTheirWay.Remove(mediaUri))
+            {
+                Add(mediaUri);
+                return null;
+            }
+            return _paths.TryGetValue(mediaUri.FileId, out var name) ? Path.Join(cache.LangProject.LinkedFilesRootDir, FwDataMiniLcmApi.AudioVisualFolder, name) : null;
+        }
     }
 
     public async Task InitializeAsync()
@@ -127,13 +136,14 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
     {
         var sense = entry.Senses[0];
         var example = sense.ExampleSentences[0];
+        var picture = sense.Pictures.FirstOrDefault();
         string Text(MultiString texts) => texts.Values.TryGetValue(AudioWs, out var text) ? text : "";
         string RichText(RichMultiString texts) => texts.TryGetValue(AudioWs, out var text) ? text.GetPlainText() : "";
         return
         [
             Text(entry.LexemeForm), Text(entry.CitationForm), Text(sense.Gloss),
-            RichText(entry.LiteralMeaning), RichText(entry.Note), RichText(sense.Definition), RichText(sense.Pictures[0].Caption), RichText(example.Sentence), RichText(example.Translations[0].Text),
-            sense.Pictures[0].MediaUri == MediaUri.NotFound ? "" : sense.Pictures[0].MediaUri.ToString()
+            RichText(entry.LiteralMeaning), RichText(entry.Note), RichText(sense.Definition), RichText(picture?.Caption ?? []), RichText(example.Sentence), RichText(example.Translations[0].Text),
+            picture is null || picture.MediaUri == MediaUri.NotFound ? "" : picture.MediaUri.ToString()
         ];
     }
 
@@ -377,6 +387,104 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         await ShouldHave(FwData, recording);
         await SyncShouldDoNothing();
     }
+
+    /// <summary>Whenever it arrives, the snapshot may not say that FieldWorks has something that wasn't written</summary>
+    [Fact]
+    public async Task FilesThatArriveJustAfterTheServerWasAsked_AreSyncedByTheNext()
+    {
+        var words = await CreateWordsWithOneMediaEach(isNew: false);
+        words.AddRange(await CreateWordsWithOneMediaEach(isNew: true));
+        _files.OnTheirWay.UnionWith(words.Select(w => w.Media));
+        await Sync();
+        _files.OnTheirWay.Should().BeEmpty("the sync should have asked for all of them");
+        foreach (var word in words) (await MediaOf(FwData, word.Id)).Should().BeEmpty(word.Place);
+
+        await Sync();
+
+        foreach (var word in words)
+        {
+            (await MediaOf(Crdt, word.Id)).Should().Equal([word.Media.ToString()], word.Place);
+            (await MediaOf(FwData, word.Id)).Should().Equal([word.Media.ToString()], word.Place);
+        }
+        await SyncShouldDoNothing();
+    }
+
+    /// <summary>Each place is the only one in its word: otherwise another one would be enough to have the word looked at</summary>
+    [Fact]
+    public async Task AWordWithARecordingInOnlyOnePlace_KeepsIt()
+    {
+        var words = await CreateWordsWithOneMediaEach(isNew: false);
+
+        for (var i = 0; i < 2; i++) await SyncShouldDoNothing();
+        foreach (var word in words)
+        {
+            (await MediaOf(Crdt, word.Id)).Should().Equal([word.Media.ToString()], word.Place);
+            (await MediaOf(FwData, word.Id)).Should().BeEmpty(word.Place);
+            _files.Add(word.Media);
+        }
+
+        (await Sync()).CrdtChanges.Should().Be(0);
+        foreach (var word in words) (await MediaOf(FwData, word.Id)).Should().Equal([word.Media.ToString()], word.Place);
+        await SyncShouldDoNothing();
+    }
+
+    private record WordWithMedia(Guid Id, string Place, MediaUri Media);
+
+    /// <summary>A picture without a file would be enough to have its word looked at</summary>
+    private readonly MediaUri _imageWithFile = new(Guid.NewGuid(), "lexbox.test");
+
+    /// <param name="isNew">to FieldWorks. Otherwise, only the recording is.</param>
+    private async Task<List<WordWithMedia>> CreateWordsWithOneMediaEach(bool isNew)
+    {
+        var places = new Dictionary<string, Action<Entry, MediaUri>>
+        {
+            ["lexeme form"] = (e, uri) => e.LexemeForm[AudioWs] = uri.ToString(),
+            ["citation form"] = (e, uri) => e.CitationForm[AudioWs] = uri.ToString(),
+            ["gloss"] = (e, uri) => e.Senses[0].Gloss[AudioWs] = uri.ToString(),
+            ["literal meaning"] = (e, uri) => e.LiteralMeaning[AudioWs] = Rich(uri)!,
+            ["note"] = (e, uri) => e.Note[AudioWs] = Rich(uri)!,
+            ["definition"] = (e, uri) => e.Senses[0].Definition[AudioWs] = Rich(uri)!,
+            ["caption"] = (e, uri) => e.Senses[0].Pictures[0].Caption[AudioWs] = Rich(uri)!,
+            ["example"] = (e, uri) => e.Senses[0].ExampleSentences[0].Sentence[AudioWs] = Rich(uri)!,
+            ["translation"] = (e, uri) => e.Senses[0].ExampleSentences[0].Translations[0].Text[AudioWs] = Rich(uri)!,
+            ["picture"] = (e, uri) => e.Senses[0].Pictures[0].MediaUri = uri,
+        };
+        _files.Add(_imageWithFile);
+        var words = new List<WordWithMedia>();
+        foreach (var (place, setMedia) in places)
+        {
+            var entry = _entry.Copy();
+            entry.Id = Guid.NewGuid();
+            entry.LexemeForm["en"] = place;
+            var sense = entry.Senses[0];
+            sense.Id = Guid.NewGuid();
+            sense.EntryId = entry.Id;
+            sense.Pictures[0].Id = Guid.NewGuid();
+            sense.Pictures[0].MediaUri = _imageWithFile;
+            if (place is not ("caption" or "picture")) sense.Pictures.Clear();
+            sense.ExampleSentences[0].Id = Guid.NewGuid();
+            sense.ExampleSentences[0].SenseId = sense.Id;
+            sense.ExampleSentences[0].Translations[0].Id = Guid.NewGuid();
+            var word = new WordWithMedia(entry.Id, place, _files.New());
+            if (isNew) setMedia(entry, word.Media);
+            await Crdt.CreateEntry(entry);
+            words.Add(word);
+        }
+        if (isNew) return words;
+
+        await Sync();
+        foreach (var word in words)
+        {
+            var before = (await Crdt.GetEntry(word.Id))!;
+            var after = before.Copy();
+            places[word.Place](after, word.Media);
+            await Crdt.UpdateEntry(before, after);
+        }
+        return words;
+    }
+
+    private async Task<string[]> MediaOf(IMiniLcmApi api, Guid entryId) =>
+        [.. Media((await api.GetEntry(entryId))!).Where(uri => uri != "" && uri != _imageWithFile.ToString())];
 
     /// <summary>As the app does. Without a usable name the server can't reserve a path for the file.</summary>
     private async Task<MediaUri> NewUnsentRecording()

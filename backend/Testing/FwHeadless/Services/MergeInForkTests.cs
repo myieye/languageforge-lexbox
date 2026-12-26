@@ -4,6 +4,7 @@ using LexCore.Sync;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using MiniLcm;
+using MiniLcm.Media;
 using MiniLcm.Models;
 
 namespace Testing.FwHeadless.Services;
@@ -103,6 +104,35 @@ public class MergeInForkTests(SyncSimulationTemplate template) : IClassFixture<S
         await simulation.InLexbox(async (api, _) =>
             (await api.GetEntry(simulation.LiteWord.EntryId))!.CitationForm[audioWs].Should().Be(recording));
         simulation.Hub.ServerFwData.Should().Contain(audioWs).And.NotContain($"<AUni ws=\"{audioWs}\">");
+    }
+
+    /// <summary>It wasn't written, so the snapshot may not say that FieldWorks has it</summary>
+    [Fact]
+    public async Task ARecordingWhoseFileArrivesDuringTheMerge_IsSentByTheNextSync()
+    {
+        const string audioWs = "en-Zxxx-x-audio";
+        var fileId = Guid.NewGuid();
+        var recording = new MediaUri(fileId, "media.test").ToString();
+        await using var simulation = await template.StartSimulation();
+        await simulation.InLexbox(async (api, _) =>
+        {
+            await api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = audioWs, Name = "audio", Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Vernacular });
+            await api.UpdateEntry(simulation.LiteWord.EntryId, new UpdateObjectInput<Entry>().Set(e => e.CitationForm[audioWs], recording));
+        });
+        simulation.DuringNextMerge = () =>
+        {
+            simulation.MediaFiles[fileId] = "LinkedFiles/AudioVisual/recording.wav";
+            return Task.CompletedTask;
+        };
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        simulation.DuringNextMerge.Should().BeNull("the file should have arrived");
+        simulation.Hub.ServerFwData.Should().NotContain("recording.wav");
+
+        for (var i = 0; i < 2; i++) (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        await simulation.InLexbox(async (api, _) =>
+            (await api.GetEntry(simulation.LiteWord.EntryId))!.CitationForm[audioWs].Should().Be(recording));
+        simulation.Hub.ServerFwData.Should().Contain("recording.wav");
     }
 
     /// <summary>Every kind of change is counted by hand, so sooner or later one isn't. FieldWorks has to get it anyway.</summary>
