@@ -21,7 +21,7 @@ namespace FwLiteProjectSync.Tests;
 /// </summary>
 public class FieldWorksAudioParityTests : IAsyncLifetime
 {
-    private readonly SyncFixture _fixture = SyncFixture.Create("ws-parity-" + Guid.NewGuid().ToString("N")[..8], realFwFiles: true);
+    private readonly SyncFixture _fixture = SyncFixture.Create("ws-parity-" + Guid.NewGuid().ToString("N")[..8], mockFwProjectLoader: false);
     private readonly Guid _entryId = Guid.NewGuid();
     private FwDataFactory Factory => _fixture.Services.GetRequiredService<FwDataFactory>();
     private FwDataProject Project => _fixture.FwDataApi.Project;

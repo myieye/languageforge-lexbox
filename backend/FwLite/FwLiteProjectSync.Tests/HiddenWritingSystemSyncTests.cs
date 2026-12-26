@@ -20,7 +20,7 @@ namespace FwLiteProjectSync.Tests;
 public class HiddenWritingSystemSyncTests : IAsyncLifetime
 {
     private const string Audio = "en-Zxxx-x-audio";
-    private readonly SyncFixture _fixture = SyncFixture.Create("ws-hidden-" + Guid.NewGuid().ToString("N")[..8], realFwFiles: true);
+    private readonly SyncFixture _fixture = SyncFixture.Create("ws-hidden-" + Guid.NewGuid().ToString("N")[..8], mockFwProjectLoader: false);
     private readonly Guid _entryId = Guid.NewGuid();
     private ILangProject LangProject => _fixture.FwDataApi.Cache.LangProject;
 

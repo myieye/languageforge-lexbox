@@ -255,7 +255,7 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
     public async Task ASync_SavesNewAndChangedWritingSystemsBeforeTheProjectIsClosed()
     {
         // The server sends the files while the project is still open. Without its own file, FieldWorks makes up a writing system for the code.
-        var fixture = SyncFixture.Create("audio-ws-open-" + Guid.NewGuid().ToString("N")[..8], realFwFiles: true);
+        var fixture = SyncFixture.Create("audio-ws-open-" + Guid.NewGuid().ToString("N")[..8], mockFwProjectLoader: false);
         await fixture.InitializeAsync();
         try
         {
