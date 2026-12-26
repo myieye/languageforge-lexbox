@@ -117,11 +117,11 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
         merged.CustomFields!.Texts[Field(false, type)].SelectMany(t => t.Value.Spans).Select(s => s.Ws.Code).Distinct().Should().BeEquivalentTo("en", "fr");
     }
 
-    /// <summary>The text is the name of a file</summary>
+    /// <summary>The text is the name of a file. With room for only one, a text goes before a recording: the file is still there without it</summary>
     [Theory]
     [InlineData(CustomFieldType.SingleText, Audio, Audio, Audio + ": two")]
     [InlineData(CustomFieldType.SingleText, Audio, "en", "en: two")]
-    [InlineData(CustomFieldType.SingleText, "en", Audio, Audio + ": two")]
+    [InlineData(CustomFieldType.SingleText, "en", Audio, "en: one")]
     [InlineData(CustomFieldType.RichMultiText, Audio, Audio, Audio + ": two")]
     public async Task ARecording_IsNeverJoined(string type, string sourceWs, string targetWs, string expected)
     {
@@ -147,6 +147,20 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
         Types.Select(type => Show(merged, type)).Should().Equal("fr: trois", "en: one, two", "");
         await Ann.UndoMergeEntries(_source.Id);
         Types.Select(type => Show(Ann.GetEntry(_target.Id).Result!, type)).Should().Equal("en: two", "en: two", "en: two");
+    }
+
+    /// <summary>What the user saw isn't a choice</summary>
+    [Fact]
+    public async Task ATextThatSomebodyChanged_SinceTheUserSawIt_Stays()
+    {
+        foreach (var type in Types) await Set(Ann, _source, type, "one");
+        foreach (var type in Types) await Set(Ann, _target, type, "two");
+        var (from, into) = ((await Ann.GetEntry(_source.Id))!, (await Ann.GetEntry(_target.Id))!);
+        foreach (var type in Types) await Set(Ann, _target, type, "newer");
+
+        var merged = await Ann.MergeEntries(from, into, into.Copy());
+
+        Types.Select(type => Show(merged, type)).Should().AllBe("en: newer; one");
     }
 
     [Fact]

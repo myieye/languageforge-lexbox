@@ -12,7 +12,7 @@ internal static class MergedTexts
     private const string Separator = "; ";
 
     /// <summary>The same entry or sense at the last sync, and as it is on the other side</summary>
-    /// <param name="IsMergedToo">Whether that side merged the two as well</param>
+    /// <param name="IsMergedToo">Whether that side merged the two as well, in either direction</param>
     public record struct Edit<T>(T Before, T Now, bool IsMergedToo = false);
 
     /// <summary>The entry or sense that stays: at the last sync, on the side that merged, and as the first diff gets it, which is changed here</summary>
@@ -43,11 +43,13 @@ internal static class MergedTexts
         var isChanged = false;
         foreach (var (ws, text) in editNow.Values)
         {
-            if (string.IsNullOrEmpty(text) || text == Text(editBefore) || (onlyRecordings && !ws.IsAudio)) continue;
+            if (string.IsNullOrEmpty(text) || (onlyRecordings && !ws.IsAudio)) continue;
+            var wasOverwritten = !isOwn && string.IsNullOrEmpty(Text(before)) && WasOverwritten(text, Text(merged), Text(fwData));
+            if (text == Text(editBefore) && !wasOverwritten) continue;
             // What FieldWorks changed in the one that stays wins as always, unless that is this edit: then it has to find its place in what Lite chose
             var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text && IsJoinedPart(Text(merged), Text(editBefore))) ? Text(merged) : Text(fwData);
-            if (Join(current, Text(editBefore), text, Text(before), isOwn, isMergedToo, ws.IsAudio) is not { } joined) continue;
-            fwData[ws] = joined;
+            if (FindPlace(current, Text(editBefore), text, Text(before), isOwn, isMergedToo, ws.IsAudio) is not { } place) continue;
+            fwData[ws] = current?[..place.Start] + (place.IsAfterTheRest ? Separator : "") + text + current?[place.End..];
             isChanged = true;
 
             string? Text(MultiString texts) => texts.Values.TryGetValue(ws, out var value) ? value : null;
@@ -97,7 +99,11 @@ internal static class MergedTexts
         var isChanged = false;
         foreach (var (ws, text) in editNow)
         {
-            if (text.IsEmpty || text.Equals(Value(editBefore))) continue;
+            if (text.IsEmpty) continue;
+            // Where there is room for one, the merge puts a text in place of a recording
+            var hadRoom = Value(before) is not { } textBefore || (EntryMerge.IsRecording(textBefore) && !EntryMerge.IsRecording(text));
+            var wasOverwritten = !isOwn && hadRoom && WasOverwritten(text.GetPlainText(), Value(merged)?.GetPlainText(), Value(fwData)?.GetPlainText());
+            if (text.Equals(Value(editBefore)) && !wasOverwritten) continue;
             var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Value(merged)?.GetPlainText(), Value(editBefore)?.GetPlainText())) ? Value(merged) : Value(fwData);
             if (Joined(current, Value(editBefore), text, Value(before), isOwn, isMergedToo) is not { } joined) continue;
             fwData[ws] = joined;
@@ -108,18 +114,39 @@ internal static class MergedTexts
         return isChanged;
     }
 
-    /// <summary>With more spans it is a text about one, see UnresolvedMedia</summary>
-    private static bool IsRecording(RichString text) => text.Spans is [{ Ws.IsAudio: true }];
+    /// <summary>
+    /// The merge gave the text to the one that stays, which had none, and somebody wrote another one there on the other side. Nobody took this one out, so it must not go
+    /// </summary>
+    private static bool WasOverwritten(string text, string? merged, string? fwData) =>
+        !string.IsNullOrEmpty(fwData) && fwData != merged && IsJoinedPart(merged, text);
 
-    /// <inheritdoc cref="Join"/>
+    /// <inheritdoc cref="FindPlace"/>
     private static RichString? Joined(RichString? current, RichString? old, RichString edited, RichString? before, bool isOwn, bool isMergedToo)
     {
-        var joined = Join(current?.GetPlainText(), old?.GetPlainText(), edited.GetPlainText(), before?.GetPlainText(), isOwn, isMergedToo, IsRecording(edited));
-        if (joined is null) return null;
-        if (joined == edited.GetPlainText()) return edited;
-        if (current!.Spans.Count == 1 && edited.Spans.Count == 1 && current.Spans[0].Ws == edited.Spans[0].Ws) return new RichString([current.Spans[0] with { Text = joined }]);
-        // Taking the old text out would be hard with formatting in it
-        return new RichString([.. current.Spans, new RichSpan { Text = Separator, Ws = current.Spans[^1].Ws }, .. edited.Spans]);
+        // There is room for only one of them, see CustomTextMerge
+        if (!isOwn && current is not null && EntryMerge.IsRecording(current) && !EntryMerge.IsRecording(edited)) return edited;
+        var place = FindPlace(current?.GetPlainText(), old?.GetPlainText(), edited.GetPlainText(), before?.GetPlainText(), isOwn, isMergedToo, EntryMerge.IsRecording(edited));
+        if (place is not { } found) return null;
+        if (current is null || current.IsEmpty) return edited;
+        RichSpan[] separator = found.IsAfterTheRest ? [new RichSpan { Text = Separator, Ws = current.Spans[^1].Ws }] : [];
+        return new RichString([.. Part(0, found.Start), .. separator, .. edited.Spans, .. Part(found.End, int.MaxValue)]);
+
+        IEnumerable<RichSpan> Part(int start, int end)
+        {
+            var spanStart = 0;
+            foreach (var span in current.Spans)
+            {
+                var (from, to) = (Math.Max(start - spanStart, 0), Math.Min(end - spanStart, span.Text.Length));
+                if (from < to) yield return span with { Text = span.Text[from..to] };
+                spanStart += span.Text.Length;
+            }
+        }
+    }
+
+    /// <summary>What of the current text the edited one replaces</summary>
+    private readonly record struct Place(int Start, int End)
+    {
+        public bool IsAfterTheRest => Start == End && Start > 0;
     }
 
     /// <summary>
@@ -129,19 +156,19 @@ internal static class MergedTexts
     /// <param name="isOwn">the edit is of the one that stays. Then it only counts where it became part of a joined text</param>
     /// <param name="isRecording">The text is the name of a file, so two of them can't be joined. The one that is there stays</param>
     /// <returns>null if nothing has to change</returns>
-    private static string? Join(string? current, string? old, string edited, string? before, bool isOwn, bool isMergedToo, bool isRecording)
+    private static Place? FindPlace(string? current, string? old, string edited, string? before, bool isOwn, bool isMergedToo, bool isRecording)
     {
-        if (string.IsNullOrEmpty(current)) return isOwn ? null : edited;
+        if (string.IsNullOrEmpty(current)) return isOwn ? null : new(0, 0);
         if (isRecording && current != old) return null;
         // Also after a sync that was killed
         if (IndexOfPart(current, edited) >= 0) return null;
         if (isOwn && current == before) return null;
         var index = string.IsNullOrEmpty(old) ? -1 : IndexOfPart(current, old);
         // Each side joined the texts in its own way
-        if (isOwn && isMergedToo && index >= 0 && Parts(current.Remove(index, old!.Length)).All(part => EntryMerge.HasWords(edited, part))) return edited;
+        if ((isMergedToo || (!isOwn && string.IsNullOrEmpty(before))) && index >= 0 && Parts(current.Remove(index, old!.Length)).All(part => EntryMerge.HasWords(edited, part))) return new(0, current.Length);
         // The same text can have been in both
-        if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0)) return current[..index] + edited + current[(index + old!.Length)..];
-        return isOwn ? null : current + Separator + edited;
+        if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0)) return new(index, index + old!.Length);
+        return isOwn ? null : new(current.Length, current.Length);
     }
 
     private static IEnumerable<string> Parts(string text) => text.Split(Separator).Select(part => part.Trim()).Where(part => part.Length > 0);
