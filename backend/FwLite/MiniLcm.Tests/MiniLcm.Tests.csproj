@@ -30,4 +30,8 @@
   <ItemGroup>
     <ProjectReference Include="..\MiniLcm\MiniLcm.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Also used by join-audio.test.ts in the viewer -->
+    <None Update="AudioWritingSystemCases.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

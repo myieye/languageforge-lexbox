@@ -209,7 +209,7 @@ public class MiniLcmJsInvokable(
         return createdWritingSystem;
     }
 
-    /// <summary>The audio writing systems that can still be added, one per vernacular language.</summary>
+    /// <summary>The audio writing systems that can still be added for vernacular texts.</summary>
     [JSInvokable]
     public async Task<WritingSystem[]> GetMissingAudioWritingSystems()
     {

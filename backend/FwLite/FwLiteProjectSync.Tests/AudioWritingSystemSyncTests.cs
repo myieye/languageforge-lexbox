@@ -55,6 +55,8 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
     {
         var crdt = (await _fixture.CrdtApi.GetWritingSystems()).Vernacular;
         var fwData = (await _fixture.FwDataApi.GetWritingSystems()).Vernacular;
+        // Only the sorting of texts is synced
+        foreach (var ws in crdt.Concat(fwData).Where(ws => ws.IsAudio)) (ws.IcuCollationRules, ws.SystemCollationLocale) = (null, null);
         crdt.Should().BeEquivalentTo(fwData, options => options.WithStrictOrdering().Excluding(ws => ws.Order).Excluding(ws => ws.Exemplars));
         crdt.Where(ws => ws.IsAudio).Select(ws => ws.WsId.Code).Should().Equal(audioIds);
     }
@@ -231,7 +233,7 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
         after.WritingSystemFiles.Keys.Should().BeEquivalentTo([.. before.WritingSystemFiles.Keys, "en-Zxxx-x-audio.ldml"]);
         after.WritingSystemFiles.Remove("en-Zxxx-x-audio.ldml");
         after.WritingSystemFiles.Should().BeEquivalentTo(before.WritingSystemFiles);
-        after.Lists.Should().Equal(before.Lists.Select(list => list.EndsWith("VernWss: en fr") ? list + " en-Zxxx-x-audio" : list));
+        after.Lists.Should().Equal(before.Lists.Select(list => list.Replace("VernWss: en fr", "VernWss: en en-Zxxx-x-audio fr")));
         before.Lists.Should().Contain("CurVernWss: en fr").And.HaveCount(4);
         after.Others.Should().Be(before.Others);
 

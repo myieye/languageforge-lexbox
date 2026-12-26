@@ -511,8 +511,7 @@ msgstr ""
 #. Appears in dialog/toolbar to attach audio file to a word or example sentence
 #. Action: Opens file picker to upload MP3/WAV/etc
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
-#: src/lib/components/audio/TurnOnAudioFieldButton.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/lib/components/field-editors/audio-input.svelte
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Add audio"
@@ -522,13 +521,14 @@ msgstr "Ongeza sauti"
 msgid "Add audio ({0})"
 msgstr "Ongeza sauti ({0})"
 
+#. "Text" is a way in which the word is written, e.g. another language, dialect or region of the project
 #: src/lib/components/audio/TurnOnAudioButton.svelte
-msgid "Add audio for another language"
-msgstr ""
+msgid "Add audio for another text"
+msgstr "Ongeza sauti kwa maandishi mengine"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
-msgid "Add audio for another language?"
-msgstr ""
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Add audio for another text?"
+msgstr "Uongeze sauti kwa maandishi mengine?"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -953,6 +953,12 @@ msgstr ""
 msgid "Ask AI"
 msgstr ""
 
+#. Tooltip and screen-reader name of a small microphone in the word's text field, in a project without audio.
+#. Seen by people who can't turn on audio themselves. Opens a dialog with a message for the project manager
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "Ask for audio"
+msgstr "Omba sauti"
+
 #. Button description
 #: src/lib/about/FeedbackDialog.svelte
 msgid "Ask questions and get help on our community forum."
@@ -988,13 +994,17 @@ msgstr ""
 msgid "Audio file not included in Send & Receive"
 msgstr "Faili la sauti halijajumuishwa katika Tuma & Pokea"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Audio is on for {0}"
-msgstr ""
+msgstr "Sauti imewashwa kwa {0}"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Audio isn't on for this project"
+msgstr "Sauti haijawashwa kwa mradi huu"
 
 #: src/lib/components/audio/TurnOnAudioButton.svelte
 msgid "Audio isn't turned on for this project. Ask a project manager to turn it on."
-msgstr ""
+msgstr "Sauti haijawashwa kwa mradi huu. Mwombe msimamizi wa mradi aiwashe."
 
 #. Tooltip and screen-reader name for the menu button next to a field's audio player (replace, remove or save the audio).
 #: src/lib/components/field-editors/audio-input.svelte
@@ -1348,6 +1358,7 @@ msgid "Clitics"
 msgstr ""
 
 #. Button to close popup
+#: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/lib/components/responsive-dialog/responsive-dialog.svelte
 #: src/lib/components/responsive-menu/responsive-menu-content.svelte
 #: src/lib/components/responsive-popup/responsive-popup.svelte
@@ -1533,6 +1544,10 @@ msgstr "Imenakiliwa kwenye ubao wa kunakili"
 #: src/lib/components/stomp/replaced-text-note.svelte
 msgid "Copy"
 msgstr ""
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Copy message"
+msgstr "Nakili ujumbe"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
@@ -2091,6 +2106,10 @@ msgstr ""
 msgid "Don't run it"
 msgstr ""
 
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Don't show this again"
+msgstr "Usionyeshe tena"
+
 #. Tab label
 #. Also in the Tasks list: status label on a field whose task is complete.
 #: src/lib/activity/ChangeTypeFilter.svelte
@@ -2574,9 +2593,9 @@ msgstr "Kila neno tayari lina sehemu hii imejazwa."
 msgid "Everyone on this project will see it under Plugins. You can change or remove it later."
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
-msgid "Everyone who works on it gets an audio row, also in FieldWorks Classic after a sync. It can't be removed in FieldWorks Lite."
-msgstr ""
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Everyone who works on it can then record, also in FieldWorks Classic after a sync. It can't be removed in FieldWorks Lite."
+msgstr "Kila mtu anayeufanyia kazi ataweza kurekodi, pia katika FieldWorks Classic baada ya usawazishaji. Haiwezi kuondolewa katika FieldWorks Lite."
 
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
@@ -3146,6 +3165,12 @@ msgstr ""
 msgid "Headword Z-A"
 msgstr ""
 
+#. A message that a team member can copy and send to the project manager. {0} is the project name
+#. “Turn on audio” must be the same as the translation of that button
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Hello! Please turn on audio for the project {0}, so that we can record how words sound. In FieldWorks Lite, choose “Turn on audio” in the view options above the word list."
+msgstr "Habari! Tafadhali washa sauti kwa mradi {0}, ili tuweze kurekodi jinsi maneno yanavyosikika. Katika FieldWorks Lite, chagua “Washa sauti” kwenye chaguo za mwonekano juu ya orodha ya maneno."
+
 #. Tooltip on a small question-mark icon next to a field label; opens that field's help page
 #: src/lib/entry-editor/FieldHelpIcon.svelte
 msgid "Help"
@@ -3359,9 +3384,9 @@ msgstr ""
 msgid "Keep previewing"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Language: {0}"
-msgstr ""
+msgstr "Lugha: {0}"
 
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3712,6 +3737,11 @@ msgstr "Msimamizi wa Vyombo vya Habari"
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
 msgstr ""
+
+#. Toast after choosing "Don't show this again". The microphone is a button in the word's text field
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "Microphone hidden on this device"
+msgstr "Maikrofoni imefichwa kwenye kifaa hiki"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Missing Citation form {0}"
@@ -4202,9 +4232,9 @@ msgstr ""
 msgid "Not logged in, unable to open file"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Not now"
-msgstr ""
+msgstr "Si sasa"
 
 #: src/lib/entry-editor/UnsavedAlert.svelte
 msgid "Not saved yet: your last changes will be saved when the connection is back."
@@ -6189,9 +6219,9 @@ msgstr ""
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "The view {0} doesn't show it. Change the view to see it."
-msgstr ""
+msgstr "Mwonekano {0} hauionyeshi. Badilisha mwonekano ili kuiona."
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The word may not have been added. Try again when the connection is back."
@@ -6228,9 +6258,9 @@ msgstr ""
 msgid "This change"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "This changes the project for everyone."
-msgstr ""
+msgstr "Hii inabadilisha mradi kwa kila mtu."
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "This computer couldn't create a Wi-Fi network. Share on a network it's already on instead."
@@ -6241,9 +6271,9 @@ msgstr ""
 msgid "This date # and this emoji # are snippets"
 msgstr "Tarehe hii # na emoji hii # ni vigezo"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "This device can't record, but you can choose sound files."
-msgstr ""
+msgstr "Kifaa hiki hakiwezi kurekodi, lakini unaweza kuchagua faili za sauti."
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "This device is sharing {0}. Stop sharing it to share this project."
@@ -6495,14 +6525,16 @@ msgstr ""
 msgid "Turn analytics back on"
 msgstr "Washa tena uchanganuzi"
 
+#. Button and tooltip: adds recording to the whole project. Seen by project managers
+#: src/lib/components/audio/OfferAudioButton.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/lib/components/audio/TurnOnAudioButton.svelte
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
 msgid "Turn on audio"
-msgstr ""
+msgstr "Washa sauti"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Turn on audio for this project?"
-msgstr ""
+msgstr "Uwashe sauti kwa mradi huu?"
 
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's a Vernacular or Analysis writing system.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -6587,9 +6619,10 @@ msgstr "Haiwezi kufungua katika FieldWorks"
 msgid "Unable to upload the picture"
 msgstr "Hakuwezi kupakia picha"
 
+#: src/lib/components/audio/OfferAudioButton.svelte
 #: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "Undo"
-msgstr ""
+msgstr "Tendua"
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Unfinished entry: {0}"
@@ -6956,6 +6989,11 @@ msgstr ""
 msgid "What the example sentence means"
 msgstr ""
 
+#. Heading above a choice of languages or dialects
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "What will you record?"
+msgstr "Utarekodi nini?"
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "What would you like to see here?"
 msgstr "Ungependa kuona nini hapa?"
@@ -6969,10 +7007,6 @@ msgstr ""
 #: src/home/Server.svelte
 msgid "Where are my projects?"
 msgstr "Miradi yangu iko wapi?"
-
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
-msgid "Which language will you record?"
-msgstr ""
 
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
@@ -6991,6 +7025,10 @@ msgstr ""
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Wi-Fi QR code"
 msgstr ""
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "With audio, your team can record how words and example sentences sound. A project manager can turn it on for everyone."
+msgstr "Kwa sauti, timu yako inaweza kurekodi jinsi maneno na sentensi za mfano zinavyosikika. Msimamizi wa mradi anaweza kuiwasha kwa kila mtu."
 
 #. Option in the entry-list "Comments" filter: entries that have any comment threads.
 #: src/project/browse/filter/CommentSelect.svelte
@@ -7157,6 +7195,10 @@ msgstr ""
 msgid "You can read this project, but not change it."
 msgstr ""
 
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "You can send your manager this message:"
+msgstr "Unaweza kumtumia msimamizi wako ujumbe huu:"
+
 #: src/home/RetryMessage.svelte
 msgid "You can still use the projects on this device."
 msgstr ""
@@ -7177,9 +7219,9 @@ msgstr "Umeshapakua mradi wa {0}"
 msgid "You view or edit the entry in FieldWorks Lite as usual"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "You'll be able to record words and example sentences, or choose sound files."
-msgstr ""
+msgstr "Utaweza kurekodi maneno na sentensi za mfano, au kuchagua faili za sauti."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "You'll see the words that need it, a few at a time. Fill them in or skip them."
@@ -7194,6 +7236,10 @@ msgstr ""
 #: src/project/tasks/TaskList.svelte
 msgid "You'll see the words that need it, a few at a time. Fill them in or skip them."
 msgstr ""
+
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "You'll still find audio in the view options."
+msgstr "Bado utapata sauti kwenye chaguo za mwonekano."
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 msgid "You're offline"

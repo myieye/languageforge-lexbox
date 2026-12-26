@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
+import cases from '../../../../../backend/FwLite/MiniLcm.Tests/AudioWritingSystemCases.json';
 import {audioLabel, joinAudio, spokenForm, textLabels} from './join-audio';
 
 const ws = (wsId: string) => ({wsId, isAudio: wsId.toLowerCase().includes('-zxxx-') && wsId.includes('audio')});
@@ -12,27 +13,25 @@ function rows(...wsIds: string[]) {
   });
 }
 
-describe('spokenForm', () => {
-  it.each([
-    ['en-Zxxx-x-audio', 'en'],
-    ['seh-Zxxx-x-audio-var', 'seh-x-var'],
-    ['lwl-Zxxx-x-majority-audio', 'lwl-x-majority'],
-    ['lwl-Latn-x-majority', 'lwl-x-majority'],
-    ['lwl-Latn', 'lwl'],
-    ['seh', 'seh'],
-    ['PT-br', 'pt-br'],
-    ['pt-Zxxx-BR-x-audio', 'pt-br'],
-    ['zh-Hant-TW', 'zh-tw'],
-    ['zh-yue-Hant', 'zh-yue'],
-    ['seh-fonipa-x-etic', 'seh-fonipa-x-etic'],
-    ['seh-Zxxx-fonipa-x-audio', 'seh-fonipa'],
-    ['sl-1994', 'sl-1994'],
-    ['qaa-Zxxx-x-abc-audio', 'qaa-x-abc'],
-    ['qaa-x-Latn', 'qaa-x-latn'], // private use, not a script
-    ['x-abc', 'x-abc'],
-    ['default', 'default'],
-  ])('%s is %s', (wsId, expected) => {
+// AudioWritingSystemsTests.cs reads the same file, so both rules stay the same
+describe('shared cases', () => {
+  it.each(Object.entries(cases.spokenForms))('spokenForm of %s is %s', (wsId, expected) => {
     expect(spokenForm(wsId)).toBe(expected);
+  });
+
+  it('spokenForm knows language extensions, which the backend refuses', () => {
+    expect(spokenForm('zh-yue-Hant')).toBe('zh-yue');
+  });
+
+  it.each(cases.projects)('$name', ({writingSystems, rows: expected, missing}) => {
+    expect(rows(...writingSystems)).toEqual(expected);
+    // Every recording that the backend offers here belongs to a text
+    const added = rows(...writingSystems, ...missing);
+    for (const audio of missing) expect(added).not.toContain(`${audio} ()`);
+  });
+
+  it.each(Object.entries(cases.audioIds))('%s gets the recording %s', (text, audio) => {
+    expect(rows(text, audio)).toEqual([`${text} + ${audio}`]);
   });
 });
 

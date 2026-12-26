@@ -878,7 +878,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   async turnOnAudio(audioWsId: string): Promise<IWritingSystem> {
     const audio = (await this.getMissingAudioWritingSystems()).find(ws => ws.wsId === audioWsId);
     if (!audio) throw new Error(`${audioWsId} can't be added`);
-    this.#writingSystems = {...this.#writingSystems, vernacular: [...this.#writingSystems.vernacular, audio]};
+    const vernacular = [...this.#writingSystems.vernacular];
+    vernacular.splice(vernacular.findIndex(ws => ws.wsId.split('-')[0] === audioWsId.split('-')[0]) + 1, 0, audio);
+    this.#writingSystems = {...this.#writingSystems, vernacular};
     return audio;
   }
 

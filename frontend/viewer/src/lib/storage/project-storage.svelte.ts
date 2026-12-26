@@ -40,6 +40,7 @@ export class ProjectStorage {
   readonly tasksHelpDismissed: ProjectStorageProp;
   readonly searchMatchDiacritics: ProjectStorageProp;
   readonly searchMoreFields: ProjectStorageProp;
+  readonly audioOfferHidden: ProjectStorageProp;
 
   constructor(projectCode: string, backend: IPreferencesService) {
     this.currentView = new ProjectStorageProp(projectCode, 'currentView', backend);
@@ -49,5 +50,6 @@ export class ProjectStorage {
     this.tasksHelpDismissed = new ProjectStorageProp(projectCode, 'tasksHelpDismissed', backend);
     this.searchMatchDiacritics = new ProjectStorageProp(projectCode, 'searchMatchDiacritics', backend);
     this.searchMoreFields = new ProjectStorageProp(projectCode, 'searchMoreFields', backend);
+    this.audioOfferHidden = new ProjectStorageProp(projectCode, 'audioOfferHidden', backend);
   }
 }

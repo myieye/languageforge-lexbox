@@ -81,8 +81,8 @@ manager to make you an Editor.
 To record how a word or a sentence sounds, or to add a sound file, choose the microphone at the
 end of its text field. Afterwards the field has a play button, and a menu to replace, remove or
 save the recording. A recording has its own row instead when it is for several scripts, which it
-then names, or when your view hides the text it belongs to. If there is no microphone, your
-project has no language for audio yet. You can add one in FieldWorks Classic.
+then names, or when your view hides the text it belongs to. If only the word itself has a
+microphone, or there is none, audio isn't on yet: see [Record audio](/fw-lite/record-audio).
 
 If someone else deletes the word or meaning while you record, you can still download the recording.
 

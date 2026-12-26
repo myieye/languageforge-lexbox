@@ -10,6 +10,7 @@
   import {Label} from '../ui/label';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
   import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
+  import OfferAudioButton from '$lib/components/audio/OfferAudioButton.svelte';
   import {useFieldAudio} from '$lib/components/audio/field-audio.svelte';
   import {audioLabel, joinAudio, textLabels} from '$lib/writing-system/join-audio';
   import {useProjectContext} from '$project/project-context.svelte';
@@ -30,9 +31,11 @@
     onchange?: (wsId: string, value: string, values: IMultiString) => void;
     autofocus?: boolean;
     notes?: Partial<Record<string, WsInputNote>>;
+    /** Shows at the first text that it could be recorded when the project has no audio */
+    offerAudio?: boolean;
   } = $props();
 
-  const {readonly = false, writingSystems, onchange, autofocus, notes} = $derived(constProps);
+  const {readonly = false, writingSystems, onchange, autofocus, notes, offerAudio = false} = $derived(constProps);
   let visibleWritingSystems = $derived(supportsAudio ? writingSystems : writingSystems.filter((ws) => !ws.isAudio));
 
   const rows = $derived(joinAudio(visibleWritingSystems));
@@ -57,12 +60,13 @@
     {@const audio = row.audio}
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}
+    {@const offersAudio = offerAudio && !readonly && i === 0}
     {@const note = notes?.[ws.wsId]}
     {@const noteId = `${inputId}-note`}
     <div
       class={cn(
         'grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline',
-        row.kind === 'text' && audio && rowWithAudioClass,
+        row.kind === 'text' && (audio || offersAudio) && rowWithAudioClass,
       )}
       title={`${ws.name} (${ws.wsId})`}
     >
@@ -89,6 +93,8 @@
             {readonly}
             compact
           />
+        {:else if offersAudio}
+          <OfferAudioButton />
         {/if}
       {:else if audio}
         <AudioInput

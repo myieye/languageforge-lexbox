@@ -506,8 +506,7 @@ msgstr "Add and change entries"
 #. Appears in dialog/toolbar to attach audio file to a word or example sentence
 #. Action: Opens file picker to upload MP3/WAV/etc
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
-#: src/lib/components/audio/TurnOnAudioFieldButton.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/lib/components/field-editors/audio-input.svelte
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Add audio"
@@ -517,13 +516,14 @@ msgstr "Add audio"
 msgid "Add audio ({0})"
 msgstr "Add audio ({0})"
 
+#. "Text" is a way in which the word is written, e.g. another language, dialect or region of the project
 #: src/lib/components/audio/TurnOnAudioButton.svelte
-msgid "Add audio for another language"
-msgstr "Add audio for another language"
+msgid "Add audio for another text"
+msgstr "Add audio for another text"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
-msgid "Add audio for another language?"
-msgstr "Add audio for another language?"
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Add audio for another text?"
+msgstr "Add audio for another text?"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -948,6 +948,12 @@ msgstr "Ask a project manager if you need edit access."
 msgid "Ask AI"
 msgstr "Ask AI"
 
+#. Tooltip and screen-reader name of a small microphone in the word's text field, in a project without audio.
+#. Seen by people who can't turn on audio themselves. Opens a dialog with a message for the project manager
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "Ask for audio"
+msgstr "Ask for audio"
+
 #. Button description
 #: src/lib/about/FeedbackDialog.svelte
 msgid "Ask questions and get help on our community forum."
@@ -983,9 +989,13 @@ msgstr "Audio & media"
 msgid "Audio file not included in Send & Receive"
 msgstr "Audio file not included in Send & Receive"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Audio is on for {0}"
 msgstr "Audio is on for {0}"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Audio isn't on for this project"
+msgstr "Audio isn't on for this project"
 
 #: src/lib/components/audio/TurnOnAudioButton.svelte
 msgid "Audio isn't turned on for this project. Ask a project manager to turn it on."
@@ -1343,6 +1353,7 @@ msgid "Clitics"
 msgstr "Clitics"
 
 #. Button to close popup
+#: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/lib/components/responsive-dialog/responsive-dialog.svelte
 #: src/lib/components/responsive-menu/responsive-menu-content.svelte
 #: src/lib/components/responsive-popup/responsive-popup.svelte
@@ -1528,6 +1539,10 @@ msgstr "Copied to clipboard"
 #: src/lib/components/stomp/replaced-text-note.svelte
 msgid "Copy"
 msgstr "Copy"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Copy message"
+msgstr "Copy message"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
@@ -2086,6 +2101,10 @@ msgstr "Don't discard"
 msgid "Don't run it"
 msgstr "Don't run it"
 
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Don't show this again"
+msgstr "Don't show this again"
+
 #. Tab label
 #. Also in the Tasks list: status label on a field whose task is complete.
 #: src/lib/activity/ChangeTypeFilter.svelte
@@ -2569,9 +2588,9 @@ msgstr "Every word already has this field filled in."
 msgid "Everyone on this project will see it under Plugins. You can change or remove it later."
 msgstr "Everyone on this project will see it under Plugins. You can change or remove it later."
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
-msgid "Everyone who works on it gets an audio row, also in FieldWorks Classic after a sync. It can't be removed in FieldWorks Lite."
-msgstr "Everyone who works on it gets an audio row, also in FieldWorks Classic after a sync. It can't be removed in FieldWorks Lite."
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Everyone who works on it can then record, also in FieldWorks Classic after a sync. It can't be removed in FieldWorks Lite."
+msgstr "Everyone who works on it can then record, also in FieldWorks Classic after a sync. It can't be removed in FieldWorks Lite."
 
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
@@ -3141,6 +3160,12 @@ msgstr "Headword A-Z"
 msgid "Headword Z-A"
 msgstr "Headword Z-A"
 
+#. A message that a team member can copy and send to the project manager. {0} is the project name
+#. “Turn on audio” must be the same as the translation of that button
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Hello! Please turn on audio for the project {0}, so that we can record how words sound. In FieldWorks Lite, choose “Turn on audio” in the view options above the word list."
+msgstr "Hello! Please turn on audio for the project {0}, so that we can record how words sound. In FieldWorks Lite, choose “Turn on audio” in the view options above the word list."
+
 #. Tooltip on a small question-mark icon next to a field label; opens that field's help page
 #: src/lib/entry-editor/FieldHelpIcon.svelte
 msgid "Help"
@@ -3354,7 +3379,7 @@ msgstr "Keep it"
 msgid "Keep previewing"
 msgstr "Keep previewing"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Language: {0}"
 msgstr "Language: {0}"
 
@@ -3707,6 +3732,11 @@ msgstr "Media Manager"
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
 msgstr "Microphone"
+
+#. Toast after choosing "Don't show this again". The microphone is a button in the word's text field
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "Microphone hidden on this device"
+msgstr "Microphone hidden on this device"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Missing Citation form {0}"
@@ -4197,7 +4227,7 @@ msgstr "Not logged in, unable to download"
 msgid "Not logged in, unable to open file"
 msgstr "Not logged in, unable to open file"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Not now"
 msgstr "Not now"
 
@@ -6184,7 +6214,7 @@ msgstr "The version before it didn't. If you didn't ask for this, have the AI ta
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
 msgstr "The version before it worked offline. Online, a plugin can send this project's data to any website."
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "The view {0} doesn't show it. Change the view to see it."
 msgstr "The view {0} doesn't show it. Change the view to see it."
 
@@ -6223,7 +6253,7 @@ msgstr "This can't be changed any more, so the audio can't be saved here. Downlo
 msgid "This change"
 msgstr "This change"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "This changes the project for everyone."
 msgstr "This changes the project for everyone."
 
@@ -6236,7 +6266,7 @@ msgstr "This computer couldn't create a Wi-Fi network. Share on a network it's a
 msgid "This date # and this emoji # are snippets"
 msgstr "This date # and this emoji # are snippets"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "This device can't record, but you can choose sound files."
 msgstr "This device can't record, but you can choose sound files."
 
@@ -6490,12 +6520,14 @@ msgstr "Try one of the examples below on your own data, or make a new plugin wit
 msgid "Turn analytics back on"
 msgstr "Turn analytics back on"
 
+#. Button and tooltip: adds recording to the whole project. Seen by project managers
+#: src/lib/components/audio/OfferAudioButton.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/lib/components/audio/TurnOnAudioButton.svelte
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
 msgid "Turn on audio"
 msgstr "Turn on audio"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Turn on audio for this project?"
 msgstr "Turn on audio for this project?"
 
@@ -6582,6 +6614,7 @@ msgstr "Unable to open in FieldWorks"
 msgid "Unable to upload the picture"
 msgstr "Unable to upload the picture"
 
+#: src/lib/components/audio/OfferAudioButton.svelte
 #: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "Undo"
 msgstr "Undo"
@@ -6951,6 +6984,11 @@ msgstr "What it asks for"
 msgid "What the example sentence means"
 msgstr "What the example sentence means"
 
+#. Heading above a choice of languages or dialects
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "What will you record?"
+msgstr "What will you record?"
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "What would you like to see here?"
 msgstr "What would you like to see here?"
@@ -6964,10 +7002,6 @@ msgstr "When off, a, á, à and ã count as the same letter."
 #: src/home/Server.svelte
 msgid "Where are my projects?"
 msgstr "Where are my projects?"
-
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
-msgid "Which language will you record?"
-msgstr "Which language will you record?"
 
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
@@ -6986,6 +7020,10 @@ msgstr "Wi-Fi is turned off on this computer. Turn it on, then try again."
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Wi-Fi QR code"
 msgstr "Wi-Fi QR code"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "With audio, your team can record how words and example sentences sound. A project manager can turn it on for everyone."
+msgstr "With audio, your team can record how words and example sentences sound. A project manager can turn it on for everyone."
 
 #. Option in the entry-list "Comments" filter: entries that have any comment threads.
 #: src/project/browse/filter/CommentSelect.svelte
@@ -7152,6 +7190,10 @@ msgstr "You can read and comment on this project, but not change it."
 msgid "You can read this project, but not change it."
 msgstr "You can read this project, but not change it."
 
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "You can send your manager this message:"
+msgstr "You can send your manager this message:"
+
 #: src/home/RetryMessage.svelte
 msgid "You can still use the projects on this device."
 msgstr "You can still use the projects on this device."
@@ -7172,7 +7214,7 @@ msgstr "You have already downloaded the {0} project"
 msgid "You view or edit the entry in FieldWorks Lite as usual"
 msgstr "You view or edit the entry in FieldWorks Lite as usual"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "You'll be able to record words and example sentences, or choose sound files."
 msgstr "You'll be able to record words and example sentences, or choose sound files."
 
@@ -7189,6 +7231,10 @@ msgstr "You'll see the entries that need it, a few at a time. Fill them in or sk
 #: src/project/tasks/TaskList.svelte
 msgid "You'll see the words that need it, a few at a time. Fill them in or skip them."
 msgstr "You'll see the words that need it, a few at a time. Fill them in or skip them."
+
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "You'll still find audio in the view options."
+msgstr "You'll still find audio in the view options."
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 msgid "You're offline"
