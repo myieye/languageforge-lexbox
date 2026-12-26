@@ -14,7 +14,7 @@ namespace LcmCrdt.Tests;
 
 public class LexemeFormEditTests : IAsyncLifetime
 {
-    private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create();
+    private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create(fileBacked: true);
     private readonly Entry _entry = new()
     {
         Id = Guid.NewGuid(),
