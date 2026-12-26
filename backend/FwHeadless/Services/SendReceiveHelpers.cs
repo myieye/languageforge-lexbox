@@ -260,7 +260,10 @@ public static class SendReceiveHelpers
     private static async Task<bool> HasOtherFilesThan(string revision, string folder, IProgress progress)
     {
         var result = await Task.Run(() => HgRunner.Run($"hg status --rev {EscapeShellArg(revision)} --rev . -X LinkedFiles", folder, 60, progress));
-        return result.ExitCode != 0 || !string.IsNullOrWhiteSpace(result.StandardOutput);
+        if (result.ExitCode == 0) return !string.IsNullOrWhiteSpace(result.StandardOutput);
+        if (result.StandardError.Contains("unknown revision", StringComparison.Ordinal)) return true;
+        // Rebuilding the file could lose changes, so rather try again at the next sync
+        throw new InvalidOperationException($"Can't tell what the interrupted Send/Receive has changed: hg status exited with {result.ExitCode}. {result.StandardError}");
     }
 
     /// <summary>

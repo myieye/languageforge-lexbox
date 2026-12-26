@@ -179,6 +179,22 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
     }
 
     [Fact]
+    public async Task OurChangesAreKept_WhenHgCannotSayWhatHasChanged()
+    {
+        using var project = projects.StoppedBeforeTheCommit.Copy();
+        var hgrc = Path.Combine(project.FwData.ProjectFolder, ".hg", "hgrc");
+        var settings = await File.ReadAllTextAsync(hgrc);
+        await File.WriteAllTextAsync(hgrc, $"{settings}\n[hooks]\npre-status.broken = false\n");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => project.Recover());
+        project.FwDataShouldHave("ours, new", "theirs, old");
+
+        await File.WriteAllTextAsync(hgrc, settings);
+        (await project.Recover()).Should().BeFalse();
+        project.FwDataShouldHave("ours, new", "theirs, old");
+    }
+
+    [Fact]
     public async Task ASendReceiveThatIsNotStoppedIsLeftAlone()
     {
         using var project = projects.AfterSendReceive.Copy();
