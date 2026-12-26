@@ -211,6 +211,27 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         stopped.FwDataShouldHave("ours, old", "theirs, old", "</languageproject>");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatFieldWorksSentArrives_WhenStoppedBetweenThePullAndTheUpdate(bool oursEdited)
+    {
+        using var project = projects.AfterSendReceive.Copy();
+        project.ChangeTheirGloss();
+        project.PullFromHub();
+        if (oursEdited) await project.ChangeOurGloss("ours, new");
+        await File.WriteAllTextAsync(project.UnfinishedSendReceive, project.Hg("log -r . -T {node}"));
+
+        (await project.Recover()).Should().BeFalse("our changes may not be committed");
+        project.FwDataShouldHave(oursEdited ? "ours, new" : "ours, old", "theirs, old");
+        (await project.CountIncoming()).Should().Be(1, "otherwise the sync goes on without a Send/Receive");
+        if (oursEdited) return; // the merge can't be finished here
+
+        (await project.SendReceive()).Output.Should().Contain("Sync success");
+        project.FwDataShouldHave("ours, old", "theirs, new");
+        (await project.CountIncoming()).Should().Be(0);
+    }
+
     public sealed class Projects : IAsyncLifetime
     {
         internal TestProject AfterSendReceive { get; } = new();
@@ -321,6 +342,9 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         }
 
         public void PullFromHub() => Hg($"pull {HubFolder}");
+
+        public Task<int> CountIncoming() =>
+            SendReceiveHelpers.PendingMercurialCommits(FwData, SendReceiveHelpers.PendingCommitDirection.Incoming, HubName, $"{_folder.FullName}/");
 
         // Success would be false: Chorus can pull from a folder like this hub, but not push to it, and reports that
         public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(IProgress? progress = null) =>

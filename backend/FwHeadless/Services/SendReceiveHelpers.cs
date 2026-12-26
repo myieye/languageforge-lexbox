@@ -134,19 +134,15 @@ public static class SendReceiveHelpers
             _ => throw new ArgumentOutOfRangeException(nameof(direction), $"Unexpected {nameof(PendingCommitDirection)} value {direction}")
         };
         var hgResult = await Task.Run(() => HgRunner.Run($"hg {hgCmd} -T \"node: {{node}}\\n\" {repoUrl}", fwdataInfo.Directory.FullName, 9999, progress));
-        if (hgResult.ExitCode == 1)
-        {
-            // hg incoming exits with 1 if there were no changes
-            return 0;
-        }
-        var output = hgResult.StandardOutput;
-        if (string.IsNullOrEmpty(output))
-        {
-            return 0;
-        }
-        var lines = output.Split('\n').Where(line => line.StartsWith("node"));
-        return lines.Count();
+        // hg incoming exits with 1 if there were no changes
+        var pending = hgResult.ExitCode == 1 ? 0 : hgResult.StandardOutput.Split('\n').Count(line => line.StartsWith("node"));
+        if (direction == PendingCommitDirection.Incoming) pending += await PulledButNotUpdatedTo(fwdataInfo.Directory.FullName, progress);
+        return pending;
     }
+
+    // A Send/Receive that was stopped or has failed may leave commits like that, which hg doesn't count as incoming
+    private static async Task<int> PulledButNotUpdatedTo(string folder, IProgress progress) =>
+        (await ExecuteHgSuccess("hg log -r \"(descendants(.) - .) and branch(.)\" -T x", folder, progress, allowedExitCodes: [0, 255], timeoutSeconds: 60)).Count(c => c == 'x');
 
     public static async Task CommitFile(string filePath, string commitMessage, IProgress? progress = null)
     {
@@ -308,7 +304,6 @@ public static class SendReceiveHelpers
             || await HasOtherFilesThan(revisionBefore, folder, progress);
         if (mustRebuild)
         {
-            await ThrowIfProjectHasNewerModel(folder, fdoDataModelVersion, progress);
             await File.WriteAllTextAsync(unfinished, "");
             await RebuildFwData(folder, fdoDataModelVersion, progress);
         }
@@ -332,6 +327,7 @@ public static class SendReceiveHelpers
 
     private static async Task RebuildFwData(string folder, string fdoDataModelVersion, IProgress progress)
     {
+        await ThrowIfProjectHasNewerModel(folder, fdoDataModelVersion, progress);
         // Drops a merge that isn't committed. The next Send/Receive does it again.
         await ExecuteHgSuccess("hg update --clean .", folder, progress, timeoutSeconds: 600);
         var result = await CallLfMergeBridge("Language_Forge_Clone", new Dictionary<string, string>
@@ -384,7 +380,13 @@ public static class SendReceiveHelpers
             result = await CallLfMergeBridge("Language_Forge_Send_Receive", flexBridgeOptions, progress);
         }
         // LfMergeBridge only says this at its end. After a failure the fwdata file may be out of date, for example if the disk was full.
-        if (result.Output?.Contains("Sync success", StringComparison.Ordinal) is true) File.Delete(unfinished);
+        if (result.Output?.Contains("Sync success", StringComparison.Ordinal) is true)
+        {
+            // It updates only to what it has pulled itself. All our changes are committed now.
+            if (await PulledButNotUpdatedTo(project.ProjectFolder, progress ?? new NullProgress()) > 0)
+                await RebuildFwData(project.ProjectFolder, fdoDataModelVersion, progress ?? new NullProgress());
+            File.Delete(unfinished);
+        }
         return result;
     }
 
