@@ -181,6 +181,16 @@ msgstr "{0} đã giải quyết"
 msgid "{0} Server"
 msgstr "Máy chủ {0}"
 
+#. Message with a "Restore" button, after an entry or word was deleted from the list. {0} = its headword
+#: src/lib/restore/deleted-notice.ts
+msgid "{0} was deleted"
+msgstr ""
+
+#. Short message after pressing "Restore" in the message "{0} was deleted". {0} = the headword
+#: src/lib/restore/deleted-notice.ts
+msgid "{0} was restored"
+msgstr ""
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -4118,11 +4128,13 @@ msgstr "Khởi động lại"
 #: src/lib/restore/DeletedEntryAlert.svelte
 #: src/lib/restore/RestoreEntryButton.svelte
 #: src/lib/restore/RestoreEntryButton.svelte
+#: src/lib/restore/deleted-notice.ts
 msgid "Restore"
 msgstr "Khôi phục"
 
 #. Note beside the Restore button of a deleted entry/word in a FieldWorks Classic project, which FieldWorks Lite edits directly. "Restore" is the button's label.
 #: src/lib/restore/RestoreNote.svelte
+#: src/lib/restore/deleted-notice.ts
 msgid "Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
 msgstr ""
 

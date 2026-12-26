@@ -16,8 +16,9 @@
   import {useIdleService} from '$lib/services/idle-service';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectContext} from '$project/project-context.svelte';
+  import {dismissDeletedNotice} from '$lib/restore/open-notices';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
-  import {onMount} from 'svelte';
+  import {onDestroy, onMount} from 'svelte';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
 
   const {
@@ -38,6 +39,7 @@
   onMount(() => {
     onloaded(true);
   });
+  onDestroy(() => dismissDeletedNotice());
   let open = $state(true);
   const {base} = useRouter();
   const location = useLocation();

@@ -78,6 +78,34 @@ describe('restoring a deleted entry', () => {
     expect(document.body.textContent).not.toContain('may be gone');
   });
 
+  it('adds a FieldWorks entry again from what was known before the deletion, once, and tries again after a failure', async () => {
+    const {toast} = await import('svelte-sonner');
+    const api = {
+      getEntry: vi.fn((_: string) => Promise.resolve<IEntry>(undefined!)),
+      createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
+    };
+    const known = {id: 'entry-id'} as IEntry;
+    api.getEntry.mockResolvedValueOnce(known);
+    app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+    const show = await (app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}}).notice.prepare('entry-id', 'apple');
+    show();
+    const [shown] = toast.getActiveToasts();
+    expect(shown.title).toContain('apple');
+    expect(shown.description).toContain("can't come back");
+
+    const rejected = vi.fn((reason: unknown) => String(reason));
+    process.once('unhandledRejection', rejected);
+    api.createEntry.mockRejectedValueOnce(new Error('locked'));
+    const press = () => (shown.action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
+    press();
+    press();
+    await vi.waitFor(() => expect(rejected).toHaveBeenCalled());
+    expect(toast.getActiveToasts().some(t => t.id === shown.id)).toBe(true);
+    press();
+    await vi.waitFor(() => expect(toast.getActiveToasts().some(t => t.id === shown.id)).toBe(false));
+    expect(api.createEntry.mock.calls.map(([entry]) => entry)).toEqual([known, known]);
+  });
+
   it('says the entry was deleted without offering Restore to people who cannot edit', async () => {
     await show({write: false, deletionSynced: true});
     await vi.waitFor(() => expect(document.body.textContent).toMatch(/This \w+ was deleted/));

@@ -4,6 +4,7 @@ import {LeftOutPartKind} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
 import {useHistoryService} from '$lib/services/history-service';
 import {useViewService} from '$lib/views/view-service.svelte';
+import {dismissDeletedNotice} from './open-notices';
 import {pt} from '$lib/views/view-text';
 
 /** Restores a deleted entry and tells the user about anything that could not come back. */
@@ -26,6 +27,7 @@ export function useRestoreEntry(): (entryId: string) => Promise<IEntry> {
 
   return async (entryId) => {
     const {entry, leftOut} = await historyService.restoreEntry(entryId);
+    dismissDeletedNotice(entryId);
     if (leftOut.length) {
       AppNotification.display(gt`Restored without these, because they no longer exist:`, {
         type: 'warning',

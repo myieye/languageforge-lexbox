@@ -48,9 +48,10 @@ async function deleteWithHistory(page: Page, entryId: string, {synced = true} = 
 async function sendDeletion(page: Page) {
   await page.evaluate(({type, projectEvent, status, dataFormat}) => {
     window.dispatchEvent(new Event('deletion-sent'));
+    const {projectName} = window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {projectName: string};
     window.lexbox.EventBus!.notifyEvent({
       type: projectEvent, isGlobal: true,
-      project: {name: window.__PLAYWRIGHT_UTILS__.demoApi.projectName, dataFormat},
+      project: {name: projectName, dataFormat},
       event: {type, isGlobal: false, status},
     } as IProjectEvent);
   }, {type: FwEventType.Sync, projectEvent: FwEventType.ProjectEvent, status: SyncStatus.Success, dataFormat: ProjectDataFormat.Harmony});
@@ -116,6 +117,54 @@ for (const opened of ['before', 'after']) {
     await expect(restore).toBeFocused();
   });
 }
+
+/** Deletes through the menu of the word's row */
+async function deleteFromList(page: Page, projectPage: DemoProjectPage, headword: string) {
+  await projectPage.entriesList.filterByText(headword);
+  await projectPage.entriesList.entryWithText(headword).click({button: 'right'});
+  await page.getByRole('menuitem', {name: 'Delete Word'}).click();
+  await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
+}
+
+function notice(page: Page) {
+  return page.locator('[data-sonner-toast]').filter({hasText: 'was deleted'});
+}
+
+test('a word deleted from the list can be restored from the notice, also on another page', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {id} = await projectPage.api.createEntryWithForms({seh: 'qdeleted'});
+  await deleteFromList(page, projectPage, 'qdeleted');
+  await expect(notice(page)).toContainText('qdeleted');
+  await expect(projectPage.entriesList.entryRows.filter({hasText: 'qdeleted', hasNotText: 'Add to dictionary'})).toHaveCount(0);
+  const stored = () => page.evaluate(async id => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))?.lexemeForm.seh, id);
+  expect(await stored()).toBeUndefined();
+
+  await page.getByRole('button', {name: 'Dashboard'}).click();
+  await notice(page).getByRole('button', {name: 'Restore'}).dblclick();
+  await expect(notice(page)).toHaveCount(0);
+  await expect(page.getByText(/qdeleted.* was restored/)).toHaveCount(1);
+  expect(await stored()).toBe('qdeleted');
+  await page.getByRole('button', {name: 'Browse'}).click();
+  await projectPage.entriesList.filterByText('qdeleted');
+  await expect(projectPage.entriesList.entryWithText('qdeleted')).toBeVisible();
+});
+
+test('the notice goes when the word is restored elsewhere, and when the project is closed', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  for (const word of ['qnoticea', 'qnoticeb']) await projectPage.api.createEntryWithForms({seh: word});
+  await projectPage.selectEntryByFilter('qnoticea');
+  await deleteFromList(page, projectPage, 'qnoticea');
+  await expect(notice(page)).toBeVisible();
+  await page.locator('header, [role="alert"]').getByRole('button', {name: 'Restore'}).first().click();
+  await expect(notice(page)).toHaveCount(0);
+
+  await deleteFromList(page, projectPage, 'qnoticeb');
+  await expect(notice(page)).toBeVisible();
+  await page.getByRole('button', {name: 'Close Dictionary'}).click();
+  await expect(notice(page)).toHaveCount(0);
+});
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}});

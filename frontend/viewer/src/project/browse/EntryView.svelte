@@ -31,6 +31,7 @@
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
   import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
+  import {dismissDeletedNotice} from '$lib/restore/open-notices';
   import {useRestoreEntry} from '$lib/restore/use-restore-entry';
   import {useHistoryService} from '$lib/services/history-service';
 
@@ -103,6 +104,7 @@
     }
   });
 
+  let deleted = $state(false);
   const historyService = useHistoryService();
   const restoreEntry = useRestoreEntry();
   // Also for an entry that was deleted before it was opened, e.g. through a link
@@ -131,6 +133,7 @@
       if (before && onScreen) restored = await miniLcmApi.updateEntry(before, onScreen);
     } else if (onScreen) {
       restored = await miniLcmApi.createEntry(onScreen, createEntryOptions.asIs);
+      dismissDeletedNotice(id);
     } else return;
     if (id === entryId) setEntry(restored);
   }
@@ -151,7 +154,6 @@
   }
   const sticky = $derived(dictionaryPreview === 'sticky');
 
-  let deleted = $state(false);
   const showCommentDialog = $derived(showComments && features.comments);
 
   const entryUnreadResource = resource(
