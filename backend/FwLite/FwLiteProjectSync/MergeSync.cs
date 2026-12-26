@@ -154,6 +154,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     {
         var fwDataEntries = fwData.ToDictionary(e => e.Id);
         var fwDataSenses = fwData.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
+        // What FieldWorks moved elsewhere isn't gone with it, and must not be there twice
+        var fwDataParts = fwData.SelectMany(e => e.Senses).SelectMany(Parts).ToHashSet();
         var goneEntries = snapshot.Where(e => !fwDataEntries.ContainsKey(e.Id)).ToArray();
         var goneSenses = snapshot.Where(e => fwDataEntries.ContainsKey(e.Id))
             .SelectMany(e => e.Senses.Where(s => !fwDataSenses.Contains(s.Id)).Select(s => (Entry: e, Sense: s))).ToArray();
@@ -180,7 +182,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             var isKept = entriesMergedInto.Contains(entry.Id)
                 // Something that was new in the CRDT isn't in the snapshot
                 || (Contents(current).Except(Contents(entry)).Any() && await crdt.Merges.HasMerged(entry.Id));
-            if (isKept) keptEntries.Add(entry with { Senses = [.. entry.Senses.Where(s => !fwDataSenses.Contains(s.Id))] });
+            if (isKept) keptEntries.Add(entry with { Senses = [.. entry.Senses.Where(s => !fwDataSenses.Contains(s.Id)).Select(WithoutMovedParts)] });
         }
         List<(Guid EntryId, Sense Sense)> keptSenses = [];
         foreach (var (entry, sense) in goneSenses)
@@ -188,7 +190,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             if (await crdt.GetSense(sense.Id) is not { } current) continue;
             var isKept = mergedNow.ContainsValue(sense.Id)
                 || (Parts(current).Except(Parts(sense)).Any() && await crdt.Merges.HasMerged(sense.Id));
-            if (isKept) keptSenses.Add((entry.Id, sense));
+            if (isKept) keptSenses.Add((entry.Id, WithoutMovedParts(sense)));
         }
         if (keptEntries.Count == 0 && keptSenses.Count == 0) return fwData;
 
@@ -199,6 +201,15 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
 
         static IEnumerable<Guid> Contents(Entry entry) => entry.Senses.SelectMany(s => Parts(s).Prepend(s.Id));
         static IEnumerable<Guid> Parts(Sense sense) => sense.ExampleSentences.Select(e => e.Id).Concat(sense.Pictures.Select(p => p.Id));
+
+        Sense WithoutMovedParts(Sense sense)
+        {
+            if (!Parts(sense).Any(fwDataParts.Contains)) return sense;
+            var copy = sense.Copy();
+            copy.ExampleSentences.RemoveAll(e => fwDataParts.Contains(e.Id));
+            copy.Pictures.RemoveAll(p => fwDataParts.Contains(p.Id));
+            return copy;
+        }
 
         // Each in its place, or the first diff would move it
         Entry WithKeptSenses(Entry entry)

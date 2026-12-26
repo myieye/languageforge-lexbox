@@ -1379,6 +1379,22 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await NoteOf(this, "N")).Should().Be("uno");
     }
 
+    /// <summary>Then that doesn't look like a merge. The meaning that comes back for Lite's merge must not have the example and picture that FieldWorks moved</summary>
+    [Fact]
+    public async Task MergedTheOtherWayRound_AfterEditingTheTexts()
+    {
+        await AddPicture(FwData, "b1", "p");
+        foreach (var name in new[] { "A", "B" }) await Edit(FwData, name, e => e.Senses[0].Definition["en"] = NoteText("old " + name));
+        await Sync();
+
+        await MergeInLite("A", "B", ("a1", "b1"));
+        foreach (var name in new[] { "A", "B" }) await Edit(FwData, name, e => e.Senses[0].Definition["en"] = NoteText("new " + name));
+        MergeInFieldWorks("B", "A", ("b1", "a1"));
+
+        (await SyncTwice()).Should().Be("B(b1:ea:eb+p a2 b2) C(c1:ec)");
+        (await Entry(FwData, "B")).Senses[0].Definition["en"].GetPlainText().Should().ContainAll("new A", "new B");
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public async Task MergedTheOtherWayRound_NoTextIsThereTwice(bool ofASense)
     {
