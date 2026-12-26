@@ -27,9 +27,11 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return (DryRunSyncResult)await Sync(crdtApi, fwdataApi, projectSnapshot, true);
     }
 
-    public virtual async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false)
+    /// <param name="beforeSave">Called when everything is merged, before FwData is saved. Not called in a dry run.</param>
+    public virtual async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
+        Func<Task>? beforeSave = null)
     {
-        return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot);
+        return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot, beforeSave);
     }
 
     public async Task<DryRunSyncResult> ImportDryRun(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi)
@@ -42,7 +44,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot: null);
     }
 
-    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot)
+    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot, Func<Task>? beforeSave = null)
     {
         using var activity = FwLiteProjectSyncActivitySource.Value.StartActivity();
         if (crdtApi is not CrdtMiniLcmApi crdt) // maybe the argument type should be changed?
@@ -57,6 +59,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         // A sync that outlives the LcmCache's sliding expiration (e.g. paused in a debugger) would otherwise have it disposed mid-sync.
         using var keepFwdataAlive = fwDataFactory.PreventEviction(fwdata.Project);
+
+        // liblcm would save by itself after 5 minutes, and a sync that stops after that would leave half of a merge in FwData.
+        if (!dryRun) fwdata.StopAutoSave();
 
         // Project snapshot logic/handling is done outside of this class so that Sync vs Import is explicit.
         // We still choose to explicitly verify a consistent state to avoid accidental misuse.
@@ -108,6 +113,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         if (!dryRun)
         {
+            if (beforeSave is not null) await beforeSave();
             fwdata.Save();
             return syncResult;
         }

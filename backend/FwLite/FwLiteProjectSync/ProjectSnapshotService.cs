@@ -23,9 +23,30 @@ public class ProjectSnapshotService(IOptions<HarmonyConfig> harmonyConfig)
 
     public virtual async Task RegenerateProjectSnapshot(IMiniLcmReadApi crdtApi, FwDataProject project, bool keepBackup)
     {
+        await SaveProjectSnapshot(project, await TakeProjectSnapshot(crdtApi), keepBackup);
+    }
+
+    /// <summary>
+    /// Writes a snapshot that isn't the project's yet, see <see cref="ReplaceProjectSnapshot"/>
+    /// </summary>
+    public async Task WriteProjectSnapshot(IMiniLcmReadApi crdtApi, string path)
+    {
+        await WriteProjectSnapshot(path, await TakeProjectSnapshot(crdtApi));
+    }
+
+    /// <summary>
+    /// Moves a snapshot written by <see cref="WriteProjectSnapshot(IMiniLcmReadApi, string)"/> into place
+    /// </summary>
+    public void ReplaceProjectSnapshot(FwDataProject project, string newSnapshotPath)
+    {
+        File.Move(newSnapshotPath, SnapshotPath(project), overwrite: true);
+    }
+
+    private static Task<ProjectSnapshot> TakeProjectSnapshot(IMiniLcmReadApi crdtApi)
+    {
         if (crdtApi is not CrdtMiniLcmApi)
             throw new InvalidOperationException("CrdtApi must be of type CrdtMiniLcmApi to regenerate project snapshot.");
-        await SaveProjectSnapshot(project, await crdtApi.TakeProjectSnapshot(), keepBackup);
+        return crdtApi.TakeProjectSnapshot();
     }
 
     public async Task<bool> RegenerateProjectSnapshotAtCommit(SnapshotAtCommitService snapshotService, FwDataProject project, Guid commitId,
@@ -52,19 +73,21 @@ public class ProjectSnapshotService(IOptions<HarmonyConfig> harmonyConfig)
             File.Copy(snapshotPath, backupPath);
         }
 
-        // Atomic, because without a readable snapshot no later sync works
-        await AtomicFile.Write(snapshotPath, async file =>
-        {
-            // Serialize with default options, not harmonyConfig's: the CRDT options hide [MiniLcmInternal] members
-            // (the internal Order values and entity Ids) — that's the API's presentation view, which omits
-            // bookkeeping callers don't need. The snapshot is a stored record, so we keep the full object graph.
-            // The sync diff itself keys off business fields and list order, not these, so this is about a
-            // lossless, stable on-disk record (pinned by ProjectSnapshotSerializationTests), not diff correctness.
-            await JsonSerializer.SerializeAsync(file, projectSnapshot);
-        });
+        await WriteProjectSnapshot(snapshotPath, projectSnapshot);
     }
 
-    internal static string SnapshotPath(FwDataProject project)
+    // Atomic, because without a readable snapshot no later sync works
+    private static Task WriteProjectSnapshot(string path, ProjectSnapshot projectSnapshot) => AtomicFile.Write(path, async file =>
+    {
+        // Serialize with default options, not harmonyConfig's: the CRDT options hide [MiniLcmInternal] members
+        // (the internal Order values and entity Ids) — that's the API's presentation view, which omits
+        // bookkeeping callers don't need. The snapshot is a stored record, so we keep the full object graph.
+        // The sync diff itself keys off business fields and list order, not these, so this is about a
+        // lossless, stable on-disk record (pinned by ProjectSnapshotSerializationTests), not diff correctness.
+        await JsonSerializer.SerializeAsync(file, projectSnapshot);
+    });
+
+    public static string SnapshotPath(FwDataProject project)
     {
         var projectPath = project.ProjectsPath;
         var snapshotPath = Path.Combine(projectPath, $"{project.Name}_snapshot.json");

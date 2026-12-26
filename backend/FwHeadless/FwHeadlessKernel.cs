@@ -32,6 +32,7 @@ public static class FwHeadlessKernel
         services.AddScoped<IProjectLookupService, ProjectLookupService>();
         services.AddScoped<ProjectDeletionService>();
         services.AddScoped<ProjectCreationService>();
+        services.AddScoped<PendingMergeService>();
         services.AddScoped<LogSanitizerService>();
         services.AddScoped<SafeLoggingProgress>();
         // Singleton so its file lock is shared across requests and the sync worker
