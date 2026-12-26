@@ -15,7 +15,7 @@
   import {useWritingSystemService} from '$project/data';
   import ActivityChangeHeader from './ActivityChangeHeader.svelte';
   import {senseInEntry, senseLabel} from '$lib/entry-editor/sense-ref';
-  import {changeBadge, changeKind, isReorder, parentCrumb} from './change-header';
+  import {changeBadge, changeKind, isReorder, oncePerEntry, parentCrumb} from './change-header';
   import {pt} from '$lib/views/view-text';
   import {existing, type SinceThen} from './since-then';
   import {cn} from '$lib/utils';
@@ -95,12 +95,12 @@
     }
     if (kind !== 'complexFormComponent') return actionsEntry ? [{entryId: actionsEntry.id, headword: headword(actionsEntry)}] : [];
     // In the sentence's order
-    return [
+    return oncePerEntry([
       liveComponent && {entryId: liveComponent.id, headword: headword(liveComponent),
         editLabel: $t`Edit component`, goToLabel: $t`Go to component`},
       liveComplexForm && {entryId: liveComplexForm.id, headword: headword(liveComplexForm),
         editLabel: pt($t`Edit complex form`, $t`Edit whole word`, currentView), goToLabel: pt($t`Go to complex form`, $t`Go to whole word`, currentView)},
-    ].filter(a => !!a);
+    ]);
   });
 
   const componentSense = $derived.by(() => {
