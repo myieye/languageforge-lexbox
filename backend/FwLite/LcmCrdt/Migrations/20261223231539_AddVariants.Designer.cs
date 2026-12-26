@@ -673,7 +673,7 @@ partial class _20261223231539_AddVariants
                 b.Property<bool>("HideMinorEntry")
                     .HasColumnType("INTEGER");
 
-                b.Property<Guid>("MainEntryId")
+                b.Property<Guid?>("LinkedEntryId")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("MainHeadword")
@@ -697,20 +697,14 @@ partial class _20261223231539_AddVariants
 
                 b.HasKey("Id");
 
-                b.HasIndex("MainEntryId");
+                b.HasIndex("LinkedEntryId");
 
                 b.HasIndex("MainSenseId");
 
                 b.HasIndex("SnapshotId")
                     .IsUnique();
 
-                b.HasIndex("VariantEntryId", "MainEntryId")
-                    .IsUnique()
-                    .HasFilter("MainSenseId IS NULL");
-
-                b.HasIndex("VariantEntryId", "MainEntryId", "MainSenseId")
-                    .IsUnique()
-                    .HasFilter("MainSenseId IS NOT NULL");
+                b.HasIndex("VariantEntryId");
 
                 b.ToTable("Variants");
             });
@@ -1102,9 +1096,8 @@ partial class _20261223231539_AddVariants
             {
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Variants")
-                    .HasForeignKey("MainEntryId")
-                    .OnDelete(DeleteBehavior.NoAction)
-                    .IsRequired();
+                    .HasForeignKey("LinkedEntryId")
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany()

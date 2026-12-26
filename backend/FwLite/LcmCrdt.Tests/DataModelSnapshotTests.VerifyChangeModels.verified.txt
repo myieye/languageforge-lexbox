@@ -124,10 +124,6 @@
     TypeDiscriminator: MoveComponentWithSenseChange
   },
   {
-    DerivedType: MoveVariantWithSenseChange,
-    TypeDiscriminator: MoveVariantWithSenseChange
-  },
-  {
     DerivedType: RemoveComplexFormTypeChange,
     TypeDiscriminator: RemoveComplexFormTypeChange
   },

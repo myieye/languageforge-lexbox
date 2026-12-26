@@ -36,7 +36,6 @@ export type ChangeType =
   | 'MoveComponentWithSenseChange'
   | 'MoveExampleSentenceToSenseChange'
   | 'MoveSenseToEntryChange'
-  | 'MoveVariantWithSenseChange'
   | 'RemoveComplexFormTypeChange'
   | 'RemovePublicationChange'
   | 'RemoveReversalSenseChange'
@@ -130,7 +129,6 @@ export const knownChangeTypes = [
   'MoveComponentWithSenseChange',
   'MoveExampleSentenceToSenseChange',
   'MoveSenseToEntryChange',
-  'MoveVariantWithSenseChange',
   'RemoveComplexFormTypeChange',
   'RemovePublicationChange',
   'RemoveReversalSenseChange',

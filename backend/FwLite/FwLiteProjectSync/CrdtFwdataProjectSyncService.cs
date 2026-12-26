@@ -280,24 +280,19 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     {
         var fwDataEntries = fwData.Where(e => e.VariantOf.Count > 0).ToDictionary(e => e.Id);
         if (fwDataEntries.Count == 0) return snapshot;
-        var crdtLinks = (await crdtApi.GetEntriesByIds(fwDataEntries.Keys)).SelectMany(e => e.VariantOf).DistinctBy(Target).ToDictionary(Target);
+        var crdtLinks = (await crdtApi.GetEntriesByIds(fwDataEntries.Keys)).SelectMany(e => e.VariantOf).ToDictionary(v => v.Ends());
         return [.. snapshot.Select(entry =>
         {
             if (!fwDataEntries.TryGetValue(entry.Id, out var fwDataEntry)) return entry;
-            // A second link to a sense, under its old entry, is out of date
-            var links = entry.VariantOf
-                .OrderByDescending(v => crdtLinks.GetValueOrDefault(Target(v))?.MainEntryId == v.MainEntryId)
-                .DistinctBy(Target).ToDictionary(Target);
+            var links = entry.VariantOf.ToDictionary(v => v.Ends());
             foreach (var fwDataLink in fwDataEntry.VariantOf)
             {
-                if (!crdtLinks.TryGetValue(Target(fwDataLink), out var crdtLink)) continue;
-                if (links.TryGetValue(Target(fwDataLink), out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;
-                links[Target(fwDataLink)] = VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink);
+                if (!crdtLinks.TryGetValue(fwDataLink.Ends(), out var crdtLink)) continue;
+                if (links.TryGetValue(fwDataLink.Ends(), out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;
+                links[fwDataLink.Ends()] = VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink);
             }
             return entry with { VariantOf = [.. links.Values] };
         })];
-
-        static (Guid, Guid) Target(Variant link) => VariantSync.Target(link);
     }
 
     private static VariantType[] WithTypesAddedOnBothSides(VariantType[] snapshot, VariantType[] fwData, VariantType[] crdt)

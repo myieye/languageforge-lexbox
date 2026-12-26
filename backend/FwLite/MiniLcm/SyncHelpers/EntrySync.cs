@@ -38,9 +38,9 @@ public static class EntrySync
         // A link is on both entries. When both are here, the side of the complex form or variant is enough.
         // The other side would even remove the link when its sense has moved, from the entry that had the sense
         var entryIds = afterEntries.Select(e => e.Id).ToHashSet();
-        // A link to a sense names the sense's entry. When the sense has moved, it is still the same link
+        // A component names its sense's entry. When the sense has moved, it is still the same link
         var senseOwners = afterEntries.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
-        beforeEntries = [.. beforeEntries.Select(WithoutRepeatedLinks).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
+        beforeEntries = [.. beforeEntries.Select(WithoutRepeatedLinks).Select(WithoutLinksToOwnSenses).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
         afterEntries = [.. afterEntries.Select(WithoutRepeatedLinks).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
 
         // Every removed link goes before any is added: until then a new link can seem to close a loop, and would be dropped for good
@@ -48,6 +48,12 @@ public static class EntrySync
         return changes + await DiffCollection.Diff(remainingEntries, afterEntries,
             new ObjectWithIdCollectionReplaceDiffApi<Entry>(
                 (before, after) => SyncComplexFormsAndComponents(before, after, api)));
+
+        // Neither side shows a link from an entry to its own sense, but both keep it: a sense that moved there wasn't unlinked
+        Entry WithoutLinksToOwnSenses(Entry entry) =>
+            entry.VariantOf.Any(IsToOwnSense) ? entry with { VariantOf = [.. entry.VariantOf.Where(v => !IsToOwnSense(v))] } : entry;
+
+        bool IsToOwnSense(Variant v) => v.MainSenseId is { } senseId && senseOwners.GetValueOrDefault(senseId) == v.VariantEntryId;
 
         Entry WithoutRepeatedLinks(Entry entry) =>
             entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId)) || entry.ComplexForms.Any(c => entryIds.Contains(c.ComplexFormEntryId))
@@ -61,24 +67,21 @@ public static class EntrySync
 
     private static Entry WithLinksOnTheirSensesEntry(Entry entry, Dictionary<Guid, Guid> senseOwners)
     {
-        if (entry.Components.Concat(entry.ComplexForms).All(c => !Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId))
-            && entry.VariantOf.Concat(entry.Variants).All(v => !Moved(v.MainSenseId, v.MainEntryId, v.VariantEntryId))) return entry;
+        if (entry.Components.Concat(entry.ComplexForms).All(c => !Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId))) return entry;
         return entry with
         {
-            Components = OnTheirSensesEntry(entry.Components, Component, ComponentKey),
-            ComplexForms = OnTheirSensesEntry(entry.ComplexForms, Component, ComponentKey),
-            VariantOf = OnTheirSensesEntry(entry.VariantOf, Variant, v => v.Key()),
-            Variants = OnTheirSensesEntry(entry.Variants, Variant, v => v.Key()),
+            Components = OnTheirSensesEntry(entry.Components),
+            ComplexForms = OnTheirSensesEntry(entry.ComplexForms),
         };
 
-        // An older sync can have saved a second link to the sense, with its old entry. Its place and types are out of date
-        static List<T> OnTheirSensesEntry<T, TKey>(List<T> links, Func<T, T> moveToSense, Func<T, TKey> key)
+        // An older sync can have saved a second link to the sense, with its old entry. Its place is out of date
+        List<ComplexFormComponent> OnTheirSensesEntry(List<ComplexFormComponent> links)
         {
-            var alreadyThere = links.Select(key).ToHashSet();
-            return [.. links.Select(l => (Link: l, Moved: moveToSense(l)))
-                .Where(l => ReferenceEquals(l.Link, l.Moved) || !alreadyThere.Contains(key(l.Moved)))
+            var alreadyThere = links.Select(ComponentKey).ToHashSet();
+            return [.. links.Select(l => (Link: l, Moved: Component(l)))
+                .Where(l => ReferenceEquals(l.Link, l.Moved) || !alreadyThere.Contains(ComponentKey(l.Moved)))
                 .Select(l => l.Moved)
-                .DistinctBy(key)];
+                .DistinctBy(ComponentKey)];
         }
 
         // Not into the entry that has the link: neither side reads a link from an entry to its own sense
@@ -92,28 +95,25 @@ public static class EntrySync
             moved.ComponentEntryId = senseOwners[c.ComponentSenseId!.Value];
             return moved;
         }
-
-        Variant Variant(Variant v) =>
-            Moved(v.MainSenseId, v.MainEntryId, v.VariantEntryId) ? v with { MainEntryId = senseOwners[v.MainSenseId!.Value] } : v;
     }
 
     private static async Task<(int Changes, Entry[] Remaining)> RemoveComplexFormsAndComponents(Entry[] beforeEntries, Entry[] afterEntries, IMiniLcmApi api)
     {
         var changes = 0;
         var afterLinks = afterEntries.SelectMany(e => e.Components.Concat(e.ComplexForms)).Select(ComponentKey).ToHashSet();
-        var afterVariants = afterEntries.SelectMany(e => e.VariantOf.Concat(e.Variants)).Select(v => v.Key()).ToHashSet();
+        var afterVariants = afterEntries.SelectMany(e => e.VariantOf.Concat(e.Variants)).Select(v => v.Ends()).ToHashSet();
         var remaining = beforeEntries.ToArray();
         for (var i = 0; i < remaining.Length; i++)
         {
             var before = remaining[i];
             if (before.Components.Concat(before.ComplexForms).All(c => afterLinks.Contains(ComponentKey(c)))
-                && before.VariantOf.Concat(before.Variants).All(v => afterVariants.Contains(v.Key()))) continue;
+                && before.VariantOf.Concat(before.Variants).All(v => afterVariants.Contains(v.Ends()))) continue;
             remaining[i] = before with
             {
                 Components = [.. before.Components.Where(c => afterLinks.Contains(ComponentKey(c)))],
                 ComplexForms = [.. before.ComplexForms.Where(c => afterLinks.Contains(ComponentKey(c)))],
-                VariantOf = [.. before.VariantOf.Where(v => afterVariants.Contains(v.Key()))],
-                Variants = [.. before.Variants.Where(v => afterVariants.Contains(v.Key()))],
+                VariantOf = [.. before.VariantOf.Where(v => afterVariants.Contains(v.Ends()))],
+                Variants = [.. before.Variants.Where(v => afterVariants.Contains(v.Ends()))],
             };
             changes += await SyncComplexFormsAndComponents(before, remaining[i], api);
         }
@@ -269,7 +269,7 @@ public static class EntrySync
             // When an earlier sync stopped half way, the entry exists there and can have new links. They would be taken for removed,
             // so only links that both have count as synced. Those of variants have values that can differ
             var variantOf = from existing in created.VariantOf
-                            join after in afterEntry.VariantOf on VariantSync.Target(existing) equals VariantSync.Target(after)
+                            join after in afterEntry.VariantOf on existing.Ends() equals after.Ends()
                             select VariantSync.WithOnlyWhatBothHave(existing, after);
             return (changes, created with { Senses = afterEntry.Senses, Components = [], ComplexForms = [], VariantOf = [.. variantOf], Variants = [] });
         }
@@ -398,9 +398,9 @@ public static class EntrySync
         }
     }
 
-    private class VariantsDiffApi(IMiniLcmApi api) : CollectionDiffApi<Variant, (Guid, Guid, Guid?)>
+    private class VariantsDiffApi(IMiniLcmApi api) : CollectionDiffApi<Variant, (Guid, Guid)>
     {
-        public override (Guid, Guid, Guid?) GetId(Variant variant) => variant.Key();
+        public override (Guid, Guid) GetId(Variant variant) => variant.Ends();
 
         public override async Task<int> Add(Variant after)
         {

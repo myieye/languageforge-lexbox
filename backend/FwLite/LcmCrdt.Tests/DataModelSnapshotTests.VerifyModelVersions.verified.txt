@@ -2,6 +2,6 @@
 1 major Regenerate snapshots: jsonPatch:ExampleSentence invalidates from 0
 2 Plugins: CreatePluginChange, EditPluginChange, delete:Plugin
 3 major Rebuild: 
-4 Links between entries: AddEntryComponentChange, AddVariantChange, AddVariantTypeChange, CreateVariantTypeChange, MoveComponentWithSenseChange, MoveVariantWithSenseChange, RemoveVariantTypeChange, delete:Variant, delete:VariantType, jsonPatch:Variant, jsonPatch:VariantType
+4 Links between entries: AddEntryComponentChange, AddVariantChange, AddVariantTypeChange, CreateVariantTypeChange, MoveComponentWithSenseChange, RemoveVariantTypeChange, delete:Variant, delete:VariantType, jsonPatch:Variant, jsonPatch:VariantType
 5 Custom fields: CreateCustomFieldDefinitionChange, EditCustomFieldDefinitionChange, SetCustomFieldText:Entry, SetCustomFieldText:ExampleSentence, SetCustomFieldText:Sense, delete:CustomFieldDefinition
 6 Reversal entries: AddReversalSenseChange, CreateReversalEntryChange, RemoveReversalSenseChange, SetOrderChange:ReversalEntry, SetParentChange:ReversalEntry, delete:ReversalEntry, jsonPatch:ReversalEntry

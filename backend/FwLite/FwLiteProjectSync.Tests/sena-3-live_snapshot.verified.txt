@@ -1385,13 +1385,14 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "e5435e28-0e83-45ec-a1b1-00b5ed89e9db",
-          "MaybeId": "e5435e28-0e83-45ec-a1b1-00b5ed89e9db",
+          "Id": "14da617e-b1be-48c6-8ef3-55472cbc8658",
+          "MaybeId": "14da617e-b1be-48c6-8ef3-55472cbc8658",
           "DeletedAt": null,
           "VariantEntryId": "6485b811-120d-486b-bb97-425faa9008d9",
           "VariantHeadword": "inde",
           "MainEntryId": "425289f4-fbcd-4644-99d7-c9417e20fa66",
           "MainSenseId": null,
+          "LinkedEntryId": "425289f4-fbcd-4644-99d7-c9417e20fa66",
           "MainHeadword": "ande",
           "Types": [
             {
@@ -28653,13 +28654,14 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "656709d0-8f01-449c-be74-e8e0bda69e83",
-          "MaybeId": "656709d0-8f01-449c-be74-e8e0bda69e83",
+          "Id": "ef4675a3-7cb3-45f6-a069-dd4085c42fd6",
+          "MaybeId": "ef4675a3-7cb3-45f6-a069-dd4085c42fd6",
           "DeletedAt": null,
           "VariantEntryId": "564fffa0-0aec-46ab-8d41-cbd30be82be1",
           "VariantHeadword": "yenda",
           "MainEntryId": "2bde7e2c-9ddc-4de0-b416-c24c0710c2fa",
           "MainSenseId": null,
+          "LinkedEntryId": "2bde7e2c-9ddc-4de0-b416-c24c0710c2fa",
           "MainHeadword": "enda",
           "Types": [
             {
@@ -36250,13 +36252,14 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "e5435e28-0e83-45ec-a1b1-00b5ed89e9db",
-          "MaybeId": "e5435e28-0e83-45ec-a1b1-00b5ed89e9db",
+          "Id": "14da617e-b1be-48c6-8ef3-55472cbc8658",
+          "MaybeId": "14da617e-b1be-48c6-8ef3-55472cbc8658",
           "DeletedAt": null,
           "VariantEntryId": "6485b811-120d-486b-bb97-425faa9008d9",
           "VariantHeadword": "inde",
           "MainEntryId": "425289f4-fbcd-4644-99d7-c9417e20fa66",
           "MainSenseId": null,
+          "LinkedEntryId": "425289f4-fbcd-4644-99d7-c9417e20fa66",
           "MainHeadword": "ande",
           "Types": [
             {
@@ -117421,13 +117424,14 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "74716b2b-8f82-4ca7-8fe3-4cb4a08a5f60",
-          "MaybeId": "74716b2b-8f82-4ca7-8fe3-4cb4a08a5f60",
+          "Id": "0267f8fd-6b41-4bbc-b517-c7a579e22992",
+          "MaybeId": "0267f8fd-6b41-4bbc-b517-c7a579e22992",
           "DeletedAt": null,
           "VariantEntryId": "d03f39d0-10ef-4d35-b13b-a965124a9230",
           "VariantHeadword": "sia",
           "MainEntryId": "05640c89-1b5b-463b-83e9-778928d23fc7",
           "MainSenseId": null,
+          "LinkedEntryId": "05640c89-1b5b-463b-83e9-778928d23fc7",
           "MainHeadword": "siya",
           "Types": [
             {
@@ -118253,13 +118257,14 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "74716b2b-8f82-4ca7-8fe3-4cb4a08a5f60",
-          "MaybeId": "74716b2b-8f82-4ca7-8fe3-4cb4a08a5f60",
+          "Id": "0267f8fd-6b41-4bbc-b517-c7a579e22992",
+          "MaybeId": "0267f8fd-6b41-4bbc-b517-c7a579e22992",
           "DeletedAt": null,
           "VariantEntryId": "d03f39d0-10ef-4d35-b13b-a965124a9230",
           "VariantHeadword": "sia",
           "MainEntryId": "05640c89-1b5b-463b-83e9-778928d23fc7",
           "MainSenseId": null,
+          "LinkedEntryId": "05640c89-1b5b-463b-83e9-778928d23fc7",
           "MainHeadword": "siya",
           "Types": [
             {
@@ -136088,13 +136093,14 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "656709d0-8f01-449c-be74-e8e0bda69e83",
-          "MaybeId": "656709d0-8f01-449c-be74-e8e0bda69e83",
+          "Id": "ef4675a3-7cb3-45f6-a069-dd4085c42fd6",
+          "MaybeId": "ef4675a3-7cb3-45f6-a069-dd4085c42fd6",
           "DeletedAt": null,
           "VariantEntryId": "564fffa0-0aec-46ab-8d41-cbd30be82be1",
           "VariantHeadword": "yenda",
           "MainEntryId": "2bde7e2c-9ddc-4de0-b416-c24c0710c2fa",
           "MainSenseId": null,
+          "LinkedEntryId": "2bde7e2c-9ddc-4de0-b416-c24c0710c2fa",
           "MainHeadword": "enda",
           "Types": [
             {

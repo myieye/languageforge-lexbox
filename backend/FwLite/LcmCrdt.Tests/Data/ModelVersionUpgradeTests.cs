@@ -1,8 +1,10 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
+using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 using SystemTextJsonPatch;
 
@@ -159,27 +161,30 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ALinkFromVersion2_LoopsWithAVariantOnlyBetweenEntries(bool throughSense)
+    public async Task ALinkFromAnOldApp_LoopsWithAVariantOnlyBetweenEntries(bool throughSense)
     {
         var a = await CreateEntry("a");
         var b = await CreateEntry("b");
         await Apply(new AddVariantChange(Guid.NewGuid(), a.Id, b.Id, throughSense ? b.Senses[0].Id : null));
         await AddLink(b, a);
 
-        (await VisibleLinksWhenWrittenByVersion2()).Should().HaveCount(throughSense ? 1 : 0);
+        (await VisibleLinksWhenWrittenByOldApp()).Should().HaveCount(throughSense ? 1 : 0);
     }
 
-    /// <summary>An app at version 3 stores variant changes, but can't apply them</summary>
-    [Fact]
-    public async Task VariantChangesStoredByVersion3_AreAppliedAfterTheUpgrade()
+    /// <summary>An older app stores the changes it doesn't know as they came from the server, but can't apply them</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(OldRulesVersion)]
+    public async Task VariantChangesStoredByAnOlderApp_AreAppliedAfterTheUpgrade(int version)
     {
         var entries = new Dictionary<string, Entry>();
-        foreach (var name in new[] { "variant", "main", "deleted before", "deleted after", "x", "y" })
+        foreach (var name in new[] { "variant", "main", "deleted before", "deleted after", "x", "y", "moved to" })
             entries[name] = await CreateEntry(name);
         var (variant, main) = (entries["variant"], entries["main"]);
         var (type, deletedType) = (Guid.NewGuid(), Guid.NewGuid());
         var link = Guid.NewGuid();
         await Apply(new AddEntryComponentChange(Guid.NewGuid(), 1, main.Id, entries["x"].Id));
+        var component = await AddLink(main, entries["y"], entries["y"].Senses[0].Id);
         await Apply(new DeleteChange<Entry>(entries["deleted before"].Id));
         var entriesBefore = await EntrySnapshots();
         await Apply(
@@ -193,7 +198,9 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             new JsonPatchChange<Variant>(link, new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true)),
             new AddVariantChange(Guid.NewGuid(), variant.Id, entries["deleted before"].Id),
             new AddVariantChange(Guid.NewGuid(), variant.Id, entries["deleted after"].Id),
-            new AddVariantChange(Guid.NewGuid(), entries["x"].Id, entries["y"].Id));
+            new AddVariantChange(Guid.NewGuid(), entries["x"].Id, entries["y"].Id),
+            new MoveSenseToEntryChange(entries["y"].Senses[0].Id, entries["moved to"].Id, 1),
+            new MoveComponentWithSenseChange(component));
         // An old app doesn't know that these change variants, or that the component closes a loop with one
         var closesLoop = Guid.NewGuid();
         await Apply(new DeleteChange<Entry>(entries["deleted after"].Id));
@@ -201,15 +208,17 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         var expected = await AllSnapshots();
         (await _fixture.DbContext.ComplexFormComponents.AnyAsync(c => c.Id == closesLoop)).Should().BeFalse();
 
-        await ForgetVariants(closesLoop);
-        await StoreModelVersion(3);
+        await StoreAsOlderApp(version, closesLoop, component, entries["y"]);
+        await OlderApp.StoreModelVersion(_fixture.DataModel, version);
         _fixture.DbContext.Variants.Should().BeEmpty();
+        (await ComponentEntries(main)).Should().Contain(entries["y"].Id);
 
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
-        result.StoredVersion.Should().Be(3);
-        result.FullRegeneration.Should().BeFalse();
-        var links = await _fixture.DbContext.Variants.ToArrayAsync();
+        result.StoredVersion.Should().Be(version);
+        result.FullRegeneration.Should().Be(version < OldRulesVersion);
+        (await ComponentEntries(main)).Should().BeEquivalentTo([entries["x"].Id, entries["moved to"].Id]);
+        var links = await _fixture.DbContext.Variants.ToLinqToDB().ToArrayAsyncLinqToDB();
         links.Select(v => v.Key()).Should().BeEquivalentTo([
             (variant.Id, main.Id, (Guid?)main.Senses[0].Id),
             (entries["x"].Id, entries["y"].Id, null)
@@ -230,20 +239,28 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         foreach (var change in changes) await _fixture.DataModel.AddChange(Guid.NewGuid(), change);
     }
 
-    /// <summary>What version 3 has: every commit, no variants, and the component it didn't see a loop for</summary>
-    private async Task ForgetVariants(Guid closesLoop)
+    /// <summary>
+    /// What an older app has: every commit, no variants, the component it didn't see a loop for, and one that didn't follow its sense
+    /// </summary>
+    private async Task StoreAsOlderApp(int version, Guid closesLoop, Guid component, Entry componentEntry)
     {
-        await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"Variants\"");
-        await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"VariantType\"");
-        await _fixture.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"Snapshots\" WHERE \"TypeName\" IN ('Variant', 'VariantType')");
+        var database = _fixture.DbContext.Database;
+        await database.ExecuteSqlAsync($"DELETE FROM \"Variants\"");
+        await database.ExecuteSqlAsync($"DELETE FROM \"VariantType\"");
+        await database.ExecuteSqlAsync($"DELETE FROM \"Snapshots\" WHERE \"TypeName\" IN ('Variant', 'VariantType')");
         await Execute($"""
             UPDATE "Snapshots" SET "EntityIsDeleted" = 0, "Entity" = json_set("Entity", '$.Obj.DeletedAt', NULL)
             WHERE "EntityId" = {closesLoop}
             """);
-        await _fixture.DbContext.Database.ExecuteSqlAsync($"""
-            UPDATE "ChangeEntities" SET "AuthoredModelVersion" = 3
-            WHERE "EntityId" NOT IN (SELECT "EntityId" FROM "ChangeEntities" WHERE json_extract("Change", '$."$type"') LIKE '%Variant%')
+        await database.ExecuteSqlAsync($"""
+            UPDATE "Snapshots" SET "Entity" = json_set("Entity", '$.Obj.ComponentEntryId', {componentEntry.Id.ToString()})
+            WHERE "EntityId" = {component}
             """);
+        await Execute($"""UPDATE "ComplexFormComponents" SET "ComponentEntryId" = {componentEntry.Id} WHERE "Id" = {component}""");
+
+        (await OlderApp.StoreChanges(_fixture, version)).Should().BeEquivalentTo(
+            "CreateVariantTypeChange", "jsonPatch:VariantType", "delete:VariantType", "AddVariantChange", "jsonPatch:Variant",
+            "AddVariantTypeChange", "RemoveVariantTypeChange", "MoveComponentWithSenseChange");
     }
 
     private static string Upper(Guid id) => id.ToString().ToUpperInvariant();

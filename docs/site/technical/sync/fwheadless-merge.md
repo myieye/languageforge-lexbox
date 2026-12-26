@@ -93,7 +93,7 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
 variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
-are two-phase for the same reason: links between entries come last, and removed links go before new ones. Before the diff, links whose sense was moved on another device are put on the sense's current entry, so that deleting the old entry doesn't take them along. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
+are two-phase for the same reason: links between entries come last, and removed links go before new ones. Before the diff, component links whose sense was moved on another device are put on the sense's current entry, so that deleting the old entry doesn't take them along. A variant link to a sense stores only the sense, so it needs no such step. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
 **Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label and

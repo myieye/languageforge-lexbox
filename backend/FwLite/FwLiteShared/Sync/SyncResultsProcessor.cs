@@ -226,6 +226,10 @@ public class SyncResultsProcessor(
             if (change is MoveSenseToEntryChange or MoveExampleSentenceToSenseChange
                 && await dataModel.GetBeforeCommit<IObjectWithId>(commit.Id, change.EntityId) is { } before)
                 yield return before;
+            // Its variants show its entry, but aren't changed themselves
+            if (change is not MoveSenseToEntryChange) continue;
+            await foreach (var variant in dataModel.QueryLatest<Variant>(q => q.Where(v => v.MainSenseId == change.EntityId)))
+                yield return variant;
         }
     }
 }

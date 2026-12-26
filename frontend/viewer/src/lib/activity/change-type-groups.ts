@@ -52,7 +52,6 @@ const TYPED_SECTIONS: Record<string, ChangeTypeSection> = {
   ReplacePublicationChange: 'entry',
   MoveComponentWithSenseChange: 'entry',
   AddVariantChange: 'entry',
-  MoveVariantWithSenseChange: 'entry',
   AddVariantTypeChange: 'entry',
   RemoveVariantTypeChange: 'entry',
 

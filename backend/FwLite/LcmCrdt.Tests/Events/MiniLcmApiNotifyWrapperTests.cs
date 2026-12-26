@@ -288,4 +288,34 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
 
         changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
     }
+
+    /// <summary>The words that link to the sense show its entry, but aren't changed themselves</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MovingASenseToAnotherEntry_ReportsBothEntriesAndTheWordsLinkedToIt(bool submit)
+    {
+        var (complexForm, from, to) = await CreateLinkedEntries(toSense: true);
+        var variant = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "variant" } } });
+        await _fixture.Api.CreateVariant(Variant.FromEntries(variant, from, from.Senses[0].Id));
+        var start = new BetweenPosition(null, null);
+
+        var changes = await PublishedBy(() => submit
+            ? _api.SubmitMoveSense(to.Id, from.Senses[0].Id, start, MoveKind.Reparent)
+            : _api.MoveSense(to.Id, from.Senses[0].Id, start, MoveKind.Reparent));
+
+        changes.Should().ContainSingle()
+            .Which.ChangedEntryIds.Should().BeEquivalentTo([from.Id, to.Id, complexForm.Id, variant.Id]);
+    }
+
+    [Fact]
+    public async Task ReorderingASense_ReportsItsEntry()
+    {
+        var (_, entry, _) = await CreateLinkedEntries();
+        await _fixture.Api.CreateSense(entry.Id, new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "second" } } });
+
+        var changes = await PublishedBy(() => _api.MoveSense(entry.Id, entry.Senses[0].Id, new BetweenPosition(null, null)));
+
+        changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+    }
 }

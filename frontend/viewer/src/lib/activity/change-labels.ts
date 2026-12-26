@@ -23,7 +23,6 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   ReplacePublicationChange: vt(msg`Move entry to another publication`, msg`Move word to another publication`),
   // Sync follows a sense that moved with these two; nobody chose anything
   MoveComponentWithSenseChange: msg`Update component link`,
-  MoveVariantWithSenseChange: msg`Update variant link`,
   AddVariantChange: msg`Add variant`,
   'jsonPatch:Variant': msg`Edit variant`,
   'delete:Variant': msg`Remove variant`,

@@ -880,8 +880,8 @@
       "DeletedAt": null,
       "VariantEntryId": "7049b288-25d5-a292-b6c0-d5250e232378",
       "VariantHeadword": "deposit",
-      "MainEntryId": "5adb9661-7e2a-b9cf-41d2-a833225bdfe0",
       "MainSenseId": "981af4ee-e9cf-dace-b1b1-dc857cd2a6af",
+      "LinkedEntryId": null,
       "MainHeadword": "Fresh",
       "Types": [
         {

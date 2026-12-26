@@ -338,6 +338,8 @@ linq2db wraps every SQLite timestamp comparison in `strftime('...%f', ...)` — 
 - ⚠️ SQLite triggers on the `ReversalEntry` table fill `ReversalEntrySense` (sense → its reversal entries). EF rebuilds a table for many alterations, which drops its triggers without a word: a migration that does this to `ReversalEntry` must create them again (`20261225063426_AddReversalEntries`).
 - ✅ If you need deleted history, query the change/commit tables directly (see `HistoryService.cs`, `SnapshotAtCommitService.cs`).
 
+⚠️ A variant link to a sense stores only the sense. `Variant.MainEntryId` is filled in by linq2db (`MiniLcmRepository.Variants`), and is **empty without an error** when a variant is read through EF Core, from a snapshot or inside a change. Look the entry up from the sense there.
+
 ---
 
 ## Validation

@@ -282,19 +282,26 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
     public async Task<ObjectSnapshot?> GetSnapshot(Guid snapshotId)
     {
         await using ICrdtDbContext dbContext = await dbContextFactory.CreateDbContextAsync();
-        return await dbContext.Snapshots.SingleOrDefaultAsync(s => s.Id == snapshotId);
+        var snapshot = await dbContext.Snapshots.SingleOrDefaultAsync(s => s.Id == snapshotId);
+        if (snapshot is not null) await FillMainEntry(snapshot.Entity.DbObject, senseId => dataModel.GetAtCommit<Sense>(snapshot.CommitId, senseId)!);
+        return snapshot;
     }
 
     public async Task<IObjectWithId> GetObject(Guid commitId, Guid entityId)
     {
-        return await dataModel.GetAtCommit<IObjectWithId>(commitId, entityId);
+        var entity = await dataModel.GetAtCommit<IObjectWithId>(commitId, entityId);
+        await FillMainEntry(entity, senseId => dataModel.GetAtCommit<Sense>(commitId, senseId)!);
+        return entity;
     }
 
     public async Task<IObjectWithId> GetObject(DateTime timestamp, Guid entityId)
     {
         //todo requires the timestamp to be exact, otherwise the change made on that timestamp will not be included
         //consider using a commitId and looking up the timestamp, but then we should be exact to the commit which we aren't right now.
-        return await dataModel.GetAtTime<IObjectWithId>(new DateTimeOffset(timestamp), entityId);
+        var time = new DateTimeOffset(timestamp);
+        var entity = await dataModel.GetAtTime<IObjectWithId>(time, entityId);
+        await FillMainEntry(entity, senseId => dataModel.GetAtTime<Sense>(time, senseId)!);
+        return entity;
     }
 
     /// <summary>The object's changes, oldest first. For an entry that includes the changes to its component and variant links, at either end.</summary>
@@ -320,6 +327,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
                 snapshot.Entity);
         var history = await query.ToLinqToDB().ToArrayAsyncLinqToDB();
         if (history.Length == 0) return history;
+        foreach (var line in history)
+            await FillMainEntry(line.Entity, senseId => dataModel.GetAtCommit<Sense>(line.CommitId, senseId)!);
 
         var asActivity = history
             .Select(h => new UnresolvedActivity(h.CommitId, h.Timestamp, [h.change], h.Metadata))
@@ -329,17 +338,22 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         return [.. history.Zip(resolved, (h, activity) => h with { Info = activity.Changes[0].Info })];
     }
 
-    // The links that name the entry at either end. From the snapshots, because the projected table no longer has the deleted links.
+    // The links that name the entry at either end, or one of its senses. From the snapshots, because the projected table no longer has the deleted links.
     private static async Task<Guid[]> LinkIds(ICrdtDbContext dbContext, Guid entityId)
     {
         var isEntry = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(
             dbContext.Snapshots.Where(s => s.EntityId == entityId && s.TypeName == nameof(Entry)));
         if (!isEntry) return [];
         // No DISTINCT in SQL: SQLite would walk an index for it and read every snapshot out of order
-        var linkIds = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Snapshots
-            .Where(s => (s.TypeName == nameof(ComplexFormComponent) || s.TypeName == nameof(Variant)) && s.References.Contains(entityId))
+        var parts = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Snapshots
+            .Where(s => (s.TypeName == nameof(ComplexFormComponent) || s.TypeName == nameof(Variant) || s.TypeName == nameof(Sense)) && s.References.Contains(entityId))
+            .Select(s => new { s.EntityId, s.TypeName }));
+        var senseIds = parts.Where(p => p.TypeName == nameof(Sense)).Select(p => p.EntityId).Distinct().ToArray();
+        // a variant link to a sense doesn't name the entry
+        var senseVariantIds = senseIds.Length == 0 ? [] : await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Snapshots
+            .Where(s => s.TypeName == nameof(Variant) && s.References.Any(r => senseIds.Contains(r)))
             .Select(s => s.EntityId));
-        return [.. linkIds.Distinct()];
+        return [.. parts.Where(p => p.TypeName != nameof(Sense)).Select(p => p.EntityId).Concat(senseVariantIds).Distinct()];
     }
 
     public async Task<ChangeContext> LoadChangeContext(Guid commitId, int changeIndex)
@@ -364,11 +378,11 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         // HarmonyConfig.MaxChangesBetweenSnapshotCheckpoints changes apart, so a pruned snapshot costs a short replay,
         // not one from the entity's last snapshot. A database written before checkpoints has none until its first new
         // commit (local or synced) regenerates its snapshots; until then these replay from the first commit.
-        var snapshotTask = ResolveSnapshot(async () => await dataModel.GetAtCommit<object>(commitId, change.EntityId));
+        var snapshotTask = ResolveSnapshot(change.EntityId, async id => await dataModel.GetAtCommit<object>(commitId, id));
         // null when the entity didn't exist before this commit
-        var previousSnapshotTask = ResolveSnapshot(async () => await dataModel.GetBeforeCommit<object>(commitId, change.EntityId));
+        var previousSnapshotTask = ResolveSnapshot(change.EntityId, id => dataModel.GetBeforeCommit<object>(commitId, id));
         // the entity's latest state; a deleted entity comes back with DeletedAt set
-        var currentSnapshotTask = ResolveSnapshot(async () => await dataModel.GetLatest<object>(change.EntityId));
+        var currentSnapshotTask = ResolveSnapshot(change.EntityId, id => dataModel.GetLatest<object>(id));
         var affectedEntriesTask = GetAffectedEntries(currentSnapshotTask);
 
         await Task.WhenAll(snapshotTask, previousSnapshotTask, currentSnapshotTask, affectedEntriesTask);
@@ -377,11 +391,21 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
     }
 
     // Some entity types like RemoteResource don't implement IObjectWithId, so cast safely.
-    private async Task<IObjectWithId?> ResolveSnapshot(Func<Task<object?>> fetch)
+    private async Task<IObjectWithId?> ResolveSnapshot(Guid entityId, Func<Guid, Task<object?>> fetch)
     {
-        var snapshot = await fetch() as IObjectWithId;
+        var snapshot = await fetch(entityId) as IObjectWithId;
         await ResolveSensePartOfSpeech(snapshot);
+        await FillMainEntry(snapshot, async senseId => await fetch(senseId) as Sense);
         return snapshot;
+    }
+
+    /// <summary>A stored link to a sense doesn't have the entry of the sense, which is the one it was in at that time</summary>
+    private async Task FillMainEntry(object? snapshot, Func<Guid, Task<Sense?>> readSenseThen)
+    {
+        if (snapshot is not Variant { MainSenseId: { } senseId } variant) return;
+        // A deleted link can be older than its sense
+        var sense = variant.DeletedAt is null ? await readSenseThen(senseId) : await dataModel.GetLatest<Sense>(senseId);
+        variant.MainEntryId = sense?.EntryId ?? default;
     }
 
     // Older sense snapshots didn't store the part-of-speech object, only its id; resolve it so previews can show a label.

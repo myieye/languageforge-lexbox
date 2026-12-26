@@ -285,7 +285,6 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         var removeVariantTypeChange = new RemoveVariantTypeChange(variant.Id, variantType2.Id);
         yield return new ChangeWithDependencies(removeVariantTypeChange, [addVariantTypeChange]);
 
-        yield return new ChangeWithDependencies(new MoveVariantWithSenseChange(variant.Id), [addVariantChange, setSenseEntryChange]);
         yield return new ChangeWithDependencies(new MoveComponentWithSenseChange(complexFormComponent.Id), [createComplexFormComponentChange, setSenseEntryChange]);
         var customFieldChanges = new Dictionary<string, CreateCustomFieldDefinitionChange>();
         foreach (var @class in new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence })

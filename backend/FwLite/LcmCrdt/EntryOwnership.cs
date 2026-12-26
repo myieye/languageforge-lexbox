@@ -18,7 +18,7 @@ public static class EntryOwnership
         Sense sense => [(typeof(Entry), sense.EntryId)],
         ExampleSentence example => [(typeof(Sense), example.SenseId)],
         ComplexFormComponent link => [(typeof(Entry), link.ComplexFormEntryId), (typeof(Entry), link.ComponentEntryId)],
-        Variant variant => [(typeof(Entry), variant.VariantEntryId), (typeof(Entry), variant.MainEntryId)],
+        Variant variant => [(typeof(Entry), variant.VariantEntryId), variant.MainSenseId is { } senseId ? (typeof(Sense), senseId) : (typeof(Entry), variant.MainEntryId)],
         UserComment comment => [(typeof(CommentThread), comment.CommentThreadId)],
         CommentThread thread => thread.SubjectType switch
         {

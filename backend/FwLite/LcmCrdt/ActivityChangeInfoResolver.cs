@@ -255,7 +255,7 @@ internal static class ActivityChangeInfoResolver
             AddVariantTypeChange or RemoveVariantTypeChange => TextTarget(TargetLabel(change)),
             // The subject is the variant, so name what it's a variant of
             _ when change.Change.EntityType == typeof(Variant)
-                   && variants.TryGetValue(change.EntityId, out var variant) => EntryTarget(variant.MainEntryId),
+                   && variants.TryGetValue(change.EntityId, out var variant) => EntryTarget(variant.MainSenseId is { } mainSenseId ? senses.GetValueOrDefault(mainSenseId)?.EntryId ?? default : variant.MainEntryId),
             _ => TextTarget(TargetLabel(change))
         };
 
@@ -471,7 +471,7 @@ internal static class ActivityChangeInfoResolver
     {
         if (ids.Count == 0) return [];
         var loaded = await db.Set<Variant>().Where(v => ids.Contains(v.Id))
-            .Select(v => new Variant { Id = v.Id, VariantEntryId = v.VariantEntryId, MainEntryId = v.MainEntryId })
+            .Select(v => new Variant { Id = v.Id, VariantEntryId = v.VariantEntryId, MainEntryId = v.MainEntryId, MainSenseId = v.MainSenseId })
             .ToListAsyncLinqToDB();
         return loaded.ToDictionary(v => v.Id);
     }

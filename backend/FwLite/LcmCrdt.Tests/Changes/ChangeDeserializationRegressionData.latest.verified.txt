@@ -2463,7 +2463,7 @@
   {
     "$type": "AddVariantChange",
     "VariantEntryId": "34f76463-fcc0-7884-215e-6cd837c8fa34",
-    "MainEntryId": "11b89b1f-6e54-8efb-8013-a6f19f41f1dc",
+    "MainEntryId": null,
     "MainSenseId": "1e17bde9-44fb-34a1-8758-bec817a7290e",
     "Types": [
       {
@@ -2548,10 +2548,6 @@
     "$type": "RemoveVariantTypeChange",
     "VariantTypeId": "1d571585-c8b0-6f03-2f42-f61666b9e935",
     "EntityId": "e163dad1-88ae-711f-6863-95e74d11f681"
-  },
-  {
-    "$type": "MoveVariantWithSenseChange",
-    "EntityId": "5f0d2f0e-5d3b-4c55-9b0e-0d1f6f6d2c11"
   },
   {
     "$type": "MoveComponentWithSenseChange",
