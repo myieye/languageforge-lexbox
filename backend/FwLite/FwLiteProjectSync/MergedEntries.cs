@@ -9,17 +9,17 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
     public bool IsEmpty => Entries.Count == 0 && Senses.Count == 0;
 
     /// <summary>
-    /// What somebody merged in FieldWorks. It only shows in what is left: an entry is gone, and those of its senses that aren't are all in one other entry.
-    /// Of a merged sense that is gone, the examples and pictures are in one other sense.
-    /// Moving everything away and then deleting the entry looks the same. That is harmless: FieldWorks's links and texts are compared afterwards in any case,
-    /// and what only the CRDT has (comments, and what was added since) is kept with the senses instead of being deleted.
+    /// What somebody merged in FieldWorks, which keeps no record of it. Moving senses away and deleting the entry looks much the same,
+    /// and then the other entry must not get the texts and links that the CRDT added to the deleted one. So this only takes it for a merge if everything
+    /// that a merge keeps is there: all senses, the headword as a form of the other entry, and the texts. An overlooked merge syncs as moves and a delete.
     /// </summary>
-    public static MergedEntries Find(Entry[] before, Entry[] after)
+    /// <param name="formsOf">the headword and allomorphs of an entry in FieldWorks</param>
+    public static MergedEntries Find(Entry[] before, Entry[] after, Func<Guid, MultiString[]> formsOf)
     {
-        var entryOf = after.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
-        var entryIds = after.Select(e => e.Id).ToHashSet();
-        var goneSenses = before.SelectMany(e => e.Senses).Where(s => !entryOf.ContainsKey(s.Id)).ToArray();
+        var sensesAfter = after.SelectMany(e => e.Senses.Select(s => (Entry: e, Sense: s))).ToDictionary(s => s.Sense.Id);
+        var entriesAfter = after.ToDictionary(e => e.Id);
         Dictionary<Guid, Guid> entries = [], senses = [];
+        var goneSenses = before.SelectMany(e => e.Senses).Where(s => !sensesAfter.ContainsKey(s.Id)).ToArray();
         if (goneSenses.Length > 0)
         {
             var senseOf = after.SelectMany(e => e.Senses)
@@ -28,18 +28,31 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
                 .ToDictionary(p => p.Id, p => p.SenseId);
             foreach (var sense in goneSenses)
             {
-                if (TheOnly(PartsOf(sense).Where(senseOf.ContainsKey).Select(id => senseOf[id])) is { } intoId) senses[sense.Id] = intoId;
+                if (TheOnly(PartsOf(sense).Select(id => senseOf.GetValueOrDefault(id))) is { } intoId && HasTextsOf(sensesAfter[intoId].Sense, sense))
+                    senses[sense.Id] = intoId;
             }
         }
-        foreach (var entry in before.Where(e => !entryIds.Contains(e.Id)))
+        foreach (var entry in before.Where(e => !entriesAfter.ContainsKey(e.Id)))
         {
-            var ids = entry.Senses.Select(s => senses.GetValueOrDefault(s.Id, s.Id)).Where(entryOf.ContainsKey);
-            if (TheOnly(ids.Select(id => entryOf[id])) is { } intoId) entries[entry.Id] = intoId;
+            var kept = entry.Senses.Select(s => senses.GetValueOrDefault(s.Id, s.Id)).Where(sensesAfter.ContainsKey);
+            if (TheOnly(kept.Select(id => sensesAfter[id].Entry.Id)) is not { } intoId) continue;
+            var into = entriesAfter[intoId];
+            var hasAllSenses = entry.Senses.All(s => sensesAfter.ContainsKey(s.Id) || senses.ContainsKey(s.Id) || into.Senses.Any(other => HasTextsOf(other, s)));
+            if (hasAllSenses && HasFormOf(entry, intoId)
+                && MergedTexts.HasAll(into.Note, entry.Note) && MergedTexts.HasAll(into.LiteralMeaning, entry.LiteralMeaning))
+                entries[entry.Id] = intoId;
         }
         return new(entries, senses);
 
         static IEnumerable<Guid> PartsOf(Sense sense) => sense.ExampleSentences.Select(e => e.Id).Concat(sense.Pictures.Select(p => p.Id));
-        static Guid? TheOnly(IEnumerable<Guid> ids) => ids.Distinct().Take(2).ToArray() is [var id] ? id : null;
+        static Guid? TheOnly(IEnumerable<Guid> ids) => ids.Distinct().Take(2).ToArray() is [var id] && id != Guid.Empty ? id : null;
+        // Without any text there is nothing to tell by
+        static bool HasTextsOf(Sense into, Sense sense) =>
+            (sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))
+            && MergedTexts.HasAll(into.Gloss, sense.Gloss) && MergedTexts.HasAll(into.Definition, sense.Definition);
+        // It becomes an allomorph, or fills up the headword when the two don't differ in the first writing system
+        bool HasFormOf(Entry entry, Guid intoId) =>
+            entry.LexemeForm.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && formsOf(intoId).Any(form => MergedTexts.HasAll(form, entry.LexemeForm));
     }
 
     /// <summary>

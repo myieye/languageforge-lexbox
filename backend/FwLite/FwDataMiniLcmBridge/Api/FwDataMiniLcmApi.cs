@@ -1261,6 +1261,13 @@ public class FwDataMiniLcmApi(
                         entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
     }
 
+    /// <summary>The headword form and all allomorphs of an entry</summary>
+    public MultiString[] GetForms(Guid entryId)
+    {
+        var entry = EntriesRepository.GetObject(entryId);
+        return [.. entry.AlternateFormsOS.Prepend(entry.LexemeFormOA).Where(f => f is not null).Select(f => FromLcmMultiString(f.Form))];
+    }
+
     public Task<Entry?> GetEntry(Guid id)
     {
         EntriesRepository.TryGetObject(id, out var lexEntry);

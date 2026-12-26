@@ -94,6 +94,16 @@ internal static class MergedTexts
 
     private static IEnumerable<string> Parts(string text) => text.Split(Separator).Select(part => part.Trim()).Where(part => part.Length > 0);
 
+    /// <summary>Whether each text is in the other ones, as after a merge</summary>
+    public static bool HasAll(MultiString texts, MultiString others) =>
+        others.Values.All(o => string.IsNullOrEmpty(o.Value) || (texts.Values.TryGetValue(o.Key, out var text) && Has(text, o.Value)));
+
+    /// <inheritdoc cref="HasAll(MultiString, MultiString)"/>
+    public static bool HasAll(RichMultiString texts, RichMultiString others) =>
+        others.All(o => o.Value.IsEmpty || (texts.TryGetValue(o.Key, out var text) && Has(text.GetPlainText(), o.Value.GetPlainText())));
+
+    private static bool Has(string text, string other) => text == other || HasWords(text, other);
+
     /// <summary>However the user joined them. "cat" isn't in "cats"</summary>
     private static bool HasWords(string text, string words)
     {
