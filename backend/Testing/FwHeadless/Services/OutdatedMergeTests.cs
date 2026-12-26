@@ -12,8 +12,7 @@ namespace Testing.FwHeadless.Services;
 /// A merge is left unfinished, FwHeadless is rolled back to a version that knows nothing about pending merges and syncs without it,
 /// and is then deployed again. The merge is over by then: its snapshot would make everything that was synced since look like edits in FieldWorks.
 /// </summary>
-[Collection(nameof(SyncSimulationTemplate))]
-public class OutdatedMergeTests(SyncSimulationTemplate template)
+public class OutdatedMergeTests(SyncSimulationTemplate template) : IClassFixture<SyncSimulationTemplate>
 {
     private const string Initial = SyncSimulation.InitialGloss;
 

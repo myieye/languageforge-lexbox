@@ -26,9 +26,6 @@ using SIL.Harmony.Core;
 
 namespace Testing.FwHeadless.Services;
 
-[CollectionDefinition(nameof(SyncSimulationTemplate))]
-public class SyncSimulationCollection : ICollectionFixture<SyncSimulationTemplate>;
-
 /// <summary>A project after its first sync, that every <see cref="SyncSimulation"/> starts from a copy of. Creating it takes seconds.</summary>
 public sealed class SyncSimulationTemplate : IAsyncLifetime
 {
