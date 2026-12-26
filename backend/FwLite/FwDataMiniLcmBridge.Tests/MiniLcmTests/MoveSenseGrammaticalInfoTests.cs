@@ -266,4 +266,47 @@ public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisp
         moved.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
         thirdEntry.SensesOS[0].MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
     }
+
+    /// <summary>Earlier versions left the MSA of a moved subsense in the old entry</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeletingAnMsasEntryOrSense_KeepsTheMsaOfASenseElsewhere(bool deleteEntry)
+    {
+        var noun = await CreatePartOfSpeech("noun");
+        var oldEntry = await CreateEntry(noun);
+        var newEntry = await CreateEntry(await CreatePartOfSpeech("verb"));
+        var moved = newEntry.SensesOS[0];
+        Edit(() => moved.MorphoSyntaxAnalysisRA = oldEntry.SensesOS[0].MorphoSyntaxAnalysisRA);
+        var word = AddTextAnalysis(moved);
+
+        if (deleteEntry) await _api.DeleteEntry(oldEntry.Guid);
+        else await _api.DeleteSense(oldEntry.Guid, oldEntry.SensesOS[0].Guid);
+
+        moved.MorphoSyntaxAnalysisRA.Should().NotBeNull();
+        moved.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
+        moved.MorphoSyntaxAnalysisRA.Owner.Should().Be(newEntry);
+        word.MsaRA.Should().Be(moved.MorphoSyntaxAnalysisRA);
+    }
+
+    /// <summary>liblcm deletes the MSA through the wrong entry, so its own entry would be saved with an MSA that doesn't exist</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeletingTheOnlySenseWithAnMsaElsewhere_LeavesNoDeletedMsa(bool deleteEntry)
+    {
+        var oldEntry = await CreateEntry(await CreatePartOfSpeech("noun"));
+        var newEntry = await CreateEntry(await CreatePartOfSpeech("verb"));
+        Edit(() =>
+        {
+            var msa = _api.Cache.ServiceLocator.GetInstance<IMoStemMsaFactory>().Create();
+            oldEntry.MorphoSyntaxAnalysesOC.Add(msa);
+            return newEntry.SensesOS[0].MorphoSyntaxAnalysisRA = msa;
+        });
+
+        if (deleteEntry) await _api.DeleteEntry(newEntry.Guid);
+        else await _api.DeleteSense(newEntry.Guid, newEntry.SensesOS[0].Guid);
+
+        oldEntry.MorphoSyntaxAnalysesOC.Should().OnlyContain(m => m.IsValidObject);
+    }
 }
