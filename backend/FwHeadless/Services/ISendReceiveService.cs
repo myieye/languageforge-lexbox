@@ -14,6 +14,8 @@ public interface ISendReceiveService
     /// Only about the local copy, so do a Send/Receive or a clone first.
     /// </summary>
     Task<bool> ContainsCommit(FwDataProject project, string commitMessage);
+    /// <summary>Like <see cref="ContainsCommit"/>, but also true if the commit was undone</summary>
+    Task<bool> EverHadCommit(FwDataProject project, string commitMessage);
     Task CommitFile(string filePath, string commitMessage);
     Task InitRepo(string folder);
     Task SwitchBranch(string folder, string branchName, bool createBranch = true, string commitMessage = "");

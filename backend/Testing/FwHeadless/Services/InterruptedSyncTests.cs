@@ -347,6 +347,45 @@ public class InterruptedSyncTests(SyncSimulationTemplate template)
         { null, CrashPoint.AfterUpload, true },
     };
 
+    /// <summary>
+    /// FwData doesn't have the merge any more, so whatever is committed next isn't the merge. If it got the merge's id, the merge would seem
+    /// to have reached FieldWorks, and the next one would undo FW Lite's edits.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFileThatIsUncommittedAfterAClone_IsNotMistakenForTheMerge(bool clonedByAHarmonySync)
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.PullFails);
+        simulation.DeleteRepo();
+        if (clonedByAHarmonySync)
+        {
+            (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+        }
+        else
+        {
+            simulation.Hub.NextContainsCommitFails = true;
+            await simulation.Invoking(s => s.Sync()).Should().ThrowAsync<InvalidOperationException>().WithMessage("hg failed");
+        }
+        simulation.Hub.HasOtherUncommittedFile = true;
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    /// <inheritdoc cref="AFileThatIsUncommittedAfterAClone_IsNotMistakenForTheMerge"/>
+    [Fact]
+    public async Task AFileThatIsUncommittedAfterChorusUndidTheMerge_IsNotMistakenForTheMerge()
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.ValidationFails);
+        // Send/Receive rebuilds the file, and doesn't format it like liblcm
+        await File.AppendAllTextAsync(simulation.FwDataProject.FilePath, "\n");
+        simulation.Hub.HasOtherUncommittedFile = true;
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
     [Fact]
     public async Task RegeneratingTheSnapshot_IsRefusedWhileASyncIsQueued()
     {
