@@ -2136,7 +2136,11 @@ public partial class FwDataMiniLcmApi(
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Entry",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
-            () => DeleteWithEmptiedVariantRefs(lexEntry, lexEntry.AllSenses));
+            () =>
+            {
+                lexEntry.KeepMsasWithinTheirEntries();
+                DeleteWithEmptiedVariantRefs(lexEntry, lexEntry.AllSenses);
+            });
         return Task.CompletedTask;
     }
 
@@ -2469,7 +2473,7 @@ public partial class FwDataMiniLcmApi(
                     {
                         word.MorphRA = form;
                         word.SenseRA = lexSense;
-                        word.MsaRA = lexSense.MorphoSyntaxAnalysisRA ?? msa;
+                        word.MsaRA = lexSense.MorphoSyntaxAnalysisRA ?? (msa is { IsValidObject: true } ? msa : null);
                     }
                     InsertSense(lexEntry, lexSense, between);
                 });
@@ -2535,6 +2539,7 @@ public partial class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                lexSense.Entry.KeepMsasWithinTheirEntries();
                 PromoteSubsenses(lexSense);
                 DeleteWithEmptiedVariantRefs(lexSense, lexSense.AllSenses);
             });

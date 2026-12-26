@@ -53,14 +53,25 @@ public static class MorphoSyntaxExtensions
 
         // before the move, because liblcm deletes an unused MSA through the entry of the sense that used it last
         foreach (var user in senses) KeepMsaWithinItsEntry(user.MorphoSyntaxAnalysisRA);
+        var copies = new List<(ILexSense User, IMoMorphSynAnalysis Msa)>();
         foreach (var users in senses.GroupBy(s => s.MorphoSyntaxAnalysisRA).ToArray())
         {
-            var copy = CopyMsa(users.Key, newEntry);
-            foreach (var user in users) user.MorphoSyntaxAnalysisRA = copy;
+            // liblcm may replace the first by one of the new entry that it takes for equal, and deletes it then
+            var (copy, spare) = (CopyMsa(users.Key, newEntry), CopyMsa(users.Key, newEntry));
+            foreach (var user in users)
+            {
+                user.MorphoSyntaxAnalysisRA = copy;
+                copies.Add((user, spare));
+            }
         }
 
         move();
 
+        foreach (var (user, msa) in copies)
+        {
+            KeepForOtherTextAnalyses(user.MorphoSyntaxAnalysisRA, user);
+            user.MorphoSyntaxAnalysisRA = msa;
+        }
         foreach (var moved in senses) MergeIntoEqualMsa(moved);
         // liblcm clears the MSA of text analyses without a sense when it deletes an unused one
         foreach (var (bundle, bundleSense, user) in textAnalyses)
@@ -68,6 +79,23 @@ public static class MorphoSyntaxExtensions
             // left alone if the move cleared the whole bundle: grammatical info alone would be a leftover
             if (bundle.SenseRA == bundleSense) bundle.MsaRA ??= user.MorphoSyntaxAnalysisRA;
         }
+    }
+
+    /// <summary>For before a delete in this entry, which would otherwise break the MSAs that it shares with other entries</summary>
+    public static void KeepMsasWithinTheirEntries(this ILexEntry entry)
+    {
+        var used = entry.AllSenses.Select(s => s.MorphoSyntaxAnalysisRA).OfType<IMoMorphSynAnalysis>();
+        foreach (var msa in entry.MorphoSyntaxAnalysesOC.Union(used).ToArray()) KeepMsaWithinItsEntry(msa);
+    }
+
+    /// <summary>liblcm deletes the MSA once no sense uses it, and clears it in text analyses. Those that aren't of this sense get a copy.</summary>
+    private static void KeepForOtherTextAnalyses(IMoMorphSynAnalysis msa, ILexSense sense)
+    {
+        if (msa.ReferringObjects.OfType<ILexSense>().Any(user => user != sense)) return;
+        var others = msa.ReferringObjects.OfType<IWfiMorphBundle>().Where(bundle => bundle.SenseRA != sense).ToArray();
+        if (others.Length == 0) return;
+        var copy = CopyMsa(msa, sense.Entry);
+        foreach (var bundle in others) bundle.MsaRA = copy;
     }
 
     /// <summary>

@@ -127,6 +127,43 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         }
     }
 
+    /// <summary>The sense has no grammatical info, but the word does. LibLCM deletes that during the move if nothing else uses it.</summary>
+    [Theory]
+    [InlineData(Target.WithoutSenses, false)]
+    [InlineData(Target.WithoutSenses, true)]
+    [InlineData(Target.AmongItsSubsenses, false)]
+    [InlineData(Target.AmongItsSubsenses, true)]
+    public async Task AWordAnalysedWithAVariant_AndGrammaticalInfoThatItsSenseLacks(Target where, bool anotherSenseUsesIt)
+    {
+        var (sense, targetId, position) = await MovableSense("go", "walk", where);
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        var other = await Api.CreateSense(sense.Entry.Guid, new Sense { Gloss = { { "en", "other" } }, PartOfSpeechId = partOfSpeech.Id });
+        var msa = Senses.GetObject(other.Id).MorphoSyntaxAnalysisRA;
+        var oldEntry = sense.Entry;
+        var variant = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "went" } } });
+        var variantForm = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(variant.Id).LexemeFormOA;
+        var word = AnalyseWordAs(sense, variantForm);
+        Edit(() =>
+        {
+            if (!anotherSenseUsesIt)
+            {
+                msa = Cache.ServiceLocator.GetInstance<IMoStemMsaFactory>().Create();
+                oldEntry.MorphoSyntaxAnalysesOC.Add(msa);
+            }
+            word.MsaRA = msa;
+        });
+        sense.MorphoSyntaxAnalysisRA.Should().BeNull();
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        word.MorphRA.Should().BeSameAs(variantForm);
+        word.SenseRA.Should().BeSameAs(sense);
+        msa.IsValidObject.Should().Be(anotherSenseUsesIt);
+        if (anotherSenseUsesIt) word.MsaRA.Should().BeSameAs(msa);
+        else word.MsaRA.Should().BeNull();
+        oldEntry.MorphoSyntaxAnalysesOC.Should().OnlyContain(m => m.IsValidObject);
+    }
+
     /// <summary>Earlier versions left the form behind when they moved a sense</summary>
     [Fact]
     public async Task ASenseThatReturnsToTheEntryOfItsWordsForm_KeepsIt()
@@ -144,6 +181,116 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         oldEntry.AlternateFormsOS.Should().BeEmpty();
     }
 
+    /// <summary>
+    /// Earlier versions left the grammatical info behind too. LibLCM deletes that through the entry of the sense that used it last,
+    /// which leaves a deleted object in the entry that owns it.
+    /// </summary>
+    [Theory]
+    [InlineData(Target.WithoutSenses)]
+    [InlineData(Target.AfterItsSense)]
+    [InlineData(Target.AmongItsSubsenses)]
+    public async Task SensesWhoseGrammaticalInfoIsInAnotherEntry_TakeItAlong(Target where)
+    {
+        var (sense, targetId, position) = await MovableSense("old", "new", where);
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        AddSubsense(sense.Guid);
+        var subsense = sense.SensesOS[0];
+        var firstEntry = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject((await Api.CreateEntry(new Entry { LexemeForm = { { "en", "first" } } })).Id);
+        Edit(() =>
+        {
+            var msa = Cache.ServiceLocator.GetInstance<IMoStemMsaFactory>().Create();
+            firstEntry.MorphoSyntaxAnalysesOC.Add(msa);
+            msa.PartOfSpeechRA = Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(partOfSpeech.Id);
+            sense.MorphoSyntaxAnalysisRA = msa;
+            subsense.MorphoSyntaxAnalysisRA = msa;
+        });
+        sense.MorphoSyntaxAnalysisRA.Owner.Should().BeSameAs(firstEntry);
+        var words = new[] { AnalyseWordAs(sense), AnalyseWordAs(subsense) };
+
+        foreach (var moved in new[] { sense, subsense })
+        {
+            await Api.MoveSense(targetId, moved.Guid, position, MoveKind.Reparent);
+
+            moved.Entry.Guid.Should().Be(targetId);
+            foreach (var user in new[] { sense, subsense }) user.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(partOfSpeech.Id);
+            moved.MorphoSyntaxAnalysisRA.Owner.Should().BeSameAs(moved.Entry);
+            words.Select(w => w.MsaRA).Should().Equal(sense.MorphoSyntaxAnalysisRA, subsense.MorphoSyntaxAnalysisRA);
+            firstEntry.MorphoSyntaxAnalysesOC.Should().OnlyContain(msa => msa.IsValidObject);
+        }
+    }
+
+    /// <summary>LibLCM takes grammatical info for equal that differs in what FW Lite doesn't show</summary>
+    [Theory]
+    [InlineData(Target.BeforeItsSense, false)]
+    [InlineData(Target.BeforeItsSense, true)]
+    [InlineData(Target.AfterItsSense, true)]
+    [InlineData(Target.AmongItsSubsenses, false)]
+    [InlineData(Target.AmongItsSubsenses, true)]
+    public async Task GrammaticalInfoWithAnotherStratum_IsKept(Target where, bool isSubsense)
+    {
+        var (sense, targetId, position) = await MovableSense("old", "new", where);
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        var present = Senses.GetObject((position.Previous ?? position.Next)!.Value);
+        if (isSubsense)
+        {
+            var parent = await Api.CreateSense(sense.Entry.Guid, new Sense { Gloss = { { "en", "parent" } } });
+            Edit(() => Senses.GetObject(parent.Id).SensesOS.Add(sense));
+        }
+        foreach (var user in new[] { sense, present }) await Api.SetSensePartOfSpeech(user.Guid, partOfSpeech.Id);
+        IMoStratum stratum = null!;
+        Edit(() =>
+        {
+            stratum = Cache.ServiceLocator.GetInstance<IMoStratumFactory>().Create();
+            Cache.LangProject.MorphologicalDataOA.StrataOS.Add(stratum);
+            ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).StratumRA = stratum;
+        });
+        var presentMsa = present.MorphoSyntaxAnalysisRA;
+        var word = AnalyseWordAs(sense);
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).StratumRA.Should().BeSameAs(stratum);
+        word.MsaRA.Should().BeSameAs(sense.MorphoSyntaxAnalysisRA);
+        present.MorphoSyntaxAnalysisRA.Should().BeSameAs(presentMsa);
+        ((IMoStemMsa)presentMsa).StratumRA.Should().BeNull();
+        sense.Entry.MorphoSyntaxAnalysesOC.Should().HaveCount(2).And.Contain([presentMsa, sense.MorphoSyntaxAnalysisRA]);
+    }
+
+    /// <summary>LibLCM gives the sense the grammatical info of that word, and deletes it when the sense gets its own back</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWordOfTheNewEntryWithSimilarGrammaticalInfo_KeepsThat(bool isEqual)
+    {
+        var (sense, targetId, position) = await MovableSense("old", "new", Target.AfterItsSense);
+        var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        await Api.SetSensePartOfSpeech(sense.Guid, partOfSpeech.Id);
+        var target = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(targetId);
+        var word = AnalyseWordAs(target.SensesOS[0]);
+        IMoStratum stratum = null!;
+        Edit(() =>
+        {
+            stratum = Cache.ServiceLocator.GetInstance<IMoStratumFactory>().Create();
+            Cache.LangProject.MorphologicalDataOA.StrataOS.Add(stratum);
+            var msa = Cache.ServiceLocator.GetInstance<IMoStemMsaFactory>().Create();
+            target.MorphoSyntaxAnalysesOC.Add(msa);
+            msa.PartOfSpeechRA = ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).PartOfSpeechRA;
+            msa.StratumRA = stratum;
+            if (isEqual) ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).StratumRA = stratum;
+            word.SenseRA = null;
+            word.MsaRA = msa;
+        });
+
+        await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
+
+        word.MsaRA.Should().NotBeNull();
+        word.MsaRA.Owner.Should().BeSameAs(target);
+        word.MsaRA.GetPartOfSpeechId().Should().Be(partOfSpeech.Id);
+        ((IMoStemMsa)word.MsaRA).StratumRA.Should().BeSameAs(stratum);
+        ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).StratumRA.Should().BeSameAs(isEqual ? stratum : null);
+        target.MorphoSyntaxAnalysesOC.Should().HaveCount(isEqual ? 1 : 2);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -154,6 +301,9 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         var entries = new List<ILexEntry>();
         var order = new Dictionary<Guid, List<Guid>>();
         var words = new List<(IWfiMorphBundle Word, ILexSense Sense, IMoForm? Variant)>();
+        var grammaticalInfo = new Dictionary<ILexSense, string>();
+        // Earlier versions left the grammatical info of a moved subsense in the old entry
+        var hasInfoElsewhere = new HashSet<ILexSense>();
         var verb = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
         var variant = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "variant" } } });
         var variantForm = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(variant.Id).LexemeFormOA;
@@ -171,7 +321,14 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
             order[entry.Id] = [.. entry.Senses.Select(s => s.Id)];
             foreach (var sense in entry.Senses.Select(s => Senses.GetObject(s.Id)))
             {
-                if (random.Next(2) == 0) await Api.SetSensePartOfSpeech(sense.Guid, verb.Id);
+                if (random.Next(2) == 0) Edit(() => sense.MorphoSyntaxAnalysisRA = CreateGrammaticalInfo(sense.Entry, verb.Id, random));
+                // As in FieldWorks, where equal ones are shared
+                var shared = sense.Entry.SensesOS[0].MorphoSyntaxAnalysisRA;
+                if (random.Next(2) == 0 && shared is not null) Edit(() => sense.MorphoSyntaxAnalysisRA = shared);
+                if (random.Next(8) == 0 && entries[0].SensesOS[0].MorphoSyntaxAnalysisRA is { } elsewhere && sense.Entry != entries[0])
+                    Edit(() => sense.MorphoSyntaxAnalysisRA = elsewhere);
+                if (sense.MorphoSyntaxAnalysisRA is { } info && info.Owner != sense.Entry) hasInfoElsewhere.Add(sense);
+                grammaticalInfo[sense] = Describe(sense.MorphoSyntaxAnalysisRA);
                 words.Add((AnalyseWordAs(sense), sense, null));
                 if (random.Next(3) == 0) words.Add((AnalyseWordAs(sense, variantForm), sense, variantForm));
             }
@@ -191,6 +348,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
 
             await Api.MoveSense(target, senseId, position, MoveKind.Reparent);
 
+            hasInfoElsewhere.Remove(Senses.GetObject(senseId));
             foreach (var entry in entries) entry.AllSenses.Select(s => s.Guid).Should().Equal(order[entry.Guid]);
             foreach (var (word, sense, form) in words)
             {
@@ -199,11 +357,64 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
                 if (form is not null) word.MorphRA.Should().BeSameAs(form);
                 else word.MorphRA.Owner.Should().BeSameAs(sense.Entry);
                 word.MsaRA.Should().BeSameAs(sense.MorphoSyntaxAnalysisRA);
-                if (word.MsaRA is not null) word.MsaRA.Owner.Should().BeSameAs(sense.Entry);
             }
+            foreach (var (sense, expected) in grammaticalInfo)
+            {
+                Describe(sense.MorphoSyntaxAnalysisRA).Should().Be(expected);
+                if (sense.MorphoSyntaxAnalysisRA is { } msa && !hasInfoElsewhere.Contains(sense)) msa.Owner.Should().BeSameAs(sense.Entry);
+            }
+            foreach (var entry in entries) entry.MorphoSyntaxAnalysesOC.Should().OnlyContain(msa => msa.IsValidObject && msa.ReferringObjects.Count > 0);
             foreach (var entry in entries) entry.AllAllomorphs.Select(f => f.Form.VernacularDefaultWritingSystem.Text).Should().OnlyHaveUniqueItems();
         }
     }
+
+    /// <summary>One of the four kinds, with something besides the part of speech that FW Lite doesn't show</summary>
+    private IMoMorphSynAnalysis CreateGrammaticalInfo(ILexEntry entry, Guid partOfSpeechId, Random random)
+    {
+        var services = Cache.ServiceLocator;
+        var partOfSpeech = services.GetInstance<IPartOfSpeechRepository>().GetObject(partOfSpeechId);
+        var strata = Cache.LangProject.MorphologicalDataOA.StrataOS;
+        if (strata.Count == 0) strata.Add(services.GetInstance<IMoStratumFactory>().Create());
+        if (partOfSpeech.AffixSlotsOC.Count == 0) partOfSpeech.AffixSlotsOC.Add(services.GetInstance<IMoInflAffixSlotFactory>().Create());
+        IMoMorphSynAnalysis msa = random.Next(4) switch
+        {
+            0 => services.GetInstance<IMoStemMsaFactory>().Create(),
+            1 => services.GetInstance<IMoInflAffMsaFactory>().Create(),
+            2 => services.GetInstance<IMoDerivAffMsaFactory>().Create(),
+            _ => services.GetInstance<IMoUnclassifiedAffixMsaFactory>().Create(),
+        };
+        entry.MorphoSyntaxAnalysesOC.Add(msa);
+        var more = random.Next(2) == 0;
+        switch (msa)
+        {
+            case IMoStemMsa stem:
+                stem.PartOfSpeechRA = partOfSpeech;
+                if (more) stem.StratumRA = strata[0];
+                break;
+            case IMoInflAffMsa inflectional:
+                inflectional.PartOfSpeechRA = partOfSpeech;
+                if (more) inflectional.SlotsRC.Add(partOfSpeech.AffixSlotsOC.First());
+                break;
+            case IMoDerivAffMsa derivational:
+                derivational.FromPartOfSpeechRA = partOfSpeech;
+                if (more) derivational.ToPartOfSpeechRA = partOfSpeech;
+                break;
+            case IMoUnclassifiedAffixMsa unclassified:
+                if (more) unclassified.PartOfSpeechRA = partOfSpeech;
+                break;
+        }
+        return msa;
+    }
+
+    private static string Describe(IMoMorphSynAnalysis? msa) => msa switch
+    {
+        null => "none",
+        IMoStemMsa stem => $"stem {stem.PartOfSpeechRA?.Guid} {stem.StratumRA?.Guid}",
+        IMoInflAffMsa inflectional => $"inflectional {inflectional.PartOfSpeechRA?.Guid} {inflectional.SlotsRC.Count}",
+        IMoDerivAffMsa derivational => $"derivational {derivational.FromPartOfSpeechRA?.Guid} {derivational.ToPartOfSpeechRA?.Guid}",
+        IMoUnclassifiedAffixMsa unclassified => $"unclassified {unclassified.PartOfSpeechRA?.Guid}",
+        _ => throw new NotSupportedException(msa.ClassName),
+    };
 
     private ILexSenseRepository Senses => Cache.ServiceLocator.GetInstance<ILexSenseRepository>();
 
