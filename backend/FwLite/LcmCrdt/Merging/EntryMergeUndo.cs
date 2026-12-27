@@ -21,6 +21,8 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     private readonly HashSet<Guid> _restoredIds = [merged.Id];
     /// <summary>The senses that another one was combined into which can't come back. Its texts must stay there</summary>
     private readonly HashSet<Guid> _keepsTexts = [];
+    /// <summary>The senses that were deleted with the remaining entry, and come back</summary>
+    private readonly List<Guid> _deletedWithEntry = [];
     /// <summary>The model before each of these was deleted</summary>
     private readonly Dictionary<Guid, ModelAtCommit?> _beforeDelete = [];
 
@@ -44,6 +46,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         var senseIds = _changes.OfType<RepointChange<Sense>>().Select(c => c.EntityId).ToArray();
         _changes.AddRange((await repo.GetComponentIdsOfSenses(senseIds)).Except(old.Select(o => o.Id)).Select(id => new MoveComponentWithSenseChange(id)));
         foreach (var thread in old.OfType<CommentThread>()) await PutBack(thread);
+        foreach (var senseId in _deletedWithEntry) await RestoreLaterContents(senseId);
         return ([.. _changes], _otherEntryIds);
     }
 
@@ -138,7 +141,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
                 // The move deletes it again if its own entry can't come back
                 _changes.Add(new JsonPatchChange<Sense>(old.Id, new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)));
                 _changes.Add(new MoveSenseToEntryChange(old.Id, old.EntryId, old.Order));
-                await RestoreLaterContents(old.Id, (await BeforeDelete(await Follow(old.EntryId)))!);
+                _deletedWithEntry.Add(old.Id);
             }
             else if (await IsWhereItWent(now.EntryId, old.EntryId))
             {
@@ -181,12 +184,15 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         _otherEntryIds.Add(into.EntryId);
     }
 
-    /// <summary>What somebody added to the sense, moved there or linked to it after the merge</summary>
-    private async Task RestoreLaterContents(Guid senseId, ModelAtCommit beforeDelete)
+    /// <summary>What somebody added to the sense, moved there or linked to it after the merge. All else is where it belongs by now</summary>
+    private async Task RestoreLaterContents(Guid senseId)
     {
+        if (await BeforeDelete(senseId) is not { } beforeDelete) return;
+        var restored = _changes.Select(c => c.EntityId).ToHashSet();
         await foreach (var snapshot in beforeDelete.WhereReferences(senseId))
         {
-            if (await before.GetSnapshot(snapshot.EntityId) is { EntityIsDeleted: false } old && old.References.Contains(senseId)) continue;
+            // Another undo can have brought it back elsewhere
+            if (restored.Contains(snapshot.EntityId) || await Now<IObjectWithId>(snapshot.EntityId) is not null) continue;
             switch (snapshot.Entity.DbObject)
             {
                 case ExampleSentence example: Restore(example.Id, senseId, example.Order); break;

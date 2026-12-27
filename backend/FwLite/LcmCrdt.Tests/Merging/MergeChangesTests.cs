@@ -567,6 +567,35 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("A(a1#ta+pa) C() D() C>A D~a1");
     }
 
+    /// <summary>The merge also combined a2 with a1, so what a2 had was in a1 when B was deleted</summary>
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_GivesACombinedMeaningItsOwnBack()
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("a2", "A"), Example("e2", "a2"), new AddEntryComponentChange(Id("D>a2"), 1, Id("D"), Id("A"), Id("a2")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a2", "a1")));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A(a1#ta:ea+pa a2:e2) C() D() C>A D>a2 D~a1");
+    }
+
+    /// <summary>C was merged into B as well, and c1 combined with a1</summary>
+    [Theory]
+    [InlineData("C", "A")]
+    [InlineData("A", "C")]
+    public async Task Undo_AfterTheOtherWordWasDeleted_OfTwoMerges(string undoneFirst, string undoneLast)
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("c1", "C"), Example("ec", "c1"), new AddEntryComponentChange(Id("D>c1"), 1, Id("D"), Id("C"), Id("c1")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("C", "B", ("c1", "a1")));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id(undoneFirst)));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id(undoneLast)));
+        (await Result()).Should().Be("A(a1#ta:ea+pa) C(c1:ec) D() D>c1 D~a1");
+    }
+
     [Fact]
     public async Task Undo_AfterTheOtherWordWasDeleted_RevertsWhatWasChosenForAMeaning()
     {
