@@ -110,7 +110,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
                 if (Random.Next(2) == 0) await LiteDoesSomething(withDeletes);
                 else await FieldWorksDoesSomething(withDeletes);
             }
-            var isKilled = withKills && Random.Next(2) == 0;
+            var isKilled = withKills && (RecoversKilledSyncs || Random.Next(2) == 0);
             if (isKilled) await KilledSync(withDeletes);
             if (withKills && Random.Next(3) == 0)
             {
@@ -255,6 +255,8 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
             var (from, to) = (Pick(entries), Pick(entries));
             if (from.Senses.Count == 0 || from == to) return;
             var sense = Pick(from.Senses);
+            // It came with a merge that the sync hasn't seen, and wouldn't take for one if this went to a third word
+            if (_syncedSensesOf.Any(s => s.Contains(sense.Id) && FwData.EntriesRepository.TryGetObject(Id(s.Key), out _) is false)) return;
             await FwData.MoveSense(to.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
             Log($"FieldWorks moves {Names[sense.Id]} to {Names[to.Id]}");
         }

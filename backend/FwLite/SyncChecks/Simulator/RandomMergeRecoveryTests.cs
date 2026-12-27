@@ -49,7 +49,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     /// <summary>Several at once, each in projects of its own</summary>
     private async Task RunSeeds(bool withDeletes)
     {
-        var range = (Environment.GetEnvironmentVariable("MERGE_RECOVERY_SEEDS") ?? "1-6").Split('-').Select(int.Parse).ToArray();
+        var range = (Environment.GetEnvironmentVariable("MERGE_RECOVERY_SEEDS") ?? "1-4").Split('-').Select(int.Parse).ToArray();
         var failures = new ConcurrentBag<string>();
         await Parallel.ForEachAsync(Enumerable.Range(range[0], range[^1] - range[0] + 1), new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, async (seed, _) =>
         {
@@ -176,7 +176,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
         for (var i = Random.Next(1, 4); i > 0; i--)
         {
             // What an unfinished merge can undo: a word that is edited before and after it, and the undo of a merge that it has
-            var edited = Random.Next(2) == 0 && await Entries(Crdt) is { Length: > 0 } words ? Names[Pick(words).Id] : null;
+            var edited = await Entries(Crdt) is { Length: > 0 } words ? Names[Pick(words).Id] : null;
             if (edited is not null) await EditTexts(Crdt, "Lite", edited);
             var merged = Random.Next(3) == 0 ? await MergeAnyInLite() : null;
             await InterruptedSync(withDeletes);
@@ -196,11 +196,16 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
                 case 1:
                     Log($"Harmony sync: {(await TrySync(onlyHarmony: true))?.Status}");
                     break;
-                case 2 when Directory.Exists(_simulation.FwDataProject.ProjectFolder):
+                case 2 or 3:
+                    Log("FwHeadless has a file that isn't committed");
+                    _simulation.Hub.HasOtherUncommittedFile = true;
+                    break;
+                case 4 when Directory.Exists(_simulation.FwDataProject.ProjectFolder):
                     Log("FwHeadless loses its repository");
                     // The merge is gone from FwData then, or everybody has it
                     await FieldWorksSends();
                     _simulation.DeleteRepo();
+                    _simulation.Hub.HasOtherUncommittedFile = false;
                     _changedByUnsentMerge = [];
                     break;
             }

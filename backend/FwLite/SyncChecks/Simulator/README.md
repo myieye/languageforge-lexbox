@@ -130,7 +130,7 @@ It prints what they did, but doesn't shorten it. It leaves out what is known to 
 
 ## Random merges and the recovery
 
-`RandomMergeRecoveryTests` runs the random merges, undos and edits of `RandomMergeSyncTests` through the real `SyncWorker` and `PendingMergeService`. It stops many of the syncs: after any number of writes, at any step between recording the merge and replacing the snapshot, in any step of a Send/Receive, or because Lexbox is gone. Both sides may edit while that sync runs, and before the next one. Between syncs, FwHeadless may start, sync only with Lexbox, or lose its repository. In the end nothing may be lost, both sides must be the same, and the next sync must have nothing to do.
+`RandomMergeRecoveryTests` runs the random merges, undos and edits of `RandomMergeSyncTests` through the real `SyncWorker` and `PendingMergeService`. It stops many of the syncs: after any number of writes, at any step between recording the merge and replacing the snapshot, in any step of a Send/Receive, or because Lexbox is gone. Both sides may edit while that sync runs, and before the next one. Between syncs, FwHeadless may start, sync only with Lexbox, get a file that isn't committed, or lose its repository. In the end nothing may be lost, both sides must be the same, and the next sync must have nothing to do.
 
 ```sh
 MERGE_RECOVERY_SEEDS=100-139 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~RandomMergeRecovery"
