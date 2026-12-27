@@ -1,0 +1,286 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
+using SIL.Harmony.Entities;
+using SIL.Harmony.Sample;
+using SIL.Harmony.Sample.Changes;
+using SIL.Harmony.Sample.Models;
+
+namespace SIL.Harmony.Tests;
+
+/// <summary>
+/// Random histories: devices at three model versions that update (and go back) at different times, a server that only
+/// stores JSON, a sync folder, and a merger (FwHeadless) that is behind for a while and rolled back.
+/// Oracle: whenever FindSkippedChange says complete, the state equals that of the newest app with exactly the same commits.
+/// </summary>
+public class RandomVersionsTests : DataModelTestBase
+{
+    public enum Kind { Listed, Forgotten, Experimental }
+
+    private sealed class FixedList(int version) : JsonConverter<string>
+    {
+        public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var value = reader.GetString()!;
+            for (var newer = version + 1; newer <= 2; newer++)
+                if (value.StartsWith($"new{newer} ")) throw new JsonException($"Unknown value '{value}'");
+            return value;
+        }
+        public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+    }
+
+    private static Action<IServiceCollection> App(int version, Kind kind, bool experimental = false) => services => services.Configure<HarmonyConfig>(config =>
+    {
+        config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
+        config.MaxChangesBetweenSnapshotCheckpoints = 7;
+        config.ConfigureJsonOptions(o => o.Converters.Add(new FixedList(version)));
+        config.ModelVersionBuilder.Clear();
+        config.ModelVersionBuilder.Add(0, "Before", v =>
+        {
+            v.RemoteResourceChanges<MediaMetadata>();
+            foreach (var t in SampleConfig.ChangeTypes.Where(ct => !v.Changes.ContainsKey(ct.Discriminator)
+                                                                  && ct.Discriminator is not (nameof(SetTagChange) or nameof(TagWordChange)))) v.Change(t);
+        });
+        if (version >= 1) config.ModelVersionBuilder.Add(1, "One", v =>
+        {
+            // a build from a branch took number 1 before the release that has tags, which is 2
+            if (kind != Kind.Experimental || experimental) v.Change<SetTagChange>().Change<TagWordChange>();
+            if (kind != Kind.Forgotten) v.Change<SetWordNoteChange>().Change<NewWordChange>().Change<NewDefinitionChange>();
+        });
+        if (version >= 2) config.ModelVersionBuilder.Add(2, "Two", v =>
+        {
+            if (kind == Kind.Experimental) v.Change<SetTagChange>().Change<TagWordChange>();
+            if (kind == Kind.Forgotten) v.Change<SetWordNoteChange>();
+            else v.Change<SetWordNoteChange>().Change<NewWordChange>().Change<NewDefinitionChange>();
+        });
+    });
+
+    private static JsonSerializerOptions Wire(DataModelTestBase app)
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        app.CrdtConfig.ConfigureExternalJsonOptions(options);
+        return options;
+    }
+
+    /// <summary>stores and reads commits as Lexbox does</summary>
+    private sealed class Server
+    {
+        private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+        public Dictionary<Guid, string> Commits { get; } = [];
+        public ISyncable For(DataModelTestBase app) => new Client(this, app);
+
+        private sealed class Client(Server server, DataModelTestBase app) : ISyncable
+        {
+            public Task<Commit[]> AddRangeFromSync(IEnumerable<Commit> commits)
+            {
+                var received = JsonSerializer.Deserialize<ServerCommit[]>(JsonSerializer.Serialize(commits.ToArray(), Wire(app)), Json)!;
+                foreach (var c in received) server.Commits.TryAdd(c.Id, JsonSerializer.Serialize(c, Json));
+                return Task.FromResult(commits.ToArray());
+            }
+            public Task<SyncState> GetSyncState() => Task.FromResult(new SyncState(new Dictionary<Guid, long>()));
+            public async Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads)
+            {
+                var have = (await app.DbContext.Commits.Select(c => c.Id).ToArrayAsync()).ToHashSet();
+                var missing = server.Commits.Where(c => !have.Contains(c.Key)).Select(c => JsonSerializer.Deserialize<Commit>(c.Value, Wire(app))!).ToArray();
+                return new ChangesResult<Commit>(missing, await GetSyncState());
+            }
+            public Task<SyncResults> SyncWith(ISyncable remoteModel) => throw new NotSupportedException();
+            public Task SyncMany(ISyncable[] remotes) => throw new NotSupportedException();
+            public ValueTask<bool> ShouldSync() => new(true);
+        }
+    }
+
+    private sealed class Device
+    {
+        public required string Name;
+        public required DataModelTestBase App;
+        public int Version;
+        public bool Experimental;
+        public Guid Client = Guid.NewGuid();
+    }
+
+    private static async Task<string> State(DataModelTestBase app)
+    {
+        app.DbContext.ChangeTracker.Clear();
+        var rows = new List<string>();
+        await foreach (var s in app.DataModel.GetLatestSnapshots())
+            rows.Add($"{s.EntityId} {s.CommitId} {s.EntityIsDeleted} {JsonSerializer.Serialize(s.Entity.DbObject, s.Entity.DbObject.GetType())}");
+        rows.Sort(StringComparer.Ordinal);
+        return string.Join('\n', rows)
+               + "\nW" + JsonSerializer.Serialize(await app.DbContext.Set<Word>().AsNoTracking().OrderBy(w => w.Id).ToArrayAsync())
+               + "\nT" + JsonSerializer.Serialize(await app.DbContext.Set<Tag>().AsNoTracking().OrderBy(w => w.Id).ToArrayAsync())
+               + "\nD" + JsonSerializer.Serialize(await app.DbContext.Set<Definition>().AsNoTracking().OrderBy(d => d.Id).ToArrayAsync());
+    }
+
+    private static async Task<string> Ideal(DataModelTestBase app, Kind kind)
+    {
+        await using var newest = new DataModelTestBase(configure: App(2, kind));
+        await newest.DataModel.ReconcileModelVersions();
+        var json = JsonSerializer.Serialize((await app.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient, Wire(app));
+        await newest.AddCommitsViaSync(JsonSerializer.Deserialize<Commit[]>(json, Wire(newest))!);
+        return await State(newest);
+    }
+
+    [Theory]
+    [InlineData(Kind.Listed, 1, 40)]
+    [InlineData(Kind.Forgotten, 1000, 40)]
+    [InlineData(Kind.Experimental, 2000, 40)]
+    public async Task EverybodyEndsUpEqual(Kind kind, int firstSeed, int count)
+    {
+        List<string> failures = [];
+        int skipped = 0, complete = 0;
+        if (int.TryParse(Environment.GetEnvironmentVariable("ROUNDS"), out var rounds)) count = rounds;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SHIFT"), out var shift)) firstSeed += shift;
+        for (var seed = firstSeed; seed < firstSeed + count; seed++)
+        {
+            try
+            {
+                var (s, c) = await Round(kind, seed);
+                skipped += s;
+                complete += c;
+            }
+            catch (Exception e)
+            {
+                failures.Add($"seed {seed}: {e.GetType().Name} {e.Message[..Math.Min(e.Message.Length, 700)]} {e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("RandomVersions"))}");
+            }
+        }
+        failures.Should().BeEmpty("{0} of {1} failed", failures.Count, count);
+        TestContext.Current.TestOutputHelper!.WriteLine($"{kind}: {count} histories, merges blocked {skipped}, allowed {complete}");
+        skipped.Should().BeGreaterThan(0);
+        complete.Should().BeGreaterThan(0);
+    }
+
+    private static async Task<(int, int)> Round(Kind kind, int seed)
+    {
+        var random = new Random(seed);
+        var time = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var server = new Server();
+        var folder = Directory.CreateTempSubdirectory("harmony-random-");
+        List<Device> devices = [];
+        int blocked = 0, allowed = 0;
+        try
+        {
+            async Task<Device> New(string name, int version, bool experimental = false)
+            {
+                var device = new Device { Name = name, Version = version, Experimental = experimental, App = new DataModelTestBase(configure: App(version, kind, experimental)) };
+                await device.App.DataModel.ReconcileModelVersions();
+                devices.Add(device);
+                return device;
+            }
+            await New("a", 0);
+            await New("b", kind == Kind.Experimental ? 1 : 0, kind == Kind.Experimental);
+            await New("c", random.Next(0, 3));
+            await New("d", random.Next(0, 3));
+            var merger = await New("merger", 0);
+
+            async Task Move(Device device, int version)
+            {
+                var old = device.App;
+                device.Version = version;
+                device.Experimental = false;
+                device.App = old.ForkDatabase(App(version, kind));
+                await device.App.DataModel.ReconcileModelVersions();
+                await old.DisposeAsync();
+            }
+
+            string Value(Device d, int i) => random.Next(3) == 0 && d.Version > 0 ? $"new{random.Next(1, d.Version + 1)} {i}" : $"text {i}";
+
+            async Task Write(Device d, int i)
+            {
+                var words = await d.App.DbContext.Set<Word>().AsNoTracking().Select(w => w.Id).ToArrayAsync();
+                var tags = await d.App.DbContext.Set<Tag>().AsNoTracking().Select(w => w.Id).ToArrayAsync();
+                Array.Sort(words);
+                Array.Sort(tags);
+                Guid Word() => words[random.Next(words.Length)];
+                List<IChange> changes = [];
+                for (var n = random.Next(1, 4); n > 0; n--)
+                {
+                    changes.Add((words.Length == 0 ? 0 : random.Next(kind == Kind.Experimental ? d.Experimental || d.Version == 2 ? 11 : 8 : d.Version > 0 ? 11 : 8)) switch
+                    {
+                        0 or 1 => new NewWordChange(Guid.NewGuid(), $"word {i}", Value(d, i), words.Length > 0 && random.Next(3) == 0 ? Word() : null),
+                        2 => new SetWordTextChange(Word(), $"renamed {i}"),
+                        3 => new NewDefinitionChange(Guid.NewGuid()) { WordId = Word(), Text = Value(d, i), Order = i, PartOfSpeech = "noun" },
+                        4 when random.Next(2) == 0 => new DeleteChange<Word>(Word()),
+                        8 => new SetTagChange(Guid.NewGuid(), $"tag {i} {n}"),
+                        9 or 10 when tags.Length > 0 => new TagWordChange(new WordTag { Id = Guid.NewGuid(), WordId = Word(), TagId = tags[random.Next(tags.Length)] }),
+                        _ => new SetWordNoteChange(Word(), Value(d, i))
+                    });
+                }
+                // clocks differ by some minutes, so what arrives isn't always the newest
+                time = time.AddMinutes(1);
+                // but a device's own time is always after everything that it has
+                var last = await d.App.DbContext.Commits.AsNoTracking().DefaultOrderDescending().FirstOrDefaultAsync();
+                var now = time.AddMinutes(random.Next(-5, 1)).AddSeconds(devices.IndexOf(d));
+                if (last is not null && last.DateTime >= now) now = last.DateTime.AddMilliseconds(1);
+                await d.App.WriteChange(d.Client, now, changes);
+            }
+
+            async Task Sync(Device d)
+            {
+                if (d != merger && random.Next(3) == 0)
+                    await d.App.DataModel.SyncWith(new JsonSyncable(folder, d.App.CrdtConfig.JsonSerializerOptions,
+                        new SyncService(d.App.CrdtConfig.JsonSerializerOptions), NullLogger.Instance));
+                else await d.App.DataModel.SyncWith(server.For(d.App));
+            }
+
+            async Task Check(Device d)
+            {
+                if (await d.App.DataModel.FindSkippedChange() is not null) { blocked++; return; }
+                allowed++;
+                (await State(d.App)).Should().Be(await Ideal(d.App, kind), $"{d.Name} at {d.Version} says that it is complete");
+            }
+
+            for (var step = 0; step < 60; step++)
+            {
+                var d = devices[random.Next(devices.Count)];
+                switch (random.Next(12))
+                {
+                    case < 5: await Write(d, step); break;
+                    case < 9: await Sync(d); break;
+                    case 9 when d.Experimental: break;
+                    case 9 when d.Version < 2: await Move(d, random.Next(d.Version + 1, 3)); break;
+                    case 9 when random.Next(3) == 0: await Move(d, random.Next(0, 2)); break;
+                    default:
+                        await Sync(merger);
+                        await Check(merger);
+                        break;
+                }
+            }
+
+            if (devices.Find(d => d.Experimental) is { } experiment)
+            {
+                await experiment.App.DataModel.SyncWith(server.For(experiment.App));
+                devices.Remove(experiment);
+                await experiment.App.DisposeAsync();
+            }
+            foreach (var d in devices.Where(d => d.Version < 2)) await Move(d, 2);
+            for (var i = 0; i < 2; i++)
+                foreach (var d in devices)
+                {
+                    await d.App.DataModel.SyncWith(new JsonSyncable(folder, d.App.CrdtConfig.JsonSerializerOptions,
+                        new SyncService(d.App.CrdtConfig.JsonSerializerOptions), NullLogger.Instance));
+                    await d.App.DataModel.SyncWith(server.For(d.App));
+                }
+            var ideal = await Ideal(merger.App, kind);
+            foreach (var d in devices)
+            {
+                (await d.App.DataModel.FindSkippedChange()).Should().BeNull();
+                (await State(d.App)).Should().Be(ideal, $"{d.Name} is up to date");
+                await using var rebuilt = d.App.ForkDatabase();
+                await rebuilt.DataModel.RegenerateSnapshots();
+                (await State(rebuilt)).Should().Be(ideal);
+            }
+            return (blocked, allowed);
+        }
+        finally
+        {
+            foreach (var d in devices) await d.App.DisposeAsync();
+            folder.Delete(true);
+        }
+    }
+}
