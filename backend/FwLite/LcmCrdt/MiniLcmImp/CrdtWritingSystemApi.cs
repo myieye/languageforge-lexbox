@@ -33,7 +33,7 @@ public class CrdtWritingSystemApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
         var wsType = writingSystem.Type;
         var exists = await repo.WritingSystems.AnyAsync(ws => ws.WsId == writingSystem.WsId && ws.Type == wsType);
         if (exists) throw new DuplicateObjectException($"Writing system '{writingSystem.WsId.Code}' ({wsType}) already exists");
-        var betweenIds = between is null ? null : await between.MapAsync(async wsId => wsId is null ? null : (await repo.GetWritingSystem(wsId.Value, wsType))?.Id);
+        var betweenIds = between is null ? null : await between.MapAsync(async wsId => wsId is null ? null : (await repo.GetWritingSystem(wsId.Value, wsType))?.Id ?? OrderPicker.Gone);
         var placement = await OrderPicker.Place(repo.WritingSystems.Where(ws => ws.Type == wsType), entityId, betweenIds);
         await harmonyChangeWriter.AddChanges([new CreateWritingSystemChange(writingSystem, entityId, placement.Order), .. placement.MovedChanges<WritingSystem>()]);
         return await repo.GetWritingSystem(writingSystem.WsId, wsType) ?? throw NotFoundException.ForWs(writingSystem);
@@ -58,7 +58,7 @@ public class CrdtWritingSystemApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         var ws = await repo.GetWritingSystem(id, type) ?? throw NotFoundException.ForWs(id, type);
-        var betweenIds = await between.MapAsync(async wsId => wsId is null ? null : (await repo.GetWritingSystem(wsId.Value, type))?.Id);
+        var betweenIds = await between.MapAsync(async wsId => wsId is null ? null : (await repo.GetWritingSystem(wsId.Value, type))?.Id ?? OrderPicker.Gone);
         var placement = await OrderPicker.Place(repo.WritingSystems.Where(s => s.Type == type), ws.Id, betweenIds);
         await harmonyChangeWriter.AddChanges([new SetOrderChange<WritingSystem>(ws.Id, placement.Order), .. placement.MovedChanges<WritingSystem>()]);
     }

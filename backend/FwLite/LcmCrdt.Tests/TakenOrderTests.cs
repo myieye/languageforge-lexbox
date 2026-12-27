@@ -64,6 +64,32 @@ public class TakenOrderTests : IAsyncLifetime
         Guid? Id(int? index) => index is null ? null : _senseIds[index.Value];
     }
 
+    /// <summary>A deleted neighbour isn't the same as none: the component stays beside the other one.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AComponentWhoseOneNeighbourWasDeleted_StaysBesideTheOther(bool nextIsGone)
+    {
+        var complexForm = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
+        var components = new List<ComplexFormComponent>();
+        for (var i = 0; i < 6; i++)
+        {
+            var component = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = $"component {i}" } });
+            components.Add(await _fixture.Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, component)));
+        }
+        var (moved, gone) = nextIsGone ? (components[5], components[1]) : (components[0], components[4]);
+        // so that "previous + 1" and "next - 1" are taken
+        await Add(nextIsGone
+            ? new LcmCrdt.Changes.SetOrderChange<ComplexFormComponent>(components[2].Id, 2)
+            : new LcmCrdt.Changes.SetOrderChange<ComplexFormComponent>(components[3].Id, 5));
+        await _fixture.Api.DeleteComplexFormComponent(gone);
+
+        await _fixture.Api.SubmitMoveComplexFormComponent(moved, nextIsGone ? new(components[0], gone) : new(gone, components[5]));
+
+        (await _fixture.Api.GetEntry(complexForm.Id))!.Components.Select(c => components.FindIndex(x => x.Id == c.Id))
+            .Should().Equal(nextIsGone ? [0, 5, 2, 3, 4] : [1, 2, 3, 0, 5]);
+    }
+
     /// <summary>Both sides can make the same move. The item's own order isn't taken, so the sync leaves it where it is.</summary>
     [Fact]
     public async Task MovingAnItemToWhereItIs_KeepsItsOrder()

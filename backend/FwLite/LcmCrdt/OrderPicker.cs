@@ -6,6 +6,9 @@ namespace LcmCrdt;
 
 public static class OrderPicker
 {
+    /// <summary>For a neighbour that has no id here any more. Null would mean that the item was put first or last.</summary>
+    public static readonly Guid Gone = Guid.Empty;
+
     /// <param name="Order">The order for the placed item.</param>
     /// <param name="Moved">Siblings that need a new order to make room, because no number was left between two of them.</param>
     public record Placement(double Order, (Guid Id, double Order)[] Moved)
@@ -49,10 +52,13 @@ public static class OrderPicker
         if (others.Count == 0) return new(1, []);
         var previous = others.FindIndex(s => s.Id == between?.Previous);
         var next = others.FindIndex(s => s.Id == between?.Next);
+        // An item without a next id was put last, and one without a previous id first. It goes to that end of the list:
+        // beside its one neighbour it could land ahead of siblings that both sides have before it, or between a sense and its subsense,
+        // and FieldWorks would nest it there.
+        // If a neighbour is gone, it goes beside the other one. If both are gone, append.
         // If next was moved before previous, then between is likely not the actual intent, so previous wins.
-        // If both are gone, append.
-        var index = previous >= 0 ? previous + 1
-            : next >= 0 ? next
+        var index = previous >= 0 ? between?.Next is null ? others.Count : previous + 1
+            : next >= 0 ? between?.Previous is null ? 0 : next
             : others.Count;
 
         if (index == 0) return new(others[0].Order - 1, []);

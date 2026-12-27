@@ -58,10 +58,10 @@ public class OrderPickerTests : IAsyncLifetime
         yield return new("no between → append", [1, 2, 3], null, 4);
         // 3. between {null,null} → append after max (async ToListAsync path, distinct from #2)
         yield return new("between {null,null} → append", [1, 2, 3], Between(), 4);
-        // 4. previous only → just after previous (Place: before the next one)
-        yield return new("previous only", [10, 20], Between(previous: 0), 11, ExpectedPlace: 15);
-        // 5. next only → just before next (Place: after the one before it)
-        yield return new("next only", [10, 20], Between(next: 1), 19, ExpectedPlace: 15);
+        // 4. previous only → just after previous (Place: put last)
+        yield return new("previous only", [10, 20], Between(previous: 0), 11, ExpectedPlace: 21);
+        // 5. next only → just before next (Place: put first)
+        yield return new("next only", [10, 20], Between(next: 1), 19, ExpectedPlace: 9);
         // 6. previous < next → midpoint
         yield return new("previous < next → midpoint", [10, 20], Between(previous: 0, next: 1), 15);
         // 7. previous > next (shifted past each other) → revert to previous + 1
@@ -110,6 +110,8 @@ public class OrderPickerTests : IAsyncLifetime
         { "next was moved above previous, previous + 1 is taken", [3, 1, 4], 0, 1, 3.5 },
         { "put first, next - 1 is taken", [3, 2, 1], null, 0, 0 },
         { "put first, next - 1 is taken by the first sibling", [2, 1], null, 0, 0 },
+        { "put last, previous + 1 is free, but not the end", [1, 3, 1.5], 0, null, 4 },
+        { "put first, next - 1 is free, but not the start", [3, 1, 2.5], null, 0, 0 },
         { "the middle is taken", [1, 3, 2], 0, 1, 1.5 },
     };
 
@@ -189,7 +191,7 @@ public class OrderPickerTests : IAsyncLifetime
     [InlineData("1,1,5", 0, 1, "1,[1.25],1.5,5")] // below 2, which is where another device puts an item after them
     [InlineData("2,2", null, 0, "[1],2,2")]
     [InlineData("1,2,3", 0, 2, "1,[1.5],2,3")] // someone else added the middle one
-    [InlineData("1,2,3", 0, null, "1,[1.5],2,3")]
+    [InlineData("1,2,3", 0, null, "1,2,3,[4]")] // put last, and someone else added two
     [InlineData("1,1.0000000000000002,2", 0, 1, "1,[1.125],1.25,2")] // no number in between
     public void Place_MakesRoom(string siblings, int? previous, int? next, string expected)
     {

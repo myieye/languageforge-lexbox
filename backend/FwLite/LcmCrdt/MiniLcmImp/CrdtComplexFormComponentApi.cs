@@ -14,7 +14,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
         var existing = await repo.FindComplexFormComponent(complexFormComponent);
         if (existing is null)
         {
-            var betweenIds = between is null ? null : await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
+            var betweenIds = between is null ? null : await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id ?? OrderPicker.Gone);
             // Always generate a new entity ID — the caller's ID is never used.
             // This aligns with FwData (which ignores the ID entirely) and prevents
             // Harmony duplicate-ID pitfalls during sync.
@@ -58,7 +58,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
             if (tolerateMissing) return; // we can't submit the change, because we don't have an ID to refer to
             throw NotFoundException.ForType<ComplexFormComponent>("missing ID");
         }
-        var betweenIds = await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
+        var betweenIds = await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id ?? OrderPicker.Gone);
         var placement = await OrderPicker.Place(repo.ComplexFormComponents.Where(s => s.ComplexFormEntryId == component.ComplexFormEntryId), id.Value, betweenIds);
         await harmonyChangeWriter.AddChanges([new Changes.SetOrderChange<ComplexFormComponent>(id.Value, placement.Order), .. placement.MovedChanges<ComplexFormComponent>()]);
     }
