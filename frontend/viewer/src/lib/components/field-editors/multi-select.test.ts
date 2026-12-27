@@ -26,13 +26,14 @@ vi.stubGlobal(
 Element.prototype.scrollIntoView ??= () => {};
 
 type Item = {id: string; name: string};
+type Props = {values: Item[]; options: Item[]; readonly?: boolean; sortValuesBy?: 'optionOrder'};
 
 describe('MultiSelect with values that were renamed since they were chosen', () => {
-  let MultiSelect: Component<Record<string, unknown>>;
+  let multiSelect: Component<Props & {idSelector: 'id'; labelSelector: 'name'}>;
   let app: ReturnType<typeof mount> | undefined;
 
   beforeAll(async () => {
-    MultiSelect = (await import('./multi-select.svelte')).default as unknown as typeof MultiSelect;
+    multiSelect = (await import('./multi-select.svelte')).default;
   }, 60_000);
 
   afterEach(() => {
@@ -41,8 +42,8 @@ describe('MultiSelect with values that were renamed since they were chosen', () 
     document.body.innerHTML = '';
   });
 
-  function show(props: {values: Item[]; options: Item[]; readonly?: boolean; sortValuesBy?: string}) {
-    app = mount(MultiSelect, {
+  function show(props: Props) {
+    app = mount(multiSelect, {
       target: document.body,
       props: {idSelector: 'id', labelSelector: 'name', ...props},
     });

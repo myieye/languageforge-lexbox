@@ -31,7 +31,7 @@ test('renamed list items show their new name on a word, deleted ones the name th
       publishIn: [{...publication, name: old}],
       homographNumber: 0,
     }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
-    return {domain: domain.name.en!, publication: publication.name.en!, type: type.name.en!};
+    return {domain: domain.name.en, publication: publication.name.en, type: type.name.en};
   }, MorphTypeKind.Stem);
 
   await projectPage.entriesList.filterByText('qrenamed');
