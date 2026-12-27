@@ -1,0 +1,228 @@
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+index d634d2d51..960cd7e4c 100644
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -1553,7 +1553,7 @@ public class FwDataMiniLcmApi(
+ 
+         // A sense takes its subsenses along, so it can't go between them. Where it already is, is as close as it gets.
+         // (LCM would put it inside itself and then loop forever.)
+-        if ((previousSense ?? nextSense) is { } neighbor && lexSense.AllSenses.Contains(neighbor)) return;
++        if ((previousSense ?? nextSense) is { } neighbor && lexSense.AllSenses.Contains(neighbor)) { System.IO.File.AppendAllText(Environment.GetEnvironmentVariable("HANGLOG") ?? "/dev/null", lexEntry.Guid + "\n"); return; }
+ 
+         // put it back under its parent if that is right above it
+         _separatedParents.Remove(lexSense.Guid, out var separatedParent);
+diff --git a/backend/FwLite/FwLiteProjectSync.Tests/LabSenseOrder.cs b/backend/FwLite/FwLiteProjectSync.Tests/LabSenseOrder.cs
+index 253774699..4df38ac65 100644
+--- a/backend/FwLite/FwLiteProjectSync.Tests/LabSenseOrder.cs
++++ b/backend/FwLite/FwLiteProjectSync.Tests/LabSenseOrder.cs
+@@ -180,6 +180,56 @@ public class LabSenseOrder(ITestOutputHelper output) : IAsyncLifetime
+     }
+     Task<SyncResult> SyncLong(ProjectSnapshot s) => Task.Run(() => _fixture.SyncService.Sync(Crdt, Fw, s)).WaitAsync(TimeSpan.FromMinutes(6));
+ 
++    [Fact]
++    public async Task Find()
++    {
++        var hang = Environment.GetEnvironmentVariable("HANGLOG")!; File.WriteAllText(hang, "");
++        var plan = new List<(Guid E, string Name, Dictionary<string, Guid> Ids, int M, int To, int FwM, int Place, bool At0)>();
++        foreach (var tree in Trees(4).Where(t => t.Contains('('))) for (var m = 0; m < 4; m++) for (var to = 0; to < 4; to++) for (var f = 0; f < 4; f++) for (var place = -1; place < 4; place++) foreach (var at0 in new[] { true, false }) foreach (var rev in new[] { false, true })
++        {
++            if (to == m || place == f) continue;
++            var ids = "abcd".ToDictionary(c => c.ToString(), c => new Guid((rev ? 'e' - c : c - 'a' + 1) + Guid.NewGuid().ToString()[1..]));
++            var copy = new Dictionary<string, Guid>(ids);
++            var x = await CreateWith(tree, copy);
++            plan.Add((x, $"{tree} rev={rev}: Lite {(char)('a' + m)} to {to}, FW {(char)('a' + f)} into {(place < 0 ? "entry" : ((char)('a' + place)).ToString())} {(at0 ? "first" : "last")}", copy, m, to, f, place, at0));
++        }
++        await _fixture.SyncService.Import(Crdt, Fw); var snap = await _fixture.RegenerateAndGetSnapshot();
++        var skip = new HashSet<Guid>();
++        foreach (var c in plan)
++        {
++            var l = "abcd".Select(k => c.Ids[k.ToString()]).ToList(); var s = l[c.M]; l.Remove(s);
++            await Crdt.MoveSense(c.E, s, new BetweenPosition(c.To == 0 ? null : l[c.To - 1], c.To == 3 ? null : l[c.To]));
++            var fs = Fw.SenseRepository.GetObject(c.Ids[((char)('a' + c.FwM)).ToString()]);
++            var p = c.Place < 0 ? Fw.EntriesRepository.GetObject(c.E).SensesOS : Fw.SenseRepository.GetObject(c.Ids[((char)('a' + c.Place)).ToString()]).SensesOS;
++            if (c.Place >= 0 && fs.AllSenses.Any(q => q.SensesOS == p)) { skip.Add(c.E); continue; }
++            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("a", "b", Fw.Cache.ServiceLocator.ActionHandler, () => p.Insert(c.At0 ? 0 : p.Count, fs));
++        }
++        var zero = plan.ToDictionary(c => c.E, c => Parents(Fw.EntriesRepository.GetObject(c.E).AllSenses));
++        await SyncLong(snap); snap = await _fixture.RegenerateAndGetSnapshot();
++        var one = plan.ToDictionary(c => c.E, c => (Tree(c.E), Parents(Fw.EntriesRepository.GetObject(c.E).AllSenses))); var lite = new Dictionary<Guid, string>(); foreach (var c in plan) lite[c.E] = await Orders(c.E);
++        await SyncLong(snap); snap = await _fixture.RegenerateAndGetSnapshot();
++        var hangs = File.ReadAllLines(hang).ToHashSet();
++        foreach (var c in plan)
++        {
++            if (skip.Contains(c.E)) continue;
++            var now = Parents(Fw.EntriesRepository.GetObject(c.E).AllSenses);
++            var lost = now.Where(x => x.Key != ((char)('a' + c.M)).ToString() && x.Key != ((char)('a' + c.FwM)).ToString() && x.Value != one[c.E].Item2[x.Key]).Select(x => x.Key);
++            output.WriteLine($"@@F {c.Name} # {(hangs.Contains(c.E.ToString()) ? "HANG" : "ok")} {(Tree(c.E) != one[c.E].Item1 ? "CHANGED" : "same")} lost[{string.Join(",", lost)}] nested[{string.Join(",", one[c.E].Item2.Where(x => x.Key != ((char)('a' + c.M)).ToString() && x.Value != zero[c.E][x.Key]).Select(x => x.Key))}] | sync1 FW {one[c.E].Item1} Lite {lite[c.E]} | sync2 FW {Tree(c.E)} Lite {await Orders(c.E)}");
++        }
++    }
++    async Task<Guid> CreateWith(string tree, Dictionary<string, Guid> ids)
++    {
++        var entry = await Fw.CreateEntry(new Entry { LexemeForm = { { "en", $"entry {Guid.NewGuid()}" } } });
++        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("a", "b", Fw.Cache.ServiceLocator.ActionHandler, () =>
++        {
++            var owners = new Stack<ILcmOwningSequence<ILexSense>>([Fw.EntriesRepository.GetObject(entry.Id).SensesOS]);
++            foreach (var token in Regex.Matches(tree, @"\w+|[()]").Select(m => m.Value))
++                if (token == "(") owners.Push(owners.Peek().Last().SensesOS); else if (token == ")") owners.Pop();
++                else { var s = Fw.Cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create(ids[token]); owners.Peek().Add(s); s.Gloss.set_String(Fw.Cache.DefaultAnalWs, token); }
++        });
++        return entry.Id;
++    }
++
+     static int Env(string n, int d) => int.TryParse(Environment.GetEnvironmentVariable(n), out var v) ? v : d;
+ 
+     // moves within entries on both sides at once, over several rounds: does it always settle, and equal?
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtComplexFormComponentApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtComplexFormComponentApi.cs
+index ceb929497..4bc73de4e 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtComplexFormComponentApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtComplexFormComponentApi.cs
+@@ -60,7 +60,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
+             throw NotFoundException.ForType<ComplexFormComponent>("missing ID");
+         }
+         var betweenIds = await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
+-        var order = await OrderPicker.PickOrder(repo.ComplexFormComponents.Where(s => s.ComplexFormEntryId == component.ComplexFormEntryId), betweenIds);
++        var order = await OrderPicker.PickOrder(repo.ComplexFormComponents.Where(s => s.ComplexFormEntryId == component.ComplexFormEntryId), betweenIds, id.Value);
+         await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ComplexFormComponent>(id.Value, order));
+     }
+ 
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtExampleSentenceApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtExampleSentenceApi.cs
+index 0306a1ab1..e487b34f4 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtExampleSentenceApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtExampleSentenceApi.cs
+@@ -87,13 +87,13 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
+         {
+             // see MoveSense
+             _ = await GetExampleSentence(repo, entryId, senseId, exampleId) ?? throw NotFoundException.ForType<ExampleSentence>(exampleId);
+-            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ExampleSentence>(exampleId, await PickExampleOrder(repo, senseId, between)));
++            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ExampleSentence>(exampleId, await PickExampleOrder(repo, senseId, exampleId, between)));
+             return;
+         }
+         if (!await repo.ExampleSentences.AnyAsyncEF(e => e.Id == exampleId)) throw NotFoundException.ForType<ExampleSentence>(exampleId);
+         var targetSense = await repo.GetSense(senseId) ?? throw NotFoundException.ForType<Sense>(senseId);
+         CrdtSenseApi.VerifySenseBelongsToEntry(entryId, targetSense);
+-        await harmonyChangeWriter.AddChange(new MoveExampleSentenceToSenseChange(exampleId, senseId, await PickExampleOrder(repo, senseId, between)));
++        await harmonyChangeWriter.AddChange(new MoveExampleSentenceToSenseChange(exampleId, senseId, await PickExampleOrder(repo, senseId, exampleId, between)));
+     }
+ 
+     public async Task SubmitMoveExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId, BetweenPosition position, MoveKind kind = MoveKind.Reorder)
+@@ -104,17 +104,17 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
+             // the example is gone or was reparented on this side: the reorder is moot, skip it
+             var example = await repo.GetExampleSentence(exampleSentenceId);
+             if (example is null || example.SenseId != senseId) return;
+-            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ExampleSentence>(exampleSentenceId, await PickExampleOrder(repo, senseId, position)));
++            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ExampleSentence>(exampleSentenceId, await PickExampleOrder(repo, senseId, exampleSentenceId, position)));
+             return;
+         }
+         // no target checks: a reparented target sense is fine (the example follows it), and so is a deleted one
+         // (the move change then deletes the example, delete wins)
+-        await harmonyChangeWriter.AddChange(new MoveExampleSentenceToSenseChange(exampleSentenceId, senseId, await PickExampleOrder(repo, senseId, position)));
++        await harmonyChangeWriter.AddChange(new MoveExampleSentenceToSenseChange(exampleSentenceId, senseId, await PickExampleOrder(repo, senseId, exampleSentenceId, position)));
+     }
+ 
+-    private static async Task<double> PickExampleOrder(MiniLcmRepository repo, Guid senseId, BetweenPosition between)
++    private static async Task<double> PickExampleOrder(MiniLcmRepository repo, Guid senseId, Guid movedId, BetweenPosition between)
+     {
+-        return await OrderPicker.PickOrder(repo.ExampleSentences.Where(s => s.SenseId == senseId), between);
++        return await OrderPicker.PickOrder(repo.ExampleSentences.Where(s => s.SenseId == senseId), between, movedId);
+     }
+ 
+     public async Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtSenseApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtSenseApi.cs
+index d0ac07d52..a7695b647 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtSenseApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtSenseApi.cs
+@@ -112,11 +112,11 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
+         {
+             // SetOrder doesn't re-parent, so an order picked against another entry's senses would be silently wrong
+             VerifySenseBelongsToEntry(entryId, sense);
+-            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, between)));
++            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, senseId, between)));
+             return;
+         }
+         if (!await repo.Entries.AnyAsyncEF(e => e.Id == entryId)) throw NotFoundException.ForType<Entry>(entryId);
+-        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, between)));
++        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, senseId, between)));
+     }
+ 
+     public async Task SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind = MoveKind.Reorder)
+@@ -127,16 +127,16 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
+             // the sense is gone or was reparented on this side: the reorder is moot, skip it
+             var sense = await repo.GetSense(senseId);
+             if (sense is null || sense.EntryId != entryId) return;
+-            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, position)));
++            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, senseId, position)));
+             return;
+         }
+         // no target check: a deleted target entry is fine, the move change then deletes the sense (delete wins)
+-        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, position)));
++        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, senseId, position)));
+     }
+ 
+-    private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)
++    private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, Guid movedId, BetweenPosition between)
+     {
+-        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between);
++        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between, movedId);
+     }
+ 
+     public async Task DeleteSense(Guid entryId, Guid senseId)
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtWritingSystemApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtWritingSystemApi.cs
+index 9e788772a..a53b73d08 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtWritingSystemApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtWritingSystemApi.cs
+@@ -59,7 +59,7 @@ public class CrdtWritingSystemApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
+         await using var repo = await repoFactory.CreateRepoAsync();
+         var ws = await repo.GetWritingSystem(id, type) ?? throw NotFoundException.ForWs(id, type);
+         var betweenIds = await between.MapAsync(async wsId => wsId is null ? null : (await repo.GetWritingSystem(wsId.Value, type))?.Id);
+-        var order = await OrderPicker.PickOrder(repo.WritingSystems.Where(s => s.Type == type), betweenIds);
++        var order = await OrderPicker.PickOrder(repo.WritingSystems.Where(s => s.Type == type), betweenIds, ws.Id);
+         await harmonyChangeWriter.AddChange(new SetOrderChange<WritingSystem>(ws.Id, order));
+     }
+ }
+diff --git a/backend/FwLite/LcmCrdt/OrderPicker.cs b/backend/FwLite/LcmCrdt/OrderPicker.cs
+index 32b94679e..cc72cb1e6 100644
+--- a/backend/FwLite/LcmCrdt/OrderPicker.cs
++++ b/backend/FwLite/LcmCrdt/OrderPicker.cs
+@@ -5,7 +5,8 @@ namespace LcmCrdt;
+ 
+ public static class OrderPicker
+ {
+-    public static async Task<double> PickOrder<T>(IQueryable<T> siblings, BetweenPosition? between = null)
++    /// <param name="movedId">The item that is moved, if it is one of the siblings already. Its own order isn't taken.</param>
++    public static async Task<double> PickOrder<T>(IQueryable<T> siblings, BetweenPosition? between = null, Guid? movedId = null)
+         where T : class, IOrderableNoId, IObjectWithId//this is weird, but WritingSystems should not be IOrderable, because that won't work with FW data, but they have Ids when working with CRDTs
+     {
+         // a common case that we can optimize by not querying whole objects
+@@ -35,18 +36,26 @@ public static class OrderPicker
+             // so we revert to only using previous
+             _ => previous.Order < next.Order ? (previous.Order + next.Order) / 2 : previous.Order + 1,
+         };
+-        if (!items.Any(item => item.Order == order)) return order;
++        var pick = Environment.GetEnvironmentVariable("PICK");
++        if (pick == "develop") return order;
++        if (pick == "branch") { movedId = null; nextId ??= Guid.Empty; previousId ??= Guid.Empty; }
++        var taken = items.Where(item => item.Id != movedId).Select(item => item.Order).ToList();
++        if (!taken.Contains(order)) return order;
++        if (pick == "outer" && previous is not null && nextId is null) return taken.Max() + 1;
++        if (pick == "outer" && next is not null && previousId is null) return taken.Min() - 1;
+ 
+-        // nothing could be placed between two siblings with the same order, so go halfway to the nearest one instead
++        // Nothing could be placed between two siblings with the same order, so go halfway to the nearest sibling instead.
++        // Without a next id the item was put last, so it goes after the sibling that has the order. If next was deleted, it stays next to previous.
++        // The same goes for an item that was put first.
+         if (previous is not null)
+         {
+-            var above = items.Select(item => item.Order).Where(o => o > previous.Order).DefaultIfEmpty(order).Min();
+-            return (previous.Order + above) / 2;
++            var lower = nextId is null ? order : previous.Order;
++            return (lower + taken.Where(o => o > lower).DefaultIfEmpty(lower + 2).Min()) / 2;
+         }
+         if (next is not null)
+         {
+-            var below = items.Select(item => item.Order).Where(o => o < next.Order).DefaultIfEmpty(order).Max();
+-            return (below + next.Order) / 2;
++            var upper = previousId is null ? order : next.Order;
++            return (taken.Where(o => o < upper).DefaultIfEmpty(upper - 2).Max() + upper) / 2;
+         }
+         return order;
+     }
