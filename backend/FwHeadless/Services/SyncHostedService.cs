@@ -423,9 +423,10 @@ public class SyncWorker(
     {
         var result = await syncService.Import(crdtApi, fwdataApi);
         logger.LogInformation("Import result, CrdtChanges: {CrdtChanges}", result.CrdtChanges);
+        var lexemeForms = new LexemeFormRecord(fwdataApi.GetLexemeFormIds(), fwdataApi.GetAllomorphIds(), []);
         await fwDataFactory.CloseSavedProjectAsync(fwdataApi.Project);
         // Before the Harmony sync, which could pull changes that aren't in FwData
-        await projectSnapshotService.RegenerateProjectSnapshot(crdtApi, fwdataApi.Project, keepBackup: false);
+        await projectSnapshotService.RegenerateProjectSnapshot(crdtApi, fwdataApi.Project, keepBackup: false, lexemeForms);
         await services.GetRequiredService<CrdtSyncService>().SyncHarmonyProject();
         return new SyncJobResult(result);
     }
@@ -447,7 +448,7 @@ public class SyncWorker(
         {
             using var stampFieldWorks = StampFieldWorks(fork.Services);
             result = await syncService.Sync(fork.Api, fwdataApi, projectSnapshot,
-                beforeSave: async () => pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi));
+                beforeSave: async lexemeForms => pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi, lexemeForms));
 
             logger.LogInformation("Sync result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}", result.CrdtChanges, result.FwdataChanges);
 

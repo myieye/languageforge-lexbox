@@ -1,6 +1,8 @@
 using LcmCrdt.MiniLcmImp;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Media;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
 
 namespace LcmCrdt;
 
@@ -438,6 +440,15 @@ public partial class CrdtMiniLcmApi(
     {
         return await entryApi.CreateEntry(entry, options);
     }
+
+    /// <inheritdoc cref="LcmCrdt.Data.MiniLcmRepository.GetNewestCommitId"/>
+    public Task<Guid?> GetNewestCommitId() => entryApi.GetNewestCommitId();
+
+    /// <inheritdoc cref="LcmCrdt.Data.MiniLcmRepository.GetCommits"/>
+    public Task<Dictionary<Guid, Commit>> GetCommits(IEnumerable<Guid> ids) => entryApi.GetCommits(ids);
+
+    /// <inheritdoc cref="LcmCrdt.Data.MiniLcmRepository.GetEntryChanges"/>
+    public Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IEnumerable<Guid> entryIds) => entryApi.GetEntryChanges(entryIds);
 
     public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {

@@ -1,3 +1,4 @@
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
@@ -302,6 +303,24 @@ public class CrdtEntryApi(
         {
             await harmonyChangeWriter.AddChanges(changes);
         }
+    }
+
+    public async Task<Guid?> GetNewestCommitId()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetNewestCommitId();
+    }
+
+    public async Task<Dictionary<Guid, Commit>> GetCommits(IEnumerable<Guid> ids)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetCommits(ids);
+    }
+
+    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IEnumerable<Guid> entryIds)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetEntryChanges(entryIds);
     }
 
     public async Task<Entry> UpdateEntry(Guid id,

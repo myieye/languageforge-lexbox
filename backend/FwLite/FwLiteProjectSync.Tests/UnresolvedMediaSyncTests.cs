@@ -96,10 +96,10 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         var snapshots = _fixture.Services.GetRequiredService<ProjectSnapshotService>();
         var snapshot = await snapshots.GetProjectSnapshot(FwData.Project);
         // as PendingMergeService does
-        return await _fixture.SyncService.Sync(Crdt, FwData, snapshot!, beforeSave: () =>
+        return await _fixture.SyncService.Sync(Crdt, FwData, snapshot!, beforeSave: lexemeForms =>
         {
             beforeSnapshot?.Invoke();
-            return snapshots.WriteProjectSnapshot(Crdt, ProjectSnapshotService.SnapshotPath(FwData.Project), FwData);
+            return snapshots.WriteProjectSnapshot(Crdt, ProjectSnapshotService.SnapshotPath(FwData.Project), FwData, lexemeForms);
         });
     }
 
