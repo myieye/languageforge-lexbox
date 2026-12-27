@@ -179,6 +179,10 @@ public class EntryRestoreService(
             // If the other entry was deleted first, it took the link along; nobody removed the link itself.
             if (!hadLink && !history.IsAfterDelete(link) && !history.WasEverDeleted(otherEntryId)) return null;
 
+            // The other end may have been merged meanwhile. The change follows that too, but it has to be known here whether the link has both ends
+            (ownerId, targetId) = (await FollowMerges(ownerId), await FollowMerges(targetId));
+            if (targetSenseId is not null) targetSenseId = await FollowMerges(targetSenseId.Value);
+
             // The linked sense may have been moved meanwhile. FieldWorks can't store a link to a sense under another entry than its own.
             if (targetSenseId is { } senseId)
             {
@@ -190,6 +194,12 @@ public class EntryRestoreService(
             if (bothEndsExist) return (targetId, hadLink ? links : addedLater);
             if (hadLink) await references.LeaveOut<Entry>(kind, otherEntryId);
             return null;
+        }
+
+        async Task<Guid> FollowMerges(Guid id)
+        {
+            while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { DeletedAt: not null, MergedIntoId: { } intoId }) id = intoId;
+            return id;
         }
     }
 

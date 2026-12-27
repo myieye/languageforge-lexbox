@@ -1,12 +1,15 @@
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt.Changes;
 using LexCore.Sync;
 using LexCore.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.LCModel;
 using SIL.LCModel.Core.Cellar;
 using SIL.LCModel.Core.Text;
@@ -227,6 +230,27 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await Crdt.UndoMergeEntries(Id("A"));
 
         (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb b2) C(c1:ec)");
+    }
+
+    /// <summary>Somebody who didn't know of the merge added a picture to a1. That brings a1 back beside b1, without its example, picture, comment and link</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UndoneAfterALatePictureBroughtAMeaningBack(bool syncedBefore)
+    {
+        await AddPicture(FwData, "a1", "p");
+        await VariantLink(FwData, "C", "A", "a1");
+        await Sync();
+        await Comment("a1", "ta1");
+        await MergeInLite("A", "B", ("a1", "b1"));
+        await Fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(),
+            new CreateSensePictureChange(new Picture { Id = New("late"), MediaUri = MediaUri.NotFound }, Id("a1")));
+        if (syncedBefore) (await SyncTwice()).Should().Be("B(b1:eb:ea+p b2 a1+late a2) C(c1:ec) C~b1");
+
+        await Crdt.UndoMergeEntries(Id("A"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea+late+p a2) B(b1:eb b2) C(c1:ec) C~a1");
+        (await SubjectOf("ta1")).Should().Be("a1");
     }
 
     [Fact]
