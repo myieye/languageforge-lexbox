@@ -133,6 +133,24 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
     }
 
     /// <summary>When FieldWorks merged, it is the usual conflict: both changed the text of B, and FieldWorks wins</summary>
+    /// <summary>Lite's merge of A into C says nothing about the text of B, also when FieldWorks merged both into B</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task MergedIntoAThirdWord_AnEditDoesntReplaceTheTextsThatFieldWorksJoined(bool ofASense)
+    {
+        const CellarPropertyType type = CellarPropertyType.MultiUnicode;
+        await CreateEntry(FwData, "C", Sense("c1", "ec"));
+        await Set(FwData, ofASense ? "b1" : "B", type, "dog");
+        await Set(FwData, ofASense ? "c1" : "C", type, "cat");
+        await Import();
+
+        await MergeInLite("A", "C", ("a1", "c1"));
+        await Set(Crdt, ofASense ? "b1" : "B", type, "dog, not cat");
+        MergeInFieldWorks("C", "B", ("c1", "b1"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        (await SyncedText(type, ofASense)).Should().Be("dog, not cat cat");
+    }
+
     [Theory]
     [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
     [InlineData(CellarPropertyType.MultiUnicode, false), InlineData(CellarPropertyType.MultiUnicode, true)]
