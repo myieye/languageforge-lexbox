@@ -299,6 +299,28 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sang).Should().Be("same");
     }
 
+    /// <summary>The old form had both texts that are on the screen, but never together</summary>
+    [Fact]
+    public async Task ACorrectionBesideALateTextOfTheOldForm_ReachesTheNewForm()
+    {
+        await _device.Type(_entryId, "sang");
+        await _device.Type(_entryId, "sing");
+        await Sync();
+        var offline = await _project.AddDevice();
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await offline.Type(_entryId, "chanter", "fr");
+        await offline.Sync();
+        await _device.Sync();
+        await _device.Type(_entryId, "sang-corrected");
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sing, "fr").Should().Be("chanter");
+        _project.Text(_sang).Should().Be("sang-corrected");
+        _project.Text(_sang, "fr").Should().Be("");
+    }
+
     [Fact]
     public async Task ALateCorrectionBesideATextOfTheNewForm_CanBeCorrectedAgain()
     {
@@ -628,6 +650,31 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sang).Should().Be("sang");
         _project.Text(_sing).Should().Be("sing-corrected");
         _project.Text(_sing, "fr").Should().Be(theOldFormHasAnotherText ? "chanter" : "", "as for any word, restoring it replaces what was typed before");
+    }
+
+    [Fact]
+    public async Task AWordRestoredWithCorrectionsOfTwoOldForms_ChangesNoOtherForm()
+    {
+        var sung = _project.AddAllomorph(_entryId, "sung");
+        var sawSing = await _project.AddDevice();
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        var sawSang = await _project.AddDevice();
+        _project.Swap(_entryId, sung);
+        await Sync();
+        await sawSing.Type(_entryId, "sing-corrected");
+        await sawSang.Type(_entryId, "chanter", "fr");
+        await sawSing.Sync();
+        await sawSang.Sync();
+        await _device.Sync();
+        var word = await _device.Open(_entryId);
+        word.LexemeForm.Values.Should().BeEquivalentTo(new Dictionary<WritingSystemId, string> { ["en"] = "sing-corrected", ["fr"] = "chanter" });
+        await _device.Api.DeleteEntry(_entryId);
+        await _device.Api.CreateEntry(word);
+        await Sync();
+
+        string[] texts = [_project.Text(_sing), _project.Text(_sing, "fr"), _project.Text(_sang), _project.Text(_sang, "fr"), _project.Text(sung), _project.Text(sung, "fr")];
+        texts.Should().Equal("sing-corrected", "", "sang", "chanter", "sung", "");
     }
 
     /// <summary>A newer app can restore a word without writing its texts again. When an older one does that too, later, Harmony ignores it</summary>
