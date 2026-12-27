@@ -269,13 +269,25 @@
 
   function toggleExpanded({option, expanded}: TreeRow<Value>) {
     highlighted = itemValue(option);
+    let addedRows = 0;
     keepHighlight(() => {
       const rowsBefore = treeRows.length;
       if (expanded) expandedIds.delete(getId(option));
       else expandedIds.add(getId(option));
+      addedRows = Math.max(0, treeRows.length - rowsBefore);
       // So the rows that were below stay rendered
-      renderLimit += Math.max(0, treeRows.length - rowsBefore);
+      renderLimit += addedRows;
     });
+    // After keepHighlight has restored the scroll position
+    if (addedRows) requestAnimationFrame(() => showRowsBelowHighlight(addedRows));
+  }
+
+  // As many as fit. Below the last visible row, nothing would seem to happen otherwise.
+  function showRowsBelowHighlight(count: number) {
+    const items = [...(listRef?.querySelectorAll('[data-command-item]') ?? [])];
+    const index = items.findIndex((item) => item.hasAttribute('data-selected'));
+    items[index + count]?.scrollIntoView({block: 'nearest'});
+    items[index]?.scrollIntoView({block: 'nearest'});
   }
 
   const searchMatches = $derived(filterValue ? search?.(filterValue) : undefined);

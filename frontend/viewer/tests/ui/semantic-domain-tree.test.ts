@@ -191,7 +191,7 @@ test.describe('Semantic domain tree', () => {
     await expect(item(page, '1.1 Sky')).toBeVisible();
   });
 
-  test('opening a domain at the end of a page keeps what was below it, and the place in the list', async ({page}) => {
+  test('opening a domain at the end of a page keeps what was below it, and shows the domains below it', async ({page}) => {
     await openPicker(page);
     for (const domain of ['1 Universe, creation', '2 Person', '3 Language and thought', '4 Social behavior', '5 Daily life']) {
       await item(page, domain).getByRole('button').click();
@@ -201,11 +201,22 @@ test.describe('Semantic domain tree', () => {
     const count = await page.getByRole('treeitem').count();
     const scrollTop = await list.evaluate((el) => el.scrollTop);
     expect(scrollTop).toBeGreaterThan(100);
+    await expect(item(page, '9.1 General words')).toHaveCount(0);
     await item(page, '9 Grammar').getByRole('button').click();
     await expect.poll(() => page.getByRole('treeitem').count()).toBeGreaterThan(count);
     await expect(highlighted(page)).toHaveAccessibleName('9 Grammar');
     await expect(item(page, 'Bark Bark cloth')).toBeAttached();
-    expect(await list.evaluate((el) => el.scrollTop)).toBe(scrollTop);
+    await expect(item(page, '9 Grammar')).toBeInViewport({ratio: 1});
+    await expect(item(page, '9.4 Semantic constituents related to verbs')).toBeInViewport({ratio: 1});
+
+    // Closing a domain doesn't move the list
+    await item(page, '5 Daily life').scrollIntoViewIfNeeded();
+    const scrollTopBeforeClosing = await list.evaluate((el) => el.scrollTop);
+    expect(scrollTopBeforeClosing).toBeGreaterThan(100);
+    await item(page, '5 Daily life').getByRole('button').click();
+    await expect(item(page, '5.1 Household equipment')).toBeHidden();
+    await expect(highlighted(page)).toHaveAccessibleName('5 Daily life');
+    expect(await list.evaluate((el) => el.scrollTop)).toBe(scrollTopBeforeClosing);
   });
 
   test('works by touch on a small phone', async ({page}) => {
@@ -225,6 +236,15 @@ test.describe('Semantic domain tree', () => {
     // The highlight doesn't stay on a domain that is closed again
     await field.click();
     await expect(highlighted(page)).toHaveCount(1);
+  });
+
+  test('opening the lowest domain on a phone shows what is below it', async ({page}) => {
+    await page.setViewportSize({width: 393, height: 727});
+    await openPicker(page);
+    await item(page, '6 Work and occupation').getByRole('button').click();
+    await expect(item(page, '6.1 Work')).toBeInViewport({ratio: 1});
+    await expect(item(page, '6.4 Hunt and fish')).toBeInViewport({ratio: 1});
+    await expect(item(page, '6 Work and occupation')).toBeInViewport({ratio: 1});
   });
 
   test('the filter shows the path in search results too', async ({page}) => {
