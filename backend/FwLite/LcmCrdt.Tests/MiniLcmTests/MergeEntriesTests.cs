@@ -105,7 +105,7 @@ public class MergeEntriesTests : MergeEntriesTestsBase
     {
         string[] chosen = ["LexemeForm", "CitationForm", "LiteralMeaning", "Note", "MorphType", "Gloss", "Definition", "PartOfSpeech", "PartOfSpeechId"];
         string[] fromBoth = ["Senses", "Components", "ComplexForms", "ComplexFormTypes", "VariantOf", "Variants", "PublishIn", "SemanticDomains", "ExampleSentences", "Pictures"];
-        string[] ofTheObject = ["Id", "DeletedAt", "MergedIntoId", "MergedInCommitId", "HomographNumber", "Order", "EntryId"];
+        string[] ofTheObject = ["Id", "DeletedAt", "MergedIntoId", "MergedInCommitId", "IdsFromMerges", "HomographNumber", "Order", "EntryId"];
 
         new[] { typeof(Entry), typeof(Sense) }.SelectMany(t => t.GetProperties()).Where(p => p.CanWrite).Select(p => p.Name).Distinct()
             .Should().BeEquivalentTo([.. chosen, .. fromBoth, .. ofTheObject]);
