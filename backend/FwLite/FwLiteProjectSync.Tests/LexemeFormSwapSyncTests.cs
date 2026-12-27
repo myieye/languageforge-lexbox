@@ -407,6 +407,20 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sing).Should().Be("sing");
     }
 
+    [Fact]
+    public async Task AfterASwapAndAnAffixFromTheNewForm_ACorrectionStillReachesTheOldForm()
+    {
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        var form = _project.Convert(_entryId);
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing-corrected");
+        await Sync();
+
+        _project.Text(form).Should().Be("sang");
+        _project.Text(_sing).Should().Be("sing-corrected");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
