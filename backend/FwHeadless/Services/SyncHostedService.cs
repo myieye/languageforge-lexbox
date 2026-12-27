@@ -319,9 +319,11 @@ public class SyncWorker(
             await crdtSyncService.SyncHarmonyProject();
         }
         // The sync service checks this too. But also the media sync can delete what only looks unused
-        if (!onlyHarmony && await miniLcmApi.FindSkippedChange() is { } skippedChange)
+        var skippedChange = await miniLcmApi.FindSkippedChange();
+        if (skippedChange is null)
+            await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
+        else if (!onlyHarmony)
             return ServerNeedsUpdate(new ServerNeedsUpdateException(skippedChange));
-        await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
 
         if (onlyHarmony)
         {

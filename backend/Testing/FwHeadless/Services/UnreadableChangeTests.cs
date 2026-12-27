@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FluentValidation;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
@@ -45,6 +46,7 @@ public class UnreadableChangeTests : IAsyncLifetime
     private readonly LexboxStub _lexbox = new();
     private readonly Guid _projectId = Guid.NewGuid();
     private readonly Mock<ISendReceiveService> _sendReceive = new();
+    private readonly Mock<MediaFileService> _media;
     private readonly Guid _movedTo = Guid.NewGuid();
     private Entry _entry = null!;
     private Guid Moved => _entry.Senses[1].Id;
@@ -57,6 +59,14 @@ public class UnreadableChangeTests : IAsyncLifetime
             LcmCrdtKernel.ConfigureCrdt(config);
             return config.CurrentModelVersion;
         }
+    }
+
+    public UnreadableChangeTests()
+    {
+        _media = new Mock<MediaFileService>(null!, Options.Create(new FwHeadlessConfig
+            { LexboxUrl = "", LexboxUsername = "", LexboxPassword = "", ProjectStorageRoot = "", MediaFileAuthority = "" }), _sendReceive.Object);
+        _media.Setup(m => m.SyncMediaFiles(It.IsAny<SIL.LCModel.LcmCache>())).ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
+        _media.Setup(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>())).Returns(Task.CompletedTask);
     }
 
     public async Task InitializeAsync()
@@ -110,11 +120,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         lookup.Setup(l => l.GetProjectCode(_projectId)).ReturnsAsync("test");
         lookup.Setup(l => l.IsCrdtProject(_projectId)).ReturnsAsync(false);
         services.AddSingleton(lookup.Object);
-        var media = new Mock<MediaFileService>(null!, Options.Create(new FwHeadlessConfig
-            { LexboxUrl = "", LexboxUsername = "", LexboxPassword = "", ProjectStorageRoot = "", MediaFileAuthority = "" }), _sendReceive.Object);
-        media.Setup(m => m.SyncMediaFiles(It.IsAny<SIL.LCModel.LcmCache>())).ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
-        media.Setup(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>())).Returns(Task.CompletedTask);
-        services.AddSingleton(media.Object);
+        services.AddSingleton(_media.Object);
         version?.Invoke(services);
         return services.BuildServiceProvider();
     }
@@ -281,6 +287,57 @@ public class UnreadableChangeTests : IAsyncLifetime
 
         await ShouldHaveStopped(await Sync());
     }
+
+    /// <summary>it deletes files whose resource only looks gone</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MediaFilesAreNotSyncedWithAnIncompleteModel(bool onlyHarmony)
+    {
+        _media.Invocations.Clear();
+        await Sync(onlyHarmony: onlyHarmony);
+        _media.Verify(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>()), Times.Once);
+        _media.Invocations.Clear();
+        NewerAppMovesASense(UnknownType);
+
+        await Sync(onlyHarmony: onlyHarmony);
+
+        _media.Verify(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>()), Times.Never);
+    }
+
+    /// <summary>a Harmony sync that somebody asks for brings the change in while the merge writes</summary>
+    [Fact]
+    public async Task AChangeThatArrivesDuringTheMergeStopsIt()
+    {
+        Guid added = default;
+        await InFieldWorks(async fwData => added = (await fwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "from FieldWorks" } })).Id);
+
+        var arrived = 0;
+        var result = await Sync(services => DuringTheMerge(services, async crdtSync =>
+        {
+            if (arrived++ > 0) return;
+            NewerAppMovesASense(UnknownType);
+            await crdtSync.SyncHarmonyProject();
+        }));
+
+        arrived.Should().BeGreaterThan(0);
+        await ShouldHaveStopped(result);
+        Deploy();
+        (await Sync(NextVersion)).Status.Should().Be(SyncJobStatusEnum.Success);
+        await ShouldBeComplete();
+        await InFieldWorks(async fwData => (await fwData.GetAllEntries().ToArrayAsync()).Select(e => e.Id).Should()
+            .BeEquivalentTo([_entry.Id, _movedTo, added]));
+        (await Sync(NextVersion)).SyncResult.Should().Be(new SyncResult(0, 0));
+    }
+
+    /// <summary>the merge validates every entry that it adds on either side</summary>
+    private static void DuringTheMerge(IServiceCollection services, Func<CrdtSyncService, Task> action) =>
+        services.AddScoped<IValidator<Entry>>(provider =>
+        {
+            var validator = new InlineValidator<Entry>();
+            validator.RuleFor(e => e).CustomAsync(async (_, _, _) => await action(provider.GetRequiredService<CrdtSyncService>()));
+            return validator;
+        });
 
     [Fact]
     public async Task TheSnapshotIsNotRebuiltFromAnIncompleteModel()

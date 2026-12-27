@@ -288,7 +288,7 @@ To debug a sync bug: reproduce it in `FwLiteProjectSync.Tests/`, then run a dry-
 
 3. Add test in `LcmCrdt.Tests/Changes/UseChangesTests.cs`
 
-**A new value in a fixed list** (an enum that a change can hold), or any other content that released apps can't read, also needs a new model version. It must list every change type that can hold the value, patches included: without the version, older apps stop syncing; an unlisted type is never applied on them after their update. `FixedListsInChangesTests` fails when an enum changes. FwHeadless doesn't merge a project that has a change it can't read (new types included), because the merge would undo it in FieldWorks. So deploy it before the apps.
+**A new value in a fixed list** (an enum that a change can hold), or any other content that released apps can't read, also needs a new model version. It must list every change type that can hold the value, patches included: without the version, older apps stop syncing. `FixedListsInChangesTests` fails when an enum changes. FwHeadless doesn't merge a project that has a change it can't read (new types included), because the merge would undo it in FieldWorks. So deploy it before the apps, and never remove a change type or give out a build with one that may not be released: a project that has such a change stays blocked, and nobody can unblock it.
 
 ### ⚠️ JSON Serialization Rules
 
