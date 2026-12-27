@@ -125,16 +125,17 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
     protected ILexSense LexSense(string name) => FwData.SenseRepository.GetObject(Id(name));
     protected T Create<T>() where T : class => FwData.Cache.ServiceLocator.GetInstance<T>();
     /// <summary>One of each type for entries and one for senses, named like the type</summary>
-    protected void CreateCustomFields(params CellarPropertyType[] types)
+    protected void CreateCustomFields(params CellarPropertyType[] types) => CreateCustomFields(FwData, types);
+
+    protected static void CreateCustomFields(FwDataMiniLcmApi api, CellarPropertyType[] types)
     {
-        FwData.ReadCustomFieldValues = true;
+        api.ReadCustomFieldValues = true;
         foreach (var classId in new[] { LexEntryTags.kClassId, LexSenseTags.kClassId })
         foreach (var type in types)
         {
-            FieldDescription.ClearDataAbout();
-            if (FieldDescription.FieldDescriptors(FwData.Cache).Any(f => f.IsCustomField && f.Class == classId && f.Name == type.ToString())) continue;
-            var field = new FieldDescription(FwData.Cache) { Class = classId, Name = type.ToString(), Userlabel = type.ToString(), HelpString = "", Type = type, WsSelector = -1 };
-            FwData.Do(field.UpdateCustomField);
+            if (api.HasCustomField(classId, type.ToString())) continue;
+            var field = new FieldDescription(api.Cache) { Class = classId, Name = type.ToString(), Userlabel = type.ToString(), HelpString = "", Type = type, WsSelector = -1 };
+            api.Do(field.UpdateCustomField);
         }
     }
 

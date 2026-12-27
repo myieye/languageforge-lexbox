@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using System.Xml.Linq;
 using FluentAssertions.Execution;
 using FwDataMiniLcmBridge.Api;
@@ -151,8 +152,7 @@ public class CustomFieldTests : IAsyncLifetime
     {
         AddField(LexSenseTags.kClassId, "Speaker", CellarPropertyType.MultiUnicode, WritingSystemServices.kwsAnals);
         await Set(Id("Speaker", "MultiUnicode"), "en", new RichString("text"));
-        FieldDescription.ClearDataAbout();
-        var field = FieldDescription.FieldDescriptors(Api.Cache).Single(f => f.IsCustomField);
+        var field = Api.Cache.GetCustomField(LexSenseTags.kClassId, "Speaker");
         field.Userlabel = "Sprecher";
         Do(Api.Cache, field.UpdateCustomField);
 

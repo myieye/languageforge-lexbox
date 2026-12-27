@@ -565,7 +565,6 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
 
     private Guid CreateCustomField(string name, CellarPropertyType type, bool ofASense)
     {
-        FieldDescription.ClearDataAbout();
         var field = new FieldDescription(FwData.Cache) { Class = ofASense ? LexSenseTags.kClassId : LexEntryTags.kClassId, Name = name, Userlabel = name, HelpString = "", Type = type, WsSelector = -1 };
         FwData.Do(field.UpdateCustomField);
         return CustomFieldDefinition.MakeId(ofASense ? CustomFieldClass.Sense : CustomFieldClass.Entry, type.ToString(), name);

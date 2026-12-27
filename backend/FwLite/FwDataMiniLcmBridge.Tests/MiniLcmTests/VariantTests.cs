@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
@@ -15,6 +16,26 @@ public static class VariantTestHelpers
 {
     public static void Do(this FwDataMiniLcmApi api, Action action) =>
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Do", "Undo", api.Cache.ActionHandlerAccessor, action);
+
+    public static bool HasCustomField(this FwDataMiniLcmApi api, int classId, string name) =>
+        api.Cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>().FieldExists(classId, name, false);
+
+    /// <summary>
+    /// To change a custom field as FLEx does. liblcm has one list of fields for all projects: a test beside this one can put another project's there
+    /// even right after ClearDataAbout, so this asks until the list is this project's.
+    /// </summary>
+    public static FieldDescription GetCustomField(this LcmCache cache, int classId, string name)
+    {
+        while (true)
+        {
+            FieldDescription.ClearDataAbout();
+            if (FieldDescription.FieldDescriptors(cache)?.SingleOrDefault(f => f.IsCustomField && f.Class == classId && f.Name == name) is { } field && CacheOf(field) == cache) return field;
+            if (!cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>().FieldExists(classId, name, false)) throw new InvalidOperationException($"No custom field {name}");
+        }
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "m_cache")]
+    private static extern ref LcmCache CacheOf(FieldDescription field);
 
     public static ILexEntryType VariantType(this FwDataMiniLcmApi api, Guid id) => api.VariantTypesFlattened.Single(t => t.Guid == id);
 

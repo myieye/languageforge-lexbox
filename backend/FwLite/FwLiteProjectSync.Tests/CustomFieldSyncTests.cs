@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using System.Text;
 using System.Text.Json.Nodes;
 using FwDataMiniLcmBridge.Api;
@@ -69,11 +70,7 @@ public class CustomFieldSyncTests : IAsyncLifetime
 
     private void Do(Action action) => NonUndoableUnitOfWorkHelper.Do(FwData.Cache.ActionHandlerAccessor, action);
 
-    private FieldDescription FieldInFieldWorks(string @class, string type)
-    {
-        FieldDescription.ClearDataAbout();
-        return FieldDescription.FieldDescriptors(FwData.Cache).Single(f => f.IsCustomField && f.Class == Classes[@class] && f.Name == type);
-    }
+    private FieldDescription FieldInFieldWorks(string @class, string type) => FwData.Cache.GetCustomField(Classes[@class], type);
 
     private static Guid Id(string @class, string type) => CustomFieldDefinition.MakeId(@class, type, type);
 
