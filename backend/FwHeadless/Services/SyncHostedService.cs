@@ -269,11 +269,6 @@ public class SyncWorker(
     IProjectMetadataService metadataService
 )
 {
-    /// <summary>
-    /// Who writes the commits of a merge, in every project. Not the client id of our own database, see <see cref="CrdtProjectsService.CreateFork"/>.
-    /// </summary>
-    public static readonly Guid FieldWorksClientId = new("4727b351-ef31-429d-9ab0-21a58faa8ea1");
-
     public async Task<SyncJobResult> ExecuteSync(CancellationToken stoppingToken, bool onlyHarmony = false)
     {
         using var activity = FwHeadlessActivitySource.Value.StartActivity();
@@ -448,7 +443,7 @@ public class SyncWorker(
         {
             if (pendingMerge is null) DeleteUnrecordedMerge(fwDataProject);
         });
-        await using (var fork = await projectsService.CreateFork(crdtProject, pendingMergeService.NewForkPath(fwDataProject), FieldWorksClientId))
+        await using (var fork = await projectsService.CreateFork(crdtProject, pendingMergeService.NewForkPath(fwDataProject), CommitHelpers.FieldWorksClientId))
         {
             using var stampFieldWorks = StampFieldWorks(fork.Services);
             result = await syncService.Sync(fork.Api, fwdataApi, projectSnapshot,
@@ -559,7 +554,7 @@ public class SyncWorker(
     private static async Task<HashSet<Guid>> GetMergeCommits(IServiceProvider projectServices)
     {
         await using var dbContext = await projectServices.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
-        return await dbContext.Set<Commit>().Where(c => c.ClientId == FieldWorksClientId).Select(c => c.Id).ToHashSetAsync();
+        return await dbContext.Set<Commit>().Where(c => c.ClientId == CommitHelpers.FieldWorksClientId).Select(c => c.Id).ToHashSetAsync();
     }
 
     private static IDisposable StampFieldWorks(IServiceProvider projectServices) => projectServices.GetRequiredService<CommitMetadataInterceptor>()

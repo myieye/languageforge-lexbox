@@ -205,6 +205,41 @@ public class LexemeFormEditTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ChoosingAnotherFormInAMerge_AndUndoingIt_AreEditsOfTheForm()
+    {
+        var merge = FieldWorksCommit(DateTimeOffset.UtcNow);
+        await Receive(merge);
+        var target = (await _api.GetEntry(_entry.Id))!;
+        var source = await _api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "song" }, MorphType = MorphTypeKind.BoundStem });
+
+        await _api.MergeEntries(source, target, target with { LexemeForm = source.LexemeForm.Copy(), MorphType = source.MorphType });
+
+        var stamp = (await StampOfLastCommit())!;
+        stamp.Seen.Should().Be(merge.Id);
+        stamp.Shown.Should().BeEquivalentTo(new Dictionary<Guid, LexemeFormEdit.Form> { [_entry.Id] = new(target.LexemeForm, MorphTypeKind.Stem) });
+
+        await _api.UndoMergeEntries(source.Id);
+
+        (await _api.GetEntry(_entry.Id))!.LexemeForm["en"].Should().Be("sing");
+        stamp = (await StampOfLastCommit())!;
+        stamp.Seen.Should().Be(merge.Id);
+        stamp.Shown.Should().BeEquivalentTo(new Dictionary<Guid, LexemeFormEdit.Form> { [_entry.Id] = new(source.LexemeForm, MorphTypeKind.BoundStem) });
+    }
+
+    [Fact]
+    public async Task AMergeThatKeepsTheForm_AndItsUndo_AreNoEditsOfTheForm()
+    {
+        var target = (await _api.GetEntry(_entry.Id))!;
+        var source = await _api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "song" }, Note = { ["en"] = new RichString("note", "en") } });
+
+        await _api.MergeEntries(source, target, target with { Note = source.Note.Copy() });
+        (await StampOfLastCommit()).Should().BeNull();
+
+        await _api.UndoMergeEntries(source.Id);
+        (await StampOfLastCommit()).Should().BeNull();
+    }
+
+    [Fact]
     public async Task TheAuthorSetByACaller_StaysBesideTheStamp()
     {
         using (_fixture.GetService<CommitMetadataInterceptor>().Intercept(m => { m.AuthorName = "Someone"; m["OAuthClientId"] = "app"; }))

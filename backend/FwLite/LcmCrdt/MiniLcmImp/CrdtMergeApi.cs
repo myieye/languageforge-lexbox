@@ -27,12 +27,31 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         // What becomes part of another sense keeps its own values, for an undo
         var remaining = result.Senses.Where(s => combinedSenses?.ContainsKey(s.Id) is not true);
 
-        await harmonyChangeWriter.AddCommit([
+        await AddUsersCommit(repo, [
             .. EntryMerge.MergeEntries(contents, source.Id, target.Id, combinedSenses),
             .. ChosenValues(source, target, result with { Senses = [.. remaining] }),
             .. (await CustomTexts(repo)).MergeEntries(contents, source, target, result, combinedSenses)
-        ]);
+        ], target);
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
+    }
+
+    /// <summary>With a <see cref="LexemeFormEdit"/> if it changes one. The sync writes its merges without it</summary>
+    /// <param name="shown">an entry as the user saw it; the others are read now</param>
+    private async Task AddUsersCommit(MiniLcmRepository repo, IChange[] changes, Entry? shown = null)
+    {
+        var editedIds = changes.OfType<JsonPatchChange<Entry>>().Where(c => LexemeFormEdit.IsIn(c.PatchDocument)).Select(c => c.EntityId).Distinct().ToArray();
+        if (editedIds.Length == 0)
+        {
+            await harmonyChangeWriter.AddCommit(changes);
+            return;
+        }
+        Dictionary<Guid, LexemeFormEdit.Form> forms = [];
+        foreach (var id in editedIds)
+        {
+            var entry = shown?.Id == id ? shown : await repo.GetEntry(id) ?? throw NotFoundException.ForType<Entry>(id);
+            forms[id] = new(entry.LexemeForm, entry.MorphType);
+        }
+        await harmonyChangeWriter.AddCommit(changes, new LexemeFormEdit(await repo.GetNewestFieldWorksCommitId(), forms).AddTo);
     }
 
     private static async Task<CustomTextMerge> CustomTexts(MiniLcmRepository repo) => new(await repo.CustomFieldDefinitions.ToArrayAsyncEF());
@@ -127,8 +146,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
     {
         var undo = await PlanUndo(mergedEntryId);
-        if (undo.Changes.Length > 0) await harmonyChangeWriter.AddCommit(undo.Changes);
         await using var repo = await repoFactory.CreateRepoAsync();
+        if (undo.Changes.Length > 0) await AddUsersCommit(repo, undo.Changes);
         var entry = await repo.GetEntry(mergedEntryId) ?? throw NotFoundException.ForType<Entry>(mergedEntryId);
         return [entry, .. await repo.GetEntriesByIds([.. undo.OtherEntryIds])];
     }
