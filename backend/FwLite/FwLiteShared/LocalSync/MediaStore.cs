@@ -67,6 +67,9 @@ public class FolderMediaStore(string syncFolderPath) : IMediaStore
             await using (var file = File.Create(tempPath))
             {
                 await content.CopyToAsync(file);
+                // people are told that they can remove the drive now. Without this, a file with the right name and
+                // length, but not all of its content, could be left on it
+                file.Flush(flushToDisk: true);
             }
             // first, so that there are never two files, and nobody could tell which one counts
             foreach (var replaced in FilesIn(directory).ToArray()) File.Delete(replaced);
