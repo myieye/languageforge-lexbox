@@ -453,6 +453,24 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         (await SyncedText(type, false)).Should().Be(chosen);
     }
 
+    /// <summary>On the merge page the user sees both texts. Keeping that of the remaining one changes nothing there, but it is a choice too</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
+    [InlineData(CellarPropertyType.MultiUnicode, false), InlineData(CellarPropertyType.MultiUnicode, true)]
+    [InlineData(CellarPropertyType.MultiString, false), InlineData(CellarPropertyType.MultiString, true)]
+    public async Task OnlyTheTextOfTheRemainingOne_WasChosenInLite(CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Set(FwData, b, type, "two");
+        await Import();
+
+        var target = await Entry(Crdt, "B");
+        await Crdt.MergeEntries(await Entry(Crdt, "A"), target, target.Copy(), new Dictionary<Guid, Guid> { [Id("a1")] = Id("b1") }, customTextsChosen: true);
+
+        (await SyncedText(type, ofASense)).Should().Be("two");
+    }
+
     /// <summary>With the same headword it looks like a merge, but that would have kept the custom text. The one with nothing lost still counts as a merge</summary>
     [Theory]
     [InlineData(CellarPropertyType.String, false), InlineData(CellarPropertyType.String, true)]
