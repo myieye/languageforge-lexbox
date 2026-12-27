@@ -202,7 +202,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
     [InlineData("a,b,c,d", "b,c,d,a", "2,3,4,5")] // move to front
     [InlineData("a,b,c,d,e", "a,b,e,c,d", "1,2,2.5,3,4")] // move to middle
     [InlineData("a,b,c", "c,b,a", "3,4,5")] // reverse
-    [InlineData("a,b,c,d", "d,b,c,a", "1,2,3,4")] // swap
+    [InlineData("a,b,c,d", "d,b,c,a", "1.5,2,3,4")] // swap (a still has 1 when d moves)
     public async Task UpdateEntry_CanReorderSenses(string before, string after, string expectedOrderValues)
     {
         // arrange
@@ -256,7 +256,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
     [InlineData("a,b,c,d", "b,c,d,a", "2,3,4,5")] // move to front
     [InlineData("a,b,c,d,e", "a,b,e,c,d", "1,2,2.5,3,4")] // move to middle
     [InlineData("a,b,c", "c,b,a", "3,4,5")] // reverse
-    [InlineData("a,b,c,d", "d,b,c,a", "1,2,3,4")] // swap
+    [InlineData("a,b,c,d", "d,b,c,a", "1.5,2,3,4")] // swap (a still has 1 when d moves)
     public async Task UpdateEntry_CanReorderExampleSentence(string before, string after, string expectedOrderValues)
     {
         // arrange
@@ -321,7 +321,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
     [InlineData("a,b,c,d", "b,c,d,a", "2,3,4,5")] // move to front
     [InlineData("a,b,c,d,e", "a,b,e,c,d", "1,2,2.5,3,4")] // move to middle
     [InlineData("a,b,c", "c,b,a", "3,4,5")] // reverse
-    [InlineData("a,b,c,d", "d,b,c,a", "1,2,3,4")] // swap
+    [InlineData("a,b,c,d", "d,b,c,a", "1.5,2,3,4")] // swap (a still has 1 when d moves)
     public async Task UpdateEntry_CanReorderComponents(string before, string after, string expectedOrderValues)
     {
         // arrange
