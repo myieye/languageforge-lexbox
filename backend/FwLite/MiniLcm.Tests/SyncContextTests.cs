@@ -1,6 +1,7 @@
 using MiniLcm.Exceptions;
 using MiniLcm.Media;
 using MiniLcm.SyncHelpers;
+using Moq;
 
 namespace MiniLcm.Tests;
 
@@ -311,6 +312,34 @@ public class SyncContextTests
 
         var act = () => SyncContext.For(before, after);
         act.Should().NotThrow();
+    }
+
+    #endregion
+
+    #region Change count
+
+    // FwHeadless sends nothing to FieldWorks when a sync counts 0 changes
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMoveWithAnEdit_CountsAsTwoChanges(bool intoNewSense)
+    {
+        var before = NewEntry(new Sense { Id = Guid.NewGuid(), ExampleSentences = [NewExample()], Pictures = [NewPicture()] }, NewSense());
+        var after = before.Copy();
+        var source = after.Senses[0];
+        if (intoNewSense) after.Senses.Add(NewSense());
+        var target = after.Senses[^1];
+
+        target.ExampleSentences.Add(source.ExampleSentences[0]);
+        source.ExampleSentences.Clear();
+        target.ExampleSentences[0].Sentence["en"] = new RichString("edited");
+        (await EntrySync.SyncFull(before, after, Mock.Of<IMiniLcmApi>())).Should().Be(intoNewSense ? 3 : 2);
+
+        target.Pictures.Add(source.Pictures[0]);
+        source.Pictures.Clear();
+        target.Pictures[0].Caption["en"] = new RichString("edited");
+        (await EntrySync.SyncFull(before, after, Mock.Of<IMiniLcmApi>())).Should().Be(intoNewSense ? 5 : 4);
     }
 
     #endregion

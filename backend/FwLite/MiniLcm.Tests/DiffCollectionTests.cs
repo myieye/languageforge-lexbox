@@ -211,6 +211,23 @@ public class DiffCollectionTests
     }
 
     [Fact]
+    public async Task Diff_RemovesEveryMissingRecordAfterEverythingElse()
+    {
+        var (gone1, gone2, kept, added) = (NewEntry(), NewEntry(), NewEntry(), NewEntry());
+
+        await DiffCollection.Diff([gone1, gone2, kept], [added, kept], _fakeApi);
+
+        // a sense of a removed entry can move to one that is updated or added, so the entry goes last
+        _fakeApi.VerifyCalls(
+            new FakeDiffApi.MethodCall((kept, kept), nameof(FakeDiffApi.Replace)),
+            new FakeDiffApi.MethodCall(added, nameof(FakeDiffApi.AddAndGet)),
+            new FakeDiffApi.MethodCall(gone1, nameof(FakeDiffApi.Remove)),
+            new FakeDiffApi.MethodCall(gone2, nameof(FakeDiffApi.Remove)));
+
+        static Entry NewEntry() => new(Guid.NewGuid(), "test");
+    }
+
+    [Fact]
     public async Task Diff_CallsReplaceForMatchingRecords()
     {
         var entry = new Entry(Guid.NewGuid(), "test");
