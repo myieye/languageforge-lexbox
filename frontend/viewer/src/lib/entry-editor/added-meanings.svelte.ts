@@ -13,7 +13,14 @@ export type AddMeaningResult = {entry: IEntry, sense: ISense}
   | {elsewhere: true, entry: IEntry, sense: ISense}
   | {gone: true, mergedInto?: IEntry};
 /** What a try has sent. If it failed after that, the meaning may be there all the same */
-export type SentMeaning = {entryId: string, typed: ISense, sense: ISense};
+export type SentMeaning = {
+  entryId: string,
+  sense: ISense,
+  /** A later change of it, which may have arrived as well */
+  changed?: ISense,
+  /** The user was told that it is there, and picked another word */
+  isKnown?: boolean,
+};
 type Api = Pick<IMiniLcmJsInvokable, 'getEntry' | 'createSense' | 'updateSense' | 'deleteSense' | 'getMergedInto'>;
 
 const symbol = Symbol.for('fw-lite-added-meanings');
@@ -52,12 +59,12 @@ export class AddedMeanings {
   /** @param options.sent what the last try passed to `onSending`, if that one failed. A meaning that did arrive isn't added again */
   async add(target: Pick<IEntry, 'id'>, typed: ISense, options: {sent?: SentMeaning, onSending?: (sent: SentMeaning) => void} = {}): Promise<AddMeaningResult> {
     const api = this.getApi();
-    const arrived = options.sent && await this.#arrived(target, typed, options.sent);
+    const arrived = options.sent && await this.#arrived(target, typed, options.sent, options.onSending);
     if (arrived) return arrived;
     if (!await api.getEntry(target.id)) return this.#gone(target.id);
 
     const sense = senseForEntry(typed, target.id);
-    options.onSending?.({entryId: target.id, typed, sense});
+    options.onSending?.({entryId: target.id, sense});
     const entry = await this.saveHandler.handleSave(async () => {
       try {
         await api.createSense(target.id, sense);
@@ -74,18 +81,23 @@ export class AddedMeanings {
   }
 
   /** What an earlier try sent, if it did arrive */
-  async #arrived(target: Pick<IEntry, 'id'>, typed: ISense, sent: SentMeaning): Promise<AddMeaningResult | undefined> {
+  async #arrived(target: Pick<IEntry, 'id'>, typed: ISense, sent: SentMeaning, onSending?: (sent: SentMeaning) => void): Promise<AddMeaningResult | undefined> {
     const entry = await this.#entryWith(sent.sense.id, sent.entryId);
     if (!entry) return undefined;
-    const {sense} = sent;
-    const stored = meaningOf(entry, sense.id);
+    const stored = meaningOf(entry, sent.sense.id);
+    const sense = sent.changed && sameMeaning(stored, sent.changed) ? sent.changed : sent.sense;
     // As it was sent, the undo finds what somebody else changed since, and asks
     const isUntouched = sameMeaning(stored, sense);
-    if (target.id !== sent.entryId && target.id !== entry.id) return {elsewhere: true, entry, sense: isUntouched ? stored : sense};
-    if (JSON.stringify(typed) === JSON.stringify(sent.typed)) return {entry, sense: isUntouched ? stored : sense};
+    if (target.id !== sent.entryId && target.id !== entry.id) {
+      if (sent.isKnown) return undefined;
+      onSending?.({...sent, isKnown: true});
+      return {elsewhere: true, entry, sense: isUntouched ? stored : sense};
+    }
 
-    // Compared with what was sent, so that only what was typed since is written
     const after = {...typed, id: sense.id, entryId: entry.id, exampleSentences: sense.exampleSentences};
+    if (sameMeaning(sense, after)) return {entry, sense: isUntouched ? stored : sense};
+    onSending?.({...sent, changed: after});
+    // Compared with what was sent, so that only what was typed since is written
     await this.saveHandler.handleSave(() => this.getApi().updateSense(entry.id, {...sense, entryId: entry.id}, after));
     const updated = await this.#entryWith(sense.id, entry.id);
     if (!updated) return this.#gone(entry.id);
