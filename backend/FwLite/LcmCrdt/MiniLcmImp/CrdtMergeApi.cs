@@ -118,6 +118,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         await using var repo = await repoFactory.CreateRepoAsync();
         await using var before = await dataModel.OpenBeforeCommit(commitId) ?? throw new InvalidOperationException("Nothing comes before the merge");
         await using var after = await dataModel.OpenAtCommit(commitId);
-        return await new EntryMergeUndo(dataModel, repo, before, after, entry).Plan();
+        await using var undo = new EntryMergeUndo(dataModel, repo, before, after, entry);
+        return await undo.Plan();
     }
 }
