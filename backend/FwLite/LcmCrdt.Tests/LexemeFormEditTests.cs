@@ -227,6 +227,20 @@ public class LexemeFormEditTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AFormChangedWhileSomeoneChoosesOneForAMerge_IsNotWhatWasShown()
+    {
+        var shown = (await _api.GetEntry(_entry.Id))!;
+        var source = await _api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "song" } });
+        var later = shown.Copy();
+        later.LexemeForm["en"] = "sings";
+        await _api.UpdateEntry(shown, later);
+
+        await _api.MergeEntries(source, shown, shown with { LexemeForm = source.LexemeForm.Copy() });
+
+        (await StampOfLastCommit())!.Shown.Should().BeEquivalentTo(new Dictionary<Guid, LexemeFormEdit.Form> { [_entry.Id] = new(shown.LexemeForm, shown.MorphType) });
+    }
+
+    [Fact]
     public async Task AMergeThatKeepsTheForm_AndItsUndo_AreNoEditsOfTheForm()
     {
         var target = (await _api.GetEntry(_entry.Id))!;

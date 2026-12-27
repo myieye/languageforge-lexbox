@@ -28,7 +28,7 @@
   // there the subject is the *parent* entry, so we want it as a leading chip — "gwa₁ · Added sense apple".
   const selfNaming = $derived(
     (fact.kind === 'create' && fact.entity === 'entry')
-    || fact.kind === 'restoreEntry' || fact.kind === 'createObject' || fact.kind === 'editObject'
+    || fact.kind === 'restoreEntry' || fact.kind === 'mergeEntries' || fact.kind === 'createObject' || fact.kind === 'editObject'
     || fact.kind === 'editObjectField' || fact.kind === 'deleteObject' || fact.kind === 'delete',
   );
 
@@ -214,6 +214,8 @@
   {:else if fact.entity === 'sense' && (entry || target)}{$t`Deleted ${entityNoun('sense')}`}{@render qualifiedToken(target && {label: target.text})}
   {:else if fact.entity === 'example' && (entry || sense?.label || sense?.number)}{$t`Deleted ${entityNoun('example')} from`}{@render qualifiedToken(sense)}
   {:else}{$t`Deleted ${entityNoun(fact.entity)}`}{/if}
+{:else if fact.kind === 'mergeEntries'}
+  <T msg="Merged # into #" cmt="Both # are words of the dictionary: the first one is now part of the second">{#if target}<span class="font-semibold text-foreground">{target.text}<HomographNumber homographNumber={target.homographNumber} /></span>{:else}{@render noHeadword()}{/if}{#snippet second()}{#if entry}{@render entryToken(entry)}{:else}{@render noHeadword()}{/if}{/snippet}</T>
 {:else if fact.kind === 'reorder'}
   {#if target}{$t`Reordered ${collectionItemNoun(fact.collection)}`}{@render nameToken(target.text, target.homographNumber, true)}{:else}{$t`Reordered ${collectionNoun(fact.collection)}`}{/if}
 {:else if fact.kind === 'moveSense'}

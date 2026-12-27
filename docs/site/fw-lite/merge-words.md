@@ -36,6 +36,9 @@ Yes. If two meanings look the same, there is a **Combine** button. For any other
 
 - **Notes, glosses and definitions** are joined, for example "house; home". You can also keep only one.
 - **The word itself, its recordings and the part of speech** can't be joined, so one has to be chosen.
+- **Custom fields with text** are joined too. In a FieldWorks project that you open directly, they aren't
+  shown on the page. For the other custom fields, such as dates and numbers, the page only names them: if both
+  words have a value, that of the word that stays is kept.
 - **Won't be kept** at the end of the page lists everything that will be lost. A link between
   the two words is always lost, because they become one.
 

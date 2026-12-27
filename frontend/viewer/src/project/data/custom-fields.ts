@@ -11,3 +11,8 @@ export function useCustomFieldDefinitions() {
 export function isSingleText(field: Pick<ICustomFieldDefinition, 'type'>): boolean {
   return field.type === 'String';
 }
+
+/** The types whose values FieldWorks Lite can show, if they are synced. As in CustomFieldDefinition.IsText */
+export function isTextField(field: Pick<ICustomFieldDefinition, 'type'>): boolean {
+  return ['String', 'MultiUnicode', 'MultiString'].includes(field.type);
+}

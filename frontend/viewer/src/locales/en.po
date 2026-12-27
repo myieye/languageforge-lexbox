@@ -2761,6 +2761,10 @@ msgstr "Everyone who works on it can then record, also in FieldWorks Classic aft
 msgid "Everything is kept"
 msgstr "Everything is kept"
 
+#: src/lib/merge/MergeView.svelte
+msgid "Everything shown here is kept"
+msgstr "Everything shown here is kept"
+
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -3582,6 +3586,10 @@ msgstr "Keep it"
 msgid "Keep previewing"
 msgstr "Keep previewing"
 
+#: src/lib/merge/MergeResult.svelte
+msgid "Kept, but not shown here: {0}"
+msgstr "Kept, but not shown here: {0}"
+
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Language: {0}"
 msgstr "Language: {0}"
@@ -3988,6 +3996,11 @@ msgstr "Merge words"
 #: src/lib/merge/MergeView.svelte
 msgid "Merged {0} into {1}"
 msgstr "Merged {0} into {1}"
+
+#. Both # are words of the dictionary: the first one is now part of the second
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Merged # into #"
+msgstr "Merged # into #"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
@@ -4543,6 +4556,10 @@ msgstr "Not now"
 #: src/lib/entry-editor/UnsavedAlert.svelte
 msgid "Not saved yet: your last changes will be saved when the connection is back."
 msgstr "Not saved yet: your last changes will be saved when the connection is back."
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: {0}. If both have a value, only that of {1} is kept."
+msgstr "Not shown here: {0}. If both have a value, only that of {1} is kept."
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte

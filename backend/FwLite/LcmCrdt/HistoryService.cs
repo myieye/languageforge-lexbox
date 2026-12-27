@@ -145,9 +145,21 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
                 AuthorId = Json.Value(c.Metadata, m => m.AuthorId),
                 AuthorName = Json.Value(c.Metadata, m => m.AuthorName),
             })
-            .Select(g => new ActivityAuthor(g.Key.AuthorId, g.Key.AuthorName, g.Count(), g.Min(c => c.HybridDateTime.DateTime)))
+            .Select(g => new
+            {
+                Author = new ActivityAuthor(g.Key.AuthorId, g.Key.AuthorName, g.Count(), g.Min(c => c.HybridDateTime.DateTime)),
+                Last = g.Max(c => c.HybridDateTime.DateTime)
+            })
             .ToListAsyncLinqToDB();
-        return [.. authors.OrderBy(a => a.AuthorName ?? "").ThenBy(a => a.AuthorId ?? "")];
+        // An author can have commits from before they gave a name, or with an older one. The filter only goes by the id, if there is one
+        return [.. authors
+            .GroupBy(a => string.IsNullOrEmpty(a.Author.AuthorId) ? (null, a.Author.AuthorName ?? "") : (a.Author.AuthorId, ""))
+            .Select(g => new ActivityAuthor(
+                g.First().Author.AuthorId,
+                g.OrderByDescending(a => a.Last).Select(a => a.Author.AuthorName).FirstOrDefault(name => !string.IsNullOrEmpty(name)),
+                g.Sum(a => a.Author.CommitCount),
+                g.Min(a => a.Author.FirstCommitDate)))
+            .OrderBy(a => a.AuthorName ?? "").ThenBy(a => a.AuthorId ?? "")];
     }
 
     public async Task<ActivityChangeType[]> ListActivityChangeTypes()

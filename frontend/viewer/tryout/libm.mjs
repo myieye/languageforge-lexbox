@@ -1,5 +1,5 @@
 import {chromium, devices} from '@playwright/test';
-export const T = '/tmp/claude-0/-home-user/bcb2d310-947f-583d-893b-0426bc596956/scratchpad/tryout';
+export const T = "/tmp/claude-0/t3";
 export const B = 'http://localhost:5490';
 export async function start({phone=false, ctx={}}={}) {
   const browser = await chromium.launch({executablePath: '/opt/pw-browsers/chromium', args: ['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});

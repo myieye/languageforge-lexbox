@@ -478,6 +478,19 @@ describe('groupByOwningEntry', () => {
     expect(groups[0].entry?.headword).toBe('nyumba');
   });
 
+  it('leads with a merge, named by both words', () => {
+    const stays = {entry: entryName('e1', 'nyumba')};
+    const facts = describeActivity([
+      changeEntity({'$type': 'Merge:Entry', IntoId: 'e1'}), changeEntity({'$type': 'TakeMerged:Entry', FromId: 'e2'}),
+      changeEntity({'$type': 'jsonPatch:Entry', PatchDocument: [{op: 'replace', path: '/Note/en', value: 'one; two'}]}),
+    ], [{entry: entryName('e2', 'numba')}, {...stays, target: {text: 'numba', homographNumber: 0}}, stays]);
+    const [group, ...others] = groupByOwningEntry(facts);
+    expect(others).toEqual([]);
+    expect(group.lead?.fact).toEqual({kind: 'mergeEntries'});
+    expect(group.lead?.info?.target?.text).toBe('numba');
+    expect(group.facts.map(({fact}) => fact.kind)).toEqual(['setField']);
+  });
+
   it('promotes a owning entry delete, but never a sense create', () => {
     const del: ChangeFactWithInfo = {fact: {kind: 'delete', entity: 'entry'}, info: {entry: entryName('e1', 'nyumba')}};
     expect(groupByOwningEntry([f('e1'), del])[0].lead).toBe(del);

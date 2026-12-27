@@ -54,6 +54,7 @@ switch (args[0])
     case "bulk": await Bulk(args[1], args[2], int.Parse(args[3])); break;
     case "fwedit": FwEdit(args[1], args[2], args[3..]); break;
     case "lab": await Scenarios.Run(args[1..], root, Services, () => Seed("lab")); break;
+    case "world": await WorldCli.Run(args[1], args[2], args[3..], new World(root, args[1], Services), () => Seed("lab")); break;
     default: throw new ArgumentException(args[0]);
 }
 

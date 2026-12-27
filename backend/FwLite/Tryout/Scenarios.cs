@@ -253,6 +253,27 @@ public static class Scenarios
             await w.Round("merged, B added a picture"); await w.Show("srv", "nyumba", "mbuzi");
             await w.Lite("A", (_, s) => Restore(s, "nyumba")); await w.Round("undone"); await w.Show("srv", "nyumba", "mbuzi", "nyama", "mwana");
         },
+        ["chosen"] = async w =>
+        {
+            // What somebody chose on the merge page is what everybody has after the sync, and after a chain of merges
+            var pairs = new[] { ("nyumba", "mbuzi"), ("moto", "maji"), ("mwezi", "dzuwa"), ("njira", "nkhuku"), ("mwana", "nyama"), ("maji", "mbuzi"), ("nkhuku", "dzuwa") };
+            for (var turn = 0; turn < pairs.Length; turn++)
+            {
+                var (from, into) = pairs[turn];
+                await w.Lite("A", async a =>
+                {
+                    var (s, t) = (await a.Word(from), await a.Word(into)); var result = t.Copy();
+                    Choose(result, s, turn); if (turn % 2 == 0) Choose(result.Senses[0], s.Senses[0], turn / 2 + 1);
+                    await a.MergeEntries(s, t, result, turn % 2 == 0 ? new Dictionary<Guid, Guid> { [s.Senses[0].Id] = t.Senses[0].Id } : null, customTextsChosen: true);
+                });
+                var before = await w.Lite("A", async (a, _) => Show(await a.Word(into)));
+                await w.Round($"{from} into {into}");
+                foreach (var d in new[] { "A", "B", "srv" }) { var after = await w.Lite(d, async (a, _) => Show(await a.Word(into))); if (after != before) Console.WriteLine($"  <<<<< {d}: {before}\n      became {after}"); }
+                Console.WriteLine($"  {before}");
+            }
+            static void Choose<T>(T into, T from, int which) where T : IHasCustomFields { if (which % 3 == 1) into.CustomFields = from.CustomFields?.Copy(); else if (which % 3 == 2) into.CustomFields!.Texts.Clear(); }
+            static string Show(Entry e) => string.Join(" | ", new IHasCustomFields[] { e }.Concat(e.Senses).Select(o => string.Join("+", (o.CustomFields?.Texts ?? []).SelectMany(t => t.Value).Select(t => t.Value.GetPlainText()))));
+        },
         ["ui"] = _ => Task.CompletedTask, ["ui-phone"] = _ => Task.CompletedTask,
         ["control-fw-deletes"] = async w =>
         {

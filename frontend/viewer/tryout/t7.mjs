@@ -1,0 +1,8 @@
+// Activity and phone
+import {start,shot,open,goMerge,mergeBtn,combine,words,J,steps,PORT} from './lib3.mjs';
+const phone=process.argv[2]==='phone'; const {browser, context} = await start(phone?{phone:true,ctx:{viewport:{width:360,height:780}}}:{}); const p=await context.newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message.slice(0,300))); p.setDefaultTimeout(9000);
+const step=steps(p); const w=await words('A'); const [x,y,g1,g2]=phone?['njira','nkhuku','path','chicken']:['nyumba','mbuzi','house','goat']; const tag=phone?'ph':'dt';
+await step('merge', async()=>{ await open(p,'A',w[x].id); await shot(p,`t7-${tag}-word`); await goMerge(p,y); await shot(p,`t7-${tag}-page`); J(' sideways',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)); await combine(p,g1,g2); await shot(p,`t7-${tag}-comb`); await mergeBtn(p).click(); await p.getByText(/^Merged/).first().waitFor(); await p.waitForTimeout(500); await shot(p,`t7-${tag}-done`); });
+await step('activity', async()=>{ await p.goto(`http://localhost:${PORT.A}/project/lab/activity`); await p.waitForTimeout(3500); await shot(p,`t7-${tag}-act`); J(' list',(await p.locator('body').innerText()).split('\n').filter(Boolean).slice(10,60).join(' | ')); });
+await step('undo there', async()=>{ if(phone) { await p.getByRole('row').or(p.locator('[role=listitem], [role=option]')).first().click().catch(()=>{}); await p.waitForTimeout(800);} await shot(p,`t7-${tag}-act2`); await p.getByRole('button',{name:'Undo merge'}).click(); await p.waitForTimeout(1800); await shot(p,`t7-${tag}-act3`); J(' list',(await p.locator('body').innerText()).split('\n').filter(Boolean).slice(10,40).join(' | ')); });
+J('errs',p.errs); await browser.close();

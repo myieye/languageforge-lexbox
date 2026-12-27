@@ -206,6 +206,8 @@
             <Button variant="link" class="h-auto min-h-11 px-0 text-start whitespace-normal underline" onclick={showLost}>
               {$plural(lost, {one: "# thing won't be kept", other: "# things won't be kept"})}
             </Button>
+          {:else if plan?.notShown.single.length}
+            <p>{$t`Everything shown here is kept`}</p>
           {:else}
             <p>{$t`Everything is kept`}</p>
           {/if}

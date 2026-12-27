@@ -5,7 +5,7 @@ namespace LcmCrdt.Merging;
 
 /// <summary>
 /// The custom field texts of a merge, written like its other texts: as edits in the same commit, from what their author has. What replays the merge knows nothing of them.
-/// Those of the merged ones are added to those of the remaining one, unless the caller chose others. Only texts that become different are written.
+/// Those of the merged ones are added to those of the remaining one, unless the caller chose others. Only texts that become different are written, and those that the user chose instead of adding the others.
 /// </summary>
 internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
 {
@@ -31,20 +31,25 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
     /// <param name="areChosen">the user saw the texts of the merged ones too, so what isn't in <paramref name="chosen"/> goes</param>
     private IEnumerable<IChange> Changes<T>(T into, IEnumerable<T> merged, T? before, T? chosen, bool areChosen) where T : class, IObjectWithId, IHasCustomFields
     {
-        var texts = into.CustomFields?.Copy() ?? new();
+        var joined = into.CustomFields?.Copy() ?? new();
         if (before?.CustomFields is null || chosen?.CustomFields is null) areChosen = false;
-        foreach (var other in areChosen ? [] : merged)
+        foreach (var other in merged)
         {
             foreach (var (fieldId, otherTexts) in other.CustomFields?.Texts ?? [])
             {
-                if (_fields.TryGetValue(fieldId, out var field)) Join(texts, field, otherTexts);
+                if (_fields.TryGetValue(fieldId, out var field)) Join(joined, field, otherTexts);
             }
         }
+        var texts = areChosen ? into.CustomFields?.Copy() ?? new() : joined;
         foreach (var (fieldId, ws, text) in CustomFieldValues.Diff(before?.CustomFields, chosen?.CustomFields))
         {
             if (_fields.TryGetValue(fieldId, out var field)) texts.SetText(field, ws, text);
         }
-        return Edits<T>(into.Id, into.CustomFields, texts);
+        var edits = CustomFieldValues.Diff(into.CustomFields ?? new(), texts);
+        // Also a text that stays, when the user left out what the others had there. Without it, the sync takes the merge for one
+        // that didn't know the field, and joins the texts after all: CrdtMergeApi.FindCustomTextsLeftBehind
+        var leftOut = areChosen ? CustomFieldValues.Diff(joined, texts) : [];
+        return Edits<T>(into.Id, edits.UnionBy(leftOut, t => (t.FieldId, t.Ws)));
     }
 
     /// <summary>What the merged one has and the remaining one doesn't: what to set there</summary>
@@ -92,9 +97,9 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
 
             RichMultiString Of(T obj) => obj.CustomFields?.Texts.GetValueOrDefault(field.Id)?.Copy() ?? [];
         }
-        return Edits<T>(now.Id, now.CustomFields, texts);
+        return Edits<T>(now.Id, CustomFieldValues.Diff(now.CustomFields ?? new(), texts));
     }
 
-    private static IEnumerable<IChange> Edits<T>(Guid id, CustomFieldValues? before, CustomFieldValues after) where T : class, IHasCustomFields =>
-        CustomFieldValues.Diff(before ?? new(), after).Select(t => new SetCustomFieldTextChange<T>(id, t.FieldId, t.Ws, t.Text));
+    private static IEnumerable<IChange> Edits<T>(Guid id, IEnumerable<CustomFieldText> texts) where T : class, IHasCustomFields =>
+        texts.Select(t => new SetCustomFieldTextChange<T>(id, t.FieldId, t.Ws, t.Text));
 }

@@ -5,7 +5,7 @@
   import * as Collapsible from '$lib/components/ui/collapsible';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import {Icon} from '$lib/components/ui/icon';
-  import type {ISense} from '$lib/dotnet-types';
+  import type {ICustomFieldDefinition, ISense} from '$lib/dotnet-types';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
   import {asString, useWritingSystemService} from '$project/data';
@@ -42,6 +42,10 @@
   }
   function origin(id: string): string {
     return merge.source.senses.some(sense => sense.id === id) ? sourceName : targetName;
+  }
+
+  function labelsOf(fields: ICustomFieldDefinition[]): string {
+    return fields.map(({label}) => label).join(', ');
   }
 
   /** What to call the two values of a combined meaning */
@@ -207,6 +211,17 @@
         <p>{$t`Links from other words to ${sourceName} will point to ${targetName}.`}</p>
       </Collapsible.Content>
     </Collapsible.Root>
+  {/if}
+
+  {#if plan.notShown.joined.length || plan.notShown.single.length}
+    <div class="space-y-1 text-sm text-muted-foreground wrap-anywhere" data-testid="merge-not-shown">
+      {#if plan.notShown.joined.length}
+        <p>{$t`Kept, but not shown here: ${labelsOf(plan.notShown.joined)}`}</p>
+      {/if}
+      {#if plan.notShown.single.length}
+        <p>{$t`Not shown here: ${labelsOf(plan.notShown.single)}. If both have a value, only that of ${targetName} is kept.`}</p>
+      {/if}
+    </div>
   {/if}
 
   {#if plan.dropped.length || plan.linksBetween}

@@ -2766,6 +2766,10 @@ msgstr "이 프로젝트에서 작업하는 모든 사람이 녹음할 수 있�
 msgid "Everything is kept"
 msgstr ""
 
+#: src/lib/merge/MergeView.svelte
+msgid "Everything shown here is kept"
+msgstr ""
+
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -3587,6 +3591,10 @@ msgstr ""
 msgid "Keep previewing"
 msgstr ""
 
+#: src/lib/merge/MergeResult.svelte
+msgid "Kept, but not shown here: {0}"
+msgstr ""
+
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Language: {0}"
 msgstr "언어: {0}"
@@ -3992,6 +4000,11 @@ msgstr ""
 #. Message after merging two words. {0} = the word that is gone, {1} = the word that stayed
 #: src/lib/merge/MergeView.svelte
 msgid "Merged {0} into {1}"
+msgstr ""
+
+#. Both # are words of the dictionary: the first one is now part of the second
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Merged # into #"
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -4547,6 +4560,10 @@ msgstr "나중에"
 
 #: src/lib/entry-editor/UnsavedAlert.svelte
 msgid "Not saved yet: your last changes will be saved when the connection is back."
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: {0}. If both have a value, only that of {1} is kept."
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.

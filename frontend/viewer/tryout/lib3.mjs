@@ -1,0 +1,21 @@
+// The real merge page in the app, with the two devices of a lab world on ports 5490 (A) and 5590 (B)
+import {execFileSync} from 'node:child_process';
+import {start as s0, shot, field, type, steps, J, T, img} from './libm.mjs';
+export {shot, field, type, steps, J, T, img};
+export const PORT = {A: 5490, B: 5590};
+const u = d => `http://localhost:${PORT[d]}`;
+export const start = s0;
+export const get = async (d, path, kind='Harmony') => { const r = await fetch(`${u(d)}/api/mini-lcm/${kind}/lab/${path}`); const t = await r.text(); try { return JSON.parse(t); } catch { return undefined; } };
+export const words = async (d, kind) => Object.fromEntries((await get(d,'entries?count=1000',kind)).map(e=>[Object.values(e.lexemeForm)[0], e]));
+export const exchange = async (...ds) => { for (const d of ds) J(' exchange '+d, await (await fetch(`${u(d)}/api/test/lab/lab-exchange?db=${T}/worlds/ui/srv/lab.sqlite`, {method:'POST'})).json()); };
+export const cli = (...a) => { const o = execFileSync(T+'/lab.sh', a, {encoding:'utf8'}).trim(); console.log(a.join(' ')+'\n'+o); return o; };
+export const sync = async () => { await exchange('A','B','A'); const o = cli('world','ui','sync'); await exchange('A','B'); return o; };
+export const open = async (page, d, id, kind='project') => { await page.goto(`${u(d)}/${kind}/lab/browse?entryId=${id}&entryOpen=true`); await page.waitForLoadState('load'); await page.locator('[data-field-id="lexemeForm"]').first().waitFor({timeout:30000}); await page.waitForTimeout(500); };
+export const menu = page => page.locator('header button').filter({has: page.locator('.i-mdi-dots-vertical')}).first();
+export async function goMerge(page, other) { await menu(page).click(); await page.getByText('Merge with...').click(); const dlg = page.getByRole('dialog'); if (other) { await dlg.getByRole('textbox').fill(other); } const c = page.getByTestId('merge-candidate').filter({hasText: other}).first(); await c.click(); await page.getByTestId('merge-preview').waitFor({timeout:15000}); await page.waitForTimeout(400); }
+export const mergeBtn = page => page.getByRole('button', {name: /^Merge (words|entries)$/});
+export const promise = async page => { J(' direction', await page.getByText(/will be merged into/).first().innerText()); J(' get', (await page.getByTestId('merge-preview').innerText()).replace(/\n+/g,' | ')); J(' choices', (await page.getByTestId('merge-choice').allInnerTexts()).map(t=>t.replace(/\n+/g,' / '))); J(' meanings', (await page.locator('[data-meaning]').allInnerTexts()).map(t=>t.replace(/\n+/g,' / '))); J(' lost', await page.getByTestId('merge-lost').count() ? (await page.locator('[data-testid="merge-lost"]').first().innerText()).replace(/\n+/g,' | ') : '-'); J(' summary', await page.getByTestId('merge-summary').innerText()); };
+export async function combine(page, a, b) { await page.locator('[data-meaning]').filter({hasText:a}).first().getByRole('button',{name:'Same as...'}).click(); await page.getByRole('menuitem',{name:new RegExp(b)}).click(); await page.waitForTimeout(300); }
+export const choose = (page, name, label) => page.getByTestId('merge-choice').filter({hasText:new RegExp('^\\s*'+name.replace(' ','\\s+'))}).first().getByRole('radio',{name:new RegExp('^'+label.replace(/[()]/g,'\\$&')+' (?!Keep)')}).click();
+const x = v => v == null ? v : Object.fromEntries(Object.entries(v).map(([k,y])=>[k, typeof y==='string'?y.slice(-40):y.spans.map(s=>s.text).join('').slice(-60)]));
+export const brief = e => e && ({w:e.lexemeForm, cit:x(e.citationForm), note:x(e.note), cf:e.customFields && Object.values(e.customFields.texts??{}).map(x), nums:e.customFields && Object.entries(e.customFields).filter(([k])=>k!=='texts').map(([k,v])=>[k,JSON.stringify(v).slice(-60)]), comp:e.components.map(c=>c.componentHeadword), cplx:e.complexForms.map(c=>c.complexFormHeadword), variants:e.variants.map(c=>c.variantHeadword), variantOf:e.variantOf.map(c=>c.mainHeadword), senses:e.senses.map(s=>({g:s.gloss, d:x(s.definition), cf:s.customFields&&Object.values(s.customFields.texts??{}).map(x), pics:s.pictures.map(p=>x(p.caption)), ex:s.exampleSentences.map(q=>[x(q.sentence), q.customFields&&Object.values(q.customFields.texts??{}).map(x)])}))});

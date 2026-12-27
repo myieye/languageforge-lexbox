@@ -291,6 +291,84 @@ test.describe('when something changes meanwhile', () => {
     await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
   });
 
+  test('text typed in a word that was merged away is saved when somebody else undoes the merge', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"] [contenteditable="true"]').first();
+    await note.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+
+    await page.evaluate((goes) => window.__PLAYWRIGHT_UTILS__.demoApi.undoMergeEntries(goes), GOES);
+    await expect(alert).toBeHidden();
+    await expect(page.getByText('Ask again. Soon.').first()).toBeVisible();
+    await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
+  });
+
+  test('the "Update Word" dialog never saves to a word that is merged away, and saves after an undo', async ({page}) => {
+    await start(page);
+    await page.evaluate(async (id) => {
+      const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
+      const features = demoApi.supportedFeatures.bind(demoApi);
+      demoApi.supportedFeatures = async () => ({...await features(), history: true});
+      const metadata = {extraMetadata: {}};
+      const change = {index: 0, commitId: 'commit', entityId: id, authoredModelVersion: 1, change: {$type: 'jsonPatch:Entry', entityId: id, patchDocument: []}};
+      const entry = await demoApi.getEntry(id);
+      setHistoryService({
+        listActivityAuthors: () => Promise.resolve([]),
+        listActivityChangeTypes: () => Promise.resolve([]),
+        projectActivity: (skip: number) => Promise.resolve(skip ? [] : [{commitId: 'commit', timestamp: new Date().toISOString(), metadata, changes: [{entity: change, info: {}}]}]),
+        loadChangeContext: () => Promise.resolve({commitId: 'commit', changeIndex: 0, changeName: 'Edit', entityType: 'Entry', affectedEntries: [entry]}),
+        getDeletedEntry: () => Promise.resolve(undefined),
+      } as never);
+      await setWrite(true); // refetches the features
+      history.pushState({}, '', '/testing/project-view/activity');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, GOES);
+    await page.getByRole('button', {name: /^Edit Word/}).click();
+    const dialog = page.getByRole('dialog', {name: 'Update Word'});
+    await dialog.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      const update = api.updateEntry.bind(api);
+      Object.assign(window, {refused: 0});
+      api.updateEntry = async (before, after) => {
+        if (await api.getEntry(before.id)) return update(before, after);
+        (window as unknown as {refused: number}).refused++;
+        throw new Error('saved to a word that is gone');
+      };
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+
+    const alert = dialog.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText('This word was merged into kalumba₁.');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+    const update = dialog.getByRole('button', {name: 'Update Word'});
+    await expect(update).toBeDisabled();
+    await expect(dialog).toContainText('Ask again. Soon.');
+    // The dialog saves then
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as unknown as {refused: number}).refused)).toBe(0);
+
+    await alert.getByRole('button', {name: 'Undo merge'}).click();
+    await expect(alert).toBeHidden();
+    await update.click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
+    expect((await getEntry(page, STAYS))!.note).toEqual(rich('en', 'Check the tone.'));
+  });
+
   test('an old link to a merged word leads to the other one', async ({page}) => {
     await start(page);
     await page.evaluate(async ([stays, goes]) => {
@@ -363,6 +441,18 @@ test('custom fields are joined, or listed when they are not kept', async ({page}
   await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeVisible();
   const {texts} = (await getEntry(page, STAYS))!.customFields!;
   expect(texts).toEqual({'field-note': rich('en', 'heard at home'), 'field-source': rich('en', 'book')});
+});
+
+test('custom fields that only FieldWorks can show are named', async ({page}) => {
+  await start(page);
+  await page.evaluate(() => {
+    const field = (id: string, type: string) => ({id, type, label: id, name: id, class: 'LexEntry', wsSelector: -1, valuesAreSynced: false});
+    window.__PLAYWRIGHT_UTILS__.setCustomFields([field('Elicited on', 'GenDate'), field('Source', 'String')]);
+  });
+  await openMerge(page);
+  await expect(page.getByTestId('merge-not-shown')).toContainText('Kept, but not shown here: Source');
+  await expect(page.getByTestId('merge-not-shown')).toContainText('Not shown here: Elicited on. If both have a value, only that of kalumba₁ is kept.');
+  await expect(summary(page)).toHaveText('Everything shown here is kept');
 });
 
 test.describe('on a phone', () => {
