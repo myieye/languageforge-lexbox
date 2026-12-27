@@ -12,6 +12,34 @@ public class LegacyTranslationPatchReplayTests(MiniLcmApiFixture fixture) : ICla
     [Fact]
     public async Task TranslationEdit_SurvivesSnapshotRegeneration()
     {
+        var (entry, sense, example) = await CreateExampleWithLegacyTranslation();
+
+        var translationId = (await fixture.Api.GetExampleSentence(entry.Id, sense.Id, example.Id))!
+            .Translations.Should().ContainSingle().Subject.Id;
+        await fixture.Api.UpdateTranslation(entry.Id, sense.Id, example.Id, translationId,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("edited", "en")));
+
+        await fixture.DataModel.RegenerateSnapshots();
+
+        var translation = (await fixture.Api.GetExampleSentence(entry.Id, sense.Id, example.Id))!
+            .Translations.Should().ContainSingle().Subject;
+        translation.Id.Should().Be(translationId);
+        translation.Text["en"].Should().BeEquivalentTo(new RichString("edited", "en"));
+    }
+
+    [Fact]
+    public async Task ATranslationWithoutAStoredId_CanBeDeleted()
+    {
+        var (entry, sense, example) = await CreateExampleWithLegacyTranslation();
+        var translation = (await fixture.Api.GetExampleSentence(entry.Id, sense.Id, example.Id))!.Translations.Should().ContainSingle().Subject;
+
+        await fixture.Api.RemoveTranslation(entry.Id, sense.Id, example.Id, translation.Id);
+
+        (await fixture.Api.GetExampleSentence(entry.Id, sense.Id, example.Id))!.Translations.Should().BeEmpty();
+    }
+
+    private async Task<(Entry, Sense, ExampleSentence)> CreateExampleWithLegacyTranslation()
+    {
         var entry = await fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
         var sense = await fixture.Api.CreateSense(entry.Id, new Sense());
         var example = await fixture.Api.CreateExampleSentence(entry.Id, sense.Id,
@@ -26,17 +54,6 @@ public class LegacyTranslationPatchReplayTests(MiniLcmApiFixture fixture) : ICla
             }
             """, TestJsonOptions.Harmony());
         await fixture.DataModel.AddChange(ClientId, legacyPatch!);
-
-        var translationId = (await fixture.Api.GetExampleSentence(entry.Id, sense.Id, example.Id))!
-            .Translations.Should().ContainSingle().Subject.Id;
-        await fixture.Api.UpdateTranslation(entry.Id, sense.Id, example.Id, translationId,
-            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("edited", "en")));
-
-        await fixture.DataModel.RegenerateSnapshots();
-
-        var translation = (await fixture.Api.GetExampleSentence(entry.Id, sense.Id, example.Id))!
-            .Translations.Should().ContainSingle().Subject;
-        translation.Id.Should().Be(translationId);
-        translation.Text["en"].Should().BeEquivalentTo(new RichString("edited", "en"));
+        return (entry, sense, example);
     }
 }

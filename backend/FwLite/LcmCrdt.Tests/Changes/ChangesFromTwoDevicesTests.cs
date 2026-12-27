@@ -88,6 +88,7 @@ public class ChangesFromTwoDevicesTests(MiniLcmApiFixture fixture) : IClassFixtu
         await Api.DeletePublication(deleted.Id);
 
         await Receive(new AddPublicationChange(entry.Id, kept), new AddPublicationChange(entry.Id, deleted));
+        await Receive(new ReplacePublicationChange(entry.Id, deleted, Guid.NewGuid()));
 
         (await Api.GetEntry(entry.Id))!.PublishIn.Select(p => p.Id).Should().Contain(kept.Id).And.NotContain(deleted.Id);
     }
@@ -132,6 +133,23 @@ public class ChangesFromTwoDevicesTests(MiniLcmApiFixture fixture) : IClassFixtu
 
         var sense = await Api.GetSense(entry.Id, added.Id);
         sense!.SemanticDomains.Should().ContainSingle().Which.Id.Should().Be(kept.Id);
+    }
+
+    [Fact]
+    public async Task WhatIsAddedToADeletedWord_IsDeletedToo()
+    {
+        var entry = await CreateWord();
+        var otherEntry = await CreateWord();
+        await Api.DeleteEntry(entry.Id);
+        await Api.DeleteSense(otherEntry.Id, otherEntry.Senses[0].Id);
+        var sense = new Sense { Id = Guid.NewGuid() };
+        var example = new ExampleSentence { Id = Guid.NewGuid() };
+
+        await Receive(new CreateSenseChange(sense, entry.Id), new CreateExampleSentenceChange(example, otherEntry.Senses[0].Id));
+
+        (await fixture.DataModel.GetLatest<Sense>(sense.Id))!.DeletedAt.Should().NotBeNull();
+        (await fixture.DataModel.GetLatest<ExampleSentence>(example.Id))!.DeletedAt.Should().NotBeNull();
+        (await Api.GetEntry(otherEntry.Id))!.Senses.Should().BeEmpty();
     }
 
     [Fact]
