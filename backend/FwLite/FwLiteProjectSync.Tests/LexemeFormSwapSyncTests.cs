@@ -599,7 +599,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
 
     /// <summary>
     /// Until the next merge, the new form is shown without the text that someone cleared in the old one.
-    /// The old form was empty there too, but it isn't the one on the screen.
+    /// Neither form is empty there in FieldWorks, so what is filled in stays in the history.
     /// </summary>
     [Theory]
     [InlineData("fr")]
@@ -619,9 +619,28 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         await _device.Type(_entryId, "corrected", ws);
         await Sync();
 
-        _project.Text(_sing).Should().Be("sing");
-        _project.Text(_sing, "fr").Should().Be("chanter");
-        _project.Text(_sang, ws).Should().Be("corrected");
+        Texts().Should().Equal(ws == "en" ? ["corrected", "chante", "sing", "chanter"] : ["sang", "chante", "sing", "chanter"]);
+    }
+
+    /// <summary>The word on the screen is the old form, but the empty text beside it is from the new one</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("chanter")]
+    public async Task AnEmptyLanguageBesideALateCorrection_IsFilledInOnlyIfTheOldFormHasNone(string french)
+    {
+        var offline = await _project.AddDevice();
+        _project.SetText(_sing, french, "fr");
+        await Sync(_device, offline);
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await offline.Type(_entryId, "sing-corrected");
+        await offline.Sync();
+        await _device.Sync();
+        (await _device.Open(_entryId)).LexemeForm.Values.Should().BeEquivalentTo(new Dictionary<WritingSystemId, string> { ["en"] = "sing-corrected" });
+        await _device.Type(_entryId, "corrected", "fr");
+        await Sync();
+
+        Texts().Should().Equal("sang", "", "sing-corrected", french == "" ? "corrected" : french);
     }
 
     /// <summary>
