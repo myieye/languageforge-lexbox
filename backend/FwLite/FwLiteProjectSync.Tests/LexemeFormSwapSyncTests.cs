@@ -580,10 +580,13 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sing).Should().Be("sing");
     }
 
-    [Fact]
-    public async Task AStemSwappedWithAnAffixAndDeletedInOneGo_DoesNotGiveTheAffixItsText()
+    /// <summary>Also if both have the same text, because the snapshot says that the affix was an allomorph</summary>
+    [Theory]
+    [InlineData("ing")]
+    [InlineData("sing")]
+    public async Task AStemSwappedWithAnAffixAndDeletedInOneGo_DoesNotGiveTheAffixItsText(string text)
     {
-        var affix = _project.AddAllomorph(_entryId, "ing", isAffix: true);
+        var affix = _project.AddAllomorph(_entryId, text, isAffix: true);
         await Sync();
         _project.Swap(_entryId, affix);
         _project.InFieldWorks(() => _project.LexEntry(_entryId).AlternateFormsOS.Remove(_sing));
@@ -591,7 +594,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         await _device.Type(_entryId, "sing-corrected");
         await Sync();
 
-        _project.Text(affix).Should().Be("ing");
+        _project.Text(affix).Should().Be(text);
     }
 
     /// <summary>
@@ -627,9 +630,10 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
     /// </summary>
     [Theory]
     [InlineData("chanter-late", "en")]
+    [InlineData("chanter-late", null)]
     [InlineData("", "en")]
     [InlineData("", "fr")]
-    public async Task ACorrectionThatFitsBothForms_ChangesNone(string lateFrench, string ws)
+    public async Task ACorrectionThatFitsBothForms_ChangesNone(string lateFrench, string? ws)
     {
         var offline = await _project.AddDevice();
         _project.SetText(_sang, "sing");
@@ -645,7 +649,14 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         });
         await offline.Sync();
         await _device.Sync();
-        await _device.Type(_entryId, "corrected", ws);
+        if (ws is not null) await _device.Type(_entryId, "corrected", ws);
+        // Restoring writes the texts again that are on the screen
+        else
+        {
+            var word = await _device.Open(_entryId);
+            await _device.Api.DeleteEntry(_entryId);
+            await _device.Api.CreateEntry(word);
+        }
         await Sync();
 
         Texts().Should().BeEquivalentTo("sing", "chante", "sing", lateFrench == "" ? "chanter" : lateFrench);
