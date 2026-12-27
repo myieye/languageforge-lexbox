@@ -400,11 +400,13 @@ public class MediaFileTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecordingInTheCommentOfAVariant()
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecordingInAnotherAudioWritingSystemOrTheCommentOfAVariant()
     {
+        await AddFileDirectly("word.wav", null, storeFile: false);
+        WritingSystemId secondAudioWs = "fr-Zxxx-x-audio";
         await _api.CreateWritingSystem(new WritingSystem
         {
-            Id = Guid.NewGuid(), WsId = _audioWs, Name = "English Audio", Abbreviation = "EN (A)", Font = "Arial", Type = WritingSystemType.Analysis
+            Id = Guid.NewGuid(), WsId = secondAudioWs, Name = "French Audio", Abbreviation = "FR (A)", Font = "Arial", Type = WritingSystemType.Analysis
         });
         var entry = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
         var lexEntry = _api.EntriesRepository.GetObject(entry.Id);
@@ -412,12 +414,14 @@ public class MediaFileTests : IAsyncLifetime
         {
             var variant = _api.Cache.ServiceLocator.GetInstance<ILexEntryRefFactory>().Create();
             lexEntry.EntryRefsOS.Add(variant);
-            variant.Summary.set_String(_api.GetWritingSystemHandle(_audioWs, WritingSystemType.Analysis), "missing.wav");
+            variant.Summary.set_String(_api.GetWritingSystemHandle(secondAudioWs, WritingSystemType.Analysis), "comment.wav");
         });
 
-        var upload = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata("missing.wav", "audio/wav"));
-
-        await ShouldBeStoredAs(upload, "missing-1.wav");
+        foreach (var name in new[] { "word", "comment" })
+        {
+            var upload = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata($"{name}.wav", "audio/wav"));
+            await ShouldBeStoredAs(upload, $"{name}-1.wav");
+        }
     }
 
     [Fact]
