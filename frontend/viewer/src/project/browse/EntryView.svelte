@@ -36,7 +36,7 @@
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
-  import VariantBadge from '$lib/entry-editor/VariantBadge.svelte';
+  import VariantOfLine from '$lib/entry-editor/VariantOfLine.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
   import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
   import {useRestoreEntry} from '$lib/restore/use-restore-entry';
@@ -289,7 +289,7 @@
 <div class="h-full flex flex-col relative">
   {#if entry}
     <header>
-      <div class="max-md:p-2 md:mb-4 flex justify-between">
+      <div class={cn('max-md:p-2 flex justify-between', !entry.variantOf.length && 'md:mb-4')}>
         {#if showClose && onClose}
           <XButton onclick={onClose} size="icon" />
         {/if}
@@ -301,7 +301,6 @@
           {#if bestHeadword}{bestHeadword.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
         </h2>
         <div class="flex shrink-0">
-          <div class="flex h-9 items-center px-1"><VariantBadge {entry} /></div>
           <ReadonlyChip />
           {#if step}
             {@const previous = pt($t`Previous entry`, $t`Previous word`, viewService.currentView)}
@@ -346,6 +345,7 @@
           <EntryMenu {entry} />
         </div>
       </div>
+      <VariantOfLine {entry} class="px-4 pb-2 max-md:text-center md:mb-2" />
       {#if deleted}
         <div class="mb-2 px-2">
           <DeletedEntryAlert deletionSynced={deletedEntry.current?.deletionSynced} {restore} />

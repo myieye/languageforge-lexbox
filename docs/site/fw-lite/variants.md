@@ -9,12 +9,13 @@ variant is a word of its own that is linked to its main word.
 
 ## Is this word a variant?
 
-A variant has a **Variant** badge next to it, in the list and when you open it. The dictionary
-preview also says which word it is a variant of. A variant often has no meanings of its own,
+A variant has a **Variant** badge next to it in the list. When you open it, the line under its
+title says which word it is a variant of, such as "Variant of colour (Spelling Variant)". Select that
+word to open it. A variant often has no meanings of its own,
 because they are on the main word. So a word with the badge is not a mistake or a duplicate,
 even if it looks empty.
 
-The badge shows even if your view hides the variant fields.
+The badge and the line show even if your view hides the variant fields.
 
 ## Find the links on a word
 
@@ -34,9 +35,10 @@ existed. Someone who can manage custom views can add them to it.
 
 You can start from either word:
 
-- From the main word: next to **Variants**, select **Variant** and pick the word that is a variant.
-- From the variant: next to **Variant of**, select **Variant of** and pick the main word, or one
-  of its meanings.
+- From the main word: under **Variants**, select **Add a variant of (your word)…** and pick the
+  word that is a variant.
+- From the variant: under **Variant of**, select **(your word) is a variant of…** and pick the main
+  word, or one of its meanings.
 
 If the other word isn't in the dictionary yet, you can add it from the same window.
 

@@ -8,7 +8,7 @@
   import {randomId} from '$lib/utils';
   import type {IEntry, ISense, IVariant} from '$lib/dotnet-types';
   import {useDefaultVariantTypes, useVariantTypeNames, useVariantTypes, useWritingSystemService} from '$project/data';
-  import {t} from 'svelte-i18n-lingui';
+  import {t, T} from 'svelte-i18n-lingui';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import type {ReadonlyDeep} from 'type-fest';
@@ -156,10 +156,10 @@
     return entry.variantOf.some(v => v.mainSenseId === s.id) && $t`Already linked`;
   }
 
-  // Which way the link goes is easy to get wrong, so the dialog says it
+  // Which way the link goes is easy to get wrong, so the button and the dialog say it
+  const headword = $derived(writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || $t`Untitled`);
   const pickerDescription = $derived.by(() => {
     const view = viewService.currentView;
-    const headword = writingSystemService.viewBestHeadwordWithHomograph(entry, view) || $t`Untitled`;
     return field === 'variantOf'
       ? pt($t`${headword} becomes a variant of the entry or sense you select.`, $t`${headword} becomes a variant of the word or meaning you select.`, view)
       : pt($t`The entry you select becomes a variant of ${headword}.`, $t`The word you select becomes a variant of ${headword}.`, view);
@@ -177,8 +177,15 @@
     <EntryOrSensePicker title={field === 'variantOf' ? $t`Add variant of` : $t`Add variant`} description={pickerDescription}
       mode={field === 'variantOf' ? 'entries-and-senses' : 'only-entries'} {refuse} pick={(e) => add(e)} {disableEntry} {disableSense}>
       {#snippet trigger({props})}
-        <Button {...props} icon="i-mdi-plus" size="xs">
-          {field === 'variantOf' ? $t`Variant of` : $t`Variant`}
+        <!-- Wraps, so that a long word doesn't hide which way the link goes -->
+        <Button {...props} icon="i-mdi-plus" size="xs" class="h-auto min-h-8 max-w-full shrink py-1 whitespace-normal text-start">
+          <span class="min-w-0 wrap-anywhere">
+            {#if field === 'variantOf'}
+              <T msg="# is a variant of…"><bdi>{headword}</bdi></T>
+            {:else}
+              <T msg="Add a variant of #…"><bdi>{headword}</bdi></T>
+            {/if}
+          </span>
         </Button>
       {/snippet}
     </EntryOrSensePicker>

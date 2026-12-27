@@ -135,20 +135,22 @@
             {@render badge?.()}
           </span>
         </h2>
-        {#if entry.senses.length}
-          <div class="flex justify-between items-end">
-            <div class="text-sm text-muted-foreground" lang={sensePreview?.ws.wsId} data-ws={sensePreview?.ws.wsId}>
-              {sensePreview?.value}
-            </div>
+        {#if entry.senses.length || isVariant(entry)}
+          <div class="flex justify-between items-end gap-2">
+            {#if !sensePreview && isVariant(entry)}
+              <!-- Usually has no meaning of its own, or an empty one, so the row would look like an empty entry -->
+              <div class="min-w-0 text-sm text-muted-foreground wrap-break-word" data-no-search-highlight>{$t`Variant of ${mainHeadwords(entry)}`}</div>
+            {:else}
+              <div class="text-sm text-muted-foreground" lang={sensePreview?.ws.wsId} data-ws={sensePreview?.ws.wsId}>
+                {sensePreview?.value}
+              </div>
+            {/if}
             {#if partOfSpeech}
               <Badge data-no-search-highlight>
                 {partOfSpeechService.getCurrentLabel(partOfSpeech)}
               </Badge>
             {/if}
           </div>
-        {:else if isVariant(entry)}
-          <!-- Usually has no senses of its own, so the row would look like an empty entry -->
-          <div class="text-sm text-muted-foreground wrap-break-word" data-no-search-highlight>{$t`Variant of ${mainHeadwords(entry)}`}</div>
         {/if}
       {/if}
     </div>

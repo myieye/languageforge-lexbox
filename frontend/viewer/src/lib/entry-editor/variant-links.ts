@@ -17,6 +17,15 @@ export function mainHeadwords(entry: ReadonlyDeep<IEntry>): string {
   return [...new Set(entry.variantOf.map(v => v.mainHeadword || '–'))].join(', ');
 }
 
+/** Each main entry once, with the types of all links to it: the links to its senses would look like repetitions. */
+export function mainEntries(entry: ReadonlyDeep<IEntry>, typeNames: (types: ReadonlyDeep<IVariant['types']>) => string[]) {
+  return [...new Set(entry.variantOf.map(v => v.mainEntryId))].map(id => {
+    const links = entry.variantOf.filter(v => v.mainEntryId === id);
+    const types = links.flatMap(v => v.types).filter(type => type.id !== unspecifiedVariantTypeId);
+    return {id, headword: links[0].mainHeadword || '–', types: [...new Set(typeNames(types))].join(', ')};
+  });
+}
+
 export type TypeToggle = {id: string; on: boolean};
 
 /** Only touches the toggled types, so ones this project doesn't know stay */

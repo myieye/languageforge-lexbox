@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import type {IEntry, IVariant} from '$lib/dotnet-types';
 import {defaultEntry} from '$lib/utils';
 import {unspecifiedVariantTypeId} from '$project/data/variant-types';
-import {deleteWarning, isVariant, mainHeadwords, toggleTypes, variantKey} from './variant-links';
+import {deleteWarning, isVariant, mainEntries, mainHeadwords, toggleTypes, variantKey} from './variant-links';
 
 function link(over: Partial<IVariant>): IVariant {
   return {id: 'l', variantEntryId: 'v', mainEntryId: 'm', types: [], hideMinorEntry: false, comment: {}, ...over};
@@ -25,6 +25,19 @@ describe('variant links', () => {
   it('names a main entry once, also when two of its senses are linked', () => {
     const variantOf = [link({mainHeadword: 'colour'}), link({mainHeadword: 'colour', mainSenseId: 's'}), link({mainEntryId: 'n', mainHeadword: 'hue'})];
     expect(mainHeadwords(entry({variantOf}))).toBe('colour, hue');
+  });
+
+  it('gives each main entry the types of all links to it, once and without "Unspecified"', () => {
+    const variantOf = [
+      link({mainHeadword: 'colour', types: [{id: unspecifiedVariantTypeId}]}),
+      link({mainHeadword: 'colour', mainSenseId: 's', types: [{id: 'a'}, {id: 'b'}]}),
+      link({mainHeadword: 'colour', mainSenseId: 't', types: [{id: 'b'}]}),
+      link({mainEntryId: 'n', mainHeadword: 'hue'}),
+    ];
+    expect(mainEntries(entry({variantOf}), types => types.map(({id}) => id))).toEqual([
+      {id: 'm', headword: 'colour', types: 'a, b'},
+      {id: 'n', headword: 'hue', types: ''},
+    ]);
   });
 
   it('still says there is a main entry when it has no headword in the default writing system', () => {
