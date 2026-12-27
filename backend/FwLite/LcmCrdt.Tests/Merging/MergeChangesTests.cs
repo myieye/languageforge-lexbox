@@ -438,6 +438,17 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("B(b1[domain]#ta:ea:eb+pa+pb) C() D() D~b1");
     }
 
+    [Fact]
+    public async Task UndoOfAMeaning_LeavesWhatTheMergedOneDoesntHave()
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        await devices.Ann.Commit(devices.Now(), new CreateSemanticDomainChange(domain), new AddSemanticDomainChange(domain, Id("b1")));
+        await devices.Ann.Commit(devices.Now(), CombineTheMeanings());
+        await devices.Ann.Commit(devices.Now(), new UndoSenseMergeChange(Id("a1"), Id("A"), Id("b1"), [Id("pa")]),
+            new GiveBackMergedChange(Id("b1"), Id("a1"), [Id("pa"), Id("pb")], [Id("domain")]));
+        (await Result()).Should().Be("A#t(a1+pa) B(b1[domain]#ta:ea:eb+pb) C() D() C>A D~b1");
+    }
+
     /// <summary>Ann deletes b1 and undoes, before she knows that Ben added a picture to a1</summary>
     [Theory]
     [InlineData(true)]
