@@ -65,14 +65,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
-// Load project ID from request
-app.Use((context, next) =>
-{
-    // the lexicon routes open their project from the route instead
-    if (context.Request.Path.StartsWithSegments("/api/lexicon")) return next();
-    var renameThisService = context.RequestServices.GetRequiredService<ProjectContextFromIdService>();
-    return renameThisService.PopulateProjectContext(context, next);
-});
+app.UseProjectContext();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
