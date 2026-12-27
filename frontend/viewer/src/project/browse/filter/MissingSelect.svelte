@@ -2,7 +2,7 @@
   import {msg} from 'svelte-i18n-lingui';
   import type {MissingOption} from '../list-query';
 
-  const missingOptions: { id: MissingOption, label: string }[] = [
+  export const missingOptions: { id: MissingOption, label: string }[] = [
     { id: 'semanticDomains', label: msg`Semantic domain` },
     { id: 'partOfSpeech', label: msg`Part of speech` },
     { id: 'publication', label: msg`Publication` },

@@ -46,7 +46,7 @@ async function addUnreadComments(entryIds: string[]): Promise<void> {
  * Leaves the demo page for the one the app uses, which is on screen before its project is open.
  * The demo's data stands in for the backend. Opening it again reads the saved state, as a reload does.
  */
-async function openLikeTheApp(type: 'project' | 'fwdata' = 'project'): Promise<void> {
+async function openLikeTheApp({type = 'project', empty = false}: {type?: 'project' | 'fwdata', empty?: boolean} = {}): Promise<void> {
   await page.evaluate(() => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi as unknown as Record<string, (...args: unknown[]) => unknown>;
     class FakeDotNetObject {
@@ -65,7 +65,7 @@ async function openLikeTheApp(type: 'project' | 'fwdata' = 'project'): Promise<v
   await goTo('/project/another/nowhere');
   await expect(projectPage.entriesList.table).toHaveCount(0);
   await goTo(`/${type}/stand-in/browse`);
-  await expect(headwords().first()).toBeVisible();
+  await expect(empty ? projectPage.entriesList.table : headwords().first()).toBeVisible();
 }
 
 /** A page load would lose the demo's data. */
@@ -174,6 +174,99 @@ test.describe('Words hidden by a filter', () => {
     await expect(headwords()).toHaveCount(2);
   });
 
+  test('without results, Clear filters goes only once it is known to bring nothing back', async () => {
+    await filterMissing('Senses');
+    // Holds the counts without the user's filter, which say how many it hides
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const countEntries = api.countEntries.bind(api);
+      const answered = new Promise(resolve => window.addEventListener('answer-counts', resolve, {once: true}));
+      api.countEntries = async (query, options) => {
+        if (!options?.filter?.gridifyFilter?.includes('Senses=null')) {
+          await answered;
+          if (query === 'qfails') throw new Error('Not counted');
+        }
+        return countEntries(query, options);
+      };
+    });
+    const status = projectPage.entriesList.table.getByRole('status');
+    await listSearch().fill('qnothing');
+    await expect(status).toContainText('No words found');
+    await page.waitForTimeout(500);
+    await expect(status).toContainText('Filters are on.');
+
+    await page.evaluate(() => void window.dispatchEvent(new Event('answer-counts')));
+    await expect(status).toHaveText('No words found');
+
+    await listSearch().fill('qfails');
+    await expect(status).toContainText('Filters are on.');
+    await page.waitForTimeout(500);
+    await status.getByRole('button', {name: 'Clear filters'}).click();
+    await expect(status).toHaveText('No words found');
+  });
+
+  test('without results, Clear filters stays when it uncovers a word that the view hides', async () => {
+    await applyMorphTypeFilter();
+    await projectPage.api.createEntryWithForms({seh: 'qtwice'}, MorphTypeKind.Suffix);
+    await filterMissing('Senses');
+    const status = projectPage.entriesList.table.getByRole('status');
+    await listSearch().fill('qtwice');
+    await expect(status).toContainText('Filters are on.');
+    await page.waitForTimeout(500);
+    await status.getByRole('button', {name: 'Clear filters'}).click();
+    await expect(status).toContainText('1 hidden by this view.');
+    await status.getByRole('button', {name: 'Show all'}).click();
+    await expect(headwords()).toHaveText(['-qtwice']);
+  });
+
+  test('the active filters are named, and each can be removed by itself', async () => {
+    const active = page.getByTestId('active-filters');
+    const names = active.getByRole('button');
+    await expect(active).toHaveCount(0);
+    await filterMissing('Pictures');
+    await expect(names).toHaveText(['Missing: Pictures']);
+
+    await page.getByRole('button', {name: 'Toggle filters'}).click();
+    await page.getByPlaceholder('Filter for...').fill('a');
+    // an affix group on top of the view's own choice
+    await page.getByRole('button', {name: 'Words and phrases'}).click();
+    await page.getByRole('option', {name: 'Affixes'}).click();
+    await page.getByRole('option', {name: 'Words and phrases'}).click();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(names).toHaveText(['Affixes', 'Missing: Pictures', 'Word: Contains “a”']);
+
+    await names.nth(1).press('Enter');
+    await expect(names).toHaveText(['Affixes', 'Word: Contains “a”']);
+    await expect(page.getByRole('button', {name: 'Remove filter: Word: Contains “a”'})).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', {name: 'Remove filter: Affixes'})).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(active).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Toggle filters'})).toBeFocused();
+    await expect(page.getByRole('button', {name: 'Toggle filters'}).locator('.i-mdi-filter-outline')).toBeVisible();
+    // every filter is off, the view's own choice too, as after Clear filters
+    await page.getByRole('button', {name: 'Toggle filters'}).click();
+    await expect(page.getByRole('button', {name: 'Any morph type'})).toBeVisible();
+  });
+
+  test('no kind of filter is left out of the names', async () => {
+    await openLikeTheApp();
+    const names = await page.evaluate(async () => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const [[semanticDomain], [partOfSpeech], [publication]] = await Promise.all([
+        demoApi.getSemanticDomains(), demoApi.getPartsOfSpeech(), demoApi.getPublications()]);
+      const filters = {includeSubDomains: true, field: 'senses.gloss', fieldOp: 'equals', fieldText: 'a', missing: 'examples', comments: 'unread',
+        morphTypes: {base: 'FwLite', filter: ['Suffix']}};
+      sessionStorage.setItem('browse-state:crdt:stand-in', JSON.stringify({query: {search: '', moreFields: false, filters},
+        itemIds: {semanticDomain: semanticDomain.id, partOfSpeech: partOfSpeech.id, publication: publication.id}, selectedId: ''}));
+      return [`${semanticDomain.code} ${semanticDomain.name.en} and subdomains`, partOfSpeech.name.en, publication.name.en];
+    });
+    await openLikeTheApp({empty: true});
+    await expect(page.getByTestId('active-filters').getByRole('button'))
+      .toHaveText(['suffix', ...names, 'Missing: Example sentences', 'With unread comments', 'Gloss: Equals “a”']);
+  });
+
   test('another sort order leaves the line in place', async () => {
     await applyMorphTypeFilter();
     await createWords('qsort', 2);
@@ -195,7 +288,7 @@ test.describe('Words hidden by a filter', () => {
   test('Pictures is one of the things a word can miss', async () => {
     await filterMissing('Pictures');
     await page.getByRole('button', {name: 'Toggle filters'}).click();
-    await expect(page.getByRole('button', {name: 'Missing: Pictures'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Missing: Pictures', exact: true})).toBeVisible();
   });
 });
 
@@ -256,7 +349,7 @@ test.describe('The list is as it was left', () => {
     await expect(projectPage.entriesList.selectedEntry).toContainText('qkept2');
 
     await test.step('a FieldWorks project of the same name has its own', async () => {
-      await openLikeTheApp('fwdata');
+      await openLikeTheApp({type: 'fwdata'});
       await expect(listSearch()).toHaveValue('');
     });
   });
@@ -294,6 +387,7 @@ test.describe('The list is as it was left', () => {
     await openLikeTheApp();
     await expect(headwords()).toHaveText(['qpub1']);
     await expect(filterIcon).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Remove filter: School Dictionary'})).toBeVisible();
     // Not even for a moment, while the publications load
     expect(await page.evaluate(() => (window as unknown as {sawHidden?: boolean}).sawHidden)).toBe(false);
 
@@ -337,6 +431,23 @@ test.describe('The list is as it was left', () => {
 });
 
 test.describe('Next and previous word', () => {
+  for (const viewport of [{width: 1280, height: 720}, PHONE]) {
+    test(`say which word of how many it is, at ${viewport.width} pixels`, async () => {
+      await createWords('qplace', 3);
+      await page.setViewportSize(viewport);
+      if (viewport === PHONE) await page.waitForTimeout(300);
+      await listSearch().fill('qplace');
+      await expect(headwords()).toHaveText(['qplace1', 'qplace2', 'qplace3']);
+      await headwords().nth(1).click();
+      const place = page.getByTestId('place-in-list');
+      await expect(place).toHaveText('2 of 3');
+      await nextWord().click();
+      await expect(place).toHaveText('3 of 3');
+      await expect(place).toBeInViewport({ratio: 1});
+      await expect(nextWord()).toBeInViewport({ratio: 1});
+    });
+  }
+
   test('follow the list, also with quick presses, and stop at its ends', async () => {
     await createWords('qstep', 4);
     await listSearch().fill('qstep');
@@ -404,6 +515,7 @@ test.describe('Next and previous word', () => {
     await expect(headwords()).toHaveText(['qextra1', 'zz1', 'zz2', 'zz3']);
     await headwords().nth(2).click();
     await expect(openHeadword('zz2')).toBeVisible();
+    await expect(page.getByTestId('place-in-list')).toHaveText('3 of 4');
     await nextWord().click();
     await expect(openHeadword('zz3')).toBeVisible();
     await expect(nextWord()).toHaveAttribute('aria-disabled', 'true');

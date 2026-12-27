@@ -135,6 +135,11 @@ msgstr "{0} aina za shughuli"
 msgid "{0} ago"
 msgstr "{0} iliyopita"
 
+#. Names an active filter above the entry list. {0} = a semantic domain, e.g. "7.2 Move". Words in domains below it are listed too
+#: src/project/browse/ActiveFilters.svelte
+msgid "{0} and subdomains"
+msgstr ""
+
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} authors"
 msgstr "{0} waandishi"
@@ -199,6 +204,11 @@ msgstr ""
 #: src/lib/components/audio/audio-editor.svelte
 msgid "{0} MB"
 msgstr "{0} MB"
+
+#. Beside the previous and next buttons of an open entry: {0} = its place in the list, {1} = how many entries the list has, e.g. "13 of 56"
+#: src/project/browse/EntryView.svelte
+msgid "{0} of {1}"
+msgstr ""
 
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
@@ -269,6 +279,7 @@ msgstr ""
 
 #. Text on the morph type filter dropdown trigger, summarizing the selection. # is the number of selected morph types.
 #. Morph type: linguistic category of an entry (e.g. stem, prefix, clitic).
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
 msgid "{num, plural, one {# morph type} other {# morph types}}"
 msgstr ""
@@ -2927,6 +2938,7 @@ msgid "Filter..."
 msgstr "Kichuja..."
 
 #. Header in entry filter panel
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Filters"
 msgstr "Vichujio"
@@ -3853,6 +3865,7 @@ msgstr "Neno Linalokosekana {0}"
 #. Filter result label
 #. Shows "Missing: Definition" or "Missing: Example" in filtered results
 #. {0} = field name (Definition, Gloss, Example sentence, etc.)
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Missing: {0}"
 msgstr "Yenye kushindwa: {0}"
@@ -5145,6 +5158,11 @@ msgstr ""
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Remove entry from publication"
+msgstr ""
+
+#. Screen reader name of a button that shows an active filter with an x. {0} = the filter, e.g. "Missing: Pictures"
+#: src/project/browse/ActiveFilters.svelte
+msgid "Remove filter: {0}"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
@@ -6837,6 +6855,8 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/entry-editor/link-loops.ts
 #: src/lib/restore/use-restore-entry.ts
+#: src/project/browse/ActiveFilters.svelte
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
