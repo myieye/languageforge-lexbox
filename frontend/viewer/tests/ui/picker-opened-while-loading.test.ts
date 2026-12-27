@@ -74,6 +74,22 @@ test.describe('Picker opened before its options have loaded', () => {
     }
   }
 
+  test('focus returns to the picker on a phone after a short list came while it was open', async ({page}) => {
+    await page.setViewportSize({width: 400, height: 800});
+    await holdDomains(page, 3);
+    await page.getByRole('button', {name: 'Toggle filters'}).click();
+    await page.getByRole('combobox').filter({hasText: 'Any semantic domain'}).press('Enter');
+    await expect(page.getByPlaceholder('Filter...')).toBeFocused();
+    await releaseDomains(page);
+    await expect(page.getByRole('option', {name: /^9\./})).toHaveCount(3);
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await expect(page.getByRole('combobox').filter({hasText: /^\s*9\./})).toBeFocused();
+  });
+
   test('a short list has no filter box if it is there when the picker opens', async ({page}) => {
     await holdDomains(page, 3);
     await pickers[1].open(page);

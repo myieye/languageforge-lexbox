@@ -115,7 +115,8 @@
     () => options.length,
   );
   const isLong = $derived(options.length >= LONG_LIST || openedEmpty.current);
-  const useDrawer = $derived(IsMobile.value && isLong);
+  // Going back to a popover would replace the trigger just when it gets the focus back
+  const useDrawer = $derived(IsMobile.value && (isLong || openedEmpty.ever));
   const showNoneRow = $derived(clearable === true || clearable === 'row');
 
   function dismiss() {
