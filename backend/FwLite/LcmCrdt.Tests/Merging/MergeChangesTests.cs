@@ -653,6 +653,55 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().StartWith("A[publication type]#t(a1#ta:ea+pa) " + (isChain ? "C[publication type](" : "B[publication type](") + "b1:eb+pb)");
     }
 
+    /// <summary>The same for the domain of a combined meaning. What was taken away again was given by nobody in the end</summary>
+    [Theory]
+    [InlineData("before the merge", "add", "[domain old]")]
+    [InlineData("before the merge", "replace", "[domain]")]
+    [InlineData("after the merge", "add", "[domain old]")]
+    [InlineData("after the merge", "replace", "[domain]")]
+    [InlineData("before the merge", "add and remove", "[old]")]
+    public async Task Undo_LeavesTheDomainThatSomebodyGaveTheOtherMeaningMeanwhile(string time, string what, string expected)
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        var old = new SemanticDomain { Id = Id("old"), Code = "2", Name = { { "en", "old" } } };
+        await devices.Ann.Commit(devices.Now(), new CreateSemanticDomainChange(domain), new CreateSemanticDomainChange(old),
+            new AddSemanticDomainChange(domain, Id("a1")), new AddSemanticDomainChange(old, Id("b1")));
+        await devices.SyncAll();
+        _words = await devices.Ann.Words();
+        var (first, merge, second) = (devices.Now(), devices.Now(), devices.Now());
+        IChange add = new AddSemanticDomainChange(domain, Id("b1"));
+        await devices.Ben.Commit(time == "before the merge" ? first : second, what switch
+        {
+            "add" => [add],
+            "replace" => [new ReplaceSemanticDomainChange(old.Id, domain, Id("b1"))],
+            _ => [add, new RemoveSemanticDomainChange(domain.Id, Id("b1"))]
+        });
+        await devices.Ann.Commit(merge, Merge("A", "B", ("a1", "b1")));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be($"A#t(a1[domain]#ta:ea+pa) B(b1{expected}:eb+pb) C() D() C>A D~a1");
+    }
+
+    /// <summary>B had all that A has, but not any more when the merge brought it again</summary>
+    [Fact]
+    public async Task Undo_TakesWhatTheOtherWordHadOnlyBeforeTheMerge()
+    {
+        Publication[] publications = [.. new[] { "p1", "p2", "p3" }.Select(name => new Publication { Id = Id(name), Name = { { "en", name } } })];
+        var type = new ComplexFormType { Id = Id("type"), Name = new() { { "en", "type" } } };
+        SemanticDomain[] domains = [.. new[] { "d1", "d2" }.Select(name => new SemanticDomain { Id = Id(name), Code = name, Name = { { "en", name } } })];
+        await devices.Ann.Commit(devices.Now(), [
+            .. publications.Select(p => new CreatePublicationChange(p.Id, p.Name)), new CreateComplexFormType(type.Id, type.Name), .. domains.Select(d => new CreateSemanticDomainChange(d)),
+            .. new[] { "A", "B" }.SelectMany(word => new IChange[] { new AddPublicationChange(Id(word), publications[0]), new AddPublicationChange(Id(word), publications[1]), new AddComplexFormTypeChange(Id(word), type) }),
+            new AddSemanticDomainChange(domains[0], Id("a1")), new AddSemanticDomainChange(domains[0], Id("b1"))
+        ]);
+        await devices.Ann.Commit(devices.Now(), new RemovePublicationChange(Id("B"), Id("p1")), new ReplacePublicationChange(Id("B"), publications[2], Id("p2")),
+            new RemoveComplexFormTypeChange(Id("B"), type.Id), new ReplaceSemanticDomainChange(Id("d1"), domains[1], Id("b1")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A[p1 p2 type]#t(a1[d1]#ta:ea+pa) B[p3](b1[d2]:eb+pb) C() D() C>A D~a1");
+    }
+
     [Fact]
     public async Task Undo_AfterTheOtherWordWasDeleted_KeepsALaterCaption()
     {
@@ -758,13 +807,16 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("A#t(a1+pa) B(b1[domain]#ta:ea:eb+pb) C() D() C>A D~b1");
     }
 
-    /// <summary>Ben gives b1 the domain that a1 has, while Ann merges the two and undoes it</summary>
+    /// <summary>
+    /// A known limit: Ben gives b1 the domain that a1 has, while Ann merges the two and undoes it. She doesn't know of his change, and nothing tells
+    /// the two apart, so b1 loses it. a1 has it, and it can be given again
+    /// </summary>
     [Theory]
     [InlineData("before the merge", false)]
     [InlineData("before the merge", true)]
     [InlineData("before the undo", false)]
     [InlineData("before the undo", true)]
-    public async Task UndoOfAMeaning_LeavesTheDomainThatSomebodyGaveTheOtherMeanwhile(string time, bool replacesAnother)
+    public async Task UndoOfAMeaning_TakesTheDomainThatSomebodyGaveTheOther_WhenThatHasntArrivedYet(string time, bool replacesAnother)
     {
         var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
         var old = new SemanticDomain { Id = Id("old"), Code = "2", Name = { { "en", "old" } } };
@@ -777,7 +829,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             : new AddSemanticDomainChange(domain, Id("b1")));
         await devices.Ann.Commit(merge, CombineTheMeanings());
         await devices.Ann.Commit(devices.Now(), UndoOfTheMeaning());
-        (await Result()).Should().Be($"A#t(a1[domain]+pa) B(b1[{(replacesAnother ? "domain" : "domain old")}]#ta:ea:eb+pb) C() D() C>A D~b1");
+        (await Result()).Should().Be($"A#t(a1[domain]+pa) B(b1{(replacesAnother ? "" : "[old]")}#ta:ea:eb+pb) C() D() C>A D~b1");
     }
 
     /// <summary>A word lists a publication or complex form type also after that was deleted</summary>

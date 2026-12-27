@@ -11,7 +11,6 @@ public class AddComplexFormTypeChange(Guid entityId, ComplexFormType complexForm
 
     public override async ValueTask ApplyChange(Entry entity, IChangeContext context)
     {
-        entity.IdsFromMerges?.Remove(ComplexFormType.Id);
         if (entity.ComplexFormTypes.Any(t => t.Id == ComplexFormType.Id)) return;
         if (await context.IsObjectDeleted(ComplexFormType.Id)) return;
         entity.ComplexFormTypes.Add(ComplexFormType);
