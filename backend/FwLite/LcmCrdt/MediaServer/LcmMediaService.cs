@@ -280,7 +280,7 @@ public class LcmMediaService(
     /// What local sync needs to know about this project's media, from one snapshot.
     /// </summary>
     /// <returns>Cached: resources whose files this device has, to offer to another device.
-    /// NotCached: resources the project uses whose files this device doesn't have, or only has damaged (those are in both).</returns>
+    /// NotCached: resources the project uses whose files this device doesn't have yet.</returns>
     public async Task<(HarmonyResource<LcmFileMetadata>[] Cached, Guid[] NotCached)> MediaForLocalSync()
     {
         // AllResources is a full outer join of live resources and local copies: a local copy with no resource is a
@@ -288,7 +288,7 @@ public class LcmMediaService(
         var all = await resourceService.AllResources();
         var pendingUpload = (await resourceService.ListResourcesPendingUpload()).Select(r => r.Id).ToHashSet();
         HarmonyResource<LcmFileMetadata>[] cached = [.. all.Where(r => r.Local && (r.Remote || pendingUpload.Contains(r.Id)) && File.Exists(r.LocalPath))];
-        Guid[] notCached = [.. all.Where(r => !r.Local || ((r.Remote || pendingUpload.Contains(r.Id)) && !HasUndamagedFile(r))).Select(r => r.Id)];
+        Guid[] notCached = [.. all.Where(r => !r.Local).Select(r => r.Id)];
         return (cached, notCached);
     }
 
@@ -312,12 +312,6 @@ public class LcmMediaService(
             throw new InvalidDataException($"The file of resource {resource.Id} is damaged: it has {length} bytes instead of {resource.Metadata?.SizeInBytes}");
     }
 
-    private static bool HasUndamagedFile(HarmonyResource<LcmFileMetadata> resource)
-    {
-        var file = new FileInfo(resource.LocalPath!);
-        return file.Exists && CanHaveLength(resource, file.Length);
-    }
-
     /// <summary>
     /// Stores a file another device sent for a resource this project already knows, and records the local copy.
     /// This makes no commit and leaves the resource's upload state alone: a picture still waiting to upload to
@@ -328,7 +322,7 @@ public class LcmMediaService(
     public async Task<bool> AddLocalCopy(Guid resourceId, Stream content, string fileName)
     {
         var resource = await resourceService.GetResource(resourceId);
-        if (resource is null || (resource.Local && HasUndamagedFile(resource))) return false;
+        if (resource is null || resource.Local) return false;
 
         var projectResourceCachePath = ProjectResourceCachePath;
         Directory.CreateDirectory(projectResourceCachePath);
@@ -347,12 +341,6 @@ public class LcmMediaService(
             {
                 logger.LogInformation("Resource {ResourceId} has {Length} bytes instead of {RecordedLength}, probably replaced in FieldWorks",
                     resourceId, length, recordedLength);
-            }
-            if (File.Exists(resource.LocalPath))
-            {
-                // the copy here is damaged, and what is recorded about it stays right
-                File.Move(tempPath, resource.LocalPath, overwrite: true);
-                return true;
             }
             localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name));
             var recorded = await resourceService.AddLocalCopy(resourceId, localPath);

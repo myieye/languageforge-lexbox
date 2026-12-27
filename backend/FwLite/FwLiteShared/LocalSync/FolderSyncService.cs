@@ -56,9 +56,8 @@ public class FolderSyncService(
             // after the commits, so this device knows every resource the folder's files belong to; copy everything
             // both ways because the drive leaves, so a file left on it can't be fetched later
             var media = new FolderMediaStore(path);
-            // first in, so that a damaged file here is replaced before it's reported as one that can't be sent
-            var received = await mediaCopier.PullAll(media);
             var sent = await mediaCopier.Push(media);
+            var received = await mediaCopier.PullAll(media);
             WriteManifest(path, await projectIdentityService.GetIdentity());
             preferences.Set(RememberedFolderKey(localIdentity.ProjectId), path);
             return new FolderSyncResult(state, result, sent.Copied, received.Copied, sent.Failed + received.Failed);

@@ -136,8 +136,8 @@ public class MediaCopier(LcmMediaService mediaService, ILogger<MediaCopier> logg
     }
 
     /// <summary>
-    /// Takes every file this device lacks, or has a damaged copy of, for resources the project uses. A file that fails
-    /// is skipped, so it can't block the rest.
+    /// Takes every file this device lacks for resources the project uses. A file that fails is skipped, so it can't
+    /// block the rest.
     /// </summary>
     public async Task<MediaCopyCounts> PullAll(IMediaStore store)
     {

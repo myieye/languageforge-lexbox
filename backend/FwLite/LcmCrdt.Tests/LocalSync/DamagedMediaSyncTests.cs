@@ -204,23 +204,6 @@ public class DamagedMediaSyncTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ADamagedFileThatWasTakenEarlier_IsReplacedByAGoodCopy()
-    {
-        var recording = (await Record(_a, Good)).Id;
-        await Sync(_a);
-        await Sync(_b);
-        // as if this device had taken it before sizes were compared
-        var local = (await _b.GetService<LcmMediaService>().AllResources()).Single(r => r.Id == recording).LocalPath!;
-        await File.WriteAllBytesAsync(local, Shortened);
-
-        var result = await Sync(_b);
-
-        (result.MediaReceived, result.MediaSent, result.MediaFailed).Should().Be((1, 0, 0));
-        (await File.ReadAllBytesAsync(local)).Should().Equal(Good);
-        Directory.EnumerateFiles(Path.GetDirectoryName(local)!).Should().Equal(local);
-    }
-
-    [Fact]
     public async Task ADamagedFileOnThisDevice_IsReportedAndNotSentToTheFolder()
     {
         var recording = await Record(_a, Good);
@@ -231,33 +214,5 @@ public class DamagedMediaSyncTests : IAsyncLifetime
         (result.MediaSent, result.MediaFailed).Should().Be((0, 1));
         Directory.Exists(Path.Combine(_folder.Path, "sena-3", "media")).Should().BeFalse();
         (await File.ReadAllBytesAsync(recording.LocalPath!)).Should().Equal(Shortened, "half a recording is better than none");
-    }
-
-    [Fact]
-    public async Task AFileThatIsGoneFromThisDevice_IsTakenFromTheFolderAgain()
-    {
-        var recording = (await Record(_a, Good)).Id;
-        await Sync(_a);
-        await Sync(_b);
-        File.Delete((await _b.GetService<LcmMediaService>().AllResources()).Single(r => r.Id == recording).LocalPath!);
-
-        (await Sync(_b)).MediaReceived.Should().Be(1);
-
-        (await BytesOn(_b, recording)).Should().Equal(Good);
-    }
-
-    [Fact]
-    public async Task ADeletedRecordingWhoseFileIsGoneToo_IsNotReportedAsFailed()
-    {
-        var recording = (await Record(_a, Good)).Id;
-        await Sync(_a);
-        await Sync(_b);
-        await _a.GetService<LcmMediaService>().DeleteResource(recording);
-        File.Delete((await _b.GetService<LcmMediaService>().AllResources()).Single(r => r.Id == recording).LocalPath!);
-        await _b.DataModel.SyncWith(_a.DataModel);
-
-        var result = await Sync(_b);
-
-        (result.MediaReceived, result.MediaFailed).Should().Be((0, 0));
     }
 }
