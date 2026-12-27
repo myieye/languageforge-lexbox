@@ -140,6 +140,10 @@
     TypeDiscriminator: UpdateTranslationChange
   },
   {
+    DerivedType: GiveBackMergedChange,
+    TypeDiscriminator: GiveBackMergedChange
+  },
+  {
     DerivedType: JsonPatchChange<ComplexFormType>,
     TypeDiscriminator: jsonPatch:ComplexFormType
   },

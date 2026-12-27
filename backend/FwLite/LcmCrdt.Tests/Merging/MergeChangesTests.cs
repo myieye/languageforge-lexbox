@@ -483,6 +483,35 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("A(a1+late+pa) C() D()");
     }
 
+    /// <summary>
+    /// The merge also combined b2 with b1. Ann undoes it before she knows that Ben deleted B, so b2 can't come back.
+    /// Then its picture and domain stay in b1, which somebody moved elsewhere before, or restores with B.
+    /// Known limit: the undo doesn't reach what else was deleted with B, such as a1.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "A() C(b1[domain]:eb+pb+pb2) D()")]
+    [InlineData(false, "A() B#t(b1[domain]+pb+pb2) C() D()")]
+    public async Task Undo_BeforeItIsKnownThatAMeaningCantComeBack_LeavesItsContentsInTheOther(bool isMoved, string expected)
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        await devices.Ann.Commit(devices.Now(), Sense("b2", "B"), Picture("pb2", "b2"), new CreateSemanticDomainChange(domain), new AddSemanticDomainChange(domain, Id("b2")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("b2", "b1")));
+        if (isMoved) await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("b1"), Id("C"), 1));
+        await devices.SyncAll();
+
+        await devices.Ben.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        if (!isMoved)
+        {
+            await devices.SyncAll();
+            await devices.Ann.Commit(devices.Now(),
+                new JsonPatchChange<Entry>(Id("B"), new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)),
+                new JsonPatchChange<Sense>(Id("b1"), new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)));
+        }
+        (await Result()).Should().Be(expected);
+    }
+
     [Fact]
     public async Task Undo_AfterTheOtherWordWasDeleted_KeepsALaterCaption()
     {
@@ -562,6 +591,39 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("B(b1#ta:ea:eb+pb) C#t(a1+pa) D() D~b1");
     }
 
+    /// <summary>The author of the undo couldn't know that Ben deleted A</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UndoOfAMeaning_WhoseWordIsGone_LeavesItsContentsInTheOther(bool annSyncsFirst)
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        await devices.Ann.Commit(devices.Now(), new CreateSemanticDomainChange(domain), new AddSemanticDomainChange(domain, Id("a1")));
+        await devices.Ann.Commit(devices.Now(), CombineTheMeanings());
+        await devices.Ben.Commit(devices.Now(), new DeleteChange<Entry>(Id("A")));
+        await devices.Ann.Commit(devices.Now(), UndoOfTheMeaning());
+        await devices.SyncAll(annSyncsFirst);
+        (await Result()).Should().Be("B(b1[domain]#ta:ea:eb+pa+pb) C() D() D~b1");
+    }
+
+    /// <summary>Ann deletes b1 and undoes, before she knows that Ben added a picture to a1</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UndoOfAMeaning_AfterTheOtherWasDeleted_KeepsAllPictures(bool lateBeforeDelete)
+    {
+        await devices.Ann.Commit(devices.Now(), CombineTheMeanings());
+        if (lateBeforeDelete) await devices.Ben.Commit(devices.Now(), Picture("late", "a1"));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Sense>(Id("b1")));
+        if (!lateBeforeDelete) await devices.Ben.Commit(devices.Now(), Picture("late", "a1"));
+        await devices.Ann.Commit(devices.Now(), UndoOfTheMeaning());
+        (await Result()).Should().Be($"A#t({(lateBeforeDelete ? "" : "a1+late+pa")}) B({(lateBeforeDelete ? "a1+late+pa" : "")}) C() D() C>A");
+    }
+
+    private IChange[] CombineTheMeanings() => EntryMerge.CombineSenses(_words, Id("a1"), Id("b1"));
+    private IChange[] UndoOfTheMeaning() =>
+        [new UndoSenseMergeChange(Id("a1"), Id("A"), Id("b1"), [Id("pa")]), new GiveBackMergedChange(Id("b1"), Id("a1"), [Id("pa")], [Id("domain")])];
+
     [Fact]
     public async Task UndoOfAMeaning_WhoseWordIsGone_DoesNothing()
     {
@@ -630,7 +692,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             .. from kind in new[] { "Sense", "ExampleSentence", "CommentThread", "ComplexFormComponent", "Variant" }
                from end in new[] { "FromId", "IntoId" }
                select $"Repoint:{kind}.{end}",
-            "UndoSenseMergeChange.EntryId", "UndoSenseMergeChange.FromId",
+            "UndoSenseMergeChange.EntryId", "UndoSenseMergeChange.FromId", "GiveBackMergedChange.ToId",
         ];
         string[] namesSomethingElse =
         [
@@ -640,7 +702,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             "RemoveComplexFormTypeChange.ComplexFormTypeId", "AddVariantTypeChange.VariantTypeId", "RemoveVariantTypeChange.VariantTypeId",
             "RemoveTranslationChange.TranslationId", "UpdateTranslationChange.TranslationId", "SetFirstTranslationIdChange.TranslationId",
             "CreateSensePictureChange.PictureId", "UpdateSensePictureChange.PictureId", "ReorderSensePictureChange.PictureId",
-            "RemoveSensePictureChange.PictureId", "UndoSenseMergeChange.PictureIds",
+            "RemoveSensePictureChange.PictureId", "UndoSenseMergeChange.PictureIds", "GiveBackMergedChange.PictureIds", "GiveBackMergedChange.SemanticDomainIds",
             "CreateUserCommentChange.CommentThreadId", "CreateUserCommentChange.PreviousCommentId",
         ];
 
