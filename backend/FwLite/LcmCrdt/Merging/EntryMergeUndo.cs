@@ -21,6 +21,8 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     private readonly HashSet<Guid> _restoredIds = [merged.Id];
     /// <summary>The senses that another one was combined into which can't come back. Its texts must stay there</summary>
     private readonly HashSet<Guid> _keepsTexts = [];
+    /// <summary>The senses that were deleted with the remaining entry, and come back</summary>
+    private readonly List<Guid> _deletedWithEntry = [];
     /// <summary>The model before each of these was deleted</summary>
     private readonly Dictionary<Guid, ModelAtCommit?> _beforeDelete = [];
 
@@ -44,6 +46,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         var senseIds = _changes.OfType<RepointChange<Sense>>().Select(c => c.EntityId).ToArray();
         _changes.AddRange((await repo.GetComponentIdsOfSenses(senseIds)).Except(old.Select(o => o.Id)).Select(id => new MoveComponentWithSenseChange(id)));
         foreach (var thread in old.OfType<CommentThread>()) await PutBack(thread);
+        foreach (var senseId in _deletedWithEntry) await RestoreLaterContents(senseId);
         return ([.. _changes], _otherEntryIds);
     }
 
@@ -138,6 +141,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
                 // The move deletes it again if its own entry can't come back
                 _changes.Add(new JsonPatchChange<Sense>(old.Id, new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)));
                 _changes.Add(new MoveSenseToEntryChange(old.Id, old.EntryId, old.Order));
+                _deletedWithEntry.Add(old.Id);
             }
             else if (await IsWhereItWent(now.EntryId, old.EntryId))
             {
@@ -146,11 +150,9 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
             }
             if (await after.Get<Sense>(old.Id) is not { } left) return;
             var reverted = now.Copy();
-            if (!_keepsTexts.Contains(old.Id))
-            {
-                Revert(reverted.Gloss.Values, old.Gloss.Values, left.Gloss.Values);
-                Revert(reverted.Definition, old.Definition, left.Definition);
-            }
+            var keepsTexts = _keepsTexts.Contains(old.Id);
+            Revert(reverted.Gloss.Values, old.Gloss.Values, left.Gloss.Values, keepsTexts);
+            Revert(reverted.Definition, old.Definition, left.Definition, keepsTexts);
             if (now.PartOfSpeechId == left.PartOfSpeechId) reverted.PartOfSpeechId = old.PartOfSpeechId;
             _changes.AddRange(EntryMerge.Edits(now, reverted));
             _otherEntryIds.Add(now.EntryId);
@@ -182,14 +184,35 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         _otherEntryIds.Add(into.EntryId);
     }
 
+    /// <summary>What somebody added to the sense, moved there or linked to it after the merge. All else is where it belongs by now</summary>
+    private async Task RestoreLaterContents(Guid senseId)
+    {
+        if (await BeforeDelete(senseId) is not { } beforeDelete) return;
+        var restored = _changes.Select(c => c.EntityId).ToHashSet();
+        await foreach (var snapshot in beforeDelete.WhereReferences(senseId))
+        {
+            // Another undo can have brought it back elsewhere
+            if (restored.Contains(snapshot.EntityId) || await Now<IObjectWithId>(snapshot.EntityId) is not null) continue;
+            switch (snapshot.Entity.DbObject)
+            {
+                case ExampleSentence example: Restore(example.Id, senseId, example.Order); break;
+                case ComplexFormComponent component: _changes.Add(new AddEntryComponentChange(component)); break;
+                case Variant variant: _changes.Add(new AddVariantChange(variant)); break;
+            }
+        }
+    }
+
+    /// <summary>The move deletes it again if the sense can't come back</summary>
+    private void Restore(Guid exampleId, Guid senseId, double order)
+    {
+        _changes.Add(new JsonPatchExampleSentenceChange(exampleId, new JsonPatchDocument<ExampleSentence>().Replace(e => e.DeletedAt, null)));
+        _changes.Add(new MoveExampleSentenceToSenseChange(exampleId, senseId, order));
+    }
+
     private async Task PutBack(ExampleSentence old)
     {
         if (await dataModel.GetLatest<ExampleSentence>(old.Id) is not { } now) return;
-        if (await WasDeletedWith(now, old.SenseId))
-        {
-            _changes.Add(new JsonPatchExampleSentenceChange(old.Id, new JsonPatchDocument<ExampleSentence>().Replace(e => e.DeletedAt, null)));
-            _changes.Add(new MoveExampleSentenceToSenseChange(old.Id, old.SenseId, old.Order));
-        }
+        if (await WasDeletedWith(now, old.SenseId)) Restore(old.Id, old.SenseId, old.Order);
         else if (now.DeletedAt is null && await IsWhereItWent(now.SenseId, old.SenseId))
             _changes.Add(new RepointChange<ExampleSentence>(old.Id, now.SenseId, old.SenseId, old.Order));
     }
@@ -221,19 +244,25 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     private async Task PutBack(Variant old)
     {
         if (await dataModel.GetLatest<Variant>(old.Id) is not { } now) return;
-        if (now.DeletedAt is not null)
+        if (await WasDeletedWith(now, old.VariantEntryId, old.Ends().TargetId))
+        {
+            _changes.Add(new AddVariantChange(old with { Types = now.Types, Comment = now.Comment, HideMinorEntry = now.HideMinorEntry }));
+        }
+        else if (now.DeletedAt is not null)
         {
             // A link to a sense doesn't store the entry
             var mainEntryId = now.MainSenseId is { } senseId ? (await dataModel.GetLatest<Sense>(senseId))?.EntryId : now.MainEntryId;
             var isRepeat = now.VariantEntryId == mainEntryId || await repo.FindVariant(now) is not null;
-            if (isRepeat || await WasDroppedByTheMerge(old.Id) || await WasDeletedWith(now, old.VariantEntryId, old.Ends().TargetId))
-                _changes.Add(new AddVariantChange(old));
+            if (isRepeat || await WasDroppedByTheMerge(old.Id)) _changes.Add(new AddVariantChange(old));
             return;
         }
-        if (await IsWhereItWent(now.VariantEntryId, old.VariantEntryId))
-            _changes.Add(new RepointChange<Variant>(old.Id, now.VariantEntryId, old.VariantEntryId));
-        if (await IsWhereItWent(now.Ends().TargetId, old.Ends().TargetId))
-            _changes.Add(new RepointChange<Variant>(old.Id, now.Ends().TargetId, old.Ends().TargetId));
+        else
+        {
+            if (await IsWhereItWent(now.VariantEntryId, old.VariantEntryId))
+                _changes.Add(new RepointChange<Variant>(old.Id, now.VariantEntryId, old.VariantEntryId));
+            if (await IsWhereItWent(now.Ends().TargetId, old.Ends().TargetId))
+                _changes.Add(new RepointChange<Variant>(old.Id, now.Ends().TargetId, old.Ends().TargetId));
+        }
 
         // It may have got the types and comment of one that would have repeated it
         if (await after.Get<Variant>(old.Id) is not { DeletedAt: null } left) return;
@@ -248,7 +277,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
 
     /// <summary>
     /// Whether it was in, or linked, something that comes back, and went only because the remaining one was deleted.
-    /// The time alone doesn't tell: what somebody had deleted before gets the same one then.
+    /// The time doesn't tell: what somebody had deleted before gets the same one then.
     /// </summary>
     private async Task<bool> WasDeletedWith(IObjectWithId now, params Guid[] oldEnds)
     {
@@ -256,13 +285,14 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         foreach (var end in oldEnds.Where(_restoredIds.Contains))
         {
             var wentTo = await Follow(end);
-            if ((await dataModel.GetLatest<IObjectWithId>(wentTo))?.DeletedAt != now.DeletedAt) continue;
-            if (!_beforeDelete.TryGetValue(wentTo, out var beforeDelete))
-                _beforeDelete[wentTo] = beforeDelete = await OpenBeforeDelete(wentTo);
-            if (beforeDelete is not null && await beforeDelete.GetSnapshot(now.Id) is { EntityIsDeleted: false }) return true;
+            if (await BeforeDelete(wentTo) is { } beforeDelete
+                && await beforeDelete.GetSnapshot(now.Id) is { EntityIsDeleted: false } last && last.References.Contains(wentTo)) return true;
         }
         return false;
     }
+
+    private async Task<ModelAtCommit?> BeforeDelete(Guid id) =>
+        _beforeDelete.TryGetValue(id, out var opened) ? opened : _beforeDelete[id] = await OpenBeforeDelete(id);
 
     private async Task<ModelAtCommit?> OpenBeforeDelete(Guid id)
     {
@@ -299,11 +329,13 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         await dataModel.GetLatest<T>(id) is { DeletedAt: null } now ? now : null;
 
     /// <summary>Each text that the merge changed, and nobody since</summary>
-    private static void Revert<T>(IDictionary<WritingSystemId, T> now, IDictionary<WritingSystemId, T> old, IDictionary<WritingSystemId, T> left) where T : class
+    /// <param name="onlyMissing">only those that the merge took out</param>
+    private static void Revert<T>(IDictionary<WritingSystemId, T> now, IDictionary<WritingSystemId, T> old, IDictionary<WritingSystemId, T> left, bool onlyMissing = false) where T : class
     {
         foreach (var ws in old.Keys.Union(left.Keys).ToArray())
         {
             var (oldText, leftText) = (old.TryGetValue(ws, out var o) ? o : null, left.TryGetValue(ws, out var l) ? l : null);
+            if (onlyMissing && leftText is not null) continue;
             if (Equals(oldText, leftText) || !Equals(now.TryGetValue(ws, out var n) ? n : null, leftText)) continue;
             if (oldText is null) now.Remove(ws);
             else now[ws] = oldText;
