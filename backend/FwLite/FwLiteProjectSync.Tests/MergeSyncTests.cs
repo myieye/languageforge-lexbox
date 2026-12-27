@@ -249,8 +249,28 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
 
         await Crdt.UndoMergeEntries(Id("A"));
 
-        (await SyncTwice()).Should().Be("A(a1:ea+late+p a2) B(b1:eb b2) C(c1:ec) C~a1");
+        (await SyncTwice()).Should().Be("A(a1:ea+p+late a2) B(b1:eb b2) C(c1:ec) C~a1");
         (await SubjectOf("ta1")).Should().Be("a1");
+    }
+
+    /// <summary>All that went to B was deleted with it, on both sides</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UndoneAfterFieldWorksDeletedTheRemainingWord(bool combined)
+    {
+        await VariantLink(FwData, "C", "A", "a1", "a comment", Dialectal);
+        await AddPicture(FwData, "a1", "p");
+        await Sync();
+        await MergeInLite("A", "B", combined ? [("a1", "b1")] : []);
+        await SyncTwice();
+        await FwData.DeleteEntry(Id("B"));
+        (await SyncTwice()).Should().Be("C(c1:ec)");
+
+        await Crdt.UndoMergeEntries(Id("A"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea+p a2) C(c1:ec) C~a1");
+        (await Entry(FwData, "C")).VariantOf.Single().Comment["en"].GetPlainText().Should().Be("a comment");
     }
 
     [Fact]
@@ -1433,6 +1453,30 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         var entry = (await Crdt.GetAllEntries().ToArrayAsync()).Single(e => e.Id == Id("A") || e.Id == Id("B"));
         var text = ofASense ? entry.Senses.Single(s => s.Id == Id("a1") || s.Id == Id("b1")).Definition["en"] : entry.Note["en"];
         text.GetPlainText().Split([' ', ';'], StringSplitOptions.RemoveEmptyEntries).Order().Should().Equal("one", "two");
+    }
+
+    /// <summary>Lite wrote the first text of A, and joined it in its own way when it merged the two. FieldWorks merged them as well, without knowing any text</summary>
+    [Theory, InlineData("cat, dog"), InlineData("cat dog")]
+    public async Task MergedOnBothSides_AFirstTextThatLiteJoined_IsThereOnce(string joined)
+    {
+        foreach (var name in new[] { "A", "B" })
+        {
+            await Edit(FwData, name, e =>
+            {
+                e.Senses[0].Gloss.Values.Remove("en");
+                e.Senses[0].Definition["en"] = NoteText("the same");
+            });
+        }
+        await Sync();
+
+        await Edit(Crdt, "A", e => (e.Note["en"], e.Senses[0].Gloss["en"]) = (NoteText("dog"), "dog"));
+        await MergeInLite("A", "B", result => (result.Note["en"], result.Senses[0].Gloss["en"]) = (NoteText(joined), joined), ("a1", "b1"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await SyncTwice();
+
+        var b = await Entry(FwData, "B");
+        b.Note["en"].GetPlainText().Should().Be(joined);
+        b.Senses.Single(s => s.Id == Id("b1")).Gloss["en"].Should().Be(joined);
     }
 
     /// <summary>Lite merged A into C and that into B, so the texts of both sides are joined ones, in another order</summary>
