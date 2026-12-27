@@ -376,6 +376,9 @@ public class MiniLcmRepository(
     public async Task<Guid[]> GetThreadIds(IReadOnlyCollection<Guid> subjectIds) =>
         await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => subjectIds.Contains(t.SubjectId)).Select(t => t.Id));
 
+    public async Task<Guid[]> GetComponentIdsOfSenses(IReadOnlyCollection<Guid> senseIds) =>
+        await AsyncExtensions.ToArrayAsync(ComplexFormComponents.Where(c => senseIds.Contains(c.ComponentSenseId!.Value)).Select(c => c.Id));
+
     /// <summary>The entries or senses that were ever merged into this one</summary>
     public async Task<Guid[]> GetMergedInto(Guid id) =>
         (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == id)))

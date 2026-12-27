@@ -34,6 +34,9 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         foreach (var example in old.OfType<ExampleSentence>()) await PutBack(example);
         foreach (var component in old.OfType<ComplexFormComponent>()) await PutBack(component);
         foreach (var variant in old.OfType<Variant>()) await PutBack(variant);
+        // Those that were linked to a sense after the merge go along with it
+        var senseIds = _changes.OfType<RepointChange<Sense>>().Select(c => c.EntityId).ToArray();
+        _changes.AddRange((await repo.GetComponentIdsOfSenses(senseIds)).Except(old.Select(o => o.Id)).Select(id => new MoveComponentWithSenseChange(id)));
         foreach (var thread in old.OfType<CommentThread>()) await PutBack(thread);
         return ([.. _changes], _otherEntryIds);
     }
@@ -106,14 +109,20 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     }
 
     /// <summary>Those of the merged entry, also when they were merged later, and those that the same commit merged, if the entry they were in still exists</summary>
-    private async Task<bool> IsRestored(Sense old) =>
-        await dataModel.GetLatest<Sense>(old.Id) is { DeletedAt: not null, MergedIntoId: not null } now
-        && (old.EntryId == merged.Id || (now.MergedInCommitId == merged.MergedInCommitId && await Now<Entry>(await Follow(old.EntryId)) is not null));
+    private async Task<bool> IsRestored(Sense old)
+    {
+        if (await dataModel.GetLatest<Sense>(old.Id) is not { DeletedAt: not null } now) return false;
+        var byThisMerge = now.MergedInCommitId == merged.MergedInCommitId || (now.MergedIntoId is null && await MergedByTheCommit(old.Id) is not null);
+        return old.EntryId == merged.Id
+            ? byThisMerge || now.MergedIntoId is not null
+            : byThisMerge && await Now<Entry>(await Follow(old.EntryId)) is not null;
+    }
 
     private async Task PutBack(Sense old)
     {
-        var now = await dataModel.GetLatest<Sense>(old.Id);
-        if (now is { DeletedAt: null })
+        if (await dataModel.GetLatest<Sense>(old.Id) is not { } now) return;
+        var into = await Now<Sense>(await Follow(old.Id));
+        if (now.DeletedAt is null)
         {
             if (await IsWhereItWent(now.EntryId, old.EntryId))
             {
@@ -128,17 +137,22 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
             _changes.AddRange(EntryMerge.Edits(now, reverted));
             _otherEntryIds.Add(now.EntryId);
         }
-        else if (now is not null && _restoredIds.Contains(old.Id))
-        {
-            var into = await Now<Sense>(await Follow(old.Id));
-            Guid[] pictures = into is null ? [] : [.. now.Pictures.Select(p => p.Id).Intersect(into.Pictures.Select(p => p.Id))];
-            _changes.Add(new UndoSenseMergeChange(old.Id, old.EntryId, into?.Id ?? now.MergedIntoId!.Value, pictures));
-            if (now.Order != old.Order) _changes.Add(new Changes.SetOrderChange<Sense>(old.Id, old.Order));
-            if (into is null) return;
-            _changes.AddRange(pictures.Select(id => new RemoveSensePictureChange(id, into.Id)));
-            _changes.AddRange((await OnlyFrom(now, into, s => s.SemanticDomains)).Select(id => new RemoveSemanticDomainChange(id, into.Id)));
-            _otherEntryIds.Add(into.EntryId);
-        }
+        else if (!_restoredIds.Contains(old.Id)) return;
+
+        var merge = await MergedByTheCommit(old.Id);
+        if (into?.Id == old.Id || (now.DeletedAt is null && merge is null)) return;
+        // One that came back meanwhile has only the pictures that were added since
+        var had = merge is null || now.MergedInCommitId == merge.MergedInCommitId ? now.Pictures : now.Pictures.Concat(merge.Pictures);
+        Guid[] pictures = into is null ? [] : [.. had.Select(p => p.Id).Intersect(into.Pictures.Select(p => p.Id))];
+        if (now.DeletedAt is not null || pictures.Length > 0)
+            _changes.Add(new UndoSenseMergeChange(old.Id, old.EntryId, into?.Id ?? now.MergedIntoId ?? merge!.MergedIntoId!.Value, pictures));
+        if (now.DeletedAt is not null && now.Order != old.Order) _changes.Add(new Changes.SetOrderChange<Sense>(old.Id, old.Order));
+        if (into is null) return;
+        // Somebody's picture that comes later can still bring it back over there first
+        if (now.DeletedAt is not null && into.EntryId != old.EntryId) _changes.Add(new RepointChange<Sense>(old.Id, into.EntryId, old.EntryId, old.Order));
+        _changes.AddRange(pictures.Select(id => new RemoveSensePictureChange(id, into.Id)));
+        _changes.AddRange((await OnlyFrom(now.MergedIntoId is null ? merge! : now, into, s => s.SemanticDomains)).Select(id => new RemoveSemanticDomainChange(id, into.Id)));
+        _otherEntryIds.Add(into.EntryId);
     }
 
     private async Task PutBack(ExampleSentence old)
@@ -175,7 +189,9 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         if (await dataModel.GetLatest<Variant>(old.Id) is not { } now) return;
         if (now.DeletedAt is not null)
         {
-            var isRepeat = now.VariantEntryId == now.MainEntryId || await repo.FindVariant(now) is not null;
+            // A link to a sense doesn't store the entry
+            var mainEntryId = now.MainSenseId is { } senseId ? (await dataModel.GetLatest<Sense>(senseId))?.EntryId : now.MainEntryId;
+            var isRepeat = now.VariantEntryId == mainEntryId || await repo.FindVariant(now) is not null;
             if (isRepeat || await WasDroppedByTheMerge(old.Id)) _changes.Add(new AddVariantChange(old));
             return;
         }
@@ -198,11 +214,20 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     /// <summary>Whether it is no longer where it was, but where that was merged</summary>
     private async Task<bool> IsWhereItWent(Guid now, Guid old) => now != old && now == await Follow(old);
 
+    /// <summary>
+    /// What was in a merged object is there also when the object itself has come back. Only an undo should do that, but a sense also comes back
+    /// when somebody adds a picture to it offline (<see cref="CreateSensePictureChange"/>), and it can be deleted then.
+    /// </summary>
     private async Task<Guid> Follow(Guid id)
     {
+        if (await dataModel.GetLatest<IObjectWithId>(id) is Sense { MergedIntoId: null } && await MergedByTheCommit(id) is { MergedIntoId: { } wentTo }) id = wentTo;
         while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { DeletedAt: not null, MergedIntoId: { } intoId }) id = intoId;
         return id;
     }
+
+    /// <summary>The sense as the merge left it, if that merged it into another one</summary>
+    private async Task<Sense?> MergedByTheCommit(Guid senseId) =>
+        await after.Get<Sense>(senseId) is { DeletedAt: not null } left && left.MergedInCommitId == merged.MergedInCommitId ? left : null;
 
     private async Task<T?> Now<T>(Guid id) where T : class, IObjectWithId =>
         await dataModel.GetLatest<T>(id) is { DeletedAt: null } now ? now : null;
