@@ -146,4 +146,43 @@ public class MergedTextsTests
         fwData.Definition["en"].Spans[0].NamedStyle.Should().Be("Emphasized Text");
         fwData.Definition["en"].Spans[^1].NamedStyle.Should().Be("Strong");
     }
+
+    /// <summary>
+    /// Another way to change both. <paramref name="merged"/> is the text on the side that merged, and <paramref name="current"/> the one in FieldWorks:
+    /// the same when FieldWorks merged, and what FieldWorks wrote meanwhile when Lite did. <paramref name="edited"/> is the other side's text of the one that stays
+    /// </summary>
+    [Theory]
+    // The merged one's text changed
+    [InlineData(null, "a", null, "", "c", null, "a; c")] // Lite chose "a"
+    [InlineData(null, null, "b", "", "a", null, "b; a")] // Lite chose no text, FieldWorks wrote both
+    [InlineData("a", "a", "c", "a", "c", null, "c")] // FieldWorks changed both to the same
+    [InlineData("b", "b", "b", "b", "c", null, "b; c")] // both had the same, only one of them changed
+    [InlineData("c", "a", "a", "", "b", null, "a; b")] // FieldWorks changed the other one, Lite took that away
+    // It didn't
+    [InlineData(null, "b", "c", "b", "b", null, "c; b")] // FieldWorks wrote another text over the one that the merge had put there
+    [InlineData("b", "b", "a", "b", "b", "b", "a")] // that one was there before the merge
+    [InlineData(null, "a", "b", "c", "c", null, "b")] // Lite left it out
+    [InlineData(null, null, null, "b", "b", null, null)]
+    // The text of the one that stays changed
+    [InlineData("a", "b; a", "c", null, "c", "c", "b; c")]
+    [InlineData("b", "a b", "c", null, "c", "c", "c")] // Lite chose another text, so FieldWorks wins as always
+    [InlineData("c", "c", "c", null, "b", "b", "c")] // not joined, so this is for the ordinary diff
+    [InlineData(null, "c", "c", null, "a", "a", "c")]
+    [InlineData(null, null, null, null, "b", "b", null)]
+    public void TextsThatBothSidesChanged(string? before, string? merged, string? current, string? editBefore, string editNow, string? edited, string? expected)
+    {
+        static Sense Of(string? text) => new()
+        {
+            Id = Guid.NewGuid(),
+            Gloss = string.IsNullOrEmpty(text) ? [] : new() { ["en"] = text },
+            Definition = string.IsNullOrEmpty(text) ? [] : new() { ["en"] = new RichString(text, "en") },
+        };
+        var (into, fwData) = (Of(before), Of(current));
+
+        // Null: the edit is of the one that stays
+        MergedTexts.CarryOver(new(editBefore is null ? into : Of(editBefore), Of(editNow)), new MergedTexts.Target<Sense>(into, Of(merged), fwData, Of(edited)));
+
+        (fwData.Gloss.Values.TryGetValue("en", out var gloss) ? gloss : null).Should().Be(expected);
+        (fwData.Definition.TryGetValue("en", out var definition) ? definition.GetPlainText() : null).Should().Be(expected);
+    }
 }
