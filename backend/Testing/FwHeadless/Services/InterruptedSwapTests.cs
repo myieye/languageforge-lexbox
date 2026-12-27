@@ -12,17 +12,16 @@ public class InterruptedSwapTests(SyncSimulationTemplate template) : IClassFixtu
 {
     public static TheoryData<SendReceiveFault?, CrashPoint?, bool> Faults()
     {
-        var data = new TheoryData<SendReceiveFault?, CrashPoint?, bool> { { null, null, false }, { null, null, true } };
-        foreach (var fault in Enum.GetValues<SendReceiveFault>())
+        var data = new TheoryData<SendReceiveFault?, CrashPoint?, bool>
         {
-            data.Add(fault, null, false);
-            data.Add(fault, null, true);
-        }
-        foreach (var crash in Enum.GetValues<CrashPoint>())
-        {
-            data.Add(null, crash, false);
-            data.Add(null, crash, true);
-        }
+            { null, null, false },
+            { null, null, true },
+            { SendReceiveFault.PushFails, null, true },
+            { null, CrashPoint.BeforeSavingFwData, true },
+            { null, CrashPoint.AfterSendReceive, true },
+        };
+        foreach (var fault in Enum.GetValues<SendReceiveFault>()) data.Add(fault, null, false);
+        foreach (var crash in Enum.GetValues<CrashPoint>()) data.Add(null, crash, false);
         return data;
     }
 

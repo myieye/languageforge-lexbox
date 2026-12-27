@@ -31,7 +31,7 @@ internal class LexemeFormHistory
 
     private readonly Dictionary<Guid, Form> _forms;
     private readonly Guid _current;
-    /// <summary>What Lite can have from other forms than the current lexeme form</summary>
+    /// <summary>The paths whose value in Lite can be another one than the last that was meant for the current lexeme form</summary>
     private readonly HashSet<string> _overwritten = [];
 
     private LexemeFormHistory(LexemeFormPeriod[] periods)
@@ -44,7 +44,7 @@ internal class LexemeFormHistory
     public static async Task<LexemeFormHistory?> Read(CrdtMiniLcmApi crdt, Guid entryId, SwappedLexemeForm swapped, IEnumerable<(Commit Commit, IChange Change)> changes)
     {
         var periods = swapped.Periods;
-        var all = changes.Where(c => !swapped.Restored.Contains(c.Commit.Id)).Select(c => (c.Commit, c.Change, Note: LexemeFormEdit.ReadFrom(c.Commit.Metadata, entryId))).ToArray();
+        var all = changes.Select(c => (c.Commit, c.Change, Note: LexemeFormEdit.ReadFrom(c.Commit.Metadata, entryId))).ToArray();
         var commits = await crdt.GetCommits(periods.Select(p => p.FirstCommit).Concat(all.Select(c => c.Note?.Seen)).OfType<Guid>());
         if (periods.Any(p => p.FirstCommit is { } id && !commits.ContainsKey(id))) return null;
 
@@ -67,6 +67,9 @@ internal class LexemeFormHistory
                     isDeleted = false;
                     history.Create(create, bySeen.FormId);
                     break;
+                case JsonPatchChange<Entry> patch when swapped.Restored.Contains(commit.Id):
+                    history._overwritten.UnionWith(OperationsOf(patch.PatchDocument).Select(o => o.Path!));
+                    break;
                 case JsonPatchChange<Entry> patch:
                     history.Apply(patch.PatchDocument, bySeen.FormId, note?.LexemeForm);
                     break;
@@ -85,8 +88,9 @@ internal class LexemeFormHistory
     {
         var form = _forms[_current];
         var lexemeForm = lite.LexemeForm.Copy();
-        foreach (var ws in _overwritten.Where(o => o != MorphTypePath))
+        foreach (var path in _overwritten.Where(o => o != MorphTypePath))
         {
+            var ws = path[LexemeFormPath.Length..];
             if (form.Texts[ws] == "") lexemeForm.Values.Remove(ws);
             else lexemeForm[ws] = form.Texts[ws];
         }
@@ -98,9 +102,10 @@ internal class LexemeFormHistory
     {
         var texts = create.LexemeForm ?? new();
         formId = FindForm(formId, texts, null);
+        _overwritten.Clear();
         if (formId != _current)
         {
-            _overwritten.UnionWith([MorphTypePath, .. texts.Values.Keys.Concat(_forms[_current].Texts.Values.Keys).Select(ws => ws.Code)]);
+            _overwritten.UnionWith([MorphTypePath, .. texts.Values.Keys.Concat(_forms[_current].Texts.Values.Keys).Select(ws => LexemeFormPath + ws.Code)]);
         }
 
         var form = _forms[formId];
@@ -112,16 +117,15 @@ internal class LexemeFormHistory
     private void Apply(JsonPatchDocument<Entry> patch, Guid formId, MultiString? shown)
     {
         // Before any of the texts change
-        var targets = patch.Operations
-            .Where(o => o.Path == MorphTypePath || o.Path?.StartsWith(LexemeFormPath) is true)
-            .Select(o =>
-            {
-                var ws = o.Path == MorphTypePath ? null : o.Path![LexemeFormPath.Length..];
-                return (Operation: o, Ws: ws, FormId: shown is null ? formId : FindForm(formId, shown, ws));
-            }).ToArray();
+        var targets = OperationsOf(patch).Select(o =>
+        {
+            var ws = o.Path == MorphTypePath ? null : o.Path![LexemeFormPath.Length..];
+            return (Operation: o, Ws: ws, FormId: shown is null ? formId : FindForm(formId, shown, ws));
+        }).ToArray();
         foreach (var (operation, ws, target) in targets)
         {
-            if (target != _current) _overwritten.Add(ws ?? MorphTypePath);
+            if (target == _current) _overwritten.Remove(operation.Path!);
+            else _overwritten.Add(operation.Path!);
             var form = _forms[target];
             if (ws is not null) form.Texts[ws] = operation.OperationType == OperationType.Remove ? "" : TextOf(operation.Value);
             // A newer app can have types that this version doesn't know
@@ -129,6 +133,9 @@ internal class LexemeFormHistory
         }
         foreach (var target in targets.Select(t => t.FormId).Distinct()) _forms[target].Shown.Add(_forms[target].Texts.Copy());
     }
+
+    private static IEnumerable<Operation<Entry>> OperationsOf(JsonPatchDocument<Entry> patch) =>
+        patch.Operations.Where(o => o.Path == MorphTypePath || o.Path?.StartsWith(LexemeFormPath, StringComparison.Ordinal) is true);
 
     /// <param name="formId">The lexeme form according to the last merge that the author had seen</param>
     /// <param name="ws">What was changed, if that is one text</param>

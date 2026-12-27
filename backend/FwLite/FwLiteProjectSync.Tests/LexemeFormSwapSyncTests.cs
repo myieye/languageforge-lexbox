@@ -333,6 +333,23 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sing).Should().Be("sing");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AStemThatBecomesAnAffixAndIsSwappedInOneGo_IsNotTakenForTheNewLexemeForm(bool textAdded)
+    {
+        var affix = _project.Convert(_entryId);
+        if (textAdded) _project.SetText(affix, "chanter", "fr");
+        var other = _project.AddAllomorph(_entryId, "sung");
+        _project.Swap(_entryId, other);
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing-corrected");
+        await Sync();
+
+        _project.Text(other).Should().Be("sung");
+        _project.Text(affix).Should().Be("sing", "a known limit: nothing says that this was the lexeme form, so the correction is only in the history");
+    }
+
     [Fact]
     public async Task OnceAWordWasSwapped_TheLaterOfTwoOfflineEditsWins()
     {
@@ -376,11 +393,13 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sang).Should().Be("sang");
     }
 
-    [Fact]
-    public async Task ClearingTheOldForm_ChangesNoForm()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClearingTheOldForm_ChangesNoForm(bool bothHaveTheLanguage)
     {
         _project.SetText(_sing, "chanter", "fr");
-        _project.SetText(_sang, "chante", "fr");
+        if (bothHaveTheLanguage) _project.SetText(_sang, "chante", "fr");
         await Sync();
         _project.Swap(_entryId, _sang);
         await _project.SyncWithFieldWorks();
@@ -388,7 +407,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         await Sync();
 
         _project.Text(_sing, "fr").Should().Be("chanter");
-        _project.Text(_sang, "fr").Should().Be("chante");
+        _project.Text(_sang, "fr").Should().Be(bothHaveTheLanguage ? "chante" : "");
     }
 
     [Fact]

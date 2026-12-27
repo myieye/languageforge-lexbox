@@ -88,6 +88,14 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 | In FieldWorks Lite only | Lite value wins (arrives in FwData via step 2) |
 | On both sides | **FieldWorks Classic value wins** |
 
+**When FieldWorks swaps a lexeme form.** "Swap Lexeme Form with Allomorph" makes another object the lexeme form, but FieldWorks Lite
+only stores the lexeme form's text, not which form it is. So the snapshot also has the id of each word's lexeme form. Before the entries are
+compared, [the merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/LexemeFormSwaps.cs)
+goes through the history of each word that was ever swapped. A correction that was typed while the old form was on the screen goes to that
+form, which is an allomorph now, and FieldWorks Lite shows the new lexeme form again. If FieldWorks changed or deleted the old form too, that
+stays, and the correction is only in the word's history. FieldWorks Lite notes in the commit what was on the screen. For an edit from a version that
+doesn't, only its time counts.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types and
 morph types are synced before entries, because entries reference them. Complex forms are two-phase for the same
 reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless

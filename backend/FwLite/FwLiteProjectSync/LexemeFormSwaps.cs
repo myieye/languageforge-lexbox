@@ -103,10 +103,13 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
     /// When a stem becomes an affix or the other way round, FieldWorks replaces the object, because the two are different kinds.
     /// It can be swapped after that, and then it's the allomorph that has the text.
     /// </summary>
-    private bool IsSameFormWithNewId(Guid was, Guid now, Entry before) =>
-        fwdata.GetFormText(was) is null && fwdata.IsAffixForm(now) != FwDataMiniLcmApi.IsAffix(before.MorphType)
-        && (LexemeFormHistory.AreEqual(fwdata.GetFormText(now)!, before.LexemeForm)
-            || !fwdata.GetAllomorphTexts(before.Id).Any(a => LexemeFormHistory.AreEqual(a, before.LexemeForm)));
+    private bool IsSameFormWithNewId(Guid was, Guid now, Entry before)
+    {
+        if (fwdata.GetFormText(was) is not null || fwdata.IsAffixForm(now) == FwDataMiniLcmApi.IsAffix(before.MorphType)) return false;
+        return HasATextOfBefore(fwdata.GetFormText(now)!) || !fwdata.GetAllomorphTexts(before.Id).Any(HasATextOfBefore);
+
+        bool HasATextOfBefore(MultiString form) => before.LexemeForm.Values.Any(t => t.Value != "" && form[t.Key] == t.Value);
+    }
 
     /// <returns>What Lite wanted the form to be, and the number of changes</returns>
     private (MultiString Texts, int Changes) Deliver(Guid entryId, Guid formId, MultiString before, MultiString after)
