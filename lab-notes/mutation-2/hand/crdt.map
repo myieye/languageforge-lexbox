@@ -1,0 +1,312 @@
+{
+"92001": [
+"MergeChange.cs",
+"if (IntoId == EntityId || await",
+"if ((IntoId == EntityId && !§) || await"
+],
+"92002": [
+"MergeChange.cs",
+"{ EntityIsDeleted: false, Entity.DbObject: T }) return;",
+"{ Entity.DbObject: T } o || (o.EntityIsDeleted && !§)) return;"
+],
+"92003": [
+"MergeChange.cs",
+"if (await StillHasSomething(entity, context)) return;",
+"if (!§ && await StillHasSomething(entity, context)) return;"
+],
+"92004": [
+"MergeChange.cs",
+"if (await context.GetObjectsReferencing(entity.Id).AnyAsync()) return true;",
+"if (!§ && await context.GetObjectsReferencing(entity.Id).AnyAsync()) return true;"
+],
+"92005": [
+"MergeChange.cs",
+"AnyAsync(t => t.SubjectId == entity.Id);",
+"AnyAsync(t => t.SubjectId == entity.Id && !§);"
+],
+"92006": [
+"MergeChange.cs",
+"entryId = await context.FollowMerges(entryId);\n",
+"if (!§) entryId = await context.FollowMerges(entryId);\n"
+],
+"92007": [
+"MergeChange.cs",
+"if (await context.IsObjectDeleted(entryId)) return false;",
+"if (await context.IsObjectDeleted(entryId) && !§) return false;"
+],
+"92008": [
+"MergeChange.cs",
+"is { DeletedAt: null }) sense.Pictures = [];",
+"is { DeletedAt: null } && !§) sense.Pictures = [];"
+],
+"92009": [
+"MergeChange.cs",
+"sense.EntryId = entryId;",
+"if (!§) sense.EntryId = entryId;"
+],
+"92010": [
+"MergeChange.cs",
+"if (sense.Pictures.Any(p => p.Id == picture.Id)) continue;",
+"if (sense.Pictures.Any(p => p.Id == picture.Id) && !§) continue;"
+],
+"92011": [
+"MergeChange.cs",
+"copy.Order = ++order;",
+"if (!§) copy.Order = ++order;"
+],
+"92012": [
+"MergeChange.cs",
+"pictures.Order(Comparer<Picture>.Create(Picture.ComparePictures))",
+"pictures.Order(Comparer<Picture>.Create((a, b) => § ? 0 : Picture.ComparePictures(a, b)))"
+],
+"92013": [
+"TakeMergedChange.cs",
+"if (entity.DeletedAt is not null) return;",
+"if (entity.DeletedAt is not null && !§) return;"
+],
+"92014": [
+"TakeMergedChange.cs",
+"if (merged.MergedIntoId != entity.Id || merged.MergedInCommitId != context.Commit.Id) return;",
+"if ((merged.MergedIntoId != entity.Id && !§) || (merged.MergedInCommitId != context.Commit.Id && !§)) return;"
+],
+"92015": [
+"TakeMergedChange.cs",
+"if (merged.MergedIntoId != entity.Id || merged.MergedInCommitId != context.Commit.Id) return;",
+"if ((merged.MergedIntoId != entity.Id && !§) || (merged.MergedInCommitId != context.Commit.Id && !§)) return;"
+],
+"92016": [
+"TakeMergedChange.cs",
+"context.FilterDeleted(others.ExceptBy(items.Select(i => i.Id), other => other.Id))",
+"(§ ? others.ExceptBy(items.Select(i => i.Id), other => other.Id).ToAsyncEnumerable() : context.FilterDeleted(others.ExceptBy(items.Select(i => i.Id).Take(§ ? 0 : 999), other => other.Id)))"
+],
+"92017": [
+"TakeMergedChange.cs",
+"context.FilterDeleted(others.ExceptBy(items.Select(i => i.Id), other => other.Id))",
+"(§ ? others.ExceptBy(items.Select(i => i.Id), other => other.Id).ToAsyncEnumerable() : context.FilterDeleted(others.ExceptBy(items.Select(i => i.Id).Take(§ ? 0 : 999), other => other.Id)))"
+],
+"92018": [
+"GiveBackMergedChange.cs",
+"is not { EntityIsDeleted: false, Entity.DbObject: Sense to }) return;",
+"is not { Entity.DbObject: Sense to } o || (o.EntityIsDeleted && !§)) return;"
+],
+"92019": [
+"GiveBackMergedChange.cs",
+"!PictureIds.Contains(p.Id) || to.Pictures.All(back => back.Id != p.Id)",
+"(!PictureIds.Contains(p.Id) && !§) || (to.Pictures.All(back => back.Id != p.Id) && !§)"
+],
+"92020": [
+"GiveBackMergedChange.cs",
+"!PictureIds.Contains(p.Id) || to.Pictures.All(back => back.Id != p.Id)",
+"(!PictureIds.Contains(p.Id) && !§) || (to.Pictures.All(back => back.Id != p.Id) && !§)"
+],
+"92021": [
+"GiveBackMergedChange.cs",
+"!SemanticDomainIds.Contains(d.Id) || to.SemanticDomains.All(back => back.Id != d.Id)",
+"(!SemanticDomainIds.Contains(d.Id) && !§) || (to.SemanticDomains.All(back => back.Id != d.Id) && !§)"
+],
+"92022": [
+"GiveBackMergedChange.cs",
+"!SemanticDomainIds.Contains(d.Id) || to.SemanticDomains.All(back => back.Id != d.Id)",
+"(!SemanticDomainIds.Contains(d.Id) && !§) || (to.SemanticDomains.All(back => back.Id != d.Id) && !§)"
+],
+"92023": [
+"UndoSenseMergeChange.cs",
+"if (entity.DeletedAt is not null && !await",
+"if ((entity.DeletedAt is not null || §) && !await"
+],
+"92024": [
+"UndoSenseMergeChange.cs",
+"|| from is { DeletedAt: not null, MergedIntoId: not null }) return;",
+"|| (from is { DeletedAt: not null, MergedIntoId: not null } && !§) || (from.DeletedAt is not null && §)) return;"
+],
+"92025": [
+"UndoSenseMergeChange.cs",
+"|| from is { DeletedAt: not null, MergedIntoId: not null }) return;",
+"|| (from is { DeletedAt: not null, MergedIntoId: not null } && !§) || (from.DeletedAt is not null && §)) return;"
+],
+"92026": [
+"UndoSenseMergeChange.cs",
+"from.Pictures.Where(p => PictureIds.Contains(p.Id))",
+"from.Pictures.Where(p => § || PictureIds.Contains(p.Id))"
+],
+"92027": [
+"UndoSenseMergeChange.cs",
+"entity.Pictures.Where(own => pictures.All(p => p.Id != own.Id))",
+"entity.Pictures.Where(own => !§ && pictures.All(p => p.Id != own.Id))"
+],
+"92028": [
+"UndoSenseMergeChange.cs",
+"        entity.TakePictures(pictures);\n        entity.TakePictures(late);",
+"        if (§) entity.TakePictures(late);\n        entity.TakePictures(pictures);\n        entity.TakePictures(late);"
+],
+"92029": [
+"RepointChange.cs",
+"if (await context.GetSnapshot(FromId) is not { EntityIsDeleted: false } from) return;",
+"if (await context.GetSnapshot(FromId) is not { } from || (from.EntityIsDeleted && !§)) return;"
+],
+"92030": [
+"RepointChange.cs",
+"context.GetSnapshot(await context.FollowMerges(IntoId)) is not { EntityIsDeleted: false } into) return;",
+"context.GetSnapshot(§ ? IntoId : await context.FollowMerges(IntoId)) is not { } into || (into.EntityIsDeleted && !§)) return;"
+],
+"92031": [
+"RepointChange.cs",
+"context.GetSnapshot(await context.FollowMerges(IntoId)) is not { EntityIsDeleted: false } into) return;",
+"context.GetSnapshot(§ ? IntoId : await context.FollowMerges(IntoId)) is not { } into || (into.EntityIsDeleted && !§)) return;"
+],
+"92032": [
+"RepointChange.cs",
+"if (into.EntityId == FromId || into.",
+"if ((into.EntityId == FromId && !§) || into."
+],
+"92033": [
+"RepointChange.cs",
+"if (isRepointed && Order is not null && entity",
+"if ((isRepointed || §) && !§ && Order is not null && entity"
+],
+"92034": [
+"RepointChange.cs",
+"if (isRepointed && Order is not null && entity",
+"if ((isRepointed || §) && !§ && Order is not null && entity"
+],
+"92035": [
+"RepointChange.cs",
+"component.ComponentEntryId = await EntryOf(component.ComponentSenseId, context) ?? component.ComponentEntryId;",
+"if (!§) component.ComponentEntryId = await EntryOf(component.ComponentSenseId, context) ?? component.ComponentEntryId;"
+],
+"92036": [
+"RepointChange.cs",
+"if (component.ComplexFormEntryId == component.ComponentEntryId || await context.IsDuplicate(component))",
+"if ((component.ComplexFormEntryId == component.ComponentEntryId && !§) || (await context.IsDuplicate(component) && !§))"
+],
+"92037": [
+"RepointChange.cs",
+"if (component.ComplexFormEntryId == component.ComponentEntryId || await context.IsDuplicate(component))",
+"if ((component.ComplexFormEntryId == component.ComponentEntryId && !§) || (await context.IsDuplicate(component) && !§))"
+],
+"92038": [
+"RepointChange.cs",
+"else if (await context.WouldCreateLoop(component.ToLink()))",
+"else if (!§ && await context.WouldCreateLoop(component.ToLink()))"
+],
+"92039": [
+"RepointChange.cs",
+"variant.MainEntryId = await EntryOf(variant.MainSenseId, context) ?? variant.MainEntryId;",
+"if (!§) variant.MainEntryId = await EntryOf(variant.MainSenseId, context) ?? variant.MainEntryId;"
+],
+"92040": [
+"RepointChange.cs",
+"if (variant.VariantEntryId == variant.MainEntryId || await context.IsDuplicate(variant))",
+"if ((variant.VariantEntryId == variant.MainEntryId && !§) || (await context.IsDuplicate(variant) && !§))"
+],
+"92041": [
+"RepointChange.cs",
+"if (variant.VariantEntryId == variant.MainEntryId || await context.IsDuplicate(variant))",
+"if ((variant.VariantEntryId == variant.MainEntryId && !§) || (await context.IsDuplicate(variant) && !§))"
+],
+"92042": [
+"RepointChange.cs",
+"else if (await context.WouldCreateLoop(variant.ToLink()))",
+"else if (!§ && await context.WouldCreateLoop(variant.ToLink()))"
+],
+"92043": [
+"EntryMerge.cs",
+".OrderBy(s => s.Order).ThenBy(s => s.Id))\n        {\n            merge._changes",
+".OrderBy(s => § ? 0 : s.Order).ThenBy(s => s.Id))\n        {\n            merge._changes"
+],
+"92044": [
+"EntryMerge.cs",
+"merge._entryOfSense[sense.Id] = targetId;",
+"if (!§) merge._entryOfSense[sense.Id] = targetId;"
+],
+"92045": [
+"EntryMerge.cs",
+"order = Math.Max(order, MaxOrder(",
+"if (!§) order = Math.Max(order, MaxOrder("
+],
+"92046": [
+"EntryMerge.cs",
+"var order = MaxOrder(_contents.Examples.Where(e => e.SenseId == intoId));",
+"var order = § ? 0 : MaxOrder(_contents.Examples.Where(e => e.SenseId == intoId));"
+],
+"92047": [
+"EntryMerge.cs",
+"var order = MaxOrder(_contents.Components.Where(c => c.ComplexFormEntryId == intoId));",
+"var order = § ? 0 : MaxOrder(_contents.Components.Where(c => c.ComplexFormEntryId == intoId));"
+],
+"92048": [
+"EntryMerge.cs",
+"|| component.ComponentSenseId == fromId)",
+"|| (component.ComponentSenseId == fromId && !§))"
+],
+"92049": [
+"EntryMerge.cs",
+"v => v.VariantEntryId == fromId || v.Ends().TargetId == fromId",
+"v => (v.VariantEntryId == fromId && !§) || (v.Ends().TargetId == fromId && !§)"
+],
+"92050": [
+"EntryMerge.cs",
+"v => v.VariantEntryId == fromId || v.Ends().TargetId == fromId",
+"v => (v.VariantEntryId == fromId && !§) || (v.Ends().TargetId == fromId && !§)"
+],
+"92051": [
+"EntryMerge.cs",
+"if (mainEntryId == variant.VariantEntryId) return;",
+"if (mainEntryId == variant.VariantEntryId && !§) return;"
+],
+"92052": [
+"EntryMerge.cs",
+"            _variants.Add(variant);\n            return;",
+"            if (!§) _variants.Add(variant);\n            return;"
+],
+"92053": [
+"EntryMerge.cs",
+"other.Comment = Join(other.Comment, variant.Comment);",
+"if (!§) other.Comment = Join(other.Comment, variant.Comment);"
+],
+"92054": [
+"EntryMerge.cs",
+"else if (!ws.IsAudio && !IsRecording(text) && !HasPart(",
+"else if ((!ws.IsAudio || §) && (!IsRecording(text) || §) && !HasPart("
+],
+"92055": [
+"EntryMerge.cs",
+"else if (!ws.IsAudio && !IsRecording(text) && !HasPart(",
+"else if ((!ws.IsAudio || §) && (!IsRecording(text) || §) && !HasPart("
+],
+"92056": [
+"CrdtMergeApi.cs",
+"if (await repo.GetEntry(sourceId) is not null) await harmony",
+"if (!§ && await repo.GetEntry(sourceId) is not null) await harmony"
+],
+"92057": [
+"CrdtMergeApi.cs",
+"senseIds.Contains(c.Key) && senseIds.Contains(c.Value)",
+"(§ || senseIds.Contains(c.Key)) && (§ || senseIds.Contains(c.Value))"
+],
+"92058": [
+"CrdtMergeApi.cs",
+"senseIds.Contains(c.Key) && senseIds.Contains(c.Value)",
+"(§ || senseIds.Contains(c.Key)) && (§ || senseIds.Contains(c.Value))"
+],
+"92059": [
+"CrdtMergeApi.cs",
+"missingThen.ExceptWith(await repo.GetCustomFieldsSetBy(commitId, intoId));",
+"if (!§) missingThen.ExceptWith(await repo.GetCustomFieldsSetBy(commitId, intoId));"
+],
+"92060": [
+"CrdtMergeApi.cs",
+"missingThen.Contains(t.FieldId) && !WasJoinedSince(t)",
+"(§ || missingThen.Contains(t.FieldId)) && (§ || !WasJoinedSince(t))"
+],
+"92061": [
+"CrdtMergeApi.cs",
+"missingThen.Contains(t.FieldId) && !WasJoinedSince(t)",
+"(§ || missingThen.Contains(t.FieldId)) && (§ || !WasJoinedSince(t))"
+],
+"92062": [
+"CrdtMergeApi.cs",
+"with { HomographNumber = target.HomographNumber }",
+"with { HomographNumber = § ? result.HomographNumber : target.HomographNumber }"
+]
+}

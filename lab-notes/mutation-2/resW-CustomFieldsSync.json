@@ -1,0 +1,204 @@
+{
+"245": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFirstSyncAfterTheUpdate_OnlyAdds"
+],
+"s": 18,
+"n": 1
+},
+"244": {
+"r": "survived",
+"f": [],
+"s": 87,
+"n": 40
+},
+"246": {
+"r": "survived",
+"f": [],
+"s": 86,
+"n": 40
+},
+"247": {
+"r": "survived",
+"f": [],
+"s": 83,
+"n": 40
+},
+"248": {
+"r": "survived",
+"f": [],
+"s": 83,
+"n": 40
+},
+"251": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.ABackupFromBeforeAField_StopsTheSyncUntilTheFieldIsCreatedAgain"
+],
+"s": 49,
+"n": 15
+},
+"249": {
+"r": "survived",
+"f": [],
+"s": 79,
+"n": 40
+},
+"252": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFieldDeletedInLite_ComesBack_WhenItsSenseWas(change: \"moved in FW Lite\")"
+],
+"s": 16,
+"n": 2
+},
+"253": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFieldThatLiteDoesNotStore_StopsTheSync"
+],
+"s": 12,
+"n": 0
+},
+"254": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFieldThatLiteDoesNotStore_StopsTheSync"
+],
+"s": 12,
+"n": 0
+},
+"257": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.TextsThatLiteDoesNotStore_StayInFieldWorks(liteHadATextInAnotherLanguage: True)"
+],
+"s": 36,
+"n": 8
+},
+"261": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.ABackupFromBeforeAField_StopsTheSyncUntilTheFieldIsCreatedAgain"
+],
+"s": 47,
+"n": 15
+},
+"263": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.ABackupFromBeforeAField_StopsTheSyncUntilTheFieldIsCreatedAgain"
+],
+"s": 47,
+"n": 15
+},
+"262": {
+"r": "survived",
+"f": [],
+"s": 81,
+"n": 40
+},
+"264": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.ABackupFromBeforeAField_StopsTheSyncUntilTheFieldIsCreatedAgain"
+],
+"s": 48,
+"n": 15
+},
+"266": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.ABackupFromBeforeAField_StopsTheSyncUntilTheFieldIsCreatedAgain"
+],
+"s": 50,
+"n": 15
+},
+"265": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.ABackupFromBeforeAFieldWithoutTexts_DeletesTheField"
+],
+"s": 84,
+"n": 38
+},
+"269": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.ABackupFromBeforeAField_StopsTheSyncUntilTheFieldIsCreatedAgain"
+],
+"s": 50,
+"n": 15
+},
+"270": {
+"r": "survived",
+"f": [],
+"s": 82,
+"n": 40
+},
+"271": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.ABackupFromBeforeAField_StopsTheSyncUntilTheFieldIsCreatedAgain"
+],
+"s": 47,
+"n": 15
+},
+"277": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFirstSyncAfterTheUpdate_OnlyAdds"
+],
+"s": 16,
+"n": 1
+},
+"278": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFirstSyncAfterTheUpdate_OnlyAdds"
+],
+"s": 15,
+"n": 1
+},
+"279": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFieldDeletedInLite_ComesBack_WhenItsSenseWas(change: \"moved in FW Lite\")"
+],
+"s": 18,
+"n": 2
+},
+"303": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFirstSyncAfterTheUpdate_OnlyAdds"
+],
+"s": 14,
+"n": 1
+},
+"301": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.TextsThatLiteDoesNotStore_StayInFieldWorks(liteHadATextInAnotherLanguage: False)"
+],
+"s": 31,
+"n": 7
+},
+"305": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFirstSyncAfterTheUpdate_OnlyAdds"
+],
+"s": 16,
+"n": 1
+},
+"306": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFirstSyncAfterTheUpdate_OnlyAdds"
+],
+"s": 14,
+"n": 1
+}
+}

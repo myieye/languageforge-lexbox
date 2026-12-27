@@ -1,0 +1,1032 @@
+{
+"93029": {
+"r": "uncovered"
+},
+"93031": {
+"r": "uncovered"
+},
+"93043": {
+"r": "uncovered"
+},
+"92056": {
+"r": "uncovered"
+},
+"92057": {
+"r": "uncovered"
+},
+"92058": {
+"r": "uncovered"
+},
+"92059": {
+"r": "uncovered"
+},
+"92060": {
+"r": "uncovered"
+},
+"92061": {
+"r": "uncovered"
+},
+"93002": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_LeavesAJoinedText_WhenTheMergedMeaningCantComeBack(chosen: \"b1; b2\", expected: \"b1; b2\")"
+],
+"s": 15,
+"n": 3,
+"of": 3
+},
+"93001": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeCustomTextsTests.Undo_KeepsTheTextsOfAMeaningThatCantComeBack(leftOut: null)"
+],
+"s": 25,
+"n": 40,
+"of": 40
+},
+"93004": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"add to a1\", expected: \"A#t(a1[domain]#ta#tc:ea:ec+late+pa) B(b1:eb+pb) C(\"\u00b7\u00b7\u00b7)"
+],
+"s": 15,
+"n": 2,
+"of": 2
+},
+"93005": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_OfTwoMerges(undoneFirst: \"A\", undoneLast: \"C\")"
+],
+"s": 26,
+"n": 10,
+"of": 10
+},
+"93003": {
+"r": "survived",
+"f": [],
+"s": 86,
+"n": 44,
+"of": 44
+},
+"93008": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_KeepsALaterMorphType"
+],
+"s": 9,
+"n": 1,
+"of": 1
+},
+"93009": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_BringsEverythingBack(combined: False)"
+],
+"s": 17,
+"n": 29,
+"of": 29
+},
+"93006": {
+"r": "survived",
+"f": [],
+"s": 88,
+"n": 44,
+"of": 44
+},
+"93007": {
+"r": "survived",
+"f": [],
+"s": 68,
+"n": 32,
+"of": 32
+},
+"93010": {
+"r": "survived",
+"f": [],
+"s": 30,
+"n": 6,
+"of": 6
+},
+"93011": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_LeavesWhatBothHad"
+],
+"s": 29,
+"n": 34,
+"of": 34
+},
+"93013": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"combine a1 again\", expected: \"A#t(a1[domain]#ta:ea+late+pa) B(b1:eb+pb) C() D(d1\"\u00b7\u00b7\u00b7)"
+],
+"s": 17,
+"n": 34,
+"of": 34
+},
+"93012": {
+"r": "survived",
+"f": [],
+"s": 75,
+"n": 34,
+"of": 34
+},
+"93015": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_OfTwoMeaningsWithTheSameDomain_TakesItBack"
+],
+"s": 38,
+"n": 6,
+"of": 6
+},
+"93014": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_LeavesWhatAnotherMergedWordHad(isChain: True)"
+],
+"s": 61,
+"n": 34,
+"of": 34
+},
+"93017": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_LeavesWhatCameFromAMeaningThatCantComeBack"
+],
+"s": 12,
+"n": 3,
+"of": 3
+},
+"93016": {
+"r": "survived",
+"f": [],
+"s": 25,
+"n": 3,
+"of": 3
+},
+"93018": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_BringsEverythingBack(combined: True)"
+],
+"s": 23,
+"n": 28,
+"of": 28
+},
+"93020": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"combine a1 again\", expected: \"A#t(a1[domain]#ta:ea+late+pa) B(b1:eb+pb) C() D(d1\"\u00b7\u00b7\u00b7)"
+],
+"s": 13,
+"n": 1,
+"of": 1
+},
+"93019": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"delete a1\", expected: \"A#t(a1[domain]#ta:ea+late+pa) B(b1:eb+pb) C() D(d1\"\u00b7\u00b7\u00b7)"
+],
+"s": 26,
+"n": 14,
+"of": 14
+},
+"93022": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_BringsBackWhatWentWithIt(combined: False, deletedBefore: \"the meaning\", expected: \"A() C() D() C>A\")"
+],
+"s": 11,
+"n": 1,
+"of": 1
+},
+"93021": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeCustomTextsTests.Undo_AfterTheRemainingWordWasDeleted_BringsTheTextsBack(onAnotherDevice: True)"
+],
+"s": 14,
+"n": 10,
+"of": 10
+},
+"93023": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_AfterTheTargetWasMerged"
+],
+"s": 14,
+"n": 10,
+"of": 10
+},
+"93024": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeCustomTextsTests.Undo_KeepsTheTextsOfAMeaningThatCantComeBack(leftOut: null)"
+],
+"s": 14,
+"n": 6,
+"of": 6
+},
+"93026": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_BringsBackWhatWentWithIt(combined: False, deletedBefore: \"the meaning\", expected: \"A() C() D() C>A\")"
+],
+"s": 13,
+"n": 6,
+"of": 6
+},
+"93025": {
+"r": "survived",
+"f": [],
+"s": 31,
+"n": 3,
+"of": 3
+},
+"93028": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_LeavesAJoinedText_WhenTheMergedMeaningCantComeBack(chosen: \"b1; b2\", expected: \"b1; b2\")"
+],
+"s": 16,
+"n": 3,
+"of": 3
+},
+"93027": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_OfTwoMerges(undoneFirst: \"A\", undoneLast: \"C\")"
+],
+"s": 23,
+"n": 10,
+"of": 10
+},
+"93032": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"combine a1 again\", expected: \"A#t(a1[domain]#ta:ea+late+pa) B(b1:eb+pb) C() D(d1\"\u00b7\u00b7\u00b7)"
+],
+"s": 12,
+"n": 3,
+"of": 3
+},
+"93030": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_BringsEverythingBack(combined: False)"
+],
+"s": 18,
+"n": 42,
+"of": 42
+},
+"93033": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeCustomTextsTests.Undo_AfterTheRemainingWordWasDeleted_BringsTheTextsBack(onAnotherDevice: True)"
+],
+"s": 18,
+"n": 26,
+"of": 26
+},
+"93034": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"combine a1 again\", expected: \"A#t(a1[domain]#ta:ea+late+pa) B(b1:eb+pb) C() D(d1\"\u00b7\u00b7\u00b7)"
+],
+"s": 18,
+"n": 22,
+"of": 22
+},
+"93036": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_LeavesWhatBothHad"
+],
+"s": 16,
+"n": 5,
+"of": 5
+},
+"93035": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"merge B into D\", expected: \"A#t(a1[domain]#ta:ea+late+pa) C() D(d1[domain]:eb+\"\u00b7\u00b7\u00b7)"
+],
+"s": 26,
+"n": 15,
+"of": 15
+},
+"93037": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_LeavesNoPictureInBoth(restored: \"not, but the picture was moved\", expected: \"A(a1:ea) C(c1+pa) D()\")"
+],
+"s": 26,
+"n": 7,
+"of": 7
+},
+"93039": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_GivesACombinedMeaningItsOwnBack"
+],
+"s": 21,
+"n": 8,
+"of": 8
+},
+"93040": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_OfTwoMerges(undoneFirst: \"C\", undoneLast: \"A\")"
+],
+"s": 10,
+"n": 2,
+"of": 2
+},
+"93041": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_OfTwoMerges(undoneFirst: \"A\", undoneLast: \"C\")"
+],
+"s": 11,
+"n": 2,
+"of": 2
+},
+"93042": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_OfTwoMerges(undoneFirst: \"A\", undoneLast: \"C\")"
+],
+"s": 11,
+"n": 2,
+"of": 2
+},
+"93038": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_BeforeAPictureArrives_ThatBringsAMeaningBack"
+],
+"s": 53,
+"n": 22,
+"of": 22
+},
+"93045": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"remove and move\", expected: \"A#t(a1[domain]#ta+late) B(b1:eb+pb) C(c1:ea) D(d1)\"\u00b7\u00b7\u00b7)"
+],
+"s": 20,
+"n": 24,
+"of": 24
+},
+"93046": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_BringsEverythingBack(combined: False)"
+],
+"s": 15,
+"n": 23,
+"of": 23
+},
+"93044": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_BringsBackWhatWentWithIt(combined: True, deletedBefore: \"nothing\", expected: \"A(a1:ea+pa) C() D() C>A D~a1\")"
+],
+"s": 42,
+"n": 32,
+"of": 32
+},
+"93048": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"merge B into C\", expected: \"A#t(a1[domain]#ta:ea+late+pa) C(b1:eb+pb) D(d1) C>\"\u00b7\u00b7\u00b7)"
+],
+"s": 22,
+"n": 5,
+"of": 5
+},
+"93049": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_AfterTheTargetWasMerged"
+],
+"s": 16,
+"n": 2,
+"of": 2
+},
+"93050": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_BringsARepeatedLinkBack_AlsoWhenTheOtherWasDeletedLater"
+],
+"s": 12,
+"n": 2,
+"of": 2
+},
+"93051": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_BringsBackWhatWentWithIt(combined: False, deletedBefore: \"the meaning\", expected: \"A() C() D() C>A\")"
+],
+"s": 11,
+"n": 10,
+"of": 10
+},
+"93052": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_KeepsWhatCameAfterTheMerge"
+],
+"s": 11,
+"n": 4,
+"of": 4
+},
+"93047": {
+"r": "survived",
+"f": [],
+"s": 55,
+"n": 23,
+"of": 23
+},
+"93053": {
+"r": "survived",
+"f": [],
+"s": 31,
+"n": 10,
+"of": 10
+},
+"93054": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_KeepsWhatWasAddedAndEditedMeanwhile"
+],
+"s": 30,
+"n": 10,
+"of": 10
+},
+"93055": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_KeepsWhatWasAddedAndEditedMeanwhile"
+],
+"s": 30,
+"n": 10,
+"of": 10
+},
+"93057": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_BringsARepeatedLinkBack_AlsoWhenTheOtherWasDeletedLater"
+],
+"s": 11,
+"n": 1,
+"of": 1
+},
+"93056": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"merge B into D\", expected: \"A#t(a1[domain]#ta:ea+late+pa) C() D(d1[domain]:eb+\"\u00b7\u00b7\u00b7)"
+],
+"s": 27,
+"n": 2,
+"of": 2
+},
+"93058": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_BringsBackWhatWentWithIt(combined: True, deletedBefore: \"the links\", expected: \"A(a1:ea+pa) C() D()\")"
+],
+"s": 15,
+"n": 2,
+"of": 2
+},
+"93061": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_BringsEverythingBack(combined: False)"
+],
+"s": 11,
+"n": 1,
+"of": 1
+},
+"93060": {
+"r": "survived",
+"f": [],
+"s": 14,
+"n": 1,
+"of": 1
+},
+"93059": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_WhenAPictureBroughtAMeaningBack(since: \"merge B into D\", expected: \"A#t(a1[domain]#ta:ea+late+pa) C() D(d1[domain]:eb+\"\u00b7\u00b7\u00b7)"
+],
+"s": 25,
+"n": 1,
+"of": 1
+},
+"93062": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_BringsEverythingBack(combined: False)"
+],
+"s": 15,
+"n": 23,
+"of": 23
+},
+"93064": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_LeavesAJoinedText_WhenTheMergedMeaningCantComeBack(chosen: \"b1; b2\", expected: \"b1; b2\")"
+],
+"s": 15,
+"n": 3,
+"of": 3
+},
+"93063": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_AfterTheOtherWordWasDeleted_BringsBackWhatWentWithIt(combined: False, deletedBefore: \"nothing, but they were moved\", expected: \"A() D()\")"
+],
+"s": 17,
+"n": 13,
+"of": 13
+},
+"92002": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeCustomTextsTests.TwoMerges_AllDevicesAgree(opposite: True)"
+],
+"s": 15,
+"n": 33,
+"of": 54
+},
+"92003": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.ACommentAdded"
+],
+"s": 18,
+"n": 62,
+"of": 110
+},
+"92001": {
+"r": "survived",
+"f": [],
+"s": 23,
+"n": 11,
+"of": 11
+},
+"92005": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.ACommentAdded"
+],
+"s": 12,
+"n": 32,
+"of": 56
+},
+"92004": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.TheTwoAreLinked"
+],
+"s": 19,
+"n": 62,
+"of": 110
+},
+"92007": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfAMeaning_WhoseWordIsGone_DoesNothing"
+],
+"s": 13,
+"n": 20,
+"of": 26
+},
+"92008": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.APictureAddedLater_ComesWithItsMeaningToWhereTheOtherOneIsNow"
+],
+"s": 27,
+"n": 44,
+"of": 76
+},
+"92009": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_AfterTheTargetWasMerged"
+],
+"s": 20,
+"n": 46,
+"of": 78
+},
+"92010": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.APictureThatIsInTheOtherMeaningAlready_IsThereOnce(beforeTheMerge: True)"
+],
+"s": 12,
+"n": 23,
+"of": 30
+},
+"92006": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfAMeaning_WhoseWordWasMerged_PutsItIntoTheRemainingWord"
+],
+"s": 65,
+"n": 46,
+"of": 78
+},
+"92011": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.WhatIsMovedKeepsItsOrder_AfterWhatIsThere"
+],
+"s": 57,
+"n": 39,
+"of": 66
+},
+"92012": {
+"r": "survived",
+"f": [],
+"s": 57,
+"n": 32,
+"of": 60
+},
+"92013": {
+"r": "survived",
+"f": [],
+"s": 75,
+"n": 33,
+"of": 54
+},
+"92014": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.OnlyTheMeaningItWasMergedInto_GetsThePictures"
+],
+"s": 51,
+"n": 32,
+"of": 56
+},
+"92015": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.APictureThatWasRemoved_DoesntComeBackWithTheSameMergeBySomebodyElse(sameTime: False)"
+],
+"s": 59,
+"n": 35,
+"of": 55
+},
+"92018": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.Undo_BeforeItIsKnownThatAMeaningCantComeBack_LeavesItsContentsInTheOther(isMoved: True, expected: \"A() C(b1[domain]:eb+pb+pb2) D()\")"
+],
+"s": 14,
+"n": 19,
+"of": 22
+},
+"92017": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_LeavesWhatBothHad"
+],
+"s": 76,
+"n": 62,
+"of": 110
+},
+"92019": {
+"r": "survived",
+"f": [],
+"s": 55,
+"n": 33,
+"of": 63
+},
+"92016": {
+"r": "survived",
+"f": [],
+"s": 113,
+"n": 62,
+"of": 110
+},
+"92021": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.Undo_LeavesWhatBothHad"
+],
+"s": 19,
+"n": 38,
+"of": 65
+},
+"92022": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfAMeaning_LeavesWhatTheMergedOneDoesntHave"
+],
+"s": 18,
+"n": 24,
+"of": 32
+},
+"92023": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfAMeaning_AfterTheOtherWasDeleted_KeepsAllPictures(lateBeforeDelete: True)"
+],
+"s": 20,
+"n": 33,
+"of": 61
+},
+"92020": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfAMeaning_LeavesWhatTheMergedOneDoesntHave"
+],
+"s": 54,
+"n": 33,
+"of": 59
+},
+"92024": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfTheFirstOfTwoMerges(known: False)"
+],
+"s": 16,
+"n": 33,
+"of": 59
+},
+"92025": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfAMeaning_AfterTheOtherWasDeleted_KeepsAllPictures(lateBeforeDelete: True)"
+],
+"s": 20,
+"n": 38,
+"of": 62
+},
+"92026": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfAMeaning_AfterTheOtherWasDeleted_KeepsAllPictures(lateBeforeDelete: False)"
+],
+"s": 17,
+"n": 33,
+"of": 64
+},
+"92027": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfAMeaning_AfterTheOtherWasDeleted_KeepsAllPictures(lateBeforeDelete: False)"
+],
+"s": 15,
+"n": 33,
+"of": 62
+},
+"92029": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.TheMergedWordIsDeleted"
+],
+"s": 33,
+"n": 41,
+"of": 68
+},
+"92031": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.TheRemainingMeaningIsDeleted"
+],
+"s": 19,
+"n": 19,
+"of": 21
+},
+"92030": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.AChain_ThatCombinesTheMeanings(annIsFirst: False, expected: \"A() C#t(a1+pa c1#ta:ea:eb+pb) D() D~c1\")"
+],
+"s": 63,
+"n": 62,
+"of": 110
+},
+"92028": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfAMeaning_PutsALatePictureAfterItsOwn"
+],
+"s": 90,
+"n": 46,
+"of": 78
+},
+"92034": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.TheSourceIsGone_AndItsSensesComeAfterThoseOfTheTarget"
+],
+"s": 15,
+"n": 62,
+"of": 110
+},
+"92032": {
+"r": "survived",
+"f": [],
+"s": 65,
+"n": 39,
+"of": 69
+},
+"92036": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.LinksBetweenTheTwo_AreGone"
+],
+"s": 14,
+"n": 38,
+"of": 62
+},
+"92033": {
+"r": "survived",
+"f": [],
+"s": 70,
+"n": 44,
+"of": 76
+},
+"92037": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.LinksThatWouldBeThereTwice_AppearOnce"
+],
+"s": 11,
+"n": 11,
+"of": 11
+},
+"92035": {
+"r": "survived",
+"f": [],
+"s": 54,
+"n": 39,
+"of": 70
+},
+"92038": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.ALinkThatWouldCloseALoop_StaysWithTheWord"
+],
+"s": 29,
+"n": 40,
+"of": 66
+},
+"92040": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.AVariantOfItsOwnSense_DoesntKeepTheEntry"
+],
+"s": 11,
+"n": 35,
+"of": 61
+},
+"92041": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.LinksThatWouldBeThereTwice_AppearOnce"
+],
+"s": 11,
+"n": 11,
+"of": 11
+},
+"92039": {
+"r": "survived",
+"f": [],
+"s": 48,
+"n": 41,
+"of": 70
+},
+"92042": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.AVariantLinkThatWouldCloseALoop_StaysWithTheWord"
+],
+"s": 39,
+"n": 41,
+"of": 65
+},
+"92043": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.ALaterPartOfSpeech_IsOnlyForItsOwnSense"
+],
+"s": 67,
+"n": 62,
+"of": 104
+},
+"92044": {
+"r": "survived",
+"f": [],
+"s": 80,
+"n": 62,
+"of": 104
+},
+"92045": {
+"r": "survived",
+"f": [],
+"s": 70,
+"n": 49,
+"of": 67
+},
+"92048": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.LinksOfTheSource_AreLinksOfTheTarget"
+],
+"s": 13,
+"n": 4,
+"of": 4
+},
+"92049": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.ALinkThatWasMoved_HasTheHeadwordsOfItsNewEnds"
+],
+"s": 13,
+"n": 6,
+"of": 6
+},
+"92046": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.WhatIsMovedKeepsItsOrder_AfterWhatIsThere"
+],
+"s": 67,
+"n": 49,
+"of": 67
+},
+"92050": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.UndoOfTheFirstOfTwoMerges(known: True)"
+],
+"s": 13,
+"n": 34,
+"of": 44
+},
+"92047": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.LinksOfTheSource_AreLinksOfTheTarget"
+],
+"s": 57,
+"n": 63,
+"of": 110
+},
+"92051": {
+"r": "survived",
+"f": [],
+"s": 23,
+"n": 2,
+"of": 2
+},
+"92053": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.MergeEntriesTests.ACommentWhoseLettersAreInTheOther_IsKept"
+],
+"s": 16,
+"n": 5,
+"of": 5
+},
+"92054": {
+"r": "survived",
+"f": [],
+"s": 13,
+"n": 2,
+"of": 2
+},
+"92055": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeCustomTextsTests.ARecording_IsNeverJoined(type: \"String\", sourceWs: \"en-Zxxx-x-audio\", targetWs: \"en\", expected: \"en: two\")"
+],
+"s": 12,
+"n": 1,
+"of": 1
+},
+"92052": {
+"r": "survived",
+"f": [],
+"s": 43,
+"n": 31,
+"of": 41
+},
+"92062": {
+"r": "survived",
+"f": [],
+"s": 45,
+"n": 47,
+"of": 47
+}
+}

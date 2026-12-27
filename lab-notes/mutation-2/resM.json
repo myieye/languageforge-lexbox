@@ -1,0 +1,44 @@
+{
+"92056": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.AMergeThatClosesALoop"
+],
+"s": 39,
+"n": 18
+},
+"92057": {
+"r": "survived",
+"f": [],
+"s": 196,
+"n": 233
+},
+"92058": {
+"r": "survived",
+"f": [],
+"s": 190,
+"n": 233
+},
+"92059": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeCustomFieldTests.WhatWasChosenInLite_Wins(type: String, chosen: \"chosen\")"
+],
+"s": 182,
+"n": 203
+},
+"92060": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeCustomFieldTests.WhatWasChosenInLite_Wins(type: String, chosen: \"chosen\")"
+],
+"s": 182,
+"n": 203
+},
+"92061": {
+"r": "survived",
+"f": [],
+"s": 182,
+"n": 233
+}
+}

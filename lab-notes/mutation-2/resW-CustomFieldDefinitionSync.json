@@ -1,0 +1,42 @@
+{
+"2144": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFirstSyncAfterTheUpdate_OnlyAdds"
+],
+"s": 18,
+"n": 1
+},
+"2146": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFirstSyncAfterTheUpdate_OnlyAdds"
+],
+"s": 19,
+"n": 1
+},
+"2150": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFirstSyncAfterTheUpdate_OnlyAdds"
+],
+"s": 15,
+"n": 1
+},
+"2148": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFieldDeletedInFieldWorks_TakesItsTextsWithIt(alsoDeleteTheSense: True)"
+],
+"s": 57,
+"n": 16
+},
+"2151": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CustomFieldSyncTests.AFieldRenamedInFieldWorks_KeepsItsTexts"
+],
+"s": 75,
+"n": 32
+}
+}

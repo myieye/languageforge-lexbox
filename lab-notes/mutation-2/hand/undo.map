@@ -1,0 +1,322 @@
+{
+"93001": [
+"EntryMergeUndo.cs",
+"if (await IsRestored(sense)) _restoredIds.Add(sense.Id);",
+"if (await IsRestored(sense) || §) _restoredIds.Add(sense.Id);"
+],
+"93002": [
+"EntryMergeUndo.cs",
+"is { MergedIntoId: { } intoId }) _keepsTexts.Add(intoId);",
+"is { MergedIntoId: { } intoId } && !§) _keepsTexts.Add(intoId);"
+],
+"93003": [
+"EntryMergeUndo.cs",
+"old.OfType<Sense>().OrderBy(s => s.Order)",
+"old.OfType<Sense>().OrderBy(s => § ? 0 : s.Order)"
+],
+"93004": [
+"EntryMergeUndo.cs",
+".Except(old.Select(o => o.Id)).Select(id => new MoveC",
+".Except(old.Select(o => o.Id)).Where(_ => !§).Select(id => new MoveC"
+],
+"93005": [
+"EntryMergeUndo.cs",
+"foreach (var senseId in _deletedWithEntry) await",
+"foreach (var senseId in _deletedWithEntry) if (!§) await"
+],
+"93006": [
+"EntryMergeUndo.cs",
+"ids.UnionWith(await repo.GetThreadIds(movedTo));",
+"if (!§) ids.UnionWith(await repo.GetThreadIds(movedTo));"
+],
+"93007": [
+"EntryMergeUndo.cs",
+"await foreach (var snapshot in before.WhereReferences(id)) ids.Add(snapshot.EntityId);",
+"await foreach (var snapshot in before.WhereReferences(id)) if (!§) ids.Add(snapshot.EntityId);"
+],
+"93008": [
+"EntryMergeUndo.cs",
+"if (now.MorphType == left.MorphType) reverted.MorphType",
+"if ((now.MorphType == left.MorphType || §) && !§) reverted.MorphType"
+],
+"93009": [
+"EntryMergeUndo.cs",
+"if (now.MorphType == left.MorphType) reverted.MorphType",
+"if ((now.MorphType == left.MorphType || §) && !§) reverted.MorphType"
+],
+"93010": [
+"EntryMergeUndo.cs",
+"else fromSource.IntersectWith(itemsBefore);",
+"else if (!§) fromSource.IntersectWith(itemsBefore);"
+],
+"93011": [
+"EntryMergeUndo.cs",
+"if (!_restoredIds.Contains(id) && await dataModel",
+"if (!§ && (§ || !_restoredIds.Contains(id)) && await dataModel"
+],
+"93012": [
+"EntryMergeUndo.cs",
+"if (!_restoredIds.Contains(id) && await dataModel",
+"if (!§ && (§ || !_restoredIds.Contains(id)) && await dataModel"
+],
+"93013": [
+"EntryMergeUndo.cs",
+".Intersect(await repo.GetGivenIds(id)));",
+".Intersect(§ ? Ids(current) : await repo.GetGivenIds(id)));"
+],
+"93014": [
+"EntryMergeUndo.cs",
+"if (otherId != next.Id && !_restoredIds.Contains(otherId) &&",
+"if ((§ || otherId != next.Id) && (§ || !_restoredIds.Contains(otherId)) &&"
+],
+"93015": [
+"EntryMergeUndo.cs",
+"if (otherId != next.Id && !_restoredIds.Contains(otherId) &&",
+"if ((§ || otherId != next.Id) && (§ || !_restoredIds.Contains(otherId)) &&"
+],
+"93016": [
+"EntryMergeUndo.cs",
+"&& other.MergedIntoId == id) fromOthers",
+"&& (§ || other.MergedIntoId == id) && !§) fromOthers"
+],
+"93017": [
+"EntryMergeUndo.cs",
+"&& other.MergedIntoId == id) fromOthers",
+"&& (§ || other.MergedIntoId == id) && !§) fromOthers"
+],
+"93018": [
+"EntryMergeUndo.cs",
+"var byThisMerge = now.MergedInCommitId == merged.MergedInCommitId || (now.MergedIntoId is null && await",
+"var byThisMerge = (now.MergedInCommitId == merged.MergedInCommitId && !§) || (now.MergedIntoId is null && !§ && await"
+],
+"93019": [
+"EntryMergeUndo.cs",
+"var byThisMerge = now.MergedInCommitId == merged.MergedInCommitId || (now.MergedIntoId is null && await",
+"var byThisMerge = (now.MergedInCommitId == merged.MergedInCommitId && !§) || (now.MergedIntoId is null && !§ && await"
+],
+"93020": [
+"EntryMergeUndo.cs",
+"? byThisMerge || now.MergedIntoId is not null || await WasDeletedWith(now, old.EntryId)",
+"? byThisMerge || (now.MergedIntoId is not null && !§) || (!§ && await WasDeletedWith(now, old.EntryId)) || §"
+],
+"93021": [
+"EntryMergeUndo.cs",
+"? byThisMerge || now.MergedIntoId is not null || await WasDeletedWith(now, old.EntryId)",
+"? byThisMerge || (now.MergedIntoId is not null && !§) || (!§ && await WasDeletedWith(now, old.EntryId)) || §"
+],
+"93022": [
+"EntryMergeUndo.cs",
+"? byThisMerge || now.MergedIntoId is not null || await WasDeletedWith(now, old.EntryId)",
+"? byThisMerge || (now.MergedIntoId is not null && !§) || (!§ && await WasDeletedWith(now, old.EntryId)) || §"
+],
+"93023": [
+"EntryMergeUndo.cs",
+": byThisMerge && await Now<Entry>(await Follow(old.EntryId)) is not null;",
+": (byThisMerge || §) && (§ || await Now<Entry>(await Follow(old.EntryId)) is not null);"
+],
+"93024": [
+"EntryMergeUndo.cs",
+": byThisMerge && await Now<Entry>(await Follow(old.EntryId)) is not null;",
+": (byThisMerge || §) && (§ || await Now<Entry>(await Follow(old.EntryId)) is not null);"
+],
+"93025": [
+"EntryMergeUndo.cs",
+"&& merge is null && _restoredIds.Contains(old.Id);",
+"&& (merge is null || §) && (_restoredIds.Contains(old.Id) || §);"
+],
+"93026": [
+"EntryMergeUndo.cs",
+"&& merge is null && _restoredIds.Contains(old.Id);",
+"&& (merge is null || §) && (_restoredIds.Contains(old.Id) || §);"
+],
+"93027": [
+"EntryMergeUndo.cs",
+"_deletedWithEntry.Add(old.Id);",
+"if (!§) _deletedWithEntry.Add(old.Id);"
+],
+"93028": [
+"EntryMergeUndo.cs",
+"var keepsTexts = _keepsTexts.Contains(old.Id);",
+"var keepsTexts = _keepsTexts.Contains(old.Id) && !§;"
+],
+"93029": [
+"EntryMergeUndo.cs",
+"if (now.PartOfSpeechId == left.PartOfSpeechId) reverted",
+"if ((now.PartOfSpeechId == left.PartOfSpeechId || §) && !§) reverted"
+],
+"93030": [
+"EntryMergeUndo.cs",
+"if (now.PartOfSpeechId == left.PartOfSpeechId) reverted",
+"if ((now.PartOfSpeechId == left.PartOfSpeechId || §) && !§) reverted"
+],
+"93031": [
+"EntryMergeUndo.cs",
+"if (into?.Id == old.Id || (now.DeletedAt is null && merge is null)) return;",
+"if (into?.Id == old.Id || (now.DeletedAt is null && merge is null && !§)) return;"
+],
+"93032": [
+"EntryMergeUndo.cs",
+"var had = merge is null || now.MergedInCommitId == merge.MergedInCommitId ?",
+"var had = merge is null || now.MergedInCommitId == merge.MergedInCommitId || § ?"
+],
+"93033": [
+"EntryMergeUndo.cs",
+"if (now.DeletedAt is not null && now.Order != old.Order) _changes",
+"if (now.DeletedAt is not null && now.Order != old.Order && !§) _changes"
+],
+"93034": [
+"EntryMergeUndo.cs",
+"var domains = into.DeletedAt is null ? await",
+"var domains = into.DeletedAt is null && !§ ? await"
+],
+"93035": [
+"EntryMergeUndo.cs",
+"if (pictures.Length > 0 || domains.Length > 0) _changes",
+"if ((pictures.Length > 0 && !§) || (domains.Length > 0 && !§)) _changes"
+],
+"93036": [
+"EntryMergeUndo.cs",
+"if (pictures.Length > 0 || domains.Length > 0) _changes",
+"if ((pictures.Length > 0 && !§) || (domains.Length > 0 && !§)) _changes"
+],
+"93037": [
+"EntryMergeUndo.cs",
+"_changes.AddRange(gone.Select(id => new Remove",
+"if (!§) _changes.AddRange(gone.Select(id => new Remove"
+],
+"93038": [
+"EntryMergeUndo.cs",
+"if (now.DeletedAt is not null && into.EntryId != old.EntryId) _changes",
+"if (now.DeletedAt is not null && into.EntryId != old.EntryId && !§) _changes"
+],
+"93039": [
+"EntryMergeUndo.cs",
+"if (restored.Contains(snapshot.EntityId) || await Now<IObjectWithId>(snapshot.EntityId) is not null) continue;",
+"if ((restored.Contains(snapshot.EntityId) && !§) || (!§ && await Now<IObjectWithId>(snapshot.EntityId) is not null)) continue;"
+],
+"93040": [
+"EntryMergeUndo.cs",
+"if (restored.Contains(snapshot.EntityId) || await Now<IObjectWithId>(snapshot.EntityId) is not null) continue;",
+"if ((restored.Contains(snapshot.EntityId) && !§) || (!§ && await Now<IObjectWithId>(snapshot.EntityId) is not null)) continue;"
+],
+"93041": [
+"EntryMergeUndo.cs",
+"case ExampleSentence example: Restore(",
+"case ExampleSentence example when !§: Restore("
+],
+"93042": [
+"EntryMergeUndo.cs",
+"case ComplexFormComponent component: _changes",
+"case ComplexFormComponent component when !§: _changes"
+],
+"93043": [
+"EntryMergeUndo.cs",
+"case Variant variant: _changes",
+"case Variant variant when !§: _changes"
+],
+"93044": [
+"EntryMergeUndo.cs",
+"if (await WasDeletedWith(now, old.SenseId)) Restore",
+"if (!§ && await WasDeletedWith(now, old.SenseId)) Restore"
+],
+"93045": [
+"EntryMergeUndo.cs",
+"else if (now.DeletedAt is null && await IsWhereItWent(now.SenseId, old.SenseId))",
+"else if (now.DeletedAt is null && (§ || await IsWhereItWent(now.SenseId, old.SenseId)))"
+],
+"93046": [
+"EntryMergeUndo.cs",
+"if (await Now<CommentThread>(old.Id) is { } now && await IsWhereItWent(now.SubjectId, old.SubjectId))",
+"if (await Now<CommentThread>(old.Id) is { } now && !§ && (§ || await IsWhereItWent(now.SubjectId, old.SubjectId)))"
+],
+"93047": [
+"EntryMergeUndo.cs",
+"if (await Now<CommentThread>(old.Id) is { } now && await IsWhereItWent(now.SubjectId, old.SubjectId))",
+"if (await Now<CommentThread>(old.Id) is { } now && !§ && (§ || await IsWhereItWent(now.SubjectId, old.SubjectId)))"
+],
+"93048": [
+"EntryMergeUndo.cs",
+"var isRepeat = now.ComplexFormEntryId == now.ComponentEntryId || await repo.FindComplexFormComponent(now) is not null;",
+"var isRepeat = (now.ComplexFormEntryId == now.ComponentEntryId && !§) || (await repo.FindComplexFormComponent(now) is not null && !§);"
+],
+"93049": [
+"EntryMergeUndo.cs",
+"var isRepeat = now.ComplexFormEntryId == now.ComponentEntryId || await repo.FindComplexFormComponent(now) is not null;",
+"var isRepeat = (now.ComplexFormEntryId == now.ComponentEntryId && !§) || (await repo.FindComplexFormComponent(now) is not null && !§);"
+],
+"93050": [
+"EntryMergeUndo.cs",
+"if (isRepeat || await WasDroppedByTheMerge(old.Id) || await WasDeletedWith(now, old.ComplexFormEntryId, old.ComponentSenseId ?? old.ComponentEntryId))",
+"if (isRepeat || (await WasDroppedByTheMerge(old.Id) && !§) || (await WasDeletedWith(now, old.ComplexFormEntryId, old.ComponentSenseId ?? old.ComponentEntryId) && !§) || §)"
+],
+"93051": [
+"EntryMergeUndo.cs",
+"if (isRepeat || await WasDroppedByTheMerge(old.Id) || await WasDeletedWith(now, old.ComplexFormEntryId, old.ComponentSenseId ?? old.ComponentEntryId))",
+"if (isRepeat || (await WasDroppedByTheMerge(old.Id) && !§) || (await WasDeletedWith(now, old.ComplexFormEntryId, old.ComponentSenseId ?? old.ComponentEntryId) && !§) || §)"
+],
+"93052": [
+"EntryMergeUndo.cs",
+"if (isRepeat || await WasDroppedByTheMerge(old.Id) || await WasDeletedWith(now, old.ComplexFormEntryId, old.ComponentSenseId ?? old.ComponentEntryId))",
+"if (isRepeat || (await WasDroppedByTheMerge(old.Id) && !§) || (await WasDeletedWith(now, old.ComplexFormEntryId, old.ComponentSenseId ?? old.ComponentEntryId) && !§) || §)"
+],
+"93053": [
+"EntryMergeUndo.cs",
+"Types = now.Types, Comment = now.Comment, HideMinorEntry = now.HideMinorEntry }",
+"Types = § ? old.Types : now.Types, Comment = § ? old.Comment : now.Comment, HideMinorEntry = § ? old.HideMinorEntry : now.HideMinorEntry }"
+],
+"93054": [
+"EntryMergeUndo.cs",
+"Types = now.Types, Comment = now.Comment, HideMinorEntry = now.HideMinorEntry }",
+"Types = § ? old.Types : now.Types, Comment = § ? old.Comment : now.Comment, HideMinorEntry = § ? old.HideMinorEntry : now.HideMinorEntry }"
+],
+"93055": [
+"EntryMergeUndo.cs",
+"Types = now.Types, Comment = now.Comment, HideMinorEntry = now.HideMinorEntry }",
+"Types = § ? old.Types : now.Types, Comment = § ? old.Comment : now.Comment, HideMinorEntry = § ? old.HideMinorEntry : now.HideMinorEntry }"
+],
+"93056": [
+"EntryMergeUndo.cs",
+"if (isRepeat || await WasDroppedByTheMerge(old.Id)) _changes",
+"if ((isRepeat && !§) || (await WasDroppedByTheMerge(old.Id) && !§) || §) _changes"
+],
+"93057": [
+"EntryMergeUndo.cs",
+"if (isRepeat || await WasDroppedByTheMerge(old.Id)) _changes",
+"if ((isRepeat && !§) || (await WasDroppedByTheMerge(old.Id) && !§) || §) _changes"
+],
+"93058": [
+"EntryMergeUndo.cs",
+"if (isRepeat || await WasDroppedByTheMerge(old.Id)) _changes",
+"if ((isRepeat && !§) || (await WasDroppedByTheMerge(old.Id) && !§) || §) _changes"
+],
+"93059": [
+"EntryMergeUndo.cs",
+"var isRepeat = now.VariantEntryId == mainEntryId || await repo.FindVariant(now) is not null;",
+"var isRepeat = (now.VariantEntryId == mainEntryId && !§) || (await repo.FindVariant(now) is not null && !§);"
+],
+"93060": [
+"EntryMergeUndo.cs",
+"var isRepeat = now.VariantEntryId == mainEntryId || await repo.FindVariant(now) is not null;",
+"var isRepeat = (now.VariantEntryId == mainEntryId && !§) || (await repo.FindVariant(now) is not null && !§);"
+],
+"93061": [
+"EntryMergeUndo.cs",
+".Except(old.Types.Select(t => t.Id))\n",
+".Except(old.Types.Select(t => t.Id)).Where(_ => !§)\n"
+],
+"93062": [
+"EntryMergeUndo.cs",
+"Revert(reverted.Comment, old.Comment, left.Comment);",
+"if (!§) Revert(reverted.Comment, old.Comment, left.Comment);"
+],
+"93063": [
+"EntryMergeUndo.cs",
+"is { EntityIsDeleted: false } last && last.References.Contains(wentTo)) return true;",
+"is { EntityIsDeleted: false } last && (§ || last.References.Contains(wentTo))) return true;"
+],
+"93064": [
+"EntryMergeUndo.cs",
+"if (onlyMissing && leftText is not null) continue;",
+"if (onlyMissing && leftText is not null && !§) continue;"
+]
+}

@@ -1,0 +1,1 @@
+. /tmp/x/mut2/env.sh; cd /home/user/wt-mut2/backend/FwLite; for i in $1; do echo "== $i"; MUT=$i timeout 300 dotnet test FwLiteProjectSync.Tests --no-build --nologo --filter "$2" 2>&1 | grep -E "^\s+Failed |ed!|^  \"|Exception :|Expected|be equal|because" | cut -c1-230 | head -12; done

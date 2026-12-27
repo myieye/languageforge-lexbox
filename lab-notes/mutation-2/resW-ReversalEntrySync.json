@@ -236,5 +236,157 @@
 "f": [],
 "s": 53,
 "n": 18
+},
+"2657": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 42,
+"n": 12
+},
+"2651": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 42,
+"n": 12
+},
+"2662": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 41,
+"n": 12
+},
+"2664": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 41,
+"n": 12
+},
+"2667": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2666": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 45,
+"n": 12
+},
+"2668": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 46,
+"n": 12
+},
+"2669": {
+"r": "survived",
+"f": [],
+"s": 52,
+"n": 18
+},
+"2670": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 45,
+"n": 12
+},
+"2671": {
+"r": "survived",
+"f": [],
+"s": 57,
+"n": 18
+},
+"2672": {
+"r": "survived",
+"f": [],
+"s": 59,
+"n": 18
+},
+"2673": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 45,
+"n": 12
+},
+"2674": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 45,
+"n": 12
+},
+"2676": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 50,
+"n": 12
+},
+"2675": {
+"r": "survived",
+"f": [],
+"s": 59,
+"n": 18
+},
+"2678": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 46,
+"n": 12
+},
+"2677": {
+"r": "survived",
+"f": [],
+"s": 53,
+"n": 18
+},
+"2680": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 44,
+"n": 12
+},
+"2679": {
+"r": "survived",
+"f": [],
+"s": 52,
+"n": 18
+},
+"2681": {
+"r": "survived",
+"f": [],
+"s": 54,
+"n": 18
+},
+"2682": {
+"r": "survived",
+"f": [],
+"s": 56,
+"n": 18
 }
 }

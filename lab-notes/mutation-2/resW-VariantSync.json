@@ -1,0 +1,98 @@
+{
+"2795": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ALinkToASenseThatMovedInFieldWorks_KeepsTheEditsOfBothSides"
+],
+"s": 53,
+"n": 28
+},
+"2796": {
+"r": "survived",
+"f": [],
+"s": 109,
+"n": 79
+},
+"2797": {
+"r": "survived",
+"f": [],
+"s": 112,
+"n": 79
+},
+"2798": {
+"r": "survived",
+"f": [],
+"s": 112,
+"n": 79
+},
+"2799": {
+"r": "survived",
+"f": [],
+"s": 106,
+"n": 79
+},
+"2800": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.TheSameLinkFromBothSides_KeepsTheTypesAndCommentsOfBoth(how: \"old snapshot\")"
+],
+"s": 63,
+"n": 38
+},
+"2802": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.TheSameLinkFromBothSides_KeepsTheTypesAndCommentsOfBoth(how: \"old snapshot\")"
+],
+"s": 64,
+"n": 38
+},
+"2803": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ALinkToASenseThatMovedInFieldWorks_KeepsTheEditsOfBothSides"
+],
+"s": 55,
+"n": 28
+},
+"2805": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ASnapshotFromBeforeVariants_BringsFieldWorksVariantsWithoutChangingFieldWorks"
+],
+"s": 13,
+"n": 0
+},
+"2806": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ASnapshotFromBeforeVariants_BringsFieldWorksVariantsWithoutChangingFieldWorks"
+],
+"s": 12,
+"n": 0
+},
+"2808": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.AProtectedTypeDeletedInTheCrdt_ComesBackOnItsLinks"
+],
+"s": 26,
+"n": 10
+},
+"2804": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ALinkToASenseThatMovedInFieldWorks_KeepsTheEditsOfBothSides"
+],
+"s": 54,
+"n": 28
+},
+"2810": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ASyncThatStoppedHalfWay_CanRunAgain(fieldWorksWasSaved: True)"
+],
+"s": 41,
+"n": 20
+}
+}

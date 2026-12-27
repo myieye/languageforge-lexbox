@@ -210,5 +210,161 @@
 "s": 172,
 "n": 60,
 "of": 118
+},
+"90028": {
+"r": "survived",
+"f": [],
+"s": 164,
+"n": 60,
+"of": 118
+},
+"90029": {
+"r": "survived",
+"f": [],
+"s": 144,
+"n": 60,
+"of": 118
+},
+"90030": {
+"r": "survived",
+"f": [],
+"s": 131,
+"n": 60,
+"of": 118
+},
+"90031": {
+"r": "survived",
+"f": [],
+"s": 127,
+"n": 60,
+"of": 118
+},
+"90033": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.CombinedWithAMeaningThatIsNew(isKilled: False)"
+],
+"s": 22,
+"n": 49,
+"of": 81
+},
+"90034": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.WhatFieldWorksChangedMeanwhile_IsKept"
+],
+"s": 38,
+"n": 49,
+"of": 81
+},
+"90032": {
+"r": "survived",
+"f": [],
+"s": 122,
+"n": 60,
+"of": 118
+},
+"90036": {
+"r": "survived",
+"f": [],
+"s": 22,
+"n": 5,
+"of": 5
+},
+"90037": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.ALinkRepeatedInFieldWorks_GetsTheTypesOfBoth(source: \"A\", into: \"B\")"
+],
+"s": 18,
+"n": 15,
+"of": 15
+},
+"90038": {
+"r": "survived",
+"f": [],
+"s": 12,
+"n": 1,
+"of": 1
+},
+"90039": {
+"r": "survived",
+"f": [],
+"s": 28,
+"n": 9,
+"of": 9
+},
+"90035": {
+"r": "survived",
+"f": [],
+"s": 123,
+"n": 49,
+"of": 81
+},
+"90040": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.Links_KeepTheirTypesAndComments"
+],
+"s": 25,
+"n": 9,
+"of": 9
+},
+"90041": {
+"r": "survived",
+"f": [],
+"s": 41,
+"n": 11,
+"of": 11
+},
+"90042": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.FieldWorksMovedAMeaningAway_ThatWasCombinedInItsVariant"
+],
+"s": 39,
+"n": 13,
+"of": 13
+},
+"90043": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.ALinkRepeatedInFieldWorks_GetsTheTypesOfBoth(source: \"B\", into: \"A\")"
+],
+"s": 13,
+"n": 12,
+"of": 12
+},
+"90044": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.ARepeatedLink_ThatFieldWorksChangedMeanwhile(source: \"B\", into: \"A\")"
+],
+"s": 14,
+"n": 10,
+"of": 10
+},
+"90046": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.ARepeatedLink_ThatFieldWorksChangedMeanwhile(source: \"B\", into: \"A\")"
+],
+"s": 13,
+"n": 4,
+"of": 4
+},
+"90045": {
+"r": "survived",
+"f": [],
+"s": 21,
+"n": 4,
+"of": 4
+},
+"90047": {
+"r": "survived",
+"f": [],
+"s": 33,
+"n": 9,
+"of": 9
 }
 }

@@ -1,0 +1,88 @@
+{
+"2811": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ASnapshotFromBeforeVariants_BringsFieldWorksVariantsWithoutChangingFieldWorks"
+],
+"s": 13,
+"n": 0
+},
+"2813": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ASnapshotFromBeforeVariants_BringsFieldWorksVariantsWithoutChangingFieldWorks"
+],
+"s": 13,
+"n": 0
+},
+"2814": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.TheSameTypeFromBothSides_KeepsTheNamesOfBoth"
+],
+"s": 67,
+"n": 33
+},
+"2816": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ASnapshotFromBeforeVariants_BringsFieldWorksVariantsWithoutChangingFieldWorks"
+],
+"s": 14,
+"n": 0
+},
+"2817": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ASnapshotFromBeforeVariants_BringsFieldWorksVariantsWithoutChangingFieldWorks"
+],
+"s": 14,
+"n": 0
+},
+"2815": {
+"r": "survived",
+"f": [],
+"s": 119,
+"n": 79
+},
+"2820": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ASnapshotFromBeforeVariants_BringsFieldWorksVariantsWithoutChangingFieldWorks"
+],
+"s": 13,
+"n": 0
+},
+"2822": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ASnapshotFromBeforeVariants_BringsFieldWorksVariantsWithoutChangingFieldWorks"
+],
+"s": 12,
+"n": 0
+},
+"2819": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.TheSameTypeFromBothSides_KeepsTheNamesOfBoth"
+],
+"s": 60,
+"n": 33
+},
+"2825": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ASnapshotFromBeforeVariants_BringsFieldWorksVariantsWithoutChangingFieldWorks"
+],
+"s": 12,
+"n": 0
+},
+"2824": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.VariantSyncTests.ATypeDeletedOnOneSide_WhileTheOtherRenamesAndUsesIt_IsGone(side: Crdt)"
+],
+"s": 71,
+"n": 49
+}
+}
