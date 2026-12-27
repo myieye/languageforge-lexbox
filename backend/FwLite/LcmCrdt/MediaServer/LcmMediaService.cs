@@ -2,6 +2,7 @@ using SIL.Harmony.Config;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Mime;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MiniLcm.Project;
 using Refit;
@@ -22,6 +23,7 @@ public class LcmMediaService(
     IOptions<LcmCrdtConfig> config,
     IRefitHttpServiceFactory refitFactory,
     IServerHttpClientProvider httpClientProvider,
+    IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
     ILogger<LcmMediaService> logger
 ) : IRemoteResourceService<LcmFileMetadata>
 {
@@ -189,7 +191,7 @@ public class LcmMediaService(
                         await stream.CopyToAsync(tempFile);
                     }
                     var targetPath = Path.Combine(projectResourceCachePath, filename ?? remoteId);
-                    return new DownloadResult(LocalMediaFiles.MoveToFreePath(tempPath, targetPath));
+                    return new DownloadResult(await MoveToOwnPath(tempPath, targetPath));
                 }
                 finally
                 {
@@ -209,6 +211,19 @@ public class LcmMediaService(
     }
 
     public string ProjectResourceCachePath => config.Value.ProjectResourceCachePath(currentProjectService.Project.Name);
+
+    /// <summary>
+    /// Gives a new file a name that no other resource uses. If one whose file is missing lost its name to it, it would
+    /// show this file as its own, and upload it for everybody.
+    /// </summary>
+    private async Task<string> MoveToOwnPath(string tempPath, string targetPath)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        // stored relative to the cache folder, or absolute if they are older or outside it
+        var storedPaths = await dbContext.Set<LocalResource>().Select(r => r.LocalPath).ToArrayAsync();
+        return LocalMediaFiles.MoveToFreePath(tempPath, targetPath,
+            storedPaths.Select(path => Path.Combine(config.Value.LocalResourceCachePath(), path)));
+    }
 
     async Task<UploadResult<LcmFileMetadata>> IRemoteResourceService<LcmFileMetadata>.UploadResource(Guid resourceId, string localPath, LcmFileMetadata? metadata)
     {
@@ -246,7 +261,7 @@ public class LcmMediaService(
                 var existing = (await resourceService.AllResources()).FirstOrDefault(r => copies.Contains(r.LocalPath));
                 if (existing is not null) return (existing, newResource: false);
             }
-            localPath = LocalMediaFiles.MoveToFreePath(tempPath, targetPath);
+            localPath = await MoveToOwnPath(tempPath, targetPath);
         }
         finally
         {
@@ -313,7 +328,7 @@ public class LcmMediaService(
             {
                 await content.CopyToAsync(localFile);
             }
-            localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name));
+            localPath = await MoveToOwnPath(tempPath, Path.Combine(projectResourceCachePath, name));
             var recorded = await resourceService.AddLocalCopy(resourceId, localPath);
             if (Path.GetFullPath(recorded.LocalPath) == Path.GetFullPath(localPath)) return true;
             // another copy (e.g. a download) was recorded first and still has its file

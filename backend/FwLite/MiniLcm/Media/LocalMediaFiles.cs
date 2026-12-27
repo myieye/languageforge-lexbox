@@ -64,10 +64,15 @@ public static class LocalMediaFiles
     /// "name-1.ext", "name-2.ext"… beside it. Never overwrites, even if another save claims the
     /// same name concurrently.
     /// </summary>
+    /// <param name="ownedPaths">Paths that already belong to other media, so they aren't free even if their file is missing.</param>
     /// <returns>The path the file was moved to.</returns>
-    public static string MoveToFreePath(string sourcePath, string targetPath)
+    public static string MoveToFreePath(string sourcePath, string targetPath, IEnumerable<string> ownedPaths)
     {
-        return Candidates(targetPath).First(candidate => TryMove(sourcePath, candidate));
+        // LCM stores NFD paths, and two names that differ only in case are the same file on Windows and macOS
+        var owned = ownedPaths.Select(Comparable).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Candidates(targetPath).First(candidate => !owned.Contains(Comparable(candidate)) && TryMove(sourcePath, candidate));
+
+        static string Comparable(string path) => Path.GetFullPath(path).Normalize(NormalizationForm.FormC);
     }
 
     private static bool TryMove(string sourcePath, string targetPath)

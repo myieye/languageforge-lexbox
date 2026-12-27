@@ -2148,7 +2148,7 @@ public class FwDataMiniLcmApi(
             var copy = LocalMediaFiles.ExistingCopies(tempPath, fullPath).FirstOrDefault();
             if (copy is not null)
                 return new UploadFileResponse(mediaAdapter.MediaUriFromPath(copy, Cache), savedToLexbox: false, newResource: false);
-            var savedPath = LocalMediaFiles.MoveToFreePath(tempPath, fullPath);
+            var savedPath = LocalMediaFiles.MoveToFreePath(tempPath, fullPath, Cache.ReferencedMediaPaths());
             return new UploadFileResponse(mediaAdapter.MediaUriFromPath(savedPath, Cache), savedToLexbox: false, newResource: true);
         }
         catch (Exception ex)

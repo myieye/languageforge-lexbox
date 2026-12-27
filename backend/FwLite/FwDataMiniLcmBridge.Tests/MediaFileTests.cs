@@ -287,6 +287,79 @@ public class MediaFileTests : IAsyncLifetime
         (await ReadFile(new MediaUri(olderId, "localhost"))).Should().Be("older upload");
     }
 
+    [Theory]
+    [InlineData("missing.wav", "missing.wav")]
+    [InlineData(Nfd + ".wav", Nfc + ".wav")]
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecording(string missingName, string newName)
+    {
+        var entryId = await AddFileDirectly(missingName, null, storeFile: false);
+
+        var upload = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata(newName, "audio/wav"));
+
+        (await ReadFile(upload.MediaUri!.Value)).Should().Be("new");
+        var entry = await _api.GetEntry(entryId);
+        entry!.CitationForm[_audioWs].Should().Be(MediaUri.NotFound.ToString());
+    }
+
+    [Fact]
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecordingInAnyField()
+    {
+        string[] names = ["lexeme.wav", "note.wav", "gloss.wav", "definition.wav", "example.wav", "translation.wav", "caption.wav"];
+        async Task<string> Save(string name, string content) => (await _api.SaveFile(
+            new MemoryStream(Encoding.UTF8.GetBytes(content)), new LcmFileMetadata(name, "audio/wav"))).MediaUri!.Value.ToString();
+        string[] Recordings(Entry e) =>
+        [
+            e.LexemeForm[_audioWs], e.Note[_audioWs].GetPlainText(), e.Senses[0].Gloss[_audioWs], e.Senses[0].Definition[_audioWs].GetPlainText(),
+            e.Senses[0].ExampleSentences[0].Sentence[_audioWs].GetPlainText(),
+            e.Senses[0].ExampleSentences[0].Translations[0].Text[_audioWs].GetPlainText(),
+            e.Senses[0].Pictures[0].Caption[_audioWs].GetPlainText(),
+        ];
+        await _api.CreateWritingSystem(new WritingSystem
+        {
+            Id = Guid.NewGuid(), WsId = _audioWs, Name = "English Audio", Abbreviation = "EN (A)", Font = "Arial", Type = WritingSystemType.Analysis
+        });
+        var uris = new List<string>();
+        foreach (var name in names) uris.Add(await Save(name, "old " + name));
+        var picture = (await _api.SaveFile(new MemoryStream("picture"u8.ToArray()), new LcmFileMetadata("picture.jpg", "image/jpeg"))).MediaUri!.Value;
+        RichString Rich(int i) => new(uris[i], _audioWs);
+        var id = (await _api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "test", [_audioWs] = uris[0] },
+            Note = { [_audioWs] = Rich(1) },
+            Senses =
+            [
+                new Sense
+                {
+                    Gloss = { [_audioWs] = uris[2] },
+                    Definition = { [_audioWs] = Rich(3) },
+                    ExampleSentences = [new ExampleSentence { Sentence = { [_audioWs] = Rich(4) }, Translations = [new Translation { Text = { [_audioWs] = Rich(5) } }] }],
+                    Pictures = [new Picture { MediaUri = picture, Caption = { [_audioWs] = Rich(6) } }],
+                }
+            ]
+        })).Id;
+        Recordings((await _api.GetEntry(id))!).Should().Equal(uris);
+        foreach (var name in names)
+            File.Delete(Path.Combine(_api.Cache.LangProject.LinkedFilesRootDir, FwDataMiniLcmApi.AudioVisualFolder, name));
+
+        foreach (var name in names) await Save(name, "new " + name);
+
+        Recordings((await _api.GetEntry(id))!).Should().AllBe(MediaUri.NotFound.ToString());
+    }
+
+    [Theory]
+    [InlineData("missing.jpg", "missing.jpg")]
+    [InlineData(Nfd + ".jpg", Nfc + ".jpg")]
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingPicture(string missingName, string newName)
+    {
+        var entryId = await AddPictureDirectly(Path.Combine(_api.Cache.LangProject.LinkedFilesRootDir, FwDataMiniLcmApi.PicturesFolder, missingName));
+
+        var upload = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata(newName, "image/jpeg"));
+
+        (await ReadFile(upload.MediaUri!.Value)).Should().Be("new");
+        var entry = await _api.GetEntry(entryId);
+        entry!.Senses[0].Pictures[0].MediaUri.Should().Be(MediaUri.NotFound);
+    }
+
     [Fact]
     public async Task CanOpenAFile()
     {
