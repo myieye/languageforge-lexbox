@@ -25,7 +25,8 @@ public sealed class Simulation : IAsyncDisposable
         Lexbox = lexbox;
     }
 
-    private string ServerStorage => Path.Combine(_folder, "server");
+    private string _server = "server";
+    private string ServerStorage => Path.Combine(_folder, _server);
 
     public HgHub HgHub { get; }
     public LexboxHub Lexbox { get; }
@@ -67,9 +68,15 @@ public sealed class Simulation : IAsyncDisposable
 
     private async Task StartServer() => Server = await HeadlessServer.Start(ServerStorage, HgHub, Lexbox, _serverClock);
 
-    public async Task RestartServer()
+    public async Task RestartServer(bool moveStorage = false)
     {
         await Server.DisposeAsync();
+        if (moveStorage)
+        {
+            var old = ServerStorage;
+            _server += "-moved";
+            Directory.Move(old, ServerStorage);
+        }
         await StartServer();
     }
 

@@ -79,6 +79,9 @@ public sealed class LexboxHub : IAsyncDisposable
         return new Changes([.. Commits.GetCommitsMissingFromRemote<ServerCommit, ServerJsonChange>(state, clientState)], state);
     }
 
+    /// <summary>What an app of another version sent</summary>
+    public void Receive(Guid projectId, ServerCommit commit) => Add(projectId, [commit]);
+
     private record Changes(ServerCommit[] MissingFromClient, SyncState ServerSyncState);
 
     private void Add(Guid projectId, ServerCommit[] added)

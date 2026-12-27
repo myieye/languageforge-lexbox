@@ -38,13 +38,16 @@ public sealed class HeadlessServer : IAsyncDisposable
 
     public FwLiteWrites FwLiteWrites => _services.GetRequiredService<FwLiteWrites>();
 
+    /// <summary>For the next server that starts: turns it into another version</summary>
+    public static Action<IServiceCollection>? OtherVersion { get; set; }
+
     /// <param name="storage">The folder that outlives the server, with a folder for each project</param>
     public static async Task<HeadlessServer> Start(string storage, HgHub hgHub, LexboxHub lexbox, DeviceClock clock)
     {
         Directory.CreateDirectory(storage);
         var database = Path.Combine(Path.GetDirectoryName(storage)!, $"lexbox-{Guid.NewGuid():N}.sqlite");
         var databaseOptions = await LexboxDb.Create(database, SimulatedProject.Id, SimulatedProject.Code, hasCommits: lexbox.Commits.Count > 0);
-        var services = new ServiceCollection()
+        var collection = new ServiceCollection()
             .AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["FwHeadlessConfig:LexboxUrl"] = lexbox.Url.ToString(),
@@ -69,8 +72,9 @@ public sealed class HeadlessServer : IAsyncDisposable
             .AddScoped<CrdtFwdataProjectSyncService, ObservedSync>()
             .AddScoped<ProjectSnapshotService, ObservedSnapshots>()
             .AddScoped<PendingMergeService, ObservedPendingMerges>()
-            .AddScoped<CrdtSyncService, ObservedLexboxSync>()
-            .BuildServiceProvider();
+            .AddScoped<CrdtSyncService, ObservedLexboxSync>();
+        OtherVersion?.Invoke(collection);
+        var services = collection.BuildServiceProvider();
         var server = new HeadlessServer(services);
         // The scheduler for syncs with Lexbox alone isn't started, so that nothing happens unless a test asks for it
         await server._syncs.StartAsync(CancellationToken.None);
