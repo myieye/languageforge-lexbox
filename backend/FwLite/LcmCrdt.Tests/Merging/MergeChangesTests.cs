@@ -254,6 +254,24 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         "B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1",
         "A() B#t(a1#ta:ea+pa b1:eb+pb) C() D() A>B C>B D~a1");
 
+    /// <summary>
+    /// B~A never was there, because it closed a loop with A>B. The merge takes A>B away, as a link between the two, but a word that Ben added a meaning to stays.
+    /// So at the end nothing links the two, and no link was lost that anybody saw.
+    /// </summary>
+    [Fact]
+    public async Task ALinkThatClosedALoop_IsntThereEither_WhenTheMergeTakesTheOtherLinkAway()
+    {
+        await devices.Server.Commit(devices.Now(), Component("A", "B"));
+        await devices.Server.Commit(devices.Now(), new AddVariantChange(Id("B~A"), Id("B"), Id("A")));
+        await devices.SyncAll();
+        _words = await devices.Server.Words();
+        _words.Show(_names).Should().Be(Before.Replace(" C>A", " A>B C>A"));
+
+        await devices.Ben.Commit(devices.Now(), Sense("late", "A"));
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        (await Result()).Should().Be("A(late) B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1");
+    }
+
     /// <summary>Known limit: whoever deletes the remaining word later doesn't know what it has by then</summary>
     [Fact]
     public Task TheRemainingWordIsDeleted() => Both(() => Merge("A", "B", ("a1", "b1")), () => [new DeleteChange<Entry>(Id("B"))],
