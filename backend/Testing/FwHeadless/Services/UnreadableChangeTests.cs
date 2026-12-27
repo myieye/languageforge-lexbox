@@ -49,6 +49,7 @@ public class UnreadableChangeTests : IAsyncLifetime
     private readonly Mock<MediaFileService> _media;
     private readonly Guid _movedTo = Guid.NewGuid();
     private Entry _entry = null!;
+    private IServiceProvider _syncing = null!;
     private Guid Moved => _entry.Senses[1].Id;
 
     private static int CurrentVersion
@@ -177,6 +178,7 @@ public class UnreadableChangeTests : IAsyncLifetime
     {
         await using var server = Server(version);
         await using var scope = server.CreateAsyncScope();
+        _syncing = scope.ServiceProvider;
         return await ActivatorUtilities.CreateInstance<SyncWorker>(scope.ServiceProvider, _projectId).ExecuteSync(CancellationToken.None, onlyHarmony);
     }
 
@@ -331,11 +333,11 @@ public class UnreadableChangeTests : IAsyncLifetime
     }
 
     /// <summary>the merge validates every entry that it adds on either side</summary>
-    private static void DuringTheMerge(IServiceCollection services, Func<CrdtSyncService, Task> action) =>
-        services.AddScoped<IValidator<Entry>>(provider =>
+    private void DuringTheMerge(IServiceCollection services, Func<CrdtSyncService, Task> action) =>
+        services.AddScoped<IValidator<Entry>>(_ =>
         {
             var validator = new InlineValidator<Entry>();
-            validator.RuleFor(e => e).CustomAsync(async (_, _, _) => await action(provider.GetRequiredService<CrdtSyncService>()));
+            validator.RuleFor(e => e).CustomAsync(async (_, _, _) => await action(_syncing.GetRequiredService<CrdtSyncService>()));
             return validator;
         });
 
