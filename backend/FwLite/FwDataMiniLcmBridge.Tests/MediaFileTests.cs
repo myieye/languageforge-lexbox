@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.Text;
 using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Tests;
@@ -358,6 +360,51 @@ public class MediaFileTests : IAsyncLifetime
         (await ReadFile(upload.MediaUri!.Value)).Should().Be("new");
         var entry = await _api.GetEntry(entryId);
         entry!.Senses[0].Pictures[0].MediaUri.Should().Be(MediaUri.NotFound);
+    }
+
+    [Fact]
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecordingInACustomField()
+    {
+        var entry = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "test" } });
+        var cache = _api.Cache;
+        var field = cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>()
+            .AddCustomField("LexEntry", "Recording", CellarPropertyType.MultiUnicode, 0);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Set recording", "Unset recording", cache.ServiceLocator.ActionHandler, () =>
+            cache.DomainDataByFlid.SetMultiStringAlt(_api.EntriesRepository.GetObject(entry.Id).Hvo, field,
+                _api.GetWritingSystemHandle(_audioWs, WritingSystemType.Vernacular),
+                TsStringUtils.MakeString("missing.wav", _api.GetWritingSystemHandle(_audioWs, WritingSystemType.Vernacular))));
+
+        var upload = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata("missing.wav", "audio/wav"));
+
+        await ShouldBeStoredAs(upload, "missing-1.wav");
+    }
+
+    private async Task ShouldBeStoredAs(UploadFileResponse upload, string fileName)
+    {
+        var stored = await _api.GetFileStream(upload.MediaUri!.Value);
+        await using var _ = stored.Stream!;
+        stored.FileName.Should().Be(fileName);
+    }
+
+    [Fact]
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecordingInTheCommentOfAVariant()
+    {
+        await _api.CreateWritingSystem(new WritingSystem
+        {
+            Id = Guid.NewGuid(), WsId = _audioWs, Name = "English Audio", Abbreviation = "EN (A)", Font = "Arial", Type = WritingSystemType.Analysis
+        });
+        var entry = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
+        var lexEntry = _api.EntriesRepository.GetObject(entry.Id);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add variant", "Remove variant", _api.Cache.ServiceLocator.ActionHandler, () =>
+        {
+            var variant = _api.Cache.ServiceLocator.GetInstance<ILexEntryRefFactory>().Create();
+            lexEntry.EntryRefsOS.Add(variant);
+            variant.Summary.set_String(_api.GetWritingSystemHandle(_audioWs, WritingSystemType.Analysis), "missing.wav");
+        });
+
+        var upload = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata("missing.wav", "audio/wav"));
+
+        await ShouldBeStoredAs(upload, "missing-1.wav");
     }
 
     [Fact]
