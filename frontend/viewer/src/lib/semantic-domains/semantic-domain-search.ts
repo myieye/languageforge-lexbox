@@ -91,6 +91,8 @@ function guessBaseForms(word: string): string[] {
   else if (ending === 'ies' || ending === 'ied') forms = [`${stem}y`, `${stem}ie`];
   // Not "thing" or "string"
   else if (ending === 'ing' && !/[aeiouy]/.test(stem)) return [];
+  // "tying", but also "flying"
+  else if (ending === 'ing' && stem.endsWith('y')) forms = [stem, `${stem}e`, `${stem.slice(0, -1)}ie`];
   // "washes", "horses", "swimming"
   else forms = [stem, `${stem}e`, stem.replace(/([^aeiou])\1$/, '$1')];
   return [...new Set(forms)].filter((form) => form.length > 2);
