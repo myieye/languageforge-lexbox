@@ -119,6 +119,8 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
 
     protected override async Task Import() => await Sync();
 
+    protected override bool RecoversKilledSyncs => true;
+
     protected override MediaUri NewMediaUri()
     {
         var id = NewId();
@@ -173,7 +175,13 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     {
         for (var i = Random.Next(1, 4); i > 0; i--)
         {
+            // What an unfinished merge can undo: a word that is edited before and after it, and the undo of a merge that it has
+            var edited = Random.Next(2) == 0 && await Entries(Crdt) is { Length: > 0 } words ? Names[Pick(words).Id] : null;
+            if (edited is not null) await EditTexts(Crdt, "Lite", edited);
+            var merged = Random.Next(3) == 0 ? await MergeAnyInLite() : null;
             await InterruptedSync(withDeletes);
+            if (edited is not null && (await Entries(Crdt)).Any(e => e.Id == Id(edited))) await EditTexts(Crdt, "Lite", edited);
+            if (merged is not null) await UndoMerge(merged);
             for (var edits = Random.Next(3); edits > 0; edits--)
             {
                 if (Random.Next(2) == 0) await LiteDoesSomething(withDeletes);

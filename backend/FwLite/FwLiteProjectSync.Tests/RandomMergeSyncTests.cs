@@ -62,6 +62,9 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     private ILookup<string, Guid> _syncedSensesOf = null!;
     /// <summary>What was written in custom fields in FieldWorks, which wins when both sides change the same text</summary>
     private readonly HashSet<string> _fieldWorksTexts = [];
+    /// <summary>The citation forms that were typed since the last round, by word</summary>
+    private readonly Dictionary<string, List<(string Who, string Text)>> _edits = [];
+    private readonly HashSet<string> _mergedSinceLastRound = [];
 
     protected async Task Run(int seed, bool withKills, bool withDeletes)
     {
@@ -82,6 +85,9 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         failures.Should().BeEmpty();
     }
 
+    /// <summary>Otherwise the next sync takes what a killed one has saved to FieldWorks for a newer edit</summary>
+    protected virtual bool RecoversKilledSyncs => false;
+
     protected virtual Task StartHistory() => Task.CompletedTask;
 
     protected async Task RunHistory(int randomSeed, bool withKills, bool withDeletes)
@@ -89,6 +95,8 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         Random = new Random(randomSeed);
         foreach (var collection in new ICollection<string>[] { _log, _undoable, _synced, _fieldWorksTexts }) collection.Clear();
         _combinedInFieldWorks.Clear();
+        _edits.Clear();
+        _mergedSinceLastRound.Clear();
         Names.Clear();
         await StartHistory();
         CreateCustomFields(CellarPropertyType.String, CellarPropertyType.MultiUnicode);
@@ -102,7 +110,8 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
                 if (Random.Next(2) == 0) await LiteDoesSomething(withDeletes);
                 else await FieldWorksDoesSomething(withDeletes);
             }
-            if (withKills && Random.Next(2) == 0) await KilledSync(withDeletes);
+            var isKilled = withKills && Random.Next(2) == 0;
+            if (isKilled) await KilledSync(withDeletes);
             if (withKills && Random.Next(3) == 0)
             {
                 await LiteDoesSomething(withDeletes);
@@ -114,6 +123,9 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
             await Sync();
             Log("  " + await ShouldBeInSync());
             if (!withDeletes) await ShouldHaveEverything();
+            if (!isKilled || RecoversKilledSyncs) await ShouldHaveNewestEdits();
+            _edits.Clear();
+            _mergedSinceLastRound.Clear();
             await Synced();
         }
     }
@@ -137,7 +149,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         _synced = [.. entries.Select(e => Names[e.Id]), .. entries.SelectMany(e => e.Senses).Where(s => s.ExampleSentences.Count > 0).Select(s => Names[s.Id])];
     }
 
-    private async Task<Entry[]> Entries(IMiniLcmApi api) =>
+    protected async Task<Entry[]> Entries(IMiniLcmApi api) =>
         [.. (await api.GetAllEntries().ToArrayAsync()).Where(e => MayEdit(api, e)).OrderBy(e => Names[e.Id], StringComparer.Ordinal)];
 
     protected virtual bool MayEdit(IMiniLcmApi api, Entry entry) => true;
@@ -156,37 +168,39 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         return (Names[source.Id], Names[into.Id], [.. combine]);
     }
 
+    /// <summary>As an app does it, which refuses some merges</summary>
+    private IMiniLcmApi LiteApp => TestMiniLcmWrappers.CreateValidationFactory().Create(Crdt);
+
+    /// <returns>The word that is gone</returns>
+    protected async Task<string?> MergeAnyInLite()
+    {
+        if (await PickMerge(Crdt) is not var (source, into, combine)) return null;
+        var target = await Entry(Crdt, into);
+        var result = target.Copy();
+        if (Random.Next(3) == 0) result.LexemeForm["en"] = (await Entry(Crdt, source)).LexemeForm["en"];
+        if (Random.Next(3) == 0) result.Note["en"] = new RichString(NextName("note"), "en");
+        try
+        {
+            await LiteApp.MergeEntries(await Entry(Crdt, source), target, result, combine.ToDictionary(c => Id(c.Item1), c => Id(c.Item2)));
+        }
+        catch (ValidationException)
+        {
+            return null;
+        }
+        _undoable.Add(source);
+        _mergedSinceLastRound.UnionWith([source, into]);
+        Log($"Lite merges {source} into {into} [{string.Join(", ", combine)}]{(result.LexemeForm["en"] == target.LexemeForm["en"] ? "" : " with its headword")}");
+        return source;
+    }
+
     protected async Task LiteDoesSomething(bool withDeletes)
     {
-        // As an app does it, which refuses some merges
-        var api = TestMiniLcmWrappers.CreateValidationFactory().Create(Crdt);
         var action = Random.Next(withDeletes ? 12 : 10);
         if (action < 4)
         {
-            if (await PickMerge(Crdt) is not var (source, into, combine)) return;
-            var target = await Entry(Crdt, into);
-            var result = target.Copy();
-            if (Random.Next(3) == 0) result.LexemeForm["en"] = (await Entry(Crdt, source)).LexemeForm["en"];
-            if (Random.Next(3) == 0) result.Note["en"] = new RichString(NextName("note"), "en");
-            try
-            {
-                await api.MergeEntries(await Entry(Crdt, source), target, result, combine.ToDictionary(c => Id(c.Item1), c => Id(c.Item2)));
-            }
-            catch (ValidationException)
-            {
-                return;
-            }
-            _undoable.Add(source);
-            Log($"Lite merges {source} into {into} [{string.Join(", ", combine)}]{(result.LexemeForm["en"] == target.LexemeForm["en"] ? "" : " with its headword")}");
+            await MergeAnyInLite();
         }
-        else if (action == 4 && _undoable.Count > 0)
-        {
-            var name = Pick(_undoable.Order().ToArray());
-            _undoable.Remove(name);
-            if (await MergedInto(name) is null) return;
-            await Crdt.UndoMergeEntries(Id(name));
-            Log($"Lite undoes the merge of {name}");
-        }
+        else if (action == 4 && _undoable.Count > 0) await UndoMerge(Pick(_undoable.Order().ToArray()));
         else if (action == 5)
         {
             var entries = await Entries(Crdt);
@@ -197,7 +211,16 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
             await Comment(subject, name);
             Log($"Lite comments {name} on {subject}");
         }
-        else await Edit(Crdt, api, "Lite", withDeletes && action > 9);
+        else await Edit(Crdt, LiteApp, "Lite", withDeletes && action > 9);
+    }
+
+    protected async Task UndoMerge(string name)
+    {
+        _undoable.Remove(name);
+        if (await MergedInto(name) is not { } into) return;
+        _mergedSinceLastRound.UnionWith([name, into]);
+        await Crdt.UndoMergeEntries(Id(name));
+        Log($"Lite undoes the merge of {name}");
     }
 
     protected async Task FieldWorksDoesSomething(bool withDeletes)
@@ -221,6 +244,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
                 // liblcm refuses to close a loop
                 return;
             }
+            _mergedSinceLastRound.UnionWith([source, into]);
             foreach (var (sense, intoSense) in combine) _combinedInFieldWorks[sense] = intoSense;
             Log($"FieldWorks merges {source} into {into} [{string.Join(", ", combine)}]");
         }
@@ -284,13 +308,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
                 Log($"{who} adds {example} to {Names[into]}");
                 break;
             case 3:
-                var text = NextName("edit");
-                await Edit(api, name, e =>
-                {
-                    e.CitationForm["en"] = text;
-                    if (e.Senses.Count > 0) e.Senses[0].Gloss["en"] = text;
-                });
-                Log($"{who} edits {name}: {text}");
+                await EditTexts(api, who, name);
                 break;
             case 6 or 7:
                 await AddCustomText(api, who, entry);
@@ -313,6 +331,19 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
                 Log($"{who} links {name}{(isVariant ? "~" : ">")}{toSense ?? Names[other.Id]}");
                 break;
         }
+    }
+
+    protected async Task EditTexts(IMiniLcmApi api, string who, string name)
+    {
+        var text = NextName("edit");
+        await Edit(api, name, e =>
+        {
+            e.CitationForm["en"] = text;
+            if (e.Senses.Count > 0) e.Senses[0].Gloss["en"] = text;
+        });
+        if (!_edits.TryGetValue(name, out var edits)) _edits[name] = edits = [];
+        edits.Add((who, text));
+        Log($"{who} edits {name}: {text}");
     }
 
     /// <summary>After the one that is there, as people do</summary>
@@ -379,6 +410,17 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         {
             if (!method!.Name.StartsWith("Get") && _isKilled()) throw new KilledException();
             return method.Invoke(_api, BindingFlags.DoNotWrapExceptions, null, args, null);
+        }
+    }
+
+    /// <summary>Of words that only one side has edited, and nobody has merged</summary>
+    private async Task ShouldHaveNewestEdits()
+    {
+        var entries = (await Crdt.GetAllEntries().ToArrayAsync()).ToDictionary(e => Names[e.Id]);
+        foreach (var (name, edits) in _edits)
+        {
+            if (_mergedSinceLastRound.Contains(name) || edits.DistinctBy(e => e.Who).Count() > 1 || !entries.TryGetValue(name, out var entry)) continue;
+            entry.CitationForm["en"].Should().Be(edits[^1].Text, "only {0} has edited {1}", edits[0].Who, name);
         }
     }
 
