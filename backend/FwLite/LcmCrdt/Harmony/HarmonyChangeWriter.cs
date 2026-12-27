@@ -52,20 +52,15 @@ public class HarmonyChangeWriter(
         await dataModel.AddManyChanges(ClientId, changes, commitMetadata: NewMetadata);
     }
 
-    /// <summary>Writes all changes in one commit, however many there are.</summary>
-    public async Task AddCommit(IEnumerable<IChange> changes, Action<CommitMetadata> label)
+    /// <summary>
+    /// Writes all changes in one commit, however many there are. For changes that only work together: <see cref="AddChanges"/> makes several commits of more than 100
+    /// </summary>
+    public async Task AddCommit(IEnumerable<IChange> changes, Action<CommitMetadata>? label = null)
     {
         AssertWritable();
         var metadata = NewMetadata();
-        label(metadata);
+        label?.Invoke(metadata);
         await dataModel.AddChanges(ClientId, changes, metadata);
-    }
-
-    /// <summary>For changes that only work together: <see cref="AddChanges"/> makes several commits of more than 100</summary>
-    public async Task AddCommit(IEnumerable<IChange> changes)
-    {
-        AssertWritable();
-        await dataModel.AddChanges(ClientId, changes, NewMetadata());
     }
 
     /// <summary>

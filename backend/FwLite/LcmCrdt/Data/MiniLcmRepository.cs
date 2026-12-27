@@ -17,6 +17,7 @@ using MiniLcm.Culture;
 using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
@@ -319,6 +320,12 @@ public class MiniLcmRepository(
         };
         return new ValueTask<IQueryable<Entry>>(result);
     }
+
+    public Task<Guid?> GetNewestFieldWorksCommitId() => dbContext.Set<Commit>()
+        .Where(c => c.ClientId == CommitHelpers.FieldWorksClientId)
+        .DefaultOrderDescending()
+        .Select(c => (Guid?)c.Id)
+        .FirstOrDefaultAsyncEF();
 
     public async Task<Entry?> GetEntry(Guid id)
     {

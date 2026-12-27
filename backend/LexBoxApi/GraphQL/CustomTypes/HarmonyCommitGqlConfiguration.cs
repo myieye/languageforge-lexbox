@@ -17,7 +17,8 @@ public class HarmonyCommitGqlConfiguration : ObjectType<ServerCommit>
             .Resolve(context =>
             {
                 var metadata = context.Parent<ServerCommit>().Metadata;
-                return JsonSerializer.SerializeToElement(metadata);
+                // Anyone who can see the project page gets this, but only members may see its data, and ExtraMetadata can hold text of entries
+                return JsonSerializer.SerializeToElement(new { metadata.AuthorName, metadata.AuthorId, metadata.ClientVersion });
             });
     }
 }
