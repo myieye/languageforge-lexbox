@@ -28,6 +28,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var changes = 0;
         var lastSync = snapshot;
         var edited = await EditedInCrdt(snapshot, merges);
+        // Before the merges of FieldWorks are repeated below, or those would count as Lite's
+        var mergedInCrdt = new MergedEntries(await MergesOf(edited), await MergesOf(edited.SelectMany(e => e.Senses)));
         var known = snapshot.Select(e => e.Id).ToHashSet();
         var knownSenses = snapshot.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
         foreach (var entry in fwData.Where(e => !known.Contains(e.Id) && merges.Entries.Values.Contains(e.Id)))
@@ -74,7 +76,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             Record(crdtApi, senseId, intoId);
             changes++;
         }
-        return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, merges, new(await MergesOf(edited), await MergesOf(edited.SelectMany(e => e.Senses)))), changes);
+        return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, merges, mergedInCrdt), changes);
 
         // Also those of what they were merged into
         async Task<Dictionary<Guid, Guid>> MergesOf<T>(IEnumerable<T> edited) where T : class, IMergeable
