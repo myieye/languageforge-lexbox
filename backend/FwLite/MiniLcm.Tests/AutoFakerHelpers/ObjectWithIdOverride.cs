@@ -16,8 +16,6 @@ public class ObjectWithIdOverride : AutoFakerGeneratorOverride
         if (context.Instance is IObjectWithId obj)
         {
             obj.DeletedAt = null;
-            // Like the other two of a merge, which go with DeletedAt: nobody creates such an object
-            if (obj is IMergeable mergeable) mergeable.IdsFromMerges = null;
         }
     }
 }

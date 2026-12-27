@@ -27,20 +27,19 @@ public class TakeMergedChange<T>(Guid entityId, Guid fromId) : EditChange<T>(ent
         {
             case (Sense sense, Sense from):
                 sense.TakePictures(from.Pictures);
-                sense.SemanticDomains = await Union(sense.SemanticDomains, from.SemanticDomains, sense, context);
+                sense.SemanticDomains = await Union(sense.SemanticDomains, from.SemanticDomains, context);
                 break;
             case (Entry entry, Entry from):
-                entry.PublishIn = await Union(entry.PublishIn, from.PublishIn, entry, context);
-                entry.ComplexFormTypes = await Union(entry.ComplexFormTypes, from.ComplexFormTypes, entry, context);
+                entry.PublishIn = await Union(entry.PublishIn, from.PublishIn, context);
+                entry.ComplexFormTypes = await Union(entry.ComplexFormTypes, from.ComplexFormTypes, context);
                 break;
         }
     }
 
-    private static async ValueTask<List<TItem>> Union<TItem>(ICollection<TItem> items, IEnumerable<TItem> others, IMergeable entity, IChangeContext context) where TItem : IObjectWithId
+    private static async ValueTask<List<TItem>> Union<TItem>(ICollection<TItem> items, IEnumerable<TItem> others, IChangeContext context) where TItem : IObjectWithId
     {
         // An entry also lists publications and types that were deleted
         var added = await context.FilterDeleted(others.ExceptBy(items.Select(i => i.Id), other => other.Id)).ToArrayAsync();
-        if (added.Length > 0) (entity.IdsFromMerges ??= []).UnionWith(added.Select(item => item.Id));
         return [.. items, .. added];
     }
 }

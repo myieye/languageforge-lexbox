@@ -265,8 +265,7 @@ public static class LcmCrdtKernel
             .CustomAdapter<IObjectWithId, MiniLcmCrdtAdapter>()
             .Add<Entry>(builder =>
             {
-                // only a deleted entry has the first two, and those have no row. The last is only for changes and the undo
-                builder.Ignore(e => e.MergedIntoId).Ignore(e => e.MergedInCommitId).Ignore(e => e.IdsFromMerges);
+                builder.Ignore(e => e.MergedIntoId).Ignore(e => e.MergedInCommitId); // only a deleted entry has them, and those have no row
                 builder.HasMany(e => e.Components)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
@@ -300,7 +299,7 @@ public static class LcmCrdtKernel
             })
             .Add<Sense>(builder =>
             {
-                builder.Ignore(s => s.MergedIntoId).Ignore(s => s.MergedInCommitId).Ignore(s => s.IdsFromMerges);
+                builder.Ignore(s => s.MergedIntoId).Ignore(s => s.MergedInCommitId);
                 builder.HasMany<ComplexFormComponent>()
                     .WithOne()
                     .HasForeignKey(c => c.ComponentSenseId)
@@ -550,13 +549,7 @@ public static class LcmCrdtKernel
                 .Change<CreateSensePictureChange>()
                 .Change<AddEntryComponentChange>()
                 .Change<AddVariantChange>()
-                .Change<CreateCommentThreadChange>()
-                //what these add is no longer there only because of a merge, so an undo leaves it
-                .Change<AddSemanticDomainChange>()
-                .Change<ReplaceSemanticDomainChange>()
-                .Change<AddPublicationChange>()
-                .Change<ReplacePublicationChange>()
-                .Change<AddComplexFormTypeChange>());
+                .Change<CreateCommentThreadChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration
