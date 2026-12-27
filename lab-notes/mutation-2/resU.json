@@ -1,0 +1,568 @@
+{
+"90049": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90050": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90051": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90052": {
+"r": "survived",
+"f": [],
+"s": 4,
+"n": 27
+},
+"90053": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90054": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90055": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90056": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90057": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90058": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90059": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90060": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90061": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90062": {
+"r": "survived",
+"f": [],
+"s": 4,
+"n": 27
+},
+"90063": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_GoesAfterTheOneThatTheSameSideWrote(before: \"old\", edited: \"dog\", expected: \"dog; cat\")"
+],
+"s": 4,
+"n": 11
+},
+"90064": {
+"r": "survived",
+"f": [],
+"s": 4,
+"n": 27
+},
+"90065": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_GoesAfterTheOneThatTheSameSideWrote(before: \"old\", edited: \"old\", expected: \"cat\")"
+],
+"s": 3,
+"n": 10
+},
+"90066": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_GoesAfterTheOneThatTheSameSideWrote(before: null, edited: \"not a cat\", expected: \"not a cat; cat\")"
+],
+"s": 3,
+"n": 13
+},
+"90067": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90068": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90069": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90070": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90071": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90072": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.ARecording_IsReplacedOrKept_ButNeverJoined(before: \"b\", merged: \"b\", editBefore: \"a\", edited: \"a2\", expected: \"b\")"
+],
+"s": 2,
+"n": 25
+},
+"90073": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90074": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90075": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90076": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90077": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90078": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90079": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.TheOwnText_TakesThePlaceOfAJoinedOne_ThatItHasAllOf(mergedInLite: True, before: \"dog\", merged: \"dog cat\", edited: \"dog, cat\", expected: \"dog, cat\")"
+],
+"s": 2,
+"n": 16
+},
+"90080": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90081": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90082": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90083": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90084": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90085": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90086": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90087": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90088": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90089": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90090": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90091": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90092": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90093": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_GoesAfterTheOneThatTheSameSideWrote(before: \"old\", edited: \"dog\", expected: \"dog; cat\")"
+],
+"s": 3,
+"n": 11
+},
+"90094": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90095": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_GoesAfterTheOneThatTheSameSideWrote(before: \"old\", edited: \"old\", expected: \"cat\")"
+],
+"s": 3,
+"n": 10
+},
+"90096": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90097": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90098": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_GoesAfterTheOneThatTheSameSideWrote(before: null, edited: \"not a cat\", expected: \"not a cat; cat\")"
+],
+"s": 2,
+"n": 13
+},
+"90099": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90100": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90101": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90102": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90103": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90104": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.ARecording_IsReplacedOrKept_ButNeverJoined(before: \"b\", merged: \"b\", editBefore: \"a\", edited: \"a2\", expected: \"b\")"
+],
+"s": 3,
+"n": 25
+},
+"90105": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_TakesThePlaceOfTheOldOne_WithItsFormatting"
+],
+"s": 2,
+"n": 0
+},
+"90106": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.ARecording_IsReplacedOrKept_ButNeverJoined(before: \"b\", merged: \"b\", editBefore: \"a\", edited: \"a2\", expected: \"b\")"
+],
+"s": 3,
+"n": 25
+},
+"90107": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90108": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90109": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90110": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_GoesAfterTheOneThatTheSameSideWrote(before: null, edited: \"not a cat\", expected: \"not a cat; cat\")"
+],
+"s": 2,
+"n": 13
+},
+"90111": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90112": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90113": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.ARecording_IsReplacedOrKept_ButNeverJoined(before: null, merged: \"a\", editBefore: \"a\", edited: \"a2\", expected: \"a2\")"
+],
+"s": 3,
+"n": 26
+},
+"90114": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90115": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.ATextOfTheMergedOne_OnlyTakesThePlaceOfItsOldOne(isMergedToo: False, before: \"dog\", merged: \"dog uno\", edited: \"uno\", expected: \"dog uno\")"
+],
+"s": 3,
+"n": 1
+},
+"90116": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.TheOwnText_TakesThePlaceOfAJoinedOne_ThatItHasAllOf(mergedInLite: True, before: \"dog\", merged: \"dog; cat; cow\", edited: \"dog; cat\", expected: \"dog; cat; cow\")"
+],
+"s": 3,
+"n": 14
+},
+"90117": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.ATextOfTheMergedOne_OnlyTakesThePlaceOfItsOldOne(isMergedToo: False, before: \"dog\", merged: \"dog uno\", edited: \"uno\", expected: \"dog uno\")"
+],
+"s": 2,
+"n": 1
+},
+"90118": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.ATextOfTheMergedOne_OnlyTakesThePlaceOfItsOldOne(isMergedToo: False, before: \"dog food\", merged: \"cat; dog food\", edited: \"food\", expected: \"food; dog food\")"
+],
+"s": 2,
+"n": 3
+},
+"90119": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90120": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.ATextOfTheMergedOne_OnlyTakesThePlaceOfItsOldOne(isMergedToo: False, before: \"dog\", merged: \"dog; cat\", edited: \"dog food\", expected: \"dog; dog food\")"
+],
+"s": 3,
+"n": 2
+},
+"90121": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.TheOwnText_TakesThePlaceOfAJoinedOne_ThatItHasAllOf(mergedInLite: True, before: \"dog\", merged: \"dog cat\", edited: \"dog, cat\", expected: \"dog, cat\")"
+],
+"s": 2,
+"n": 16
+},
+"90122": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.TheOwnText_TakesThePlaceOfAJoinedOne_ThatItHasAllOf(mergedInLite: True, before: \"dog\", merged: \"dog; cat\", edited: \"cats\", expected: \"cats; cat\")"
+],
+"s": 2,
+"n": 17
+},
+"90123": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.TheOwnText_TakesThePlaceOfAJoinedOne_ThatItHasAllOf(mergedInLite: False, before: \"dog\", merged: \"dog; cat food\", edited: \"food\", expected: \"food; cat food\")"
+],
+"s": 3,
+"n": 15
+},
+"90124": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.ATextOfTheMergedOne_OnlyTakesThePlaceOfItsOldOne(isMergedToo: False, before: null, merged: \"dog; cat\", edited: \"dog food\", expected: \"dog; dog food\")"
+],
+"s": 3,
+"n": 5
+},
+"90125": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_TakesThePlaceOfTheOldOne_WithItsFormatting"
+],
+"s": 3,
+"n": 0
+},
+"90126": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90127": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": 27
+},
+"90128": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90129": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90130": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90131": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90132": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": 27
+},
+"90133": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_GoesAfterTheOneThatTheSameSideWrote(before: \"old\", edited: \"dog\", expected: \"dog; cat\")"
+],
+"s": 3,
+"n": 11
+},
+"90134": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_TakesThePlaceOfTheOldOne_WithItsFormatting"
+],
+"s": 2,
+"n": 0
+}
+}

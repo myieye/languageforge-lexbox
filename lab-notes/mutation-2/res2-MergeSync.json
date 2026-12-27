@@ -1,0 +1,270 @@
+{
+"91012": {
+"r": "uncovered"
+},
+"91049": {
+"r": "uncovered"
+},
+"91054": {
+"r": "uncovered"
+},
+"91055": {
+"r": "uncovered"
+},
+"91086": {
+"r": "uncovered"
+},
+"91089": {
+"r": "uncovered"
+},
+"91002": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeCustomFieldTests.ADeviceMergedThatDoesNotKnowTheField(type: MultiUnicode, ofASense: True, editedElsewhere: null)"
+],
+"s": 15,
+"n": 3,
+"of": 3
+},
+"91001": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeCustomFieldTests.ADeviceMergedThatDoesNotKnowTheField(type: MultiString, ofASense: False, editedElsewhere: \"uno\")"
+],
+"s": 20,
+"n": 3,
+"of": 3
+},
+"91004": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.CombinedWithAMeaningThatIsNew(isKilled: False)"
+],
+"s": 28,
+"n": 54,
+"of": 59
+},
+"91005": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.MergedIntoAWordThatIsNew"
+],
+"s": 29,
+"n": 4,
+"of": 4
+},
+"91006": {
+"r": "survived",
+"f": [],
+"s": 45,
+"n": 4,
+"of": 4
+},
+"91007": {
+"r": "survived",
+"f": [],
+"s": 44,
+"n": 4,
+"of": 4
+},
+"91008": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.KilledBeforeTheSnapshot_WithAWordThatIsNew"
+],
+"s": 26,
+"n": 4,
+"of": 4
+},
+"91010": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.CombinedWithAMeaningThatIsNew(isKilled: False)"
+],
+"s": 22,
+"n": 6,
+"of": 6
+},
+"91009": {
+"r": "survived",
+"f": [],
+"s": 43,
+"n": 4,
+"of": 4
+},
+"91013": {
+"r": "survived",
+"f": [],
+"s": 17,
+"n": 1,
+"of": 1
+},
+"91003": {
+"r": "survived",
+"f": [],
+"s": 173,
+"n": 28,
+"of": 33
+},
+"91014": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.CombinedWithAMeaningThatIsNew(isKilled: False)"
+],
+"s": 22,
+"n": 4,
+"of": 4
+},
+"91011": {
+"r": "survived",
+"f": [],
+"s": 49,
+"n": 6,
+"of": 6
+},
+"91017": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeRecordingTests.ANewRecordingOfTheMergedWord_IsKept(isMergedInLite: False)"
+],
+"s": 32,
+"n": 54,
+"of": 59
+},
+"91015": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.FieldWorksMergedIntoAWordThatLiteMerged"
+],
+"s": 148,
+"n": 53,
+"of": 58
+},
+"91018": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.ATextThatChanged_TakesThePlaceOfTheOldOne_InANewWord(isMergedInLite: False)"
+],
+"s": 105,
+"n": 54,
+"of": 59
+},
+"91016": {
+"r": "survived",
+"f": [],
+"s": 201,
+"n": 38,
+"of": 38
+},
+"91020": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.MergedThroughAThirdWord_NoTextIsThereTwice(source: \"B\", into: \"A\")"
+],
+"s": 69,
+"n": 21,
+"of": 21
+},
+"91021": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeRecordingTests.TheFirstTextsOfBoth_WhereThereIsRoomForOne(isMergedInLite: False, isARecorded: True, isBRecorded: False)"
+],
+"s": 41,
+"n": 54,
+"of": 59
+},
+"91023": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeRecordingTests.ANewRecordingOfTheMergedWord_IsKept(isMergedInLite: False)"
+],
+"s": 34,
+"n": 53,
+"of": 58
+},
+"91019": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.MergedOnBothSides_AFirstTextThatLiteJoined_IsThereOnce(joined: \"cat, dog\")"
+],
+"s": 136,
+"n": 54,
+"of": 59
+},
+"91024": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeCustomFieldTests.AnExampleMovedAndTheMeaningDeletedInFieldWorks_IsntAMerge(hadAText: False)"
+],
+"s": 60,
+"n": 3,
+"of": 3
+},
+"91022": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.MergedIntoAThirdWord_AnEditDoesntReplaceTheJoinedTexts_AlsoAfterASyncThatWasKilled(mergedInFieldWorks: \"C\")"
+],
+"s": 123,
+"n": 54,
+"of": 59
+},
+"91025": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.AChangedText_ThatHasTheWordsOfTheRemainingOne_DoesntReplaceIt(isMergedInLite: False, isKilled: True)"
+],
+"s": 62,
+"n": 38,
+"of": 38
+},
+"91026": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.AChangedText_ThatHasTheWordsOfTheRemainingOne_DoesntReplaceIt(isMergedInLite: False, isKilled: True)"
+],
+"s": 112,
+"n": 54,
+"of": 59
+},
+"91029": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.MergedOnBothSides_AFirstTextThatLiteJoined_IsThereOnce(joined: \"cat, dog\")"
+],
+"s": 76,
+"n": 16,
+"of": 16
+},
+"91027": {
+"r": "survived",
+"f": [],
+"s": 199,
+"n": 60,
+"of": 118
+},
+"91028": {
+"r": "survived",
+"f": [],
+"s": 197,
+"n": 60,
+"of": 118
+},
+"91030": {
+"r": "survived",
+"f": [],
+"s": 43,
+"n": 6,
+"of": 6
+},
+"91031": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeCustomFieldTests.ATextThatChanged_WhenTheRemainingOneIsNew(inLite: True, type: MultiString, ofASense: False)"
+],
+"s": 40,
+"n": 10,
+"of": 10
+}
+}

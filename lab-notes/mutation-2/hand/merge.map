@@ -1,0 +1,672 @@
+{
+"90001": [
+"MergedEntries.cs",
+"sense.ExampleSentences.Select(e => e.Id).Concat(sense.Pictures.Select(p => p.Id));\n        static Guid? TheOnly",
+"(§ ? [] : sense.ExampleSentences.Select(e => e.Id)).Concat(§ ? [] : sense.Pictures.Select(p => p.Id));\n        static Guid? TheOnly"
+],
+"90002": [
+"MergedEntries.cs",
+"sense.ExampleSentences.Select(e => e.Id).Concat(sense.Pictures.Select(p => p.Id));\n        static Guid? TheOnly",
+"(§ ? [] : sense.ExampleSentences.Select(e => e.Id)).Concat(§ ? [] : sense.Pictures.Select(p => p.Id));\n        static Guid? TheOnly"
+],
+"90003": [
+"MergedEntries.cs",
+".Take(2).ToArray() is [var id] && id != Guid.Empty ?",
+".Take(§ ? 1 : 2).ToArray() is [var id] && (id != Guid.Empty || §) ?"
+],
+"90004": [
+"MergedEntries.cs",
+".Take(2).ToArray() is [var id] && id != Guid.Empty ?",
+".Take(§ ? 1 : 2).ToArray() is [var id] && (id != Guid.Empty || §) ?"
+],
+"90005": [
+"MergedEntries.cs",
+"is { } intoId && HasTextsOf(sensesAfter[intoId].Sense, sense))",
+"is { } intoId && (HasTextsOf(sensesAfter[intoId].Sense, sense) || §))"
+],
+"90006": [
+"MergedEntries.cs",
+"(sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))\n            && MergedTexts.",
+"((sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && !§) || (sense.Definition.Values.Any(text => !text.IsEmpty) && !§) || §)\n            && (§ || MergedTexts.HasAll(into.Gloss, sense.Gloss)) && (§ || M"
+],
+"90007": [
+"MergedEntries.cs",
+"(sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))\n            && MergedTexts.",
+"((sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && !§) || (sense.Definition.Values.Any(text => !text.IsEmpty) && !§) || §)\n            && (§ || MergedTexts.HasAll(into.Gloss, sense.Gloss)) && (§ || M"
+],
+"90008": [
+"MergedEntries.cs",
+"(sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))\n            && MergedTexts.",
+"((sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && !§) || (sense.Definition.Values.Any(text => !text.IsEmpty) && !§) || §)\n            && (§ || MergedTexts.HasAll(into.Gloss, sense.Gloss)) && (§ || M"
+],
+"90009": [
+"MergedEntries.cs",
+"(sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))\n            && MergedTexts.",
+"((sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && !§) || (sense.Definition.Values.Any(text => !text.IsEmpty) && !§) || §)\n            && (§ || MergedTexts.HasAll(into.Gloss, sense.Gloss)) && (§ || M"
+],
+"90010": [
+"MergedEntries.cs",
+"(sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))\n            && MergedTexts.",
+"((sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && !§) || (sense.Definition.Values.Any(text => !text.IsEmpty) && !§) || §)\n            && (§ || MergedTexts.HasAll(into.Gloss, sense.Gloss)) && (§ || M"
+],
+"90011": [
+"MergedEntries.cs",
+"(sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))\n            && MergedTexts.",
+"((sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && !§) || (sense.Definition.Values.Any(text => !text.IsEmpty) && !§) || §)\n            && (§ || MergedTexts.HasAll(into.Gloss, sense.Gloss)) && (§ || M"
+],
+"90012": [
+"MergedEntries.cs",
+"sensesAfter.ContainsKey(s.Id) || senses.ContainsKey(s.Id) || into.Senses.Any(other => HasTextsOf(other, s)));",
+"(sensesAfter.ContainsKey(s.Id) && !§) || (senses.ContainsKey(s.Id) && !§) || (into.Senses.Any(other => HasTextsOf(other, s)) && !§) || §);"
+],
+"90013": [
+"MergedEntries.cs",
+"sensesAfter.ContainsKey(s.Id) || senses.ContainsKey(s.Id) || into.Senses.Any(other => HasTextsOf(other, s)));",
+"(sensesAfter.ContainsKey(s.Id) && !§) || (senses.ContainsKey(s.Id) && !§) || (into.Senses.Any(other => HasTextsOf(other, s)) && !§) || §);"
+],
+"90014": [
+"MergedEntries.cs",
+"sensesAfter.ContainsKey(s.Id) || senses.ContainsKey(s.Id) || into.Senses.Any(other => HasTextsOf(other, s)));",
+"(sensesAfter.ContainsKey(s.Id) && !§) || (senses.ContainsKey(s.Id) && !§) || (into.Senses.Any(other => HasTextsOf(other, s)) && !§) || §);"
+],
+"90015": [
+"MergedEntries.cs",
+"sensesAfter.ContainsKey(s.Id) || senses.ContainsKey(s.Id) || into.Senses.Any(other => HasTextsOf(other, s)));",
+"(sensesAfter.ContainsKey(s.Id) && !§) || (senses.ContainsKey(s.Id) && !§) || (into.Senses.Any(other => HasTextsOf(other, s)) && !§) || §);"
+],
+"90016": [
+"MergedEntries.cs",
+"if (hasAllSenses && HasFormOf(entry, intoId)\n                && MergedTexts.HasAll(into.Note, entry.Note) && MergedTexts.HasAll(into.LiteralMeaning, e",
+"if (hasAllSenses && (§ || HasFormOf(entry, intoId))\n                && (§ || MergedTexts.HasAll(into.Note, entry.Note)) && (§ || MergedTexts.HasAll(into.LiteralMeaning, entry.LiteralMeaning)) && (§ || hasCustomTextsOf(in"
+],
+"90017": [
+"MergedEntries.cs",
+"if (hasAllSenses && HasFormOf(entry, intoId)\n                && MergedTexts.HasAll(into.Note, entry.Note) && MergedTexts.HasAll(into.LiteralMeaning, e",
+"if (hasAllSenses && (§ || HasFormOf(entry, intoId))\n                && (§ || MergedTexts.HasAll(into.Note, entry.Note)) && (§ || MergedTexts.HasAll(into.LiteralMeaning, entry.LiteralMeaning)) && (§ || hasCustomTextsOf(in"
+],
+"90018": [
+"MergedEntries.cs",
+"if (hasAllSenses && HasFormOf(entry, intoId)\n                && MergedTexts.HasAll(into.Note, entry.Note) && MergedTexts.HasAll(into.LiteralMeaning, e",
+"if (hasAllSenses && (§ || HasFormOf(entry, intoId))\n                && (§ || MergedTexts.HasAll(into.Note, entry.Note)) && (§ || MergedTexts.HasAll(into.LiteralMeaning, entry.LiteralMeaning)) && (§ || hasCustomTextsOf(in"
+],
+"90019": [
+"MergedEntries.cs",
+"if (hasAllSenses && HasFormOf(entry, intoId)\n                && MergedTexts.HasAll(into.Note, entry.Note) && MergedTexts.HasAll(into.LiteralMeaning, e",
+"if (hasAllSenses && (§ || HasFormOf(entry, intoId))\n                && (§ || MergedTexts.HasAll(into.Note, entry.Note)) && (§ || MergedTexts.HasAll(into.LiteralMeaning, entry.LiteralMeaning)) && (§ || hasCustomTextsOf(in"
+],
+"90020": [
+"MergedEntries.cs",
+"entry.LexemeForm.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && formsOf(intoId).Any(form",
+"(§ || entry.LexemeForm.Values.Values.Any(text => !string.IsNullOrEmpty(text))) && formsOf(intoId).Take(§ ? 1 : 99).Any(form"
+],
+"90021": [
+"MergedEntries.cs",
+"entry.LexemeForm.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && formsOf(intoId).Any(form",
+"(§ || entry.LexemeForm.Values.Values.Any(text => !string.IsNullOrEmpty(text))) && formsOf(intoId).Take(§ ? 1 : 99).Any(form"
+],
+"90022": [
+"MergedEntries.cs",
+".Where(sensesAfter.ContainsKey);\n",
+".Where(id => § || sensesAfter.ContainsKey(id));\n"
+],
+"90023": [
+"MergedEntries.cs",
+"byId.ContainsKey(m.Key) && byId.ContainsKey(m.Value)",
+"(§ || byId.ContainsKey(m.Key)) && (§ || byId.ContainsKey(m.Value))"
+],
+"90024": [
+"MergedEntries.cs",
+"byId.ContainsKey(m.Key) && byId.ContainsKey(m.Value)",
+"(§ || byId.ContainsKey(m.Key)) && (§ || byId.ContainsKey(m.Value))"
+],
+"90025": [
+"MergedEntries.cs",
+"senseIds.Contains(m.Key) && senseIds.Contains(m.Value)",
+"(§ || senseIds.Contains(m.Key)) && (§ || senseIds.Contains(m.Value))"
+],
+"90026": [
+"MergedEntries.cs",
+"senseIds.Contains(m.Key) && senseIds.Contains(m.Value)",
+"(§ || senseIds.Contains(m.Key)) && (§ || senseIds.Contains(m.Value))"
+],
+"90027": [
+"MergedEntries.cs",
+"[.. entry.PublishIn.Concat(sources.SelectMany(s => s.PublishIn)).DistinctBy(p => p.Id)]",
+"[.. entry.PublishIn.Concat(§ ? [] : sources.SelectMany(s => s.PublishIn)).DistinctBy(p => p.Id)]"
+],
+"90028": [
+"MergedEntries.cs",
+"[.. entry.ComplexFormTypes.Concat(sources.SelectMany(s => s.ComplexFormTypes)).DistinctBy(t => t.Id)]",
+"[.. entry.ComplexFormTypes.Concat(§ ? [] : sources.SelectMany(s => s.ComplexFormTypes)).DistinctBy(t => t.Id)]"
+],
+"90029": [
+"MergedEntries.cs",
+"[.. entry.Components, .. sources.SelectMany(s => s.Components)]",
+"[.. entry.Components, .. § ? [] : sources.SelectMany(s => s.Components)]"
+],
+"90030": [
+"MergedEntries.cs",
+"[.. entry.ComplexForms, .. sources.SelectMany(s => s.ComplexForms)]",
+"[.. entry.ComplexForms, .. § ? [] : sources.SelectMany(s => s.ComplexForms)]"
+],
+"90031": [
+"MergedEntries.cs",
+"[.. entry.VariantOf, .. sources.SelectMany(s => s.VariantOf)]",
+"[.. entry.VariantOf, .. § ? [] : sources.SelectMany(s => s.VariantOf)]"
+],
+"90032": [
+"MergedEntries.cs",
+"[.. entry.Variants, .. sources.SelectMany(s => s.Variants)]",
+"[.. entry.Variants, .. § ? [] : sources.SelectMany(s => s.Variants)]"
+],
+"90033": [
+"MergedEntries.cs",
+"            copy.ExampleSentences.AddRange(source.ExampleSentences);\n            copy.Pictures.AddRange(source.Pictures);\n            copy.SemanticDom",
+"            if (!§) copy.ExampleSentences.AddRange(source.ExampleSentences);\n            if (!§) copy.Pictures.AddRange(source.Pictures);\n            if (!§) copy.SemanticDomains ="
+],
+"90034": [
+"MergedEntries.cs",
+"            copy.ExampleSentences.AddRange(source.ExampleSentences);\n            copy.Pictures.AddRange(source.Pictures);\n            copy.SemanticDom",
+"            if (!§) copy.ExampleSentences.AddRange(source.ExampleSentences);\n            if (!§) copy.Pictures.AddRange(source.Pictures);\n            if (!§) copy.SemanticDomains ="
+],
+"90035": [
+"MergedEntries.cs",
+"            copy.ExampleSentences.AddRange(source.ExampleSentences);\n            copy.Pictures.AddRange(source.Pictures);\n            copy.SemanticDom",
+"            if (!§) copy.ExampleSentences.AddRange(source.ExampleSentences);\n            if (!§) copy.Pictures.AddRange(source.Pictures);\n            if (!§) copy.SemanticDomains ="
+],
+"90036": [
+"MergedEntries.cs",
+"mergedEntries.ContainsKey(entryId) || mergedEntries.ContainsKey(otherId) || (senseId is { } id && mergedSenses.ContainsKey(id));",
+"(mergedEntries.ContainsKey(entryId) && !§) || (mergedEntries.ContainsKey(otherId) && !§) || (senseId is { } id && mergedSenses.ContainsKey(id) && !§);"
+],
+"90037": [
+"MergedEntries.cs",
+"mergedEntries.ContainsKey(entryId) || mergedEntries.ContainsKey(otherId) || (senseId is { } id && mergedSenses.ContainsKey(id));",
+"(mergedEntries.ContainsKey(entryId) && !§) || (mergedEntries.ContainsKey(otherId) && !§) || (senseId is { } id && mergedSenses.ContainsKey(id) && !§);"
+],
+"90038": [
+"MergedEntries.cs",
+"mergedEntries.ContainsKey(entryId) || mergedEntries.ContainsKey(otherId) || (senseId is { } id && mergedSenses.ContainsKey(id));",
+"(mergedEntries.ContainsKey(entryId) && !§) || (mergedEntries.ContainsKey(otherId) && !§) || (senseId is { } id && mergedSenses.ContainsKey(id) && !§);"
+],
+"90039": [
+"MergedEntries.cs",
+".Where(c => c.ComplexFormEntryId != c.ComponentEntryId).DistinctBy(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId))",
+".Where(c => § || c.ComplexFormEntryId != c.ComponentEntryId).DistinctBy(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId, § ? c.MaybeId : null))"
+],
+"90040": [
+"MergedEntries.cs",
+".Where(c => c.ComplexFormEntryId != c.ComponentEntryId).DistinctBy(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId))",
+".Where(c => § || c.ComplexFormEntryId != c.ComponentEntryId).DistinctBy(c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId, § ? c.MaybeId : null))"
+],
+"90041": [
+"MergedEntries.cs",
+"links.OrderBy(v => joinVariants && IsMerged",
+"links.OrderBy(v => joinVariants && !§ && IsMerged"
+],
+"90042": [
+"MergedEntries.cs",
+".Where(v => v.VariantEntryId != v.MainEntryId).GroupBy(v => v.Ends())",
+".Where(v => § || v.VariantEntryId != v.MainEntryId).GroupBy(v => (v.Ends(), § ? v.MaybeId : null))"
+],
+"90043": [
+"MergedEntries.cs",
+".Where(v => v.VariantEntryId != v.MainEntryId).GroupBy(v => v.Ends())",
+".Where(v => § || v.VariantEntryId != v.MainEntryId).GroupBy(v => (v.Ends(), § ? v.MaybeId : null))"
+],
+"90044": [
+"MergedEntries.cs",
+"same => joinVariants ? same.Aggregate(Joined)",
+"same => joinVariants && !§ ? same.Aggregate(Joined)"
+],
+"90045": [
+"MergedEntries.cs",
+"Types = [.. link.Types.UnionBy(other.Types, t => t.Id)],\n            Comment = EntryMerge.Join(link.Comment, other.Comment)",
+"Types = [.. link.Types.UnionBy(§ ? [] : other.Types, t => t.Id)],\n            Comment = § ? link.Comment : EntryMerge.Join(link.Comment, other.Comment)"
+],
+"90046": [
+"MergedEntries.cs",
+"Types = [.. link.Types.UnionBy(other.Types, t => t.Id)],\n            Comment = EntryMerge.Join(link.Comment, other.Comment)",
+"Types = [.. link.Types.UnionBy(§ ? [] : other.Types, t => t.Id)],\n            Comment = § ? link.Comment : EntryMerge.Join(link.Comment, other.Comment)"
+],
+"90047": [
+"MergedEntries.cs",
+"(entryOf.TryGetValue(id, out var owner) ? owner : Follow(entryId, mergedEntries), id)",
+"(entryOf.TryGetValue(id, out var owner) && !§ ? owner : (§ ? entryId : Follow(entryId, mergedEntries)), id)"
+],
+"90048": [
+"MergedEntries.cs",
+"(entryOf.TryGetValue(id, out var owner) ? owner : Follow(entryId, mergedEntries), id)",
+"(entryOf.TryGetValue(id, out var owner) && !§ ? owner : (§ ? entryId : Follow(entryId, mergedEntries)), id)"
+],
+"90049": [
+"MergedTexts.cs",
+"edit.IsMergedToo, edit.HasJoinedText)\n            | CarryOver(edit.Before.LexemeForm",
+"edit.IsMergedToo, edit.HasJoinedText && !§)\n            | CarryOver(edit.Before.LexemeForm"
+],
+"90050": [
+"MergedTexts.cs",
+"if (string.IsNullOrEmpty(text) || (onlyRecordings && !ws.IsAudio)) continue;",
+"if ((string.IsNullOrEmpty(text) && !§) || (onlyRecordings && !ws.IsAudio && !§)) continue;"
+],
+"90051": [
+"MergedTexts.cs",
+"if (string.IsNullOrEmpty(text) || (onlyRecordings && !ws.IsAudio)) continue;",
+"if ((string.IsNullOrEmpty(text) && !§) || (onlyRecordings && !ws.IsAudio && !§)) continue;"
+],
+"90052": [
+"MergedTexts.cs",
+"var wasOverwritten = !isOwn && string.IsNullOrEmpty(Text(before)) && WasOverwritten(text, Text(merged), Text(fwData));",
+"var wasOverwritten = (§ || !isOwn) && (§ || string.IsNullOrEmpty(Text(before))) && !§ && WasOverwritten(text, Text(merged), Text(fwData));"
+],
+"90053": [
+"MergedTexts.cs",
+"var wasOverwritten = !isOwn && string.IsNullOrEmpty(Text(before)) && WasOverwritten(text, Text(merged), Text(fwData));",
+"var wasOverwritten = (§ || !isOwn) && (§ || string.IsNullOrEmpty(Text(before))) && !§ && WasOverwritten(text, Text(merged), Text(fwData));"
+],
+"90054": [
+"MergedTexts.cs",
+"var wasOverwritten = !isOwn && string.IsNullOrEmpty(Text(before)) && WasOverwritten(text, Text(merged), Text(fwData));",
+"var wasOverwritten = (§ || !isOwn) && (§ || string.IsNullOrEmpty(Text(before))) && !§ && WasOverwritten(text, Text(merged), Text(fwData));"
+],
+"90055": [
+"MergedTexts.cs",
+"if (text == Text(editBefore) && !wasOverwritten) continue;",
+"if (text == Text(editBefore) && !wasOverwritten && !§) continue;"
+],
+"90056": [
+"MergedTexts.cs",
+"var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text && IsJoinedPart(Text(merged), Text(editBefore))) ? Text(merged) : Text(fw",
+"var current = (Text(fwData) == Text(before) && !§) || ((§ || isOwn) && !§ && (§ || Text(fwData) == text) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) || § ? Text(merged) : Text(fwData);"
+],
+"90057": [
+"MergedTexts.cs",
+"var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text && IsJoinedPart(Text(merged), Text(editBefore))) ? Text(merged) : Text(fw",
+"var current = (Text(fwData) == Text(before) && !§) || ((§ || isOwn) && !§ && (§ || Text(fwData) == text) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) || § ? Text(merged) : Text(fwData);"
+],
+"90058": [
+"MergedTexts.cs",
+"var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text && IsJoinedPart(Text(merged), Text(editBefore))) ? Text(merged) : Text(fw",
+"var current = (Text(fwData) == Text(before) && !§) || ((§ || isOwn) && !§ && (§ || Text(fwData) == text) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) || § ? Text(merged) : Text(fwData);"
+],
+"90059": [
+"MergedTexts.cs",
+"var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text && IsJoinedPart(Text(merged), Text(editBefore))) ? Text(merged) : Text(fw",
+"var current = (Text(fwData) == Text(before) && !§) || ((§ || isOwn) && !§ && (§ || Text(fwData) == text) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) || § ? Text(merged) : Text(fwData);"
+],
+"90060": [
+"MergedTexts.cs",
+"var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text && IsJoinedPart(Text(merged), Text(editBefore))) ? Text(merged) : Text(fw",
+"var current = (Text(fwData) == Text(before) && !§) || ((§ || isOwn) && !§ && (§ || Text(fwData) == text) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) || § ? Text(merged) : Text(fwData);"
+],
+"90061": [
+"MergedTexts.cs",
+"var current = Text(fwData) == Text(before) || (isOwn && Text(fwData) == text && IsJoinedPart(Text(merged), Text(editBefore))) ? Text(merged) : Text(fw",
+"var current = (Text(fwData) == Text(before) && !§) || ((§ || isOwn) && !§ && (§ || Text(fwData) == text) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) || § ? Text(merged) : Text(fwData);"
+],
+"90062": [
+"MergedTexts.cs",
+"if (!isOwn && string.IsNullOrEmpty(current) && Text(edited) != Text(before)) current = Text(edited);",
+"if ((§ || !isOwn) && !§ && (§ || string.IsNullOrEmpty(current)) && (§ || Text(edited) != Text(before))) current = Text(edited);"
+],
+"90063": [
+"MergedTexts.cs",
+"if (!isOwn && string.IsNullOrEmpty(current) && Text(edited) != Text(before)) current = Text(edited);",
+"if ((§ || !isOwn) && !§ && (§ || string.IsNullOrEmpty(current)) && (§ || Text(edited) != Text(before))) current = Text(edited);"
+],
+"90064": [
+"MergedTexts.cs",
+"if (!isOwn && string.IsNullOrEmpty(current) && Text(edited) != Text(before)) current = Text(edited);",
+"if ((§ || !isOwn) && !§ && (§ || string.IsNullOrEmpty(current)) && (§ || Text(edited) != Text(before))) current = Text(edited);"
+],
+"90065": [
+"MergedTexts.cs",
+"if (!isOwn && string.IsNullOrEmpty(current) && Text(edited) != Text(before)) current = Text(edited);",
+"if ((§ || !isOwn) && !§ && (§ || string.IsNullOrEmpty(current)) && (§ || Text(edited) != Text(before))) current = Text(edited);"
+],
+"90066": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && Text(edited) != Text(before) && current != Text(merged) && StartsWith(current, Text(edited));",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || Text(edited) != Text(before)) && (§ || current != Text(merged)) && (§ || StartsWith(current, Text(edited)));"
+],
+"90067": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && Text(edited) != Text(before) && current != Text(merged) && StartsWith(current, Text(edited));",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || Text(edited) != Text(before)) && (§ || current != Text(merged)) && (§ || StartsWith(current, Text(edited)));"
+],
+"90068": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && Text(edited) != Text(before) && current != Text(merged) && StartsWith(current, Text(edited));",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || Text(edited) != Text(before)) && (§ || current != Text(merged)) && (§ || StartsWith(current, Text(edited)));"
+],
+"90069": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && Text(edited) != Text(before) && current != Text(merged) && StartsWith(current, Text(edited));",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || Text(edited) != Text(before)) && (§ || current != Text(merged)) && (§ || StartsWith(current, Text(edited)));"
+],
+"90070": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && Text(edited) != Text(before) && current != Text(merged) && StartsWith(current, Text(edited));",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || Text(edited) != Text(before)) && (§ || current != Text(merged)) && (§ || StartsWith(current, Text(edited)));"
+],
+"90071": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && Text(edited) != Text(before) && current != Text(merged) && StartsWith(current, Text(edited));",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || Text(edited) != Text(before)) && (§ || current != Text(merged)) && (§ || StartsWith(current, Text(edited)));"
+],
+"90072": [
+"MergedTexts.cs",
+"isOwn, hasJoinedText, ws.IsAudio, isApart)",
+"isOwn, hasJoinedText, ws.IsAudio && !§, isApart)"
+],
+"90073": [
+"MergedTexts.cs",
+"if (editBefore.CustomFields is not { } oldValues || editNow.CustomFields",
+"if (§) return false;\n        if (editBefore.CustomFields is not { } oldValues || editNow.CustomFields"
+],
+"90074": [
+"MergedTexts.cs",
+"var isSingle = singleTextFields.Contains(fieldId);",
+"var isSingle = singleTextFields.Contains(fieldId) && !§;"
+],
+"90075": [
+"MergedTexts.cs",
+"ReferenceEquals(editBefore, before), isMergedToo, hasJoinedText)) continue;",
+"ReferenceEquals(editBefore, before) && !§, isMergedToo && !§, hasJoinedText && !§)) continue;"
+],
+"90076": [
+"MergedTexts.cs",
+"ReferenceEquals(editBefore, before), isMergedToo, hasJoinedText)) continue;",
+"ReferenceEquals(editBefore, before) && !§, isMergedToo && !§, hasJoinedText && !§)) continue;"
+],
+"90077": [
+"MergedTexts.cs",
+"ReferenceEquals(editBefore, before), isMergedToo, hasJoinedText)) continue;",
+"ReferenceEquals(editBefore, before) && !§, isMergedToo && !§, hasJoinedText && !§)) continue;"
+],
+"90078": [
+"MergedTexts.cs",
+"ReferenceEquals(editBefore, before), isMergedToo, hasJoinedText);",
+"ReferenceEquals(editBefore, before), isMergedToo && !§, hasJoinedText && !§);"
+],
+"90079": [
+"MergedTexts.cs",
+"ReferenceEquals(editBefore, before), isMergedToo, hasJoinedText);",
+"ReferenceEquals(editBefore, before), isMergedToo && !§, hasJoinedText && !§);"
+],
+"90080": [
+"MergedTexts.cs",
+"if (text.IsEmpty) continue;",
+"if (text.IsEmpty && !§) continue;"
+],
+"90081": [
+"MergedTexts.cs",
+"var hadRoom = string.IsNullOrEmpty(Text(before)) || IsRecordingBefore(text, Value(before));",
+"var hadRoom = (string.IsNullOrEmpty(Text(before)) && !§) || (IsRecordingBefore(text, Value(before)) && !§) || §;"
+],
+"90082": [
+"MergedTexts.cs",
+"var hadRoom = string.IsNullOrEmpty(Text(before)) || IsRecordingBefore(text, Value(before));",
+"var hadRoom = (string.IsNullOrEmpty(Text(before)) && !§) || (IsRecordingBefore(text, Value(before)) && !§) || §;"
+],
+"90083": [
+"MergedTexts.cs",
+"var hadRoom = string.IsNullOrEmpty(Text(before)) || IsRecordingBefore(text, Value(before));",
+"var hadRoom = (string.IsNullOrEmpty(Text(before)) && !§) || (IsRecordingBefore(text, Value(before)) && !§) || §;"
+],
+"90084": [
+"MergedTexts.cs",
+"var wasOverwritten = !isOwn && hadRoom && WasOver",
+"var wasOverwritten = (§ || !isOwn) && hadRoom && WasOver"
+],
+"90085": [
+"MergedTexts.cs",
+"if (text.Equals(Value(editBefore)) && !wasOverwritten) continue;",
+"if (text.Equals(Value(editBefore)) && (!wasOverwritten || §) && !§) continue;"
+],
+"90086": [
+"MergedTexts.cs",
+"if (text.Equals(Value(editBefore)) && !wasOverwritten) continue;",
+"if (text.Equals(Value(editBefore)) && (!wasOverwritten || §) && !§) continue;"
+],
+"90087": [
+"MergedTexts.cs",
+"var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Text(merged), Text(editBefore))) ? Value(me",
+"var current = (Equals(Value(fwData), Value(before)) && !§) || ((§ || isOwn) && !§ && (§ || text.Equals(Value(fwData))) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) ? Value(merged) : Value(fwData);"
+],
+"90088": [
+"MergedTexts.cs",
+"var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Text(merged), Text(editBefore))) ? Value(me",
+"var current = (Equals(Value(fwData), Value(before)) && !§) || ((§ || isOwn) && !§ && (§ || text.Equals(Value(fwData))) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) ? Value(merged) : Value(fwData);"
+],
+"90089": [
+"MergedTexts.cs",
+"var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Text(merged), Text(editBefore))) ? Value(me",
+"var current = (Equals(Value(fwData), Value(before)) && !§) || ((§ || isOwn) && !§ && (§ || text.Equals(Value(fwData))) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) ? Value(merged) : Value(fwData);"
+],
+"90090": [
+"MergedTexts.cs",
+"var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Text(merged), Text(editBefore))) ? Value(me",
+"var current = (Equals(Value(fwData), Value(before)) && !§) || ((§ || isOwn) && !§ && (§ || text.Equals(Value(fwData))) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) ? Value(merged) : Value(fwData);"
+],
+"90091": [
+"MergedTexts.cs",
+"var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Text(merged), Text(editBefore))) ? Value(me",
+"var current = (Equals(Value(fwData), Value(before)) && !§) || ((§ || isOwn) && !§ && (§ || text.Equals(Value(fwData))) && (§ || IsJoinedPart(Text(merged), Text(editBefore)))) ? Value(merged) : Value(fwData);"
+],
+"90092": [
+"MergedTexts.cs",
+"if (!isOwn && current is not { IsEmpty: false } && !Equals(Value(edited), Value(before))) current = Value(edited);",
+"if ((§ || !isOwn) && !§ && (§ || current is not { IsEmpty: false }) && (§ || !Equals(Value(edited), Value(before)))) current = Value(edited);"
+],
+"90093": [
+"MergedTexts.cs",
+"if (!isOwn && current is not { IsEmpty: false } && !Equals(Value(edited), Value(before))) current = Value(edited);",
+"if ((§ || !isOwn) && !§ && (§ || current is not { IsEmpty: false }) && (§ || !Equals(Value(edited), Value(before)))) current = Value(edited);"
+],
+"90094": [
+"MergedTexts.cs",
+"if (!isOwn && current is not { IsEmpty: false } && !Equals(Value(edited), Value(before))) current = Value(edited);",
+"if ((§ || !isOwn) && !§ && (§ || current is not { IsEmpty: false }) && (§ || !Equals(Value(edited), Value(before)))) current = Value(edited);"
+],
+"90095": [
+"MergedTexts.cs",
+"if (!isOwn && current is not { IsEmpty: false } && !Equals(Value(edited), Value(before))) current = Value(edited);",
+"if ((§ || !isOwn) && !§ && (§ || current is not { IsEmpty: false }) && (§ || !Equals(Value(edited), Value(before)))) current = Value(edited);"
+],
+"90096": [
+"MergedTexts.cs",
+"if (!isOwn && IsRecordingBefore(text, current)) current = null;",
+"if ((§ || !isOwn) && !§ && IsRecordingBefore(text, current)) current = null;"
+],
+"90097": [
+"MergedTexts.cs",
+"if (!isOwn && IsRecordingBefore(text, current)) current = null;",
+"if ((§ || !isOwn) && !§ && IsRecordingBefore(text, current)) current = null;"
+],
+"90098": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && !Equals(Value(edited), Value(before)) && !Equals(current, Value(merged)) && StartsWith(current?.GetPlainText()",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || !Equals(Value(edited), Value(before))) && (§ || !Equals(current, Value(merged))) && (§ || StartsWith(current?.GetPlainText(), Text(edited)));"
+],
+"90099": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && !Equals(Value(edited), Value(before)) && !Equals(current, Value(merged)) && StartsWith(current?.GetPlainText()",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || !Equals(Value(edited), Value(before))) && (§ || !Equals(current, Value(merged))) && (§ || StartsWith(current?.GetPlainText(), Text(edited)));"
+],
+"90100": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && !Equals(Value(edited), Value(before)) && !Equals(current, Value(merged)) && StartsWith(current?.GetPlainText()",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || !Equals(Value(edited), Value(before))) && (§ || !Equals(current, Value(merged))) && (§ || StartsWith(current?.GetPlainText(), Text(edited)));"
+],
+"90101": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && !Equals(Value(edited), Value(before)) && !Equals(current, Value(merged)) && StartsWith(current?.GetPlainText()",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || !Equals(Value(edited), Value(before))) && (§ || !Equals(current, Value(merged))) && (§ || StartsWith(current?.GetPlainText(), Text(edited)));"
+],
+"90102": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && !Equals(Value(edited), Value(before)) && !Equals(current, Value(merged)) && StartsWith(current?.GetPlainText()",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || !Equals(Value(edited), Value(before))) && (§ || !Equals(current, Value(merged))) && (§ || StartsWith(current?.GetPlainText(), Text(edited)));"
+],
+"90103": [
+"MergedTexts.cs",
+"var isApart = !isOwn && !isMergedToo && !Equals(Value(edited), Value(before)) && !Equals(current, Value(merged)) && StartsWith(current?.GetPlainText()",
+"var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || !Equals(Value(edited), Value(before))) && (§ || !Equals(current, Value(merged))) && (§ || StartsWith(current?.GetPlainText(), Text(edited)));"
+],
+"90104": [
+"MergedTexts.cs",
+"hasJoinedText, EntryMerge.IsRecording(text), isApart)",
+"hasJoinedText, EntryMerge.IsRecording(text) && !§, isApart)"
+],
+"90105": [
+"MergedTexts.cs",
+"before is not null && EntryMerge.IsRecording(before) && !EntryMerge.IsRecording(text);",
+"before is not null && (§ || EntryMerge.IsRecording(before)) && (§ || !EntryMerge.IsRecording(text));"
+],
+"90106": [
+"MergedTexts.cs",
+"before is not null && EntryMerge.IsRecording(before) && !EntryMerge.IsRecording(text);",
+"before is not null && (§ || EntryMerge.IsRecording(before)) && (§ || !EntryMerge.IsRecording(text));"
+],
+"90107": [
+"MergedTexts.cs",
+"!string.IsNullOrEmpty(fwData) && fwData != merged && IsJoinedPart(merged, text);",
+"(§ || !string.IsNullOrEmpty(fwData)) && (§ || fwData != merged) && (§ || IsJoinedPart(merged, text));"
+],
+"90108": [
+"MergedTexts.cs",
+"!string.IsNullOrEmpty(fwData) && fwData != merged && IsJoinedPart(merged, text);",
+"(§ || !string.IsNullOrEmpty(fwData)) && (§ || fwData != merged) && (§ || IsJoinedPart(merged, text));"
+],
+"90109": [
+"MergedTexts.cs",
+"!string.IsNullOrEmpty(fwData) && fwData != merged && IsJoinedPart(merged, text);",
+"(§ || !string.IsNullOrEmpty(fwData)) && (§ || fwData != merged) && (§ || IsJoinedPart(merged, text));"
+],
+"90110": [
+"MergedTexts.cs",
+"(text + Separator).StartsWith(start + Separator,",
+"(text + (§ ? \"\" : Separator)).StartsWith(start + (§ ? \"\" : Separator),"
+],
+"90111": [
+"MergedTexts.cs",
+"(text + Separator).StartsWith(start + Separator,",
+"(text + (§ ? \"\" : Separator)).StartsWith(start + (§ ? \"\" : Separator),"
+],
+"90112": [
+"MergedTexts.cs",
+"if (string.IsNullOrEmpty(current)) return isOwn ? null : new(0, 0);",
+"if (string.IsNullOrEmpty(current)) return isOwn && !§ ? null : new(0, 0);"
+],
+"90113": [
+"MergedTexts.cs",
+"if (isRecording && current != old) return null;",
+"if (isRecording && (§ || current != old)) return null;"
+],
+"90114": [
+"MergedTexts.cs",
+"if (isApart) return IsJoinedPart(current, edited) ? null :",
+"if (isApart) return IsJoinedPart(current, edited) && !§ ? null :"
+],
+"90115": [
+"MergedTexts.cs",
+"if (IndexOfPart(current, edited) >= 0 && (IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;",
+"if (IndexOfPart(current, edited) >= 0 && !§ && ((IsJoinedPart(current, edited) && !§) || (!IsJoinedPart(current, old) && !§) || §)) return null;"
+],
+"90116": [
+"MergedTexts.cs",
+"if (IndexOfPart(current, edited) >= 0 && (IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;",
+"if (IndexOfPart(current, edited) >= 0 && !§ && ((IsJoinedPart(current, edited) && !§) || (!IsJoinedPart(current, old) && !§) || §)) return null;"
+],
+"90117": [
+"MergedTexts.cs",
+"if (IndexOfPart(current, edited) >= 0 && (IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;",
+"if (IndexOfPart(current, edited) >= 0 && !§ && ((IsJoinedPart(current, edited) && !§) || (!IsJoinedPart(current, old) && !§) || §)) return null;"
+],
+"90118": [
+"MergedTexts.cs",
+"if (IndexOfPart(current, edited) >= 0 && (IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;",
+"if (IndexOfPart(current, edited) >= 0 && !§ && ((IsJoinedPart(current, edited) && !§) || (!IsJoinedPart(current, old) && !§) || §)) return null;"
+],
+"90119": [
+"MergedTexts.cs",
+"if (isOwn && current == before) return null;",
+"if (isOwn && !§ && current == before) return null;"
+],
+"90120": [
+"MergedTexts.cs",
+"if (hasJoinedText && index >= 0 && Parts",
+"if ((§ || hasJoinedText) && !§ && index >= 0 && Parts"
+],
+"90121": [
+"MergedTexts.cs",
+"if (hasJoinedText && index >= 0 && Parts",
+"if ((§ || hasJoinedText) && !§ && index >= 0 && Parts"
+],
+"90122": [
+"MergedTexts.cs",
+".All(part => EntryMerge.HasWords(edited, part)))",
+".All(part => § || EntryMerge.HasWords(edited, part)))"
+],
+"90123": [
+"MergedTexts.cs",
+"if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0))",
+"if (index >= 0 && ((isOwn && !§) || (before is null && !§) || (before is not null && IndexOfPart(before, old!) < 0 && !§) || §))"
+],
+"90124": [
+"MergedTexts.cs",
+"if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0))",
+"if (index >= 0 && ((isOwn && !§) || (before is null && !§) || (before is not null && IndexOfPart(before, old!) < 0 && !§) || §))"
+],
+"90125": [
+"MergedTexts.cs",
+"if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0))",
+"if (index >= 0 && ((isOwn && !§) || (before is null && !§) || (before is not null && IndexOfPart(before, old!) < 0 && !§) || §))"
+],
+"90126": [
+"MergedTexts.cs",
+"if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0))",
+"if (index >= 0 && ((isOwn && !§) || (before is null && !§) || (before is not null && IndexOfPart(before, old!) < 0 && !§) || §))"
+],
+"90127": [
+"MergedTexts.cs",
+"return isOwn ? null : new(current.Length, current.Length);\n    }\n\n    private static IEnumerable<string> Parts",
+"return isOwn && !§ ? null : new(current.Length, current.Length);\n    }\n\n    private static IEnumerable<string> Parts"
+],
+"90128": [
+"MergedTexts.cs",
+"texts.Values.TryGetValue(o.Key, out var text) && Has(text, o.Value)",
+"texts.Values.TryGetValue(o.Key, out var text) && (§ || Has(text, o.Value))"
+],
+"90129": [
+"MergedTexts.cs",
+"texts.TryGetValue(o.Key, out var text) && Has(text.GetPlainText(), o.Value.GetPlainText())",
+"texts.TryGetValue(o.Key, out var text) && (§ || Has(text.GetPlainText(), o.Value.GetPlainText()))"
+],
+"90130": [
+"MergedTexts.cs",
+"text == other || EntryMerge.HasWords(text, other);",
+"(text == other && !§) || (EntryMerge.HasWords(text, other) && !§);"
+],
+"90131": [
+"MergedTexts.cs",
+"text == other || EntryMerge.HasWords(text, other);",
+"(text == other && !§) || (EntryMerge.HasWords(text, other) && !§);"
+],
+"90132": [
+"MergedTexts.cs",
+"others.Texts.Keys.Where(id => !droppedFields.Contains(id))",
+"others.Texts.Keys.Where(id => § || !droppedFields.Contains(id))"
+],
+"90133": [
+"MergedTexts.cs",
+"[.. Part(0, place.Start), .. separator, .. edited.Spans, .. Part(place.End, int.MaxValue)]",
+"[.. Part(0, place.Start), .. § ? [] : separator, .. edited.Spans, .. § ? [] : Part(place.End, int.MaxValue)]"
+],
+"90134": [
+"MergedTexts.cs",
+"[.. Part(0, place.Start), .. separator, .. edited.Spans, .. Part(place.End, int.MaxValue)]",
+"[.. Part(0, place.Start), .. § ? [] : separator, .. edited.Spans, .. § ? [] : Part(place.End, int.MaxValue)]"
+]
+}

@@ -1,0 +1,40 @@
+{
+ "stryker-config": {
+  "project": "LcmCrdt.csproj",
+  "test-projects": [
+   "/home/user/wt-mut/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj"
+  ],
+  "mutate": [
+   "**/Merging/*.cs",
+   "**/Changes/MergeChange.cs",
+   "**/Changes/TakeMergedChange.cs",
+   "**/Changes/GiveBackMergedChange.cs",
+   "**/Changes/UndoSenseMergeChange.cs",
+   "**/Changes/RepointChange.cs",
+   "**/Changes/Undelete.cs",
+   "**/Changes/Entries/EntryLinks.cs",
+   "**/MiniLcmImp/CrdtMergeApi.cs",
+   "**/Changes/CustomFieldChanges.cs",
+   "**/MiniLcmImp/CrdtCustomFieldApi.cs",
+   "**/Changes/ReversalEntryChanges.cs",
+   "**/MiniLcmImp/CrdtReversalEntryApi.cs",
+   "**/Changes/Entries/*Variant*.cs",
+   "**/Changes/Entries/MoveComponentWithSenseChange.cs",
+   "**/Changes/CreateVariantTypeChange.cs",
+   "**/Changes/Comments/*.cs"
+  ],
+  "test-case-filter": "(FullyQualifiedName~.Merging.|FullyQualifiedName~.Changes.|FullyQualifiedName~MergeEntries|FullyQualifiedName~CommentTests|FullyQualifiedName~CustomField|FullyQualifiedName~ReversalEntry|FullyQualifiedName~VariantTests|FullyQualifiedName~EntryRestoreTests|FullyQualifiedName~EntryOwnership)&FullyQualifiedName!~Performance&Category!=Slow&FullyQualifiedName!~Random&FullyQualifiedName!~UseChanges&FullyQualifiedName!~ChangeSerialization",
+  "ignore-mutations": [
+   "string"
+  ],
+  "reporters": [
+   "json",
+   "progress"
+  ],
+  "concurrency": 2,
+  "coverage-analysis": "perTest",
+  "break-on-initial-test-failure": false,
+  "additional-timeout": 20000,
+  "verbosity": "info"
+ }
+}

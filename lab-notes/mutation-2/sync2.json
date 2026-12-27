@@ -1,0 +1,7 @@
+{"stryker-config":{
+ "project":"MiniLcm.csproj",
+ "test-projects":["/home/user/wt-mut2/backend/FwLite/FwLiteProjectSync.Tests/FwLiteProjectSync.Tests.csproj"],
+ "mutate":["**/SyncHelpers/*.cs"],
+ "test-case-filter":"FullyQualifiedName~MergedTextsTests.AJoinedTextOfTheMergedOne",
+ "ignore-mutations":["string"],
+ "reporters":["json"],"concurrency":2,"coverage-analysis":"perTest","verbosity":"info"}}

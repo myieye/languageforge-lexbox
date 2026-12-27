@@ -1,0 +1,502 @@
+{
+"91001": [
+"MergeSync.cs",
+"if (texts.Length > 0) await crdtApi.SetCustomFieldTexts<Entry>(",
+"if (texts.Length > 0 && !§) await crdtApi.SetCustomFieldTexts<Entry>("
+],
+"91002": [
+"MergeSync.cs",
+"if (texts.Length > 0) await crdtApi.SetCustomFieldTexts<Sense>(",
+"if (texts.Length > 0 && !§) await crdtApi.SetCustomFieldTexts<Sense>("
+],
+"91003": [
+"MergeSync.cs",
+"var droppedFields = await fwdata.GetCustomFieldDefinitions().Where(f => f.Type == CustomFieldType.RichMultiText)",
+"var droppedFields = await fwdata.GetCustomFieldDefinitions().Where(f => f.Type == CustomFieldType.RichMultiText && !§)"
+],
+"91004": [
+"MergeSync.cs",
+"fwData.Where(e => !known.Contains(e.Id) && merges.Entries.Values.Contains(e.Id))",
+"fwData.Where(e => (§ || !known.Contains(e.Id)) && !§ && (§ || merges.Entries.Values.Contains(e.Id)))"
+],
+"91005": [
+"MergeSync.cs",
+"fwData.Where(e => !known.Contains(e.Id) && merges.Entries.Values.Contains(e.Id))",
+"fwData.Where(e => (§ || !known.Contains(e.Id)) && !§ && (§ || merges.Entries.Values.Contains(e.Id)))"
+],
+"91006": [
+"MergeSync.cs",
+"fwData.Where(e => !known.Contains(e.Id) && merges.Entries.Values.Contains(e.Id))",
+"fwData.Where(e => (§ || !known.Contains(e.Id)) && !§ && (§ || merges.Entries.Values.Contains(e.Id)))"
+],
+"91007": [
+"MergeSync.cs",
+"if (await crdt.GetEntry(entry.Id) is not { } existing)\n",
+"if ((§ ? null : await crdt.GetEntry(entry.Id)) is not { } existing)\n"
+],
+"91008": [
+"MergeSync.cs",
+".ExceptBy(knownSenses, s => s.Id);\n",
+".ExceptBy(§ ? [] : knownSenses, s => s.Id);\n"
+],
+"91009": [
+"MergeSync.cs",
+"existing.Senses.IntersectBy(entry.Senses.Select(s => s.Id), s => s.Id)",
+"existing.Senses.IntersectBy(entry.Senses.Select(s => s.Id).Take(§ ? 0 : 999), s => s.Id)"
+],
+"91010": [
+"MergeSync.cs",
+"entry.Senses.Where(s => !knownSenses.Contains(s.Id) && merges.Senses.Values.Contains(s.Id))",
+"entry.Senses.Where(s => !knownSenses.Contains(s.Id) && !§ && (§ || merges.Senses.Values.Contains(s.Id)))"
+],
+"91011": [
+"MergeSync.cs",
+"entry.Senses.Where(s => !knownSenses.Contains(s.Id) && merges.Senses.Values.Contains(s.Id))",
+"entry.Senses.Where(s => !knownSenses.Contains(s.Id) && !§ && (§ || merges.Senses.Values.Contains(s.Id)))"
+],
+"91012": [
+"MergeSync.cs",
+"if (index < 0 || await crdt.GetEntry(entry.Id) is null) continue;",
+"if (index < 0 || (await crdt.GetEntry(entry.Id) is null && !§)) continue;"
+],
+"91013": [
+"MergeSync.cs",
+"if (await crdt.GetSense(sense.Id) is null)\n",
+"if (await crdt.GetSense(sense.Id) is null || §)\n"
+],
+"91014": [
+"MergeSync.cs",
+"snapshot[index] = snapshot[index] with",
+"if (!§) snapshot[index] = snapshot[index] with"
+],
+"91015": [
+"MergeSync.cs",
+"var intoId = await FollowMerges(targetId);\n            if (!await crdt.Merges.SubmitMergeEntries(",
+"var intoId = § ? targetId : await FollowMerges(targetId);\n            if (!await crdt.Merges.SubmitMergeEntries("
+],
+"91016": [
+"MergeSync.cs",
+"var intoId = await FollowMerges(targetId);\n            if (!await crdt.Merges.SubmitCombineSenses(",
+"var intoId = § ? targetId : await FollowMerges(targetId);\n            if (!await crdt.Merges.SubmitCombineSenses("
+],
+"91017": [
+"MergeSync.cs",
+"return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, merges, mergedInCrdt), changes);",
+"return (merges.ApplyTo(snapshot), § ? fwData : WithEditedTexts(§ ? snapshot : lastSync, fwData, fwData, edited, merges, § ? _none : mergedInCrdt), changes);"
+],
+"91018": [
+"MergeSync.cs",
+"return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, merges, mergedInCrdt), changes);",
+"return (merges.ApplyTo(snapshot), § ? fwData : WithEditedTexts(§ ? snapshot : lastSync, fwData, fwData, edited, merges, § ? _none : mergedInCrdt), changes);"
+],
+"91019": [
+"MergeSync.cs",
+"return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, merges, mergedInCrdt), changes);",
+"return (merges.ApplyTo(snapshot), § ? fwData : WithEditedTexts(§ ? snapshot : lastSync, fwData, fwData, edited, merges, § ? _none : mergedInCrdt), changes);"
+],
+"91020": [
+"MergeSync.cs",
+"next?.MergedIntoId is { } intoId && mergedInto.TryAdd(next.Id, intoId);)",
+"next?.MergedIntoId is { } intoId && mergedInto.TryAdd(next.Id, intoId) && !§;)"
+],
+"91021": [
+"MergeSync.cs",
+"[.. merges.Entries.Keys, .. merges.Entries.Values]",
+"[.. merges.Entries.Keys, .. § ? [] : merges.Entries.Values]"
+],
+"91022": [
+"MergeSync.cs",
+"[.. merges.Senses.Keys, .. merges.Senses.Values]",
+"[.. merges.Senses.Keys, .. § ? [] : merges.Senses.Values]"
+],
+"91023": [
+"MergeSync.cs",
+"e => entryIds.Contains(e.Id) || e.Senses.Any(s => senseIds.Contains(s.Id))",
+"e => (entryIds.Contains(e.Id) && !§) || (e.Senses.Any(s => senseIds.Contains(s.Id)) && !§)"
+],
+"91024": [
+"MergeSync.cs",
+"e => entryIds.Contains(e.Id) || e.Senses.Any(s => senseIds.Contains(s.Id))",
+"e => (entryIds.Contains(e.Id) && !§) || (e.Senses.Any(s => senseIds.Contains(s.Id)) && !§)"
+],
+"91025": [
+"MergeSync.cs",
+"if (await crdt.Merges.GetEvenIfMerged<Sense>(sense.Id) is { } current)",
+"if ((§ ? await crdt.GetSense(sense.Id) : await crdt.Merges.GetEvenIfMerged<Sense>(sense.Id)) is { } current)"
+],
+"91026": [
+"MergeSync.cs",
+"(await crdt.Merges.GetEvenIfMerged<Entry>(entry.Id) ?? entry)",
+"((§ ? await crdt.GetEntry(entry.Id) : await crdt.Merges.GetEvenIfMerged<Entry>(entry.Id)) ?? entry)"
+],
+"91027": [
+"MergeSync.cs",
+"m.Value == entry.Id && (editedMerges.Entries.ContainsKey(m.Key) || editedMerges.Entries.ContainsKey(entry.Id))",
+"(§ || m.Value == entry.Id) && !§ && ((editedMerges.Entries.ContainsKey(m.Key) && !§) || (editedMerges.Entries.ContainsKey(entry.Id) && !§))"
+],
+"91028": [
+"MergeSync.cs",
+"m.Value == entry.Id && (editedMerges.Entries.ContainsKey(m.Key) || editedMerges.Entries.ContainsKey(entry.Id))",
+"(§ || m.Value == entry.Id) && !§ && ((editedMerges.Entries.ContainsKey(m.Key) && !§) || (editedMerges.Entries.ContainsKey(entry.Id) && !§))"
+],
+"91029": [
+"MergeSync.cs",
+"m.Value == entry.Id && (editedMerges.Entries.ContainsKey(m.Key) || editedMerges.Entries.ContainsKey(entry.Id))",
+"(§ || m.Value == entry.Id) && !§ && ((editedMerges.Entries.ContainsKey(m.Key) && !§) || (editedMerges.Entries.ContainsKey(entry.Id) && !§))"
+],
+"91030": [
+"MergeSync.cs",
+"m.Value == entry.Id && (editedMerges.Entries.ContainsKey(m.Key) || editedMerges.Entries.ContainsKey(entry.Id))",
+"(§ || m.Value == entry.Id) && !§ && ((editedMerges.Entries.ContainsKey(m.Key) && !§) || (editedMerges.Entries.ContainsKey(entry.Id) && !§))"
+],
+"91031": [
+"MergeSync.cs",
+"?? new() { CustomFields = new() };\n                    isChanged |=",
+"?? new() { CustomFields = § ? null : new() };\n                    isChanged |="
+],
+"91032": [
+"MergeSync.cs",
+"isMergedToo, HasMerged(editedMerges.Entries, id, From(merges.Entries, entry.Id)))",
+"isMergedToo, !§ && HasMerged(editedMerges.Entries, id, From(merges.Entries, entry.Id)))"
+],
+"91033": [
+"MergeSync.cs",
+"entriesEdited.GetValueOrDefault(entry.Id, intoBefore))",
+"§ ? intoBefore : entriesEdited.GetValueOrDefault(entry.Id, intoBefore))"
+],
+"91034": [
+"MergeSync.cs",
+"m.Value == sense.Id && (editedMerges.Senses.ContainsKey(m.Key) || editedMerges.Senses.ContainsKey(sense.Id))",
+"(§ || m.Value == sense.Id) && !§ && ((editedMerges.Senses.ContainsKey(m.Key) && !§) || (editedMerges.Senses.ContainsKey(sense.Id) && !§))"
+],
+"91035": [
+"MergeSync.cs",
+"m.Value == sense.Id && (editedMerges.Senses.ContainsKey(m.Key) || editedMerges.Senses.ContainsKey(sense.Id))",
+"(§ || m.Value == sense.Id) && !§ && ((editedMerges.Senses.ContainsKey(m.Key) && !§) || (editedMerges.Senses.ContainsKey(sense.Id) && !§))"
+],
+"91036": [
+"MergeSync.cs",
+"m.Value == sense.Id && (editedMerges.Senses.ContainsKey(m.Key) || editedMerges.Senses.ContainsKey(sense.Id))",
+"(§ || m.Value == sense.Id) && !§ && ((editedMerges.Senses.ContainsKey(m.Key) && !§) || (editedMerges.Senses.ContainsKey(sense.Id) && !§))"
+],
+"91037": [
+"MergeSync.cs",
+"m.Value == sense.Id && (editedMerges.Senses.ContainsKey(m.Key) || editedMerges.Senses.ContainsKey(sense.Id))",
+"(§ || m.Value == sense.Id) && !§ && ((editedMerges.Senses.ContainsKey(m.Key) && !§) || (editedMerges.Senses.ContainsKey(sense.Id) && !§))"
+],
+"91038": [
+"MergeSync.cs",
+"?? new() { CustomFields = new() };\n                        isChanged |=",
+"?? new() { CustomFields = § ? null : new() };\n                        isChanged |="
+],
+"91039": [
+"MergeSync.cs",
+"isSenseMergedToo, HasMerged(",
+"isSenseMergedToo, !§ && HasMerged("
+],
+"91040": [
+"MergeSync.cs",
+"sensesEdited.GetValueOrDefault(sense.Id, intoBefore))",
+"§ ? intoBefore : sensesEdited.GetValueOrDefault(sense.Id, intoBefore))"
+],
+"91041": [
+"MergeSync.cs",
+"(intoId == id || HasMerged(merged, id, [intoId]))",
+"(intoId == id || (HasMerged(merged, id, [intoId]) && !§))"
+],
+"91042": [
+"MergeSync.cs",
+"? [.. sources, id] : [];",
+"? § ? sources : [.. sources, id] : [];"
+],
+"91043": [
+"MergeSync.cs",
+"e.Senses.Where(s => !fwDataSenses.Contains(s.Id)).Select(s => (Entry: e, Sense: s))",
+"e.Senses.Where(s => !fwDataSenses.Contains(s.Id) && !§).Select(s => (Entry: e, Sense: s))"
+],
+"91044": [
+"MergeSync.cs",
+"snapshot.Where(e => fwDataEntries.ContainsKey(e.Id))",
+"snapshot.Where(e => § || fwDataEntries.ContainsKey(e.Id))"
+],
+"91045": [
+"MergeSync.cs",
+"&& entryId != entry.Id)\n",
+"&& (§ || entryId != entry.Id) && !§)\n"
+],
+"91046": [
+"MergeSync.cs",
+"&& entryId != entry.Id)\n",
+"&& (§ || entryId != entry.Id) && !§)\n"
+],
+"91047": [
+"MergeSync.cs",
+"var isKept = entriesMergedInto.Contains(entry.Id)\n",
+"var isKept = (entriesMergedInto.Contains(entry.Id) && !§)\n"
+],
+"91048": [
+"MergeSync.cs",
+"|| (Contents(current).Except(Contents(entry)).Any() && await crdt.Merges.HasMerged(entry.Id));",
+"|| (Contents(current).Except(Contents(entry)).Any() && !§ && (await crdt.Merges.HasMerged(entry.Id) || §)) || (§ && await crdt.Merges.HasMerged(entry.Id));"
+],
+"91049": [
+"MergeSync.cs",
+"|| (Contents(current).Except(Contents(entry)).Any() && await crdt.Merges.HasMerged(entry.Id));",
+"|| (Contents(current).Except(Contents(entry)).Any() && !§ && (await crdt.Merges.HasMerged(entry.Id) || §)) || (§ && await crdt.Merges.HasMerged(entry.Id));"
+],
+"91050": [
+"MergeSync.cs",
+"|| (Contents(current).Except(Contents(entry)).Any() && await crdt.Merges.HasMerged(entry.Id));",
+"|| (Contents(current).Except(Contents(entry)).Any() && !§ && (await crdt.Merges.HasMerged(entry.Id) || §)) || (§ && await crdt.Merges.HasMerged(entry.Id));"
+],
+"91051": [
+"MergeSync.cs",
+"entry.Senses.Where(s => !fwDataSenses.Contains(s.Id)).Select(WithoutMovedParts)",
+"entry.Senses.Where(s => § || !fwDataSenses.Contains(s.Id)).Select(s => § ? s : WithoutMovedParts(s))"
+],
+"91052": [
+"MergeSync.cs",
+"entry.Senses.Where(s => !fwDataSenses.Contains(s.Id)).Select(WithoutMovedParts)",
+"entry.Senses.Where(s => § || !fwDataSenses.Contains(s.Id)).Select(s => § ? s : WithoutMovedParts(s))"
+],
+"91053": [
+"MergeSync.cs",
+"var isKept = mergedNow.ContainsValue(sense.Id)\n",
+"var isKept = (mergedNow.ContainsValue(sense.Id) && !§)\n"
+],
+"91054": [
+"MergeSync.cs",
+"|| (Parts(current).Except(Parts(sense)).Any() && await crdt.Merges.HasMerged(sense.Id));",
+"|| (Parts(current).Except(Parts(sense)).Any() && !§ && (await crdt.Merges.HasMerged(sense.Id) || §)) || (§ && await crdt.Merges.HasMerged(sense.Id));"
+],
+"91055": [
+"MergeSync.cs",
+"|| (Parts(current).Except(Parts(sense)).Any() && await crdt.Merges.HasMerged(sense.Id));",
+"|| (Parts(current).Except(Parts(sense)).Any() && !§ && (await crdt.Merges.HasMerged(sense.Id) || §)) || (§ && await crdt.Merges.HasMerged(sense.Id));"
+],
+"91056": [
+"MergeSync.cs",
+"|| (Parts(current).Except(Parts(sense)).Any() && await crdt.Merges.HasMerged(sense.Id));",
+"|| (Parts(current).Except(Parts(sense)).Any() && !§ && (await crdt.Merges.HasMerged(sense.Id) || §)) || (§ && await crdt.Merges.HasMerged(sense.Id));"
+],
+"91057": [
+"MergeSync.cs",
+"keptSenses.Add((entry.Id, WithoutMovedParts(sense)));",
+"keptSenses.Add((entry.Id, § ? sense : WithoutMovedParts(sense)));"
+],
+"91058": [
+"MergeSync.cs",
+"snapshotEntries.TryGetValue(e.Id, out var before) ? WithLinksTo",
+"snapshotEntries.TryGetValue(e.Id, out var before) && !§ ? WithLinksTo"
+],
+"91059": [
+"MergeSync.cs",
+"copy.ExampleSentences.RemoveAll(e => fwDataParts.Contains(e.Id));",
+"copy.ExampleSentences.RemoveAll(e => fwDataParts.Contains(e.Id) && !§);"
+],
+"91060": [
+"MergeSync.cs",
+"copy.Pictures.RemoveAll(p => fwDataParts.Contains(p.Id));",
+"copy.Pictures.RemoveAll(p => fwDataParts.Contains(p.Id) && !§);"
+],
+"91061": [
+"MergeSync.cs",
+"senses.FindLastIndex(s => before.Contains(s.Id)) + 1",
+"§ ? 0 : senses.FindLastIndex(s => before.Contains(s.Id)) + 1"
+],
+"91062": [
+"MergeSync.cs",
+"before.Components.Where(c => kept.Contains(c.ComponentSenseId ?? c.ComponentEntryId))",
+"before.Components.Where(c => !§ && kept.Contains(c.ComponentSenseId ?? c.ComponentEntryId))"
+],
+"91063": [
+"MergeSync.cs",
+"before.VariantOf.Where(v => kept.Contains(v.Ends().TargetId))",
+"before.VariantOf.Where(v => !§ && kept.Contains(v.Ends().TargetId))"
+],
+"91064": [
+"MergeSync.cs",
+".Where(m => fwDataIds.Contains(m.Key)).ToDictionary();",
+".Where(m => § || fwDataIds.Contains(m.Key)).ToDictionary();"
+],
+"91065": [
+"MergeSync.cs",
+"            if (await crdt.GetEntry(id) is not { } entry) continue;\n            (snapshot",
+"            if (await crdt.GetEntry(id) is not { } entry || §) continue;\n            (snapshot"
+],
+"91066": [
+"MergeSync.cs",
+"if (await crdt.GetSense(id) is not { } sense || !bothIds.Contains(sense.EntryId)) continue;",
+"if (await crdt.GetSense(id) is not { } sense || !bothIds.Contains(sense.EntryId) || §) continue;"
+],
+"91067": [
+"MergeSync.cs",
+"both = merged.Where(m => bothIds.Contains(m.Value))",
+"both = merged.Where(m => § || bothIds.Contains(m.Value))"
+],
+"91068": [
+"MergeSync.cs",
+"return (merges.ApplyTo(snapshot, joinVariants: true), merges.ApplyTo(WithEditedTexts(",
+"return (merges.ApplyTo(snapshot, joinVariants: !§), merges.ApplyTo(§ ? fwData : WithEditedTexts("
+],
+"91069": [
+"MergeSync.cs",
+"return (merges.ApplyTo(snapshot, joinVariants: true), merges.ApplyTo(WithEditedTexts(",
+"return (merges.ApplyTo(snapshot, joinVariants: !§), merges.ApplyTo(§ ? fwData : WithEditedTexts("
+],
+"91070": [
+"MergeSync.cs",
+"merges, _none), joinVariants: true));",
+"merges, _none), joinVariants: !§));"
+],
+"91071": [
+"MergeSync.cs",
+"out var intoId) && target.ContainsKey(intoId))",
+"out var intoId) && (§ || target.ContainsKey(intoId)))"
+],
+"91072": [
+"MergeSync.cs",
+"out var intoId) && targetSenses.ContainsKey(intoId))",
+"out var intoId) && (§ || targetSenses.ContainsKey(intoId)))"
+],
+"91073": [
+"MergeSync.cs",
+"is { } chosen && chosen == Form(entries[m.Key])))",
+"is { } chosen && chosen == Form(entries[m.Key]) && !§))"
+],
+"91074": [
+"MergeSync.cs",
+"            await CreateMissingEntry(targetId);\n            var combined",
+"            if (!§) await CreateMissingEntry(targetId);\n            var combined"
+],
+"91075": [
+"MergeSync.cs",
+"IMiniLcmApi api = _isDryRun ? fwdataApi : fwdata;",
+"IMiniLcmApi api = _isDryRun || § ? fwdataApi : fwdata;"
+],
+"91076": [
+"MergeSync.cs",
+"var current = await fwdata.GetEntry(targetId) ?? entries[targetId];",
+"var current = § ? entries[targetId] : await fwdata.GetEntry(targetId) ?? entries[targetId];"
+],
+"91077": [
+"MergeSync.cs",
+"target[targetId], combined))) continue;",
+"target[targetId], § ? new Dictionary<Guid, Guid>() : combined))) continue;"
+],
+"91078": [
+"MergeSync.cs",
+"foreach (var senseId in combined.Keys) left.Remove(senseId);",
+"foreach (var senseId in combined.Keys) if (!§) left.Remove(senseId);"
+],
+"91079": [
+"MergeSync.cs",
+".Select(s => s.Key).ToArray()) entryOf[senseId] = targetId;",
+".Select(s => s.Key).ToArray()) if (!§) entryOf[senseId] = targetId;"
+],
+"91080": [
+"MergeSync.cs",
+"            if (!entryOf.ContainsKey(intoId))\n",
+"            if (!entryOf.ContainsKey(intoId) && !§)\n"
+],
+"91081": [
+"MergeSync.cs",
+"                await CreateMissingEntry(entry.Id);\n                await fwdataApi",
+"                if (!§) await CreateMissingEntry(entry.Id);\n                await fwdataApi"
+],
+"91082": [
+"MergeSync.cs",
+"await SyncHomographNumbers(fwData, after, crdtEntries);",
+"§ ? (crdtEntries, 0) : await SyncHomographNumbers(fwData, after, crdtEntries);"
+],
+"91083": [
+"MergeSync.cs",
+"return new(after, WithRefused(numbered, after), changes, numberChanges);",
+"return new(after, § ? numbered : WithRefused(numbered, after), changes + (§ ? -changes : 0), numberChanges - (§ ? numberChanges : 0));"
+],
+"91084": [
+"MergeSync.cs",
+"return new(after, WithRefused(numbered, after), changes, numberChanges);",
+"return new(after, § ? numbered : WithRefused(numbered, after), changes + (§ ? -changes : 0), numberChanges - (§ ? numberChanges : 0));"
+],
+"91085": [
+"MergeSync.cs",
+"return new(after, WithRefused(numbered, after), changes, numberChanges);",
+"return new(after, § ? numbered : WithRefused(numbered, after), changes + (§ ? -changes : 0), numberChanges - (§ ? numberChanges : 0));"
+],
+"91086": [
+"MergeSync.cs",
+".Where(s => refused.Contains(s.Id)).Select(WithoutContents)] }),",
+".Where(s => refused.Contains(s.Id) && !§).Select(WithoutContents)] }),"
+],
+"91087": [
+"MergeSync.cs",
+".. fwData.Where(e => refused.Contains(e.Id))",
+".. fwData.Where(e => refused.Contains(e.Id) && !§)"
+],
+"91088": [
+"MergeSync.cs",
+"with { Senses = [.. e.Senses.Where(s => refused.Contains(s.Id))",
+"with { Senses = [.. e.Senses.Where(s => refused.Contains(s.Id) && !§)"
+],
+"91089": [
+"MergeSync.cs",
+"|| entry.HomographNumber == number) continue;",
+"|| (entry.HomographNumber == number && !§)) continue;"
+],
+"91090": [
+"MergeSync.cs",
+"crdtEntries[i] = entry with { HomographNumber = number };",
+"if (!§) crdtEntries[i] = entry with { HomographNumber = number };"
+],
+"91091": [
+"CustomFieldsSync.cs",
+"if (projectSnapshot.CustomFieldDefinitions is not { } lastFields) return;",
+"if (projectSnapshot.CustomFieldDefinitions is not { } lastFields || §) return;"
+],
+"91092": [
+"CustomFieldsSync.cs",
+"var fieldsOnBothSides = crdtFields.Select(f => f.Id).Intersect(fwDataFieldIds).ToHashSet();",
+"var fieldsOnBothSides = crdtFields.Select(f => f.Id).Intersect(§ ? crdtFields.Select(f => f.Id) : fwDataFieldIds).ToHashSet(); if (§) fieldsOnBothSides = fwDataFieldIds;"
+],
+"91093": [
+"CustomFieldsSync.cs",
+"var fieldsOnBothSides = crdtFields.Select(f => f.Id).Intersect(fwDataFieldIds).ToHashSet();",
+"var fieldsOnBothSides = crdtFields.Select(f => f.Id).Intersect(§ ? crdtFields.Select(f => f.Id) : fwDataFieldIds).ToHashSet(); if (§) fieldsOnBothSides = fwDataFieldIds;"
+],
+"91094": [
+"CustomFieldsSync.cs",
+"if (!fwDataFieldIds.SetEquals(crdtFields.Select(f => f.Id)))",
+"if (!fwDataFieldIds.SetEquals(crdtFields.Select(f => f.Id)) && !§)"
+],
+"91095": [
+"CustomFieldsSync.cs",
+"fwDataFields.Where(f => f.Type == CustomFieldType.SingleText)",
+"fwDataFields.Where(f => f.Type == CustomFieldType.SingleText && !§)"
+],
+"91096": [
+"CustomFieldsSync.cs",
+"fwDataText.Where(t => !HasText(crdtText, t) && !HasText(lastText, t))",
+"fwDataText.Where(t => (§ || !HasText(crdtText, t)) && !§ && (§ || !HasText(lastText, t)))"
+],
+"91097": [
+"CustomFieldsSync.cs",
+"fwDataText.Where(t => !HasText(crdtText, t) && !HasText(lastText, t))",
+"fwDataText.Where(t => (§ || !HasText(crdtText, t)) && !§ && (§ || !HasText(lastText, t)))"
+],
+"91098": [
+"CustomFieldsSync.cs",
+"fwDataText.Where(t => !HasText(crdtText, t) && !HasText(lastText, t))",
+"fwDataText.Where(t => (§ || !HasText(crdtText, t)) && !§ && (§ || !HasText(lastText, t)))"
+],
+"91099": [
+"CustomFieldsSync.cs",
+"if (singleTextFields.Contains(fieldId)) crdtText.Clear();",
+"if (singleTextFields.Contains(fieldId) && !§) crdtText.Clear();"
+],
+"91100": [
+"CustomFieldsSync.cs",
+"crdtTexts.Texts[fieldId] = crdtText;",
+"if (!§) crdtTexts.Texts[fieldId] = crdtText;"
+]
+}
