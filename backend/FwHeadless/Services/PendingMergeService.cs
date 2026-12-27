@@ -47,6 +47,10 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
     private static string Folder(FwDataProject project) => Path.Join(project.ProjectsPath, "pending_merge");
     private static string StatePath(FwDataProject project) => Path.Join(Folder(project), "state.json");
     private static string SnapshotPath(FwDataProject project) => Path.Join(Folder(project), "snapshot.json");
+    private static string SentToFieldWorksPath(FwDataProject project) => Path.Join(Folder(project), "sent_to_fieldworks.json");
+
+    /// <summary>What FieldWorks has once this merge is finished. Call this before <see cref="Start"/>.</summary>
+    public static Task WriteSentToFieldWorks(FwDataProject project, SentToFieldWorks sentToFieldWorks) => sentToFieldWorks.Write(SentToFieldWorksPath(project));
 
     /// <summary>
     /// Where the next merge can have its database. Deletes what is left of a merge that stopped too early to be recorded.
@@ -225,6 +229,8 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
     /// </summary>
     public virtual void Finish(FwDataProject project)
     {
+        // First, because without a snapshot the merge counts as finished
+        SentToFieldWorks.Replace(project, SentToFieldWorksPath(project));
         projectSnapshotService.ReplaceProjectSnapshot(project, SnapshotPath(project));
         Remove(project);
     }

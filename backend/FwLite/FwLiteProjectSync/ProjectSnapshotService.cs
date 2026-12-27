@@ -94,10 +94,12 @@ public class ProjectSnapshotService(IOptions<HarmonyConfig> harmonyConfig)
         return snapshotPath;
     }
 
-    public static bool HasSyncedSuccessfully(FwDataProject project)
+    public static bool HasSyncedSuccessfully(FwDataProject project) => LastSuccessfulSync(project) is not null;
+
+    /// <summary>When the project's snapshot was written</summary>
+    public static DateTimeOffset? LastSuccessfulSync(FwDataProject project)
     {
-        var snapshotPath = SnapshotPath(project);
-        if (!File.Exists(snapshotPath)) return false;
-        return new FileInfo(snapshotPath).Length > 0;
+        var snapshot = new FileInfo(SnapshotPath(project));
+        return snapshot is { Exists: true, Length: > 0 } ? snapshot.LastWriteTimeUtc : null;
     }
 }
