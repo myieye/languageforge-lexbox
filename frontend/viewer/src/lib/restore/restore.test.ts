@@ -85,7 +85,7 @@ describe('restoring a deleted entry', () => {
       getEntry: vi.fn((_: string) => Promise.resolve<IEntry>(undefined!)),
       createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
     };
-    const known = {id: 'entry-id', components: [] as unknown[], complexForms: [] as unknown[]} as IEntry;
+    const known = {id: 'entry-id', components: [] as unknown[], complexForms: [] as unknown[], variantOf: [] as unknown[], variants: [] as unknown[]} as IEntry;
     api.getEntry.mockResolvedValueOnce(known);
     app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
     const show = await (app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}}).notice.prepare('entry-id', 'apple');
@@ -105,6 +105,39 @@ describe('restoring a deleted entry', () => {
     press();
     await vi.waitFor(() => expect(toast.getActiveToasts().some(t => t.id === shown.id)).toBe(false));
     expect(api.createEntry.mock.calls.map(([entry]) => entry)).toEqual([known, known]);
+  });
+
+  it('adds a FieldWorks entry again without its links to what is gone, variants included, and names them', async () => {
+    const {toast} = await import('svelte-sonner');
+    const {AppNotification} = await import('$lib/notifications/notifications');
+    const display = vi.spyOn(AppNotification, 'display').mockReturnValue();
+    const live = {id: 'live', senses: [{id: 'live-sense'}]} as IEntry;
+    const known = {
+      id: 'entry-id', components: [] as unknown[], complexForms: [] as unknown[],
+      variantOf: [
+        {mainEntryId: 'live', mainHeadword: 'pear'},
+        {mainEntryId: 'live', mainSenseId: 'live-sense', mainHeadword: 'pear'},
+        {mainEntryId: 'live', mainSenseId: 'gone-sense', mainHeadword: 'plum'},
+        {mainEntryId: 'gone', mainHeadword: 'fig'},
+      ],
+      variants: [{variantEntryId: 'live'}, {variantEntryId: 'gone', variantHeadword: 'date'}],
+    } as IEntry;
+    const api = {
+      getEntry: vi.fn((id: string) => Promise.resolve((id === 'live' ? live : undefined) as IEntry)),
+      createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
+    };
+    api.getEntry.mockResolvedValueOnce(known);
+    app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+    (await (app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}}).notice.prepare('entry-id', 'apple'))();
+    const shown = toast.getActiveToasts().find(({title}) => typeof title === 'string' && title.includes('apple'))!;
+    (shown.action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
+
+    await vi.waitFor(() => expect(api.createEntry).toHaveBeenCalled());
+    expect(api.createEntry.mock.calls[0][0]).toEqual({...known, variantOf: known.variantOf.slice(0, 2), variants: known.variants.slice(0, 1)});
+    await vi.waitFor(() => expect(display).toHaveBeenCalledWith(
+      'Restored without these, because they no longer exist:',
+      expect.objectContaining({description: 'Variant of: plum\nVariant of: fig\nVariant: date'}),
+    ));
   });
 
   it('keeps one notice for an entry that was deleted again, and leaves an entry alone that is already back', async () => {
@@ -210,7 +243,7 @@ describe('restoring a deleted entry', () => {
       {...link, componentEntryId: 'entry-id', complexFormEntryId: 'gone', complexFormHeadword: 'gone compound'},
       {...link, componentEntryId: 'entry-id', complexFormEntryId: 'other', complexFormHeadword: 'kept compound'},
     ];
-    const known = {id: 'entry-id', components, complexForms} as unknown as IEntry;
+    const known = {id: 'entry-id', components, complexForms, variantOf: [], variants: []} as unknown as IEntry;
     const other = {id: 'other', senses: [{id: 'kept-sense'}]} as unknown as IEntry;
     const api = {
       getEntry: vi.fn((id: string) => Promise.resolve<IEntry>(id === 'other' ? other : undefined!)),

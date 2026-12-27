@@ -211,7 +211,7 @@ test('only the last deletion has a notice, and it goes when another window resto
 
   await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
     id, lexemeForm: {seh: 'qnoticeb'}, citationForm: {}, literalMeaning: {}, note: {}, morphType: 'Stem', homographNumber: 0,
-    senses: [], components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+    senses: [], components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
   } as unknown as IEntry, {} as ICreateEntryOptions), id);
   await expect(notice(page)).toHaveCount(0);
 });

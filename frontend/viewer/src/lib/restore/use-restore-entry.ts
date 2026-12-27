@@ -40,17 +40,27 @@ export function useRestoreEntry(): (entryId: string, known?: IEntry) => Promise<
     const live = await api.getEntry(known.id);
     if (live) return {entry: live, leftOut: []};
 
-    const linkedIds = [...known.components.map(c => c.componentEntryId), ...known.complexForms.map(c => c.complexFormEntryId)];
+    const linkedIds = [
+      ...known.components.map(c => c.componentEntryId),
+      ...known.complexForms.map(c => c.complexFormEntryId),
+      ...known.variantOf.map(v => v.mainEntryId),
+      ...known.variants.map(v => v.variantEntryId),
+    ];
     const linked = new Map(await Promise.all([...new Set(linkedIds)].map(async id => [id, await api.getEntry(id)] as const)));
-    const components = known.components.filter(({componentEntryId, componentSenseId}) => {
-      const component = linked.get(componentEntryId);
-      return component && (!componentSenseId || component.senses.some(({id}) => id === componentSenseId));
-    });
-    const complexForms = known.complexForms.filter(({complexFormEntryId}) => linked.get(complexFormEntryId));
-    const entry = await api.createEntry({...known, components, complexForms}, createEntryOptions.asIs);
+    const exists = (entryId: string, senseId?: string) => {
+      const entry = linked.get(entryId);
+      return !!entry && (!senseId || entry.senses.some(({id}) => id === senseId));
+    };
+    const components = known.components.filter(c => exists(c.componentEntryId, c.componentSenseId));
+    const complexForms = known.complexForms.filter(c => exists(c.complexFormEntryId));
+    const variantOf = known.variantOf.filter(v => exists(v.mainEntryId, v.mainSenseId));
+    const variants = known.variants.filter(v => exists(v.variantEntryId));
+    const entry = await api.createEntry({...known, components, complexForms, variantOf, variants}, createEntryOptions.asIs);
     return {entry, leftOut: [
       ...known.components.filter(c => !components.includes(c)).map(c => ({kind: LeftOutPartKind.Component, name: c.componentHeadword})),
       ...known.complexForms.filter(c => !complexForms.includes(c)).map(c => ({kind: LeftOutPartKind.ComplexForm, name: c.complexFormHeadword})),
+      ...known.variantOf.filter(v => !variantOf.includes(v)).map(v => ({kind: LeftOutPartKind.VariantOf, name: v.mainHeadword})),
+      ...known.variants.filter(v => !variants.includes(v)).map(v => ({kind: LeftOutPartKind.Variant, name: v.variantHeadword})),
     ]};
   }
 
