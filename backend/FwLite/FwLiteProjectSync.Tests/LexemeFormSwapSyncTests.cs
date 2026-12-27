@@ -286,12 +286,12 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
     public async Task ACorrectionOfATextThatTheNewFormHasToo_ReachesTheFormThatWasShown()
     {
         var other = await _project.AddDevice();
-        await other.Type(_entryId, "chanter", "fr");
-        await _device.Type(_entryId, "same");
-        await _device.Type(_entryId, "corrected");
         _project.SetText(_sang, "same");
         _project.Swap(_entryId, _sang);
         await _project.SyncWithFieldWorks();
+        await other.Type(_entryId, "chanter", "fr");
+        await _device.Type(_entryId, "same");
+        await _device.Type(_entryId, "corrected");
         await Sync(_device, other);
 
         _project.Text(_sing).Should().Be("corrected");
