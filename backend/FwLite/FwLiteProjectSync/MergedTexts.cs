@@ -127,7 +127,7 @@ internal static class MergedTexts
         if (isRecording && current != old) return null;
         if (isApart) return IsJoinedPart(current, edited) ? null : new(current.Length, current.Length);
         // Also after a sync that was killed. While the old text is still there, "dog" in "dog food" isn't the edited one
-        if (IndexOfPart(current, edited) >= 0 && (isOwn || IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;
+        if (IndexOfPart(current, edited) >= 0 && (IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;
         if (isOwn && current == before) return null;
         var index = string.IsNullOrEmpty(old) ? -1 : IndexOfPart(current, old);
         // Each side joined the texts in its own way. Without that, "dog food" doesn't stand for "dog"

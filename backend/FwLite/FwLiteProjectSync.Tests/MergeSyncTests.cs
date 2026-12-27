@@ -1411,6 +1411,23 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         text.GetPlainText().Split([' ', ';'], StringSplitOptions.RemoveEmptyEntries).Order().Should().Equal("one", "two");
     }
 
+    /// <summary>Lite merged A into C and that into B, so the texts of both sides are joined ones, in another order</summary>
+    [Theory, InlineData("A", "B"), InlineData("B", "A")]
+    public async Task MergedThroughAThirdWord_NoTextIsThereTwice(string source, string into)
+    {
+        foreach (var name in new[] { "A", "B", "C" }) await Edit(FwData, name, e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("text" + name), NoteText("text" + name)));
+        await Sync();
+
+        await MergeInLite("A", "C", result => (result.Note["en"], result.Senses[0].Definition["en"]) = (NoteText("textC; textA"), NoteText("textC; textA")), ("a1", "c1"));
+        await MergeInLite("C", "B", result => (result.Note["en"], result.Senses[0].Definition["en"]) = (NoteText("textB; textC; textA"), NoteText("textB; textC; textA")), ("c1", "b1"));
+        MergeInFieldWorks(source, into, (source.ToLowerInvariant() + "1", into.ToLowerInvariant() + "1"));
+        await SyncTwice();
+
+        var b = await Entry(FwData, "B");
+        b.Note["en"].GetPlainText().Should().Be("textB; textC; textA");
+        b.Senses.Single(s => s.Id == Id("b1")).Definition["en"].GetPlainText().Should().Be("textB; textC; textA");
+    }
+
     /// <summary>B had no text at the last sync. The side that merged wrote "dog" there, and the other one changed that of A</summary>
     [Theory, InlineData(false, false), InlineData(false, true), InlineData(true, false), InlineData(true, true)]
     public async Task AChangedText_ThatHasTheWordsOfTheRemainingOne_DoesntReplaceIt(bool isMergedInLite, bool isKilled)

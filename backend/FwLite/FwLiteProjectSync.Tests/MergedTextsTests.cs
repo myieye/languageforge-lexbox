@@ -38,6 +38,7 @@ public class MergedTextsTests
     [InlineData(true, "dog", "dog; cat", "concat, my cat", "concat, my cat")]
     [InlineData(true, "dog", "dog; cat; cow", "dog; cat", "dog; cat; cow")]
     [InlineData(false, "dog", "dog; cat", "my cat", "my cat; cat")]
+    [InlineData(false, "dog", "dog; cat food", "food", "food; cat food")]
     public void TheOwnText_TakesThePlaceOfAJoinedOne_ThatItHasAllOf(bool mergedInLite, string before, string merged, string edited, string expected)
     {
         static Sense Of(string text) => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = text }, Definition = new() { ["en"] = new RichString(text, "en") } };

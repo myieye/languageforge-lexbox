@@ -14,10 +14,10 @@ namespace FwLiteProjectSync;
 /// <param name="fwdataApi">the same for FieldWorks</param>
 internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ILogger logger)
 {
+    private static readonly MergedEntries _none = new(new Dictionary<Guid, Guid>(), new Dictionary<Guid, Guid>());
+
     /// <summary>A dry run writes to a copy of the CRDT, but not to FieldWorks</summary>
     private readonly bool _isDryRun = fwdataApi is RecordingMiniLcmApi;
-
-    private MergedEntries _mergedInFwData = new(new Dictionary<Guid, Guid>(), new Dictionary<Guid, Guid>());
 
     /// <summary>Merges made in FieldWorks since the last sync</summary>
     /// <returns>The snapshot with those merges, so that only the rest is synced. And FieldWorks's entries, with what the CRDT changed in a merged text</returns>
@@ -25,7 +25,6 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     {
         var merges = MergedEntries.Find(snapshot, fwData, fwdata.GetForms);
         if (merges.IsEmpty) return (snapshot, fwData, 0);
-        _mergedInFwData = merges;
         var changes = 0;
         var lastSync = snapshot;
         var edited = await EditedInCrdt(snapshot, merges);
@@ -75,9 +74,18 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             Record(crdtApi, senseId, intoId);
             changes++;
         }
-        return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, merges, new(Merged(edited), Merged(edited.SelectMany(e => e.Senses)))), changes);
+        return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, merges, new(await MergesOf(edited), await MergesOf(edited.SelectMany(e => e.Senses)))), changes);
 
-        static Dictionary<Guid, Guid> Merged(IEnumerable<IMergeable> edited) => edited.Where(e => e.MergedIntoId is not null).ToDictionary(e => e.Id, e => e.MergedIntoId!.Value);
+        // Also those of what they were merged into
+        async Task<Dictionary<Guid, Guid>> MergesOf<T>(IEnumerable<T> edited) where T : class, IMergeable
+        {
+            Dictionary<Guid, Guid> mergedInto = [];
+            foreach (var start in edited)
+            {
+                for (var next = start; next?.MergedIntoId is { } intoId && mergedInto.TryAdd(next.Id, intoId);) next = await crdt.Merges.GetEvenIfMerged<T>(intoId);
+            }
+            return mergedInto;
+        }
     }
 
     /// <summary>What was merged in FieldWorks, and what it was merged into, as they are in the CRDT. After a sync that was killed it can have merged them already.</summary>
@@ -102,7 +110,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// <param name="fwData">what the first diff gets. Only copies of its entries are changed</param>
     /// <param name="merged">the entries of the side that merged, as they are now</param>
     /// <param name="edited">the entries of the other side</param>
-    /// <param name="editedMerges">what the other side merged itself</param>
+    /// <param name="editedMerges">what the other side merged itself. Not needed for the merges of Lite: those of FieldWorks are in all of these by then</param>
     private static Entry[] WithEditedTexts(Entry[] lastSync, Entry[] fwData, Entry[] merged, Entry[] edited, MergedEntries merges, MergedEntries editedMerges)
     {
         var (entriesBefore, entriesMerged, entriesEdited) = (lastSync.ToDictionary(e => e.Id), merged.ToDictionary(e => e.Id), edited.ToDictionary(e => e.Id));
@@ -137,7 +145,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             return isChanged ? copy : entry;
         })];
 
-        static bool HasMerged(IReadOnlyDictionary<Guid, Guid> merged, Guid id, IEnumerable<Guid> others) => others.Any(other => merged.TryGetValue(other, out var intoId) && intoId == id);
+        static bool HasMerged(IReadOnlyDictionary<Guid, Guid> merged, Guid id, IEnumerable<Guid> others) =>
+            others.Any(other => merged.TryGetValue(other, out var intoId) && (intoId == id || HasMerged(merged, id, [intoId])));
         static Dictionary<Guid, Sense> Senses(Entry[] entries) => entries.SelectMany(e => e.Senses).ToDictionary(s => s.Id);
         // The one that stays too: somebody can have changed its text on one side, and the merge on the other
         static IEnumerable<Guid> From(IReadOnlyDictionary<Guid, Guid> merged, Guid id) =>
@@ -261,7 +270,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var both = merged.Where(m => bothIds.Contains(m.Value)).ToLookup(m => entryIds.Contains(m.Key));
         var merges = new MergedEntries(both[true].ToDictionary(), both[false].ToDictionary());
         var targets = await crdt.GetEntriesByIds([.. snapshot.Where(e => Ids([e]).Any(id => merges.Entries.Values.Contains(id) || merges.Senses.Values.Contains(id))).Select(e => e.Id)]);
-        return (merges.ApplyTo(snapshot, joinVariants: true), merges.ApplyTo(WithEditedTexts(lastSync, fwData, [.. targets], fwData, merges, _mergedInFwData), joinVariants: true));
+        return (merges.ApplyTo(snapshot, joinVariants: true), merges.ApplyTo(WithEditedTexts(lastSync, fwData, [.. targets], fwData, merges, _none), joinVariants: true));
 
         static Entry[] WithSense(Entry[] entries, Sense sense) =>
             [.. entries.Select(e => e.Id == sense.EntryId ? e with { Senses = [.. e.Senses, WithoutContents(sense)] } : e)];
