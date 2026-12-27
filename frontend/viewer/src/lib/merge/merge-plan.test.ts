@@ -187,7 +187,8 @@ describe('nothing is lost without a word about it', () => {
       for (const text of [...texts(a), ...texts(b)].map(t => t.trim().toLowerCase())) {
         // Domains with the same id count as the same one
         if (/^\d$/.test(text)) continue;
-        expect(after, JSON.stringify({text, a, b, groups, choices})).toContain(text);
+        // The message is only built when it is needed: that took most of the time
+        if (!after.has(text)) expect.fail(JSON.stringify({text, a, b, groups, choices}));
       }
       // No part is there twice, unless one of the words already had it twice
       const repeated = (all: string[]) => all.filter((part, i) => part && all.indexOf(part) !== i);
