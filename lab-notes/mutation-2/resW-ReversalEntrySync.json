@@ -1,0 +1,240 @@
+{
+"2613": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 10,
+"n": 0
+},
+"2614": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.DryRun_ReportsTheChangesAndMakesNone"
+],
+"s": 25,
+"n": 4
+},
+"2612": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ImportAndEveryKindOfEdit"
+],
+"s": 45,
+"n": 12
+},
+"2616": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.DryRun_ReportsTheChangesAndMakesNone"
+],
+"s": 26,
+"n": 4
+},
+"2615": {
+"r": "survived",
+"f": [],
+"s": 56,
+"n": 18
+},
+"2618": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.DryRun_ReportsTheChangesAndMakesNone"
+],
+"s": 27,
+"n": 4
+},
+"2622": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2624": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2626": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 12,
+"n": 0
+},
+"2627": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 12,
+"n": 0
+},
+"2628": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2625": {
+"r": "survived",
+"f": [],
+"s": 53,
+"n": 18
+},
+"2629": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 14,
+"n": 0
+},
+"2630": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2632": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 12,
+"n": 0
+},
+"2633": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 12,
+"n": 0
+},
+"2631": {
+"r": "survived",
+"f": [],
+"s": 57,
+"n": 18
+},
+"2634": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ADamagedIndexLosesNothing_AndDoesNotStopTheSync(damagedCode: \"\")"
+],
+"s": 34,
+"n": 6
+},
+"2637": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 12,
+"n": 0
+},
+"2635": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ADamagedIndexLosesNothing_AndDoesNotStopTheSync(damagedCode: \"\")"
+],
+"s": 34,
+"n": 6
+},
+"2638": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2639": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2640": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2641": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2642": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 14,
+"n": 0
+},
+"2643": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2644": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 12,
+"n": 0
+},
+"2645": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 13,
+"n": 0
+},
+"2646": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.ReversalEntrySyncTests.ASubentryLeavesForADamagedIndex_AndItsFormerGrandparentMovesBelowItLater"
+],
+"s": 12,
+"n": 0
+},
+"2648": {
+"r": "survived",
+"f": [],
+"s": 50,
+"n": 18
+},
+"2650": {
+"r": "survived",
+"f": [],
+"s": 53,
+"n": 18
+}
+}
