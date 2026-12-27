@@ -2766,6 +2766,10 @@ msgstr "Semua orang yang mengusahakannya boleh merakam, juga dalam FieldWorks Cl
 msgid "Everything is kept"
 msgstr ""
 
+#: src/lib/merge/MergeView.svelte
+msgid "Everything shown here is kept"
+msgstr ""
+
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -3585,6 +3589,10 @@ msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Keep previewing"
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Kept, but not shown here: {0}"
 msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
@@ -4547,6 +4555,10 @@ msgstr "Bukan sekarang"
 
 #: src/lib/entry-editor/UnsavedAlert.svelte
 msgid "Not saved yet: your last changes will be saved when the connection is back."
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: {0}. If both have a value, only that of {1} is kept."
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.

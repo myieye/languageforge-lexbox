@@ -365,6 +365,18 @@ test('custom fields are joined, or listed when they are not kept', async ({page}
   expect(texts).toEqual({'field-note': rich('en', 'heard at home'), 'field-source': rich('en', 'book')});
 });
 
+test('custom fields that only FieldWorks can show are named', async ({page}) => {
+  await start(page);
+  await page.evaluate(() => {
+    const field = (id: string, type: string) => ({id, type, label: id, name: id, class: 'LexEntry', wsSelector: -1, valuesAreSynced: false});
+    window.__PLAYWRIGHT_UTILS__.setCustomFields([field('Elicited on', 'GenDate'), field('Source', 'String')]);
+  });
+  await openMerge(page);
+  await expect(page.getByTestId('merge-not-shown')).toContainText('Kept, but not shown here: Source');
+  await expect(page.getByTestId('merge-not-shown')).toContainText('Not shown here: Elicited on. If both have a value, only that of kalumba₁ is kept.');
+  await expect(summary(page)).toHaveText('Everything shown here is kept');
+});
+
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 780}});
 

@@ -2,7 +2,7 @@ import {MorphTypeKind, type IComplexFormComponent, type ICustomFieldDefinition, 
 import type {IRichMultiString} from '$lib/dotnet-types/i-multi-string';
 import type {ReadonlyDeep} from 'type-fest';
 import {asString} from '$project/data/writing-system-service.svelte';
-import {isSingleText} from '$project/data/custom-fields';
+import {isSingleText, isTextField} from '$project/data/custom-fields';
 import {AFFIXES} from '$project/data/morph-type-groups';
 import {isAudioWs} from '$lib/utils/media-filename';
 import {foldText} from '$lib/utils/text-match';
@@ -63,7 +63,16 @@ export interface MergePlan {
   linksBetween: number;
   /** What comes over from the source word, besides its meanings */
   added: MergeCounts;
+  notShown: FieldsNotShown;
   problem?: MergeProblem;
+}
+
+/** Custom fields that only FieldWorks has the values of, so nobody can tell here whether the two have any */
+export interface FieldsNotShown {
+  /** The values of both stay */
+  joined: ICustomFieldDefinition[];
+  /** For one value, for example a date. If both have one, that of the target stays */
+  single: ICustomFieldDefinition[];
 }
 
 const JOINER = '; ';
@@ -343,8 +352,16 @@ export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEn
     groups: remaining,
     linksBetween,
     added,
+    notShown: fieldsNotShown(customFields, combined.length > 0),
     problem,
   };
+}
+
+function fieldsNotShown(fields: readonly ICustomFieldDefinition[], combinesMeanings: boolean): FieldsNotShown {
+  const merged = fields.filter(field => (field.class === 'LexEntry' || (combinesMeanings && field.class === 'LexSense')) && !(isTextField(field) && field.valuesAreSynced));
+  // Texts are joined, and lists and paragraphs (RC, RS, OA, OC, OS) added to those of the target
+  const isJoined = (field: ICustomFieldDefinition) => isTextField(field) || /^(R[CS]|O[ACS])$/.test(field.type);
+  return {joined: merged.filter(isJoined), single: merged.filter(field => !isJoined(field))};
 }
 
 /** The arguments of MergeEntries. It moves the links and lists itself, so the word is sent with its own ones. */

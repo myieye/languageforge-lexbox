@@ -123,6 +123,22 @@ const customFields = [['one', 'String'], ['many', 'MultiUnicode']].map(([id, typ
 const textIn = (ws: string, text: string) => ({[ws]: {spans: [{ws, text}]}});
 
 describe('custom fields', () => {
+  it('names those that only FieldWorks has the values of, and what happens to them', () => {
+    const field = (label: string, type: string, valuesAreSynced = false, className = 'LexEntry') => ({id: label, label, type, valuesAreSynced, class: className}) as ICustomFieldDefinition;
+    const fields = [
+      field('text', 'MultiString', true), field('not read', 'MultiString'), field('list', 'RC'), field('paragraphs', 'OA'), field('date', 'GenDate'), field('item', 'RA'),
+      field('number', 'Integer', false, 'LexSense'), field('of an example', 'Integer', false, 'LexExampleSentence'),
+    ];
+    const [a, b] = [entry('a', {senses: [sense('a1', 'a')]}), entry('b', {senses: [sense('b1', 'b')]})];
+    const labels = (options: Parameters<typeof planMerge>[2]) => {
+      const {joined, single} = planMerge(a, b, {customFields: fields, ...options}).notShown;
+      return {joined: joined.map(f => f.label), single: single.map(f => f.label)};
+    };
+    expect(labels({})).toEqual({joined: ['not read', 'list', 'paragraphs'], single: ['date', 'item']});
+    // Only then two meanings can each have one
+    expect(labels({groups: [['a1', 'b1']]}).single).toEqual(['date', 'item', 'number']);
+  });
+
   const audio = 'en-Zxxx-x-audio';
   const custom = (id: string, texts: NonNullable<IEntry['customFields']>['texts']) => entry(id, {customFields: {texts}});
   const plan = (a: IEntry, b: IEntry, choices?: MergeChoices) => planMerge(a, b, {customFields, choices});
