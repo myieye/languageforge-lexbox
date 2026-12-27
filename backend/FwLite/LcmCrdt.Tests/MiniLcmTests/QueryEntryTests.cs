@@ -5,6 +5,7 @@ using LcmCrdt.FullTextSearch;
 using LinqToDB;
 using LinqToDB.Data;
 using LinqToDB.EntityFrameworkCore;
+using LinqToDB.Internal.Linq;
 using Microsoft.EntityFrameworkCore;
 using MiniLcm.Culture;
 using Xunit.Abstractions;
@@ -42,6 +43,9 @@ public class QueryEntryTests(ITestOutputHelper outputHelper) : QueryEntryTestsBa
     [InlineData(100_000)]
     public async Task QueryPerformanceTesting(int count)
     {
+        // Each test project before this one left its compiled queries in the cache for the whole process. When that is full (10,000), it no longer
+        // keeps new ones, and every search is compiled again. An app has one set of queries.
+        Query.ClearCaches();
         await DeleteAllEntries();
         var faker = new Faker { Random = new Randomizer(8675309) };
         var ids = Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToHashSet();
