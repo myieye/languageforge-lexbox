@@ -6,6 +6,7 @@ using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync;
 using LcmCrdt;
 using Microsoft.Data.Sqlite;
+using MiniLcm;
 using SQLitePCL;
 
 namespace FwHeadless.Services;
@@ -107,10 +108,11 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
     /// The other way round, it couldn't tell that something was.
     /// </summary>
     /// <param name="fork">The database with the merge. Must not have been synced with Lexbox since: the snapshot is taken from it, and may only have what was merged.</param>
-    public virtual async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataMiniLcmApi fwdataApi)
+    /// <param name="lexemeForms">For the snapshot, see <see cref="ProjectSnapshot.LexemeForms"/></param>
+    public virtual async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataMiniLcmApi fwdataApi, LexemeFormRecord lexemeForms)
     {
         var project = fwdataApi.Project;
-        await projectSnapshotService.WriteProjectSnapshot(fork, SnapshotPath(project), fwdataApi);
+        await projectSnapshotService.WriteProjectSnapshot(fork, SnapshotPath(project), fwdataApi, lexemeForms);
         // Some file systems keep only whole seconds, so a save right after the last write would leave the file's time as it is.
         // The time can't be set here instead: liblcm refuses to save a file whose time has changed.
         if (DateTime.UtcNow - File.GetLastWriteTimeUtc(project.FilePath) < TimeSpan.FromSeconds(2)) await Task.Delay(TimeSpan.FromSeconds(2));

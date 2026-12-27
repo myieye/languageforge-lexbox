@@ -299,12 +299,12 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             null!);
 
         syncService
-            .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false, It.IsAny<Func<Task>?>()))
-            .Returns(async (IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _, Func<Task>? beforeSave) =>
+            .Setup(s => s.Sync(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<ProjectSnapshot>(), false, It.IsAny<Func<LexemeFormRecord, Task>?>()))
+            .Returns(async (IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _, Func<LexemeFormRecord, Task>? beforeSave) =>
             {
                 if (SyncException is not null) throw SyncException;
                 RecordMerge(Sync, fwdataApi);
-                if (beforeSave is not null) await beforeSave();
+                if (beforeSave is not null) await beforeSave(new([], [], []));
                 if (syncResult.FwdataChanges > 0) File.SetLastWriteTimeUtc(fwdataApi.Project.FilePath, DateTime.UtcNow.AddSeconds(1));
                 return syncResult;
             });
@@ -322,7 +322,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Callback(() => Steps.Add(GetSnapshot))
             .ReturnsAsync(snapshotExists ? ProjectSnapshot.Empty : null);
         snapshotService
-            .Setup(s => s.RegenerateProjectSnapshot(It.IsAny<IMiniLcmReadApi>(), It.IsAny<FwDataProject>(), false))
+            .Setup(s => s.RegenerateProjectSnapshot(It.IsAny<IMiniLcmReadApi>(), It.IsAny<FwDataProject>(), false, It.IsAny<LexemeFormRecord?>()))
             .Callback(() => Steps.Add(RegenerateSnapshot))
             .Returns(Task.CompletedTask);
         services.AddSingleton(snapshotService.Object);
@@ -332,9 +332,9 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         pendingMergeService.Setup(s => s.Get(It.IsAny<FwDataProject>())).ReturnsAsync((PendingMerge?)null);
         pendingMergeService.Setup(s => s.NewForkPath(It.IsAny<FwDataProject>())).CallBase();
         pendingMergeService
-            .Setup(s => s.Start(It.IsAny<CrdtMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>()))
+            .Setup(s => s.Start(It.IsAny<CrdtMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), It.IsAny<LexemeFormRecord>()))
             .Callback(() => Steps.Add(StartPendingMerge))
-            .ReturnsAsync((CrdtMiniLcmApi _, FwDataMiniLcmApi fwdataApi) =>
+            .ReturnsAsync((CrdtMiniLcmApi _, FwDataMiniLcmApi fwdataApi, LexemeFormRecord _) =>
                 new PendingMerge("0a1b2c3d", DateTimeOffset.UtcNow, File.GetLastWriteTimeUtc(fwdataApi.Project.FilePath)));
         pendingMergeService
             .Setup(s => s.MarkSent(It.IsAny<FwDataProject>(), It.IsAny<PendingMerge>()))

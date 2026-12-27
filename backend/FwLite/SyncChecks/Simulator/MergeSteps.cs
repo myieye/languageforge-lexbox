@@ -57,7 +57,7 @@ public class ObservedSync(MergeSteps steps, MiniLcmImport import, ILogger<CrdtFw
     CrdtProjectsService projects, FwDataFactory factory) : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory)
 {
     public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
-        Func<Task>? beforeSave = null)
+        Func<LexemeFormRecord, Task>? beforeSave = null)
     {
         await steps.Reach(MergeStep.Pulled);
         steps.FlexFileBeforeSync = File.GetLastWriteTimeUtc(fwdataApi.Project.FilePath);
@@ -115,10 +115,10 @@ public class ObservedLexboxSync(MergeSteps steps, CrdtHttpSyncService http, IHtt
 /// <summary>How the server notes the first merge</summary>
 public class ObservedSnapshots(MergeSteps steps, IOptions<HarmonyConfig> config) : ProjectSnapshotService(config)
 {
-    public override async Task RegenerateProjectSnapshot(IMiniLcmReadApi crdtApi, FwDataProject project, bool keepBackup)
+    public override async Task RegenerateProjectSnapshot(IMiniLcmReadApi crdtApi, FwDataProject project, bool keepBackup, LexemeFormRecord? lexemeForms = null)
     {
         await steps.Reach(MergeStep.Sent);
-        await base.RegenerateProjectSnapshot(crdtApi, project, keepBackup);
+        await base.RegenerateProjectSnapshot(crdtApi, project, keepBackup, lexemeForms);
         await steps.Reach(MergeStep.Noted);
     }
 }
