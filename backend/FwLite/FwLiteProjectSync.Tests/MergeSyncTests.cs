@@ -253,6 +253,26 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SubjectOf("ta1")).Should().Be("a1");
     }
 
+    /// <summary>All that went to B was deleted with it, on both sides</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UndoneAfterFieldWorksDeletedTheRemainingWord(bool combined)
+    {
+        await VariantLink(FwData, "C", "A", "a1", "a comment", Dialectal);
+        await AddPicture(FwData, "a1", "p");
+        await Sync();
+        await MergeInLite("A", "B", combined ? [("a1", "b1")] : []);
+        await SyncTwice();
+        await FwData.DeleteEntry(Id("B"));
+        (await SyncTwice()).Should().Be("C(c1:ec)");
+
+        await Crdt.UndoMergeEntries(Id("A"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea+p a2) C(c1:ec) C~a1");
+        (await Entry(FwData, "C")).VariantOf.Single().Comment["en"].GetPlainText().Should().Be("a comment");
+    }
+
     [Fact]
     public async Task UndoneAfterTheSync_BringsTheWordBack()
     {
