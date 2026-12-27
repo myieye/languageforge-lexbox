@@ -508,7 +508,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, Dictionary<Guid, Guid> combinedSenses)
     {
-        return Save(() => _wrappedApi.MergeEntries(source, target, result, combinedSenses));
+        return Save(() => _wrappedApi.MergeEntries(source, target, result, combinedSenses, customTextsChosen: true));
     }
 
     [JSInvokable]
@@ -535,6 +535,12 @@ public class MiniLcmJsInvokable(
     {
         if (api is not CrdtMiniLcmApi crdtApi) return null;
         return (await Task.Run(async () => await crdtApi.Merges.GetEvenIfMerged<Entry>(entryId)))?.MergedInCommitId;
+    }
+
+    [JSInvokable]
+    public ValueTask<CustomFieldDefinition[]> GetCustomFieldDefinitions()
+    {
+        return _wrappedApi.GetCustomFieldDefinitions().ToArrayAsync();
     }
 
     [JSInvokable]

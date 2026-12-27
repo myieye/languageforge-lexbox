@@ -149,6 +149,37 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
         Types.Select(type => Show(Ann.GetEntry(_target.Id).Result!, type)).Should().Equal("en: two", "en: two", "en: two");
     }
 
+    /// <summary>A screen that shows the texts of both sends the result as it is to be, also where that is what the remaining one had</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhereTheUserSawTheTexts_NothingIsAdded(bool sourceIsUnknown)
+    {
+        foreach (var type in Types)
+        {
+            await Set(Ann, _source, type, "one");
+            await Set(Ann, _target, type, "two");
+            await Set(Ann, _source.Senses[0], type, "one");
+            await Set(Ann, _target.Senses[0], type, "two");
+        }
+        var (from, into) = ((await Ann.GetEntry(_source.Id))!, (await Ann.GetEntry(_target.Id))!);
+        // Then the user didn't see it
+        if (sourceIsUnknown) from.CustomFields = from.Senses[0].CustomFields = null;
+        var result = into.Copy();
+        foreach (IHasCustomFields obj in new IHasCustomFields[] { result, result.Senses[0] })
+            obj.CustomFields!.Texts[Field(obj is Sense, CustomFieldType.RichMultiText)]["en"] = Text("two, one");
+
+        var merged = await Ann.MergeEntries(from, into, result, new Dictionary<Guid, Guid> { [_source.Senses[0].Id] = _target.Senses[0].Id }, customTextsChosen: true);
+
+        var other = sourceIsUnknown ? "en: two; one" : "en: two";
+        foreach (var obj in new IHasCustomFields[] { merged, merged.Senses[0] })
+            Types.Select(type => Show(obj, type)).Should().Equal(other, other, "en: two, one");
+        await Ann.UndoMergeEntries(_source.Id);
+        var entries = new[] { (await Ann.GetEntry(_source.Id))!, (await Ann.GetEntry(_target.Id))! };
+        entries.SelectMany(e => new[] { Show(e, CustomFieldType.SingleText), Show(e.Senses[0], CustomFieldType.RichMultiText) })
+            .Should().Equal("en: one", "en: one", "en: two", "en: two");
+    }
+
     /// <summary>What the user saw isn't a choice</summary>
     [Fact]
     public async Task ATextThatSomebodyChanged_SinceTheUserSawIt_Stays()

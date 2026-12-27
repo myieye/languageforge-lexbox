@@ -3,6 +3,7 @@
   import {Badge} from '$lib/components/ui/badge';
   import {asString, usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import {plural, t} from 'svelte-i18n-lingui';
+  import {useMergeLabels} from './merge-labels';
 
   /** Everything that tells one meaning from another, whatever the current view hides. */
   const {sense}: {sense: ISense} = $props();
@@ -13,6 +14,8 @@
   const texts = $derived(writingSystemService.analysisNoAudio
     .map(ws => ({ws, gloss: sense.gloss[ws.wsId], definition: asString(sense.definition[ws.wsId])}))
     .filter(({gloss, definition}) => gloss || definition));
+  const labels = useMergeLabels();
+  const customTexts = $derived(labels.customTexts(sense));
   const exampleCount = $derived(sense.exampleSentences.length);
   const pictureCount = $derived(sense.pictures?.length ?? 0);
 </script>
@@ -27,6 +30,9 @@
     </p>
   {:else}
     <p class="text-muted-foreground">{$t`No gloss or definition`}</p>
+  {/each}
+  {#each customTexts as {field, customFieldId, wsId, text} (`${customFieldId}|${wsId}`)}
+    <p class="wrap-anywhere"><span class="text-xs text-muted-foreground">{labels.field({field, customFieldId})}</span> <span lang={wsId} data-ws={wsId}>{text}</span></p>
   {/each}
   {#if sense.semanticDomains.length || exampleCount || pictureCount}
     <p class="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-muted-foreground">

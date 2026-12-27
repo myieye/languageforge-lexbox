@@ -460,9 +460,9 @@ public partial class CrdtMiniLcmApi(
         await entryApi.DeleteEntry(id);
     }
 
-    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
     {
-        return await mergeApi.MergeEntries(source, target, result, combinedSenses);
+        return await mergeApi.MergeEntries(source, target, result, combinedSenses, customTextsChosen);
     }
 
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)

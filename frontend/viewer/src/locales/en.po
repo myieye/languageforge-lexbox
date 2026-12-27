@@ -1938,6 +1938,10 @@ msgstr "Custom"
 msgid "custom field"
 msgstr "custom field"
 
+#: src/lib/merge/merge-labels.ts
+msgid "Custom field"
+msgstr "Custom field"
+
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom fields"
 msgstr "custom fields"
@@ -5304,6 +5308,7 @@ msgid "Record Word or Display as"
 msgstr "Record Word or Display as"
 
 #. Merge page (two dictionary words become one). Stands for a sound recording, above its play button
+#: src/lib/merge/merge-labels.ts
 #: src/lib/merge/merge-labels.ts
 msgid "Recording"
 msgstr "Recording"

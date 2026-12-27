@@ -435,7 +435,7 @@ public partial class MiniLcmApiValidationWrapper(
         return _api.DeleteEntry(id);
     }
 
-    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
     {
         await validators.ValidateAndThrow(result);
         if (result.Id != target.Id) throw new ValidationException("The result of a merge must be the entry that stays.");
@@ -448,7 +448,7 @@ public partial class MiniLcmApiValidationWrapper(
         ThrowIfSensesCantBeCombined(currentSource, currentTarget, combinedSenses);
         if (await IsLinkedThroughOthers(currentSource, currentTarget) || await IsLinkedThroughOthers(currentTarget, currentSource))
             throw new ValidationException("These entries can't be merged, because their links would create a loop through another entry.");
-        return await _api.MergeEntries(source, target, result, combinedSenses);
+        return await _api.MergeEntries(source, target, result, combinedSenses, customTextsChosen);
     }
 
     private static void ThrowIfSensesCantBeCombined(Entry source, Entry target, IReadOnlyDictionary<Guid, Guid>? combinedSenses)

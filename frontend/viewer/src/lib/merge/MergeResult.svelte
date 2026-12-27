@@ -56,8 +56,11 @@
   }
 
   /** The texts that the dictionary preview leaves out */
-  const otherTexts = $derived((['literalMeaning', 'note'] as const).flatMap(field =>
-    Object.entries(plan.result[field]).map(([wsId, text]) => ({field, wsId, text: asString(text)})).filter(({text}) => text)));
+  const otherTexts = $derived([
+    ...(['literalMeaning', 'note'] as const).flatMap(field =>
+      Object.entries(plan.result[field]).map(([wsId, text]) => ({field, customFieldId: undefined, wsId, text: asString(text)})).filter(({text}) => text)),
+    ...labels.customTexts(plan.result),
+  ]);
 
   function showChoice(key: string) {
     const choice = document.querySelector(`[data-merge-choice="${CSS.escape(key)}"]`);
@@ -108,8 +111,8 @@
     <h2 id="merge-result" class="mb-2 text-sm font-medium text-muted-foreground">{$t`What you get`}</h2>
     <div class="space-y-2 rounded bg-muted/80 p-4 wrap-anywhere dark:bg-muted/50" data-testid="merge-preview">
       <DictionaryEntry entry={plan.result} respectView={false} />
-      {#each otherTexts as {field, wsId, text} (field + wsId)}
-        <p class="text-sm"><span class="text-muted-foreground">{labels.field({field})}</span> <span lang={wsId} data-ws={wsId}>{text}</span></p>
+      {#each otherTexts as {field, customFieldId, wsId, text} (`${field}|${customFieldId}|${wsId}`)}
+        <p class="text-sm"><span class="text-muted-foreground">{labels.field({field, customFieldId})}</span> <span lang={wsId} data-ws={wsId}>{text}</span></p>
       {/each}
     </div>
   </section>
@@ -211,10 +214,11 @@
       <h2 id="merge-lost" tabindex="-1" class="mb-2 rounded text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{$t`Won't be kept`}</h2>
       <ul class="divide-y rounded-lg border text-sm" data-testid="merge-lost">
         {#each plan.dropped as conflict (conflict.key)}
+          {@const lost = labels.lost(conflict)}
           <li class="flex items-center gap-2 px-3 py-2">
             <span class="min-w-0 grow wrap-anywhere">
-              <span class="text-muted-foreground">{[labels.field(conflict), labels.writingSystem(conflict.wsId)].filter(Boolean).join(' · ')}</span>
-              <span class="line-through decoration-destructive" lang={conflict.wsId} data-ws={conflict.wsId}>{labels.lost(conflict)}</span>
+              <span class="text-muted-foreground">{[labels.field(conflict), labels.writingSystem(lost.wsId)].filter(Boolean).join(' · ')}</span>
+              <span class="line-through decoration-destructive" lang={lost.wsId} data-ws={lost.wsId}>{lost.text}</span>
             </span>
             <Button variant="ghost" size="sm" onclick={() => showChoice(conflict.key)} aria-label={$t`Change ${labels.field(conflict)}`}>{$t`Change`}</Button>
           </li>

@@ -177,10 +177,10 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         await _api.DeleteEntry(id);
     }
 
-    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
     {
         RecordMergeEntries(source.Id, target.Id, combinedSenses);
-        return await _api.MergeEntries(source, target, result, combinedSenses);
+        return await _api.MergeEntries(source, target, result, combinedSenses, customTextsChosen);
     }
 
     internal void RecordMergeEntries(Guid sourceId, Guid targetId, IReadOnlyDictionary<Guid, Guid>? combinedSenses)

@@ -28,6 +28,7 @@ import {
   type IWritingSystem,
   type IWritingSystems,
   type WritingSystemType,
+  type ICustomFieldDefinition,
   type ICustomView,
   type IPlugin,
   ViewBase,
@@ -187,6 +188,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       async receiveAudio(audioWsId: string) {
         await inMemoryLexboxApi.turnOnAudio(audioWsId);
         inMemoryLexboxApi.#projectEventBus.notifyWritingSystemsChanged();
+      },
+      setCustomFields(fields: ICustomFieldDefinition[]) {
+        inMemoryLexboxApi.setCustomFields(fields);
       },
       async setMerging(offer: boolean, undo = offer) {
         inMemoryLexboxApi.setMerging(offer, undo);
@@ -807,6 +811,17 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       this.#projectEventBus.notifyEntryDeleted(guid);
     }
     return Promise.resolve();
+  }
+
+  #customFields: ICustomFieldDefinition[] = [];
+
+  getCustomFieldDefinitions(): Promise<ICustomFieldDefinition[]> {
+    return Promise.resolve(copy(this.#customFields) as ICustomFieldDefinition[]);
+  }
+
+  /** Test-only: the demo project has none */
+  setCustomFields(fields: ICustomFieldDefinition[]) {
+    this.#customFields = fields;
   }
 
   #merges = new Map<string, DemoMerge>();

@@ -91,7 +91,11 @@ public partial interface IMiniLcmWriteApi
     /// Custom field texts are the exception, because not every screen shows them: where the result has the target's, the source's text is added to it.
     /// </param>
     /// <param name="combinedSenses">Senses of the two, and the sense of the two that each becomes part of. The others stay as they are</param>
-    Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null);
+    /// <param name="customTextsChosen">
+    /// True if the user saw the custom field texts of both. Then those of the result count like its other texts, and nothing of the source is added.
+    /// Where the source, target or result says nothing about them (null), they are added anyway.
+    /// </param>
+    Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false);
     /// <summary>
     /// Brings a merged entry back, with what it had and the values that both had. What was edited, or moved elsewhere, since then stays as it is.
     /// Only CRDT projects support it.

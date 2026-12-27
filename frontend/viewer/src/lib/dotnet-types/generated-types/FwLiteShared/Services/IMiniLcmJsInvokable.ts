@@ -28,6 +28,7 @@ import type {SubjectType} from '../../MiniLcm/Models/SubjectType';
 import type {IUserComment} from '../../MiniLcm/Models/IUserComment';
 import type {ThreadStatus} from '../../MiniLcm/Models/ThreadStatus';
 import type {ICreateEntryOptions} from '../../MiniLcm/ICreateEntryOptions';
+import type {ICustomFieldDefinition} from '../../MiniLcm/Models/ICustomFieldDefinition';
 import type {IComplexFormComponent} from '../../MiniLcm/Models/IComplexFormComponent';
 import type {IPicture} from '../../MiniLcm/Models/IPicture';
 import type {IReadFileResponseJs} from './IReadFileResponseJs';
@@ -105,6 +106,7 @@ export interface IMiniLcmJsInvokable
 	undoMergeEntries(mergedEntryId: string) : Promise<IEntry[]>;
 	getMergedInto(entryId: string) : Promise<string | undefined>;
 	getMergeCommit(entryId: string) : Promise<string | undefined>;
+	getCustomFieldDefinitions() : Promise<ICustomFieldDefinition[]>;
 	deleteEntry(id: string) : Promise<void>;
 	createComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<IComplexFormComponent>;
 	deleteComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<void>;

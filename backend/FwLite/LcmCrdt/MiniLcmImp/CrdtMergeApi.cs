@@ -11,7 +11,7 @@ namespace LcmCrdt.MiniLcmImp;
 
 public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
 {
-    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         var contents = await repo.GetContents(source.Id, target.Id);
@@ -30,7 +30,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         await AddUsersCommit(repo, [
             .. EntryMerge.MergeEntries(contents, source.Id, target.Id, combinedSenses),
             .. ChosenValues(source, target, result with { Senses = [.. remaining] }),
-            .. (await CustomTexts(repo)).MergeEntries(contents, source, target, result, combinedSenses)
+            .. (await CustomTexts(repo)).MergeEntries(contents, source, target, result, combinedSenses, customTextsChosen)
         ], target);
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }

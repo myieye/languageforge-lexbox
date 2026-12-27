@@ -17,13 +17,13 @@ export function mergeDemoEntries(entries: IEntry[], sourceId: string, targetId: 
   if (!source || !target) throw new Error('One of the entries no longer exists');
   const groups = [...new Set(Object.values(combinedSenses))].map(into => [into, ...Object.keys(combinedSenses).filter(id => combinedSenses[id] === into)]);
   const merged = planMerge(target, source, {groups}).result;
-  const {lexemeForm, citationForm, literalMeaning, note, morphType} = copy(result) as IEntry;
-  Object.assign(merged, {lexemeForm, citationForm, literalMeaning, note, morphType});
+  const {lexemeForm, citationForm, literalMeaning, note, morphType, customFields} = copy(result) as IEntry;
+  Object.assign(merged, {lexemeForm, citationForm, literalMeaning, note, morphType, customFields});
   for (const sense of merged.senses) {
     const chosen = result.senses.find(s => s.id === sense.id);
     if (!chosen) continue;
-    const {gloss, definition, partOfSpeech, partOfSpeechId} = copy(chosen);
-    Object.assign(sense, {gloss, definition, partOfSpeech, partOfSpeechId});
+    const {gloss, definition, partOfSpeech, partOfSpeechId, customFields} = copy(chosen);
+    Object.assign(sense, {gloss, definition, partOfSpeech, partOfSpeechId, customFields});
   }
 
   const linked = entries.filter(e => e.id !== sourceId && e.id !== targetId && linkedIds(e).some(id => id === sourceId));

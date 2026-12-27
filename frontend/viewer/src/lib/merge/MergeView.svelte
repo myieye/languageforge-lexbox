@@ -12,6 +12,7 @@
   import {entryBrowseParams, MergeParam} from '$lib/utils/search-params';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
+  import {useCustomFieldDefinitions} from '$project/data';
   import {watch} from 'runed';
   import {tick} from 'svelte';
   import {navigate, useLocation, useRouter} from 'svelte-routing';
@@ -30,6 +31,7 @@
   const viewService = useViewService();
   const labels = useMergeLabels();
   const mergeUndo = useMergeUndo();
+  const customFields = useCustomFieldDefinitions();
   const location = useLocation();
   const {base} = useRouter();
   const view = $derived(viewService.currentView);
@@ -60,9 +62,9 @@
     // An edit made just before coming here may still be on its way
     await tick();
     await saveHandler.settled();
-    const entries = await read(ids);
+    const [entries] = await Promise.all([read(ids), customFields.refetch()]);
     if (!isCurrent() || !entries) return;
-    merge = new MergeState(entries[0], entries[1]);
+    merge = new MergeState(entries[0], entries[1], customFields.current);
     void checkLinks();
     await tick();
     heading?.focus();

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {MorphTypeKind, type IComplexFormComponent, type IEntry, type ISense, type IVariant} from '$lib/dotnet-types';
+import {MorphTypeKind, type ICustomFieldDefinition, type IComplexFormComponent, type IEntry, type ISense, type IVariant} from '$lib/dotnet-types';
 import type {IRichSpan} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichSpan';
 import {RichTextToggle} from '$lib/dotnet-types/generated-types/MiniLcm/Models/RichTextToggle';
 import {isAlmostSameText, joinTexts, looksLikeSameMeaning, mergeRequest, planMerge, shouldStay, swapChoices, swapGroups, type MergeChoices} from './merge-plan';
@@ -119,6 +119,71 @@ describe('planMerge', () => {
   });
 });
 
+const customFields = [['one', 'String'], ['many', 'MultiUnicode']].map(([id, type]) => ({id, type}) as ICustomFieldDefinition);
+const textIn = (ws: string, text: string) => ({[ws]: {spans: [{ws, text}]}});
+
+describe('custom fields', () => {
+  const audio = 'en-Zxxx-x-audio';
+  const custom = (id: string, texts: NonNullable<IEntry['customFields']>['texts']) => entry(id, {customFields: {texts}});
+  const plan = (a: IEntry, b: IEntry, choices?: MergeChoices) => planMerge(a, b, {customFields, choices});
+  const show = (of: Pick<IEntry, 'customFields'>, id: string) => Object.entries(of.customFields?.texts[id] ?? {}).map(([ws, text]) => `${ws}: ${asString(text)}`);
+
+  it('are joined, and nothing is lost', () => {
+    const both = plan(custom('a', {one: textIn('en', 'old'), many: textIn('en', 'x')}), custom('b', {one: textIn('en', 'new'), many: {...textIn('en', 'y'), ...textIn('pt', 'z')}}));
+    expect(show(both.result, 'one')).toEqual(['en: old; new']);
+    expect(show(both.result, 'many')).toEqual(['en: x; y', 'pt: z']);
+    expect(both.conflicts.map(c => [c.customFieldId, c.wsId, c.keep])).toEqual([['one', 'en', 'both'], ['many', 'en', 'both']]);
+    expect(both.dropped).toEqual([]);
+  });
+
+  it('come over when only the other one has them, also when nothing is known about the remaining one', () => {
+    for (const target of [custom('a', {}), entry('a')]) {
+      const {result, conflicts} = plan(target, custom('b', {one: textIn('pt', 'velho'), gone: textIn('en', 'x')}));
+      expect([show(result, 'one'), show(result, 'gone'), conflicts]).toEqual([['pt: velho'], ['en: x'], []]);
+    }
+    expect(plan(custom('a', {one: textIn('en', 'old')}), entry('b')).result.customFields).toEqual({texts: {one: textIn('en', 'old')}});
+  });
+
+  it('with room for one text join two languages, each part in its own', () => {
+    const [en, pt] = [custom('a', {one: textIn('en', 'old')}), custom('b', {one: textIn('pt', 'velho')})];
+    const joined = plan(en, pt).result.customFields!.texts.one;
+    expect(Object.keys(joined)).toEqual(['en']);
+    expect(joined.en.spans.map(span => [span.ws, span.text])).toEqual([['en', 'old'], ['en', '; '], ['pt', 'velho']]);
+    const chosen = plan(en, pt, {'entry|custom:one': 'source'});
+    expect(show(chosen.result, 'one')).toEqual(['pt: velho']);
+    expect(chosen.dropped).toMatchObject([{customFieldId: 'one', wsId: 'en', target: 'old', sourceWsId: 'pt'}]);
+    // It is the same in any language
+    expect(plan(en, custom('b', {one: textIn('pt', 'old')}))).toMatchObject({conflicts: [], result: en});
+  });
+
+  it('with room for one text keep the text before a recording, unless the user wants the recording', () => {
+    const [text, recording] = [{one: textIn('en', 'old')}, {one: textIn(audio, 'a.wav')}];
+    for (const [target, source, lost] of [[text, recording, 'source'], [recording, text, 'target']] as const) {
+      const {result, dropped, conflicts} = plan(custom('a', target), custom('b', source));
+      expect(show(result, 'one')).toEqual(['en: old']);
+      expect(dropped).toMatchObject([{[lost]: 'a.wav', both: undefined}]);
+      const chosen = plan(custom('a', target), custom('b', source), {[conflicts[0].key]: lost});
+      expect(show(chosen.result, 'one')).toEqual([`${audio}: a.wav`]);
+      expect(chosen.dropped).toHaveLength(1);
+    }
+    const two = plan(custom('a', recording), custom('b', {one: textIn(audio, 'b.wav')}));
+    expect(show(two.result, 'one')).toEqual([`${audio}: a.wav`]);
+    expect(two.dropped).toMatchObject([{source: 'b.wav'}]);
+  });
+
+  it('of meanings are joined when those are combined, and stay chosen when the words swap', () => {
+    const word = (id: string, text: string) => entry(id, {senses: [sense(`${id}1`, id, {customFields: {texts: {one: textIn('en', text)}}})]});
+    const state = new MergeState(word('a', 'old'), word('b', 'new'), customFields);
+    expect(state.plan.result.senses.map(s => show(s, 'one'))).toEqual([['en: old'], ['en: new']]);
+    state.combine('b1', 'a1');
+    expect(state.plan.result.senses.map(s => show(s, 'one'))).toEqual([['en: old; new']]);
+    state.choose('sense:b1|custom:one', 'source');
+    state.swap();
+    expect(state.plan.result.senses.map(s => [s.id, show(s, 'one')])).toEqual([['b1', ['en: new']]]);
+    expect(mergeRequest(state.plan, state.target).result.senses[0].customFields).toEqual({texts: {one: textIn('en', 'new')}});
+  });
+});
+
 describe('combining meanings', () => {
   const noun = {partOfSpeechId: 'noun'};
   const target = entry('a', {senses: [sense('a1', 'house', {...noun, exampleSentences: [{id: 'e1', senseId: 'a1', sentence: {}, translations: []}]})], variants: [variant('v', 'a', 'a1')]});
@@ -159,15 +224,19 @@ describe('nothing is lost without a word about it', () => {
   const texts = (e: IEntry) => [
     ...Object.values(e.lexemeForm), ...Object.values(e.citationForm), ...Object.values(e.note).map(asString),
     ...e.senses.flatMap(s => [...Object.values(s.gloss), ...Object.values(s.definition).map(asString), ...s.exampleSentences.map(x => x.id), ...s.semanticDomains.map(d => d.code)]),
+    ...[e, ...e.senses].flatMap(o => Object.values(o.customFields?.texts ?? {})).flatMap(texts => Object.values(texts).map(asString)),
   ].flatMap(text => (text ?? '').split('; ')).filter(text => text);
   let seed = 1;
   const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
   const word = () => ['house', 'House', 'home', 'hut; home', 'casa', '', ''][random(7)];
+  const randomCustom = () => random(4) ? {texts: {
+    ...random(2) && {one: textIn(['en', 'pt', 'en-Zxxx-x-audio'][random(3)], word() || 'house')}, ...random(2) && {many: {...textIn('en', word()), ...textIn('pt', word())}},
+  }} : undefined;
   function randomEntry(id: string): IEntry {
     return entry(id, {
-      lexemeForm: {seh: ['nyumba', 'Nyumba', 'nyumbà', ''][random(4)], ny: word()}, citationForm: {seh: word()}, note: {en: rich(word()), pt: rich(word())},
+      lexemeForm: {seh: ['nyumba', 'Nyumba', 'nyumbà', ''][random(4)], ny: word()}, citationForm: {seh: word()}, note: {en: rich(word()), pt: rich(word())}, customFields: randomCustom(),
       senses: Array.from({length: random(4)}, (_, i) => sense(`${id}${i}`, word(), {
-        definition: {en: rich(word())}, partOfSpeechId: [undefined, 'noun', 'verb'][random(3)],
+        definition: {en: rich(word())}, customFields: randomCustom(), partOfSpeechId: [undefined, 'noun', 'verb'][random(3)],
         exampleSentences: random(2) ? [{id: `ex-${id}${i}`, senseId: `${id}${i}`, sentence: {}, translations: []}] : [],
         semanticDomains: random(2) ? [{id: `d${random(3)}`, code: `${random(3)}`, name: {}, abbreviation: {}, description: {}, predefined: true}] : [],
       })),
@@ -179,9 +248,9 @@ describe('nothing is lost without a word about it', () => {
       const [a, b] = [randomEntry('a'), randomEntry('b')];
       const ids = [...a.senses, ...b.senses].map(s => s.id).sort(() => random(3) - 1);
       const groups = [ids.splice(0, random(4)), ids.splice(0, random(3))];
-      const first = planMerge(a, b, {groups});
+      const first = planMerge(a, b, {groups, customFields});
       const choices = Object.fromEntries(first.conflicts.map(c => [c.key, (['target', 'source', 'both'] as const)[random(3)]]));
-      const plan = planMerge(a, b, {groups, choices});
+      const plan = planMerge(a, b, {groups, choices, customFields});
       // Joining keeps one of two parts that differ only in case; the screen shows the joined text
       const after = new Set([...texts(plan.result), ...plan.dropped.flatMap(d => `${d.target}; ${d.source}`.split('; '))].map(t => t.toLowerCase()));
       for (const text of [...texts(a), ...texts(b)].map(t => t.trim().toLowerCase())) {

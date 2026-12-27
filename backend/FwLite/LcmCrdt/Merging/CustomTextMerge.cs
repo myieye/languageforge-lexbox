@@ -11,26 +11,29 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
 {
     private readonly Dictionary<Guid, CustomFieldDefinition> _fields = fields.Where(f => f.IsText).ToDictionary(f => f.Id);
 
-    public IEnumerable<IChange> MergeEntries(EntryContents contents, Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses)
+    public IEnumerable<IChange> MergeEntries(EntryContents contents, Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses, bool areChosen)
     {
         var entries = contents.Entries.ToDictionary(e => e.Id);
-        foreach (var change in Changes(entries[target.Id], [entries[source.Id]], target, result)) yield return change;
+        foreach (var change in Changes(entries[target.Id], [entries[source.Id]], target, result, areChosen && source.CustomFields is not null)) yield return change;
 
         var into = EntryMerge.InOrder(contents.Senses, source.Id).ToLookup(s => combinedSenses?.TryGetValue(s.Id, out var id) is true ? id : (Guid?)null);
         foreach (var sense in into[null])
         {
             var before = target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id);
             var after = before is null ? null : result.Senses.FirstOrDefault(s => s.Id == sense.Id);
-            foreach (var change in Changes(sense, into[sense.Id], before, after)) yield return change;
+            var sawAll = into[sense.Id].All(merged => target.Senses.Concat(source.Senses).Any(s => s.Id == merged.Id && s.CustomFields is not null));
+            foreach (var change in Changes(sense, into[sense.Id], before, after, areChosen && sawAll)) yield return change;
         }
     }
 
     /// <param name="before">the remaining one as the user saw it</param>
     /// <param name="chosen">what the user made of that. A text that is the same as before wasn't chosen</param>
-    private IEnumerable<IChange> Changes<T>(T into, IEnumerable<T> merged, T? before, T? chosen) where T : class, IObjectWithId, IHasCustomFields
+    /// <param name="areChosen">the user saw the texts of the merged ones too, so what isn't in <paramref name="chosen"/> goes</param>
+    private IEnumerable<IChange> Changes<T>(T into, IEnumerable<T> merged, T? before, T? chosen, bool areChosen) where T : class, IObjectWithId, IHasCustomFields
     {
         var texts = into.CustomFields?.Copy() ?? new();
-        foreach (var other in merged)
+        if (before?.CustomFields is null || chosen?.CustomFields is null) areChosen = false;
+        foreach (var other in areChosen ? [] : merged)
         {
             foreach (var (fieldId, otherTexts) in other.CustomFields?.Texts ?? [])
             {

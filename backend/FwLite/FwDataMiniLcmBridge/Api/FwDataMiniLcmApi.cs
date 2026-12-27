@@ -2152,7 +2152,7 @@ public partial class FwDataMiniLcmApi(
         foreach (var variantRef in variantRefs) DeleteIfEmpty(variantRef);
     }
 
-    public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
     {
         if (source.Id == target.Id) throw new ArgumentException("An entry can't be merged into itself", nameof(source));
         var (lexSource, lexTarget) = (FindEntry(source.Id), FindEntry(target.Id));
@@ -2168,6 +2168,7 @@ public partial class FwDataMiniLcmApi(
             SenseSync.SenseDiffToUpdate(before, sense)?.Apply(chosenSense);
             if (before.PartOfSpeechId != sense.PartOfSpeechId) chosenSense.PartOfSpeechId = sense.PartOfSpeechId;
         }
+        var chosenCustomTexts = customTextsChosen ? ChosenCustomTexts(source, target, result, combinedSenses, chosen) : [];
         try
         {
             UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge Entries",
@@ -2176,11 +2177,11 @@ public partial class FwDataMiniLcmApi(
                 () =>
                 {
                     new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen);
-                    WriteCustomFieldTexts(lexTarget, CustomFieldValues.Diff(target.CustomFields, result.CustomFields));
+                    WriteCustomTexts(lexTarget, target, result);
                     foreach (var sense in result.Senses)
                     {
                         if (target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id) is { } before && SenseRepository.TryGetObject(sense.Id, out var lexSense))
-                            WriteCustomFieldTexts(lexSense, CustomFieldValues.Diff(before.CustomFields, sense.CustomFields));
+                            WriteCustomTexts(lexSense, before, sense);
                     }
                 });
         }
@@ -2191,10 +2192,43 @@ public partial class FwDataMiniLcmApi(
         }
         return Task.FromResult(FromLexEntry(lexTarget));
 
+        // FieldWorks' merge has added the texts of the other one by now
+        void WriteCustomTexts(ICmObject obj, IHasCustomFields before, IHasCustomFields after) => WriteCustomFieldTexts(obj, chosenCustomTexts.TryGetValue(obj.Guid, out var all)
+            ? CustomFieldValues.Diff(ReadCustomFields(obj), all)
+            : CustomFieldValues.Diff(before.CustomFields, after.CustomFields));
+
         ILexEntry FindEntry(Guid id) => EntriesRepository.TryGetObject(id, out var entry) ? entry : throw NotFoundException.ForType<Entry>(id);
         ILexSense FindSense(Guid id) => SenseRepository.TryGetObject(id, out var sense) && (sense.Entry == lexSource || sense.Entry == lexTarget)
             ? sense
             : throw NotFoundException.ForType<Sense>(id);
+    }
+
+    /// <summary>All custom texts of the remaining entry and senses, by their id. Only of those where the user saw the texts of everything that is merged</summary>
+    /// <param name="current">the entry and all senses as they are before the merge</param>
+    private Dictionary<Guid, CustomFieldValues> ChosenCustomTexts(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses, Entry current)
+    {
+        var fields = GetCustomFieldDefinitions().ToBlockingEnumerable().Where(f => f.IsText).ToDictionary(f => f.Id);
+        var shown = target.Senses.Concat(source.Senses).ToDictionary(s => s.Id);
+        Dictionary<Guid, CustomFieldValues> chosen = [];
+        Add(target.Id, current.CustomFields, target.CustomFields, result.CustomFields, [source.CustomFields]);
+        foreach (var sense in result.Senses)
+        {
+            if (!shown.TryGetValue(sense.Id, out var before)) continue;
+            var merged = combinedSenses?.Where(c => c.Value == sense.Id).Select(c => shown.GetValueOrDefault(c.Key)?.CustomFields) ?? [];
+            Add(sense.Id, current.Senses.Find(s => s.Id == sense.Id)?.CustomFields, before.CustomFields, sense.CustomFields, merged);
+        }
+        return chosen;
+
+        void Add(Guid id, CustomFieldValues? now, CustomFieldValues? before, CustomFieldValues? after, IEnumerable<CustomFieldValues?> merged)
+        {
+            if (now is null || before is null || after is null || merged.Contains(null)) return;
+            var texts = now.Copy();
+            foreach (var (fieldId, ws, text) in CustomFieldValues.Diff(before, after))
+            {
+                if (fields.TryGetValue(fieldId, out var field)) texts.SetText(field, ws, text);
+            }
+            chosen[id] = texts;
+        }
     }
 
     /// <param name="result">the texts and part of speech that the remaining sense gets</param>

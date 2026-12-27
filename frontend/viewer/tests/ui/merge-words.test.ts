@@ -336,6 +336,35 @@ test('is not offered when it is switched off or the project is read-only', async
   }
 });
 
+test('custom fields are joined, or listed when they are not kept', async ({page}) => {
+  const audio = 'seh-Zxxx-x-audio';
+  const custom = (note: object, source: object) => ({customFields: {texts: {'field-note': note, 'field-source': source}}});
+  const [stays, goes] = words();
+  await start(page, [
+    {...stays, ...custom(rich('en', 'heard in the market'), rich('en', 'book'))},
+    {...goes, ...custom(rich('en', 'heard at home'), rich(audio, 'sil-media://x/recording'))},
+  ] as IEntry[]);
+  await page.evaluate(() => {
+    const field = (id: string, type: string, label: string) => ({id, type, label, name: label, class: 'LexEntry', wsSelector: -1, valuesAreSynced: true});
+    window.__PLAYWRIGHT_UTILS__.setCustomFields([field('field-note', 'MultiUnicode', 'Fieldwork'), field('field-source', 'String', 'Source')]);
+  });
+  await openMerge(page);
+
+  await expect(page.getByTestId('merge-preview')).toContainText('Fieldwork heard in the market; heard at home');
+  await expect(page.getByTestId('merge-preview')).toContainText('Source book');
+  const lost = page.getByTestId('merge-lost');
+  await expect(lost.getByRole('listitem')).toHaveCount(1);
+  await expect(lost).toContainText('Source');
+  await expect(lost.locator('.line-through')).toHaveText('Recording');
+
+  await page.locator('[data-merge-choice="entry|custom:field-note|en"]').getByRole('radio', {name: 'heard at home kalumba₂'}).click();
+  await expect(lost.locator('.line-through')).toHaveText(['heard in the market', 'Recording']);
+  await mergeButton(page).click();
+  await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeVisible();
+  const {texts} = (await getEntry(page, STAYS))!.customFields!;
+  expect(texts).toEqual({'field-note': rich('en', 'heard at home'), 'field-source': rich('en', 'book')});
+});
+
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 780}});
 

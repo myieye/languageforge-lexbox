@@ -187,9 +187,11 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         };
     }
 
-    /// <summary>FieldWorks joins them. What the user changed in the result wins, as for the other texts</summary>
-    [Fact]
-    public async Task ACustomText_CanBeChosen()
+    /// <summary>FieldWorks joins them. What the user changed in the result wins, as for the other texts. If the user saw them all, nothing else is added</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACustomText_CanBeChosen(bool sawAll)
     {
         FwDataApi.ReadCustomFieldValues = true;
         var metaData = Create<IFwMetaDataCacheManaged>();
@@ -205,14 +207,13 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         }
         await Reload();
 
-        var merged = await Merge(result =>
-        {
-            result.CustomFields!.Texts[chosen]["en"] = new RichString("three", "en");
-            result.Senses[0].CustomFields!.Texts.Remove(ofSense);
-        }, (Source.Senses[0], Target.Senses[0]));
+        var result = Target.Copy();
+        result.CustomFields!.Texts[chosen]["en"] = new RichString("three", "en");
+        result.Senses[0].CustomFields!.Texts.Remove(ofSense);
+        var merged = await Api.MergeEntries(Source, Target, result, new Dictionary<Guid, Guid> { [Source.Senses[0].Id] = Target.Senses[0].Id }, sawAll);
 
         merged.CustomFields!.Texts.ToDictionary(t => t.Key, t => t.Value["en"].GetPlainText()).Should()
-            .Equal(new Dictionary<Guid, string> { [chosen] = "three", [joined] = "two one" });
+            .Equal(new Dictionary<Guid, string> { [chosen] = "three", [joined] = sawAll ? "two" : "two one" });
         merged.Senses[0].CustomFields!.Texts.Should().BeEmpty();
     }
 
