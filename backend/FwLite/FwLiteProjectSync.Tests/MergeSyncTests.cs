@@ -1435,6 +1435,30 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         text.GetPlainText().Split([' ', ';'], StringSplitOptions.RemoveEmptyEntries).Order().Should().Equal("one", "two");
     }
 
+    /// <summary>Lite wrote the first text of A, and joined it in its own way when it merged the two. FieldWorks merged them as well, without knowing any text</summary>
+    [Theory, InlineData("cat, dog"), InlineData("cat dog")]
+    public async Task MergedOnBothSides_AFirstTextThatLiteJoined_IsThereOnce(string joined)
+    {
+        foreach (var name in new[] { "A", "B" })
+        {
+            await Edit(FwData, name, e =>
+            {
+                e.Senses[0].Gloss.Values.Remove("en");
+                e.Senses[0].Definition["en"] = NoteText("the same");
+            });
+        }
+        await Sync();
+
+        await Edit(Crdt, "A", e => (e.Note["en"], e.Senses[0].Gloss["en"]) = (NoteText("dog"), "dog"));
+        await MergeInLite("A", "B", result => (result.Note["en"], result.Senses[0].Gloss["en"]) = (NoteText(joined), joined), ("a1", "b1"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await SyncTwice();
+
+        var b = await Entry(FwData, "B");
+        b.Note["en"].GetPlainText().Should().Be(joined);
+        b.Senses.Single(s => s.Id == Id("b1")).Gloss["en"].Should().Be(joined);
+    }
+
     /// <summary>Lite merged A into C and that into B, so the texts of both sides are joined ones, in another order</summary>
     [Theory, InlineData("A", "B"), InlineData("B", "A")]
     public async Task MergedThroughAThirdWord_NoTextIsThereTwice(string source, string into)
