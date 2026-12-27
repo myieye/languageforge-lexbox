@@ -86,6 +86,24 @@ test.describe('Long select paging', () => {
     });
   }
 
+  test('arrow keys pressed while the next page loads keep the highlighted option in view', async ({page}) => {
+    await projectPage.entriesList.entryRows.filter({hasNotText: 'Add to dictionary'}).first().click();
+    await page.locator('[data-field-id="semanticDomains"]').getByRole('combobox').click();
+    const options = page.getByRole('option');
+    await expect(options).toHaveCount(30);
+    // Frames as slow as on a busy phone, so the key presses come before the scroll position is restored
+    await page.evaluate(() => {
+      const original = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) => window.setTimeout(() => original(callback), 1000);
+    });
+    await page.keyboard.press('End');
+    await expect(options).toHaveCount(60);
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+    await expect(options.nth(32)).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(1500);
+    await expect(options.nth(32)).toBeInViewport({ratio: 1});
+  });
+
   test('single-select opens around a deep value and loads more below it', async ({page}) => {
     await page.getByRole('button', {name: 'Toggle filters'}).click();
     await page.getByRole('combobox').filter({hasText: 'Any semantic domain'}).click();
