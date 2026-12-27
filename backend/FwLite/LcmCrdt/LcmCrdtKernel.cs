@@ -318,10 +318,8 @@ public static class LcmCrdtKernel
             .Add<Sense>(builder =>
             {
                 builder.Ignore(s => s.MergedIntoId).Ignore(s => s.MergedInCommitId);
-                builder.HasMany<ComplexFormComponent>()
-                    .WithOne()
-                    .HasForeignKey(c => c.ComponentSenseId)
-                    .OnDelete(DeleteBehavior.NoAction);
+                // No key for ComplexFormComponent.ComponentSenseId: a newer app can create a sense in a way that this one can't
+                // read and then link it, and a key would fail the whole sync. The other references are null or deleted then.
                 builder.HasMany<Variant>()
                     .WithOne()
                     .HasForeignKey(v => v.MainSenseId)

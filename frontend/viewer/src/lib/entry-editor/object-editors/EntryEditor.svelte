@@ -11,6 +11,10 @@
     onchange?: (changed: { entry: IEntry, sense?: ISense, example?: IExampleSentence }) => void;
     ondelete?: (deleted: { entry: IEntry, sense?: ISense, example?: IExampleSentence }) => void;
     ref?: HTMLElement | null;
+    /** Scrolls to this sense and highlights it, as soon as the entry has it */
+    senseIdToShow?: string;
+    /** Without an element when the view hides it */
+    onsenseshown?: (element?: Element) => void;
   };
 </script>
 <script lang="ts">
@@ -52,6 +56,8 @@
     canAddExample = true,
     onchange,
     ondelete,
+    senseIdToShow,
+    onsenseshown,
   }: Props = $props();
 
   const dialogService = useDialogsService();
@@ -233,6 +239,7 @@
       // wait for rendering
       setTimeout(() => {
         const newEntityElem = editorElem?.querySelector('.highlight');
+        if (highlighted?.entity.id === senseIdToShow) onsenseshown?.(newEntityElem ?? undefined);
         if (newEntityElem) {
           const _isBottomInViewport = isBottomInView(newEntityElem);
           const _isTopInViewport = isTopInView(newEntityElem);
@@ -245,6 +252,11 @@
         }
       });
     }
+  });
+
+  const senseToShow = $derived(senseIdToShow && entry.senses.find(({id}) => id === senseIdToShow));
+  watch(() => senseToShow, () => {
+    if (senseToShow) highlighted = {entity: senseToShow};
   });
 
   function isBottomInView(element: Element): boolean {

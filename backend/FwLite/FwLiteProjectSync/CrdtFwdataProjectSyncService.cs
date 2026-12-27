@@ -29,9 +29,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return (DryRunSyncResult)await Sync(crdtApi, fwdataApi, projectSnapshot, true);
     }
 
-    /// <param name="beforeSave">Called when everything is merged, before FwData is saved. Not called in a dry run.</param>
+    /// <param name="beforeSave">
+    /// Called when everything is merged, before FwData is saved. Not called in a dry run.
+    /// Gets what belongs in <see cref="ProjectSnapshot.LexemeForms"/> of the next snapshot.
+    /// </param>
     public virtual async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
-        Func<Task>? beforeSave = null)
+        Func<LexemeFormRecord, Task>? beforeSave = null)
     {
         return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot, beforeSave);
     }
@@ -46,7 +49,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot: null);
     }
 
-    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot, Func<Task>? beforeSave = null)
+    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot, Func<LexemeFormRecord, Task>? beforeSave = null)
     {
         using var activity = FwLiteProjectSyncActivitySource.Value.StartActivity();
         if (crdtApi is not CrdtMiniLcmApi crdt) // maybe the argument type should be changed?
@@ -75,6 +78,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             throw new InvalidOperationException("Project sync state does not match presence of snapshot.");
         }
 
+        await ServerNeedsUpdateException.ThrowIfNeeded(crdt);
         await VerifyWritingSystemCodes(crdtApi, fwdata, projectSnapshot);
 
         await using var crdtCopy = dryRun ? await crdtProjectsService.OpenTempProjectCopy(crdt.Project) : null;
@@ -116,14 +120,17 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             }
         }
 
+        var swaps = new LexemeFormSwaps(crdt, crdtApi, fwdata, fwdataApi as RecordingMiniLcmApi, logger);
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, crdt, fwdata);
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, crdt, fwdata, swaps);
         syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + repairedLinks };
 
         if (!dryRun)
         {
-            if (beforeSave is not null) await beforeSave();
+            // a Harmony sync could have brought one in the meantime
+            await ServerNeedsUpdateException.ThrowIfNeeded(crdt);
+            if (beforeSave is not null) await beforeSave(swaps.GetRecord());
             fwdata.Save();
             return syncResult;
         }
@@ -184,6 +191,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <item>Custom field definitions come first, one way: the sync stops there if it would delete texts in FwData.</item>
     /// <item>Per collection, FieldWorks's changes go to the CRDT first. The CRDT is read again after that, or the second diff would undo them.</item>
     /// <item>What entries refer to is synced before the entries, and only then are the entries read: deleting a type takes it off them.</item>
+    /// <item>Swapped lexeme forms come before the entries are read, because corrections of an earlier form are written to FwData there.</item>
     /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
     /// <item>Merges of entries and senses are repeated on the other side, not synced as moves and deletes: FieldWorks's before the first diff,
     /// and those of the CRDT between the two diffs, because until then only the CRDT knows where what FieldWorks changed goes.</item>
@@ -191,7 +199,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <item>Reversal entries come last, one way: by then FieldWorks has unlinked the senses that were deleted in FW Lite.</item>
     /// </list>
     /// </remarks>
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata)
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, LexemeFormSwaps swaps)
     {
         // First, because everything else writes to FwData, and this stops the sync if it would delete texts there
         var (customFields, crdtChanges) = await CustomFieldsSync.Start(crdtApi, fwdataApi, projectSnapshot, logger);
@@ -233,6 +241,11 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         {
             Entries = ClearDeletedPartsOfSpeech(projectSnapshot.Entries, await fwdataApi.GetPartsOfSpeech().Select(p => p.Id).ToHashSetAsync())
         };
+
+        var (snapshotEntries, swapChanges) = await swaps.Sync(projectSnapshot);
+        projectSnapshot = projectSnapshot with { Entries = snapshotEntries };
+        crdtChanges += swapChanges.CrdtChanges;
+        fwdataChanges += swapChanges.FwdataChanges;
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNeverUploadedMedia());

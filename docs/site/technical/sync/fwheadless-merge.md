@@ -91,6 +91,14 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 | In FieldWorks Lite only | Lite value wins (arrives in FwData via step 2) |
 | On both sides | **FieldWorks Classic value wins** |
 
+**When FieldWorks swaps a lexeme form.** "Swap Lexeme Form with Allomorph" makes another object the lexeme form, but FieldWorks Lite
+only stores the lexeme form's text, not which form it is. So the snapshot also has the id of each word's lexeme form. Before the entries are
+compared, [the merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/LexemeFormSwaps.cs)
+goes through the history of each word that was ever swapped. A correction that was typed while the old form was on the screen goes to that
+form, which is an allomorph now, and FieldWorks Lite shows the new lexeme form again. If FieldWorks changed or deleted the old form too, that
+stays, and the correction is only in the word's history. FieldWorks Lite notes in the commit what was on the screen. If that fits more than one form,
+the correction is only in the history too. For an edit from a version that doesn't note it, only its time counts.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
 variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
 are two-phase for the same reason: links between entries come last, and removed links go before new ones. Before the diff, component links whose sense was moved on another device are put on the sense's current entry, so that deleting the old entry doesn't take them along. A variant link to a sense stores only the sense, so it needs no such step. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
@@ -271,6 +279,12 @@ button for it.
 else. Otherwise the next Send/Receive would write the old file over what FieldWorks users have sent. The same goes for a
 Send/Receive that failed on the way. If FieldWorks users have upgraded the project to a newer data model since, such a
 project can't sync until FwHeadless supports that model.
+
+**Changes from a newer app.** FwHeadless keeps a change that it can't read, like an app does, but doesn't merge the
+project until it is updated: what the change did looks undone in its copy, so the merge would undo it in FieldWorks. The job
+ends with `UnableToSync` and says that Lexbox needs an update. FieldWorks' side isn't written, and the first sync after the
+update brings everything over. Only an update that knows the change ends this; an admin can't unblock it. FwHeadless's log
+names the change, its commit and its model version.
 
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data. When FieldWorks users have upgraded

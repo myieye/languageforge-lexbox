@@ -4,6 +4,10 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using FwLiteProjectSync.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MiniLcm;
+using MiniLcm.Models;
+using SIL.Harmony.Config;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -12,13 +16,15 @@ public class ProjectSnapshotSerializationTests
     private const string LiveSnapshotName = "sena-3-live_snapshot.verified.txt";
 
     private readonly ProjectSnapshotService snapshotService;
+    private readonly HarmonyConfig harmonyConfig;
 
     public ProjectSnapshotSerializationTests()
     {
         var crdtServices = new ServiceCollection()
             .AddSyncServices(nameof(ProjectSnapshotSerializationTests));
-        snapshotService = crdtServices.BuildServiceProvider()
-            .GetRequiredService<ProjectSnapshotService>();
+        var services = crdtServices.BuildServiceProvider();
+        snapshotService = services.GetRequiredService<ProjectSnapshotService>();
+        harmonyConfig = services.GetRequiredService<IOptions<HarmonyConfig>>().Value;
     }
 
     public static IEnumerable<object[]> GetFrozenSena3SnapshotNames()
@@ -62,6 +68,28 @@ public class ProjectSnapshotSerializationTests
                 $"If the model changed, update the file with {nameof(Sena3SyncTests)}.{nameof(Sena3SyncTests.LiveSena3Sync)}. " +
                 "If a property was renamed, moved or retyped, first freeze the old format (backend/FwLite/AGENTS.md, Verify snapshots).");
         }
+    }
+
+    /// <summary>As <see cref="ProjectSnapshot"/> was before it had <see cref="ProjectSnapshot.LexemeForms"/></summary>
+    private record OldProjectSnapshot(Entry[] Entries, WritingSystems WritingSystems);
+
+    [Fact]
+    public async Task AnOlderVersionReadsASnapshotWithLexemeForms_AndWritesOneThatWeRead()
+    {
+        var project = new FwDataProject(nameof(AnOlderVersionReadsASnapshotWithLexemeForms_AndWritesOneThatWeRead), Path.Combine(".", nameof(ProjectSnapshotSerializationTests)));
+        var path = ProjectSnapshotService.SnapshotPath(project);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var (entry, form, oldForm, commit) = (new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "sang" } }, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var record = new LexemeFormRecord(new() { [entry.Id] = form }, [oldForm],
+            new() { [entry.Id] = new([new(oldForm, null), new(form, commit)], new() { [oldForm] = new() { ["en"] = "sing" } }, [commit]) });
+        await ProjectSnapshotService.SaveProjectSnapshot(project, ProjectSnapshot.Empty with { Entries = [entry], LexemeForms = record });
+        (await snapshotService.GetProjectSnapshot(project))!.LexemeForms.Should().BeEquivalentTo(record);
+
+        var old = JsonSerializer.Deserialize<OldProjectSnapshot>(await File.ReadAllTextAsync(path), harmonyConfig.JsonSerializerOptions)!;
+        old.Entries.Should().ContainSingle().Which.LexemeForm["en"].Should().Be("sang");
+
+        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(old));
+        (await snapshotService.GetProjectSnapshot(project))!.LexemeForms.Should().BeNull();
     }
 
     private static FwDataProject CopySnapshotToProject(string relativeSourcePath, [CallerMemberName] string fwDataProjectName = "")

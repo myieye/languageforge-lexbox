@@ -35,7 +35,7 @@ public class SyncSaveTests : IAsyncLifetime
         // the import has stopped it already, but usually a project is loaded anew for each sync
         AutoSaveTimer().Start();
 
-        var result = await _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot, beforeSave: async () =>
+        var result = await _fixture.SyncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot, beforeSave: async _ =>
         {
             (await _fixture.FwDataApi.GetEntry(entry.Id)).Should().NotBeNull("the merge should be done");
             unsaved = _fixture.FwDataApi.Cache.ServiceLocator.GetInstance<IUndoStackManager>().HasUnsavedChanges;

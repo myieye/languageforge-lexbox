@@ -350,7 +350,7 @@ public class SyncWorker(
             fwdataApi.ProjectId,
             config.Value.LexboxUrl);
 
-        var miniLcmApi = await services.OpenCrdtProject(crdtProject);
+        var miniLcmApi = (CrdtMiniLcmApi)await services.OpenCrdtProject(crdtProject);
         var crdtSyncService = services.GetRequiredService<CrdtSyncService>();
 
         // If the last merge was successful, we can sync the Harmony project, otherwise we risk pushing a partial sync
@@ -363,7 +363,16 @@ public class SyncWorker(
         {
             if (await PublishAndFinish(sentMerge, fwDataProject) is { } failure) return failure;
         }
-        if (syncMedia) await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
+        // The sync service checks this too. But also the media sync can delete what only looks unused
+        var skippedChange = await miniLcmApi.FindSkippedChange();
+        if (skippedChange is null)
+        {
+            if (syncMedia) await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
+        }
+        else if (!onlyHarmony)
+        {
+            return ServerNeedsUpdate(new ServerNeedsUpdateException(skippedChange));
+        }
 
         if (onlyHarmony)
         {
@@ -384,6 +393,10 @@ public class SyncWorker(
         {
             activity?.SetStatus(ActivityStatusCode.Error, e.Message);
             return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
+        }
+        catch (ServerNeedsUpdateException e)
+        {
+            return ServerNeedsUpdate(e);
         }
 
         activity?.SetStatus(result.Error is null ? ActivityStatusCode.Ok : ActivityStatusCode.Error, result.Error ?? "Sync finished");
@@ -423,9 +436,10 @@ public class SyncWorker(
     {
         var result = await syncService.Import(crdtApi, fwdataApi);
         logger.LogInformation("Import result, CrdtChanges: {CrdtChanges}", result.CrdtChanges);
+        var lexemeForms = new LexemeFormRecord(fwdataApi.GetLexemeFormIds(), fwdataApi.GetAllomorphIds(), []);
         await fwDataFactory.CloseSavedProjectAsync(fwdataApi.Project);
         // Before the Harmony sync, which could pull changes that aren't in FwData
-        await projectSnapshotService.RegenerateProjectSnapshot(crdtApi, fwdataApi.Project, keepBackup: false);
+        await projectSnapshotService.RegenerateProjectSnapshot(crdtApi, fwdataApi.Project, keepBackup: false, lexemeForms);
         await services.GetRequiredService<CrdtSyncService>().SyncHarmonyProject();
         return new SyncJobResult(result);
     }
@@ -447,7 +461,7 @@ public class SyncWorker(
         {
             using var stampFieldWorks = StampFieldWorks(fork.Services);
             result = await syncService.Sync(fork.Api, fwdataApi, projectSnapshot,
-                beforeSave: async () => pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi));
+                beforeSave: async lexemeForms => pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi, lexemeForms));
 
             logger.LogInformation("Sync result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}", result.CrdtChanges, result.FwdataChanges);
 
@@ -499,6 +513,15 @@ public class SyncWorker(
         pendingMerge = await pendingMergeService.MarkSent(fwDataProject, pendingMerge);
 
         return await PublishAndFinish(pendingMerge, fwDataProject) ?? new SyncJobResult(result);
+    }
+
+    private SyncJobResult ServerNeedsUpdate(ServerNeedsUpdateException e)
+    {
+        logger.LogError(e, "Project {ProjectId} wasn't merged: {ChangeType} in commit {CommitId} was written with model version {AuthoredModelVersion}, which this server can't read",
+            projectId, e.Change.ChangeType, e.Change.CommitId, e.Change.AuthoredModelVersion);
+        Activity.Current?.SetStatus(ActivityStatusCode.Error, "FwHeadless is older than an app");
+        // apps that are already out fail on a status they don't know, but show the text of this one
+        return new SyncJobResult(SyncJobStatusEnum.UnableToSync, e.Message);
     }
 
     private void DeleteUnrecordedMerge(FwDataProject fwDataProject)

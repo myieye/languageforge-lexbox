@@ -38,6 +38,12 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         return SnapshotWorker.ReplayCommits(baseline, commits, Config, logger);
     }
 
+    /// <inheritdoc cref="SnapshotWorker.FindSkippedChange"/>
+    public Task<SkippedChange?> FindSkippedChange(ISnapshotView baseline, SortedSet<Commit> commits)
+    {
+        return SnapshotWorker.FindSkippedChange(baseline, commits, Config, logger);
+    }
+
     /// <summary>
     /// Rebuilds every snapshot the window covers by replaying its commits onto the state it resumes from.
     /// A window resuming from nothing rebuilds all of history.
@@ -78,6 +84,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         var replay = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, commitsToApply, Config, logger, policy);
         var restored = await RestoredSnapshots(baseline, rewoundIds, replay);
         await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, restored, PreBatchSnapshots(replay, rewound));
+        await repo.RememberSkipped(replay.FirstSkipped);
     }
 
     /// <summary>
@@ -127,6 +134,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         await repo.DeleteSnapshotsAndProjectedTables();
         var index = new SnapshotIndex();
         List<Guid> entityIds = [];
+        SkippedChange? firstSkipped = null;
         ISnapshotView baseline = EmptySnapshotView.Instance;
         await foreach (var commits in repo.WholeHistoryInBatches(batchChanges))
         {
@@ -136,11 +144,13 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
             foreach (var snapshot in replay.Snapshots) index.Add(snapshot);
             //an entity the baseline doesn't have is new, and the replay lists them in the order it first touched them
             entityIds.AddRange(replay.BaselineSnapshots.Where(e => e.Value is null).Select(e => e.Key));
+            firstSkipped ??= replay.FirstSkipped;
             repo.ClearChangeTracker();
             baseline = repo.CurrentSnapshotView(index);
         }
 
         await repo.ProjectCurrentSnapshots(entityIds);
+        await repo.RememberSkipped(firstSkipped);
     }
 
     /// <summary>

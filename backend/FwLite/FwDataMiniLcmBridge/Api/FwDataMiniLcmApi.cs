@@ -66,6 +66,7 @@ public partial class FwDataMiniLcmApi(
     private ILexSenseFactory LexSenseFactory => Cache.ServiceLocator.GetInstance<ILexSenseFactory>();
     private ILexExampleSentenceFactory LexExampleSentenceFactory => Cache.ServiceLocator.GetInstance<ILexExampleSentenceFactory>();
     private ICmPictureFactory LcmPictureFactory => Cache.ServiceLocator.GetInstance<ICmPictureFactory>();
+    private IMoFormRepository FormRepository => Cache.ServiceLocator.GetInstance<IMoFormRepository>();
     private IMoMorphTypeRepository MorphTypeRepository => Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>();
     private IPartOfSpeechRepository PartOfSpeechRepository => Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>();
     private IReversalIndexEntryRepository ReversalIndexEntryRepository => Cache.ServiceLocator.GetInstance<IReversalIndexEntryRepository>();
@@ -2129,6 +2130,24 @@ public partial class FwDataMiniLcmApi(
             });
         return await GetEntry(after.Id) ?? throw new NullReferenceException("unable to find entry with id " + after.Id);
     }
+
+    /// <summary>The id of the lexeme form by entry id, without entries that have none</summary>
+    public Dictionary<Guid, Guid> GetLexemeFormIds() => EntriesRepository.AllInstances()
+        .Where(e => e.LexemeFormOA is not null)
+        .ToDictionary(e => e.Guid, e => e.LexemeFormOA.Guid);
+
+    /// <summary>The ids of all allomorphs of all entries, without the lexeme forms</summary>
+    public Guid[] GetAllomorphIds() => [.. EntriesRepository.AllInstances().SelectMany(e => e.AlternateFormsOS).Select(f => f.Guid)];
+
+    /// <summary>The texts of a lexeme form or allomorph, null if it doesn't exist</summary>
+    public MultiString? GetFormText(Guid formId) =>
+        FormRepository.TryGetObject(formId, out var form) ? FromLcmMultiString(form.Form) : null;
+
+    public void SetFormText(Guid formId, WritingSystemId ws, string text) =>
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update form",
+            "Revert form",
+            Cache.ServiceLocator.ActionHandler,
+            () => FormRepository.GetObject(formId).Form.SetString(this, ws, text));
 
     public Task DeleteEntry(Guid id)
     {
