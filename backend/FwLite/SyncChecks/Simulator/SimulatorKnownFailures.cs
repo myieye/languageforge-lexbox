@@ -29,14 +29,6 @@ public static class SimulatorKnownFailures
         EmptyAfterMerge(World.AfterCrash, KilledMergeScenarios.Killed(sent: false), 1),
         EmptyAfterMerge(World.AfterCrash, KilledMergeScenarios.Killed(sent: true)),
         EmptyAfterMerge(World.AfterFailedMerge, KilledMergeScenarios.KilledInSendReceive(afterAFailedOne: true), 1),
-        new(FindingKind.EqualOrder, "LexEntry.(order)", KnownFailure.NoIssueFound,
-            """
-            An FwLite user moves the last sense to the top, and a FLEx user adds one at the end at the same time. Sync puts the new sense after the one that used to be last,
-            and OrderPicker gives it that one's position plus 1, which another sense already has. So chance decides whether it ends up before or behind that one, but on every device alike.
-            """)
-        {
-            Scenarios = new Dictionary<string, int> { [nameof(MergeScenarios.ThreePeopleChangeTheSameLists)] = 1 },
-        },
     ];
 
     private static KnownFailure KilledWhileNoting(FindingKind kind, string subject, int count) => new(kind, subject, KnownFailure.NoIssueFound,
