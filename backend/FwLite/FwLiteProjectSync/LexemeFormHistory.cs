@@ -28,7 +28,6 @@ internal class LexemeFormHistory
         public MorphTypeKind MorphType { get; set; } = MorphTypeKind.Stem;
         /// <summary>All that anyone can have seen</summary>
         public List<MultiString> Shown { get; } = [];
-        public bool HasShown(WritingSystemId ws, string text) => Shown.Any(s => AreEqual(s[ws], text));
     }
 
     private readonly LexemeFormPeriod[] _periods;
@@ -107,17 +106,25 @@ internal class LexemeFormHistory
     private void Create(CreateEntryChange create, int period)
     {
         var texts = create.LexemeForm ?? new();
-        var formId = FindForm(period, texts, form => texts.Values.Any(t => t.Value != "" && form.HasShown(t.Key, t.Value)));
+        var targets = texts.Values.Where(t => t.Value != "").ToDictionary(t => t.Key, t => FindForm(period, texts, t.Key.Code));
+        Guid[] formIds = targets.Count == 0 ? [_periods[period].FormId] : [.. targets.Values.Distinct()];
+
         _overwritten.Clear();
-        if (formId != _current)
+        if (formIds is not [var only] || only != _current)
         {
             _overwritten.UnionWith([MorphTypePath, .. texts.Values.Keys.Concat(_forms[_current].Texts.Values.Keys).Select(ws => LexemeFormPath + ws.Code)]);
         }
-
-        var form = _forms[formId];
-        form.Texts = texts.Copy();
-        form.MorphType = create.MorphType ?? MorphTypeKind.Stem;
-        form.Shown.Add(form.Texts.Copy());
+        if (formIds is [var formId])
+        {
+            _forms[formId].Texts = texts.Copy();
+            _forms[formId].MorphType = create.MorphType ?? MorphTypeKind.Stem;
+        }
+        // The device showed texts of several forms, so it doesn't say which texts a form lacks
+        else
+        {
+            foreach (var (ws, target) in targets) _forms[target].Texts[ws] = texts[ws];
+        }
+        foreach (var id in formIds) _forms[id].Shown.Add(_forms[id].Texts.Copy());
     }
 
     private void Apply(JsonPatchDocument<Entry> patch, int period, MultiString? shown)
@@ -126,7 +133,7 @@ internal class LexemeFormHistory
         var targets = OperationsOf(patch).Select(o =>
         {
             var ws = o.Path == MorphTypePath ? null : o.Path![LexemeFormPath.Length..];
-            return (Operation: o, Ws: ws, FormId: shown is null ? _periods[period].FormId : FindForm(period, shown, form => ws is not null && form.HasShown(ws, shown[ws])));
+            return (Operation: o, Ws: ws, FormId: shown is null ? _periods[period].FormId : FindForm(period, shown, ws));
         }).ToArray();
         foreach (var (operation, ws, target) in targets)
         {
@@ -144,17 +151,18 @@ internal class LexemeFormHistory
         patch.Operations.Where(o => o.Path == MorphTypePath || o.Path?.StartsWith(LexemeFormPath, StringComparison.Ordinal) is true);
 
     /// <param name="period">The one of the last merge that the author had seen</param>
-    /// <param name="isSimilar">For when no form had all these texts. Lite can show some of two forms, until the next merge sorts out a late change of the old one.</param>
-    private Guid FindForm(int period, MultiString shown, Func<Form, bool> isSimilar)
+    /// <param name="ws">What was changed, if that is one text</param>
+    private Guid FindForm(int period, MultiString shown, string? ws)
     {
         // An editor that was open when the swap arrived still shows an earlier form. The author can't have seen a later one.
         var formIds = _periods.Take(period + 1).Reverse().Select(p => p.FormId).ToArray();
-        return Find(HasShownAll) ?? Find(isSimilar) ?? formIds[0];
+        return Find(s => AreEqual(s, shown))
+            // Lite can show texts of several forms, until the next merge sorts out a late change of an earlier one
+            ?? (ws is null ? null : Find(s => AreEqual(s[ws], shown[ws])))
+            ?? formIds[0];
 
-        Guid? Find(Func<Form, bool> matches) => formIds.Where(id => matches(_forms[id])).Select(id => (Guid?)id).FirstOrDefault();
-
-        // Not necessarily at once: a device can lack a change that is in between
-        bool HasShownAll(Form form) => form.Shown.SelectMany(s => s.Values.Keys).Union(shown.Values.Keys).All(ws => form.HasShown(ws, shown[ws]));
+        Guid? Find(Func<MultiString, bool> matches) =>
+            formIds.Where(id => _forms[id].Shown.Any(matches)).Select(id => (Guid?)id).FirstOrDefault();
     }
 
     private static string TextOf(object? value) => value switch
