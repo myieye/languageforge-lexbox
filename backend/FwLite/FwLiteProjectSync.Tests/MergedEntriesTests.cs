@@ -14,7 +14,7 @@ public class MergedEntriesTests
     {
         Entry Word(string form, Sense[] senses) => new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = form }, Senses = [.. senses] };
         var (entryA, entryB) = (Word("a", a), Word("b", b));
-        var merges = MergedEntries.Find([entryA, entryB], [entryB with { Senses = [.. bAfter] }], _ => [entryB.LexemeForm, entryA.LexemeForm], (_, _) => true);
+        var merges = MergedEntries.Find([entryA, entryB], [entryB with { Senses = [.. bAfter] }], _ => [entryB.LexemeForm, entryA.LexemeForm]);
         merges.Entries.Should().BeSubsetOf(new Dictionary<Guid, Guid> { [entryA.Id] = entryB.Id });
         return merges;
     }

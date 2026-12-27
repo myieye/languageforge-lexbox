@@ -180,7 +180,7 @@ public class MergedTextsTests
         var (into, fwData) = (Of(before), Of(current));
 
         // Null: the edit is of the one that stays
-        MergedTexts.CarryOver(new(editBefore is null ? into : Of(editBefore), Of(editNow)), new MergedTexts.Target<Sense>(into, Of(merged), fwData, Of(edited)), new HashSet<Guid>());
+        MergedTexts.CarryOver(new(editBefore is null ? into : Of(editBefore), Of(editNow)), new MergedTexts.Target<Sense>(into, Of(merged), fwData, Of(edited)));
 
         (fwData.Gloss.Values.TryGetValue("en", out var gloss) ? gloss : null).Should().Be(expected);
         (fwData.Definition.TryGetValue("en", out var definition) ? definition.GetPlainText() : null).Should().Be(expected);

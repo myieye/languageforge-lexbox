@@ -53,6 +53,59 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
         (await SyncTwice()).Should().Be("A(a1:ea a2) C(c1:ec)");
     }
 
+    [Theory, InlineData("b1"), InlineData("n1")]
+    public async Task CombinedWithAMeaning_AndLiteDeletedBothWords(string into)
+    {
+        await AddSense(FwData, "B", Sense("n1", "en"));
+        MergeInFieldWorks("A", "B", ("a1", into));
+        await Crdt.DeleteEntry(Id("A"));
+        await Crdt.DeleteEntry(Id("B"));
+
+        (await SyncTwice()).Should().Be("C(c1:ec)");
+    }
+
+    /// <summary>B is gone in Lite too, but nobody deleted it</summary>
+    [Theory]
+    [InlineData("b1", false, "C(c1:ec b1:eb:ea b2 n1:en a2)")]
+    [InlineData("n1", false, "C(c1:ec b1:eb b2 n1:en:ea a2)")]
+    [InlineData("n1", true, "A(a2) C(c1:ec b1:eb b2 n1:en:ea)")]
+    public async Task CombinedWithAMeaning_InAWordThatLiteMerged(string into, bool onlyTheMeaning, string expected)
+    {
+        await AddSense(FwData, "B", Sense("n1", "en"));
+        if (onlyTheMeaning) FwData.Do(() => LexSense(into).MergeObject(LexSense("a1"), true));
+        else MergeInFieldWorks("A", "B", ("a1", into));
+        await MergeInLite("B", "C");
+
+        (await SyncTwice()).Should().Be(expected);
+        (await Entry(Crdt, "C")).Senses.Single(s => s.Id == Id("n1")).Gloss["en"].Should().StartWith("n1");
+    }
+
+    /// <summary>The new meaning stays where the sync put it: the merge that is undone didn't know it</summary>
+    [Fact]
+    public async Task CombinedWithAMeaning_InAWordThatLiteMerged_AndUndoLater()
+    {
+        await AddSense(FwData, "B", Sense("n1", "en"));
+        MergeInFieldWorks("A", "B", ("a1", "n1"));
+        await MergeInLite("B", "C");
+        await SyncTwice();
+
+        await Crdt.UndoMergeEntries(Id("B"));
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2) C(c1:ec n1:en:ea a2)");
+    }
+
+    /// <summary>B went to a word that Lite deleted later</summary>
+    [Fact]
+    public async Task CombinedWithAMeaning_InAWordThatLiteMergedAndThenDeleted()
+    {
+        await AddSense(FwData, "B", Sense("n1", "en"));
+        MergeInFieldWorks("A", "B", ("a1", "n1"));
+        await MergeInLite("B", "C");
+        await Crdt.DeleteEntry(Id("C"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea a2)");
+    }
+
     /// <summary>The combined meaning was only in Lite, so the last snapshot doesn't know it</summary>
     [Fact]
     public async Task FieldWorksDeletedAMeaning_IntoWhichANewOneWasCombined()
@@ -158,7 +211,7 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
         async Task<(Guid, Guid, SemanticDomain)> CreateListItems(string name) => (
             (await FwData.CreatePublication(new() { Id = Guid.NewGuid(), Name = { { "en", name } } })).Id,
             (await FwData.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", name } } })).Id,
-            await FwData.CreateSemanticDomain(new() { Id = Guid.NewGuid(), Name = { { "en", name } }, Code = name }));
+            await FwData.CreateSemanticDomain(new() { Id = Guid.NewGuid(), Name = { { "en", name } }, Code = name, Abbreviation = { { "en", name } } }));
     }
 
     /// <summary>Links of the merged word, in each direction</summary>

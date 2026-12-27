@@ -52,9 +52,10 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                 var index = Array.FindIndex(snapshot, e => e.Id == entry.Id);
                 if (index < 0) continue;
                 // When Lite deleted the entry, the sense only goes into the snapshot. Then what was merged into it comes back, and isn't deleted
-                if (await crdt.GetEntry(entry.Id) is not null && await crdt.GetSense(sense.Id) is null)
+                var intoId = await FollowMerges(entry.Id);
+                if (await crdt.GetEntry(intoId) is not null && await crdt.GetSense(sense.Id) is null)
                 {
-                    await crdtApi.CreateSense(entry.Id, WithoutContents(sense));
+                    await crdtApi.CreateSense(intoId, WithoutContents(sense));
                     changes++;
                 }
                 snapshot = [.. snapshot];
