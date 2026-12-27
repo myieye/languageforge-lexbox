@@ -4,16 +4,16 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import UndoMergeButton from './UndoMergeButton.svelte';
 
 const features = vi.hoisted(() => ({undoMergeEntries: true}));
-const mergedInto = vi.hoisted(() => new Map<string, string>());
+const lastMerge = vi.hoisted(() => ({commitId: undefined as string | undefined}));
 const undo = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-const getMergedInto = vi.hoisted(() => vi.fn((id: string) => Promise.resolve(mergedInto.get(id))));
+const getMergeCommit = vi.hoisted(() => vi.fn(() => Promise.resolve(lastMerge.commitId)));
 vi.mock('$lib/services/feature-service', () => ({useFeatures: () => features}));
-vi.mock('$lib/services/service-provider', () => ({useMiniLcmApi: () => ({getMergedInto})}));
+vi.mock('$lib/services/service-provider', () => ({useMiniLcmApi: () => ({getMergeCommit})}));
 vi.mock('$lib/services/event-bus', () => ({useProjectEventBus: () => ({onEntriesChanged: () => {}})}));
 vi.mock('./merge-undo.svelte', () => ({useMergeUndo: () => ({undo})}));
 
 describe('UndoMergeButton', () => {
-  const merge = {entityId: 'source', change: {$type: 'Merge:Entry', intoId: 'target'}} as unknown as IChangeEntity;
+  const merge = {entityId: 'source', commitId: 'this', change: {$type: 'Merge:Entry', intoId: 'target'}} as unknown as IChangeEntity;
   let app: Record<string, unknown>;
   async function show() {
     app = mount(UndoMergeButton, {target: document.body, props: {changes: [merge]}});
@@ -25,8 +25,7 @@ describe('UndoMergeButton', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     features.undoMergeEntries = true;
-    mergedInto.clear();
-    mergedInto.set('source', 'target');
+    lastMerge.commitId = 'this';
   });
   afterEach(() => unmount(app));
 
@@ -37,20 +36,17 @@ describe('UndoMergeButton', () => {
     expect(undo).toHaveBeenCalledExactlyOnceWith('source');
   });
 
-  it('is there when the remaining word was merged on, but not when this merge was undone or replaced', async () => {
-    mergedInto.set('source', 'third').set('target', 'third');
-    expect(await show()).toBeTruthy();
-    void unmount(app);
-    mergedInto.delete('target');
+  it('is not there when the merge was undone, also not when the same two were merged again', async () => {
+    lastMerge.commitId = undefined;
     expect(await show()).toBeNull();
     void unmount(app);
-    mergedInto.clear();
+    lastMerge.commitId = 'later';
     expect(await show()).toBeNull();
   });
 
   it('is not there where merging is switched off', async () => {
     features.undoMergeEntries = false;
     expect(await show()).toBeNull();
-    expect(getMergedInto).not.toHaveBeenCalled();
+    expect(getMergeCommit).not.toHaveBeenCalled();
   });
 });

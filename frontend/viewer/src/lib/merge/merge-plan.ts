@@ -140,6 +140,10 @@ class Merger {
   readonly conflicts: MergeConflict[] = [];
   constructor(private choices: MergeChoices) {}
 
+  hasChoice(key: string): boolean {
+    return key in this.choices;
+  }
+
   /** Returns the chosen side */
   choose(conflict: Omit<MergeConflict, 'keep'>, byDefault: Keep): Keep {
     const chosen = this.choices[conflict.key] ?? byDefault;
@@ -164,9 +168,12 @@ class Merger {
       const {prefix, joinable, ...rest} = where;
       // Text that isn't a name can be joined, and nothing is lost when one already says all that the other does
       const canJoin = joinable && !isAudioWs(wsId);
-      if (canJoin && containsAll(target, source)) continue;
-      if (canJoin && containsAll(source, target)) {
-        into[wsId] = copy(value) as T;
+      const hasAll = canJoin && containsAll(target, source);
+      if (hasAll || (canJoin && containsAll(source, target))) {
+        const [longer, shorter] = hasAll ? [into[wsId], value] : [value, into[wsId]];
+        into[wsId] = (hasFormatting(shorter) && !hasFormatting(longer)
+          ? joinRich(shorter as IRichString, longer as IRichString, wsId)
+          : copy(longer)) as T;
         continue;
       }
       const joined = joinTexts(target, source);
@@ -312,6 +319,12 @@ function mergeForms(merger: Merger, result: IEntry, target: ReadonlyDeep<IEntry>
     if (merger.choose(conflict, 'target') === 'source') result.citationForm[wsId] = value;
   }
   merger.text(result.citationForm, citation, {prefix: 'entry|citationForm', field: 'citationForm', joinable: false});
+  // Someone chose between this one and blank before the words swapped places, so blank stays a choice
+  for (const [wsId, value] of Object.entries(target.citationForm)) {
+    const key = `entry|citationForm|${wsId}`;
+    if (!exact(value) || exact(source.citationForm[wsId]) || !merger.hasChoice(key)) continue;
+    if (merger.choose({key, field: 'citationForm', wsId, target: exact(value), source: ''}, 'target') === 'source') delete result.citationForm[wsId];
+  }
 }
 
 /** Points the source's links to the target. Returns how many joined the two and are gone. */

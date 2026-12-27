@@ -82,6 +82,26 @@ public class MiniLcmJsInvokableMergeTests : IAsyncLifetime
         (await js.GetEntry(source.Id))!.Senses.Should().ContainSingle();
     }
 
+    /// <summary>So that the history offers to undo only the last one</summary>
+    [Fact]
+    public async Task KnowsWhichOfTwoMergesIsTheLastOne()
+    {
+        var js = Create();
+        var source = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        var target = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        (await js.GetMergeCommit(source.Id)).Should().BeNull();
+
+        await js.MergeEntries(source, target, target, []);
+        var first = await js.GetMergeCommit(source.Id);
+        await js.UndoMergeEntries(source.Id);
+        (await js.GetMergeCommit(source.Id)).Should().BeNull();
+        await js.MergeEntries(source, target, target, []);
+
+        var merges = await _fixture.GetService<HistoryService>().GetHistory(target.Id).Where(h => h.ChangeName == "Merge entry").Select(h => h.CommitId).ToArrayAsync();
+        merges.Should().HaveCount(2).And.Contain(first!.Value);
+        (await js.GetMergeCommit(source.Id)).Should().Be(merges.Single(id => id != first));
+    }
+
     [Fact]
     public async Task ADeletedEntry_WasNotMergedIntoAnything()
     {

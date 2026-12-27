@@ -237,6 +237,19 @@ describe('MergeState', () => {
     expect(state.plan.result.senses).toHaveLength(3);
   });
 
+  it('can still leave the citation form blank after a swap', () => {
+    const state = new MergeState(entry('a', {citationForm: {}, senses: [sense('a1', 'x')]}), entry('b', {citationForm: {seh: 'kunyumba'}}));
+    state.choose('entry|citationForm|seh', 'target');
+    state.swap();
+    expect(state.plan.conflicts).toMatchObject([{field: 'citationForm', target: 'kunyumba', source: '', keep: 'source'}]);
+    expect(state.plan.result.citationForm).toEqual({});
+    expect(state.plan.dropped).toHaveLength(1);
+    state.choose('entry|citationForm|seh', 'target');
+    expect(state.plan.result.citationForm).toEqual({seh: 'kunyumba'});
+    state.swap();
+    expect(state.plan.result.citationForm).toEqual({seh: 'kunyumba'});
+  });
+
   it('keeps the choices when the words swap', () => {
     const state = new MergeState(a, b);
     state.combine('b1', 'a1');
@@ -285,6 +298,14 @@ describe('formatting', () => {
     const [plain, formatted] = [entry('a', note({ws: 'en', text: 'check'})), entry('b', note(bold('check')))];
     expect(planMerge(plain, formatted).result.note.en.spans).toEqual([bold('check')]);
     expect(planMerge(formatted, plain).result.note.en.spans).toEqual([bold('check')]);
+  });
+
+  it('stays when only the text that the other one contains has it', () => {
+    const [short, long] = [note(bold('check')), note({ws: 'en', text: 'ask; check'})];
+    const joined = [bold('check'), {ws: 'en', text: '; '}, {ws: 'en', text: 'ask'}];
+    expect(planMerge(entry('a', short), entry('b', long)).result.note.en.spans).toEqual(joined);
+    expect(planMerge(entry('a', long), entry('b', short)).result.note.en.spans).toEqual(joined);
+    expect(planMerge(entry('a', note({ws: 'en', text: 'check'})), entry('b', long)).result.note.en).toEqual(long.note.en);
   });
 });
 

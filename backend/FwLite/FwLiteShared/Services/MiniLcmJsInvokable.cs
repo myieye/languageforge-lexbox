@@ -500,6 +500,14 @@ public class MiniLcmJsInvokable(
         return merged.TryGetValue(entryId, out var intoId) ? intoId : null;
     }
 
+    /// <returns>The commit that merged this entry into another one, which <see cref="UndoMergeEntries"/> takes back. Null if it isn't merged, or in FieldWorks projects</returns>
+    [JSInvokable]
+    public async Task<Guid?> GetMergeCommit(Guid entryId)
+    {
+        if (api is not CrdtMiniLcmApi crdtApi) return null;
+        return (await Task.Run(async () => await crdtApi.Merges.GetEvenIfMerged<Entry>(entryId)))?.MergedInCommitId;
+    }
+
     [JSInvokable]
     public async Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent)
     {

@@ -684,6 +684,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(into);
   }
 
+  /** The demo has no history, so nothing asks */
+  getMergeCommit(): Promise<string | undefined> {
+    return Promise.resolve(undefined);
+  }
+
   #replaceEntries(entries: IEntry[], deletedIds: string[]) {
     const ids = new Set([...entries.map(e => e.id), ...deletedIds]);
     // The same array: others hold it
