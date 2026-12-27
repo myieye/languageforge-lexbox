@@ -635,6 +635,25 @@ public class CustomFieldSyncTests : IAsyncLifetime
         await SecondSyncShouldDoNothing();
     }
 
+    /// <summary>
+    /// FieldWorks drops the empty part, and a single text is in the language of its first part with text.
+    /// Not for the other types: there Lite keeps the empty part, and the second sync takes it out.
+    /// </summary>
+    [Fact]
+    public async Task ASingleTextWithAnEmptyPartFirst_ArrivesOnce()
+    {
+        AddFields();
+        await Import();
+        var text = new RichString([new RichSpan { Text = "", Ws = "en" }, new RichSpan { Text = "deux", Ws = "fr" }]);
+        var userApi = _fixture.Services.GetRequiredService<MiniLcmApiWriteNormalizationWrapperFactory>().Create(Crdt);
+
+        await userApi.SetCustomFieldTexts<Entry>(_entry.Id, _entry.Id, [new CustomFieldText(Id(CustomFieldClass.Entry, nameof(CellarPropertyType.String)), "en", text)]);
+
+        (await Sync()).Should().Be((0, 1));
+        await ShouldHaveTexts("fr: deux");
+        await SecondSyncShouldDoNothing();
+    }
+
     /// <summary>FieldWorks keeps the form that another program wrote, until it changes the text</summary>
     [Fact]
     public async Task AComposedAccentInTheFieldWorksFile_ArrivesOnce()
