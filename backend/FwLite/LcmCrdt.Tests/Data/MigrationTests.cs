@@ -89,6 +89,7 @@ public partial class MigrationTests : IAsyncLifetime
 
     private const string BeforeNoActionMigration = "20261216124754_NativeCommitIndexes";
     private const string NoActionMigration = "20261223181313_ProjectedForeignKeysNoAction";
+    private const string ComponentSenseMigration = "20261227142704_ComponentSenseWithoutForeignKey";
 
     // every table that points at a snapshot is a projected table
     private const string ProjectedForeignKeysSql = """
@@ -130,7 +131,53 @@ public partial class MigrationTests : IAsyncLifetime
 
         await dbContext.Database.MigrateAsync();
 
-        (await Query(otherDbContext, ProjectedForeignKeysSql)).Should().Contain("ExampleSentence.SenseId NO ACTION");
+        (await Query(otherDbContext, ProjectedForeignKeysSql)).Should().Contain("ExampleSentence.SenseId NO ACTION")
+            .And.NotContain(fk => fk.StartsWith("ComplexFormComponents.ComponentSenseId"));
+    }
+
+    /// <summary>The connection has the insert prepared with the key, and no reason of its own to read the schema again.</summary>
+    [Fact]
+    public async Task ComponentSenseWithoutForeignKey_ReachesStatementsThatAreAlreadyPrepared()
+    {
+        await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2);
+        await using var dbContext = await CreateDbContext();
+        await dbContext.GetService<IMigrator>().MigrateAsync(NoActionMigration);
+        await using var other = new SqliteConnection($"Data Source={dbContext.Database.GetDbConnection().DataSource};Pooling=False");
+        await other.OpenAsync();
+        await using var insert = other.CreateCommand();
+        insert.CommandText = """
+            PRAGMA foreign_keys = ON;
+            INSERT INTO "ComplexFormComponents" ("Id", "ComplexFormEntryId", "ComponentEntryId", "ComponentSenseId", "Order")
+            SELECT 'A', "Id", "Id", 'no such sense', 1 FROM "Entry" LIMIT 1
+            """;
+        await insert.PrepareAsync();
+        await insert.Awaiting(i => i.ExecuteNonQueryAsync()).Should().ThrowAsync<SqliteException>().WithMessage("*FOREIGN KEY*");
+
+        await dbContext.Database.MigrateAsync();
+
+        (await insert.ExecuteNonQueryAsync()).Should().Be(1);
+    }
+
+    /// <summary>EF writes the statements of a migration with the line breaks of the system that runs it.</summary>
+    [Fact]
+    public async Task ComponentSenseWithoutForeignKey_FindsTheKeyInADatabaseMadeOnWindows()
+    {
+        await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2);
+        await using var dbContext = await CreateDbContext();
+        await dbContext.GetService<IMigrator>().MigrateAsync(NoActionMigration);
+        await dbContext.Database.OpenConnectionAsync();
+        await dbContext.Database.ExecuteSqlRawAsync("""
+            PRAGMA writable_schema = ON;
+            UPDATE sqlite_schema SET sql = replace(replace(sql, char(13), ''), char(10), char(13, 10)) WHERE type = 'table' AND name = 'ComplexFormComponents';
+            PRAGMA writable_schema = RESET;
+            """);
+        await dbContext.Database.CloseConnectionAsync();
+        (await Query(dbContext, ProjectedForeignKeysSql)).Should().Contain("ComplexFormComponents.ComponentSenseId NO ACTION");
+
+        await dbContext.Database.MigrateAsync();
+
+        (await Query(dbContext, ProjectedForeignKeysSql)).Should().NotContain(fk => fk.StartsWith("ComplexFormComponents.ComponentSenseId"));
+        (await Query(dbContext, """SELECT integrity_check AS "Value" FROM pragma_integrity_check""")).Should().Equal("ok");
     }
 
     [Theory]
@@ -171,14 +218,16 @@ public partial class MigrationTests : IAsyncLifetime
     }
 
     /// <summary>The copy, taken before the commit, is what an app killed during the migration leaves on disk.</summary>
-    [Fact]
-    public async Task ProjectedForeignKeysNoAction_LeavesTheOldSchemaWhenInterrupted()
+    [Theory]
+    [InlineData(BeforeNoActionMigration, NoActionMigration, "ExampleSentence.SenseId CASCADE")]
+    [InlineData(NoActionMigration, ComponentSenseMigration, "ComplexFormComponents.ComponentSenseId NO ACTION")]
+    public async Task ForeignKeyMigrationsLeaveTheOldSchemaWhenInterrupted(string from, string to, string oldKey)
     {
         await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2);
         await using var dbContext = await CreateDbContext();
-        await DowngradeToCascadingKeys(dbContext);
+        await dbContext.GetService<IMigrator>().MigrateAsync(from);
         const string commit = "COMMIT;";
-        var script = dbContext.GetService<IMigrator>().GenerateScript(BeforeNoActionMigration, NoActionMigration);
+        var script = dbContext.GetService<IMigrator>().GenerateScript(from, to);
         script.Split(commit).Should().HaveCount(2, "the edit and its history row must be in one transaction");
         var dbPath = dbContext.Database.GetDbConnection().DataSource;
         var copyPath = Path.ChangeExtension(dbPath, ".interrupted.sqlite");
@@ -197,22 +246,25 @@ public partial class MigrationTests : IAsyncLifetime
 
             await using var copy = new SqliteConnection($"Data Source={copyPath};Pooling=False");
             await copy.OpenAsync();
-            (await ExampleKey(copy)).Should().Be("CASCADE");
+            (await Keys(copy)).Should().Contain(oldKey);
             await using var rerun = copy.CreateCommand();
             rerun.CommandText = script;
             await rerun.ExecuteNonQueryAsync();
-            (await ExampleKey(copy)).Should().Be("NO ACTION");
+            (await Keys(copy)).Should().NotContain(oldKey).And.Contain("ComplexFormComponents.ComponentEntryId NO ACTION");
         }
         finally
         {
             foreach (var suffix in suffixes) File.Delete(copyPath + suffix);
         }
 
-        static async Task<string> ExampleKey(SqliteConnection connection)
+        static async Task<List<string>> Keys(SqliteConnection connection)
         {
             await using var command = connection.CreateCommand();
-            command.CommandText = """SELECT on_delete FROM pragma_foreign_key_list('ExampleSentence') WHERE "from" = 'SenseId'""";
-            return (string)(await command.ExecuteScalarAsync())!;
+            command.CommandText = ProjectedForeignKeysSql;
+            await using var reader = await command.ExecuteReaderAsync();
+            List<string> keys = [];
+            while (await reader.ReadAsync()) keys.Add(reader.GetString(0));
+            return keys;
         }
     }
 
