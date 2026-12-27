@@ -306,6 +306,9 @@ describe('formatting', () => {
     expect(planMerge(entry('a', short), entry('b', long)).result.note.en.spans).toEqual(joined);
     expect(planMerge(entry('a', long), entry('b', short)).result.note.en.spans).toEqual(joined);
     expect(planMerge(entry('a', note({ws: 'en', text: 'check'})), entry('b', long)).result.note.en).toEqual(long.note.en);
+    // Joining would drop a part that differs only in case, and text counts more
+    const both = note({ws: 'en', text: 'check; Check'});
+    expect(planMerge(entry('a', short), entry('b', both)).result.note.en).toEqual(both.note.en);
   });
 });
 

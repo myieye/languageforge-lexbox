@@ -171,9 +171,9 @@ class Merger {
       const hasAll = canJoin && containsAll(target, source);
       if (hasAll || (canJoin && containsAll(source, target))) {
         const [longer, shorter] = hasAll ? [into[wsId], value] : [value, into[wsId]];
-        into[wsId] = (hasFormatting(shorter) && !hasFormatting(longer)
-          ? joinRich(shorter as IRichString, longer as IRichString, wsId)
-          : copy(longer)) as T;
+        const formatted = hasFormatting(shorter) && !hasFormatting(longer) ? joinRich(shorter as IRichString, longer as IRichString, wsId) : undefined;
+        // Without the parts that differ only in case
+        into[wsId] = (formatted && containsAll(plain(formatted), exact(asString(longer))) ? formatted : copy(longer)) as T;
         continue;
       }
       const joined = joinTexts(target, source);
