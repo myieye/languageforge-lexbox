@@ -141,9 +141,8 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
 
         var merge = await MergedByTheCommit(old.Id);
         if (into?.Id == old.Id || (now.DeletedAt is null && merge is null)) return;
-        // One that came back meanwhile has only the pictures that were added since. It can take the others from a sense that exists, but not from a deleted one
-        var hadMore = merge is not null && now.MergedInCommitId != merge.MergedInCommitId && into is { DeletedAt: null };
-        var had = hadMore ? now.Pictures.Concat(merge!.Pictures) : now.Pictures;
+        // One that came back meanwhile has only the pictures that were added since
+        var had = merge is null || now.MergedInCommitId == merge.MergedInCommitId ? now.Pictures : now.Pictures.Concat(merge.Pictures);
         Guid[] pictures = into is null ? [] : [.. had.Select(p => p.Id).Intersect(into.Pictures.Select(p => p.Id))];
         if (now.DeletedAt is not null || pictures.Length > 0)
             _changes.Add(new UndoSenseMergeChange(old.Id, old.EntryId, into?.Id ?? now.MergedIntoId ?? merge!.MergedIntoId!.Value, pictures));
@@ -153,13 +152,11 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         _changes.AddRange(pictures.Select(id => new RemoveSensePictureChange(id, into.Id)));
         if (into.DeletedAt is not null)
         {
-            // Then this one comes back with its pictures as they were, but they may have been edited, removed or moved over there
-            foreach (var id in pictures)
-            {
-                if (PictureSync.DiffToUpdate(now.Pictures.First(p => p.Id == id), into.Pictures.First(p => p.Id == id)) is { } update)
-                    _changes.Add(new UpdateSensePictureChange(id, old.Id, update.Patch));
-            }
-            if (now.MergedIntoId is not null) _changes.AddRange(now.Pictures.Select(p => p.Id).Except(pictures).Select(id => new RemoveSensePictureChange(id, old.Id)));
+            // Then this one comes back with its pictures as they were, but some may have been removed or moved over there
+            if (now.MergedInCommitId is not { } mergeId) return;
+            await using var atMerge = await dataModel.OpenAtCommit(mergeId);
+            var gone = (await atMerge.Get<Sense>(old.Id))!.Pictures.Select(p => p.Id).Except(pictures);
+            _changes.AddRange(gone.Select(id => new RemoveSensePictureChange(id, old.Id)));
             return;
         }
         // Somebody's picture that comes later can still bring it back over there first

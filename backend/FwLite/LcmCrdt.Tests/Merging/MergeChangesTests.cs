@@ -255,6 +255,24 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         "B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1",
         "A() B#t(a1#ta:ea+pa b1:eb+pb) C() D() A>B C>B D~a1");
 
+    /// <summary>
+    /// B~A never was there, because it closed a loop with A>B. The merge takes A>B away, as a link between the two, but a word that Ben added a meaning to stays.
+    /// So at the end nothing links the two, and no link was lost that anybody saw.
+    /// </summary>
+    [Fact]
+    public async Task ALinkThatClosedALoop_IsntThereEither_WhenTheMergeTakesTheOtherLinkAway()
+    {
+        await devices.Server.Commit(devices.Now(), Component("A", "B"));
+        await devices.Server.Commit(devices.Now(), new AddVariantChange(Id("B~A"), Id("B"), Id("A")));
+        await devices.SyncAll();
+        _words = await devices.Server.Words();
+        _words.Show(_names).Should().Be(Before.Replace(" C>A", " A>B C>A"));
+
+        await devices.Ben.Commit(devices.Now(), Sense("late", "A"));
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        (await Result()).Should().Be("A(late) B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1");
+    }
+
     /// <summary>Known limit: whoever deletes the remaining word later doesn't know what it has by then</summary>
     [Fact]
     public Task TheRemainingWordIsDeleted() => Both(() => Merge("A", "B", ("a1", "b1")), () => [new DeleteChange<Entry>(Id("B"))],
@@ -415,8 +433,8 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     [InlineData("before", "A(a1:ea+pa) B(b1:eb+pb) C() D()")]
     [InlineData("offline, earlier", "A(a1+pa) B(b1:ea:eb+pb) C() D()")]
     [InlineData("offline, later", "A(a1+pa) B(b1:ea:eb+pb) C() D()")]
-    // a1 is back already, without the picture that is only in b1 then
-    [InlineData("after, with a late picture", "A(a1+late) B(b1:ea:eb+pa+pb) C() D()")]
+    // a1 is back already, and takes its own picture from b1
+    [InlineData("after, with a late picture", "A(a1+late+pa) B(b1:ea:eb+pb) C() D()")]
     [InlineData("not, but the picture was removed", "A(a1) C() D()")]
     [InlineData("not, but the picture was moved", "A(a1) C(c1+pa) D()")]
     public async Task Undo_AfterTheOtherWordWasDeleted_LeavesNoPictureInBoth(string restored, string expected)
@@ -442,6 +460,27 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             new JsonPatchChange<Sense>(Id("b1"), new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)),
             new JsonPatchExampleSentenceChange(Id("ea"), new JsonPatchDocument<ExampleSentence>().Replace(e => e.DeletedAt, null)),
             new JsonPatchExampleSentenceChange(Id("eb"), new JsonPatchDocument<ExampleSentence>().Replace(e => e.DeletedAt, null)));
+    }
+
+    /// <summary>Ann deletes B and undoes the merge, while Ben adds a picture to a1 offline</summary>
+    [Theory]
+    [InlineData("before the merge", false)]
+    [InlineData("before the delete", false)]
+    [InlineData("before the undo", false)]
+    [InlineData("after the undo", false)]
+    [InlineData("before the merge", true)]
+    [InlineData("before the delete", true)]
+    [InlineData("before the undo", true)]
+    public async Task Undo_AfterTheOtherWordWasDeleted_KeepsAllPictures_WhenALatePictureArrives(string late, bool annKnows)
+    {
+        var times = Enumerable.Range(0, 7).Select(_ => devices.Now()).ToArray();
+        var time = late switch { "before the merge" => times[0], "before the delete" => times[2], "before the undo" => times[4], _ => times[6] };
+        await devices.Ben.Commit(time, Picture("late", "a1"));
+        await devices.Ann.Commit(times[1], Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(times[3], new DeleteChange<Entry>(Id("B")));
+        if (annKnows) await devices.SyncAll();
+        await devices.Ann.Commit(times[5], await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A(a1+late+pa) C() D()");
     }
 
     [Fact]

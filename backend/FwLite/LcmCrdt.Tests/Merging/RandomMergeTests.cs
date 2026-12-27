@@ -76,6 +76,8 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
         private readonly Guid[] _entries = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
         private readonly HashSet<Guid> _merged = [];
         private readonly HashSet<Guid> _removedPictures = [];
+        /// <summary>Links that never were there: they closed a loop or repeated another one when somebody tried to add them</summary>
+        private readonly Dictionary<Guid, DateTimeOffset> _refusedLinks = [];
         // Never the same time on two devices: then the random ids of the commits would decide, and a seed wouldn't always give the same history
         private readonly Dictionary<MergeDevices.Device, TimeSpan> _clocks = devices.All.Index()
             .ToDictionary(d => d.Item, d => TimeSpan.FromSeconds(random.Next(-8, 9) + d.Index / 10d));
@@ -162,6 +164,8 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                         ? new AddEntryComponentChange(New("c"), 1, a, b, toSense)
                         : new AddVariantChange(New("v"), a, b, toSense));
                     Did($"links {Names[a]} to {Names[b]} {(toSense is null ? "" : Names[toSense.Value])}");
+                    var link = Names.Last().Key;
+                    if ((await device.Latest(link))?.DeletedAt is { } refusedAt) _refusedLinks.Add(link, refusedAt);
                     break;
                 case 6:
                     var (subject, type) = random.Next(2) == 0 || senses.Length == 0 ? (a, SubjectType.Entry) : (Pick(senses).Id, SubjectType.Sense);
@@ -235,6 +239,8 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
 
             async Task<bool> IsThere(Guid id) => await device.Latest(id) switch
             {
+                // The loop may be gone by now, but that doesn't add the link. A link that was there at first in the final order still counts.
+                { } link when _refusedLinks.TryGetValue(id, out var refusedAt) && link.DeletedAt == refusedAt => true,
                 Entry entry => words.Entries.Any(e => e.Id == entry.Id) || entry.MergedIntoId is not null,
                 Sense sense => IsLive(await Follow(sense.Id)),
                 ExampleSentence example => words.Examples.Any(e => e.Id == example.Id),
