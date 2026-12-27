@@ -2,6 +2,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Merging;
+using Microsoft.EntityFrameworkCore;
 using MiniLcm.Media;
 using MiniLcm.Validators;
 using SIL.Harmony;
@@ -247,10 +248,12 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                 CommentThread thread => IsLive(thread.SubjectId),
                 ComplexFormComponent c => words.Components.Any(o => o.Id == c.Id)
                     || await LinkedAnEntryToItself(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId, c.DeletedAt)
+                    || await RepeatedOneThatIsThere(c, o => (o.ComplexFormEntryId, o.ComponentEntryId, o.ComponentSenseId))
                     || await IsSaidByAnother(c.ToLink(), c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId,
                         words.Components.Select(o => (o.ComplexFormEntryId, o.ComponentEntryId, o.ComponentSenseId))),
                 Variant v => words.Variants.Any(o => o.Id == v.Id)
                     || await LinkedAnEntryToItself(v.VariantEntryId, v.MainEntryId, v.MainSenseId, v.DeletedAt)
+                    || await RepeatedOneThatIsThere(v, o => o.Ends())
                     || await IsSaidByAnother(v.ToLink(), v.VariantEntryId, v.MainEntryId, v.MainSenseId, words.Variants.Select(o => o.Key())),
                 _ => false
             };
@@ -268,6 +271,19 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             {
                 if (toSense is null || deletedAt is null) return from == to;
                 return (await device.Fixture.DataModel.GetAtTime<Sense>(deletedAt.Value, toSense.Value)).EntryId == from;
+            }
+
+            // The other one can have gone to another word later
+            async Task<bool> RepeatedOneThatIsThere<T>(T link, Func<T, object> ends) where T : class, IObjectWithId
+            {
+                if (link.DeletedAt is not { } time) return false;
+                var commit = await device.Fixture.DbContext.Set<Commit>().AsNoTracking().SingleAsync(c => c.HybridDateTime.DateTime == time);
+                await using var then = await device.Fixture.DataModel.OpenAtCommit(commit);
+                foreach (var id in Names.Keys.Where(id => id != link.Id))
+                {
+                    if ((await then.GetSnapshot(id))?.Entity.DbObject is T { DeletedAt: null } other && ends(other).Equals(ends(link)) && await IsThere(id)) return true;
+                }
+                return false;
             }
 
             // A link may only go when it linked a word to itself, repeats another link, or closes a loop
