@@ -2936,10 +2936,11 @@ public partial class FwDataMiniLcmApi(
             // A file with the same name is only the same file if the bytes match; otherwise (two phones'
             // IMG_0001.jpg) save this one under a free name.
             tempPath = await LocalMediaFiles.CopyToTempFile(stream);
-            var copy = LocalMediaFiles.ExistingCopies(tempPath, fullPath).FirstOrDefault();
+            var ownedPaths = LocalMediaFiles.PathSet(Cache.ReferencedMediaPaths());
+            var copy = LocalMediaFiles.ExistingCopies(tempPath, fullPath, ownedPaths).FirstOrDefault();
             if (copy is not null)
                 return new UploadFileResponse(mediaAdapter.MediaUriFromPath(copy, Cache), savedToLexbox: false, newResource: false);
-            var savedPath = LocalMediaFiles.MoveToFreePath(tempPath, fullPath);
+            var savedPath = LocalMediaFiles.MoveToFreePath(tempPath, fullPath, ownedPaths);
             return new UploadFileResponse(mediaAdapter.MediaUriFromPath(savedPath, Cache), savedToLexbox: false, newResource: true);
         }
         catch (Exception ex)

@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.Text;
 using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Tests;
@@ -396,6 +398,141 @@ public class MediaFileTests : IAsyncLifetime
         Path.GetFileName(_mediaAdapter.PathFromMediaUri(upload.MediaUri!.Value, _api.Cache)).Should().Be($"{Nfc}-1.wav");
         (await ReadFile(upload.MediaUri!.Value)).Should().Be("new upload");
         (await ReadFile(new MediaUri(olderId, "localhost"))).Should().Be("older upload");
+    }
+
+    [Theory]
+    [InlineData("missing.wav", "missing.wav")]
+    [InlineData(Nfd + ".wav", Nfc + ".wav")]
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecording(string missingName, string newName)
+    {
+        var entryId = await AddFileDirectly(missingName, null, storeFile: false);
+
+        var upload = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata(newName, "audio/wav"));
+
+        (await ReadFile(upload.MediaUri!.Value)).Should().Be("new");
+        var entry = await _api.GetEntry(entryId);
+        entry!.CitationForm[_audioWs].Should().Be(MediaUri.NotFound.ToString());
+    }
+
+    [Fact]
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecordingInAnyField()
+    {
+        string[] names = ["lexeme.wav", "note.wav", "gloss.wav", "definition.wav", "example.wav", "translation.wav", "caption.wav"];
+        async Task<string> Save(string name, string content) => (await _api.SaveFile(
+            new MemoryStream(Encoding.UTF8.GetBytes(content)), new LcmFileMetadata(name, "audio/wav"))).MediaUri!.Value.ToString();
+        string[] Recordings(Entry e) =>
+        [
+            e.LexemeForm[_audioWs], e.Note[_audioWs].GetPlainText(), e.Senses[0].Gloss[_audioWs], e.Senses[0].Definition[_audioWs].GetPlainText(),
+            e.Senses[0].ExampleSentences[0].Sentence[_audioWs].GetPlainText(),
+            e.Senses[0].ExampleSentences[0].Translations[0].Text[_audioWs].GetPlainText(),
+            e.Senses[0].Pictures[0].Caption[_audioWs].GetPlainText(),
+        ];
+        await _api.CreateWritingSystem(new WritingSystem
+        {
+            Id = Guid.NewGuid(), WsId = _audioWs, Name = "English Audio", Abbreviation = "EN (A)", Font = "Arial", Type = WritingSystemType.Analysis
+        });
+        var uris = new List<string>();
+        foreach (var name in names) uris.Add(await Save(name, "old " + name));
+        var picture = (await _api.SaveFile(new MemoryStream("picture"u8.ToArray()), new LcmFileMetadata("picture.jpg", "image/jpeg"))).MediaUri!.Value;
+        RichString Rich(int i) => new(uris[i], _audioWs);
+        var id = (await _api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "test", [_audioWs] = uris[0] },
+            Note = { [_audioWs] = Rich(1) },
+            Senses =
+            [
+                new Sense
+                {
+                    Gloss = { [_audioWs] = uris[2] },
+                    Definition = { [_audioWs] = Rich(3) },
+                    ExampleSentences = [new ExampleSentence { Sentence = { [_audioWs] = Rich(4) }, Translations = [new Translation { Text = { [_audioWs] = Rich(5) } }] }],
+                    Pictures = [new Picture { MediaUri = picture, Caption = { [_audioWs] = Rich(6) } }],
+                }
+            ]
+        })).Id;
+        Recordings((await _api.GetEntry(id))!).Should().Equal(uris);
+        foreach (var name in names)
+            File.Delete(Path.Combine(_api.Cache.LangProject.LinkedFilesRootDir, FwDataMiniLcmApi.AudioVisualFolder, name));
+
+        foreach (var name in names) await Save(name, "new " + name);
+
+        Recordings((await _api.GetEntry(id))!).Should().AllBe(MediaUri.NotFound.ToString());
+    }
+
+    [Theory]
+    [InlineData("missing.jpg", "missing.jpg")]
+    [InlineData(Nfd + ".jpg", Nfc + ".jpg")]
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingPicture(string missingName, string newName)
+    {
+        var entryId = await AddPictureDirectly(Path.Combine(_api.Cache.LangProject.LinkedFilesRootDir, FwDataMiniLcmApi.PicturesFolder, missingName));
+
+        var upload = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata(newName, "image/jpeg"));
+
+        (await ReadFile(upload.MediaUri!.Value)).Should().Be("new");
+        var entry = await _api.GetEntry(entryId);
+        entry!.Senses[0].Pictures[0].MediaUri.Should().Be(MediaUri.NotFound);
+    }
+
+    [Fact]
+    public async Task SaveFile_StoresTheSameNewFileOnce_IfItsNameBelongsToAMissingOne()
+    {
+        await AddFileDirectly("missing.wav", null, storeFile: false);
+        var metadata = new LcmFileMetadata("missing.wav", "audio/wav");
+        var first = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), metadata);
+
+        var second = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), metadata);
+
+        second.Result.Should().Be(UploadFileResult.AlreadyExists);
+        second.MediaUri.Should().Be(first.MediaUri);
+    }
+
+    [Fact]
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecordingInACustomField()
+    {
+        var entry = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "test" } });
+        var cache = _api.Cache;
+        var field = cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>()
+            .AddCustomField("LexEntry", "Recording", CellarPropertyType.MultiUnicode, 0);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Set recording", "Unset recording", cache.ServiceLocator.ActionHandler, () =>
+            cache.DomainDataByFlid.SetMultiStringAlt(_api.EntriesRepository.GetObject(entry.Id).Hvo, field,
+                _api.GetWritingSystemHandle(_audioWs, WritingSystemType.Vernacular),
+                TsStringUtils.MakeString("missing.wav", _api.GetWritingSystemHandle(_audioWs, WritingSystemType.Vernacular))));
+
+        var upload = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata("missing.wav", "audio/wav"));
+
+        await ShouldBeStoredAs(upload, "missing-1.wav");
+    }
+
+    private async Task ShouldBeStoredAs(UploadFileResponse upload, string fileName)
+    {
+        var stored = await _api.GetFileStream(upload.MediaUri!.Value);
+        await using var _ = stored.Stream!;
+        stored.FileName.Should().Be(fileName);
+    }
+
+    [Fact]
+    public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecordingInAnotherAudioWritingSystemOrTheCommentOfAVariant()
+    {
+        await AddFileDirectly("word.wav", null, storeFile: false);
+        WritingSystemId secondAudioWs = "fr-Zxxx-x-audio";
+        await _api.CreateWritingSystem(new WritingSystem
+        {
+            Id = Guid.NewGuid(), WsId = secondAudioWs, Name = "French Audio", Abbreviation = "FR (A)", Font = "Arial", Type = WritingSystemType.Analysis
+        });
+        var entry = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
+        var lexEntry = _api.EntriesRepository.GetObject(entry.Id);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add variant", "Remove variant", _api.Cache.ServiceLocator.ActionHandler, () =>
+        {
+            var variant = _api.Cache.ServiceLocator.GetInstance<ILexEntryRefFactory>().Create();
+            lexEntry.EntryRefsOS.Add(variant);
+            variant.Summary.set_String(_api.GetWritingSystemHandle(secondAudioWs, WritingSystemType.Analysis), "comment.wav");
+        });
+
+        foreach (var name in new[] { "word", "comment" })
+        {
+            var upload = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata($"{name}.wav", "audio/wav"));
+            await ShouldBeStoredAs(upload, $"{name}-1.wav");
+        }
     }
 
     [Fact]
