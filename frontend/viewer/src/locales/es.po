@@ -4534,7 +4534,7 @@ msgid "Some people may work on this project in FieldWorks Classic. Changes only 
 msgstr ""
 
 #: src/project/sync/folder-sync-messages.ts
-msgid "Some pictures or audio files couldn't be copied. They will be copied the next time you sync."
+msgid "Some pictures or audio files are damaged or couldn't be copied. FieldWorks Lite tries again each time you sync. If it keeps happening, sync the folder with the device they come from first."
 msgstr ""
 
 #: src/lib/layout/ViewErrorBoundary.svelte
