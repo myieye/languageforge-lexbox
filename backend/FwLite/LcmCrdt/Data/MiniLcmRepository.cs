@@ -161,6 +161,17 @@ public class MiniLcmRepository(
         return new AddEntryComponentChange(complexFormComponent);
     }
 
+    /// <summary>
+    /// The database has no key for this reference (see <see cref="LcmCrdtKernel.ConfigureCrdt"/>), and a link to a sense that
+    /// never existed would stop every sync with FieldWorks. A deleted sense is fine, its link is created deleted.
+    /// </summary>
+    public async Task EnsureComponentSenseIsKnown(ComplexFormComponent complexFormComponent)
+    {
+        if (complexFormComponent.ComponentSenseId is not { } senseId) return;
+        if (!await ((ICrdtDbContext)dbContext).Snapshots.AnyAsyncEF(s => s.EntityId == senseId))
+            throw NotFoundException.ForType<Sense>(senseId);
+    }
+
     public async Task<ComplexFormComponent?> FindComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
         return await AsyncExtensions.SingleOrDefaultAsync(ComplexFormComponents,

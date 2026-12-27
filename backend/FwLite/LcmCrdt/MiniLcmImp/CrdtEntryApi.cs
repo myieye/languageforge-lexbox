@@ -207,6 +207,8 @@ public class CrdtEntryApi(
                 {
                     throw new InvalidOperationException($"Complex form component {complexFormComponent} has the same component id as its complex form");
                 }
+                if (entry.Senses.All(s => s.Id != complexFormComponent.ComponentSenseId))
+                    await repo.EnsureComponentSenseIsKnown(complexFormComponent);
                 //these tests break under sync when the entry was deleted in a CRDT but that's not yet been synced to FW
                 //todo enable these tests when the api is not syncing but being called normally
                 // if (complexFormComponent.ComponentEntryId != entry.Id &&
