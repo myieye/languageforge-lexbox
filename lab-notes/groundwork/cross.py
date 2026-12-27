@@ -3,6 +3,7 @@
 mode rollback: today's develop <-> this build. Failed sends and kills only in this build. After such a fault only new words are added until a sync of this
                build has finished, because an older build undoes newer edits of the same words then (upstream issue 2512, which develop has).
 mode rollback-any: the same without that restriction, to see what that costs.
+mode 180: OLD is #180 alone, so faults everywhere: a merge that it left unfinished is finished by this build, and the other way round.
 mode future: this build <-> its next version, apps that write what this build can't read, faults everywhere."""
 import os, random, shutil, subprocess, sys, json
 OLD = os.environ.get('OLD', '/home/user/wt-ground-old'); NEW = os.environ.get('NEW', '/home/user/wt-ground')
@@ -34,13 +35,13 @@ for seed in range(first, first + count):
             switches += 1
             if mode == 'future': plus = '' if plus else '+'
             else: build = NEW if build == OLD else OLD
-        syncs = ['sync'] if build == OLD else ['sync', 'sync', 'arrive', 'failsend', 'faillexbox']
+        syncs = ['sync'] if build == OLD and mode != '180' else ['sync', 'sync', 'arrive', 'failsend', 'faillexbox']
         phases = []
         for _ in range(r.randint(2, 6)):
             x = r.random()
             phases.append(r.choice(['app', 'app', 'future'] if mode == 'future' else ['app']) if x < .4 else 'fw' if x < .55 else 'harmony' + plus if x < .62 else r.choice(syncs) + plus)
         kill = ''
-        if build == NEW and r.random() < .5:
+        if (build == NEW or mode == '180') and r.random() < .5:
             kill = r.choice(['merge', 'send-before', 'send-after', 'http-before', 'http-after']); kill += f":{r.randint(1, 2) if 'send' in kill else r.randint(1, 12)}"
         # a fault in this step comes before the edits of the same step
         f = mode == 'rollback' and (fresh or kill != '' or 'failsend' in phases or 'faillexbox' in phases)
