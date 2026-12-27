@@ -76,7 +76,11 @@
     return value[idSelector] as Primitive;
   }
 
-  function getLabel(value: Value): string {
+  const optionsById = $derived(new Map(options.map((option) => [getId(option), option])));
+
+  // A word keeps its own copies of its values, which stay as they were when the item is renamed.
+  function getLabel(copy: Value): string {
+    const value = optionsById.get(getId(copy)) ?? copy;
     if (typeof labelSelector === 'function') return labelSelector(value);
     return value[labelSelector] as string;
   }
