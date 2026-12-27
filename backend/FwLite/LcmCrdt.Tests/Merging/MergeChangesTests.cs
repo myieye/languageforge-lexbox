@@ -544,6 +544,29 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be(expected);
     }
 
+    /// <summary>Between the merge and the delete, somebody added to the meaning and changed the link</summary>
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_KeepsWhatWasAddedAndEditedMeanwhile()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), Example("late", "a1"), new AddEntryComponentChange(Id("D>a1"), 1, Id("D"), Id("B"), Id("a1")), new MoveExampleSentenceToSenseChange(Id("eb"), Id("a1"), 5), Example("lb", "b1"),
+            new JsonPatchChange<Variant>(Id("D~a1"), new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true).Add(v => v.Comment["en"], new RichString("later", "en"))));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A(a1#ta:ea:eb:late+pa) C() D() C>A D>a1 D~a1");
+        (await devices.Ann.Latest(Id("D~a1"))).Should().Match<Variant>(v => v.HideMinorEntry && v.Comment["en"].GetPlainText() == "later");
+    }
+
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_LeavesAnExampleThatWasMovedThere()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), new MoveExampleSentenceToSenseChange(Id("ea"), Id("b1"), 2));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A(a1#ta+pa) C() D() C>A D~a1");
+    }
+
     [Fact]
     public async Task Undo_AfterTheOtherWordWasDeleted_RevertsWhatWasChosenForAMeaning()
     {
@@ -556,18 +579,22 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     }
 
     /// <summary>The merge also joined the glosses of b2 and b1. b2 can't come back without B, so its gloss stays in b1, which was moved away</summary>
-    [Fact]
-    public async Task Undo_LeavesAJoinedText_WhenTheMergedMeaningCantComeBack()
+    [Theory]
+    [InlineData("b1; b2", "b1; b2")]
+    [InlineData(null, "b1")]
+    public async Task Undo_LeavesAJoinedText_WhenTheMergedMeaningCantComeBack(string? chosen, string expected)
     {
         await devices.Ann.Commit(devices.Now(), Sense("b2", "B"));
         _words = await devices.Ann.Words();
         await devices.Ann.Commit(devices.Now(), [.. Merge("A", "B", ("b2", "b1")),
-            new JsonPatchChange<Sense>(Id("b1"), new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], "b1; b2"))]);
+            new JsonPatchChange<Sense>(Id("b1"), chosen is null
+                ? new JsonPatchDocument<Sense>().Remove(s => s.Gloss["en"])
+                : new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], chosen))]);
         await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("b1"), Id("C"), 1));
         await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
         await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         (await Result()).Should().NotContain("b2");
-        (await devices.Ann.Latest(Id("b1"))).Should().BeOfType<Sense>().Which.Gloss["en"].Should().Be("b1; b2");
+        (await devices.Ann.Latest(Id("b1"))).Should().BeOfType<Sense>().Which.Gloss["en"].Should().Be(expected);
     }
 
     /// <summary>Ben gives B the publication and type that A has, before he knows of the merge. Ann knows of that when she undoes it</summary>
