@@ -94,7 +94,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         _otherEntryIds.Add(into.Id);
     }
 
-    /// <summary>What <paramref name="into"/> has because of <paramref name="source"/>, and that neither it nor another one that was merged into it had</summary>
+    /// <summary>What <paramref name="into"/> has because of <paramref name="source"/>, and that nobody gave it itself, as far as this device knows, nor another one that was merged into it had</summary>
     private async Task<Guid[]> OnlyFrom<T>(T source, T into, Func<T, IEnumerable<IObjectWithId>> items) where T : class, IMergeable
     {
         HashSet<Guid> fromSource = [], fromOthers = [];
@@ -106,7 +106,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
             var itemsBefore = Ids(await beforeMerge.Get<T>(next.Id));
             if (next == source) fromSource.UnionWith(itemsBefore);
             else fromSource.IntersectWith(itemsBefore);
-            if (!_restoredIds.Contains(id) && await dataModel.GetLatest<T>(id) is { } current) fromOthers.UnionWith(Ids(current).Except(current.IdsFromMerges ?? []));
+            if (!_restoredIds.Contains(id) && await dataModel.GetLatest<T>(id) is { } current) fromOthers.UnionWith(Ids(current).Intersect(await repo.GetGivenIds(id)));
             foreach (var otherId in await repo.GetMergedInto(id))
             {
                 if (otherId != next.Id && !_restoredIds.Contains(otherId) && await dataModel.GetLatest<T>(otherId) is { DeletedAt: not null } other && other.MergedIntoId == id) fromOthers.UnionWith(Ids(other));

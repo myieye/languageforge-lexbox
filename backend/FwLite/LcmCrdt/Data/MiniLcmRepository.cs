@@ -389,6 +389,36 @@ public class MiniLcmRepository(
             _ => (Guid?)null
         }).OfType<Guid>().Distinct().ToArray();
 
+    /// <summary>
+    /// The semantic domains, publications and complex form types that somebody gave to this entry or sense and nobody took away later.
+    /// What a merge brought isn't one of them. Of an add that hasn't arrived on this device yet, nothing is known.
+    /// </summary>
+    public async Task<HashSet<Guid>> GetGivenIds(Guid id)
+    {
+        var changes = await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            from change in dbContext.Set<ChangeEntity<IChange>>()
+            join commit in dbContext.Set<SIL.Harmony.Commit>() on change.CommitId equals commit.Id
+            where change.EntityId == id
+            select new { change.Change, change.Index, commit.HybridDateTime.DateTime, commit.HybridDateTime.Counter, commit.Id });
+        HashSet<Guid> given = [];
+        foreach (var change in changes.OrderBy(c => c.DateTime).ThenBy(c => c.Counter).ThenBy(c => c.Id).ThenBy(c => c.Index))
+        {
+            switch (change.Change)
+            {
+                case CreateSenseChange create: given.UnionWith(create.SemanticDomains?.Select(d => d.Id) ?? []); break;
+                case AddSemanticDomainChange add: given.Add(add.SemanticDomain.Id); break;
+                case AddPublicationChange add: given.Add(add.Publication.Id); break;
+                case AddComplexFormTypeChange add: given.Add(add.ComplexFormType.Id); break;
+                case RemoveSemanticDomainChange remove: given.Remove(remove.SemanticDomainId); break;
+                case RemovePublicationChange remove: given.Remove(remove.PublicationId); break;
+                case RemoveComplexFormTypeChange remove: given.Remove(remove.ComplexFormTypeId); break;
+                case ReplaceSemanticDomainChange replace: given.Remove(replace.OldSemanticDomainId); given.Add(replace.SemanticDomain.Id); break;
+                case ReplacePublicationChange replace: given.Remove(replace.OldPublicationId); given.Add(replace.NewPublication.Id); break;
+            }
+        }
+        return given;
+    }
+
     public async Task<Guid[]> GetChangedIds(Guid commitId) =>
         await EntityFrameworkQueryableExtensions.ToArrayAsync(
             dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());

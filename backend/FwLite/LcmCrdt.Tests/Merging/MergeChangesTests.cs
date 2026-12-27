@@ -653,6 +653,35 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().StartWith("A[publication type]#t(a1#ta:ea+pa) " + (isChain ? "C[publication type](" : "B[publication type](") + "b1:eb+pb)");
     }
 
+    /// <summary>The same for the domain of a combined meaning. What was taken away again was given by nobody in the end</summary>
+    [Theory]
+    [InlineData("before the merge", "add", "[domain old]")]
+    [InlineData("before the merge", "replace", "[domain]")]
+    [InlineData("after the merge", "add", "[domain old]")]
+    [InlineData("after the merge", "replace", "[domain]")]
+    [InlineData("before the merge", "add and remove", "[old]")]
+    public async Task Undo_LeavesTheDomainThatSomebodyGaveTheOtherMeaningMeanwhile(string time, string what, string expected)
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        var old = new SemanticDomain { Id = Id("old"), Code = "2", Name = { { "en", "old" } } };
+        await devices.Ann.Commit(devices.Now(), new CreateSemanticDomainChange(domain), new CreateSemanticDomainChange(old),
+            new AddSemanticDomainChange(domain, Id("a1")), new AddSemanticDomainChange(old, Id("b1")));
+        await devices.SyncAll();
+        _words = await devices.Ann.Words();
+        var (first, merge, second) = (devices.Now(), devices.Now(), devices.Now());
+        IChange add = new AddSemanticDomainChange(domain, Id("b1"));
+        await devices.Ben.Commit(time == "before the merge" ? first : second, what switch
+        {
+            "add" => [add],
+            "replace" => [new ReplaceSemanticDomainChange(old.Id, domain, Id("b1"))],
+            _ => [add, new RemoveSemanticDomainChange(domain.Id, Id("b1"))]
+        });
+        await devices.Ann.Commit(merge, Merge("A", "B", ("a1", "b1")));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be($"A#t(a1[domain]#ta:ea+pa) B(b1{expected}:eb+pb) C() D() C>A D~a1");
+    }
+
     [Fact]
     public async Task Undo_AfterTheOtherWordWasDeleted_KeepsALaterCaption()
     {
