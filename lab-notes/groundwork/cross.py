@@ -7,7 +7,7 @@ mode 180: OLD is #180 alone, so faults everywhere: a merge that it left unfinish
 mode future: this build <-> its next version, apps that write what this build can't read, faults everywhere."""
 import os, random, shutil, subprocess, sys, json
 OLD = os.environ.get('OLD', '/home/user/wt-ground-old'); NEW = os.environ.get('NEW', '/home/user/wt-ground')
-OUT = os.environ.get('OUTDIR', '/tmp/x/ground/cross')
+OUT = os.environ.get('RESULTS_FOLDER', '/tmp/x/ground/cross')
 first, count, mode = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 def step(d, build, phases, seed, kill='', fresh=False):
     env = dict(os.environ, DIR=d, PHASES=' '.join(phases), SEED=str(seed), FRESH='1' if fresh else '0', TZ='Europe/Vienna')
