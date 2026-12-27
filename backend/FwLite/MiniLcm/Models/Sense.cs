@@ -23,6 +23,8 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IMergeable, IRepointable
     public Guid? MergedIntoId { get; set; }
     [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? MergedInCommitId { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HashSet<Guid>? IdsFromMerges { get; set; }
     public Guid EntryId { get; set; }
     public virtual RichMultiString Definition { get; set; } = new();
     public virtual MultiString Gloss { get; set; } = new();
@@ -69,6 +71,7 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IMergeable, IRepointable
             DeletedAt = DeletedAt,
             MergedIntoId = MergedIntoId,
             MergedInCommitId = MergedInCommitId,
+            IdsFromMerges = IdsFromMerges is null ? null : [.. IdsFromMerges],
             Definition = Definition.Copy(),
             Gloss = Gloss.Copy(),
             PartOfSpeech = PartOfSpeech?.Copy(),
