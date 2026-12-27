@@ -1,8 +1,15 @@
 import {describe, expect, it} from 'vitest';
 import type {IChangeEntity} from '$lib/dotnet-types';
-import {mergedEntryIdOf} from './merge-change';
+import {isMergedBy, mergedEntryIdOf} from './merge-change';
 
 const change = (entityId: string, body: object) => ({index: 0, commitId: 'c', entityId, change: body}) as unknown as IChangeEntity;
+
+describe('isMergedBy', () => {
+  it('tells a merged sense from one that only moves', () => {
+    const changes = [change('moved', {'$type': 'Repoint:Sense'}), change('merged', {'$type': 'Merge:Sense'}), change('into', {'$type': 'TakeMerged:Sense'})];
+    expect(['moved', 'merged', 'into'].filter(id => isMergedBy(changes, id))).toEqual(['merged']);
+  });
+});
 
 describe('mergedEntryIdOf', () => {
   it('finds the word that goes from either change of a merge', () => {

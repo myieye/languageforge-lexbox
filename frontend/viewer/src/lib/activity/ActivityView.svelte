@@ -116,6 +116,11 @@
     {initialValue: emptyActivityLoad},
   );
 
+  function reload() {
+    if (pageCount > 1) pageCount = 1;
+    else void activity.refetch();
+  }
+
   const loading = new Debounced(() => activity.loading, 0);
   const loadedQueryKey = $derived(activity.current?.queryKey ?? '');
   const awaitingFreshData = $derived(loadedQueryKey !== queryKey);
@@ -340,7 +345,7 @@
 {#snippet activityDetail(close?: () => void, showClose = false)}
   {#if selectedRow}
     <div class="h-full p-2 md:p-4">
-      <ActivityItem activity={selectedRow} showHistoryButton {showClose} onClose={close} />
+      <ActivityItem activity={selectedRow} showHistoryButton {showClose} onClose={close} onundone={reload} />
     </div>
   {:else}
     <div class="h-full flex flex-col p-2">

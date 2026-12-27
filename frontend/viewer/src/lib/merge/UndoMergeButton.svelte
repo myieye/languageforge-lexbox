@@ -11,7 +11,7 @@
   import {useMergeUndo} from './merge-undo.svelte';
 
   /** For changes in the history or activity. Shows nothing unless they merge two words that are still merged. */
-  const {changes}: {changes: IChangeEntity[]} = $props();
+  const {changes, onundone}: {changes: IChangeEntity[], onundone?: () => void} = $props();
 
   const features = useFeatures();
   const api = useMiniLcmApi();
@@ -31,6 +31,7 @@
     undoing = true;
     try {
       await mergeUndo.undo(mergedId.current);
+      onundone?.();
       AppNotification.display($t`The merge was undone`, {type: 'success', timeout: 'long'});
     } finally {
       undoing = false;

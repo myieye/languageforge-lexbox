@@ -215,3 +215,38 @@ test.describe('on a phone', () => {
     });
   });
 });
+
+test('undoing a merge adds its undo to the list at once, and the merged meaning is not called deleted', async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  await page.evaluate(async () => {
+    const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
+    const features = demoApi.supportedFeatures.bind(demoApi);
+    demoApi.supportedFeatures = async () => ({...await features(), history: true, undoMergeEntries: true});
+    let merged = true;
+    demoApi.getMergeCommit = () => Promise.resolve(merged ? 'merge' : undefined);
+    demoApi.undoMergeEntries = () => { merged = false; return Promise.resolve([]); };
+    const info = {entry: {id: 'stays', headword: 'nyumba', homographNumber: 0}, target: {text: 'numba', homographNumber: 0}};
+    const change = (index: number, entityId: string, type: string) => ({info, entity: {index, commitId: 'merge', entityId, authoredModelVersion: 1, change: {$type: type, entityId}}});
+    const commit = (commitId: string, changeName: string, changes: unknown[]) => ({commitId, changeName, changes, timestamp: new Date().toISOString(), metadata: {extraMetadata: {}}});
+    const merge = commit('merge', 'Merge', [change(0, 'sense', 'Merge:Sense'), change(1, 'goes', 'Merge:Entry'), change(2, 'stays', 'TakeMerged:Entry')]);
+    const sense = {id: 'sense', entryId: 'stays', gloss: {en: 'house'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []};
+    setHistoryService({
+      listActivityAuthors: () => Promise.resolve([]),
+      listActivityChangeTypes: () => Promise.resolve([]),
+      projectActivity: () => Promise.resolve(merged ? [merge] : [commit('undo', 'The undo', []), merge]),
+      loadChangeContext: (_: string, changeIndex: number) => Promise.resolve(changeIndex
+        ? {commitId: 'merge', changeIndex, changeName: 'Merge entry', entityType: 'Unknown', affectedEntries: []}
+        : {commitId: 'merge', changeIndex, changeName: 'Merge sense', entityType: 'Sense', affectedEntries: [], previousSnapshot: sense, snapshot: {...sense, deletedAt: '2026-01-01T00:00:00Z'}}),
+    } as unknown as IHistoryServiceJsInvokable);
+    await setWrite(true); // refetches the features
+    history.pushState({}, '', '/testing/project-view/activity');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.getByText('Merged numba into nyumba')).toBeVisible();
+  await expect(page.getByText('Merged', {exact: true})).toBeVisible();
+  await expect(page.getByText('Deleted', {exact: true})).toBeHidden();
+
+  await expect(page.getByRole('row')).toHaveCount(1);
+  await page.getByRole('button', {name: 'Undo merge'}).click();
+  await expect(page.getByRole('row')).toHaveCount(2);
+});

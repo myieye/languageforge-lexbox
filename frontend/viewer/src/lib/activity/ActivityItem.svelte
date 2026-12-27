@@ -39,6 +39,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import {useViewService} from '$lib/views/view-service.svelte';
   import UndoMergeButton from '$lib/merge/UndoMergeButton.svelte';
+  import {isMergedBy} from '$lib/merge/merge-change';
   import {sinceThen} from './since-then';
   import {changeLabel} from './change-labels';
   import {pt, tvt} from '$lib/views/view-text';
@@ -51,6 +52,8 @@
     showHistoryButton?: boolean;
     showClose?: boolean;
     onClose?: () => void;
+    /** After "Undo merge", which is a new activity */
+    onundone?: () => void;
     hideEntryActions?: boolean;
   }
 
@@ -60,6 +63,7 @@
     showHistoryButton = false,
     showClose = false,
     onClose,
+    onundone,
     class: className,
     ...restProps
   }: Props = $props();
@@ -127,7 +131,7 @@
             </span>
           {/if}
         </span>
-        <UndoMergeButton changes={activity.changes.map(({entity}) => entity)} />
+        <UndoMergeButton changes={activity.changes.map(({entity}) => entity)} {onundone} />
       </div>
     </div>
 
@@ -193,7 +197,7 @@
                     </Tabs.List>
                     <div class="pt-1 pb-4 px-2">
                       <Tabs.Content value="preview">
-                        <ActivityItemChangePreview {context} {change} {info} {hideEntryActions}
+                        <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} isMerged={isMergedBy(activity.changes.map(({entity}) => entity), change.entityId)}
                                                    synced={!!activity.metadata.extraMetadata['SyncDate']} />
                       </Tabs.Content>
                       {#if sinceOpen}

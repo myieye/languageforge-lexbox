@@ -37,11 +37,13 @@
     since?: SinceThen,
     /** For entry history inside the entry editor, where the change's entry is already open */
     hideEntryActions?: boolean,
+    /** The commit merged this into another one, rather than only deleting it */
+    isMerged?: boolean,
     /** Whether the change has left this device */
     synced?: boolean,
   }
 
-  const { context, change, info, since, hideEntryActions = false, synced = false }: Props = $props();
+  const { context, change, info, since, hideEntryActions = false, isMerged = false, synced = false }: Props = $props();
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
@@ -68,9 +70,10 @@
   const reorder = $derived(isReorder(change));
   const showNote = $derived(!since && !reorder);
   // Later changes describes the entity as it stands now, not what this change did to it
+  const ownBadge = $derived(anySnapshot && changeBadge(kind, {before, after, reorder, wasDeleted: !!context.previousSnapshot?.deletedAt}));
   const badge = $derived(since
     ? (since.status === 'deleted' ? 'deleted' : undefined)
-    : anySnapshot && changeBadge(kind, {before, after, reorder, wasDeleted: !!context.previousSnapshot?.deletedAt}));
+    : ownBadge === 'deleted' && isMerged ? 'merged' : ownBadge);
 
   // The identity across the same span the diff shows
   const anchor = $derived.by((): AnchorText | undefined => {
