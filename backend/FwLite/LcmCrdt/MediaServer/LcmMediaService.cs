@@ -191,7 +191,7 @@ public class LcmMediaService(
                         await stream.CopyToAsync(tempFile);
                     }
                     var targetPath = Path.Combine(projectResourceCachePath, filename ?? remoteId);
-                    return new DownloadResult(await MoveToOwnPath(tempPath, targetPath));
+                    return new DownloadResult(LocalMediaFiles.MoveToFreePath(tempPath, targetPath, await OwnedPaths()));
                 }
                 finally
                 {
@@ -213,16 +213,15 @@ public class LcmMediaService(
     public string ProjectResourceCachePath => config.Value.ProjectResourceCachePath(currentProjectService.Project.Name);
 
     /// <summary>
-    /// Gives a new file a name that no other resource uses. If one whose file is missing lost its name to it, it would
-    /// show this file as its own, and upload it for everybody.
+    /// The names that aren't free for a new file, even if their file is missing. If a resource lost its name to a new file,
+    /// it would show that file as its own, and upload it for everybody.
     /// </summary>
-    private async Task<string> MoveToOwnPath(string tempPath, string targetPath)
+    private async Task<HashSet<string>> OwnedPaths()
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         // stored relative to the cache folder, or absolute if they are older or outside it
         var storedPaths = await dbContext.Set<LocalResource>().Select(r => r.LocalPath).ToArrayAsync();
-        return LocalMediaFiles.MoveToFreePath(tempPath, targetPath,
-            storedPaths.Select(path => Path.Combine(config.Value.LocalResourceCachePath(), path)));
+        return LocalMediaFiles.PathSet(storedPaths.Select(path => Path.Combine(config.Value.LocalResourceCachePath(), path)));
     }
 
     async Task<UploadResult<LcmFileMetadata>> IRemoteResourceService<LcmFileMetadata>.UploadResource(Guid resourceId, string localPath, LcmFileMetadata? metadata)
@@ -254,14 +253,15 @@ public class LcmMediaService(
         string localPath;
         try
         {
-            var copies = LocalMediaFiles.ExistingCopies(tempPath, targetPath).ToArray();
+            var ownedPaths = await OwnedPaths();
+            var copies = LocalMediaFiles.ExistingCopies(tempPath, targetPath, ownedPaths).ToArray();
             if (copies.Length > 0)
             {
                 // no row means the file was left behind (failed save, or a stale LocalPath, see #2693): don't reuse it
                 var existing = (await resourceService.AllResources()).FirstOrDefault(r => copies.Contains(r.LocalPath));
                 if (existing is not null) return (existing, newResource: false);
             }
-            localPath = await MoveToOwnPath(tempPath, targetPath);
+            localPath = LocalMediaFiles.MoveToFreePath(tempPath, targetPath, ownedPaths);
         }
         finally
         {
@@ -328,7 +328,7 @@ public class LcmMediaService(
             {
                 await content.CopyToAsync(localFile);
             }
-            localPath = await MoveToOwnPath(tempPath, Path.Combine(projectResourceCachePath, name));
+            localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name), await OwnedPaths());
             var recorded = await resourceService.AddLocalCopy(resourceId, localPath);
             if (Path.GetFullPath(recorded.LocalPath) == Path.GetFullPath(localPath)) return true;
             // another copy (e.g. a download) was recorded first and still has its file

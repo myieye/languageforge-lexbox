@@ -65,6 +65,7 @@ public class MediaOwnFileNameTests : IAsyncLifetime
     [Theory]
     [InlineData("photo.jpg", "photo.jpg")]
     [InlineData("\u00fc.jpg", "u\u0308.jpg")]
+    [InlineData("photo.jpg", "PHOTO.JPG")]
     public async Task ANewPicture_DoesNotTakeTheNameOfOneWhoseFileIsMissing(string lostName, string newName)
     {
         var lost = await SaveAndLoseTheFile(lostName);
@@ -73,7 +74,23 @@ public class MediaOwnFileNameTests : IAsyncLifetime
 
         await ShouldStillBeLost(lost.Id);
         (await Read(added.Id)).Should().Be("new");
+        // the same file on Windows and macOS
+        added.LocalPath.Should().NotBeEquivalentTo(lost.LocalPath);
         added.Metadata!.Filename.Should().Be(newName);
+    }
+
+    [Theory]
+    [InlineData("photo.jpg", "photo.jpg")]
+    [InlineData("photo.jpg", "PHOTO.JPG")]
+    public async Task TheSameNewPictureTwice_IsStoredOnce(string lostName, string newName)
+    {
+        await SaveAndLoseTheFile(lostName);
+        var added = await Save("new", newName);
+
+        var (again, newResource) = await MediaService.SaveFile(new MemoryStream("new"u8.ToArray()), new LcmFileMetadata(newName, "image/jpeg"));
+
+        newResource.Should().BeFalse();
+        again.Id.Should().Be(added.Id);
     }
 
     [Fact]

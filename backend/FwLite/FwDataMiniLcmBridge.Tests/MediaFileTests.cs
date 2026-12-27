@@ -363,6 +363,19 @@ public class MediaFileTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SaveFile_StoresTheSameNewFileOnce_IfItsNameBelongsToAMissingOne()
+    {
+        await AddFileDirectly("missing.wav", null, storeFile: false);
+        var metadata = new LcmFileMetadata("missing.wav", "audio/wav");
+        var first = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), metadata);
+
+        var second = await _api.SaveFile(new MemoryStream("new"u8.ToArray()), metadata);
+
+        second.Result.Should().Be(UploadFileResult.AlreadyExists);
+        second.MediaUri.Should().Be(first.MediaUri);
+    }
+
+    [Fact]
     public async Task SaveFile_DoesNotTakeTheNameOfAMissingRecordingInACustomField()
     {
         var entry = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "test" } });
