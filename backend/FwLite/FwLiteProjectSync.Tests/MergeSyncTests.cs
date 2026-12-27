@@ -1469,6 +1469,20 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         b.Senses.Single(s => s.Id == Id("b1")).Definition["en"].GetPlainText().Should().Be("dog, not cat; cat");
     }
 
+    [Theory, InlineData("C"), InlineData("A, C")]
+    public async Task MergedIntoAThirdWord_AnEditDoesntReplaceTheJoinedTexts_AlsoAfterASyncThatWasKilled(string mergedInFieldWorks)
+    {
+        foreach (var (name, text) in new[] { ("B", "dog"), ("C", "cat") }) await Edit(FwData, name, e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText(text), NoteText(text)));
+        await Sync();
+        await Edit(Crdt, "B", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("dog, not cat"), NoteText("dog, not cat")));
+        foreach (var name in mergedInFieldWorks.Split(", ")) MergeInFieldWorks(name, "B", (name.ToLowerInvariant() + "1", "b1"));
+        await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        await SyncTwice();
+        var b = await Entry(FwData, "B");
+        b.Note["en"].GetPlainText().Should().Be("dog, not cat cat");
+        b.Senses.Single(s => s.Id == Id("b1")).Definition["en"].GetPlainText().Should().Be("dog, not cat; cat");
+    }
+
     /// <summary>B had no text at the last sync. The side that merged wrote "dog" there, and the other one changed that of A</summary>
     [Theory, InlineData(false, false), InlineData(false, true), InlineData(true, false), InlineData(true, true)]
     public async Task AChangedText_ThatHasTheWordsOfTheRemainingOne_DoesntReplaceIt(bool isMergedInLite, bool isKilled)
