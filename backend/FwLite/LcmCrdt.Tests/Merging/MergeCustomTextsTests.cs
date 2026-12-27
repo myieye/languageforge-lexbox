@@ -265,6 +265,56 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
         (await Everywhere(_source.Id), await Everywhere(_target.Id)).Should().Be(before);
     }
 
+    /// <summary>One meaning was only moved, the other combined. Both went with the remaining word</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undo_AfterTheRemainingWordWasDeleted_BringsTheTextsBack(bool onAnotherDevice)
+    {
+        IObjectWithId[] all = [_source, _source.Senses[0], _source.Senses[1], _target, _target.Senses[0]];
+        foreach (var (i, obj) in all.Index())
+        foreach (var type in Types) await Set(Ann, obj, type, "text " + i);
+        var before = await Everywhere(_source.Id);
+        await Merge(null, (_source.Senses[0], _target.Senses[0]));
+        await Ann.DeleteEntry(_target.Id);
+        await devices.SyncAll();
+
+        await (onAnotherDevice ? Ben : Ann).UndoMergeEntries(_source.Id);
+
+        (await Everywhere(_source.Id), await Everywhere(_target.Id)).Should().Be((before, "gone"));
+    }
+
+    /// <summary>The meaning of the deleted word can't come back, so what is left of it stays in the one it was combined with, as its gloss does</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(CustomFieldType.SingleText)]
+    [InlineData(CustomFieldType.PlainMultiText)]
+    [InlineData(CustomFieldType.RichMultiText)]
+    public async Task Undo_KeepsTheTextsOfAMeaningThatCantComeBack(string? leftOut)
+    {
+        foreach (var type in Types)
+        {
+            await Set(Ann, _source.Senses[0], type, "one");
+            await Set(Ann, _target.Senses[0], type, "two");
+        }
+        await Merge(result =>
+        {
+            var kept = Ann.GetSense(_source.Id, _source.Senses[0].Id).Result!;
+            kept.Gloss["en"] = "s1; t1";
+            if (leftOut is not null) kept.CustomFields!.Texts.Remove(Field(true, leftOut));
+            result.Senses = [kept, result.Senses[1]];
+        }, (_target.Senses[0], _source.Senses[0]));
+        await Ann.DeleteEntry(_target.Id);
+
+        await Ann.UndoMergeEntries(_source.Id);
+
+        var sense = (await Ann.GetEntry(_source.Id))!.Senses[0];
+        sense.Gloss["en"].Should().Be("s1; t1");
+        // What the merge took out comes back, as in any undo
+        foreach (var type in Types) Show(sense, type).Should().Be(type == leftOut ? "en: one" : "en: one; two", type);
+        await Everywhere(_source.Id);
+    }
+
     [Theory]
     [InlineData(CustomFieldType.SingleText, "fr", "fr: later")]
     [InlineData(CustomFieldType.SingleText, "en", "en: later")]

@@ -14,7 +14,7 @@ namespace LcmCrdt.Tests.Merging;
 
 /// <summary>
 /// Random merges and edits on three devices that sync now and then, also in one direction only, with clocks that are ahead or behind.
-/// Nobody deletes anything but pictures, so nothing else may be gone.
+/// Nothing may be gone that nobody deleted, neither itself nor what it was in.
 /// </summary>
 public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : IClassFixture<MergeDevices>
 {
@@ -36,11 +36,15 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
     [InlineData(19)]
     public async Task WithUndo_NothingIsLost(int seed) => (await Run(seed, Histories, MergeWriter.Merge, withUndo: true)).Should().BeEmpty();
 
-    /// <summary>With deletes things do get lost, but every device and a full replay have to end up with the same</summary>
+    /// <summary>
+    /// People also give meanings semantic domains and take them away. An undo made before somebody's domain arrives can take it away, a known limit
+    /// that new seeds can meet.
+    /// </summary>
     [Theory]
     [InlineData(23)]
     [InlineData(29)]
-    public async Task WithUndoAndDeletes_AllDevicesAgree(int seed) => await Run(seed, Histories, MergeWriter.Merge, withUndo: true, withDeletes: true);
+    public async Task WithUndoAndDeletes_NothingElseIsLost(int seed) =>
+        (await Run(seed, Histories, MergeWriter.Merge, withUndo: true, withDeletes: true)).Should().BeEmpty();
 
     private delegate IChange[] MergeChanges(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine);
 
@@ -58,7 +62,9 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
         await devices.ShouldAgree(async device =>
         {
             var words = await device.Words();
-            return string.Join('\n', all.Select(h => words.Show(h.Names)));
+            // Also what isn't shown, and what the deleted ones remember
+            var stored = await all.SelectMany(h => h.Names.Keys).ToAsyncEnumerable().Select(async (Guid id, CancellationToken _) => await device.Stored(id)).ToArrayAsync();
+            return string.Join('\n', [.. all.Select(h => words.Show(h.Names)), .. stored]);
         });
         List<string> problems = [];
         foreach (var history in all)
@@ -77,6 +83,12 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
         private readonly Guid[] _entries = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
         private readonly HashSet<Guid> _merged = [];
         private readonly HashSet<Guid> _removedPictures = [];
+        private readonly HashSet<Guid> _deleted = [];
+        /// <summary>What was ever in, or linked to, or merged into something, on any device: it can go when that is deleted</summary>
+        private readonly HashSet<(Guid Owner, Guid Id)> _owned = [];
+        private readonly SemanticDomain[] _domains = [.. Enumerable.Range(1, 3).Select(i => new SemanticDomain { Id = Guid.NewGuid(), Code = $"{i}", Name = { { "en", $"{i}" } } })];
+        private readonly HashSet<(Guid SenseId, Guid DomainId)> _givenDomains = [];
+        private readonly HashSet<Guid> _removedDomains = [];
         /// <summary>Links that never were there: they closed a loop or repeated another one when somebody tried to add them</summary>
         private readonly Dictionary<Guid, DateTimeOffset> _refusedLinks = [];
         // Never the same time on two devices: then the random ids of the commits would decide, and a seed wouldn't always give the same history
@@ -120,13 +132,24 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
         public async Task Run()
         {
             for (var i = 0; i < _entries.Length; i++) Names[_entries[i]] = "ABCD"[i].ToString();
+            if (withDeletes)
+            {
+                foreach (var domain in _domains) Names[domain.Id] = "d" + domain.Code;
+                await Commit(devices.Server, [.. _domains.Select(d => new CreateSemanticDomainChange(d))]);
+            }
             await Commit(devices.Server,
             [
                 .. _entries.Select(id => new CreateEntryChange(new Entry { Id = id, LexemeForm = { { "en", Names[id] } } })),
                 .. _entries.Select(id => new CreateSenseChange(new Sense { Id = New("s"), Order = 1 }, id))
             ]);
             await Sync(devices.Ann, devices.Ben);
-            for (var i = 0; i < Steps; i++) await Step(Pick(devices.All));
+            foreach (var _ in Enumerable.Range(0, Steps))
+            {
+                var device = Pick(devices.All);
+                Remember(Mine(await device.Words()));
+                await Step(device);
+                Remember(Mine(await device.Words()));
+            }
             await Sync(devices.Ann, devices.Ben, devices.Ann);
         }
 
@@ -137,7 +160,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             var senses = words.Senses.OrderBy(s => Names[s.Id], StringComparer.Ordinal).ToArray();
             if (entries.Length == 0) return;
             var (a, b) = (Pick(entries), Pick(entries));
-            var action = random.Next(withDeletes ? 17 : withUndo ? 15 : 13);
+            var action = random.Next(withDeletes ? 20 : withUndo ? 15 : 13);
             switch (action)
             {
                 case 0 or 1 or 2 when a != b:
@@ -146,6 +169,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                     var changes = merge(words, a, b, combine);
                     await Commit(device, changes);
                     _merged.Add(a);
+                    _owned.UnionWith([(b, a), .. combine.Select(c => (c.Value, c.Key))]);
                     Did($"merges {Names[a]} into {Names[b]} [{string.Join(", ", combine.Select(c => $"{Names[c.Key]} into {Names[c.Value]}"))}]");
                     break;
                 case 3:
@@ -194,6 +218,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                     var (combined, into) = (Pick(senses).Id, Pick(senses).Id);
                     if (combined == into) break;
                     await Commit(device, EntryMerge.CombineSenses(words, combined, into));
+                    _owned.Add((into, combined));
                     Did($"combines {Names[combined]} into {Names[into]}");
                     break;
                 case 12 when senses.FirstOrDefault(s => s.Pictures.Count > 0) is { } withPicture:
@@ -208,14 +233,48 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                     await Commit(device, await MergeWriter.Undo(device, source));
                     Did($"undoes the merge of {Names[source]}");
                     break;
-                case 15 or 16:
+                case 15:
                     IChange delete = random.Next(2) == 0 || senses.Length == 0 ? new DeleteChange<Entry>(a) : new DeleteChange<Sense>(Pick(senses).Id);
                     await Commit(device, delete);
+                    _deleted.Add(delete.EntityId);
                     Did($"deletes {Names[delete.EntityId]}");
+                    break;
+                case 16 or 17 or 18 when senses.Length > 0:
+                    var (given, receiver) = (Pick(_domains), Pick(senses));
+                    if (receiver.SemanticDomains.Any(d => d.Id == given.Id)) break;
+                    await Commit(device, new AddSemanticDomainChange(given, receiver.Id));
+                    _givenDomains.Add((receiver.Id, given.Id));
+                    Did($"gives {Names[given.Id]} to {Names[receiver.Id]}");
+                    break;
+                case 19 when senses.FirstOrDefault(s => s.SemanticDomains.Count > 0) is { } withDomain:
+                    var removedDomain = withDomain.SemanticDomains[0].Id;
+                    _removedDomains.Add(removedDomain);
+                    await Commit(device, new RemoveSemanticDomainChange(removedDomain, withDomain.Id));
+                    Did($"removes {Names[removedDomain]} from {Names[withDomain.Id]}");
                     break;
             }
 
             void Did(string what) => Log.Add($"{(device == devices.Ann ? "Ann" : device == devices.Ben ? "Ben" : "Server")} {what}");
+        }
+
+        private void Remember(Words words) => _owned.UnionWith([
+            .. words.Senses.Select(s => (s.EntryId, s.Id)),
+            .. words.Senses.SelectMany(s => s.Pictures.Select(p => (s.Id, p.Id))),
+            .. words.Examples.Select(e => (e.SenseId, e.Id)),
+            .. words.Threads.Select(t => (t.SubjectId, t.Id)),
+            .. words.Components.SelectMany(c => new[] { c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId ?? c.ComponentEntryId }.Select(id => (id, c.Id))),
+            .. words.Variants.SelectMany(v => new[] { v.VariantEntryId, v.MainEntryId, v.MainSenseId ?? v.MainEntryId }.Select(id => (id, v.Id)))
+        ]);
+
+        private HashSet<Guid> FindDeleted()
+        {
+            HashSet<Guid> deleted = [.. _deleted];
+            while (true)
+            {
+                var count = deleted.Count;
+                deleted.UnionWith(_owned.Where(o => deleted.Contains(o.Owner)).Select(o => o.Id));
+                if (deleted.Count == count) return deleted;
+            }
         }
 
         private Words Mine(Words words) => new(
@@ -231,8 +290,18 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             var device = devices.Ann;
             var words = Mine(await device.Words());
             List<string> lost = [];
-            foreach (var (id, name) in Names)
+            var deleted = FindDeleted();
+            foreach (var (senseId, domainId) in _givenDomains.Where(g => !deleted.Contains(g.SenseId) && !_removedDomains.Contains(g.DomainId)))
             {
+                var now = await Follow(senseId);
+                if (words.Senses.Any(s => s.Id == now && s.SemanticDomains.Any(d => d.Id == domainId))) continue;
+                // Given to a meaning that was merged away by then, it waits there for an undo
+                if (now != senseId && await device.Latest(senseId) is Sense waiting && waiting.SemanticDomains.Any(d => d.Id == domainId)) continue;
+                lost.Add($"{Names[domainId]} of {Names[senseId]}");
+            }
+            foreach (var (id, name) in Names.Where(n => !deleted.Contains(n.Key)))
+            {
+                if (_domains.Any(d => d.Id == id)) continue;
                 if (_removedPictures.Contains(id) || words.Senses.Any(s => s.Pictures.Any(p => p.Id == id))) continue;
                 if (!await IsThere(id)) lost.Add(name);
             }
