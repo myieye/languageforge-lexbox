@@ -34,10 +34,13 @@
   import {useWritingSystemService} from '$project/data';
   import LinkLabel from './LinkLabel.svelte';
   import {linkLabelParts} from './sense-ref';
+  import {useProjectEventBus} from '$lib/services/event-bus';
+  import {useAddedMeanings} from './added-meanings.svelte';
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
   const dialogsService = useDialogsService();
+  const addedMeanings = useAddedMeanings();
 
   interface Props {
     open?: boolean;
@@ -87,9 +90,9 @@
     });
   }, {initialValue: [], debounce: DEFAULT_DEBOUNCE_TIME});
   const displayedEntries = $derived(searchResource.current?.slice(0, displayCount) ?? []);
-  // A search that finishes after the word was added can include it
+  // An added entry can be among the results: a meaning was added to it instead, or the search finished later
   const listedEntries = $derived([
-    ...displayedEntries,
+    ...displayedEntries.map(entry => addedEntries.find(added => added.id === entry.id) ?? entry),
     ...addedEntries.filter(added => !displayedEntries.some(entry => entry.id === added.id)),
   ]);
   watch(() => search, () => {
@@ -151,6 +154,17 @@
     refusal = undefined;
   }
 
+  // e.g. the meaning that was just added is undone
+  useProjectEventBus().onEntryUpdated(id => {
+    if (id !== selectedEntry?.id) return;
+    void api.getEntry(id).then(updated => {
+      if (!updated || id !== selectedEntry?.id) return;
+      addedEntries = [updated];
+      selectedEntry = updated;
+      selectedSense = updated.senses.find(sense => sense.id === selectedSense?.id);
+    });
+  });
+
   // async function onClickAddSense(entry: IEntry): Promise<void> {
   //   const newSense = defaultSense(entry.id);
   //   const savedSense = await saveHandler.handleSave(() => lexboxApi.createSense(entry.id, newSense));
@@ -166,7 +180,9 @@
       text: search,
       wsId: writingSystemService.viewVernacularNoAudio(viewService.currentView)[0]?.wsId,
     });
-    selectedEntry = entry;
+    addedMeanings.toShow = undefined; // it stays closed
+    const disabled = entry && disableEntry?.(entry);
+    selectedEntry = disabled && disabled.disableSenses ? undefined : entry;
     selectedSense = undefined;
     if (entry) {
       addedEntries = [entry];

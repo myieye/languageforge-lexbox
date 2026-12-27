@@ -65,6 +65,11 @@ You can also search for the word first: if it isn't in the dictionary yet, selec
 Type an affix the way FieldWorks Classic does, such as `-ed` for a suffix or `re-` for a
 prefix: FieldWorks Lite sets its morph type and saves the word without the markers.
 
+If the word may already be in the dictionary, the window says so. Open that message to see the
+words. To give one of them another meaning instead of adding the word twice, type the gloss or
+definition and choose **Add as new meaning**. Only the meaning is added: if something else you typed
+is left out, it is listed above the button. **Undo** in the message afterwards takes the meaning away again.
+
 To change the morph type of a word later, use **Morph type** in the **FieldWorks Classic**
 view. You can change one kind of affix to another, such as a prefix to a suffix, or one kind
 of word to another, such as a stem to a phrase. A word that has components can't become a root

@@ -52,7 +52,7 @@ export class MergeUndo {
 }
 
 /** Where a word that doesn't exist (any more) was merged. `entry` is missing when that one was deleted since. */
-export async function findMergedInto(api: IMiniLcmJsInvokable, entryId: string): Promise<{entry?: IEntry} | undefined> {
+export async function findMergedInto(api: Pick<IMiniLcmJsInvokable, 'getMergedInto' | 'getEntry'>, entryId: string): Promise<{entry?: IEntry} | undefined> {
   const intoId = await api.getMergedInto(entryId);
   if (!intoId) return undefined;
   return {entry: await api.getEntry(intoId) ?? undefined};

@@ -67,7 +67,7 @@
     },
   );
 
-  function select(id: string) {
+  export function select(id: string) {
     urlState.select(id);
   }
 

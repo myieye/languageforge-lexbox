@@ -29,6 +29,8 @@
   import {formatNumber} from '$lib/components/ui/format';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
+  import {useAddedMeanings} from '$lib/entry-editor/added-meanings.svelte';
+  import {firstTruthy} from '$lib/utils';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
   import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -52,6 +54,7 @@
   const platform = usePlatformFeaturesService();
   const viewService = useViewService();
   const mergeUndo = useMergeUndo();
+  const addedMeanings = useAddedMeanings();
   const dictionaryPreviewStorage = useProjectStorage().dictionaryPreview;
   let {
     entryId,
@@ -314,6 +317,13 @@
     // Pressed again, a Next button without the focus would type into the word instead
     if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement)) findFirstTabbable(editorRef)?.focus();
   });
+
+  const senseIdToShow = $derived(addedMeanings.toShow?.entryId === entry?.id ? addedMeanings.toShow?.senseId : undefined);
+  function onSenseShown(sense?: Element) {
+    addedMeanings.toShow = undefined;
+    if (!sense || !platform.features.hasHardwareKeyboard) return;
+    firstTruthy([...sense.querySelectorAll('[data-field-id]')], field => findFirstTabbable(field))?.focus({preventScroll: true});
+  }
 </script>
 
 <svelte:document oncompositionstart={(e) => composingIn = e.target} oncompositionend={onCompositionEnd} />
@@ -432,6 +442,8 @@
                 bind:ref={editorRef}
                 bind:entry
                 readonly={!features.write || deleted}
+                {senseIdToShow}
+                onsenseshown={onSenseShown}
                 onchange={(changed) => save(changed.entry)}
                 ondelete={(deleted) => save(deleted.entry)} />
             {/key}

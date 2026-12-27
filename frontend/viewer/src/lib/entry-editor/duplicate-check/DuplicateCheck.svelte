@@ -46,22 +46,30 @@
     type DuplicateCheckQueries,
   } from './duplicate-check';
   import {cn} from '$lib/utils';
+  import {useProjectEventBus} from '$lib/services/event-bus';
+  import {useMergeLabels} from '$lib/merge/merge-labels';
+  import AddMeaningNotice from './AddMeaningNotice.svelte';
 
   interface Props {
     entry: IEntry;
     sense?: ISense;
     /** Called right before navigating to an existing entry, so the host dialog can close itself. */
     onNavigateToEntry?: (entry: IEntry) => void;
+    /** Adds what was typed as a meaning of an existing word. Not offered when missing. */
+    onAddMeaning?: (target: IEntry) => Promise<void>;
+    busy?: boolean;
     /** Set while there are matches, so the host can render an out-of-view indicator. */
     summary?: DuplicateSummary;
   }
 
-  let {entry, sense, onNavigateToEntry, summary = $bindable()}: Props = $props();
+  let {entry, sense, onNavigateToEntry, onAddMeaning, busy = false, summary = $bindable()}: Props = $props();
 
   const api = useMiniLcmApi();
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   const {base} = useRouter();
+  const labels = useMergeLabels();
+  const uid = $props.id();
 
   // Over-fetch: the backend is not queryable exactly how we want to use it, so we use the generic/forgiving query api
   // (which sorts best matches to the front) and then pull out the results that are most appropriate
@@ -119,6 +127,13 @@
   );
   onConnectionRestored(() => {
     if (duplicatesResource.error) void duplicatesResource.refetch();
+  });
+
+  // Somebody can change, merge or delete a suggested word while the dialog is open
+  useProjectEventBus().onEntriesChanged(({changedEntryIds, deletedEntryIds}) => {
+    searchCache.clear();
+    const shown = duplicatesResource.current?.candidates;
+    if (shown?.some(({id}) => changedEntryIds.includes(id) || deletedEntryIds.includes(id))) void duplicatesResource.refetch();
   });
 
   // Classification lives outside the resource so it can compare against the displayed headword:
@@ -257,7 +272,7 @@
           <Icon icon={expanded ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'} class="size-5 shrink-0" />
         </Collapsible.Trigger>
         <Collapsible.Content>
-          <ul class="px-1.5 pb-1.5 space-y-1.5 max-h-56 overflow-y-auto">
+          <ul class="px-1.5 pb-1.5 space-y-1.5 max-h-72 overflow-y-auto">
             {#each displayedMatches as match (match.entry.id)}
               {@const badge = kindLabel(match)}
               {@const isExpanded = expandedEntryId === match.entry.id}
@@ -288,15 +303,36 @@
                   />
                 </button>
                 {#if isExpanded}
-                  <div class="flex flex-wrap justify-end gap-1.5 px-2.5 pt-1 pb-2" transition:slide={{duration: 150}}>
-                    <Button
-                      variant="default"
-                      size="sm"
-                      icon="i-mdi-book-arrow-right-outline"
-                      onclick={() => openEntry(match.entry)}
-                    >
-                      {pt($t`Go to entry`, $t`Go to word`, viewService.currentView)}
-                    </Button>
+                  <!-- With only a similar meaning, a different word was typed, and that would be lost -->
+                  {@const canAddMeaning = !!onAddMeaning && match.kind !== 'similar-meaning'}
+                  <!-- aria-live: the strip announces new matches, but this changes with every key -->
+                  <div class="space-y-2 px-2.5 pt-1 pb-2" aria-live="off" transition:slide={{duration: 150}}>
+                    {#if canAddMeaning}
+                      <AddMeaningNotice id="{uid}-notice" {entry} {sense} target={match.entry} />
+                    {/if}
+                    <div class="flex flex-wrap justify-end gap-1.5">
+                      {#if canAddMeaning}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon="i-mdi-plus"
+                          disabled={busy}
+                          aria-label={pt($t`Add as new sense of ${labels.word(match.entry)}`, $t`Add as new meaning of ${labels.word(match.entry)}`, viewService.currentView)}
+                          aria-describedby="{uid}-notice"
+                          onclick={() => void onAddMeaning?.(match.entry)}
+                        >
+                          {pt($t`Add as new sense`, $t`Add as new meaning`, viewService.currentView)}
+                        </Button>
+                      {/if}
+                      <Button
+                        variant="default"
+                        size="sm"
+                        icon="i-mdi-book-arrow-right-outline"
+                        onclick={() => openEntry(match.entry)}
+                      >
+                        {pt($t`Go to entry`, $t`Go to word`, viewService.currentView)}
+                      </Button>
+                    </div>
                   </div>
                 {/if}
               </li>

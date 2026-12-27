@@ -113,7 +113,8 @@
       partOfSpeech,
     });
     if (!entry) return;
-    browseState.selectedId = entry.id;
+    // Opens it on a phone too when it was the last one: a meaning can be added to an existing word
+    masterDetailView?.select(entry.id);
   }
 
   // The button that had the focus is gone, unless the user moved on. Not on touch, where focusing the search opens the keyboard.
@@ -122,6 +123,7 @@
     if (platform.features.hasHardwareKeyboard) listHeader?.querySelector('input')?.focus();
   }
 
+  let masterDetailView: MasterDetailView | undefined = $state();
   let entriesList: EntriesList | undefined = $state();
   let searchFilter = $state<SearchFilter>();
 
@@ -164,6 +166,7 @@
 </SidebarPrimaryAction>
 <ViewErrorBoundary class="flex flex-col h-full" title={$t`Browse view failed`}>
   <MasterDetailView
+    bind:this={masterDetailView}
     idParam={BrowseParam.EntryId}
     openParam={BrowseParam.EntryOpen}
     bind:selectedId={browseState.selectedId}

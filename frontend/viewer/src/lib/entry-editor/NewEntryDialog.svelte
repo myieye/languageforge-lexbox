@@ -40,6 +40,10 @@
   import {changedTexts, same} from './merge-edit';
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
+  import {useAddedMeanings, type SentMeaning} from './added-meanings.svelte';
+  import {AppNotification} from '$lib/notifications/notifications';
+  import {useMergeLabels} from '$lib/merge/merge-labels';
+  import {useFeatures} from '$lib/services/feature-service';
 
   type Request = {entry: Partial<IEntry>, sense?: Partial<Omit<ISense, 'partOfSpeechId'>>};
   type Draft = {
@@ -53,6 +57,8 @@
     hasMainPublication: boolean,
     /** What was sent to be added, if there was no answer yet: it may have been added. */
     sent?: IEntry,
+    /** The same for the meaning, when that was to be added to an existing word */
+    sentMeaning?: SentMeaning,
   };
 
   let open = $state(false);
@@ -74,6 +80,9 @@
   const saveHandler = useSaveHandler();
   const autosave = useEntryAutosave();
   const drafts = useDrafts<Draft>('new-entry');
+  const features = useFeatures();
+  const labels = useMergeLabels();
+  const addedMeanings = useAddedMeanings();
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
@@ -187,8 +196,78 @@
     await api.createEntry(newEntry, createEntryOptions.asIs);
   }
 
-  /** The word that is being added, also after the dialog closed */
+  /** The word that is being added, or whose meaning is, also after the dialog closed */
   let creatingId: string | undefined;
+
+  /** Instead of creating a second word */
+  async function addMeaningTo(target: IEntry): Promise<void> {
+    const request = requester;
+    if (loading || !request) return;
+    const {id} = entry;
+    loading = true;
+    errors = [];
+    try {
+      await editor?.commit();
+      if (!sense || !(writingSystemService.firstGloss(sense) || writingSystemService.firstDef(sense))) {
+        if (!sense) addSense();
+        await tick();
+        // the view can hide one of them
+        [...dialogContent?.querySelectorAll<HTMLElement>(':is([data-field-id="gloss"], [data-field-id="definition"]) :is(input, [contenteditable="true"])') ?? []]
+          .find(input => input.checkVisibility())?.focus();
+        return;
+      }
+      if (drafts.get(id)?.sent && (await unlessConnectionLost(() => api.getEntriesByIds([id]))).length) {
+        errors = [pt($t`Your new entry was already added the first time, so nothing was added to ${labels.word(target)}. Choose "Create Entry" to open it.`,
+          $t`Your new word was already added the first time, so nothing was added to ${labels.word(target)}. Choose "Add Word" to open it.`, viewService.currentView)];
+        return;
+      }
+      const typed = $state.snapshot(sense);
+      const typedForm = writingSystemService.first(entry.lexemeForm) || writingSystemService.first(entry.citationForm);
+      storeDraft(drafts.get(id)?.sent); // until it's there
+      creatingId = id;
+      const result = await unlessConnectionLost(() => addedMeanings.add(target, typed, {sent: drafts.get(id)?.sentMeaning, onSending: sentMeaning => {
+        const draft = drafts.get(id);
+        if (draft) drafts.set(id, {...draft, sentMeaning});
+      }}));
+      if ('gone' in result) {
+        if (requester === request) errors = [goneMessage(result.mergedInto)];
+        else AppNotification.display(goneMessage(result.mergedInto), {type: 'warning', // closed meanwhile, and what was typed with it
+          description: [typedForm, writingSystemService.firstGloss(typed) || writingSystemService.firstDef(typed)].filter(Boolean).join(': ')});
+        return;
+      }
+      drafts.delete(id);
+      offerToUndoMeaning(result.entry, result.sense);
+      if (requester !== request) return; // closed meanwhile
+      addedMeanings.toShow = {entryId: result.entry.id, senseId: result.sense.id};
+      request.resolve(result.entry);
+      requester = undefined;
+      open = false;
+    } catch (error) {
+      if (!(error instanceof ConnectionLostError)) throw error;
+      if (requester === request) errors = [pt($t`The sense may not have been added. Try again when the connection is back.`, $t`The meaning may not have been added. Try again when the connection is back.`, viewService.currentView)];
+    } finally {
+      creatingId = undefined;
+      loading = false;
+    }
+  }
+
+  function goneMessage(mergedInto?: IEntry): string {
+    return mergedInto
+      ? pt($t`Nothing was added, because that entry was just merged into ${labels.word(mergedInto)}.`, $t`Nothing was added, because that word was just merged into ${labels.word(mergedInto)}.`, viewService.currentView)
+      : pt($t`Nothing was added, because that entry was just deleted.`, $t`Nothing was added, because that word was just deleted.`, viewService.currentView);
+  }
+
+  function offerToUndoMeaning(target: IEntry, added: ISense): void {
+    const view = viewService.currentView;
+    const word = labels.word(target);
+    const {analysisNoAudio} = writingSystemService;
+    const meaning = writingSystemService.first(added.gloss, analysisNoAudio) || writingSystemService.first(added.definition, analysisNoAudio);
+    const message = meaning
+      ? pt($t`Added "${meaning}" as a new sense of ${word}`, $t`Added "${meaning}" as a new meaning of ${word}`, view)
+      : pt($t`Added a new sense to ${word}`, $t`Added a new meaning to ${word}`, view);
+    addedMeanings.offerUndo(message, target.id, added, () => dialogsService.promptDelete(
+      pt($t`Sense`, $t`Meaning`, view), meaning, {details: $t`It was changed or linked to since you added it.`}));
+  }
 
   let errors: string[] = $state([]);
   function validateEntry(): boolean {
@@ -289,7 +368,7 @@
     morphType.reset(draft.pickedMorphType);
     errors = [];
     drafts.delete(draft.entry.id);
-    storeDraft(draft.sent);
+    storeDraft(draft.sent, draft.sentMeaning);
   }
 
   /** Not the notice above it: Enter there would throw the draft away. */
@@ -310,7 +389,7 @@
     else drafts.delete(entry.id);
   }
 
-  function storeDraft(sent?: IEntry) {
+  function storeDraft(sent?: IEntry, sentMeaning = drafts.get(entry.id)?.sentMeaning) {
     drafts.set(entry.id, {
       entry: {...$state.snapshot(entry), senses: []},
       sense: $state.snapshot(sense),
@@ -319,6 +398,7 @@
       pickedMorphType: morphType.picked,
       hasMainPublication,
       sent,
+      sentMeaning,
     });
   }
   useIdleService().onLeaving(keepDraft);
@@ -433,10 +513,11 @@
         </Editor.Root>
       </OverrideFields>
       <DuplicateCheckSection entry={storedEntry} {sense}
-        onNavigateToEntry={close} />
+        onNavigateToEntry={close}
+        onAddMeaning={features.write && fields.some(id => id === 'gloss' || id === 'definition') ? addMeaningTo : undefined} busy={loading} />
     </div>
     {#if errors.length}
-      <div class="text-end space-y-2">
+      <div class="text-end space-y-2" role="alert">
         {#each errors as error (error)}
           <p class="text-destructive">{error}</p>
         {/each}
