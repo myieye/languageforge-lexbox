@@ -23,6 +23,7 @@
     tabWithinFilter,
     trackActiveDescendant,
   } from '../ui/select/select-list';
+  import {useOpenedEmpty} from '../ui/select/opened-empty.svelte';
 
   type Value = ReadonlyDeep<MutableValue>;
 
@@ -109,7 +110,11 @@
     return getLabel(option).toLocaleLowerCase() + String(getId(option));
   }
 
-  const isLong = $derived(options.length >= LONG_LIST);
+  const openedEmpty = useOpenedEmpty(
+    () => open,
+    () => options.length,
+  );
+  const isLong = $derived(options.length >= LONG_LIST || openedEmpty.current);
   const useDrawer = $derived(IsMobile.value && isLong);
   const showNoneRow = $derived(clearable === true || clearable === 'row');
 
