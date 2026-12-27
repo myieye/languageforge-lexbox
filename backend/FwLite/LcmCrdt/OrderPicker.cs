@@ -40,17 +40,15 @@ public static class OrderPicker
         if (!taken.Contains(order)) return order;
 
         // Nothing could be placed between two siblings with the same order, so go halfway to the nearest sibling instead.
-        // Without a next id the item was put last, so it goes after the sibling that has the order. If next was deleted, it stays next to previous.
-        // The same goes for an item that was put first.
+        // An item without a next id was put last, and one without a previous id first. They go to that end of the list,
+        // because just past the sibling that has the order can be between a sense and its subsense, and FieldWorks would nest it there.
         if (previous is not null)
         {
-            var lower = nextId is null ? order : previous.Order;
-            return (lower + taken.Where(o => o > lower).DefaultIfEmpty(lower + 2).Min()) / 2;
+            return nextId is null ? taken.Max() + 1 : (previous.Order + taken.Where(o => o > previous.Order).DefaultIfEmpty(order).Min()) / 2;
         }
         if (next is not null)
         {
-            var upper = previousId is null ? order : next.Order;
-            return (taken.Where(o => o < upper).DefaultIfEmpty(upper - 2).Max() + upper) / 2;
+            return previousId is null ? taken.Min() - 1 : (taken.Where(o => o < next.Order).DefaultIfEmpty(order).Max() + next.Order) / 2;
         }
         return order;
     }

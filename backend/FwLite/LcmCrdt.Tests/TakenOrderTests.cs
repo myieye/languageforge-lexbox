@@ -46,12 +46,12 @@ public class TakenOrderTests : IAsyncLifetime
 
     /// <summary>
     /// The other side moved one item to the far end, so "previous + 1" or "next - 1" is no longer the end of the list.
-    /// The moved item then mustn't pass a sibling that it already was on the right side of.
+    /// The moved item still goes to the end where it was put, past siblings that weren't there on the other side.
     /// </summary>
     [Theory]
-    [InlineData(new double[] { 1, 2, 3, 0 }, 1, 3, null, "3,0,1,2")] // b is put last, after d
-    [InlineData(new double[] { 5, 2, 3, 4 }, 2, null, 0, "1,2,3,0")] // c is put first, before a
-    public async Task PuttingASenseLastOrFirst_DoesNotPassTheSiblingWithThatOrder(double[] orders, int moved, int? previous, int? next, string expected)
+    [InlineData(new double[] { 1, 2, 3, 0 }, 1, 3, null, "3,0,2,1")] // b is put last, after d
+    [InlineData(new double[] { 5, 2, 3, 4 }, 2, null, 0, "2,1,3,0")] // c is put first, before a
+    public async Task PuttingASenseLastOrFirst_PutsItLastOrFirst(double[] orders, int moved, int? previous, int? next, string expected)
     {
         await AddSenses(orders);
 

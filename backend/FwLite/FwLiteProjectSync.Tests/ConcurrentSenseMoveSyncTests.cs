@@ -52,4 +52,42 @@ public class ConcurrentSenseMoveSyncTests : IAsyncLifetime
         (await crdtApi.GetEntry(entry.Id))!.Senses.Select(s => s.Id).Should().Equal(lexEntry.AllSenses.Select(s => s.Guid));
         (await _fixture.SyncService.Sync(crdtApi, fwDataApi, snapshot)).Should().Be(new SyncResult(0, 0));
     }
+
+    /// <summary>
+    /// A sense put first or last mustn't land between a parent and its subsense, because FieldWorks would then make it a subsense too.
+    /// The far end of the list has moved in FW Lite, so the first position that the sync tries belongs to the subsense or the parent.
+    /// </summary>
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASensePutFirstOrLast_DoesNotBecomeASubsense(bool first)
+    {
+        var fwDataApi = _fixture.FwDataApi;
+        var crdtApi = _fixture.CrdtApi;
+        Sense NewSense(string gloss) => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = gloss } };
+        var (parent, subsense, moved, other, end) = (NewSense("parent"), NewSense("subsense"), NewSense("moved"), NewSense("other"), NewSense("end"));
+        var entry = await fwDataApi.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "entry" },
+            Senses = first ? [end, other, moved, parent, subsense] : [parent, subsense, moved, other, end],
+        });
+        var lexEntry = fwDataApi.EntriesRepository.GetObject(entry.Id);
+        ILexSense LexSense(Sense sense) => lexEntry.AllSenses.Single(s => s.Guid == sense.Id);
+        void EditFwData(Action edit) => UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW(
+            "Move sense", "Move sense back", fwDataApi.Cache.ServiceLocator.ActionHandler, edit);
+        EditFwData(() => LexSense(parent).SensesOS.Insert(0, LexSense(subsense)));
+        await _fixture.SyncService.Import(crdtApi, fwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await crdtApi.MoveSense(entry.Id, end.Id, first ? new BetweenPosition(subsense.Id, null) : new BetweenPosition(null, parent.Id));
+        EditFwData(() => lexEntry.SensesOS.Insert(first ? 0 : lexEntry.SensesOS.Count, LexSense(moved)));
+        await _fixture.SyncService.Sync(crdtApi, fwDataApi, snapshot);
+
+        LexSense(moved).Owner.Should().Be(lexEntry);
+        LexSense(subsense).Owner.Guid.Should().Be(parent.Id);
+        lexEntry.AllSenses.Select(s => s.Guid).Should().Equal(first
+            ? [moved.Id, other.Id, parent.Id, subsense.Id, end.Id]
+            : [end.Id, parent.Id, subsense.Id, other.Id, moved.Id]);
+    }
 }
