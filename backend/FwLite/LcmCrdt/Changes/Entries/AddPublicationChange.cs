@@ -11,7 +11,6 @@ public class AddPublicationChange(Guid entityId, Publication publication)
 
     public override async ValueTask ApplyChange(Entry entity, IChangeContext context)
     {
-        entity.IdsFromMerges?.Remove(Publication.Id);
         if (entity.PublishIn.Any(t => t.Id == Publication.Id)) return;
         if (await context.IsObjectDeleted(Publication.Id)) return;
         entity.PublishIn.Add(Publication);
