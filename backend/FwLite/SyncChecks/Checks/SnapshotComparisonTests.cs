@@ -128,7 +128,9 @@ public class SnapshotComparisonTests
     {
         var property = typeof(ProjectSnapshot).GetProperty(member)!;
         var changed = ProjectSnapshot.Empty with { };
-        property.SetValue(changed, property.PropertyType.IsArray ? Array.CreateInstance(property.PropertyType.GetElementType()!, 1) : null);
+        property.SetValue(changed, property.PropertyType.IsArray ? Array.CreateInstance(property.PropertyType.GetElementType()!, 1)
+            : property.PropertyType == typeof(LexemeFormRecord) ? new LexemeFormRecord([], [], [])
+            : null);
         Compare(ProjectSnapshot.Empty, changed).Should().ContainSingle().Which.Subject.Should().StartWith(member);
     }
 
