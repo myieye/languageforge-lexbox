@@ -145,7 +145,7 @@ public class UnreadableChangeTests : IAsyncLifetime
     {
         services.Configure<HarmonyConfig>(config =>
         {
-            config.ModelVersionBuilder.Add(config.CurrentModelVersion + 1, "Future", v => v.Change<CreateFutureEntryChange>().Change<CreateEntryChange>());
+            config.ModelVersionBuilder.Add(config.CurrentModelVersion + 1, "Future", v => v.Change<CreateFutureEntryChange>().Change<CreateEntryChange>().Change<CreateFutureSenseChange>());
             config.ConfigureJsonOptions(options => options.Converters.Add(new FutureKindConverter()));
         });
         // the model holds how changes are read, and EF shares it in the whole process
@@ -161,6 +161,12 @@ public class UnreadableChangeTests : IAsyncLifetime
     {
         public required MultiString LexemeForm { get; init; }
         public override ValueTask<Entry> NewEntity(Commit commit, IChangeContext context) => new(new Entry { Id = EntityId, LexemeForm = LexemeForm });
+    }
+
+    private class CreateFutureSenseChange(Guid entityId) : CreateChange<Sense>(entityId), ISelfNamedType<CreateFutureSenseChange>
+    {
+        public required Guid EntryId { get; init; }
+        public override ValueTask<Sense> NewEntity(Commit commit, IChangeContext context) => new(new Sense { Id = EntityId, EntryId = EntryId, Order = 9 });
     }
 
     private sealed class FutureKindConverter : JsonConverter<MorphTypeKind>
@@ -261,6 +267,31 @@ public class UnreadableChangeTests : IAsyncLifetime
         _lexbox.Changes("DeleteChange", "delete:").Should().BeEmpty("nobody deleted anything");
         var again = await Sync(NextVersion);
         again.SyncResult.Should().Be(new SyncResult(0, 0), "everything is in step");
+    }
+
+    /// <summary>needs the database without a foreign key for a component's sense, or the sync fails without the message</summary>
+    [Fact]
+    public async Task ALinkToASenseThatTheServerCantReadWaitsForItsUpdateToo()
+    {
+        var (complexForm, sense, link) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        _lexbox.Receive(CurrentVersion + 1,
+            (complexForm, $$"""{"$type":"CreateEntryChange","lexemeForm":{"en":"complex form"},"entityId":"{{complexForm}}"}"""),
+            (sense, $$"""{"$type":"{{nameof(CreateFutureSenseChange)}}","entryId":"{{_entry.Id}}","entityId":"{{sense}}"}"""),
+            (link, $$"""{"$type":"AddEntryComponentChange","order":1,"complexFormEntryId":"{{complexForm}}","componentEntryId":"{{_entry.Id}}","componentSenseId":"{{sense}}","entityId":"{{link}}"}"""));
+
+        await ShouldHaveStopped(await Sync());
+        (await Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+        await ShouldHaveStopped(await Sync());
+
+        Deploy();
+        var updated = await Sync(NextVersion);
+        updated.Status.Should().Be(SyncJobStatusEnum.Success, updated.Error);
+        (await InFieldWorks(_entry.Id))!.Senses.Should().HaveCount(3).And.Contain(s => s.Id == sense);
+        (await InFieldWorks(complexForm))!.Components.Should().ContainSingle().Which.ComponentSenseId.Should().Be(sense);
+        // FieldWorks gives a new complex form a type
+        (await Sync(NextVersion)).SyncResult.Should().Be(new SyncResult(1, 0));
+        _lexbox.Changes("AddComplexFormType").Should().ContainSingle();
+        (await Sync(NextVersion)).SyncResult.Should().Be(new SyncResult(0, 0));
     }
 
     /// <summary>
