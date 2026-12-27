@@ -37,8 +37,8 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
     public async Task WithUndo_NothingIsLost(int seed) => (await Run(seed, Histories, MergeWriter.Merge, withUndo: true)).Should().BeEmpty();
 
     /// <summary>
-    /// People also give meanings semantic domains and take them away. Not publications and complex form types:
-    /// an undo made before somebody's arrives takes that one away, which is a known limit
+    /// People also give meanings semantic domains and take them away. An undo made before somebody's domain arrives can take it away, a known limit
+    /// that new seeds can meet.
     /// </summary>
     [Theory]
     [InlineData(23)]

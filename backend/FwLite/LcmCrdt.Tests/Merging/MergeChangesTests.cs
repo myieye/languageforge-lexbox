@@ -682,6 +682,26 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be($"A#t(a1[domain]#ta:ea+pa) B(b1{expected}:eb+pb) C() D() C>A D~a1");
     }
 
+    /// <summary>B had all that A has, but not any more when the merge brought it again</summary>
+    [Fact]
+    public async Task Undo_TakesWhatTheOtherWordHadOnlyBeforeTheMerge()
+    {
+        Publication[] publications = [.. new[] { "p1", "p2", "p3" }.Select(name => new Publication { Id = Id(name), Name = { { "en", name } } })];
+        var type = new ComplexFormType { Id = Id("type"), Name = new() { { "en", "type" } } };
+        SemanticDomain[] domains = [.. new[] { "d1", "d2" }.Select(name => new SemanticDomain { Id = Id(name), Code = name, Name = { { "en", name } } })];
+        await devices.Ann.Commit(devices.Now(), [
+            .. publications.Select(p => new CreatePublicationChange(p.Id, p.Name)), new CreateComplexFormType(type.Id, type.Name), .. domains.Select(d => new CreateSemanticDomainChange(d)),
+            .. new[] { "A", "B" }.SelectMany(word => new IChange[] { new AddPublicationChange(Id(word), publications[0]), new AddPublicationChange(Id(word), publications[1]), new AddComplexFormTypeChange(Id(word), type) }),
+            new AddSemanticDomainChange(domains[0], Id("a1")), new AddSemanticDomainChange(domains[0], Id("b1"))
+        ]);
+        await devices.Ann.Commit(devices.Now(), new RemovePublicationChange(Id("B"), Id("p1")), new ReplacePublicationChange(Id("B"), publications[2], Id("p2")),
+            new RemoveComplexFormTypeChange(Id("B"), type.Id), new ReplaceSemanticDomainChange(Id("d1"), domains[1], Id("b1")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A[p1 p2 type]#t(a1[d1]#ta:ea+pa) B[p3](b1[d2]:eb+pb) C() D() C>A D~a1");
+    }
+
     [Fact]
     public async Task Undo_AfterTheOtherWordWasDeleted_KeepsALaterCaption()
     {
