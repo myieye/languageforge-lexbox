@@ -14,6 +14,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
         var existing = await repo.FindComplexFormComponent(complexFormComponent);
         if (existing is null)
         {
+            await repo.EnsureComponentSenseIsKnown(complexFormComponent);
             var betweenIds = between is null ? null : await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
             // Always generate a new entity ID — the caller's ID is never used.
             // This aligns with FwData (which ignores the ID entirely) and prevents

@@ -64,6 +64,7 @@ public partial class MigrationTests : IAsyncLifetime
     }
 
     private const string BeforeNoActionMigration = "20261216124754_NativeCommitIndexes";
+    private const string NoActionMigration = "20261223181313_ProjectedForeignKeysNoAction";
 
     // every table that points at a snapshot is a projected table
     private const string ProjectedForeignKeysSql = """
@@ -87,6 +88,8 @@ public partial class MigrationTests : IAsyncLifetime
         var foreignKeys = await Query(dbContext, ProjectedForeignKeysSql);
         foreignKeys.Should().Contain("ExampleSentence.SenseId NO ACTION");
         foreignKeys.Should().OnlyContain(fk => fk.EndsWith(" NO ACTION"));
+        foreignKeys.Should().Contain("ComplexFormComponents.ComponentEntryId NO ACTION");
+        foreignKeys.Should().NotContain(fk => fk.StartsWith("ComplexFormComponents.ComponentSenseId"), "its sense may be one that this version can't read");
         (await Query(dbContext, """SELECT integrity_check AS "Value" FROM pragma_integrity_check""")).Should().Equal("ok");
         (await Query(dbContext, """SELECT "table" AS "Value" FROM pragma_foreign_key_check""")).Should().BeEmpty();
     }
@@ -151,7 +154,7 @@ public partial class MigrationTests : IAsyncLifetime
         await using var dbContext = await CreateDbContext();
         await DowngradeToCascadingKeys(dbContext);
         const string commit = "COMMIT;";
-        var script = dbContext.GetService<IMigrator>().GenerateScript(BeforeNoActionMigration);
+        var script = dbContext.GetService<IMigrator>().GenerateScript(BeforeNoActionMigration, NoActionMigration);
         script.Split(commit).Should().HaveCount(2, "the edit and its history row must be in one transaction");
         var dbPath = dbContext.Database.GetDbConnection().DataSource;
         var copyPath = Path.ChangeExtension(dbPath, ".interrupted.sqlite");
