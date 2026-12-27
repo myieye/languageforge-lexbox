@@ -34,7 +34,9 @@ public class DbStartupService : IHostedService
             .CreateLinkedTokenSource(cancellationToken, new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token)
             .Token;
         int counter = 1;
-        while (!await TryMigrate(dbContext, timeoutToken))
+        //the 30 seconds are for finding the database, a migration can take longer, e.g. to build an index
+        dbContext.Database.SetCommandTimeout(0);
+        while (!await TryMigrate(dbContext, cancellationToken))
         {
             timeoutToken.ThrowIfCancellationRequested();
             _logger.LogInformation("Waiting for database connection... {Counter}", counter);

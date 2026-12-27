@@ -1452,7 +1452,8 @@ namespace LexData.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProjectId", "ClientId", "HybridDateTime.DateTime", "HybridDateTime.Counter", "Id")
+                        .HasDatabaseName("IX_CrdtCommits_Sync");
 
                     b.ToTable("CrdtCommits", (string)null);
                 });
