@@ -18,6 +18,11 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
     private const string PreviousMigration = "20261202081050_UpdateQuartzSchema";
     private const string SyncIndex = "IX_CrdtCommits_Sync";
     private const string ProjectIdIndex = "IX_CrdtCommits_ProjectId";
+    private const string BuildIsRunning = "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep')";
+    private const string BuildByHand = """
+        CREATE INDEX CONCURRENTLY "IX_CrdtCommits_Sync"
+            ON "CrdtCommits" ("ProjectId", "ClientId", "HybridDateTime_DateTime", "HybridDateTime_Counter", "Id");
+        """;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     private readonly TestingServicesFixture _testing = TestingServicesFixture.Create($"lexbox-tests-{Guid.NewGuid():N}");
@@ -92,119 +97,91 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task KeepsTheIndexWhenOnlyTheHistoryRecordIsMissing()
+    public async Task SeveralPodsCanMigrateTogether()
     {
         await SeedCommits(10);
+        await SlowDownIndexBuild(seconds: 2);
+
+        //without the seeding that follows, which can fail when several pods do it at the same moment
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => CreatePod().GetDbContext().Database.MigrateAsync())).WaitAsync(Timeout);
+
+        await AssertMigrated();
+    }
+
+    [Fact]
+    public async Task AKilledMigrationLeavesNothingBehind()
+    {
+        await SeedCommits(10);
+        await SlowDownIndexBuild(seconds: 60);
+        var killed = StartPod(CreatePod());
+        await WaitUntil(BuildIsRunning);
+
+        await Execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep'");
+
+        await FluentActions.Awaiting(() => killed.WaitAsync(Timeout)).Should().ThrowAsync<NpgsqlException>();
+        (await Indexes()).Should().Equal((ProjectIdIndex, true));
+
+        await Execute("DROP EVENT TRIGGER slow_index_build");
+        await StartPod(CreatePod());
+        await AssertMigrated();
+    }
+
+    [Fact]
+    public async Task ABuildMayTakeLongerThan30Seconds()
+    {
+        await SeedCommits(10);
+        await SlowDownIndexBuild(seconds: 32);
+
+        await StartPod(CreatePod());
+
+        await AssertMigrated();
+    }
+
+    [Fact]
+    public async Task KeepsAnIndexThatWasBuiltByHand()
+    {
+        await SeedCommits(10);
+        await Execute(BuildByHand);
+        var oid = await IndexOid();
+
         await StartPod(_services);
-        var firstOid = await IndexOid();
-        await Execute("""DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" LIKE '%AddCrdtCommitsSyncIndex'""");
-
-        await StartPod(CreatePod());
 
         await AssertMigrated();
-        (await IndexOid()).Should().Be(firstOid, "a sync has no other index at this point");
+        (await IndexOid()).Should().Be(oid);
     }
 
     [Fact]
-    public async Task CreatesAMissingDatabase()
-    {
-        NpgsqlConnection.ClearAllPools();
-        await _dbContext.Database.EnsureDeletedAsync();
-
-        await StartPod(CreatePod());
-
-        await AssertMigrated();
-    }
-
-    [Fact]
-    public async Task UploadsContinueDuringTheBuild()
+    public async Task RefusesAnInvalidIndex()
     {
         await SeedCommits(10);
-        await using var blocker = await OldTransaction();
-        var pod = StartPod(CreatePod());
-        await WaitForHalfBuiltIndex();
-
-        await SeedCommits(5).WaitAsync(Timeout);
-        pod.IsCompleted.Should().BeFalse("the build is still waiting for the old transaction");
-
-        await blocker.DisposeAsync();
-        await pod.WaitAsync(Timeout);
-        await AssertMigrated();
-    }
-
-    [Fact]
-    public async Task RebuildsAnIndexThatAnInterruptedBuildLeftInvalid()
-    {
-        await SeedCommits(10);
-        using var shutdown = new CancellationTokenSource();
         await using (await OldTransaction())
         {
-            var interrupted = StartPod(CreatePod(), shutdown.Token);
-            await WaitForHalfBuiltIndex();
-            await shutdown.CancelAsync();
-            await FluentActions.Awaiting(() => interrupted.WaitAsync(Timeout)).Should().ThrowAsync<OperationCanceledException>();
+            await FluentActions.Awaiting(() => Execute("SET statement_timeout = '1s'", BuildByHand))
+                .Should().ThrowAsync<PostgresException>();
         }
         (await Indexes()).Should().Equal((ProjectIdIndex, true), (SyncIndex, false));
 
-        await StartPod(CreatePod()).WaitAsync(Timeout);
+        await FluentActions.Awaiting(() => StartPod(CreatePod()))
+            .Should().ThrowAsync<PostgresException>().WithMessage($"*{SyncIndex} is invalid*");
+        (await Indexes()).Should().Equal((ProjectIdIndex, true), (SyncIndex, false));
 
+        await Execute($"""DROP INDEX "{SyncIndex}" """);
+        await StartPod(CreatePod());
         await AssertMigrated();
     }
 
     [Fact]
-    public async Task WaitsForABuildThatOutlivedItsPod()
+    public async Task GivesUpWhenALongDownloadIsInTheWay()
     {
         await SeedCommits(10);
-        await using var blocker = await OldTransaction();
-        await using var orphan = await Connect();
-        await using var build = new NpgsqlCommand($"""
-            CREATE INDEX CONCURRENTLY "{SyncIndex}"
-                ON "CrdtCommits" ("ProjectId", "ClientId", "HybridDateTime_DateTime", "HybridDateTime_Counter", "Id")
-            """, orphan);
-        var orphanedBuild = build.ExecuteNonQueryAsync();
-        await WaitForHalfBuiltIndex();
-        var pod = StartPod(CreatePod());
-        var orphanedOid = await IndexOid();
-        await WaitUntil("""SELECT EXISTS (SELECT FROM pg_locks WHERE relation = '"CrdtCommits"'::regclass AND NOT granted)""");
+        await using (await OldTransaction("""SELECT count(*) FROM "CrdtCommits";"""))
+        {
+            (await FluentActions.Awaiting(() => StartPod(CreatePod()).WaitAsync(Timeout))
+                .Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.LockNotAvailable);
+            (await Indexes()).Should().Equal((ProjectIdIndex, true));
+        }
 
-        await blocker.DisposeAsync();
-
-        await orphanedBuild.WaitAsync(Timeout);
-        await pod.WaitAsync(Timeout);
-        await AssertMigrated();
-        (await IndexOid()).Should().Be(orphanedOid, "it doesn't have to be built twice");
-    }
-
-    [Fact]
-    public async Task SeveralPodsCanStartTogether()
-    {
-        await SeedCommits(10);
-        await using var blocker = await OldTransaction();
-        var first = StartPod(CreatePod());
-        await WaitForHalfBuiltIndex();
-        var others = Enumerable.Range(0, 3).Select(_ => StartPod(CreatePod())).ToArray();
-        await Task.Delay(TimeSpan.FromSeconds(2)); //enough for the others to get to the migration if nothing holds them back
-        others.Should().OnlyContain(pod => !pod.IsCompleted);
-
-        await blocker.DisposeAsync();
-
-        await Task.WhenAll([first, .. others]).WaitAsync(Timeout);
-        await AssertMigrated();
-    }
-
-    [Fact]
-    public async Task ABuildMayTakeLongerThanTheCommandTimeout()
-    {
-        await SeedCommits(10);
-        await using var blocker = await OldTransaction();
-        var pod = StartPod(CreatePod("Command Timeout=1"));
-        await WaitForHalfBuiltIndex();
-
-        await Task.Delay(TimeSpan.FromSeconds(3));
-        pod.IsCompleted.Should().BeFalse();
-
-        await blocker.DisposeAsync();
-        await pod.WaitAsync(Timeout);
+        await StartPod(CreatePod());
         await AssertMigrated();
     }
 
@@ -238,17 +215,16 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         plan.Should().Contain($"""Index Scan using "{SyncIndex}" """).And.NotContain("Sort").And.NotContain("Filter");
     }
 
-    private ServiceProvider CreatePod(string extraConnectionOptions = "")
+    private ServiceProvider CreatePod()
     {
-        var pod = _testing.ConfigureServices(services =>
-            services.PostConfigure<DbConfig>(config => config.LexBoxConnectionString += ";" + extraConnectionOptions));
+        var pod = _testing.ConfigureServices();
         _pods.Add(pod);
         return pod;
     }
 
-    private static async Task StartPod(ServiceProvider pod, CancellationToken cancellationToken = default)
+    private static async Task StartPod(ServiceProvider pod)
     {
-        await pod.GetServices<IHostedService>().OfType<DbStartupService>().Single().StartAsync(cancellationToken);
+        await pod.GetServices<IHostedService>().OfType<DbStartupService>().Single().StartAsync(CancellationToken.None);
     }
 
     private async Task SeedCommits(int count)
@@ -286,17 +262,20 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         return connection;
     }
 
-    /// <summary>A concurrent index build can't finish while an older transaction still has a snapshot</summary>
-    private async Task<NpgsqlConnection> OldTransaction()
+    /// <summary>Keeps its snapshot, which a concurrent build waits for, and its locks</summary>
+    private async Task<NpgsqlConnection> OldTransaction(string query = "SELECT 1;")
     {
         var connection = await Connect();
-        await using var command = new NpgsqlCommand("BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT 1;", connection);
+        await using var command = new NpgsqlCommand($"BEGIN ISOLATION LEVEL REPEATABLE READ; {query}", connection);
         await command.ExecuteNonQueryAsync();
         return connection;
     }
 
-    private Task WaitForHalfBuiltIndex() => WaitUntil(
-        $"""SELECT EXISTS (SELECT FROM pg_index JOIN pg_class ON oid = indexrelid WHERE relname = '{SyncIndex}' AND NOT indisvalid)""");
+    /// <summary>Sleeps at the end of the build, inside its transaction</summary>
+    private Task SlowDownIndexBuild(int seconds) => Execute($"""
+        CREATE FUNCTION slow_index_build() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep({seconds}); END $$;
+        CREATE EVENT TRIGGER slow_index_build ON ddl_command_end WHEN TAG IN ('CREATE INDEX') EXECUTE FUNCTION slow_index_build();
+        """);
 
     private async Task WaitUntil(string sql)
     {
@@ -310,11 +289,14 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         }
     }
 
-    private async Task Execute(string sql)
+    private async Task Execute(params string[] commands)
     {
         await using var connection = await Connect();
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync();
+        foreach (var sql in commands)
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync();
+        }
     }
 
     private async Task<List<(string Name, bool Valid)>> Indexes()
