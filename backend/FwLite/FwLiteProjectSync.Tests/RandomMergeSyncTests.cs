@@ -60,19 +60,21 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
 
     protected async Task Run(int seed, bool withKills, bool withDeletes)
     {
+        List<string> failures = [];
         for (var i = 0; i < Histories; i++)
         {
             try
             {
                 await RunHistory(seed * 10_000 + i, withKills, withDeletes);
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                output.WriteLine($"seed {seed}, history {i}:\n{History}");
-                throw;
+                output.WriteLine($"seed {seed}, history {i}:\n{History}\n{e}\n");
+                failures.Add($"history {i}: {e.Message}");
             }
             await DisposeAsync();
         }
+        failures.Should().BeEmpty();
     }
 
     protected virtual Task StartHistory() => Task.CompletedTask;

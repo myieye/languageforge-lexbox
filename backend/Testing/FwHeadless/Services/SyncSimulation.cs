@@ -547,7 +547,11 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         services.AddSingleton(Options.Create(Config));
         services.AddTestFwDataBridge(mockProjectLoader: false);
         services.AddLcmCrdtClientCore();
-        services.Configure<LcmCrdtConfig>(c => c.ProjectPath = folder.FullName);
+        services.Configure<LcmCrdtConfig>(c =>
+        {
+            c.ProjectPath = folder.FullName;
+            c.ThrowOnModelVersionReconcileFailure = true;
+        });
         services.AddFwLiteProjectSync();
         services.AddSingleton(this);
         services.AddSingleton<IMediaAdapter, FilesTable>();
