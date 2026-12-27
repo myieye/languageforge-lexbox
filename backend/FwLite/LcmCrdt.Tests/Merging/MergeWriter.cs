@@ -107,8 +107,7 @@ internal static class MergeWriter
                 var had = before.Senses.SingleOrDefault(s => s.Id == into)?.SemanticDomains ?? [];
                 changes.AddRange([
                     new UndoSenseMergeChange(sense.Id, entryId, into, pictures),
-                    .. pictures.Select(id => new RemoveSensePictureChange(id, into)),
-                    .. sense.SemanticDomains.ExceptBy(had.Select(d => d.Id), d => d.Id).Select(d => new RemoveSemanticDomainChange(d.Id, into))
+                    new GiveBackMergedChange(into, sense.Id, pictures, [.. sense.SemanticDomains.ExceptBy(had.Select(d => d.Id), d => d.Id).Select(d => d.Id)])
                 ]);
             }
             else continue;
