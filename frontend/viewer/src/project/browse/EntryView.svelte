@@ -17,7 +17,6 @@
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
   import {mergeEdit} from '$lib/entry-editor/merge-edit';
-  import {createEntryOptions} from '$lib/create-entry-options';
   import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';

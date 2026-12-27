@@ -109,8 +109,8 @@ describe('restoring a deleted entry', () => {
 
   it('adds a FieldWorks entry again without its links to what is gone, variants included, and names them', async () => {
     const {toast} = await import('svelte-sonner');
-    const {AppNotification} = await import('$lib/notifications/notifications');
-    const display = vi.spyOn(AppNotification, 'display').mockReturnValue();
+    const notifications = await import('$lib/notifications/notifications');
+    const display = vi.spyOn(notifications.AppNotification, 'display').mockReturnValue();
     const live = {id: 'live', senses: [{id: 'live-sense'}]} as IEntry;
     const known = {
       id: 'entry-id', components: [] as unknown[], complexForms: [] as unknown[],

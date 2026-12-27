@@ -313,7 +313,7 @@ public class LexemeFormEditTests : IAsyncLifetime
         await using var other = MiniLcmApiFixture.Create(seedWs: false);
         await other.InitializeAsync();
         await ((ISyncable)other.DataModel).AddRangeFromSync(received);
-        await other.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow);
+        await other.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow, received.Select(c => c.Id));
 
         (await other.Api.GetEntry(_entry.Id))!.LexemeForm["en"].Should().Be("sung");
         var arrived = (await Commits(other)).ToDictionary(c => c.Id);
