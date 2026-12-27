@@ -53,18 +53,19 @@ jobs:
       - name: Run
         env: { FIRST: "${{ matrix.first }}", TZ: Europe/Vienna }
         run: |
-          set -u
+          set -u +e
           mkdir -p $PWD/out; export OUT=$PWD/out OUTDIR=$PWD/out OLD=$PWD/old NEW=$PWD/new STATS=$PWD/out/stats.txt
           case ${{ matrix.kind }} in
-            fieldworks) export ROUNDS=60; t=new/backend/Testing/Testing.csproj; f=RandomFieldWorksTests ;;
-            crdt) export ROUNDS=250 PERCENT=20 LINKS=0; t=new/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj; f=ThrowawayRandomTests ;;
-            crdt-links) export ROUNDS=150 PERCENT=20 LINKS=1; t=new/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj; f=ThrowawayRandomTests ;;
-            crdt-merges) export ROUNDS=300 PERCENT=20 LINKS=0 BIAS=1; t=new/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj; f=ThrowawayRandomTests ;;
+            fieldworks) export ROUNDS=60; t=backend/Testing/Testing.csproj; f=RandomFieldWorksTests ;;
+            crdt) export ROUNDS=250 PERCENT=20 LINKS=0; t=backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj; f=ThrowawayRandomTests ;;
+            crdt-links) export ROUNDS=150 PERCENT=20 LINKS=1; t=backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj; f=ThrowawayRandomTests ;;
+            crdt-merges) export ROUNDS=300 PERCENT=20 LINKS=0 BIAS=1; t=backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj; f=ThrowawayRandomTests ;;
             builds) for s in $(seq $FIRST $((FIRST + 9))); do echo "== $s"; bash new/lab-notes/groundwork/builds.sh $s 240; done | tee out/result.txt; ! grep -qE 'DIFFERENT|exit [1-9]|after edits: True' out/result.txt; exit $? ;;
             cross-*) k=${{ matrix.kind }}; timeout 4200 python3 new/lab-notes/groundwork/cross.py $FIRST 25 ${k#cross-} | tee out/result.txt; ! grep -q BAD out/result.txt; exit $? ;;
           esac
-          timeout 4200 dotnet test --no-build $t --filter "FullyQualifiedName~$f" --logger "console;verbosity=detailed" > out/log.txt 2>&1; code=$?
-          grep -E 'RESULT|SEED|seed [0-9]+:|^ *(Failed|Total|Passed:)|Total tests' out/log.txt | cut -c1-600 | head -200
+          cd new # for its global.json
+          timeout 4200 dotnet test --no-build $t --filter "FullyQualifiedName~$f" --logger "console;verbosity=detailed" > $OUT/log.txt 2>&1; code=$?
+          grep -E 'RESULT|SEED|seed [0-9]+:|^ *(Failed|Total|Passed:)|Total tests|rror' $OUT/log.txt | cut -c1-600 | head -200
           exit $code
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
