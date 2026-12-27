@@ -557,6 +557,35 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await devices.Ann.Latest(Id("D~a1"))).Should().Match<Variant>(v => v.HideMinorEntry && v.Comment["en"].GetPlainText() == "later");
     }
 
+    /// <summary>The same for variant links</summary>
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_KeepsTheVariantLinksAndTypesAddedMeanwhile()
+    {
+        var typeId = Guid.NewGuid();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), new CreateVariantTypeChange(typeId, new() { { "en", "later" } }),
+            new AddVariantTypeChange(Id("D~a1"), typeId), new AddVariantChange(Id("C~a1"), Id("C"), null, Id("a1")));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be("A(a1#ta:ea+pa) C() D() C>A C~a1 D~a1");
+        (await devices.Ann.Latest(Id("D~a1"))).Should().BeOfType<Variant>().Which.Types.Should().ContainSingle(t => t.Id == typeId);
+    }
+
+    [Fact]
+    public async Task Undo_KeepsALaterPartOfSpeech()
+    {
+        var partOfSpeechId = Guid.NewGuid();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), new CreatePartOfSpeechChange(partOfSpeechId, new() { { "en", "later" } }), new SetPartOfSpeechChange(Id("a1"), partOfSpeechId));
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be(Before);
+        (await devices.Ann.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.PartOfSpeechId.Should().Be(partOfSpeechId);
+    }
+
     [Fact]
     public async Task Undo_AfterTheOtherWordWasDeleted_LeavesAnExampleThatWasMovedThere()
     {
