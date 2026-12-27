@@ -617,6 +617,53 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("A#t(a1+pa) B(b1[domain]#ta:ea:eb+pb) C() D() C>A D~b1");
     }
 
+    /// <summary>Ben gives b1 the domain that a1 has, while Ann merges the two and undoes it</summary>
+    [Theory]
+    [InlineData("before the merge", false)]
+    [InlineData("before the merge", true)]
+    [InlineData("before the undo", false)]
+    [InlineData("before the undo", true)]
+    public async Task UndoOfAMeaning_LeavesTheDomainThatSomebodyGaveTheOtherMeanwhile(string time, bool replacesAnother)
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        var old = new SemanticDomain { Id = Id("old"), Code = "2", Name = { { "en", "old" } } };
+        await devices.Ann.Commit(devices.Now(), new CreateSemanticDomainChange(domain), new CreateSemanticDomainChange(old),
+            new AddSemanticDomainChange(domain, Id("a1")), new AddSemanticDomainChange(old, Id("b1")));
+        await devices.SyncAll();
+        var (first, merge, second) = (devices.Now(), devices.Now(), devices.Now());
+        await devices.Ben.Commit(time == "before the merge" ? first : second, replacesAnother
+            ? new ReplaceSemanticDomainChange(old.Id, domain, Id("b1"))
+            : new AddSemanticDomainChange(domain, Id("b1")));
+        await devices.Ann.Commit(merge, CombineTheMeanings());
+        await devices.Ann.Commit(devices.Now(), UndoOfTheMeaning());
+        (await Result()).Should().Be($"A#t(a1[domain]+pa) B(b1[{(replacesAnother ? "domain" : "domain old")}]#ta:ea:eb+pb) C() D() C>A D~b1");
+    }
+
+    /// <summary>A word lists a publication or complex form type also after that was deleted</summary>
+    [Fact]
+    public async Task ADeletedPublicationOrType_DoesntGoAlong()
+    {
+        var publication = new Publication { Id = Id("publication"), Name = { { "en", "publication" } } };
+        var type = new ComplexFormType { Id = Id("type"), Name = new() { { "en", "type" } } };
+        await devices.Ann.Commit(devices.Now(), new CreatePublicationChange(publication.Id, publication.Name), new CreateComplexFormType(type.Id, type.Name),
+            new AddPublicationChange(Id("A"), publication), new AddComplexFormTypeChange(Id("A"), type));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Publication>(publication.Id), new DeleteChange<ComplexFormType>(type.Id));
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        (await Result()).Should().Be("B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1");
+    }
+
+    /// <summary>A picture that came to a1 late has brought it back, so the undo adds the others to it</summary>
+    [Fact]
+    public async Task UndoOfAMeaning_PutsALatePictureAfterItsOwn()
+    {
+        await devices.Ann.Commit(devices.Now(), CombineTheMeanings());
+        await devices.Ben.Commit(devices.Now(), Picture("late", "a1"));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), UndoOfTheMeaning());
+        await devices.SyncAll();
+        (await devices.Ben.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.Pictures.OrderBy(p => p.Order).Select(p => _names[p.Id]).Should().Equal("pa", "late");
+    }
+
     /// <summary>Ann deletes b1 and undoes, before she knows that Ben added a picture to a1</summary>
     [Theory]
     [InlineData(true)]

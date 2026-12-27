@@ -22,8 +22,10 @@ public class UndoSenseMergeChange(Guid entityId, Guid entryId, Guid fromId, Guid
         // A deleted one still has them, unless it was merged on and they went along
         if (await context.GetSnapshot(FromId) is not { Entity.DbObject: Sense from } || from is { DeletedAt: not null, MergedIntoId: not null }) return;
         var pictures = from.Pictures.Where(p => PictureIds.Contains(p.Id)).ToArray();
-        // The other one has the later version
-        entity.Pictures.RemoveAll(own => pictures.Any(p => p.Id == own.Id));
+        // The other one has the later version. A picture that only this one has came late, so it goes last
+        var late = entity.Pictures.Where(own => pictures.All(p => p.Id != own.Id)).ToArray();
+        entity.Pictures = [];
         entity.TakePictures(pictures);
+        entity.TakePictures(late);
     }
 }
