@@ -453,9 +453,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory)
     {
         public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
-            Func<Task>? beforeSave = null)
+            Func<LexemeFormRecord, Task>? beforeSave = null)
         {
-            var result = await base.Sync(crdtApi, fwdataApi, projectSnapshot, dryRun, async () =>
+            var result = await base.Sync(crdtApi, fwdataApi, projectSnapshot, dryRun, async lexemeForms =>
             {
                 if (simulation.DuringNextMerge is { } action)
                 {
@@ -463,7 +463,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
                     await action();
                 }
                 simulation.CrashAt(CrashPoint.BeforeRecordingTheMerge);
-                if (beforeSave is not null) await beforeSave();
+                if (beforeSave is not null) await beforeSave(lexemeForms);
             });
             return simulation.CountNoFwDataChanges ? result with { FwdataChanges = 0 } : result;
         }
@@ -471,9 +471,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     private sealed class KillablePendingMerges(SyncSimulation simulation, ProjectSnapshotService snapshots) : PendingMergeService(snapshots, NullLogger<PendingMergeService>.Instance)
     {
-        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project)
+        public override async Task<PendingMerge> Start(CrdtMiniLcmApi fork, FwDataProject project, LexemeFormRecord lexemeForms)
         {
-            var pendingMerge = await base.Start(fork, project);
+            var pendingMerge = await base.Start(fork, project, lexemeForms);
             simulation.CrashAt(CrashPoint.BeforeSavingFwData);
             return pendingMerge;
         }

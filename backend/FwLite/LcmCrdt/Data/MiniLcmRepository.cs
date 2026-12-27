@@ -15,6 +15,7 @@ using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony;
+using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
 
@@ -276,6 +277,35 @@ public class MiniLcmRepository(
         .DefaultOrderDescending()
         .Select(c => (Guid?)c.Id)
         .FirstOrDefaultAsyncEF();
+
+    public Task<Guid?> GetNewestCommitId() => dbContext.Set<Commit>().DefaultOrderDescending().Select(c => (Guid?)c.Id).FirstOrDefaultAsyncEF();
+
+    /// <summary>Those of the commits that exist, without their changes</summary>
+    public async Task<Dictionary<Guid, Commit>> GetCommits(IEnumerable<Guid> ids)
+    {
+        var commits = new Dictionary<Guid, Commit>();
+        foreach (var chunk in ids.Distinct().Chunk(500))
+        {
+            var found = await EntityFrameworkQueryableExtensions.ToArrayAsync(
+                dbContext.Set<Commit>().AsNoTracking().Where(c => chunk.Contains(c.Id)));
+            foreach (var commit in found) commits.Add(commit.Id, commit);
+        }
+        return commits;
+    }
+
+    /// <summary>All changes of the entries themselves, without their senses, in the order in which they apply</summary>
+    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IEnumerable<Guid> entryIds)
+    {
+        var changes = new List<ChangeEntity<IChange>>();
+        foreach (var chunk in entryIds.Chunk(500))
+        {
+            changes.AddRange(await EntityFrameworkQueryableExtensions.ToArrayAsync(
+                dbContext.Set<ChangeEntity<IChange>>().AsNoTracking().Where(c => chunk.Contains(c.EntityId))));
+        }
+        var commits = await GetCommits(changes.Select(c => c.CommitId));
+        return changes.OrderBy(c => commits[c.CommitId].CompareKey).ThenBy(c => c.Index)
+            .ToLookup(c => c.EntityId, c => (commits[c.CommitId], c.Change));
+    }
 
     public async Task<Entry?> GetEntry(Guid id)
     {

@@ -20,5 +20,23 @@ public record LexemeFormEdit(Guid? Seen, Dictionary<Guid, LexemeFormEdit.Form> S
     public static bool IsIn(JsonPatchDocument<Entry> patch) => patch.Operations.Any(o =>
         o.Path?.Split('/') is ["", nameof(Entry.LexemeForm) or nameof(Entry.MorphType), ..]);
 
+    /// <summary>What the note of a commit says about an entry, or null. Leaves out the morph type, which can be one that this version doesn't know.</summary>
+    public static (Guid? Seen, MultiString LexemeForm)? ReadFrom(CommitMetadata metadata, Guid entryId)
+    {
+        if (metadata[MetadataKey] is not { } json) return null;
+        try
+        {
+            var note = JsonSerializer.Deserialize<Note>(json);
+            return note?.Shown?.GetValueOrDefault(entryId)?.LexemeForm is { } shown ? (note.Seen, shown) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private record Note(Guid? Seen, Dictionary<Guid, NotedForm>? Shown);
+    private record NotedForm(MultiString? LexemeForm);
+
     public void AddTo(CommitMetadata metadata) => metadata[MetadataKey] = JsonSerializer.Serialize(this);
 }

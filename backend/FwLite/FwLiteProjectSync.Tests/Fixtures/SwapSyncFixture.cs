@@ -52,14 +52,27 @@ public class SwapSyncFixture : IAsyncLifetime
     public async Task FirstSync()
     {
         await _fixture.SyncService.Import(Server, FieldWorks);
-        _lastSync = await _fixture.RegenerateAndGetSnapshot();
+        await SaveSnapshot(new(FieldWorks.GetLexemeFormIds(), []));
     }
 
     public async Task<SyncResult> SyncWithFieldWorks()
     {
-        var result = await _fixture.SyncService.Sync(Server, FieldWorks, _lastSync);
-        _lastSync = await _fixture.RegenerateAndGetSnapshot();
+        LexemeFormRecord lexemeForms = null!;
+        var result = await _fixture.SyncService.Sync(Server, FieldWorks, _lastSync, beforeSave: record =>
+        {
+            lexemeForms = record;
+            return Task.CompletedTask;
+        });
+        await SaveSnapshot(lexemeForms);
         return result;
+    }
+
+    /// <param name="lexemeForms">Null as in a snapshot from an older version or from an admin</param>
+    public async Task SaveSnapshot(LexemeFormRecord? lexemeForms)
+    {
+        var snapshots = _fixture.Services.GetRequiredService<ProjectSnapshotService>();
+        await snapshots.RegenerateProjectSnapshot(Server, FieldWorks.Project, keepBackup: false, lexemeForms);
+        _lastSync = (await snapshots.GetProjectSnapshot(FieldWorks.Project))!;
     }
 
     public Task<CrdtFwdataProjectSyncService.DryRunSyncResult> SyncDryRun() => _fixture.SyncService.SyncDryRun(Server, FieldWorks, _lastSync);

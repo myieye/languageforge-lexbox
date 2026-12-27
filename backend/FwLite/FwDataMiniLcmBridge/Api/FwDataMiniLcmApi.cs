@@ -63,6 +63,7 @@ public class FwDataMiniLcmApi(
     private ILexSenseFactory LexSenseFactory => Cache.ServiceLocator.GetInstance<ILexSenseFactory>();
     private ILexExampleSentenceFactory LexExampleSentenceFactory => Cache.ServiceLocator.GetInstance<ILexExampleSentenceFactory>();
     private ICmPictureFactory LcmPictureFactory => Cache.ServiceLocator.GetInstance<ICmPictureFactory>();
+    private IMoFormRepository FormRepository => Cache.ServiceLocator.GetInstance<IMoFormRepository>();
     private IMoMorphTypeRepository MorphTypeRepository => Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>();
     private IPartOfSpeechRepository PartOfSpeechRepository => Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>();
     private ILexEntryTypeRepository LexEntryTypeRepository => Cache.ServiceLocator.GetInstance<ILexEntryTypeRepository>();
@@ -1515,6 +1516,27 @@ public class FwDataMiniLcmApi(
             });
         return await GetEntry(after.Id) ?? throw new NullReferenceException("unable to find entry with id " + after.Id);
     }
+
+    /// <summary>The id of the lexeme form by entry id, without entries that have none</summary>
+    public Dictionary<Guid, Guid> GetLexemeFormIds() => EntriesRepository.AllInstances()
+        .Where(e => e.LexemeFormOA is not null)
+        .ToDictionary(e => e.Guid, e => e.LexemeFormOA.Guid);
+
+    /// <summary>The texts of a lexeme form or allomorph, null if it doesn't exist</summary>
+    public MultiString? GetFormText(Guid formId) =>
+        FormRepository.TryGetObject(formId, out var form) ? FromLcmMultiString(form.Form) : null;
+
+    public void SetFormText(Guid formId, WritingSystemId ws, string text) =>
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update form",
+            "Revert form",
+            Cache.ServiceLocator.ActionHandler,
+            () => FormRepository.GetObject(formId).Form.SetString(this, ws, text));
+
+    /// <summary>FieldWorks keeps affixes and all other forms as different kinds of objects</summary>
+    public bool IsAffixForm(Guid formId) => FormRepository.GetObject(formId) is IMoAffixForm;
+
+    /// <inheritdoc cref="IsAffixForm"/>
+    public static bool IsAffix(MorphTypeKind morphType) => LcmHelpers.IsAffixMorphType(morphType);
 
     public Task DeleteEntry(Guid id)
     {

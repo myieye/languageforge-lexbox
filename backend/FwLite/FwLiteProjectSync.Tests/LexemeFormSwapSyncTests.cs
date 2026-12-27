@@ -158,18 +158,32 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ALanguageThatIsEmptyInBothForms_IsFilledInTheOneThatWasShown(bool seenTheSwap)
+    [InlineData(Typed.BeforeTheSync)]
+    [InlineData(Typed.BeforeTheSyncButArrivesLater)]
+    [InlineData(Typed.AfterTheSync)]
+    public async Task ALanguageThatIsEmptyInBothForms_IsFilledInTheOneThatWasShown(Typed typed)
     {
+        if (typed != Typed.AfterTheSync) await _device.Type(_entryId, "chanter", "fr");
+        if (typed == Typed.BeforeTheSync) await _device.Sync();
         _project.Swap(_entryId, _sang);
         await _project.SyncWithFieldWorks();
-        if (seenTheSwap) await _device.Sync();
+        if (typed == Typed.AfterTheSync) await _device.Type(_entryId, "chanter", "fr");
+        await Sync();
+
+        _project.Text(_sing, "fr").Should().Be("chanter");
+        _project.Text(_sang, "fr").Should().Be("");
+    }
+
+    [Fact]
+    public async Task ALanguageThatIsEmptyInBothForms_IsFilledInTheNewLexemeFormOnceItIsShown()
+    {
+        _project.Swap(_entryId, _sang);
+        await Sync();
         await _device.Type(_entryId, "chanter", "fr");
         await Sync();
 
-        _project.Text(_sing, "fr").Should().Be(seenTheSwap ? "" : "chanter");
-        _project.Text(_sang, "fr").Should().Be(seenTheSwap ? "chanter" : "");
+        _project.Text(_sing, "fr").Should().Be("");
+        _project.Text(_sang, "fr").Should().Be("chanter");
     }
 
     [Theory]
