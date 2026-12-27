@@ -184,6 +184,13 @@ public static class MergeRoutes
         using var reservation = syncHostedService.TryReserve(projectId);
         if (reservation is null) return SyncInProgress(activity);
 
+        // the next merge would take what the snapshot lacks for something that FieldWorks added
+        if (await services.GetRequiredService<DataModel>().FindSkippedChange() is { } skippedChange)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, "FwHeadless is older than an app");
+            return TypedResults.Problem(new ServerNeedsUpdateException(skippedChange).Message, statusCode: StatusCodes.Status409Conflict);
+        }
+
         var fwDataProject = config.Value.GetFwDataProject(projectId);
         // This accepts the repo that replaced the one from before the reset, so there has to be one that the admin could check
         if (await metadataService.GetRepoResetAsync(projectId) is not null && !File.Exists(fwDataProject.FilePath))

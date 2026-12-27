@@ -75,6 +75,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             throw new InvalidOperationException("Project sync state does not match presence of snapshot.");
         }
 
+        await ServerNeedsUpdateException.ThrowIfNeeded(crdt);
         await VerifyWritingSystemCodes(crdtApi, fwdata, projectSnapshot);
 
         await using var crdtCopy = dryRun ? await crdtProjectsService.OpenTempProjectCopy(crdt.Project) : null;
@@ -123,6 +124,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         if (!dryRun)
         {
+            // a Harmony sync could have brought one in the meantime
+            await ServerNeedsUpdateException.ThrowIfNeeded(crdt);
             if (beforeSave is not null) await beforeSave();
             fwdata.Save();
             return syncResult;

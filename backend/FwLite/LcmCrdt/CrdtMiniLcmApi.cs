@@ -1,6 +1,7 @@
 using LcmCrdt.MiniLcmImp;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Media;
+using SIL.Harmony;
 
 namespace LcmCrdt;
 
@@ -25,12 +26,15 @@ public partial class CrdtMiniLcmApi(
     CrdtCommentApi commentApi,
     CrdtPluginApi pluginApi,
     CrdtCustomFieldApi customFieldApi,
-    CrdtReversalEntryApi reversalEntryApi) : IMiniLcmApi
+    CrdtReversalEntryApi reversalEntryApi,
+    DataModel dataModel) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
     public CrdtProject Project => projectService.Project;
     /// <summary>What the sync with FieldWorks needs to know and write about merges</summary>
     public CrdtMergeApi Merges => mergeApi;
+    /// <inheritdoc cref="DataModel.FindSkippedChange"/>
+    public Task<SkippedChange?> FindSkippedChange() => dataModel.FindSkippedChange();
 
     #region WritingSystemApi
     public Task<WritingSystems> GetWritingSystems()

@@ -272,6 +272,12 @@ else. Otherwise the next Send/Receive would write the old file over what FieldWo
 Send/Receive that failed on the way. If FieldWorks users have upgraded the project to a newer data model since, such a
 project can't sync until FwHeadless supports that model.
 
+**Changes from a newer app.** FwHeadless keeps a change that it can't read, like an app does, but doesn't merge the
+project until it is updated: what the change did looks undone in its copy, so the merge would undo it in FieldWorks. The job
+ends with `UnableToSync` and says that Lexbox needs an update. FieldWorks' side isn't written, and the first sync after the
+update brings everything over. Only an update that knows the change ends this; an admin can't unblock it. FwHeadless's log
+names the change, its commit and its model version.
+
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data. When FieldWorks users have upgraded
 the project to a newer data model than FwHeadless has, every Send/Receive fails until FwHeadless is updated too, or

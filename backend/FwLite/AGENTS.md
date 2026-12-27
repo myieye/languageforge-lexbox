@@ -255,6 +255,9 @@ This orchestrates the bidirectional sync:
    - A field with texts that neither FwData nor the snapshot has (an older backup was accepted) stops the sync. Only one that the snapshot has was deleted in FieldWorks
    - If the fields still differ after that, the sync throws before it writes to FwData; never soften that
 
+7. **Never merge an incomplete CRDT model**
+   - A change that this version can't read or apply is skipped, and looks undone. `ServerNeedsUpdateException.ThrowIfNeeded` stops the merge, before it starts and again before `Save()`
+
 ### FLEx reparents objects, guid-intact
 
 Assume any object owned by an entry or sense can show up under a different parent with the same id. Sync must apply that as a move, never a delete plus create. FLEx features that do it:
@@ -305,6 +308,8 @@ To debug a sync bug: reproduce it in `FwLiteProjectSync.Tests/`, then run a dry-
    ```
 
 3. Add test in `LcmCrdt.Tests/Changes/UseChangesTests.cs`
+
+**A new value in a fixed list** (an enum that a change can hold), or any other content that released apps can't read, also needs a new model version. It must list every change type that can hold the value, patches included: without the version, older apps stop syncing. `FixedListsInChangesTests` fails when an enum changes. FwHeadless doesn't merge a project that has a change it can't read (new types included), because the merge would undo it in FieldWorks. So deploy it before the apps, and never remove a change type or give out a build with one that may not be released: a project that has such a change stays blocked, and nobody can unblock it.
 
 ### ⚠️ JSON Serialization Rules
 
