@@ -54,7 +54,7 @@ jobs:
         env: { FIRST: "${{ matrix.first }}", TZ: Europe/Vienna }
         run: |
           set -u +e
-          mkdir -p $PWD/out; export OUT=$PWD/out OUTDIR=$PWD/out OLD=$PWD/old NEW=$PWD/new STATS=$PWD/out/stats.txt
+          mkdir -p $PWD/out; export OUT=$PWD/out RESULTS_FOLDER=$PWD/out OLD=$PWD/old NEW=$PWD/new STATS=$PWD/out/stats.txt
           case ${{ matrix.kind }} in
             fieldworks) export ROUNDS=60; t=backend/Testing/Testing.csproj; f=RandomFieldWorksTests ;;
             crdt) export ROUNDS=250 PERCENT=20 LINKS=0; t=backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj; f=ThrowawayRandomTests ;;
