@@ -114,4 +114,15 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
 
         (await SyncTwice()).Should().Be("B(b1:eb b2:ea a2) C(c1:ec)");
     }
+
+    /// <summary>a2 has no example or picture that would tell where it went</summary>
+    [Fact]
+    public async Task FieldWorksCombinedEveryMeaning()
+    {
+        await Comment("A", "tA");
+        MergeInFieldWorks("A", "B", ("a1", "b1"), ("a2", "b2"));
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea b2) C(c1:ec)");
+        (await SubjectOf("tA")).Should().Be("B");
+    }
 }
