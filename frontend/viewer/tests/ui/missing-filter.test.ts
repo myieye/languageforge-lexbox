@@ -109,6 +109,6 @@ test.describe('Missing filter', () => {
     await page.getByRole('button', {name: 'Entrées manquantes...'}).click();
     await expect(page.getByRole('option', {name: 'Semantic domain'})).toHaveCount(0);
     await page.getByRole('option', {name: 'Domaine sémantique'}).click();
-    await expect(page.getByRole('button', {name: /Domaine sémantique/})).toBeVisible();
+    await expect(page.getByRole('button', {name: /^Manquant.*Domaine sémantique$/})).toBeVisible();
   });
 });
