@@ -46,7 +46,7 @@ Harmony's source is identical to Harmony PR 16's branch. #123 asks for Harmony P
 7. **An older build on the new keys:** develop deletes, moves and rebuilds without a broken key, because Harmony removes references itself.
 
 ## Release order
-1. Release Harmony first (PRs 4, 13, 14, 15, 16), then everything here in one release. #267 not without #180, #267 not without #123.
+1. Release Harmony first (PRs 4, 13, 14, 15, 16), then everything here in one release. #267 not without #180, #267 not without #123. **#269 not without #267:** without the key, only #267's check keeps FwHeadless from starting a merge with a link that has no sense.
 2. FwHeadless (with Lexbox) before the apps. For this release the other order loses nothing either, since it has no new kind of change. From the next one on it's a must.
 3. Don't release a value, a change type, or a way to create senses that older apps can't read before this release has reached people. With #269 in it, new ways to create senses are as safe as other new changes. Without it, an app stops syncing at the first link to such a sense.
 4. The first sync of each project takes longer (migration and rebuild), and each app's first opening too.
