@@ -1,13 +1,17 @@
-import type {IEntry, IMiniLcmJsInvokable, ISense} from '$lib/dotnet-types';
+import type {IEntry, IMiniLcmJsInvokable, IRichString, ISense} from '$lib/dotnet-types';
 import {findMergedInto} from '$lib/merge/merge-undo.svelte';
 import {AppNotification} from '$lib/notifications/notifications';
 import {type SaveHandler, useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {useProjectContext} from '$project/project-context.svelte';
 import {gt} from 'svelte-i18n-lingui';
+import {asString} from '$project/data/writing-system-service.svelte';
 import {copy} from './copy';
 import {senseForEntry} from './duplicate-check/add-meaning';
 
-export type AddMeaningResult = {entry: IEntry, sense: ISense} | {gone: true, mergedInto?: IEntry};
+export type AddMeaningResult = {entry: IEntry, sense: ISense}
+  /** An earlier try did add it, to another word than the one that was picked now */
+  | {elsewhere: true, entry: IEntry, sense: ISense}
+  | {gone: true, mergedInto?: IEntry};
 /** What a try has sent. If it failed after that, the meaning may be there all the same */
 export type SentMeaning = {entryId: string, typed: ISense, sense: ISense};
 type Api = Pick<IMiniLcmJsInvokable, 'getEntry' | 'createSense' | 'updateSense' | 'deleteSense' | 'getMergedInto'>;
@@ -17,6 +21,21 @@ export function useAddedMeanings(): AddedMeanings {
   const projectContext = useProjectContext();
   const saveHandler = useSaveHandler();
   return projectContext.getOrAdd(symbol, () => new AddedMeanings(() => projectContext.api, saveHandler));
+}
+
+function meaningOf(entry: IEntry, senseId: string): ISense {
+  return copy(entry.senses.find(({id}) => id === senseId)!);
+}
+
+/** Apart from what the backend changes when it stores it: accents, empty texts and the order of the writing systems */
+function sameMeaning(a: ISense, b: ISense): boolean {
+  const texts = (value: Record<string, string | IRichString>) => Object.entries(value)
+    .map(([wsId, text]) => [wsId, asString(text)?.normalize()]).filter(([, text]) => text).sort();
+  const content = (sense: ISense) => JSON.stringify([
+    texts(sense.gloss), texts(sense.definition), sense.partOfSpeechId ?? null,
+    sense.semanticDomains.map(({id}) => id).sort(), sense.exampleSentences, sense.pictures ?? [],
+  ]);
+  return content(a) === content(b);
 }
 
 /** Meanings that were typed for a new word and added to an existing one instead */
@@ -33,7 +52,7 @@ export class AddedMeanings {
   /** @param options.sent what the last try passed to `onSending`, if that one failed. A meaning that did arrive isn't added again */
   async add(target: Pick<IEntry, 'id'>, typed: ISense, options: {sent?: SentMeaning, onSending?: (sent: SentMeaning) => void} = {}): Promise<AddMeaningResult> {
     const api = this.getApi();
-    const arrived = options.sent && await this.#update(options.sent, typed);
+    const arrived = options.sent && await this.#arrived(target, typed, options.sent);
     if (arrived) return arrived;
     if (!await api.getEntry(target.id)) return this.#gone(target.id);
 
@@ -51,17 +70,26 @@ export class AddedMeanings {
       return this.#entryWith(sense.id, target.id);
     });
     if (!entry) return this.#gone(target.id);
-    return {entry, sense: copy(entry.senses.find(({id}) => id === sense.id)!)};
+    return {entry, sense: meaningOf(entry, sense.id)};
   }
 
-  async #update({entryId, typed: typedBefore, sense}: SentMeaning, typed: ISense): Promise<AddMeaningResult | undefined> {
-    const entry = await this.#entryWith(sense.id, entryId);
-    const before = entry?.senses.find(({id}) => id === sense.id);
-    if (!entry || !before) return undefined;
-    if (JSON.stringify(typed) === JSON.stringify(typedBefore)) return {entry, sense: copy(before)};
-    const after = {...typed, id: before.id, entryId: entry.id, exampleSentences: before.exampleSentences};
-    await this.saveHandler.handleSave(() => this.getApi().updateSense(entry.id, before, after));
-    return {entry: {...entry, senses: entry.senses.map(other => other === before ? after : other)}, sense: copy(after)};
+  /** What an earlier try sent, if it did arrive */
+  async #arrived(target: Pick<IEntry, 'id'>, typed: ISense, sent: SentMeaning): Promise<AddMeaningResult | undefined> {
+    const entry = await this.#entryWith(sent.sense.id, sent.entryId);
+    if (!entry) return undefined;
+    const {sense} = sent;
+    const stored = meaningOf(entry, sense.id);
+    // As it was sent, the undo finds what somebody else changed since, and asks
+    const isUntouched = sameMeaning(stored, sense);
+    if (target.id !== sent.entryId && target.id !== entry.id) return {elsewhere: true, entry, sense: isUntouched ? stored : sense};
+    if (JSON.stringify(typed) === JSON.stringify(sent.typed)) return {entry, sense: isUntouched ? stored : sense};
+
+    // Compared with what was sent, so that only what was typed since is written
+    const after = {...typed, id: sense.id, entryId: entry.id, exampleSentences: sense.exampleSentences};
+    await this.saveHandler.handleSave(() => this.getApi().updateSense(entry.id, {...sense, entryId: entry.id}, after));
+    const updated = await this.#entryWith(sense.id, entry.id);
+    if (!updated) return this.#gone(entry.id);
+    return {entry: updated, sense: isUntouched ? meaningOf(updated, sense.id) : after};
   }
 
   /** The entry that has the meaning, also when it was merged into another one */

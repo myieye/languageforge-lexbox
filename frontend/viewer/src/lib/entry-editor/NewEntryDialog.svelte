@@ -178,6 +178,14 @@
         return;
       }
       offerToUndoMeaning(result.entry, result.sense);
+      if ('elsewhere' in result) {
+        if (requester !== request) return;
+        sentMeaning = undefined;
+        errors = [pt(
+          $t`Nothing was added to ${labels.word(target)}, because the first try did add the sense to ${labels.word(result.entry)}.`,
+          $t`Nothing was added to ${labels.word(target)}, because the first try did add the meaning to ${labels.word(result.entry)}.`, viewService.currentView)];
+        return;
+      }
       if (requester !== request) return; // closed meanwhile
       addedMeanings.toShow = {entryId: result.entry.id, senseId: result.sense.id};
       request.resolve(result.entry);
