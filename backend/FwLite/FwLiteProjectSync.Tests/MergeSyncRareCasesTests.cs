@@ -1,0 +1,76 @@
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
+using FwLiteProjectSync.Tests.Fixtures;
+using MiniLcm;
+using MiniLcm.Models;
+using SIL.LCModel;
+
+namespace FwLiteProjectSync.Tests;
+
+/// <summary>The words are A(a1:ea a2), B(b1:eb b2) and C(c1:ec), as in <see cref="MergeSyncTests"/></summary>
+[Trait("Category", "Integration")]
+public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
+{
+    public override async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        await CreateEntry(FwData, "A", Sense("a1", "ea"), Sense("a2"));
+        await CreateEntry(FwData, "B", Sense("b1", "eb"), Sense("b2"));
+        await CreateEntry(FwData, "C", Sense("c1", "ec"));
+        await Import();
+    }
+
+    /// <summary>The sync that was killed had moved b2 already, so it is in B in the snapshot and in N in Lite</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task KilledBeforeTheSnapshot_WithAMeaningThatWentToANewWord(bool isKilled)
+    {
+        await CreateEntry(FwData, "N", Sense("n1", "en"));
+        MergeInFieldWorks("A", "N");
+        FwData.Do(() => LexEntry("N").SensesOS.Add(LexSense("b2")));
+        if (isKilled) await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+
+        (await SyncTwice()).Should().Be("B(b1:eb) C(c1:ec) N(n1:en a1:ea a2 b2)");
+    }
+
+    /// <summary>The combined meaning was only in Lite, so the last snapshot doesn't know it</summary>
+    [Fact]
+    public async Task FieldWorksDeletedAMeaning_IntoWhichANewOneWasCombined()
+    {
+        await CreateEntry(Crdt, "N", Sense("n1", "en"));
+        await MergeInLite("N", "B", ("n1", "b1"));
+        await FwData.DeleteSense(Id("B"), Id("b1"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb:en b2) C(c1:ec)");
+    }
+
+    /// <summary>Only a merge keeps them</summary>
+    [Theory]
+    [InlineData(true, "A(a1:ea a2) C(c1:ec)")]
+    [InlineData(false, "A(a1:ea a2) B(b2) C(c1:ec)")]
+    public async Task FieldWorksDeletedAWordOrMeaning_ThatLiteAddedTo(bool isWord, string expected)
+    {
+        if (isWord)
+        {
+            await AddSense(Crdt, "B", Sense("n1", "en"));
+            await FwData.DeleteEntry(Id("B"));
+        }
+        else
+        {
+            await Crdt.CreateExampleSentence(Id("B"), Id("b1"), new() { Id = New("late"), Sentence = { { "en", new RichString("x", "en") } } });
+            await FwData.DeleteSense(Id("B"), Id("b1"));
+        }
+
+        (await SyncTwice()).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task FieldWorksCombinedWithAMeaningThatLiteCombined()
+    {
+        await Crdt.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = New("late"), Sentence = { { "en", new RichString("x", "en") } } });
+        await Comment("a1", "ta1");
+        await MergeInLite("B", "C", ("b1", "c1"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        (await SyncTwice()).Should().Be("C(c1:ec:eb:ea:late b2 a2)");
+        (await SubjectOf("ta1")).Should().Be("c1");
+    }
+}
