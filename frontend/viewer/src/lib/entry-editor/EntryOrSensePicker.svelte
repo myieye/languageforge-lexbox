@@ -134,8 +134,10 @@
     void api.getEntry(id).then(updated => {
       if (!updated || id !== selectedEntry?.id) return;
       addedEntries = [updated];
-      selectedEntry = updated;
-      selectedSense = updated.senses.find(sense => sense.id === selectedSense?.id);
+      const senseId = selectedSense?.id;
+      selectedSense = updated.senses.find(sense => sense.id === senseId);
+      // Not the whole entry instead of a sense that is gone: the user would link that without noticing
+      selectedEntry = senseId && !selectedSense ? undefined : updated;
     });
   });
 

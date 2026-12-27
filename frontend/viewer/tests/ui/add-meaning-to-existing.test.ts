@@ -308,6 +308,9 @@ test('the picker for a component drops a sense that is removed, e.g. by an undo'
   await expect(picker.getByRole('button', {name: 'Select Sense'})).toBeEnabled();
   await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.deleteSense(id, `${id}-3`), WORD);
   await expect(last).toBeHidden();
+  // Not the whole entry instead
+  await expect(picker.getByRole('button', {name: /^Select/})).toBeDisabled();
+  await picker.getByText('kalumba').click();
   await expect(picker.getByRole('button', {name: 'Select Entry'})).toBeEnabled();
 });
 
