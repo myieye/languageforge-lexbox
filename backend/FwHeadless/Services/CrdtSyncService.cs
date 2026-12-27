@@ -26,4 +26,11 @@ public class CrdtSyncService(
             syncResults.MissingFromLocal.Length,
             syncResults.MissingFromRemote.Length);
     }
+
+    /// <summary>Gets the commits of a fork of this project without Lexbox</summary>
+    public virtual async Task SyncWithFork(DataModel fork)
+    {
+        var syncResults = await dataModel.SyncWith(fork);
+        if (!syncResults.IsSynced) throw new InvalidOperationException("Sync with the fork failed");
+    }
 }

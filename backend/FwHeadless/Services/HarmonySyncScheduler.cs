@@ -55,7 +55,7 @@ public class HarmonySyncScheduler(
     /// <summary>
     /// Schedules a harmony sync of the project after the debounce (or the failure backoff), replacing one already pending.
     /// </summary>
-    public void RequestSync(Guid projectId)
+    public virtual void RequestSync(Guid projectId)
     {
         if (_shutdown.IsCancellationRequested) return;
         var state = State(projectId);

@@ -330,7 +330,10 @@ public class UnreadableChangeTests : IAsyncLifetime
         }));
 
         arrived.Should().BeGreaterThan(0);
-        await ShouldHaveStopped(result);
+        // the merge works on a copy, which doesn't get the change
+        result.Status.Should().Be(SyncJobStatusEnum.Success, result.Error);
+        _sendReceive.Invocations.Clear();
+        await ShouldHaveStopped(await Sync());
         Deploy();
         (await Sync(NextVersion)).Status.Should().Be(SyncJobStatusEnum.Success);
         await ShouldBeComplete();
@@ -362,7 +365,10 @@ public class UnreadableChangeTests : IAsyncLifetime
 
         var result = await MergeRoutes.RegenerateProjectSnapshot(_projectId, services.GetRequiredService<CurrentProjectService>(),
             services.GetRequiredService<IProjectLookupService>(), services.GetRequiredService<ProjectSnapshotService>(),
-            services.GetRequiredService<SnapshotAtCommitService>(), config, services, _lexbox.Last);
+            services.GetRequiredService<PendingMergeService>(), services.GetRequiredService<SyncHostedService>(),
+            services.GetRequiredService<SnapshotAtCommitService>(), services.GetRequiredService<CrdtProjectsService>(),
+            services.GetRequiredService<CrdtSyncService>(), services.GetRequiredService<HarmonySyncScheduler>(),
+            services, config, _lexbox.Last);
 
         result.Result.Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(409);
         (await File.ReadAllTextAsync(SnapshotFile)).Should().Be(snapshot);
