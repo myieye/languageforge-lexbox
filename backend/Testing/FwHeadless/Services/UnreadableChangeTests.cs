@@ -83,7 +83,11 @@ public class UnreadableChangeTests : IAsyncLifetime
         await InFieldWorks(async fwData => _entry = await fwData.CreateEntry(new Entry
         {
             LexemeForm = { ["en"] = "word" },
-            Senses = [new Sense { Gloss = { ["en"] = "stays" } }, new Sense { Gloss = { ["en"] = "moves" } }]
+            Senses =
+            [
+                new Sense { Gloss = { ["en"] = "stays" } },
+                new Sense { Gloss = { ["en"] = "moves" }, ExampleSentences = [new ExampleSentence { Sentence = { ["en"] = new RichString("comes along", "en") } }] }
+            ]
         }));
         (await Sync()).Status.Should().Be(SyncJobStatusEnum.Success, "the first sync imports the project");
         (await Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
@@ -219,6 +223,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         var movedTo = await InFieldWorks(_movedTo);
         movedTo!.LexemeForm["en"].Should().Be("new kind");
         movedTo.Senses.Select(s => s.Id).Should().Equal(Moved);
+        movedTo.Senses.Single().ExampleSentences.Select(e => e.Id).Should().Equal(_entry.Senses[1].ExampleSentences.Single().Id);
     }
 
     private string SnapshotFile => Directory.GetFiles(_folder, "*_snapshot.json", SearchOption.AllDirectories).Single();
