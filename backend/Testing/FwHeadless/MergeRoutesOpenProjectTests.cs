@@ -245,6 +245,8 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
     public async Task TheStatusCountsTheCommitsOfADatabaseBeforeAllLaterMigrations()
     {
         DeleteDatabase();
+        // Opening a project never creates its file
+        await File.Create(_crdtFile).DisposeAsync();
         await using (var scope = _app.Services.CreateAsyncScope())
         {
             scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContextForNewDb(new CrdtProject("crdt", _crdtFile));
