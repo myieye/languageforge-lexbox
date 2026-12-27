@@ -295,14 +295,14 @@ public class LcmMediaService(
     /// <summary>
     /// Whether a file of this length can be the resource's file, or must be damaged. Until the file is on Lexbox, every
     /// copy has the length recorded when it was added. After that, FieldWorks may have replaced it without the recorded
-    /// length changing, so any length is possible.
+    /// length changing, so any length is possible. An empty file is always damaged, unless it was added empty.
     /// </summary>
     public static bool CanHaveLength(HarmonyResource<LcmFileMetadata> resource, long length)
     {
-        if (resource.Remote) return true;
-        // files added before lengths were recorded
-        if (resource.Metadata?.SizeInBytes is not { } recorded) return length > 0;
-        return length == recorded;
+        var recorded = resource.Metadata?.SizeInBytes;
+        if (length == recorded) return true;
+        // files added before lengths were recorded have none
+        return length > 0 && (resource.Remote || recorded is null);
     }
 
     /// <exception cref="InvalidDataException">the file is damaged, see <see cref="CanHaveLength"/></exception>

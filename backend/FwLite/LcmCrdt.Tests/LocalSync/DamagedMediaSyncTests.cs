@@ -164,6 +164,26 @@ public class DamagedMediaSyncTests : IAsyncLifetime
         (again.MediaSent, again.MediaReceived, again.MediaFailed).Should().Be((0, 0, 0), "it isn't sent over and over");
     }
 
+    [Fact]
+    public async Task AnUploadedFileThatIsEmptyInTheFolder_IsRefusedAndReplaced()
+    {
+        // taken for the real one, it would stay here for good: nothing downloads a file that a device already has
+        var picture = Guid.NewGuid();
+        var path = Path.Combine(_aFiles.Path, "picture.jpg");
+        await File.WriteAllBytesAsync(path, Good);
+        await _a.GetService<LcmMediaService>().AddExistingRemoteResource(picture, path,
+            new LcmFileMetadata("picture.jpg", "image/jpeg", SizeInBytes: Good.Length));
+        await Sync(_a);
+        await File.WriteAllBytesAsync(FileInFolder(picture), []);
+
+        var refused = await Sync(_b);
+
+        (refused.MediaReceived, refused.MediaFailed).Should().Be((0, 1));
+        (await Sync(_a)).MediaSent.Should().Be(1);
+        (await Sync(_b)).MediaReceived.Should().Be(1);
+        (await BytesOn(_b, picture)).Should().Equal(Good);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
