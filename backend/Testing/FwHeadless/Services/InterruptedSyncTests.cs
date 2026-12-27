@@ -88,6 +88,54 @@ public class InterruptedSyncTests(SyncSimulationTemplate template) : IClassFixtu
         await ShouldEndUpWithBothEdits(simulation);
     }
 
+    public static TheoryData<SendReceiveFault?, CrashPoint?> AllInterruptions
+    {
+        get
+        {
+            var data = new TheoryData<SendReceiveFault?, CrashPoint?>();
+            data.Add(null, null);
+            foreach (var fault in Enum.GetValues<SendReceiveFault>()) data.Add(fault, null);
+            foreach (var crash in Enum.GetValues<CrashPoint>()) data.Add(null, crash);
+            return data;
+        }
+    }
+
+    /// <summary>
+    /// If the next sync only saw that FieldWorks has the merge, and not that the last one brought it there, it would delete the word again in Lite,
+    /// with the gloss that the merge left out
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllInterruptions))]
+    public async Task AMergeOfTwoWords_IsUndoneAfterTheSync(SendReceiveFault? fault, CrashPoint? crash)
+    {
+        await using var simulation = await template.StartSimulation();
+        var (source, into) = (simulation.LiteWord, simulation.FieldWorksWord);
+        await simulation.EditInLite("one");
+        await simulation.Sync();
+        await simulation.InLite(async api =>
+        {
+            var target = await api.GetEntry(into.EntryId);
+            await api.MergeEntries((await api.GetEntry(source.EntryId))!, target!, target!.Copy(), new Dictionary<Guid, Guid> { [source.SenseId] = into.SenseId });
+        });
+        simulation.Hub.NextFault = fault;
+        simulation.NextCrash = crash;
+        // The other faults don't need it, but without it there is nothing for hg to merge
+        if (fault is SendReceiveFault.MergeFails) simulation.Hub.BeforeNextSend = () => simulation.EditInFieldWorks(into, SyncSimulation.InitialGloss + "!");
+
+        if (fault is null && crash is null) await simulation.Sync();
+        else (await simulation.SyncUnlessKilled())?.Status.Should().NotBe(SyncJobStatusEnum.Success);
+
+        simulation.Hub.NextFault.Should().BeNull("the fault should have happened");
+        simulation.NextCrash.Should().BeNull("the crash should have happened");
+        await simulation.InLite(api => api.UndoMergeEntries(source.EntryId));
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("one", SyncSimulation.InitialGloss));
+        // FieldWorks still settles something about the word that is new again, also when nothing went wrong
+        await simulation.Sync();
+        (await simulation.Sync()).Should().Be(new SyncJobResult(new SyncResult(0, 0)));
+    }
+
     [Theory]
     [InlineData(SendReceiveFault.CrashBefore)]
     [InlineData(SendReceiveFault.PullFails)]

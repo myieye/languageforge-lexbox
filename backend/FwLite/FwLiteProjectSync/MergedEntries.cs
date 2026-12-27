@@ -1,5 +1,4 @@
 using LcmCrdt.Merging;
-using LcmCrdt.MiniLcmImp;
 using MiniLcm.Models;
 
 namespace FwLiteProjectSync;
@@ -30,7 +29,7 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
                 .ToDictionary(p => p.Id, p => p.SenseId);
             foreach (var sense in goneSenses)
             {
-                if (TheOnly(PartsOf(sense).Select(id => senseOf.GetValueOrDefault(id))) is { } intoId && HasTextsOf(sensesAfter[intoId].Sense, sense, hasCustomTextsOf))
+                if (TheOnly(PartsOf(sense).Select(id => senseOf.GetValueOrDefault(id))) is { } intoId && HasTextsOf(sensesAfter[intoId].Sense, sense))
                     senses[sense.Id] = intoId;
             }
         }
@@ -39,52 +38,23 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
             var kept = entry.Senses.Select(s => senses.GetValueOrDefault(s.Id, s.Id)).Where(sensesAfter.ContainsKey);
             if (TheOnly(kept.Select(id => sensesAfter[id].Entry.Id)) is not { } intoId) continue;
             var into = entriesAfter[intoId];
-            var hasAllSenses = entry.Senses.All(s => sensesAfter.ContainsKey(s.Id) || senses.ContainsKey(s.Id) || into.Senses.Any(other => HasTextsOf(other, s, hasCustomTextsOf)));
-            if (hasAllSenses && HasFormOf(formsOf(intoId), entry)
+            var hasAllSenses = entry.Senses.All(s => sensesAfter.ContainsKey(s.Id) || senses.ContainsKey(s.Id) || into.Senses.Any(other => HasTextsOf(other, s)));
+            if (hasAllSenses && HasFormOf(entry, intoId)
                 && MergedTexts.HasAll(into.Note, entry.Note) && MergedTexts.HasAll(into.LiteralMeaning, entry.LiteralMeaning) && hasCustomTextsOf(into, entry))
                 entries[entry.Id] = intoId;
         }
         return new(entries, senses);
 
+        static IEnumerable<Guid> PartsOf(Sense sense) => sense.ExampleSentences.Select(e => e.Id).Concat(sense.Pictures.Select(p => p.Id));
         static Guid? TheOnly(IEnumerable<Guid> ids) => ids.Distinct().Take(2).ToArray() is [var id] && id != Guid.Empty ? id : null;
+        // Without any text there is nothing to tell by
+        bool HasTextsOf(Sense into, Sense sense) =>
+            (sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))
+            && MergedTexts.HasAll(into.Gloss, sense.Gloss) && MergedTexts.HasAll(into.Definition, sense.Definition) && hasCustomTextsOf(into, sense);
+        // It becomes an allomorph, or fills up the headword when the two don't differ in the first writing system
+        bool HasFormOf(Entry entry, Guid intoId) =>
+            entry.LexemeForm.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && formsOf(intoId).Any(form => MergedTexts.HasAll(form, entry.LexemeForm));
     }
-
-    // Without any text there is nothing to tell by
-    private static bool HasTextsOf(Sense into, Sense sense, Func<IHasCustomFields, IHasCustomFields, bool> hasCustomTextsOf) =>
-        (sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))
-        && MergedTexts.HasAll(into.Gloss, sense.Gloss) && MergedTexts.HasAll(into.Definition, sense.Definition) && hasCustomTextsOf(into, sense);
-
-    // It becomes an allomorph, or fills up the headword when the two don't differ in the first writing system
-    private static bool HasFormOf(MultiString[] forms, Entry entry) =>
-        entry.LexemeForm.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && forms.Any(form => MergedTexts.HasAll(form, entry.LexemeForm));
-
-    /// <summary>
-    /// Whether FieldWorks has a merge that was made and undone in the CRDT, because the sync that brought it stopped before it wrote the snapshot.
-    /// If FieldWorks's entry still has all texts, it may as well be a merge of its own, so it stays one: nothing is lost with it.
-    /// </summary>
-    /// <param name="merged">the merged entry at the last sync, which FieldWorks doesn't have any more</param>
-    /// <param name="into">the entry that it was merged into, in FieldWorks</param>
-    /// <param name="before">the same one at the last sync, if it was there</param>
-    /// <param name="goneSenses">those at the last sync that the merge combined, and FieldWorks doesn't have</param>
-    public bool IsUndone(Entry merged, Entry into, Entry? before, UndoneMerge merge, Sense[] goneSenses, MultiString[] formsOfInto,
-        Func<IHasCustomFields, IHasCustomFields, bool> hasCustomTextsOf, IReadOnlySet<Guid> singleTextFields)
-    {
-        // Not if it was only deleted since
-        var parts = merged.Senses.SelectMany(s => PartsOf(s).Prepend(s.Id)).ToHashSet();
-        if (!into.Senses.SelectMany(s => PartsOf(s).Prepend(s.Id)).Any(parts.Contains) || !HasFormOf(formsOfInto, merged)) return false;
-        return !Entries.ContainsKey(merged.Id)
-            || goneSenses.Any(s => !Senses.ContainsKey(s.Id) && !into.Senses.Any(other => HasTextsOf(other, s, hasCustomTextsOf)))
-            || (before is not null && (MergedTexts.HasReplaced(before, merge.Into, into, singleTextFields)
-                || before.Senses.Any(s => merge.Into.Senses.FirstOrDefault(o => o.Id == s.Id) is { } left && into.Senses.FirstOrDefault(o => o.Id == s.Id) is { } now && MergedTexts.HasReplaced(s, left, now, singleTextFields))));
-    }
-
-    private static IEnumerable<Guid> PartsOf(Sense sense) => sense.ExampleSentences.Select(e => e.Id).Concat(sense.Pictures.Select(p => p.Id));
-
-    public MergedEntries With(IEnumerable<KeyValuePair<Guid, Guid>> entries, IEnumerable<KeyValuePair<Guid, Guid>> senses) =>
-        new(entries.Concat(Entries).DistinctBy(m => m.Key).ToDictionary(), senses.Concat(Senses).DistinctBy(m => m.Key).ToDictionary());
-
-    public MergedEntries Without(IReadOnlySet<Guid> entries, IReadOnlySet<Guid> senses) =>
-        new(Entries.Where(m => !entries.Contains(m.Key)).ToDictionary(), Senses.Where(m => !senses.Contains(m.Key)).ToDictionary());
 
     /// <summary>
     /// The entries as if these merges had been made in them. Only what they contain and link to: texts stay as they were.

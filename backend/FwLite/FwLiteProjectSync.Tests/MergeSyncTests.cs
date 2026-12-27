@@ -1278,176 +1278,20 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SyncTwice()).Should().Be("B(b1:eb b2) C(c1:ec) N(n1:en:ea a2)");
     }
 
-    /// <summary>The merge is in FieldWorks, and the snapshot is from before it</summary>
-    private async Task SyncKilledBeforeTheSnapshot() => await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
-
     /// <summary>
-    /// When FieldWorks has everything that was merged, nobody can tell this from a merge that somebody made there after the undo. So the words are merged again,
-    /// and can be undone again. But a gloss that the merge left out would be gone.
+    /// That sync brought the merge to FieldWorks, but stopped before the snapshot. Nobody can tell this from a merge that somebody made there after the undo.
+    /// So FwHeadless has to finish a sync that stopped there, before it starts another one.
     /// </summary>
-    [Theory]
-    [InlineData(false, false, "B(b1:eb b2 a1:ea a2) C(c1:ec)")]
-    [InlineData(false, true, "A(a1:ea a2) B(b1:eb b2) C(c1:ec)")]
-    [InlineData(true, false, "B(b1:eb b2 a1:ea a2) C(c1:ec)")]
-    [InlineData(true, true, "A(a1:ea a2) B(b1:eb b2) C(c1:ec)")]
-    public async Task KilledBeforeTheSnapshot_AndThenUndone(bool alsoMergedInFieldWorks, bool combine, string expected)
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task UndoneAfterASyncThatWasKilled_IsMergedAgain(bool alsoMergedInFieldWorks)
     {
         if (alsoMergedInFieldWorks) MergeInFieldWorks("B", "A");
-        await MergeInLite("A", "B", combine ? [("a1", "b1")] : []);
-        await SyncKilledBeforeTheSnapshot();
+        await MergeInLite("A", "B");
+        await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
         await Crdt.UndoMergeEntries(Id("A"));
+        (await SyncTwice()).Should().Be("B(b1:eb b2 a1:ea a2) C(c1:ec)");
 
-        (await SyncTwice()).Should().Be(expected);
-        (await FwData.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Senses).Select(s => s.Gloss["en"]).Should().BeEquivalentTo("a1", "a2", "b1", "b2", "c1");
-    }
-
-    [Theory]
-    [InlineData("headword")]
-    [InlineData("note")]
-    [InlineData("gloss")]
-    public async Task KilledBeforeTheSnapshot_AndThenUndone_BringsBackATextThatTheMergeReplaced(string text)
-    {
-        foreach (var name in new[] { "A", "B" }) await Edit(FwData, name, e => e.Note["en"] = NoteText("note of " + name));
-        await Sync();
-        await MergeInLite("A", "B", result =>
-        {
-            if (text != "note") result.Note["en"] = NoteText("note of B; note of A");
-            if (text == "headword") result.LexemeForm["en"] = "A";
-            if (text == "note") result.Note["en"] = NoteText("another note");
-            if (text == "gloss") result.Senses[0].Gloss["en"] = "another gloss";
-        });
-        await SyncKilledBeforeTheSnapshot();
         await Crdt.UndoMergeEntries(Id("A"));
-
-        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb b2) C(c1:ec)");
-        foreach (var name in new[] { "A", "B" })
-        {
-            var entry = await Entry(FwData, name);
-            entry.LexemeForm["en"].Should().Be(name);
-            entry.Note["en"].GetPlainText().Should().Be("note of " + name);
-            entry.Senses.Select(s => s.Gloss["en"]).Should().Equal(entry.Senses.Select(s => Names[s.Id]));
-        }
-    }
-
-    /// <summary>Links, pictures, comments and a meaning of the remaining word that was combined too</summary>
-    [Fact]
-    public async Task KilledBeforeTheSnapshot_AndThenUndone_BringsBackAllThatTheMergeMoved()
-    {
-        await VariantLink(FwData, "C", "A", "a1", "a comment", Dialectal);
-        // The merge drops this one
-        await Component(FwData, "B", "A", "a2");
-        await AddPicture(FwData, "a1", "p");
-        await AddPicture(FwData, "b2", "q");
-        await Sync();
-        await Comment("a1", "t");
-        await MergeInLite("A", "B", ("a1", "b1"), ("b2", "b1"));
-        await SyncKilledBeforeTheSnapshot();
-        await Crdt.UndoMergeEntries(Id("A"));
-
-        (await SyncTwice()).Should().Be("A(a1:ea+p a2) B(b1:eb b2+q) C(c1:ec) B>a2 C~a1");
-        (await SubjectOf("t")).Should().Be("a1");
-        (await Entry(FwData, "C")).VariantOf.Single().Comment["en"].GetPlainText().Should().Be("a comment");
-    }
-
-    [Fact]
-    public async Task KilledBeforeTheSnapshot_AndThenUndone_WithWhatBothSidesChangedSince()
-    {
-        await MergeInLite("A", "B", ("a1", "b1"));
-        await SyncKilledBeforeTheSnapshot();
-        await Crdt.UndoMergeEntries(Id("A"));
-        await Edit(Crdt, "A", e => (e.Note["en"], e.Senses[0].Gloss["en"]) = (NoteText("a new note"), "uno"));
-        await AddSense(Crdt, "A", Sense("a3", "e3"));
-        await Edit(FwData, "B", e => (e.LiteralMeaning["en"], e.Senses.Single(s => s.Id == Id("a2")).Gloss["en"]) = (NoteText("literally"), "due"));
-        await AddSense(FwData, "B", Sense("b3"));
-        await AddPicture(FwData, "b1", "p");
-
-        (await SyncTwice()).Should().Be("A(a1:ea a2 a3:e3) B(b1:eb+p b2 b3) C(c1:ec)");
-        var (a, b) = (await Entry(FwData, "A"), await Entry(FwData, "B"));
-        a.Note["en"].GetPlainText().Should().Be("a new note");
-        a.Senses.Select(s => s.Gloss["en"]).Should().Equal("uno", "due", "a3");
-        b.LiteralMeaning["en"].GetPlainText().Should().Be("literally");
-        b.Note.Values.Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task KilledBeforeTheSnapshot_AndThenUndone_AndTheOtherWordWasMergedSince(bool inFieldWorks)
-    {
-        await MergeInLite("A", "B", ("a1", "b1"));
-        await SyncKilledBeforeTheSnapshot();
-        await Crdt.UndoMergeEntries(Id("A"));
-        if (inFieldWorks) MergeInFieldWorks("B", "C");
-        else await MergeInLite("B", "C");
-
-        (await SyncTwice()).Should().Be("A(a1:ea a2) C(c1:ec b1:eb b2)");
-    }
-
-    [Theory]
-    [InlineData("A", "A(a1:ea a2) C(c1:ec:eb b2)")]
-    [InlineData("B", "B(b1:eb:ea b2 a2) C(c1:ec)")]
-    public async Task KilledBeforeTheSnapshot_AndThenUndone_InAChain(string undone, string expected)
-    {
-        await MergeInLite("A", "B", ("a1", "b1"));
-        await MergeInLite("B", "C", ("b1", "c1"));
-        await SyncKilledBeforeTheSnapshot();
-        await Crdt.UndoMergeEntries(Id(undone));
-
-        (await SyncTwice()).Should().Be(expected);
-    }
-
-    [Fact]
-    public async Task KilledBeforeTheSnapshot_AndThenUndone_OneOfTwoIntoTheSameWord()
-    {
-        await MergeInLite("A", "B", ("a1", "b1"));
-        await MergeInLite("C", "B", ("c1", "b1"));
-        await SyncKilledBeforeTheSnapshot();
-        await Crdt.UndoMergeEntries(Id("A"));
-        (await Show(Crdt)).Should().Be("A(a1:ea a2) B(b1:eb:ec b2)");
-
-        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb:ec b2)");
-    }
-
-    /// <summary>All of A is in B, but nothing has the gloss of b2</summary>
-    [Fact]
-    public async Task KilledBeforeTheSnapshot_AndThenUndone_WithAMeaningOfTheRemainingWord()
-    {
-        await MergeInLite("A", "B", ("b2", "b1"));
-        await SyncKilledBeforeTheSnapshot();
-        await Crdt.UndoMergeEntries(Id("A"));
-
-        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb b2) C(c1:ec)");
-        (await Entry(FwData, "B")).Senses.Select(s => s.Gloss["en"]).Should().Equal("b1", "b2");
-    }
-
-    [Fact]
-    public async Task KilledBeforeTheSnapshot_AndThenUndone_WhenTheyCantBeMergedAnyMore()
-    {
-        await MergeInLite("A", "B", ("a1", "b1"));
-        await SyncKilledBeforeTheSnapshot();
-        await Crdt.UndoMergeEntries(Id("A"));
-        // Merged, they would be a loop
-        await Component(Crdt, "A", "C");
-        await Component(Crdt, "C", "B");
-
-        // FieldWorks gives a word with a new component a type
-        await Sync();
-        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb b2) C(c1:ec) A>C C>B");
-    }
-
-    [Fact]
-    public async Task KilledBeforeTheSnapshot_AndThenUndone_KilledAgain()
-    {
-        await MergeInLite("A", "B", ("a1", "b1"));
-        await SyncKilledBeforeTheSnapshot();
-        await Crdt.UndoMergeEntries(Id("A"));
-        var before = await Show(Crdt);
-        var dryRun = await Fixture.SyncService.SyncDryRun(Crdt, FwData, await SavedSnapshot());
-        dryRun.CrdtDryRunRecords.Should().Contain(r => r.Method == "UndoMergeEntries");
-        dryRun.FwDataDryRunRecords.Should().Contain(r => r.Method == "CreateEntry");
-        (await Show(Crdt)).Should().Be(before);
-        await SyncKilledBeforeTheSnapshot();
-
         (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb b2) C(c1:ec)");
     }
 
@@ -1456,8 +1300,11 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     [InlineData("merge", "B(b1:eb:ea b2 a2) C(c1:ec)")]
     [InlineData("delete", "B(b1:eb b2) C(c1:ec)")]
     [InlineData("move and delete", "B(b1:eb b2 a1:ea a2) C(c1:ec)")]
+    [InlineData("move one and delete", "B(b1:eb b2 a2) C(c1:ec)")]
     public async Task AWordWhoseMergeWasUndoneBefore(string action, string expected)
     {
+        await Edit(FwData, "A", e => e.Note["en"] = NoteText("a note that the merge leaves out"));
+        await Sync();
         await MergeInLite("A", "B", ("a1", "b1"));
         await SyncTwice();
         await Crdt.UndoMergeEntries(Id("A"));
@@ -1466,9 +1313,10 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         if (action == "merge") MergeInFieldWorks("A", "B", ("a1", "b1"));
         else
         {
-            foreach (var sense in action == "delete" ? [] : new[] { "a1", "a2" }) await FwData.MoveSense(Id("B"), Id(sense), new BetweenPosition(null, null), MoveKind.Reparent);
-            // From the merge. Without it, FieldWorks doesn't look as if it had merged them
-            FwData.Do(() => LexEntry("B").AlternateFormsOS.Clear());
+            string[] moved = action switch { "delete" => [], "move one and delete" => ["a2"], _ => ["a1", "a2"] };
+            // The undo leaves this in FieldWorks, so what follows looks even more like a merge
+            Allomorphs(LexEntry("B")).Should().Equal("A");
+            foreach (var sense in moved) await FwData.MoveSense(Id("B"), Id(sense), new BetweenPosition(null, null), MoveKind.Reparent);
             await FwData.DeleteEntry(Id("A"));
         }
 
@@ -1531,6 +1379,22 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await NoteOf(this, "N")).Should().Be("uno");
     }
 
+    /// <summary>Then that doesn't look like a merge. The meaning that comes back for Lite's merge must not have the example and picture that FieldWorks moved</summary>
+    [Fact]
+    public async Task MergedTheOtherWayRound_AfterEditingTheTexts()
+    {
+        await AddPicture(FwData, "b1", "p");
+        foreach (var name in new[] { "A", "B" }) await Edit(FwData, name, e => e.Senses[0].Definition["en"] = NoteText("old " + name));
+        await Sync();
+
+        await MergeInLite("A", "B", ("a1", "b1"));
+        foreach (var name in new[] { "A", "B" }) await Edit(FwData, name, e => e.Senses[0].Definition["en"] = NoteText("new " + name));
+        MergeInFieldWorks("B", "A", ("b1", "a1"));
+
+        (await SyncTwice()).Should().Be("B(b1:ea:eb+p a2 b2) C(c1:ec)");
+        (await Entry(FwData, "B")).Senses[0].Definition["en"].GetPlainText().Should().ContainAll("new A", "new B");
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public async Task MergedTheOtherWayRound_NoTextIsThereTwice(bool ofASense)
     {
@@ -1545,6 +1409,23 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         var entry = (await Crdt.GetAllEntries().ToArrayAsync()).Single(e => e.Id == Id("A") || e.Id == Id("B"));
         var text = ofASense ? entry.Senses.Single(s => s.Id == Id("a1") || s.Id == Id("b1")).Definition["en"] : entry.Note["en"];
         text.GetPlainText().Split([' ', ';'], StringSplitOptions.RemoveEmptyEntries).Order().Should().Equal("one", "two");
+    }
+
+    /// <summary>Lite merged A into C and that into B, so the texts of both sides are joined ones, in another order</summary>
+    [Theory, InlineData("A", "B"), InlineData("B", "A")]
+    public async Task MergedThroughAThirdWord_NoTextIsThereTwice(string source, string into)
+    {
+        foreach (var name in new[] { "A", "B", "C" }) await Edit(FwData, name, e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("text" + name), NoteText("text" + name)));
+        await Sync();
+
+        await MergeInLite("A", "C", result => (result.Note["en"], result.Senses[0].Definition["en"]) = (NoteText("textC; textA"), NoteText("textC; textA")), ("a1", "c1"));
+        await MergeInLite("C", "B", result => (result.Note["en"], result.Senses[0].Definition["en"]) = (NoteText("textB; textC; textA"), NoteText("textB; textC; textA")), ("c1", "b1"));
+        MergeInFieldWorks(source, into, (source.ToLowerInvariant() + "1", into.ToLowerInvariant() + "1"));
+        await SyncTwice();
+
+        var b = await Entry(FwData, "B");
+        b.Note["en"].GetPlainText().Should().Be("textB; textC; textA");
+        b.Senses.Single(s => s.Id == Id("b1")).Definition["en"].GetPlainText().Should().Be("textB; textC; textA");
     }
 
     /// <summary>B had no text at the last sync. The side that merged wrote "dog" there, and the other one changed that of A</summary>

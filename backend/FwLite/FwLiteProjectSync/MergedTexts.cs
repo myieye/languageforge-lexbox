@@ -172,7 +172,7 @@ internal static class MergedTexts
         if (isRecording && current != old) return null;
         if (isApart) return IsJoinedPart(current, edited) ? null : new(current.Length, current.Length);
         // Also after a sync that was killed. While the old text is still there, "dog" in "dog food" isn't the edited one
-        if (IndexOfPart(current, edited) >= 0 && (isOwn || IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;
+        if (IndexOfPart(current, edited) >= 0 && (IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;
         if (isOwn && current == before) return null;
         var index = string.IsNullOrEmpty(old) ? -1 : IndexOfPart(current, old);
         // Each side joined the texts in its own way. Without that, "dog food" doesn't stand for "dog"
@@ -204,31 +204,6 @@ internal static class MergedTexts
         return others.Texts.Keys.Where(id => !droppedFields.Contains(id))
             .All(id => HasAll(TextsOf(texts, id, singleTextFields.Contains(id)), TextsOf(others, id, singleTextFields.Contains(id))));
     }
-
-    /// <summary>Whether a merge replaced a text by another one, which is still there</summary>
-    public static bool HasReplaced(Entry before, Entry left, Entry now, IReadOnlySet<Guid> singleTextFields) =>
-        HasReplaced(before.LexemeForm, left.LexemeForm, now.LexemeForm) || HasReplaced(before.CitationForm, left.CitationForm, now.CitationForm)
-        || HasReplaced(before.Note, left.Note, now.Note) || HasReplaced(before.LiteralMeaning, left.LiteralMeaning, now.LiteralMeaning)
-        || HasReplacedCustomText(before, left, now, singleTextFields);
-
-    /// <inheritdoc cref="HasReplaced(Entry, Entry, Entry, IReadOnlySet{Guid})"/>
-    public static bool HasReplaced(Sense before, Sense left, Sense now, IReadOnlySet<Guid> singleTextFields) =>
-        HasReplaced(before.Gloss, left.Gloss, now.Gloss) || HasReplaced(before.Definition, left.Definition, now.Definition)
-        || HasReplacedCustomText(before, left, now, singleTextFields);
-
-    private static bool HasReplacedCustomText(IHasCustomFields before, IHasCustomFields left, IHasCustomFields now, IReadOnlySet<Guid> singleTextFields) =>
-        // Null is "not known"
-        before.CustomFields is { } old && left.CustomFields is { } leftValues && now.CustomFields is { } values
-        && old.Texts.Keys.Any(id => singleTextFields.Contains(id) is var isSingle
-            && HasReplaced(TextsOf(old, id, isSingle), TextsOf(leftValues, id, isSingle), TextsOf(values, id, isSingle)));
-
-    private static bool HasReplaced(MultiString before, MultiString left, MultiString now) => HasReplaced(before.Values, left.Values, now.Values, text => text);
-    private static bool HasReplaced(RichMultiString before, RichMultiString left, RichMultiString now) => HasReplaced(before, left, now, text => text.GetPlainText());
-
-    private static bool HasReplaced<T>(IDictionary<WritingSystemId, T> before, IDictionary<WritingSystemId, T> left, IDictionary<WritingSystemId, T> now, Func<T, string> plain) where T : class =>
-        before.Any(b => plain(b.Value) is { Length: > 0 } old
-            && (now.TryGetValue(b.Key, out var text) ? plain(text) : "") is var nowText && (left.TryGetValue(b.Key, out var leftText) ? plain(leftText) : "") == nowText
-            && !Has(nowText, old));
 
     /// <summary>In a text that somebody chose, "cat" isn't a part of "cat food"</summary>
     private static bool IsJoinedPart(string? text, string? part) =>
