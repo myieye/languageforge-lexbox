@@ -60,7 +60,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
             throw NotFoundException.ForType<ComplexFormComponent>("missing ID");
         }
         var betweenIds = await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
-        var order = await OrderPicker.PickOrder(repo.ComplexFormComponents.Where(s => s.ComplexFormEntryId == component.ComplexFormEntryId), betweenIds);
+        var order = await OrderPicker.PickOrder(repo.ComplexFormComponents.Where(s => s.ComplexFormEntryId == component.ComplexFormEntryId), betweenIds, id.Value);
         await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ComplexFormComponent>(id.Value, order));
     }
 

@@ -5,7 +5,8 @@ namespace LcmCrdt;
 
 public static class OrderPicker
 {
-    public static async Task<double> PickOrder<T>(IQueryable<T> siblings, BetweenPosition? between = null)
+    /// <param name="movedId">The item that is moved, if it is one of the siblings already. Its own order isn't taken.</param>
+    public static async Task<double> PickOrder<T>(IQueryable<T> siblings, BetweenPosition? between = null, Guid? movedId = null)
         where T : class, IOrderableNoId, IObjectWithId//this is weird, but WritingSystems should not be IOrderable, because that won't work with FW data, but they have Ids when working with CRDTs
     {
         // a common case that we can optimize by not querying whole objects
@@ -35,18 +36,21 @@ public static class OrderPicker
             // so we revert to only using previous
             _ => previous.Order < next.Order ? (previous.Order + next.Order) / 2 : previous.Order + 1,
         };
-        if (!items.Any(item => item.Order == order)) return order;
+        var taken = items.Where(item => item.Id != movedId).Select(item => item.Order).ToList();
+        if (!taken.Contains(order)) return order;
 
-        // nothing could be placed between two siblings with the same order, so go halfway to the nearest one instead
+        // Nothing could be placed between two siblings with the same order, so go halfway to the nearest sibling instead.
+        // Without a next id the item was put last, so it goes after the sibling that has the order. If next was deleted, it stays next to previous.
+        // The same goes for an item that was put first.
         if (previous is not null)
         {
-            var above = items.Select(item => item.Order).Where(o => o > previous.Order).DefaultIfEmpty(order).Min();
-            return (previous.Order + above) / 2;
+            var lower = nextId is null ? order : previous.Order;
+            return (lower + taken.Where(o => o > lower).DefaultIfEmpty(lower + 2).Min()) / 2;
         }
         if (next is not null)
         {
-            var below = items.Select(item => item.Order).Where(o => o < next.Order).DefaultIfEmpty(order).Max();
-            return (below + next.Order) / 2;
+            var upper = previousId is null ? order : next.Order;
+            return (taken.Where(o => o < upper).DefaultIfEmpty(upper - 2).Max() + upper) / 2;
         }
         return order;
     }
