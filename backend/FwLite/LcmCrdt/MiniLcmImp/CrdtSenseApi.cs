@@ -117,7 +117,7 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         {
             // SetOrder doesn't re-parent, so an order picked against another entry's senses would be silently wrong
             VerifySenseBelongsToEntry(entryId, sense);
-            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, between)));
+            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, senseId, between)));
             return;
         }
         if (!await repo.Entries.AnyAsyncEF(e => e.Id == entryId)) throw NotFoundException.ForType<Entry>(entryId);
@@ -132,7 +132,7 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             // the sense is gone or was reparented on this side: the reorder is moot, skip it
             var sense = await repo.GetSense(senseId);
             if (sense is null || sense.EntryId != entryId) return;
-            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, position)));
+            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, senseId, position)));
             return;
         }
         // no target check: a deleted target entry is fine, the move change then deletes the sense (delete wins)
@@ -145,7 +145,7 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     /// </summary>
     private async Task MoveSenseWithItsLinks(MiniLcmRepository repo, Guid senseId, Guid entryId, BetweenPosition between)
     {
-        List<IChange> changes = [new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, between))];
+        List<IChange> changes = [new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, senseId, between))];
         await foreach (var id in repo.ComplexFormComponents.Where(c => c.ComponentSenseId == senseId).Select(c => c.Id).AsAsyncEnumerable())
             changes.Add(new MoveComponentWithSenseChange(id));
         await harmonyChangeWriter.AddChanges(changes);
@@ -169,9 +169,9 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         return componentIds.Length;
     }
 
-    private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)
+    private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, Guid movedId, BetweenPosition between)
     {
-        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between);
+        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between, movedId);
     }
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
