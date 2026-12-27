@@ -25,14 +25,17 @@ export const DONE_LABEL =
   'items-center gap-0.5 font-semibold text-[color-mix(in_oklab,var(--primary)_70%,black)] dark:text-[color-mix(in_oklab,var(--primary)_70%,white)] group-hover:underline';
 
 /**
- * Short lists have no filter input, so focus goes to the listbox itself, and screen readers need
- * aria-activedescendant there to announce the option bits-ui highlights (it only sets it on the input).
+ * Screen readers need aria-activedescendant on the focused element to announce the option bits-ui highlights: the
+ * filter input or, in short lists without one, the list itself. bits-ui only sets it on the input, and only for a list
+ * with its Viewport component.
  */
-export function trackActiveDescendant(list: HTMLElement): () => void {
+export function trackActiveDescendant(list: HTMLElement, focused: HTMLElement = list): () => void {
+  if (focused !== list) focused.setAttribute('aria-controls', list.id);
+
   function update() {
-    const id = list.querySelector('[role="option"][aria-selected="true"]')?.id;
-    if (id) list.setAttribute('aria-activedescendant', id);
-    else list.removeAttribute('aria-activedescendant');
+    const id = list.querySelector('[data-command-item][aria-selected="true"]')?.id;
+    if (id) focused.setAttribute('aria-activedescendant', id);
+    else focused.removeAttribute('aria-activedescendant');
   }
   const observer = new MutationObserver(update);
   observer.observe(list, {subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected']});

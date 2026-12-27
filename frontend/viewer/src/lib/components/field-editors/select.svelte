@@ -14,6 +14,8 @@
   import CommandSeparator from '../ui/command/command-separator.svelte';
   import MatchReason from '../ui/select/match-reason.svelte';
   import type {IconClass} from '$lib/icon-class';
+  import OptionPath from '../ui/select/option-path.svelte';
+  import {ancestorsOf, type OptionTree} from '../ui/select/option-tree';
   import ReadonlyField from './readonly-field.svelte';
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
@@ -41,6 +43,8 @@
     options: ReadonlyArray<Value>;
     /** Replaces the default filter, which only looks at the label */
     search?: (filter: string) => OptionMatch<Value>[];
+    /** Shows the path to the options in search results */
+    tree?: OptionTree<Value>;
     readonly?: boolean;
     clearable?: boolean | 'row' | 'button';
     idSelector: ConditionalKeys<Value, Primitive> | ((value: Value) => Primitive);
@@ -61,6 +65,7 @@
   const {
     options,
     search,
+    tree,
     readonly = false,
     clearable = false,
     idSelector,
@@ -98,7 +103,7 @@
   }
   let listRef = $state<HTMLElement | null>(null);
   $effect(() => {
-    if (listRef && !isLong) return trackActiveDescendant(listRef);
+    if (listRef && (filterInput || !isLong)) return trackActiveDescendant(listRef, filterInput ?? undefined);
   });
 
   let highlighted = $state('');
@@ -315,6 +320,7 @@
           {#each group.options as option (getId(option))}
             {@const label = getLabel(option)}
             {@const reason = matchReasons.get(getId(option))}
+            {@const path = tree && filterValue ? ancestorsOf(option, tree.parent).map(tree.pathName) : []}
             {@const selected = !!value && getId(value) === getId(option)}
             {@const problem = disabledReason?.(option)}
             <CommandItem
@@ -323,7 +329,13 @@
               value={itemValue(option)}
               onSelect={() => selectValue(option)}
               class={cn(OPTION_ROW, label || 'text-muted-foreground', 'data-disabled:opacity-100')}
-              aria-label={problem ? `${label} (${problem})` : reason ? `${label}, ${reason}` : label}
+              aria-label={[
+                problem ? `${label} (${problem})` : label,
+                reason,
+                path.length && $t`below ${path.join(', ')}`,
+              ]
+                .filter(Boolean)
+                .join(', ')}
               aria-checked={selected}
             >
               <span class="min-w-0 flex-1 break-words">
@@ -331,6 +343,7 @@
                 {#if problem}
                   <span class="block text-xs text-muted-foreground">{problem}</span>
                 {/if}
+                <OptionPath {path} />
                 <MatchReason {reason} filter={filterValue} />
               </span>
               <OptionIndicator state={selected} />

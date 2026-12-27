@@ -1096,6 +1096,12 @@ msgstr "Kulingana na"
 msgid "Based on {0}"
 msgstr "Kulingana na {0}"
 
+#. Read out by screen readers after the name of a search result, to say where it belongs. {0} = the more general items it is part of, e.g. "Social behavior, Social activity, Music"
+#: src/lib/components/field-editors/multi-select.svelte
+#: src/lib/components/field-editors/select.svelte
+msgid "below {0}"
+msgstr ""
+
 #. Sort option
 #: src/project/browse/sort/SortMenu.svelte
 #: src/project/browse/sort/SortMenu.svelte
@@ -3198,6 +3204,11 @@ msgstr "Msaada na mengine"
 msgid "Hide"
 msgstr "Ficha"
 
+#. Screen reader name of the arrow button beside an item that contains others, in a list shown as a tree. Hides what is under it. {0} = the item, e.g. "4.2 Social activity"
+#: src/lib/components/ui/select/tree-expander.svelte
+msgid "Hide items below {0}"
+msgstr ""
+
 #. Menu item, opposite of "Show player"
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Hide player"
@@ -3437,6 +3448,11 @@ msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Leave without saving?"
+msgstr ""
+
+#. Read out by screen readers in a list shown as a tree. The arrow keys show or hide what is under an item
+#: src/lib/components/field-editors/multi-select.svelte
+msgid "Left and Right arrow close and open a level"
 msgstr ""
 
 #. Field label in the audio editor showing the duration of the audio file.
@@ -5795,6 +5811,11 @@ msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Show fewer examples"
+msgstr ""
+
+#. Screen reader name of the arrow button beside an item that contains others, in a list shown as a tree. Shows what is under it. {0} = the item, e.g. "4.2 Social activity"
+#: src/lib/components/ui/select/tree-expander.svelte
+msgid "Show items below {0}"
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte

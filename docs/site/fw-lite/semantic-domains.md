@@ -21,7 +21,21 @@ one of these:
 Domains with your word in their name come first. Then come domains with your word among
 their example words.
 
+Under each result you see the domains it is part of, from the most general one down, like
+_Social behavior › Social activity › Music_.
+
 If nothing useful comes up, try a more general word, or another word with the same meaning.
+
+## Browse from general to specific
+
+Before you type anything on a meaning, the list shows only the most general domains. Tap the arrow
+beside a domain to see the ones below it. With a keyboard, use the left and right arrow keys.
+
+Tapping the name picks that domain. You can pick a general domain, a specific one, or both:
+picking one never picks the other. Domains you already picked are at the top of the list.
+
+A domain your team added is shown below the domain its number belongs to. If its number doesn't
+fit anywhere, it is among the general domains.
 
 ## Which languages does it work in?
 

@@ -21,6 +21,9 @@
   import {computeCommandScore} from 'bits-ui';
   import BadgeList from './badge-list.svelte';
   import MatchReason from '../ui/select/match-reason.svelte';
+  import OptionPath from '../ui/select/option-path.svelte';
+  import TreeExpander from '../ui/select/tree-expander.svelte';
+  import {ancestorsOf, groupByParent, visibleRows, type OptionTree, type TreeRow} from '../ui/select/option-tree';
   import ReadonlyField from './readonly-field.svelte';
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
@@ -53,6 +56,8 @@
     options: ReadonlyArray<Value>;
     /** Replaces the default filter, which only looks at the label */
     search?: (filter: string) => OptionMatch<Value>[];
+    /** Shows the options as a tree until something is typed, and the path to them in search results */
+    tree?: OptionTree<Value>;
     readonly?: boolean;
     idSelector: ConditionalKeys<Value, Primitive> | ((value: Value) => Primitive);
     labelSelector: ConditionalKeys<Value, string> | ((value: Value) => string);
@@ -68,6 +73,7 @@
   const {
     options,
     search,
+    tree,
     readonly = false,
     idSelector,
     labelSelector,
@@ -145,7 +151,7 @@
   }
   let listRef = $state<HTMLElement | null>(null);
   $effect(() => {
-    if (listRef && !isLong) return trackActiveDescendant(listRef);
+    if (listRef && (filterInput || !isLong)) return trackActiveDescendant(listRef, filterInput ?? undefined);
   });
 
   watch(
@@ -153,8 +159,13 @@
     () => {
       filterValue = '';
       renderLimit = PAGE_SIZE;
+      expandedIds.clear();
       if (open) selectedGroupSnapshot = decorateAndSort([...guard.value]);
-      else commitAnyChanges();
+      else {
+        // Its row may not be there when the list opens again
+        highlighted = '';
+        commitAnyChanges();
+      }
     },
   );
 
@@ -206,8 +217,9 @@
     guard.value = sorted(selected ? current.filter((v) => getId(v) !== id) : [...current, value]);
   }
 
-  function itemValue(value: Value): string {
-    return getLabel(value).toLocaleLowerCase() + String(getId(value));
+  // In a tree, a pinned option is also at its place below, so the two need different values
+  function itemValue(value: Value, pinned = false): string {
+    return (pinned ? 'selected:' : '') + getLabel(value).toLocaleLowerCase() + String(getId(value));
   }
 
   // Tab closes and moves on from the trigger, since the list is portalled away from the form.
@@ -223,15 +235,63 @@
       tabOut(e);
       return;
     }
+    if (showTree && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      moveInTree(e);
+      return;
+    }
     const toggleAndClose = e.key === 'Enter' && (e.ctrlKey || e.metaKey);
     if (!toggleAndClose && !(e.key === ' ' && !isLong)) return;
-    const highlighted = commandRef?.querySelector('[data-command-item][data-selected]')?.getAttribute('data-value');
-    const value = renderedOptions.find((option) => itemValue(option) === highlighted);
+    const value = renderedOptions.find((option, i) => itemValue(option, i < pinnedCount) === highlighted);
     if (!value) return;
     e.preventDefault();
     e.stopPropagation();
     toggleSelected(value);
     if (toggleAndClose) dismiss();
+  }
+
+  // Left and Right open and close as in any tree. Nothing is typed yet, so they aren't needed to move the caret.
+  function moveInTree(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return;
+    const row = renderedTreeRows.find(({option}) => itemValue(option) === highlighted);
+    if (!row) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const isRtl = !!listRef && getComputedStyle(listRef).direction === 'rtl';
+    const inwards = (e.key === 'ArrowRight') !== isRtl;
+    if (inwards ? row.expanded === false : row.expanded) toggleExpanded(row);
+    else if (!inwards) highlight(tree?.parent(row.option));
+    else if (row.expanded) highlight(childrenByParent?.get(row.option)?.[0]);
+  }
+
+  function highlight(option: Value | undefined) {
+    if (!option) return;
+    highlighted = itemValue(option);
+    void tick().then(() =>
+      commandRef?.querySelector('[data-command-item][data-selected]')?.scrollIntoView({block: 'nearest'}),
+    );
+  }
+
+  function toggleExpanded({option, expanded}: TreeRow<Value>) {
+    highlighted = itemValue(option);
+    let addedRows = 0;
+    keepHighlight(() => {
+      const rowsBefore = treeRows.length;
+      if (expanded) expandedIds.delete(getId(option));
+      else expandedIds.add(getId(option));
+      addedRows = Math.max(0, treeRows.length - rowsBefore);
+      // So the rows that were below stay rendered
+      renderLimit += addedRows;
+    });
+    // After keepHighlight has restored the scroll position
+    if (addedRows) requestAnimationFrame(() => showRowsBelowHighlight(addedRows));
+  }
+
+  // As many as fit. Below the last visible row, nothing would seem to happen otherwise.
+  function showRowsBelowHighlight(count: number) {
+    const items = [...(listRef?.querySelectorAll('[data-command-item]') ?? [])];
+    const index = items.findIndex((item) => item.hasAttribute('data-selected'));
+    items[index + count]?.scrollIntoView({block: 'nearest'});
+    items[index]?.scrollIntoView({block: 'nearest'});
   }
 
   const searchMatches = $derived(filterValue ? search?.(filterValue) : undefined);
@@ -253,7 +313,19 @@
   const doneCue = $derived(open && !useDrawer);
   const pinSelectedAtTop = $derived(isLong && showSelectedGroup && !filterValue && selectedGroupSnapshot.length > 0);
 
+  const childrenByParent = $derived(tree && groupByParent(options, tree.parent));
+  // A list without any nesting is no tree. A short list doesn't pin what is picked, so a closed level could hide it.
+  const showTree = $derived(isLong && !filterValue && !!childrenByParent && childrenByParent.size > 1);
+  const expandedIds = new SvelteSet<Primitive>();
+  const treeRows = $derived(
+    showTree && childrenByParent ? visibleRows(childrenByParent, (option) => expandedIds.has(getId(option))) : [],
+  );
+
   const orderedOptions = $derived.by(() => {
+    if (showTree) {
+      const rest = treeRows.map(({option}) => option);
+      return pinSelectedAtTop ? [...selectedGroupSnapshot.map((s) => s.value), ...rest] : rest;
+    }
     if (!pinSelectedAtTop) return filteredOptions;
     const pinnedIds = new Set(selectedGroupSnapshot.map((s) => s.id));
     const pinned = selectedGroupSnapshot.map((s) => s.value);
@@ -287,6 +359,7 @@
     },
   );
   const renderedOptions = $derived(orderedOptions.slice(0, renderLimit));
+  const renderedTreeRows = $derived(treeRows.slice(0, Math.max(0, renderLimit - pinnedCount)));
   const showSelectedDivider = $derived(pinSelectedAtTop && pinnedCount > 0 && pinnedCount < renderedOptions.length);
 </script>
 
@@ -335,6 +408,7 @@
         bind:value={filterValue}
         autofocus
         aria-describedby={hintId}
+        aria-haspopup={showTree ? 'tree' : 'listbox'}
         placeholder={filterPlaceholder ?? $t`Filter...`}
       >
         {#if filterValue}
@@ -347,7 +421,7 @@
       </CommandInput>
     {/if}
     <span id={hintId} class="sr-only"
-      >{$t`Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list`}</span
+      >{$t`Ctrl+Enter or Cmd+Enter toggles the highlighted item and closes the list`}{#if showTree}. {$t`Left and Right arrow close and open a level`}{/if}</span
     >
     <CommandList
       bind:ref={listRef}
@@ -356,52 +430,69 @@
       aria-multiselectable="true"
       aria-describedby={hintId}
     >
-      <CommandEmpty>{emptyResultsPlaceholder ?? $t`No items found`}</CommandEmpty>
-      {#if pinnedCount > 0}
-        <CommandGroup heading={$t`Selected`}>
-          {#each renderedOptions.slice(0, pinnedCount) as value (getId(value))}
-            {@render optionItem(value)}
-          {/each}
-        </CommandGroup>
-      {/if}
-      {#if showSelectedDivider}
-        <CommandSeparator />
-      {/if}
-      <CommandGroup heading={showSelectedDivider ? $t`All` : undefined}>
-        {#each renderedOptions.slice(pinnedCount) as value (getId(value))}
-          {@render optionItem(value)}
-        {/each}
-        {#if renderedOptions.length < orderedOptions.length}
-          <LoadMoreTrigger
-            root={listRef}
-            rendered={renderLimit}
-            bind:highlighted
-            onLoadMore={() => (renderLimit += PAGE_SIZE)}
-          />
-        {/if}
-      </CommandGroup>
+      {#snippet child({props})}
+        <div {...props} role={showTree ? 'tree' : 'listbox'}>
+          <CommandEmpty>{emptyResultsPlaceholder ?? $t`No items found`}</CommandEmpty>
+          {#if pinnedCount > 0}
+            <CommandGroup heading={$t`Selected`}>
+              {#each renderedOptions.slice(0, pinnedCount) as value (getId(value))}
+                {@render optionItem(value, true)}
+              {/each}
+            </CommandGroup>
+          {/if}
+          {#if showSelectedDivider}
+            <CommandSeparator />
+          {/if}
+          <CommandGroup heading={showSelectedDivider ? $t`All` : undefined}>
+            {#each renderedOptions.slice(pinnedCount) as value, i (getId(value))}
+              {@render optionItem(value, false, renderedTreeRows[i])}
+            {/each}
+            {#if renderedOptions.length < orderedOptions.length}
+              <LoadMoreTrigger
+                root={listRef}
+                rendered={renderLimit}
+                bind:highlighted
+                onLoadMore={() => (renderLimit += PAGE_SIZE)}
+              />
+            {/if}
+          </CommandGroup>
+        </div>
+      {/snippet}
     </CommandList>
   </Command>
 {/snippet}
 
-{#snippet optionItem(value: Value)}
+{#snippet optionItem(value: Value, pinned: boolean, row?: TreeRow<Value>)}
   {@const label = getLabel(value)}
   {@const id = getId(value)}
   {@const reason = matchReasons.get(id)}
+  {@const path = tree && (pinned || filterValue) ? ancestorsOf(value, tree.parent).map(tree.pathName) : []}
   {@const selected = decoratedValues.some((v) => v.id === id)}
   <CommandItem
     keywords={[label.toLocaleLowerCase()]}
-    value={itemValue(value)}
+    value={itemValue(value, pinned)}
     onSelect={() => toggleSelected(value)}
     class={cn(OPTION_ROW, label || 'text-muted-foreground')}
-    aria-label={reason ? `${label}, ${reason}` : label}
+    aria-label={[label, reason, path.length && $t`below ${path.join(', ')}`].filter(Boolean).join(', ')}
     aria-checked={selected}
+    aria-expanded={row?.expanded}
+    aria-level={row?.level ?? (showTree ? 1 : undefined)}
+    aria-posinset={row?.position}
+    aria-setsize={row?.setSize}
   >
-    <span class="min-w-0 flex-1 break-words">
-      {label || $t`Untitled`}
-      <MatchReason {reason} filter={filterValue} />
-    </span>
-    <OptionIndicator state={selected} />
+    {#snippet child({props})}
+      <div {...props} role={showTree ? 'treeitem' : 'option'}>
+        {#if row}
+          <TreeExpander {row} {label} onclick={() => toggleExpanded(row)} />
+        {/if}
+        <span class="min-w-0 flex-1 break-words">
+          {label || $t`Untitled`}
+          <OptionPath {path} />
+          <MatchReason {reason} filter={filterValue} />
+        </span>
+        <OptionIndicator state={selected} />
+      </div>
+    {/snippet}
   </CommandItem>
 {/snippet}
 
