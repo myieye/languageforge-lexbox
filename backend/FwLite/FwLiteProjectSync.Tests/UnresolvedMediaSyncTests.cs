@@ -275,6 +275,19 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         await SyncShouldDoNothing();
     }
 
+    /// <summary>FieldWorks has nothing to compare the new word with. The next one still has to be looked at</summary>
+    [Fact]
+    public async Task ARecordingInAWord_AfterOneThatIsNew_IsntCountedAsAChange()
+    {
+        await Crdt.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "a new one" } });
+        var recording = _files.New();
+        await SetMedia(Crdt, recording);
+
+        (await Sync()).FwdataChanges.Should().Be(1, "only the word is new to FieldWorks");
+        await SyncShouldDoNothing();
+        await ShouldHave(Crdt, recording);
+    }
+
     [Fact]
     public async Task APictureWithoutAnyRecording_IsKeptToo()
     {
@@ -309,17 +322,12 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
     public async Task ARecordingInACustomField_IsSyncedWhenItsFileArrives(CellarPropertyType type, bool snapshotOnlyKnowsFwLite)
     {
         var isSingle = type == CellarPropertyType.String;
-        foreach (var classId in new[] { LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId })
-        {
-            var field = new FieldDescription(FwData.Cache) { Class = classId, Name = "Field", Userlabel = "Field", HelpString = "", Type = type, WsSelector = WritingSystemServices.kwsAnal };
-            NonUndoableUnitOfWorkHelper.Do(FwData.Cache.ActionHandlerAccessor, field.UpdateCustomField);
-        }
-        FwData.ReadCustomFieldValues = true;
-        await SetCustomTexts(FwData, "en", new RichString("text", "en"));
+        CreateCustomFields(type);
+        await SetCustomTexts(FwData, type, "en", new RichString("text", "en"));
         await Sync();
         var recording = await NewUnsentRecording();
-        if (!isSingle) await SetCustomTexts(Crdt, "en", null);
-        await SetCustomTexts(Crdt, AudioWs, Rich(recording));
+        if (!isSingle) await SetCustomTexts(Crdt, type, "en", null);
+        await SetCustomTexts(Crdt, type, AudioWs, Rich(recording));
 
         (await Sync()).FwdataChanges.Should().Be(isSingle ? 0 : 3, "clearing the text doesn't have to wait");
         if (snapshotOnlyKnowsFwLite) await _fixture.RegenerateAndGetSnapshot();
@@ -330,25 +338,82 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         _files.Add(recording);
         await Sync();
         (await CustomTexts(FwData)).Should().Equal(Enumerable.Repeat($"{AudioWs}: {recording}", 3));
-        await SetCustomTexts(FwData, AudioWs, null);
+        await SetCustomTexts(FwData, type, AudioWs, null);
         await Sync();
         (await CustomTexts(Crdt)).Should().BeEmpty("it was deleted in FieldWorks");
         await SyncShouldDoNothing();
+    }
 
-        async Task SetCustomTexts(IMiniLcmApi api, string ws, RichString? text)
-        {
-            CustomFieldText[] Texts(string @class) => [new(CustomFieldDefinition.MakeId(@class, type.ToString(), "Field"), ws, text?.Copy())];
-            await api.SetCustomFieldTexts<Entry>(_entry.Id, _entry.Id, Texts(CustomFieldClass.Entry));
-            await api.SetCustomFieldTexts<Sense>(_entry.Id, _entry.Senses[0].Id, Texts(CustomFieldClass.Sense));
-            await api.SetCustomFieldTexts<ExampleSentence>(_entry.Id, _entry.Senses[0].ExampleSentences[0].Id, Texts(CustomFieldClass.ExampleSentence));
-        }
+    /// <summary>In a word without a picture or another recording, which would be enough to have it looked at</summary>
+    [Theory]
+    [InlineData(CellarPropertyType.String, false, false)]
+    [InlineData(CellarPropertyType.String, false, true)]
+    [InlineData(CellarPropertyType.MultiString, false, false)]
+    [InlineData(CellarPropertyType.MultiString, true, false)]
+    [InlineData(CellarPropertyType.MultiString, true, true)]
+    public async Task ARecordingInACustomField_OfAWordWithoutAnyOther_IsKept(CellarPropertyType type, bool besideAText, bool snapshotOnlyKnowsFwLite)
+    {
+        CreateCustomFields(type);
+        await Crdt.DeletePicture(_entry.Id, _entry.Senses[0].Id, _entry.Senses[0].Pictures[0].Id);
+        if (besideAText) await SetCustomTexts(FwData, type, "en", new RichString("text", "en"));
+        await Sync();
+        var recording = snapshotOnlyKnowsFwLite ? await NewUnsentRecording() : _files.New();
+        await SetCustomTexts(Crdt, type, AudioWs, Rich(recording));
+        string[] text = besideAText ? ["en: text"] : [], both = [.. text, $"{AudioWs}: {recording}"];
 
-        async Task<string[]> CustomTexts(IMiniLcmApi api)
+        (await Sync()).FwdataChanges.Should().Be(0);
+        if (snapshotOnlyKnowsFwLite) await _fixture.RegenerateAndGetSnapshot();
+        for (var i = 0; i < 2; i++) await SyncShouldDoNothing();
+        (await CustomTexts(Crdt)).Should().BeEquivalentTo([.. both, .. both, .. both]);
+        (await CustomTexts(FwData)).Should().Equal([.. text, .. text, .. text]);
+
+        _files.Add(recording);
+        await Sync();
+        (await CustomTexts(FwData)).Should().BeEquivalentTo([.. both, .. both, .. both]);
+        await SyncShouldDoNothing();
+    }
+
+    /// <summary>There is room for one, and with such a snapshot nobody knows which one is newer</summary>
+    [Fact]
+    public async Task ASnapshotThatOnlyKnowsFwLite_KeepsTheTextThatFieldWorksHasInACustomField()
+    {
+        const CellarPropertyType type = CellarPropertyType.String;
+        CreateCustomFields(type);
+        await SetCustomTexts(FwData, type, "en", new RichString("text", "en"));
+        await Sync();
+        await SetCustomTexts(Crdt, type, AudioWs, Rich(await NewUnsentRecording()));
+        await Sync();
+        await _fixture.RegenerateAndGetSnapshot();
+
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData }) (await CustomTexts(api)).Should().Equal(Enumerable.Repeat("en: text", 3));
+        await SyncShouldDoNothing();
+    }
+
+    private void CreateCustomFields(CellarPropertyType type)
+    {
+        foreach (var classId in new[] { LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId })
         {
-            var entry = (await api.GetEntry(_entry.Id))!;
-            return [.. new[] { entry.CustomFields, entry.Senses[0].CustomFields, entry.Senses[0].ExampleSentences[0].CustomFields }
-                .SelectMany(c => c!.Texts.Values).SelectMany(t => t).Select(t => $"{t.Key}: {t.Value.GetPlainText()}")];
+            var field = new FieldDescription(FwData.Cache) { Class = classId, Name = "Field", Userlabel = "Field", HelpString = "", Type = type, WsSelector = WritingSystemServices.kwsAnal };
+            NonUndoableUnitOfWorkHelper.Do(FwData.Cache.ActionHandlerAccessor, field.UpdateCustomField);
         }
+        FwData.ReadCustomFieldValues = true;
+    }
+
+    private async Task SetCustomTexts(IMiniLcmApi api, CellarPropertyType type, string ws, RichString? text)
+    {
+        CustomFieldText[] Texts(string @class) => [new(CustomFieldDefinition.MakeId(@class, type.ToString(), "Field"), ws, text?.Copy())];
+        await api.SetCustomFieldTexts<Entry>(_entry.Id, _entry.Id, Texts(CustomFieldClass.Entry));
+        await api.SetCustomFieldTexts<Sense>(_entry.Id, _entry.Senses[0].Id, Texts(CustomFieldClass.Sense));
+        await api.SetCustomFieldTexts<ExampleSentence>(_entry.Id, _entry.Senses[0].ExampleSentences[0].Id, Texts(CustomFieldClass.ExampleSentence));
+    }
+
+    private async Task<string[]> CustomTexts(IMiniLcmApi api)
+    {
+        var entry = (await api.GetEntry(_entry.Id))!;
+        return [.. new[] { entry.CustomFields, entry.Senses[0].CustomFields, entry.Senses[0].ExampleSentences[0].CustomFields }
+            .SelectMany(c => c!.Texts.Values).SelectMany(t => t).Select(t => $"{t.Key}: {t.Value.GetPlainText()}")];
     }
 
     /// <summary>What else changes in the same word still goes both ways</summary>
