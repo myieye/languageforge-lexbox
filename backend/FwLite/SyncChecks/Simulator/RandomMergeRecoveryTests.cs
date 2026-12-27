@@ -21,6 +21,7 @@ namespace SyncChecks.Simulator;
 /// The histories of <see cref="RandomMergeSyncTests"/>, but FwHeadless' own SyncWorker syncs them. It is interrupted at any point,
 /// and its next syncs have to recover: they finish a merge that was saved to FieldWorks, and forget any other.
 /// Only Send/Receive, the connection to Lexbox and media are fake, see <see cref="SyncSimulation"/>.
+/// Seeds 1 to 7 noticed seven planted faults in the recovery, such as an old snapshot. The rarest needs seed 7: a merge that was never saved, taken for sent.
 /// To run other seeds, set MERGE_RECOVERY_SEEDS, for example to 100-199.
 /// </summary>
 public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplate template, ITestOutputHelper output)
@@ -32,6 +33,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     private FwDataMiniLcmApi? _fwData;
     /// <summary>Until the sync in progress is killed. Null if it isn't.</summary>
     private int? _writesLeft;
+    private bool _isMerging;
     /// <summary>What FieldWorks users can't edit now without a conflict that the real Send/Receive has to solve</summary>
     private HashSet<Guid> _changedByUnsentMerge = [];
     /// <summary>
@@ -49,7 +51,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     /// <summary>Several at once, each in projects of its own</summary>
     private async Task RunSeeds(bool withDeletes)
     {
-        var range = (Environment.GetEnvironmentVariable("MERGE_RECOVERY_SEEDS") ?? "1-4").Split('-').Select(int.Parse).ToArray();
+        var range = (Environment.GetEnvironmentVariable("MERGE_RECOVERY_SEEDS") ?? "4-7").Split('-').Select(int.Parse).ToArray();
         var failures = new ConcurrentBag<string>();
         await Parallel.ForEachAsync(Enumerable.Range(range[0], range[^1] - range[0] + 1), new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, async (seed, _) =>
         {
@@ -120,6 +122,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     protected override async Task Import() => await Sync();
 
     protected override bool RecoversKilledSyncs => true;
+    protected override bool MergeIsUnderWay => _isMerging || PendingMergeService.Exists(_simulation.FwDataProject);
 
     protected override MediaUri NewMediaUri()
     {
@@ -244,7 +247,9 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
             await NoteWhatIsGone();
             if (!liteEdits) return;
             Log("  during the merge:");
+            _isMerging = true;
             await LiteDoesSomething(withDeletes);
+            _isMerging = false;
         };
         if (Random.Next(3) == 0)
         {

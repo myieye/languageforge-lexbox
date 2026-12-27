@@ -168,6 +168,28 @@ public class MergeInForkTests(SyncSimulationTemplate template) : IClassFixture<S
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "fieldworks"));
     }
 
+    /// <summary>As between two people in FW Lite. FieldWorks only wins if the edit in FW Lite was there before the merge.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(CrashPoint.WhileReplacingFwData)]
+    [InlineData(CrashPoint.AfterUpload)]
+    public async Task AnEditOfTheSameTextDuringTheMerge_IsTheLaterOne_InterruptedOrNot(CrashPoint? crash)
+    {
+        await using var simulation = await template.StartSimulation();
+        simulation.EditInFieldWorks(simulation.LiteWord, "fieldworks");
+        // Something to send
+        await simulation.EditInLite(simulation.FieldWorksWord, "one");
+        simulation.DuringNextMerge = () => simulation.EditInLite("two");
+        simulation.NextCrash = crash;
+        await simulation.SyncUnlessKilled();
+        simulation.DuringNextMerge.Should().BeNull("the edit should have been made");
+        simulation.NextCrash.Should().BeNull("the crash should have happened");
+
+        for (var i = 0; i < 2; i++) (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", "one"));
+    }
+
     [Fact]
     public async Task GivenUpMerges_LeaveNoCommits()
     {

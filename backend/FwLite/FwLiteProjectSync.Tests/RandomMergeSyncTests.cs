@@ -29,7 +29,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
 
     // Here a killed sync leaves FieldWorks saved and the old snapshot, and the next sync just runs. No product does that: FwHeadless finishes
     // or forgets a stopped sync first, and RandomMergeRecoveryTests runs the same kind of histories that way.
-    // Known failures, with MERGE_SYNC_HISTORIES=20: seed 4 history 13, seed 5 history 7, and seed 314 history 6.
+    // Known failures, with MERGE_SYNC_HISTORIES=20: seed 4 history 13, seed 5 history 7, and before custom fields (#256) seed 314 history 6.
     // The next sync takes what the killed one saved to FieldWorks for edits made there. If Lite has undone a merge since, the word is deleted
     // again, with what the merge had left out or combined. A picture added to a word that the killed sync created is lost.
     [Theory]
@@ -61,7 +61,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     private HashSet<string> _synced = [];
     private ILookup<string, Guid> _syncedSensesOf = null!;
     /// <summary>What was written in custom fields in FieldWorks, which wins when both sides change the same text</summary>
-    private readonly HashSet<string> _fieldWorksTexts = [];
+    private readonly Dictionary<string, (Guid Object, Guid Field)> _fieldWorksTexts = [];
     /// <summary>The citation forms that were typed since the last round, by word</summary>
     private readonly Dictionary<string, List<(string Who, string Text)>> _edits = [];
     private readonly HashSet<string> _mergedSinceLastRound = [];
@@ -88,15 +88,19 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     /// <summary>Otherwise the next sync takes what a killed one has saved to FieldWorks for a newer edit</summary>
     protected virtual bool RecoversKilledSyncs => false;
 
+    /// <summary>A merge has read what FieldWorks users did, and Lite doesn't have it yet</summary>
+    protected virtual bool MergeIsUnderWay => false;
+
     protected virtual Task StartHistory() => Task.CompletedTask;
 
     protected async Task RunHistory(int randomSeed, bool withKills, bool withDeletes)
     {
         Random = new Random(randomSeed);
-        foreach (var collection in new ICollection<string>[] { _log, _undoable, _synced, _fieldWorksTexts }) collection.Clear();
+        foreach (var collection in new ICollection<string>[] { _log, _undoable, _synced }) collection.Clear();
         _combinedInFieldWorks.Clear();
         _edits.Clear();
         _mergedSinceLastRound.Clear();
+        _fieldWorksTexts.Clear();
         Names.Clear();
         await StartHistory();
         CreateCustomFields(CellarPropertyType.String, CellarPropertyType.MultiUnicode);
@@ -256,7 +260,8 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
             if (from.Senses.Count == 0 || from == to) return;
             var sense = Pick(from.Senses);
             // It came with a merge that the sync hasn't seen, and wouldn't take for one if this went to a third word
-            if (_syncedSensesOf.Any(s => s.Contains(sense.Id) && FwData.EntriesRepository.TryGetObject(Id(s.Key), out _) is false)) return;
+            if (_syncedSensesOf.Any(s => s.Contains(sense.Id) && !FwData.EntriesRepository.TryGetObject(Id(s.Key), out _))
+                || _combinedInFieldWorks.Any(c => c.Value == Names[sense.Id] && _synced.Contains(c.Key))) return;
             await FwData.MoveSense(to.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
             Log($"FieldWorks moves {Names[sense.Id]} to {Names[to.Id]}");
         }
@@ -358,7 +363,13 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         CustomFieldText[] texts = [new(field, "en", new RichString(before is null ? word : $"{before}{(Random.Next(2) == 0 ? "; " : " ")}{word}", "en"))];
         if (sense is null) await api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, texts);
         else await api.SetCustomFieldTexts<Sense>(entry.Id, sense.Id, texts);
-        if (who == "FieldWorks") _fieldWorksTexts.Add(word);
+        var place = (sense?.Id ?? entry.Id, field);
+        if (who == "FieldWorks") _fieldWorksTexts[word] = place;
+        // Then this is simply the newer text of the two
+        else if (MergeIsUnderWay)
+        {
+            foreach (var text in _fieldWorksTexts.Where(t => t.Value == place && before?.Contains(t.Key) is not true).Select(t => t.Key).ToArray()) _fieldWorksTexts.Remove(text);
+        }
         Log($"{who} adds {word} to a custom text of {Names[sense?.Id ?? entry.Id]}");
     }
 
@@ -439,7 +450,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
             lost.Add(name);
         }
         var customTexts = string.Join(' ', entries.SelectMany(e => e.Senses.Select(s => s.CustomFields).Append(e.CustomFields)).SelectMany(c => c!.Texts.Values).Select(t => t["en"].GetPlainText()));
-        lost.AddRange(_fieldWorksTexts.Where(t => !customTexts.Contains(t)));
+        lost.AddRange(_fieldWorksTexts.Keys.Where(t => !customTexts.Contains(t)));
         lost.Should().BeEmpty();
 
         async Task<bool> IsPartOfAnother(string sense)
