@@ -1,5 +1,6 @@
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {flushSync, mount, unmount, type Component} from 'svelte';
+import {SvelteMap} from 'svelte/reactivity';
 
 vi.stubGlobal('matchMedia', (query: string) => ({
   matches: false,
@@ -45,7 +46,11 @@ describe('MultiSelect with values that were renamed since they were chosen', () 
   function show(props: Props) {
     app = mount(multiSelect, {
       target: document.body,
-      props: {idSelector: 'id', labelSelector: 'name', ...props},
+      // not a spread, which would read a getter only once
+      props: Object.defineProperties(
+        {idSelector: 'id', labelSelector: 'name'} as Props & {idSelector: 'id'; labelSelector: 'name'},
+        Object.getOwnPropertyDescriptors(props),
+      ),
     });
     flushSync();
   }
@@ -65,6 +70,20 @@ describe('MultiSelect with values that were renamed since they were chosen', () 
 
   it.each([true, false])('shows the new name (readonly: %s)', (readonly) => {
     show({values: [{id: '1', name: 'old'}], options: [{id: '1', name: 'new'}], readonly});
+    expect(badges()).toEqual(['new']);
+  });
+
+  it('shows the new name once the list arrives after the word', () => {
+    const lists = new SvelteMap<string, Item[]>();
+    show({
+      values: [{id: '1', name: 'old'}],
+      get options() {
+        return lists.get('current') ?? [];
+      },
+    });
+    expect(badges()).toEqual(['old']);
+    lists.set('current', [{id: '1', name: 'new'}]);
+    flushSync();
     expect(badges()).toEqual(['new']);
   });
 
