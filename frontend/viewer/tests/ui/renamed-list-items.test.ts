@@ -27,6 +27,8 @@ test('renamed list items show their new name on a word, deleted ones the name th
       morphType,
       components: [],
       complexForms: [],
+      variantOf: [],
+      variants: [],
       complexFormTypes: [{...type, name: old}],
       publishIn: [{...publication, name: old}],
       homographNumber: 0,

@@ -627,7 +627,7 @@ describe('SyncDialog', () => {
     ])('with status %s and %s unsent changes, the dot in the list is %s', async (syncStatus, unsent, color) => {
       const syncService = fakeSyncService();
       syncService.countUnsentChanges.mockResolvedValue(unsent);
-      await openDialog(syncService, true, syncStatus);
+      await openDialog(syncService, true, {syncStatus});
       await vi.waitFor(() => expect(syncService.countUnsentChanges).toHaveBeenCalled());
       await vi.waitFor(() => expect([...document.querySelectorAll('.size-2.rounded-full')].map(dot => dot.classList.contains(color))).toEqual([true]));
     }, 60_000);
@@ -659,7 +659,7 @@ describe('SyncDialog', () => {
       const rejected = vi.fn((reason: unknown) => String(reason));
       process.once('unhandledRejection', rejected);
       syncService.executeSync.mockRejectedValue(new Error('refused'));
-      await openDialog(syncService, false, SyncStatus.UnknownError);
+      await openDialog(syncService, false, {syncStatus: SyncStatus.UnknownError});
       await vi.waitFor(() => expect(text()).toContain('Sync failed'));
 
       getButton(/Try again/).click();
@@ -672,7 +672,7 @@ describe('SyncDialog', () => {
       const syncService = fakeSyncService();
       let finish = () => {};
       syncService.executeSync.mockImplementation(() => new Promise(resolve => finish = () => resolve({isSynced: true, missingFromLocal: [], missingFromRemote: []})));
-      await openDialog(syncService, false, SyncStatus.Success);
+      await openDialog(syncService, false, {syncStatus: SyncStatus.Success});
       await vi.waitFor(() => expect(text()).toContain('Pending'));
       expect(text()).not.toContain('Finished at');
 
