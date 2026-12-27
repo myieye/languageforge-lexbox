@@ -26,6 +26,8 @@ export class ProjectPage {
     await expect.poll(() => this.entriesList.entryRows.count()).toBeGreaterThan(5);
     // Rows mount as skeletons first (and count as rows above), so this has to follow the poll.
     await expect(this.entriesList.skeletons).toHaveCount(0);
+    // The list adds rows over several frames as it measures them, and hides each one until it's measured.
+    await expect(this.entriesList.entryRows.filter({visible: false})).toHaveCount(0);
   }
 
   async selectEntryByFilter(filter: string) {

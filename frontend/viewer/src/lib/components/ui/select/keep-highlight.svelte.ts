@@ -3,7 +3,8 @@ import {watch} from 'runed';
 /**
  * bits-ui highlights the first item whenever items register, then a tick later scrolls to whatever is
  * highlighted. This returns a function that makes a change and undoes only that reset: the highlight as soon as it
- * happens, the scroll position after bits-ui's scroll. Both expire after a frame, leaving the user's own key presses alone.
+ * happens, the scroll position after bits-ui's scroll. A key press can come before the next frame too; it moves the
+ * highlight elsewhere, which ends the undo, or the list would scroll away from the option the user just reached.
  * With `keepScroll` off, the list scrolls to the highlight instead.
  */
 export function useKeepHighlight(
@@ -13,9 +14,12 @@ export function useKeepHighlight(
 ): (change?: () => void, keepScroll?: boolean) => void {
   let undo: {highlighted: string; scrollTop: number; reset: boolean} | undefined;
   watch(getHighlighted, (highlighted) => {
-    if (!undo || undo.reset || highlighted === undo.highlighted) return;
-    // Anything but the first item is a key press
-    if (highlighted !== root()?.querySelector('[data-command-item]')?.getAttribute('data-value')) return;
+    if (!undo || highlighted === undo.highlighted) return;
+    const firstItem = root()?.querySelector('[data-command-item]')?.getAttribute('data-value');
+    if (undo.reset || highlighted !== firstItem) {
+      undo = undefined;
+      return;
+    }
     undo.reset = true;
     if (undo.highlighted) setHighlighted(undo.highlighted);
   });
@@ -24,11 +28,10 @@ export function useKeepHighlight(
     const saved = (undo = {highlighted: getHighlighted(), scrollTop: root()?.scrollTop ?? 0, reset: false});
     change?.();
     requestAnimationFrame(() => {
+      if (undo !== saved) return;
       const list = root();
-      // A key press since then has scrolled to its own option
-      const moved = saved.highlighted && getHighlighted() !== saved.highlighted;
-      if (keepScroll && saved.reset && !moved && list) list.scrollTop = saved.scrollTop;
-      if (undo === saved) undo = undefined;
+      if (keepScroll && saved.reset && list) list.scrollTop = saved.scrollTop;
+      undo = undefined;
     });
   };
 }
