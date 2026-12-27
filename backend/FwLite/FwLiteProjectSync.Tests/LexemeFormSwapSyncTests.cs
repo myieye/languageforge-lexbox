@@ -262,9 +262,9 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sang).Should().Be("sang");
     }
 
-    /// <summary>The text on the screen fits two forms, but not the lexeme form. That one must not get it.</summary>
+    /// <summary>The text on the screen fits two forms, but not the lexeme form</summary>
     [Fact]
-    public async Task AnOpenEditorWithATextOfTwoFormerForms_CorrectsTheLaterOne()
+    public async Task AnOpenEditorWithATextOfTwoFormerForms_ChangesNone()
     {
         _project.SetText(_sang, "sing");
         _project.Swap(_entryId, _sang);
@@ -277,7 +277,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         await Sync();
 
         _project.Text(_sing).Should().Be("sing");
-        _project.Text(_sang).Should().Be("corrected");
+        _project.Text(_sang).Should().Be("sing");
         _project.Text(sung).Should().Be("sung");
     }
 
@@ -299,9 +299,9 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sang).Should().Be("same");
     }
 
-    /// <summary>The old form had both texts that are on the screen, but never together</summary>
+    /// <summary>The old form had both texts that are on the screen, but never together. An editor that was open for long could show it like that.</summary>
     [Fact]
-    public async Task ACorrectionBesideALateTextOfTheOldForm_ReachesTheNewForm()
+    public async Task ACorrectionOfATextThatTheOldFormOnceHad_BesideALateTextOfThatForm_ChangesNone()
     {
         await _device.Type(_entryId, "sang");
         await _device.Type(_entryId, "sing");
@@ -317,7 +317,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
 
         _project.Text(_sing).Should().Be("sing");
         _project.Text(_sing, "fr").Should().Be("chanter");
-        _project.Text(_sang).Should().Be("sang-corrected");
+        _project.Text(_sang).Should().Be("sang");
         _project.Text(_sang, "fr").Should().Be("");
     }
 
@@ -387,7 +387,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AStemThatBecomesAnAffix_StaysTheSameForm(bool textChanged)
+    public async Task AStemThatBecomesAnAffix_StaysTheSameFormIfItsTextStays(bool textChanged)
     {
         var form = _project.Convert(_entryId);
         if (textChanged) _project.SetText(form, "ing");
@@ -395,8 +395,11 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         await _device.Type(_entryId, "sing-corrected");
         await Sync();
 
-        _project.Text(form).Should().Be("sing-corrected");
+        _project.Text(form).Should().Be(textChanged ? "ing" : "sing-corrected", "with another text it could just as well be a new form");
         _project.Text(_sang).Should().Be("sang");
+        await _device.Type(_entryId, "seen");
+        await Sync();
+        _project.Text(form).Should().Be("seen");
     }
 
     /// <summary>FieldWorks doesn't get the morph type from FW Lite, so somebody changes it there too. That isn't a swap.</summary>
@@ -577,11 +580,97 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sing).Should().Be("sing");
     }
 
-    [Fact]
-    public async Task AStemSwappedWithAnAffixAndDeletedInOneGo_DoesNotGiveTheAffixItsText()
+    /// <summary>Also if both have the same text, because the snapshot says that the affix was an allomorph</summary>
+    [Theory]
+    [InlineData("ing")]
+    [InlineData("sing")]
+    public async Task AStemSwappedWithAnAffixAndDeletedInOneGo_DoesNotGiveTheAffixItsText(string text)
     {
-        var affix = _project.AddAllomorph(_entryId, "ing", isAffix: true);
+        var affix = _project.AddAllomorph(_entryId, text, isAffix: true);
         await Sync();
+        _project.Swap(_entryId, affix);
+        _project.InFieldWorks(() => _project.LexEntry(_entryId).AlternateFormsOS.Remove(_sing));
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing-corrected");
+        await Sync();
+
+        _project.Text(affix).Should().Be(text);
+    }
+
+    /// <summary>
+    /// Until the next merge, the new form is shown without the text that someone cleared in the old one.
+    /// The old form was empty there too, but it isn't the one on the screen.
+    /// </summary>
+    [Theory]
+    [InlineData("fr")]
+    [InlineData("en")]
+    public async Task ALanguageOfTheOldFormThatWasClearedLate_IsNotFilledInThere(string ws)
+    {
+        var offline = await _project.AddDevice();
+        _project.SetText(_sing, "chanter", "fr");
+        _project.SetText(_sang, "chante", "fr");
+        await Sync(_device, offline);
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await offline.Edit(_entryId, e => e.LexemeForm.Values.Remove("fr"));
+        await offline.Sync();
+        await _device.Sync();
+        (await _device.Open(_entryId)).LexemeForm.Values.Should().BeEquivalentTo(new Dictionary<WritingSystemId, string> { ["en"] = "sang" });
+        await _device.Type(_entryId, "corrected", ws);
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sing, "fr").Should().Be("chanter");
+        _project.Text(_sang, ws).Should().Be("corrected");
+    }
+
+    /// <summary>
+    /// A late change of the old form is shown beside a text that both forms have. Then nothing says which form is meant,
+    /// so FieldWorks keeps its texts.
+    /// </summary>
+    [Theory]
+    [InlineData("chanter-late", "en")]
+    [InlineData("chanter-late", null)]
+    [InlineData("", "en")]
+    [InlineData("", "fr")]
+    public async Task ACorrectionThatFitsBothForms_ChangesNone(string lateFrench, string? ws)
+    {
+        var offline = await _project.AddDevice();
+        _project.SetText(_sang, "sing");
+        _project.SetText(_sing, "chanter", "fr");
+        _project.SetText(_sang, "chante", "fr");
+        await Sync(_device, offline);
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await offline.Edit(_entryId, e =>
+        {
+            if (lateFrench == "") e.LexemeForm.Values.Remove("fr");
+            else e.LexemeForm["fr"] = lateFrench;
+        });
+        await offline.Sync();
+        await _device.Sync();
+        if (ws is not null) await _device.Type(_entryId, "corrected", ws);
+        // Restoring writes the texts again that are on the screen
+        else
+        {
+            var word = await _device.Open(_entryId);
+            await _device.Api.DeleteEntry(_entryId);
+            await _device.Api.CreateEntry(word);
+        }
+        await Sync();
+
+        Texts().Should().BeEquivalentTo("sing", "chante", "sing", lateFrench == "" ? "chanter" : lateFrench);
+    }
+
+    /// <summary>All between two syncs, so it looks like a stem that became an affix and got another text</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("chanter")]
+    public async Task AStemReplacedByANewAffixAndDeletedInOneGo_DoesNotGiveTheAffixItsText(string? french)
+    {
+        if (french is not null) _project.SetText(_sing, french, "fr");
+        await Sync();
+        var affix = _project.AddAllomorph(_entryId, "ing", french, isAffix: true);
         _project.Swap(_entryId, affix);
         _project.InFieldWorks(() => _project.LexEntry(_entryId).AlternateFormsOS.Remove(_sing));
         await _project.SyncWithFieldWorks();
@@ -759,10 +848,13 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sang).Should().Be("sang");
     }
 
-    [Fact]
-    public async Task AnOldAppsEditFromBeforeTheSwap_ReachesTheOldForm()
+    [Theory]
+    [InlineData(null)]
+    // names a merge that we don't have, and no text
+    [InlineData("""{"Seen":"SEEN","Shown":{"ENTRY":{"LexemeForm":{}}}}""")]
+    public async Task AnUnclearEditFromBeforeTheSwap_ReachesTheOldForm(string? note)
     {
-        await _device.TypeWithNote(_entryId, "sing-corrected", note: null);
+        await _device.TypeWithNote(_entryId, "sing-corrected", note?.Replace("SEEN", Guid.NewGuid().ToString()).Replace("ENTRY", _entryId.ToString()));
         _project.Swap(_entryId, _sang);
         await _project.SyncWithFieldWorks();
         await Sync();
@@ -793,11 +885,11 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
     [InlineData("{", false)]
     [InlineData("""{"Seen":"SEEN","Shown":{"ENTRY":{"LexemeForm":{"not a language!":"sing"}}}}""", false)]
     [InlineData("""{"Seen":"SEEN","Shown":{"ENTRY":{"LexemeForm":{"":"sing"}}}}""", false)]
-    [InlineData("""{"Seen":"SEEN","Shown":{"ENTRY":{"LexemeForm":{"en":null}}}}""", false)]
+    [InlineData("""{"Seen":"SEEN","Shown":{"ENTRY":{"LexemeForm":{"en":null}}}}""", null)]
     [InlineData("""{"Seen":"SEEN","Shown":{"ENTRY":null}}""", false)]
     [InlineData("""{"Seen":"no id","Shown":{"ENTRY":{"LexemeForm":{"en":"sing"}}}}""", false)]
     [InlineData("null", false)]
-    public async Task UnusualNotes_AreUsedAsFarAsPossible(string note, bool showsTheOldForm)
+    public async Task UnusualNotes_AreUsedAsFarAsPossible(string note, bool? showsTheOldForm)
     {
         var unknownCommit = Guid.NewGuid().ToString();
         _project.Swap(_entryId, _sang);
@@ -805,8 +897,8 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         await _device.TypeWithNote(_entryId, "corrected", note.Replace("SEEN", unknownCommit).Replace("ENTRY", _entryId.ToString()));
         await Sync();
 
-        _project.Text(_sing).Should().Be(showsTheOldForm ? "corrected" : "sing");
-        _project.Text(_sang).Should().Be(showsTheOldForm ? "sang" : "corrected");
+        _project.Text(_sing).Should().Be(showsTheOldForm is true ? "corrected" : "sing");
+        _project.Text(_sang).Should().Be(showsTheOldForm is false ? "corrected" : "sang");
     }
 
     [Fact]

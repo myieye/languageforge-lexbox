@@ -48,6 +48,9 @@ public class RandomSwapSyncTests(ITestOutputHelper output)
         /// <summary>The writing systems where FieldWorks can win</summary>
         public HashSet<string> ChangedInFieldWorks { get; } = [];
         public bool WasConverted { get; set; }
+        /// <summary>Since the last merge</summary>
+        public bool ConvertedNow { get; set; }
+        public bool TypedInFieldWorksNow { get; set; }
     }
 
     private sealed class Word
@@ -100,7 +103,9 @@ public class RandomSwapSyncTests(ITestOutputHelper output)
                         await Merge();
                         break;
                     case 8:
-                        SetText(word, word.Forms[random.Next(word.Forms.Count)], random.Next(4) == 0 ? "fr" : "en");
+                        var formToEdit = word.Forms[random.Next(word.Forms.Count)];
+                        // Both at once looks like a swap, so FieldWorks' text wins, unlike without the record
+                        if (canSwap || !formToEdit.ConvertedNow) SetText(word, formToEdit, random.Next(4) == 0 ? "fr" : "en");
                         break;
                     case 9 when canSwap:
                         Swap(word, Allomorphs(word) is { Length: > 0 } others ? others[random.Next(others.Length)] : AddForm(word));
@@ -110,8 +115,9 @@ public class RandomSwapSyncTests(ITestOutputHelper output)
                         break;
                     case 11 when random.Next(2) == 0:
                         var lexemeForm = LexemeForm(word);
+                        if (!canSwap && lexemeForm.TypedInFieldWorksNow) break;
                         lexemeForm.LcmForm = project.Convert(word.Id);
-                        lexemeForm.WasConverted = true;
+                        lexemeForm.WasConverted = lexemeForm.ConvertedNow = true;
                         break;
                     case 11 when Allomorphs(word) is { Length: > 1 } unused:
                         var deleted = unused[random.Next(unused.Length)];
@@ -155,6 +161,7 @@ public class RandomSwapSyncTests(ITestOutputHelper output)
             {
                 var text = $"flex{++counter}";
                 word.OwnersOfText[text] = [form];
+                form.TypedInFieldWorksNow = true;
                 if (!isNew) form.ChangedInFieldWorks.Add(ws);
                 project.SetText(form.LcmForm, text, ws);
             }
@@ -185,6 +192,7 @@ public class RandomSwapSyncTests(ITestOutputHelper output)
                 foreach (var form in word.Forms)
                 foreach (var ws in (string[])["en", "fr"])
                 {
+                    form.ConvertedNow = form.TypedInFieldWorksNow = false;
                     if (project.Text(form.LcmForm, ws) is { Length: > 0 } text && !word.OwnersOfText[text].Contains(form))
                         word.HasTextOnWrongForm = true;
                 }

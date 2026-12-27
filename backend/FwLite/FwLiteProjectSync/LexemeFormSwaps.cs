@@ -54,7 +54,10 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
 
             var (was, now) = (record.Current[entryId], current[entryId]);
             var swapped = record.Swapped.GetValueOrDefault(entryId) ?? new([new(was, null)], [], []);
-            if (was != now && !allomorphs.Contains(now) && IsSameFormWithNewId(was, now, before))
+            // When a stem becomes an affix or the other way round, FieldWorks replaces the object, because the two are different kinds.
+            // If its text was changed as well, that can't be told from a new allomorph that was swapped in, so then it counts as another form.
+            if (was != now && fwdata.GetFormText(was) is null && !allomorphs.Contains(now)
+                && LexemeFormHistory.AreEqual(fwdata.GetFormText(now)!, before.LexemeForm))
             {
                 swapped = swapped with { Periods = [.. swapped.Periods.Select(p => p.FormId == was ? p with { FormId = now } : p)] };
                 was = now;
@@ -98,21 +101,6 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
             _swapped[entryId] = swapped with { Texts = texts };
         }
         return ([.. snapshot.Entries.Select(e => snapshotEntries[e.Id])], result);
-    }
-
-    /// <summary>
-    /// When a stem becomes an affix or the other way round, FieldWorks replaces the object, because the two are different kinds.
-    /// It can be swapped after that, and then it's the allomorph that has the text.
-    /// </summary>
-    private bool IsSameFormWithNewId(Guid was, Guid now, Entry before)
-    {
-        if (fwdata.GetFormText(was) is not null) return false;
-        // Lite can have the new morph type already, because it isn't sent to FieldWorks
-        if (LexemeFormHistory.AreEqual(fwdata.GetFormText(now)!, before.LexemeForm)) return true;
-        if (fwdata.IsAffixForm(now) == FwDataMiniLcmApi.IsAffix(before.MorphType)) return false;
-        return HasATextOfBefore(fwdata.GetFormText(now)!) || !fwdata.GetAllomorphTexts(before.Id).Any(HasATextOfBefore);
-
-        bool HasATextOfBefore(MultiString form) => before.LexemeForm.Values.Any(t => t.Value != "" && LexemeFormHistory.AreEqual(form[t.Key], t.Value));
     }
 
     /// <returns>What Lite wanted the form to be, and the number of changes</returns>
