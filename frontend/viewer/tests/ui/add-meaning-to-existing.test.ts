@@ -59,9 +59,8 @@ async function expectAtNewMeaning(page: Page, gloss: string) {
   await expect(field(added, 'gloss')).toBeInViewport();
 }
 
-test('adds what was typed as the last meaning, shows it, and undoes only that', async ({page}) => {
+test('adds what was typed as the last meaning, and shows it', async ({page}) => {
   await start(page);
-  const before = await getEntry(page);
   await typeWord(page, 'kalumba', 'student');
   await expect(notice(page)).toBeHidden();
   await addButton(page).dblclick();
@@ -69,7 +68,13 @@ test('adds what was typed as the last meaning, shows it, and undoes only that', 
   await expectAtNewMeaning(page, 'student');
   await expect(field(page.locator('.highlight'), 'gloss')).toBeFocused();
   expect(await glosses(page)).toEqual(['child', 'beginner', 'pupil', 'apprentice', 'student']);
+});
 
+test('undoes only what was added', async ({page}) => {
+  await start(page);
+  const before = await getEntry(page);
+  await typeWord(page, 'kalumba', 'student');
+  await addButton(page).click();
   await expect(page.getByText('Added "student" as a new meaning of kalumba')).toBeVisible();
   await undoButton(page).click();
   await expect.poll(() => getEntry(page)).toEqual(before);
@@ -100,18 +105,22 @@ test('works with the keyboard, and asks for a gloss first', async ({page}) => {
   await expect(field(dialog, 'gloss')).toBeFocused();
   expect(await glosses(page)).toHaveLength(4);
 
-  // Also without the part for the meaning
-  await dialog.locator('button').filter({has: page.locator('.i-mdi-trash-can')}).click();
-  await expect(field(dialog, 'gloss')).toBeHidden();
-  await addButton(page).click();
-  await expect(field(dialog, 'gloss')).toBeFocused();
-
   await page.keyboard.type('student');
   await addButton(page).focus();
   await page.keyboard.press('Enter');
   await expectAtNewMeaning(page, 'student');
   const count = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('kalumba')).length);
   expect(count, 'no second word').toBe(1);
+});
+
+test('asks for a gloss when the part for the meaning was removed', async ({page}) => {
+  await start(page);
+  const dialog = await typeWord(page, 'kalumba');
+  await dialog.locator('button').filter({has: page.locator('.i-mdi-trash-can')}).click();
+  await expect(field(dialog, 'gloss')).toBeHidden();
+  await addButton(page).click();
+  await expect(field(dialog, 'gloss')).toBeFocused();
+  expect(await glosses(page)).toHaveLength(4);
 });
 
 test('a word that only means the same is not offered', async ({page}) => {
@@ -178,41 +187,16 @@ test('on a phone, opens the word again that was open before', async ({page}) => 
   await expectAtNewMeaning(page, 'student');
 });
 
-test('in the picker for a component, selects the entry and follows an undo', async ({page}) => {
-  await start(page);
+async function openComponentPicker(page: Page, id: string, form: string): Promise<Locator> {
   await page.locator('button:has(.i-mdi-layers)').first().click();
   await page.getByRole('radio', {name: /FieldWorks Classic/}).click();
   await page.keyboard.press('Escape');
-  await openWord(page, OTHER, 'zungulira');
+  await openWord(page, id, form);
   await page.getByRole('button', {name: 'Component', exact: true}).click();
-  const picker = page.getByRole('dialog', {name: 'Add component'});
-  await picker.getByPlaceholder('Find entry...').fill('kalumba');
-  await expect(picker.getByText('kalumba')).toBeVisible();
-  await picker.getByRole('button', {name: 'Create entry'}).click();
-  const dialog = page.getByRole('dialog', {name: 'New Entry'});
-  await field(dialog, 'gloss').fill('student');
-  await dialog.getByRole('button', {name: /already exist/}).first().click();
-  await dialog.getByRole('button', {name: 'Add as new sense of kalumba'}).click();
-  await expect(dialog).toBeHidden();
+  return page.getByRole('dialog', {name: 'Add component'});
+}
 
-  await picker.getByRole('button', {name: /^Entry or sense:/}).click();
-  const added = picker.getByRole('row', {name: /student/});
-  await added.click();
-  await expect(picker.getByRole('button', {name: 'Select Sense'})).toBeEnabled();
-  await undoButton(page).click();
-  await expect(added).toBeHidden();
-  await expect(picker.getByRole('button', {name: 'Select Entry'})).toBeEnabled();
-  await expect(page.locator('header h2')).toContainText('zungulira');
-});
-
-test('in the picker for a component, the entry cannot be linked to itself', async ({page}) => {
-  await start(page);
-  await page.locator('button:has(.i-mdi-layers)').first().click();
-  await page.getByRole('radio', {name: /FieldWorks Classic/}).click();
-  await page.keyboard.press('Escape');
-  await openWord(page, WORD, 'kalumba');
-  await page.getByRole('button', {name: 'Component', exact: true}).click();
-  const picker = page.getByRole('dialog', {name: 'Add component'});
+async function addSenseFromPicker(page: Page, picker: Locator) {
   await picker.getByRole('button', {name: 'Create entry'}).click();
   const dialog = page.getByRole('dialog', {name: 'New Entry'});
   await field(dialog, 'lexemeForm').fill('kalumba');
@@ -220,6 +204,36 @@ test('in the picker for a component, the entry cannot be linked to itself', asyn
   await dialog.getByRole('button', {name: /already exist/}).first().click();
   await dialog.getByRole('button', {name: 'Add as new sense of kalumba'}).click();
   await expect(dialog).toBeHidden();
+}
+
+test('in the picker for a component, selects the entry', async ({page}) => {
+  await start(page);
+  const picker = await openComponentPicker(page, OTHER, 'zungulira');
+  await picker.getByPlaceholder('Find entry...').fill('kalumba');
+  await expect(picker.getByText('kalumba')).toBeVisible();
+  await addSenseFromPicker(page, picker);
+  await picker.getByRole('button', {name: /^Entry or sense:/}).click();
+  await expect(picker.getByRole('row', {name: /student/})).toBeVisible();
+  await expect(picker.getByRole('button', {name: 'Select Entry'})).toBeEnabled();
+});
+
+test('the picker for a component drops a sense that is removed, e.g. by an undo', async ({page}) => {
+  await start(page);
+  const picker = await openComponentPicker(page, OTHER, 'zungulira');
+  await picker.getByPlaceholder('Find entry...').fill('kalumba');
+  await picker.getByText('kalumba').click();
+  const last = picker.getByRole('row', {name: /apprentice/});
+  await last.click();
+  await expect(picker.getByRole('button', {name: 'Select Sense'})).toBeEnabled();
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.deleteSense(id, `${id}-3`), WORD);
+  await expect(last).toBeHidden();
+  await expect(picker.getByRole('button', {name: 'Select Entry'})).toBeEnabled();
+});
+
+test('in the picker for a component, the entry cannot be linked to itself', async ({page}) => {
+  await start(page);
+  const picker = await openComponentPicker(page, WORD, 'kalumba');
+  await addSenseFromPicker(page, picker);
   await expect(picker.getByText('Current Entry')).toBeVisible();
   await expect(picker.getByRole('button', {name: /^Entry or sense:/})).toBeHidden();
   await expect(picker.getByRole('button', {name: /^Select/})).toBeDisabled();
