@@ -180,7 +180,9 @@
   }
   let displayCount = $state(INITIAL_DISPLAY_COUNT);
   const displayedMatches = $derived(matches?.slice(0, displayCount) ?? []);
-  let expandedEntryId = $derived(matches?.[0]?.entry.id);
+  const firstMatchId = $derived(matches?.[0]?.entry.id);
+  // Only when another word comes first: the same matches fetched again must not close what the user opened
+  let expandedEntryId = $derived(firstMatchId);
 
 
   watch(
