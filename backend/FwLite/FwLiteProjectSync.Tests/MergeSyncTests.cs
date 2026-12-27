@@ -249,7 +249,7 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
 
         await Crdt.UndoMergeEntries(Id("A"));
 
-        (await SyncTwice()).Should().Be("A(a1:ea+late+p a2) B(b1:eb b2) C(c1:ec) C~a1");
+        (await SyncTwice()).Should().Be("A(a1:ea+p+late a2) B(b1:eb b2) C(c1:ec) C~a1");
         (await SubjectOf("ta1")).Should().Be("a1");
     }
 
