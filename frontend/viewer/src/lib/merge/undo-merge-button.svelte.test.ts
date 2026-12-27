@@ -14,9 +14,10 @@ vi.mock('./merge-undo.svelte', () => ({useMergeUndo: () => ({undo})}));
 
 describe('UndoMergeButton', () => {
   const merge = {entityId: 'source', commitId: 'this', change: {$type: 'Merge:Entry', intoId: 'target'}} as unknown as IChangeEntity;
+  const onundone = vi.fn();
   let app: Record<string, unknown>;
   async function show() {
-    app = mount(UndoMergeButton, {target: document.body, props: {changes: [merge]}});
+    app = mount(UndoMergeButton, {target: document.body, props: {changes: [merge], onundone}});
     flushSync();
     await new Promise(resolve => setTimeout(resolve, 10));
     flushSync();
@@ -34,6 +35,7 @@ describe('UndoMergeButton', () => {
     expect(button?.textContent).toContain('Undo merge');
     button!.click();
     expect(undo).toHaveBeenCalledExactlyOnceWith('source');
+    await vi.waitFor(() => expect(onundone).toHaveBeenCalledOnce());
   });
 
   it('is not there when the merge was undone, also not when the same two were merged again', async () => {

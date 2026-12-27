@@ -3038,6 +3038,10 @@ msgstr ""
 msgid "Merge words"
 msgstr ""
 
+#: src/lib/activity/ActivityChangeHeader.svelte
+msgid "Merged"
+msgstr ""
+
 #. Message after merging two words. {0} = the word that is gone, {1} = the word that stayed
 #: src/lib/merge/MergeView.svelte
 msgid "Merged {0} into {1}"
