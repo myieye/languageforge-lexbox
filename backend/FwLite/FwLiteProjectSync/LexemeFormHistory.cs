@@ -170,9 +170,11 @@ internal class LexemeFormHistory
 
         // An editor that was open when the swap arrived still shows an earlier form. And until the next merge sorts out
         // a late change of an earlier form, Lite shows it beside texts of another one.
-        // An empty text can be from any form, so then the others tell.
-        WritingSystemId[] changed = ws is not null && shown[ws] != "" ? [ws] : [.. shown.Values.Where(t => t.Value != "").Select(t => t.Key)];
-        return formIds.Where(id => changed.All(key => HasShown(id, key))).ToArray() is [var only] ? only : null;
+        // An empty text can be from any form, so then the others tell, but it must fit the form.
+        var isEmpty = ws is null || shown[ws] == "";
+        WritingSystemId[] known = isEmpty ? [.. shown.Values.Where(t => t.Value != "").Select(t => t.Key)] : [ws!];
+        return formIds.Where(id => known.All(key => HasShown(id, key))).ToArray() is [var only]
+            && (ws is null || !isEmpty || _forms[only].Texts[ws] == "") ? only : null;
 
         bool HasShown(Guid formId, WritingSystemId key) => _forms[formId].Shown.Any(s => AreEqual(s[key], shown[key]));
     }
