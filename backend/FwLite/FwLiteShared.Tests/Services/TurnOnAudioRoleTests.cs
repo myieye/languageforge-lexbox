@@ -5,6 +5,7 @@ using LcmCrdt;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using MiniLcm.Models;
 using MiniLcm.Project;
 using MiniLcm.Wrappers;
@@ -55,7 +56,8 @@ public class TurnOnAudioRoleTests : IDisposable
         var bus = new ProjectEventBus(new GlobalEventBus(NullLogger<GlobalEventBus>.Instance), NullLogger<ProjectEventBus>.Instance);
         using var jsApi = new MiniLcmJsInvokable(api, Mock.Of<IBackgroundSyncService>(), project, NullLogger<MiniLcmJsInvokable>.Instance,
             new MiniLcmApiNotifyWrapperFactory(bus), scope.ServiceProvider.GetRequiredService<MiniLcmApiUserFacingWrappers>(),
-            new ProjectSaveQueue(), scope.ServiceProvider.GetRequiredService<CurrentAuthorService>());
+            new ProjectSaveQueue(), scope.ServiceProvider.GetRequiredService<CurrentAuthorService>(),
+            Options.Create(new FwLiteConfig()));
         var audio = (await jsApi.GetMissingAudioWritingSystems()).Single();
 
         var turnOn = () => jsApi.TurnOnAudio(audio.WsId);

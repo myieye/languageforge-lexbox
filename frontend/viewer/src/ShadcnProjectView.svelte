@@ -20,6 +20,7 @@
   import {useAudioSetupService, usePartsOfSpeech} from '$project/data';
   import {useProjectContext} from '$project/project-context.svelte';
   import {watchOpenNotice} from '$lib/restore/open-notice';
+  import MergeView from '$lib/merge/MergeView.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
   import WritingSystemFonts from '$lib/writing-system/WritingSystemFonts.svelte';
@@ -93,6 +94,11 @@
       <Route path="/dashboard">
         <DashboardView/>
       </Route>
+      {#if features.mergeEntries}
+        <Route path="/merge">
+          <MergeView/>
+        </Route>
+      {/if}
       <Route path="/activity">
         <ActivityView />
       </Route>

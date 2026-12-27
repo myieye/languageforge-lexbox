@@ -1,0 +1,60 @@
+---
+title: Merge two words
+sidebar_position: 3
+---
+
+Sometimes the same word is in the dictionary twice. You can merge the two into one word that
+has everything from both.
+
+:::info[Who can do this]
+You need permission to edit the project. For now, **Merge with...** is only there in FieldWorks
+projects that you open directly on your computer, not in projects from Lexbox.
+:::
+
+## How do I merge two words?
+
+1. Open one of the two words, choose the ⋮ menu and then **Merge with...**
+2. Choose the other word. Words with the same spelling come first, then similar words and words
+   with a similar meaning. You can also search for any other word.
+3. You now see the word as it will be, under **What you get**. Where the two words differ, choose
+   what to keep.
+4. Choose **Merge words**.
+
+Nothing changes until you choose **Merge words**.
+
+## Which of the two words stays?
+
+FieldWorks Lite suggests keeping the word that has more in it. Choose **Swap** to keep the other
+one. The word that stays gets the meanings, examples, pictures, comments and links of the other.
+
+## Two of the meanings are the same. Can I combine them?
+
+Yes. If two meanings look the same, there is a **Combine** button. For any other pair, choose
+**Same as...** on one of them and then the other. **Separate** takes them apart again.
+
+## What happens to things that are different?
+
+- **Notes, glosses and definitions** are joined, for example "house; home". You can also keep only one.
+- **The word itself, its recordings and the part of speech** can't be joined, so one has to be chosen.
+- **Won't be kept** at the end of the page lists everything that will be lost. A link between
+  the two words is always lost, because they become one.
+
+## Why can't these two words be merged?
+
+- One is a stem and the other an affix, such as a prefix or suffix.
+- One is linked to the other through a third word. For example, one is a part of a longer word that
+  is itself a part of the other. Remove one of those links first.
+
+## I merged two words by mistake
+
+Choose **Undo** in the message that appears after the merge. Later, open the word that stayed, choose
+**History** in the ⋮ menu, find the merge in the list and choose **Undo merge**. Both words are then
+back, and what was edited since the merge stays.
+
+This isn't possible in a FieldWorks project that you open directly on your computer. The page says
+so before you merge.
+
+## Someone else merged the word I was working on
+
+The page then says which word it was merged into, and has a button that takes you there. If something you had
+typed wasn't saved yet, the page says that too, so that you can copy it.

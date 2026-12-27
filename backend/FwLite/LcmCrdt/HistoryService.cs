@@ -464,6 +464,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         else if (type.Name.StartsWith("DeleteChange`")) return $"Delete{change.EntityType?.Name}".Humanize();
         else if (type.Name.StartsWith("SetOrderChange`")) return $"Reorder{change.EntityType?.Name}".Humanize();
         else if (change is ISetCustomFieldTextChange) return $"Edit{change.EntityType?.Name}CustomField".Humanize();
+        // A merge has a change on each of the two, and both are named after what the user did
+        else if (type.Name.StartsWith("MergeChange`") || type.Name.StartsWith("TakeMergedChange`")) return $"Merge{change.EntityType?.Name}".Humanize();
+        else if (type.Name.StartsWith("RepointChange`")) return $"Move{change.EntityType?.Name}".Humanize();
         var changeName = type.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }

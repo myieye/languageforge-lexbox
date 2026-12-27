@@ -38,6 +38,7 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   one word.
 - [Record audio](/fw-lite/record-audio): turn on recording for a project, and add sound to
   words.
+- [Merge two words](/fw-lite/merge-words): what to do when a word is in the dictionary twice.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

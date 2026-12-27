@@ -18,6 +18,7 @@ declare global {
       /** Toggle the demo's "Open in FieldWorks" feature (off by default) and refetch project features. */
       setOpenWithFlex: (openWithFlex: boolean) => Promise<void>;
       setHasHardwareKeyboard: (value: boolean) => void;
+      setMerging: (offer: boolean, undo?: boolean) => Promise<void>;
       /** Create a custom view and refresh the app's list of views. */
       addCustomView: (customView: ICustomView) => Promise<ICustomView>;
       /** Change a custom view, as another device syncing an edit of it would. */

@@ -38,6 +38,7 @@
   import HistoryView from '$lib/history/HistoryView.svelte';
   import {Icon} from '$lib/components/ui/icon';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import UndoMergeButton from '$lib/merge/UndoMergeButton.svelte';
   import {sinceThen} from './since-then';
   import {changeLabel} from './change-labels';
   import {pt, tvt} from '$lib/views/view-text';
@@ -126,6 +127,7 @@
             </span>
           {/if}
         </span>
+        <UndoMergeButton changes={activity.changes.map(({entity}) => entity)} />
       </div>
     </div>
 

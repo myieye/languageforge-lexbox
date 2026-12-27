@@ -19,6 +19,8 @@
   import OpenInFieldWorksButton from '$lib/components/OpenInFieldWorksButton.svelte';
   import {navigate, useRouter} from 'svelte-routing';
   import {useDeletedNotice} from '$lib/restore/deleted-notice';
+  import MergePicker from '$lib/merge/MergePicker.svelte';
+  import {mergeParams} from '$lib/utils/search-params';
   import {usePluginService} from '$project/data/plugin-service.svelte';
 
   const multiWindowService = useMultiWindowService();
@@ -39,6 +41,9 @@
   const headword = $derived((entry && writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView)) || $t`Untitled`);
 
   let open = $state(false);
+  let showMergePicker = $state(false);
+  // Mounted when it is first needed: every row of the list has this menu
+  let mergePickerUsed = $state(false);
 
   async function onDelete() {
     // The prompt names this entry, so delete this one even if `entry` changes while it is open.
@@ -50,6 +55,10 @@
     await miniLcmApi.deleteEntry(id);
     projectEventBus.notifyEntryDeleted(id);
     showNotice?.();
+  }
+
+  function mergeWith(other: IEntry) {
+    navigate(`${$base.uri}/merge?${mergeParams(entry.id, other.id)}`);
   }
 
   const features = useFeatures();
@@ -74,12 +83,21 @@
   <HistoryView bind:open={showHistoryView} id={entry.id} hideEntryActions/>
 {/if}
 
+{#if mergePickerUsed}
+  <MergePicker bind:open={showMergePicker} {entry} onpick={mergeWith} />
+{/if}
+
 <ResponsiveMenu.Root {contextMenu} bind:open>
   <ResponsiveMenu.Trigger {children} />
   <ResponsiveMenu.Content>
     {#if features.write}
       <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={onDelete}>
         {pt($t`Delete Entry`, $t`Delete Word`, viewService.currentView)}
+      </ResponsiveMenu.Item>
+    {/if}
+    {#if features.mergeEntries}
+      <ResponsiveMenu.Item icon="i-mdi-call-merge" onSelect={() => showMergePicker = mergePickerUsed = true}>
+        {$t`Merge with...`}
       </ResponsiveMenu.Item>
     {/if}
     {#if features.history}

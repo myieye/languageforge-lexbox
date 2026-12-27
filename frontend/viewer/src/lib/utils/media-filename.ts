@@ -14,12 +14,15 @@ export function generatedMediaFilename(
 
 // An audio writing system is the Zxxx script plus an `audio` private-use subtag, which can sit
 // anywhere in the variants (e.g. seh-Zxxx-x-audio-var) - see MiniLcm's WritingSystemId.IsAudio.
-// None of those subtags say anything the file extension doesn't.
-function stripAudioTag(ws: string): string {
+export function isAudioWs(ws: string): boolean {
   const subtags = ws.split('-');
-  const isAudio = subtags.some((s) => /^Zxxx$/i.test(s)) && subtags.some((s) => /^audio$/i.test(s));
-  if (!isAudio) return ws;
-  return subtags.filter((s) => !/^(Zxxx|x|audio)$/i.test(s)).join('-');
+  return subtags.some((s) => /^Zxxx$/i.test(s)) && subtags.some((s) => /^audio$/i.test(s));
+}
+
+// None of the subtags of an audio writing system say anything the file extension doesn't.
+function stripAudioTag(ws: string): string {
+  if (!isAudioWs(ws)) return ws;
+  return ws.split('-').filter((s) => !/^(Zxxx|x|audio)$/i.test(s)).join('-');
 }
 
 function pad(n: number): string {

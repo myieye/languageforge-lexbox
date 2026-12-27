@@ -16,7 +16,7 @@
   import {dismissNotSaved, useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
-  import {mergeEdit} from '$lib/entry-editor/merge-edit';
+  import {mergeEdit, same, type Edit} from '$lib/entry-editor/merge-edit';
   import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
@@ -38,6 +38,8 @@
   import VariantOfLine from '$lib/entry-editor/VariantOfLine.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
   import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
+  import MergedEntryAlert from '$lib/merge/MergedEntryAlert.svelte';
+  import {useMergedInto, useMergeUndo} from '$lib/merge/merge-undo.svelte';
   import {useRestoreEntry} from '$lib/restore/use-restore-entry';
   import {useHistoryService} from '$lib/services/history-service';
 
@@ -49,6 +51,7 @@
   const features = useFeatures();
   const platform = usePlatformFeaturesService();
   const viewService = useViewService();
+  const mergeUndo = useMergeUndo();
   const dictionaryPreviewStorage = useProjectStorage().dictionaryPreview;
   let {
     entryId,
@@ -96,13 +99,24 @@
     }
     const after = $state.snapshot(edited);
     bases.set(edited, after);
-    autosave.save(before, after);
+    if (deleted && merged.state !== 'deleted') unsent = [...unsent, {before, after}];
+    else autosave.save(before, after);
+  }
+
+  /** Typed when the entry was gone. In a merged one it waits for "Undo merge"; for a deleted one, autosave says that it isn't saved. */
+  let unsent = $state.raw<Edit<ReadonlyDeep<IEntry>>[]>([]);
+  function sendUnsent() {
+    if (merged.state === 'merged') return;
+    const edits = unsent;
+    unsent = [];
+    edits.forEach(({before, after}) => autosave.save(before, after));
   }
 
   const entryResource = resource(
     () => dedupedEntryId,
     async (id, _previousId, {signal}) => {
       await editor?.commit();
+      sendUnsent();
       let loaded: IEntry | undefined;
       let thisLoad: number;
       do {
@@ -130,6 +144,7 @@
     // (dirty fields immediately push their current dirty value into the entry object, which can corrupt the update diff.)
     shownSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
     deleted = !!entry?.deletedAt;
+    unsent = [];
     return entry;
   }
 
@@ -161,7 +176,9 @@
     const thisLoad = ++lastLoad;
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
-    if (id !== entryId || thisLoad !== lastLoad || !refreshed || autosave.hasUnsaved(id)) return;
+    if (id !== entryId || thisLoad !== lastLoad) return;
+    if (!refreshed && entry?.id === id) onGone(); // merged elsewhere, which can arrive as an edit
+    if (!refreshed || autosave.hasUnsaved(id)) return;
     // A field that was removed never says that its composition ended
     refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
     if (refreshAfterComposition) return;
@@ -175,10 +192,14 @@
   }
 
   eventBus.onEntryDeleted(id => {
-    if (id === entryId) {
-      deleted = true;
-    }
+    if (id === entryId) onGone();
   });
+
+  function onGone() {
+    deleted = true;
+    // What was typed is mentioned, and saved if it comes back
+    void editor?.commit();
+  }
 
   let deleted = $state(false);
   const historyService = useHistoryService();
@@ -189,6 +210,10 @@
     () => deletedId,
     async (id) => id ? historyService.getDeletedEntry(id) : undefined,
   );
+  const merged = useMergedInto(() => deletedId);
+  watch(() => merged.state, (state) => {
+    if (state === 'deleted') sendUnsent();
+  });
   // A sync may have sent the deletion. Not refetch(): its loading state would take the Restore button off the screen.
   eventBus.onSync(() => {
     const id = deletedId;
@@ -214,6 +239,18 @@
     if (id === entryId) setEntry(restored);
   }
 
+  async function undoMerge() {
+    const id = entryId;
+    const before = shownSnapshot as IEntry | undefined;
+    const onScreen = entry && $state.snapshot(entry);
+    await mergeUndo.undo(id);
+    let restored = await miniLcmApi.getEntry(id);
+    // also what was on its way when the entry was merged, and refused then
+    if (restored && before && onScreen && !same(before, onScreen)) restored = await miniLcmApi.updateEntry(before, onScreen);
+    if (restored) dismissNotSaved(restored);
+    if (id === entryId) setEntry(restored);
+  }
+
   let entry = $derived(entryResource.current ?? undefined);
   const bestHeadword = $derived(entry && writingSystemService.viewBestHeadwordIn(entry, viewService.currentView));
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
@@ -228,7 +265,8 @@
   }
   const sticky = $derived(dictionaryPreview === 'sticky');
 
-  const showCommentDialog = $derived(showComments && features.comments);
+  // A comment on a merged word would go to the other one without a word about it
+  const showCommentDialog = $derived(showComments && features.comments && merged.state !== 'merged');
 
   const entryUnreadResource = resource(
     () => (features.comments ? dedupedEntryId : undefined),
@@ -320,7 +358,7 @@
               </div>
             </div>
           {/if}
-          {#if features.comments}
+          {#if features.comments && merged.state !== 'merged'}
             <div class="relative">
               <Button
                 variant="ghost"
@@ -341,11 +379,17 @@
             </div>
           {/if}
           <ViewPicker bind:dictionaryPreview={() => dictionaryPreview, (v) => void dictionaryPreviewStorage.set(v)} />
-          <EntryMenu {entry} />
+          {#if merged.state !== 'merged'}
+            <EntryMenu {entry} />
+          {/if}
         </div>
       </div>
       <VariantOfLine {entry} class="px-4 pb-2 max-md:text-center md:mb-2" />
-      {#if deleted}
+      {#if merged.state === 'merged'}
+        <div class="mb-2 px-2">
+          <MergedEntryAlert into={merged.entry} unsaved={unsent.length > 0} onundo={undoMerge} />
+        </div>
+      {:else if deleted && merged.state}
         <div class="mb-2 px-2">
           <DeletedEntryAlert deletionSynced={deletedEntry.current?.deletionSynced} {restore} />
         </div>
@@ -413,7 +457,7 @@
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>
-  {:else if !entryResource.loading && !deletedEntry.loading}
+  {:else if !entryResource.loading && !deletedEntry.loading && merged.state}
     <header class="p-2 md:p-0">
       <div class="mb-2 md:mb-4 flex">
         {#if showClose && onClose}
@@ -425,11 +469,15 @@
           </h2>
         {/if}
       </div>
-      {#if deletedEntry.current}
+      {#if merged.state === 'merged'}
+        <div class="px-2">
+          <MergedEntryAlert into={merged.entry} onundo={undoMerge} />
+        </div>
+      {:else if deletedEntry.current}
         <DeletedEntryAlert deletionSynced={deletedEntry.current.deletionSynced} {restore} />
       {/if}
     </header>
-    {#if !deletedEntry.current && !entryResource.error && !deletedEntry.error}
+    {#if merged.state === 'deleted' && !deletedEntry.current && !entryResource.error && !deletedEntry.error}
       <!-- e.g. a link to a word that hasn't reached this device yet -->
       <p class="grow grid place-items-center text-center text-muted-foreground">
         {pt($t`Entry not found`, $t`Word not found`, viewService.currentView)}

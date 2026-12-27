@@ -4,6 +4,7 @@ import type {ReadonlyDeep} from 'type-fest';
 
 import type {IEntry} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
+import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
@@ -18,11 +19,13 @@ export {useEntryAutosave};
 export function initEntryAutosave(): void {
   const project = useProjectContext();
   const notifyNotSaved = useNotifyNotSaved();
+  const saveHandler = useSaveHandler();
   const autosave = new Autosave<ReadonlyDeep<IEntry>>({
     // The type too: a FieldWorks project and its copy share their code and ids.
     storageKey: () => untrack(() => `entry:${project.projectType}:${project.projectCode}`),
     load: (id) => project.api.getEntry(id),
-    save: (before, after) => project.api.updateEntry(before as IEntry, after as IEntry),
+    // Merging waits for running saves
+    save: (before, after) => saveHandler.handleSave(() => project.api.updateEntry(before as IEntry, after as IEntry)),
     onNotSaved: notifyNotSaved,
   });
   setEntryAutosave(autosave);

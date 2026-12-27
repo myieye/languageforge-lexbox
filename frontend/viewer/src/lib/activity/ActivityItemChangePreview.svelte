@@ -25,6 +25,7 @@
   import {useFeatures} from '$lib/services/feature-service';
   import RestoreEntryButton from '$lib/restore/RestoreEntryButton.svelte';
   import RestoreNote from '$lib/restore/RestoreNote.svelte';
+  import {useMergedInto} from '$lib/merge/merge-undo.svelte';
 
   type Props = {
     context: IChangeContext,
@@ -119,9 +120,12 @@
 
   const features = useFeatures();
   const restoreNoteId = $props.id();
-  const restorable = $derived(kind === 'entry' && badge === 'deleted' && !since && !hideEntryActions && features.write && affectedEntry?.deletedAt
+  const missingEntry = $derived(kind === 'entry' && badge === 'deleted' && !since && !hideEntryActions && features.write && affectedEntry?.deletedAt
     ? affectedEntry
     : undefined);
+  // A merged one has "Undo merge" instead
+  const merged = useMergedInto(() => missingEntry?.id);
+  const restorable = $derived(merged.state === 'deleted' ? missingEntry : undefined);
 
   const linkedSense = $derived.by(() => {
     const found = link && (senseInEntry(fromEntry, link.from.senseId) ?? senseInEntry(toEntry, link.to.senseId));
