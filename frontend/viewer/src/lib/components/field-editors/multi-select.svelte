@@ -298,8 +298,8 @@
   const pinSelectedAtTop = $derived(isLong && showSelectedGroup && !filterValue && selectedGroupSnapshot.length > 0);
 
   const childrenByParent = $derived(tree && groupByParent(options, tree.parent));
-  // A list without any nesting is no tree
-  const showTree = $derived(!filterValue && !!childrenByParent && childrenByParent.size > 1);
+  // A list without any nesting is no tree. A short list doesn't pin what is picked, so a closed level could hide it.
+  const showTree = $derived(isLong && !filterValue && !!childrenByParent && childrenByParent.size > 1);
   const expandedIds = new SvelteSet<Primitive>();
   const treeRows = $derived(
     showTree && childrenByParent ? visibleRows(childrenByParent, (option) => expandedIds.has(getId(option))) : [],
@@ -439,7 +439,7 @@
   {@const label = getLabel(value)}
   {@const id = getId(value)}
   {@const reason = matchReasons.get(id)}
-  {@const path = tree && !row ? ancestorsOf(value, tree.parent).map(tree.pathName) : []}
+  {@const path = tree && (pinned || filterValue) ? ancestorsOf(value, tree.parent).map(tree.pathName) : []}
   {@const selected = decoratedValues.some((v) => v.id === id)}
   <CommandItem
     keywords={[label.toLocaleLowerCase()]}

@@ -24,7 +24,7 @@ test.describe('Semantic domain tree', () => {
   let projectPage: DemoProjectPage;
   let field: Locator;
 
-  async function openPicker(page: Page) {
+  async function openPicker(page: Page, domainList = [...STANDARD_DOMAINS, ...OWN_DOMAINS]) {
     projectPage = new DemoProjectPage(page);
     await projectPage.goto();
     // Before anything reads the (lazily loaded) domains
@@ -32,7 +32,7 @@ test.describe('Semantic domain tree', () => {
       window.__PLAYWRIGHT_UTILS__.demoApi.getSemanticDomains = () => Promise.resolve(domains.map(([code, name, id]) => ({
         id, code, name: Object.fromEntries(name ? [['en', name]] : []), abbreviation: {}, description: {}, predefined: true,
       })));
-    }, [...STANDARD_DOMAINS, ...OWN_DOMAINS]);
+    }, domainList);
     await projectPage.entriesList.entryRows.filter({hasNotText: 'Add to dictionary'}).first().click();
     field = page.locator('[data-field-id="semanticDomains"]').getByRole('combobox');
     await expect(field).not.toContainText(/\d/);
@@ -45,7 +45,7 @@ test.describe('Semantic domain tree', () => {
   }
 
   function highlighted(page: Page) {
-    return page.locator('[role="treeitem"][aria-selected="true"]');
+    return page.locator('[data-command-item][aria-selected="true"]');
   }
 
   function filter(page: Page) {
@@ -104,6 +104,28 @@ test.describe('Semantic domain tree', () => {
     await item(page, '2.1 Body').click();
     await expect(pinned).not.toBeChecked();
     await expect(highlighted(page)).toHaveCount(1);
+  });
+
+  test('Ctrl+Enter unpicks a domain on top of the list', async ({page}) => {
+    await openPicker(page);
+    await item(page, '2 Person').click();
+    await page.keyboard.press('Escape');
+    await field.click();
+    await expect(highlighted(page)).toBeChecked();
+    await page.keyboard.press('Control+Enter');
+    await expect(page.getByRole('tree')).toBeHidden();
+    await expect(field).not.toContainText('2 Person');
+  });
+
+  test('a list that is too short to put picked domains on top has no closed levels to hide them', async ({page}) => {
+    await openPicker(page, STANDARD_DOMAINS.filter(([code]) => ['1', '1.1', '1.2', '2'].includes(code)));
+    const items = page.getByRole('listbox').getByRole('option');
+    await expect(items).toHaveCount(4);
+    await expect(items.nth(1)).toHaveAccessibleName('1.1 Sky');
+    await items.nth(1).click();
+    await page.keyboard.press('Escape');
+    await field.click();
+    await expect(items.nth(1)).toBeChecked();
   });
 
   test('the arrow keys walk through the tree', async ({page}) => {
