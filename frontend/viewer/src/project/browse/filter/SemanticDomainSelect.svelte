@@ -24,6 +24,7 @@
   options={semanticDomains.current}
   labelSelector={domainSearch.label}
   search={domainSearch.search}
+  tree={domainSearch.tree}
   placeholder={$t`Any semantic domain`}
   clearable
   idSelector="id" />

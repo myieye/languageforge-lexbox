@@ -65,6 +65,27 @@ test.describe('Long select paging', () => {
     await expect(options.first()).toHaveAttribute('aria-selected', 'true');
   });
 
+  for (const picker of ['editor', 'filter'] as const) {
+    test(`the filter box of the ${picker} tells screen readers which option is highlighted`, async ({page}) => {
+      if (picker === 'editor') {
+        await projectPage.entriesList.entryRows.filter({hasNotText: 'Add to dictionary'}).first().click();
+        await page.locator('[data-field-id="semanticDomains"]').getByRole('combobox').click();
+      } else {
+        await page.getByRole('button', {name: 'Toggle filters'}).click();
+        await page.getByRole('combobox').filter({hasText: 'Any semantic domain'}).click();
+      }
+      const input = page.getByPlaceholder('Filter...');
+      await input.fill('Domain 04');
+      const highlighted = page.locator('[role="option"][aria-selected="true"]');
+      for (const name of ['9.040 Domain 040', '9.041 Domain 041']) {
+        await expect(highlighted).toHaveAccessibleName(name);
+        await expect(input).toHaveAttribute('aria-activedescendant', (await highlighted.getAttribute('id'))!);
+        await page.keyboard.press('ArrowDown');
+      }
+      await expect(input).toHaveAttribute('aria-controls', (await page.getByRole('listbox').getAttribute('id'))!);
+    });
+  }
+
   test('single-select opens around a deep value and loads more below it', async ({page}) => {
     await page.getByRole('button', {name: 'Toggle filters'}).click();
     await page.getByRole('combobox').filter({hasText: 'Any semantic domain'}).click();

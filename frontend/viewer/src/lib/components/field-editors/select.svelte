@@ -13,6 +13,8 @@
   import {computeCommandScore} from 'bits-ui';
   import CommandSeparator from '../ui/command/command-separator.svelte';
   import MatchReason from '../ui/select/match-reason.svelte';
+  import OptionPath from '../ui/select/option-path.svelte';
+  import {ancestorsOf, type OptionTree} from '../ui/select/option-tree';
   import ReadonlyField from './readonly-field.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
@@ -36,6 +38,8 @@
     options: ReadonlyArray<Value>;
     /** Replaces the default filter, which only looks at the label */
     search?: (filter: string) => OptionMatch<Value>[];
+    /** Shows the path to the options in search results */
+    tree?: OptionTree<Value>;
     readonly?: boolean;
     clearable?: boolean | 'row' | 'button';
     idSelector: ConditionalKeys<Value, Primitive> | ((value: Value) => Primitive);
@@ -52,6 +56,7 @@
   const {
     options,
     search,
+    tree,
     readonly = false,
     clearable = false,
     idSelector,
@@ -87,7 +92,7 @@
   }
   let listRef = $state<HTMLElement | null>(null);
   $effect(() => {
-    if (listRef && !isLong) return trackActiveDescendant(listRef);
+    if (listRef && (filterInput || !isLong)) return trackActiveDescendant(listRef, filterInput ?? undefined);
   });
 
   let highlighted = $state('');
@@ -281,17 +286,19 @@
           {#each group.options as option (getId(option))}
             {@const label = getLabel(option)}
             {@const reason = matchReasons.get(getId(option))}
+            {@const path = tree && filterValue ? ancestorsOf(option, tree.parent).map(tree.pathName) : []}
             {@const selected = !!value && getId(value) === getId(option)}
             <CommandItem
               keywords={[label.toLocaleLowerCase()]}
               value={itemValue(option)}
               onSelect={() => selectValue(option)}
               class={cn(OPTION_ROW, label || 'text-muted-foreground')}
-              aria-label={reason ? `${label}, ${reason}` : label}
+              aria-label={[label, reason, path.length && $t`below ${path.join(', ')}`].filter(Boolean).join(', ')}
               aria-checked={selected}
             >
               <span class="min-w-0 flex-1 break-words">
                 {label || $t`Untitled`}
+                <OptionPath {path} />
                 <MatchReason {reason} filter={filterValue} />
               </span>
               <OptionIndicator state={selected} />
