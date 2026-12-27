@@ -65,6 +65,16 @@ msgstr "“{0}” will ask before making changes again."
 msgid "\"{0}\" will be saved as \"{1}\". Is there an extra \"{2}\"?"
 msgstr "\"{0}\" will be saved as \"{1}\". Is there an extra \"{2}\"?"
 
+#. Muted note after a component's name in the activity view: the sense the complex form pointed at no longer exists
+#. Shown in place of the sense's number and gloss; "sense" is "meaning" in the Lite view
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "(deleted sense)"
+msgstr "(deleted sense)"
+
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "(deleted)"
+msgstr "(deleted)"
+
 #: src/lib/entry-editor/comments/CommentItem.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "(edited)"
@@ -411,6 +421,16 @@ msgstr "**Simpler terminology** (e.g. *Word* instead of *Lexeme form*, *Meaning*
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "# is a variant of…"
 msgstr "# is a variant of…"
+
+#. A link between two dictionary entries: first # is the component (a word plus maybe its sense), second # is the complex form it belongs to
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "# part of #"
+msgstr "# part of #"
+
+#. A link between two dictionary entries: first # is the variant (e.g. another spelling, a dialect form or an irregular plural), second # is the main entry (a word plus maybe its sense)
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "# variant of #"
+msgstr "# variant of #"
 
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "1 reply"
@@ -1521,6 +1541,7 @@ msgstr "Combined into {0}"
 msgid "Comment"
 msgstr "Comment"
 
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgctxt "noun"
 msgid "Comment"
@@ -1544,6 +1565,16 @@ msgstr "Comments"
 #: src/project/browse/EntryView.svelte
 msgid "Comments, {0} unread"
 msgstr "Comments, {0} unread"
+
+#. Note on the "Later changes" tab. "Version" means the item's data at one moment; two moments are compared: just after this change, and now
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Compares the version right after this change with the current version."
+msgstr "Compares the version right after this change with the current version."
+
+#. Note on the "Deleted later" tab. The item was deleted later; the second version is its data just before that deletion
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Compares the version right after this change with the last version before deletion."
+msgstr "Compares the version right after this change with the last version before deletion."
 
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/restore/use-restore-entry.ts
@@ -1645,6 +1676,7 @@ msgstr "Continuing your unfinished entry."
 msgid "Continuing your unfinished word."
 msgstr "Continuing your unfinished word."
 
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Conversation"
 msgstr "Conversation"
@@ -2375,10 +2407,18 @@ msgstr "Edit {0}"
 msgid "Edit comment"
 msgstr "Edit comment"
 
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Edit complex form"
+msgstr "Edit complex form"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Edit complex form type"
 msgstr "Edit complex form type"
+
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Edit component"
+msgstr "Edit component"
 
 #: src/lib/activity/change-labels.ts
 msgid "Edit custom field"
@@ -2430,6 +2470,20 @@ msgstr "Edit Entry"
 #: src/lib/activity/change-labels.ts
 msgid "Edit example"
 msgstr "Edit example"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Edit main word"
+#. Button in the activity view. The main entry is the one a variant belongs to
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Edit main entry"
+msgstr "Edit main entry"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Edit main entry"
+#. Button in the activity view. The main word is the one a variant belongs to
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Edit main word"
+msgstr "Edit main word"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -2490,6 +2544,7 @@ msgid "Edit translation"
 msgstr "Edit translation"
 
 #. Button in the activity view: opens the entry that is a variant of another one
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/change-labels.ts
 msgid "Edit variant"
 msgstr "Edit variant"
@@ -2497,6 +2552,10 @@ msgstr "Edit variant"
 #: src/lib/activity/change-labels.ts
 msgid "Edit variant type"
 msgstr "Edit variant type"
+
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Edit whole word"
+msgstr "Edit whole word"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -3188,6 +3247,14 @@ msgstr "Go back to the previous version"
 msgid "Go to {0}"
 msgstr "Go to {0}"
 
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Go to complex form"
+msgstr "Go to complex form"
+
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Go to component"
+msgstr "Go to component"
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Go to word"
 #. Tooltip on a possible-duplicate result in the New Entry dialog; clicking closes the dialog and opens that entry
@@ -3207,6 +3274,29 @@ msgstr "Go to Entry"
 #: src/project/sync/NotOnLexbox.svelte
 msgid "Go to home page"
 msgstr "Go to home page"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Go to main word"
+#. Link in the activity view. The main entry is the one a variant belongs to
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Go to main entry"
+msgstr "Go to main entry"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Go to main entry"
+#. Link in the activity view. The main word is the one a variant belongs to
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Go to main word"
+msgstr "Go to main word"
+
+#. Link in the activity view: goes to the entry that is a variant of another one
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Go to variant"
+msgstr "Go to variant"
+
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Go to whole word"
+msgstr "Go to whole word"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Go to entry"
@@ -5002,6 +5092,11 @@ msgstr "Press Esc to exit fullscreen"
 #: src/project/browse/EntryListViewOptions.svelte
 msgid "Preview"
 msgstr "Preview"
+
+#. Shown in the change preview area where no preview is available for the selected change
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Preview not available"
+msgstr "Preview not available"
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Preview not available for this file type."
@@ -7097,6 +7192,10 @@ msgstr "Unsaved changes"
 #. Used in: entry list, activity changes, change preview, field labels
 #. Short & neutral in tone
 #: src/lib/activity/ActivityChangeHeader.svelte
+#: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/components/field-editors/badge-list.svelte
 #: src/lib/components/field-editors/multi-select.svelte
@@ -7288,6 +7387,11 @@ msgstr "variant type"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "variant types"
 msgstr "variant types"
+
+#. Label above a list of types such as "Plural" or "Dialectal Variant"
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Variant types"
+msgstr "Variant types"
 
 #. Field label: the other entries that are variants of this entry
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.

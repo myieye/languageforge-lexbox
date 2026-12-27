@@ -229,11 +229,13 @@ test('undoing a merge adds its undo to the list at once, and the merged meaning 
     const change = (index: number, entityId: string, type: string) => ({info, entity: {index, commitId: 'merge', entityId, authoredModelVersion: 1, change: {$type: type, entityId}}});
     const commit = (commitId: string, changeName: string, changes: unknown[]) => ({commitId, changeName, changes, timestamp: new Date().toISOString(), metadata: {extraMetadata: {}}});
     const merge = commit('merge', 'Merge', [change(0, 'sense', 'Merge:Sense'), change(1, 'goes', 'Merge:Entry'), change(2, 'stays', 'TakeMerged:Entry')]);
+    // It is on the second page
+    const older = Array.from({length: 45}, (_, i) => commit(`older-${i}`, '', []));
     const sense = {id: 'sense', entryId: 'stays', gloss: {en: 'house'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []};
     setHistoryService({
       listActivityAuthors: () => Promise.resolve([]),
       listActivityChangeTypes: () => Promise.resolve([]),
-      projectActivity: () => Promise.resolve(merged ? [merge] : [commit('undo', 'The undo', []), merge]),
+      projectActivity: (skip: number, take: number) => Promise.resolve([...merged ? [] : [commit('undo', '', [change(0, 'goes', 'undo')])], ...older, merge].slice(skip, skip + take)),
       loadChangeContext: (_: string, changeIndex: number) => Promise.resolve(changeIndex
         ? {commitId: 'merge', changeIndex, changeName: 'Merge entry', entityType: 'Unknown', affectedEntries: []}
         : {commitId: 'merge', changeIndex, changeName: 'Merge sense', entityType: 'Sense', affectedEntries: [], previousSnapshot: sense, snapshot: {...sense, deletedAt: '2026-01-01T00:00:00Z'}}),
@@ -242,11 +244,22 @@ test('undoing a merge adds its undo to the list at once, and the merged meaning 
     history.pushState({}, '', '/testing/project-view/activity');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
-  await expect(page.getByText('Merged numba into nyumba')).toBeVisible();
+  const row = page.getByRole('row').filter({hasText: 'Merged numba into nyumba'});
+  await expect(async () => {
+    await page.getByRole('row').last().hover();
+    await page.mouse.wheel(0, 2000);
+    await expect(row).toBeVisible({timeout: 200});
+  }).toPass();
+  await row.click();
   await expect(page.getByText('Merged', {exact: true})).toBeVisible();
   await expect(page.getByText('Deleted', {exact: true})).toBeHidden();
 
-  await expect(page.getByRole('row')).toHaveCount(1);
   await page.getByRole('button', {name: 'Undo merge'}).click();
-  await expect(page.getByRole('row')).toHaveCount(2);
+  // The undo (here a change with a made-up type) is on top, and the merge is still open
+  await expect(page.getByText('The merge was undone')).toBeVisible();
+  await expect(page.getByText('Merged', {exact: true})).toBeVisible();
+  await expect(row).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('row').last().hover();
+  await page.mouse.wheel(0, -9999);
+  await expect(page.getByRole('row').first()).toContainText('Change from a newer version');
 });

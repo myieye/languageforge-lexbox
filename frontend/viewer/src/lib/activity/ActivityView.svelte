@@ -105,10 +105,8 @@
         pages > 1 && current.data?.queryKey === key
           ? current.data.items
           : [];
-      // Commits that arrived since the last page push known ones into this page, and a repeated key breaks the list
-      const known = new Set(prev.map((a) => a.commitId));
       return {
-        items: [...prev, ...data.filter((a) => !known.has(a.commitId))],
+        items: [...prev, ...unknown(data, prev)],
         hasMorePages: data.length >= BATCH_SIZE,
         queryKey: key,
       };
@@ -116,9 +114,19 @@
     {initialValue: emptyActivityLoad},
   );
 
-  function reload() {
-    if (pageCount > 1) pageCount = 1;
-    else void activity.refetch();
+  /** Not a refetch: that has only the first page, and the open commit can be further down */
+  async function addNewest() {
+    const key = queryKey;
+    const data = await historyService.activity(0, BATCH_SIZE, serverQuery);
+    const shown = activity.current;
+    if (!Array.isArray(data) || key !== queryKey || shown?.queryKey !== key) return;
+    activity.mutate({...shown, items: [...unknown(data, shown.items), ...shown.items]});
+  }
+
+  /** Commits that arrived since the last page push known ones into the next, and a repeated key breaks the list */
+  function unknown(data: IProjectActivity[], shown: IProjectActivity[]): IProjectActivity[] {
+    const known = new Set(shown.map((a) => a.commitId));
+    return data.filter((a) => !known.has(a.commitId));
   }
 
   const loading = new Debounced(() => activity.loading, 0);
@@ -345,7 +353,7 @@
 {#snippet activityDetail(close?: () => void, showClose = false)}
   {#if selectedRow}
     <div class="h-full p-2 md:p-4">
-      <ActivityItem activity={selectedRow} showHistoryButton {showClose} onClose={close} onundone={reload} />
+      <ActivityItem activity={selectedRow} showHistoryButton {showClose} onClose={close} onundone={() => void addNewest()} />
     </div>
   {:else}
     <div class="h-full flex flex-col p-2">
