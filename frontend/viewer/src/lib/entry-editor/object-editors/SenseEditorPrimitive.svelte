@@ -7,7 +7,7 @@
   import {cn} from '$lib/utils';
   import {objectTemplateAreas, showsSenseComplexForms, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
-  import {usePartsOfSpeech, useSemanticDomains, useWritingSystemService} from '$project/data';
+  import {usePartsOfSpeech, useSemanticDomainSearch, useSemanticDomains, useWritingSystemService} from '$project/data';
   import {mergeProps} from 'bits-ui';
   import type {Snippet} from 'svelte';
   import {entityConfig, type EntityFields} from '../../views/entity-config';
@@ -40,6 +40,7 @@
   const writingSystemService = useWritingSystemService();
   const partsOfSpeech = usePartsOfSpeech();
   const semanticDomains = useSemanticDomains();
+  const domainSearch = useSemanticDomainSearch();
   const viewService = useViewService();
   initSubjectContext(() => sense);
   function onFieldChanged(field: EntityFields<'sense'>) {
@@ -106,7 +107,8 @@
           onchange={() => onFieldChanged('semanticDomains')}
           bind:values={sense.semanticDomains}
           options={semanticDomains.current}
-          labelSelector={(sd) => `${sd.code} ${writingSystemService.pickBestAlternative(sd.name, 'analysis')}`}
+          labelSelector={domainSearch.label}
+          search={domainSearch.search}
           idSelector="id"
           sortValuesBy="optionOrder"
           {readonly} />

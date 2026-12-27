@@ -20,9 +20,11 @@
   import {watch} from 'runed';
   import {computeCommandScore} from 'bits-ui';
   import BadgeList from './badge-list.svelte';
+  import MatchReason from '../ui/select/match-reason.svelte';
   import ReadonlyField from './readonly-field.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
+  import {useKeepHighlight, watchLateResults} from '../ui/select/keep-highlight.svelte';
   import {
     DONE_LABEL,
     LONG_LIST,
@@ -30,6 +32,7 @@
     OPTION_ROW,
     tabWithinFilter,
     trackActiveDescendant,
+    type OptionMatch,
   } from '../ui/select/select-list';
   import {onDestroy, tick, untrack} from 'svelte';
   import {SvelteMap, SvelteSet} from 'svelte/reactivity';
@@ -45,6 +48,8 @@
   }: {
     values: Value[];
     options: ReadonlyArray<Value>;
+    /** Replaces the default filter, which only looks at the label */
+    search?: (filter: string) => OptionMatch<Value>[];
     readonly?: boolean;
     idSelector: ConditionalKeys<Value, Primitive> | ((value: Value) => Primitive);
     labelSelector: ConditionalKeys<Value, string> | ((value: Value) => string);
@@ -59,6 +64,7 @@
 
   const {
     options,
+    search,
     readonly = false,
     idSelector,
     labelSelector,
@@ -224,7 +230,10 @@
     if (toggleAndClose) dismiss();
   }
 
+  const searchMatches = $derived(filterValue ? search?.(filterValue) : undefined);
+  const matchReasons = $derived(new Map(searchMatches?.map(({option, reason}) => [getId(option), reason])));
   const filteredOptions = $derived.by(() => {
+    if (searchMatches) return searchMatches.map(({option}) => option);
     const filterValueLower = filterValue.toLocaleLowerCase();
     return options
       .map((option) => ({option, rank: computeCommandScore(getLabel(option).toLocaleLowerCase(), filterValueLower)}))
@@ -253,10 +262,24 @@
   const PAGE_SIZE = 30;
   let renderLimit = $state(PAGE_SIZE);
   let highlighted = $state('');
+  const keepHighlight = useKeepHighlight(
+    () => listRef,
+    () => highlighted,
+    (value) => (highlighted = value),
+  );
   watch(
     () => filterValue,
     () => {
       renderLimit = PAGE_SIZE;
+    },
+  );
+  watchLateResults(
+    () => ({filter: filterValue, options: filteredOptions}),
+    () => highlighted,
+    itemValue,
+    (index) => {
+      renderLimit = Math.max(renderLimit, index + 1);
+      keepHighlight(undefined, false);
     },
   );
   const renderedOptions = $derived(orderedOptions.slice(0, renderLimit));
@@ -358,16 +381,20 @@
 {#snippet optionItem(value: Value)}
   {@const label = getLabel(value)}
   {@const id = getId(value)}
+  {@const reason = matchReasons.get(id)}
   {@const selected = decoratedValues.some((v) => v.id === id)}
   <CommandItem
     keywords={[label.toLocaleLowerCase()]}
     value={itemValue(value)}
     onSelect={() => toggleSelected(value)}
     class={cn(OPTION_ROW, label || 'text-muted-foreground')}
-    aria-label={label}
+    aria-label={reason ? `${label}, ${reason}` : label}
     aria-checked={selected}
   >
-    <span class="min-w-0 flex-1 break-words">{label || $t`Untitled`}</span>
+    <span class="min-w-0 flex-1 break-words">
+      {label || $t`Untitled`}
+      <MatchReason {reason} filter={filterValue} />
+    </span>
     <OptionIndicator state={selected} />
   </CommandItem>
 {/snippet}
