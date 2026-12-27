@@ -11,7 +11,7 @@ namespace FwLiteShared.LocalSync;
 /// <param name="Sync">Null when the folder wasn't a sync folder at all.</param>
 /// <param name="MediaSent">Media files copied to the folder.</param>
 /// <param name="MediaReceived">Media files copied from the folder.</param>
-/// <param name="MediaFailed">Media files that couldn't be copied either way; they're retried on the next sync.</param>
+/// <param name="MediaFailed">Media files that couldn't be copied either way, or are damaged; they're retried on the next sync.</param>
 /// <param name="LocalWritingSystemIds">This copy's writing systems, to report a refused sync.</param>
 public record FolderSyncResult(SyncFolderState FolderState, LocalSyncResult? Sync, int MediaSent = 0, int MediaReceived = 0, int MediaFailed = 0,
     IReadOnlyCollection<string>? LocalWritingSystemIds = null)
@@ -56,8 +56,9 @@ public class FolderSyncService(
             // after the commits, so this device knows every resource the folder's files belong to; copy everything
             // both ways because the drive leaves, so a file left on it can't be fetched later
             var media = new FolderMediaStore(path);
-            var sent = await mediaCopier.Push(media);
+            // first in, so that a damaged file here is replaced before it's reported as one that can't be sent
             var received = await mediaCopier.PullAll(media);
+            var sent = await mediaCopier.Push(media);
             WriteManifest(path, await projectIdentityService.GetIdentity());
             preferences.Set(RememberedFolderKey(localIdentity.ProjectId), path);
             return new FolderSyncResult(state, result, sent.Copied, received.Copied, sent.Failed + received.Failed);

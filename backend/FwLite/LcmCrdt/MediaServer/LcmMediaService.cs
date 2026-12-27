@@ -253,7 +253,8 @@ public class LcmMediaService(
             LocalMediaFiles.DeleteIfExists(tempPath);
         }
 
-        if (metadata.SizeInBytes is null) metadata = metadata with { SizeInBytes = new FileInfo(localPath).Length };
+        // measured, never taken from the caller: other devices refuse a file of another length
+        metadata = metadata with { SizeInBytes = new FileInfo(localPath).Length };
 
         try
         {
@@ -279,7 +280,7 @@ public class LcmMediaService(
     /// What local sync needs to know about this project's media, from one snapshot.
     /// </summary>
     /// <returns>Cached: resources whose files this device has, to offer to another device.
-    /// NotCached: resources the project uses whose files this device doesn't have yet.</returns>
+    /// NotCached: resources the project uses whose files this device doesn't have, or only has damaged (those are in both).</returns>
     public async Task<(HarmonyResource<LcmFileMetadata>[] Cached, Guid[] NotCached)> MediaForLocalSync()
     {
         // AllResources is a full outer join of live resources and local copies: a local copy with no resource is a
@@ -287,8 +288,34 @@ public class LcmMediaService(
         var all = await resourceService.AllResources();
         var pendingUpload = (await resourceService.ListResourcesPendingUpload()).Select(r => r.Id).ToHashSet();
         HarmonyResource<LcmFileMetadata>[] cached = [.. all.Where(r => r.Local && (r.Remote || pendingUpload.Contains(r.Id)) && File.Exists(r.LocalPath))];
-        Guid[] notCached = [.. all.Where(r => !r.Local).Select(r => r.Id)];
+        Guid[] notCached = [.. all.Where(r => !r.Local || ((r.Remote || pendingUpload.Contains(r.Id)) && !HasUndamagedFile(r))).Select(r => r.Id)];
         return (cached, notCached);
+    }
+
+    /// <summary>
+    /// Whether a file of this length can be the resource's file, or must be damaged. Until the file is on Lexbox, every
+    /// copy has the length recorded when it was added. After that, FieldWorks may have replaced it without the recorded
+    /// length changing, so any length is possible.
+    /// </summary>
+    public static bool CanHaveLength(HarmonyResource<LcmFileMetadata> resource, long length)
+    {
+        if (resource.Remote) return true;
+        // files added before lengths were recorded
+        if (resource.Metadata?.SizeInBytes is not { } recorded) return length > 0;
+        return length == recorded;
+    }
+
+    /// <exception cref="InvalidDataException">the file is damaged, see <see cref="CanHaveLength"/></exception>
+    public static void EnsureCanHaveLength(HarmonyResource<LcmFileMetadata> resource, long length)
+    {
+        if (!CanHaveLength(resource, length))
+            throw new InvalidDataException($"The file of resource {resource.Id} is damaged: it has {length} bytes instead of {resource.Metadata?.SizeInBytes}");
+    }
+
+    private static bool HasUndamagedFile(HarmonyResource<LcmFileMetadata> resource)
+    {
+        var file = new FileInfo(resource.LocalPath!);
+        return file.Exists && CanHaveLength(resource, file.Length);
     }
 
     /// <summary>
@@ -297,10 +324,11 @@ public class LcmMediaService(
     /// Lexbox stays pending, so it uploads from whichever device reaches Lexbox first.
     /// </summary>
     /// <returns>false if the resource is unknown or already cached here</returns>
+    /// <exception cref="InvalidDataException">the received file is damaged; nothing is stored, so it can be sent again</exception>
     public async Task<bool> AddLocalCopy(Guid resourceId, Stream content, string fileName)
     {
         var resource = await resourceService.GetResource(resourceId);
-        if (resource is null || resource.Local) return false;
+        if (resource is null || (resource.Local && HasUndamagedFile(resource))) return false;
 
         var projectResourceCachePath = ProjectResourceCachePath;
         Directory.CreateDirectory(projectResourceCachePath);
@@ -312,6 +340,19 @@ public class LcmMediaService(
             await using (var localFile = File.Create(tempPath))
             {
                 await content.CopyToAsync(localFile);
+            }
+            var length = new FileInfo(tempPath).Length;
+            EnsureCanHaveLength(resource, length);
+            if (resource.Metadata?.SizeInBytes is { } recordedLength && recordedLength != length)
+            {
+                logger.LogInformation("Resource {ResourceId} has {Length} bytes instead of {RecordedLength}, probably replaced in FieldWorks",
+                    resourceId, length, recordedLength);
+            }
+            if (File.Exists(resource.LocalPath))
+            {
+                // the copy here is damaged, and what is recorded about it stays right
+                File.Move(tempPath, resource.LocalPath, overwrite: true);
+                return true;
             }
             localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name));
             var recorded = await resourceService.AddLocalCopy(resourceId, localPath);

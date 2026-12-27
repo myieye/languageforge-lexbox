@@ -162,8 +162,7 @@ public class FolderMediaSyncTests : IAsyncLifetime
 
     private class FailingFor(Guid failingId, IMediaStore inner) : IMediaStore
     {
-        public async Task<IReadOnlyCollection<Guid>> ResourceIds() => await inner.ResourceIds();
-        public async Task<IReadOnlyCollection<Guid>> Wanted(IReadOnlyCollection<Guid> offered) => await inner.Wanted(offered);
+        public async Task<IReadOnlyDictionary<Guid, long>> FileLengths() => await inner.FileLengths();
         public async Task Put(Guid resourceId, Stream content, string fileName) => await inner.Put(resourceId, content, fileName);
 
         public async Task<StoredMedia?> Get(Guid resourceId)
