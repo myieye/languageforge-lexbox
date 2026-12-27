@@ -112,6 +112,11 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
                     // FwHeadless' appsettings refuse a commit without one. Lexbox's appsettings can also end up in the test folder, those don't.
                     using var author = provider.GetRequiredService<CommitMetadataInterceptor>().Intercept(m => m.AuthorName = "test");
                     var api = provider.GetRequiredService<MiniLcm.IMiniLcmApi>();
+                    // no snapshot can be taken without one
+                    await api.CreateWritingSystem(new WritingSystem
+                    {
+                        Id = Guid.NewGuid(), WsId = "en", Type = WritingSystemType.Vernacular, Name = "English", Abbreviation = "en", Font = "Arial"
+                    });
                     await api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "one" } });
                     await api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "two" } });
                 }));
@@ -276,5 +281,20 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
         // not "Project never synced"
         (await response.Content.ReadFromJsonAsync<string>()).Should().StartWith("Commit ").And.EndWith("not found");
         (await WasRebuilt()).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ANewSnapshotAtAnOldCommitMakesTheLaterCommitsPending()
+    {
+        await using var connection = new SqliteConnection($"Data Source={_crdtFile};Pooling=False");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Id FROM Commits ORDER BY DateTime DESC, Counter DESC, Id DESC LIMIT 1 OFFSET 1";
+        var commitBeforeTheLast = Guid.Parse((string)(await command.ExecuteScalarAsync())!);
+
+        var response = await _client.PostAsync($"/api/merge/regenerate-snapshot?projectId={_projectId}&commitId={commitBeforeTheLast}", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl))!.PendingCrdtChanges.Should().Be(1);
     }
 }

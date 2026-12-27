@@ -36,6 +36,7 @@ public class WhatFieldWorksLacksTests : IAsyncLifetime
 
     private string CrdtFile => _h.Config.GetCrdtFile(_h.ProjectCode, _h.ProjectId);
     private string SnapshotFile => Path.Join(_h.ProjectFolder, "fw_snapshot.json");
+    private string RecordFile => Path.Join(_h.ProjectFolder, "fw_sent_to_fieldworks.json");
 
     public WhatFieldWorksLacksTests()
     {
@@ -85,7 +86,10 @@ public class WhatFieldWorksLacksTests : IAsyncLifetime
     private async Task<SyncJobStatusEnum> Merge(params string[] fromFieldWorks)
     {
         _h.OnMerge = api => Create(api, fromFieldWorks);
-        return (await _h.RunAsync(new SyncResult(fromFieldWorks.Length, 1))).Status;
+        var status = (await _h.RunAsync(new SyncResult(fromFieldWorks.Length, 1))).Status;
+        // the harness doesn't write one, and the next merge only fetches edits if there is one
+        if (status == SyncJobStatusEnum.Success) await File.WriteAllTextAsync(SnapshotFile, "{}");
+        return status;
     }
 
     private static async Task Create(IMiniLcmApi api, params string[] names)
@@ -211,6 +215,7 @@ public class WhatFieldWorksLacksTests : IAsyncLifetime
     [Fact]
     public async Task AnEditThatIsOlderThanTheMergeIsPending()
     {
+        await Merge();
         await Edit(Alice);
         await Merge();
         await Edit(Alice, DateTimeOffset.UtcNow.AddYears(-1));
@@ -267,6 +272,87 @@ public class WhatFieldWorksLacksTests : IAsyncLifetime
 
         (await Pending()).Should().Be(1);
         await SyncHarmony();
+        (await Pending()).Should().Be(1);
+    }
+
+    /// <summary>For example one that our API wrote seconds ago</summary>
+    [Fact]
+    public async Task AnEditThatLexboxDoesNotHaveYetIsPending()
+    {
+        await Merge();
+
+        await AddLocally(new ServerCommit(Guid.NewGuid()) { ClientId = Alice, HybridDateTime = new HybridDateTime(DateTimeOffset.UtcNow, 0) });
+
+        (await Pending()).Should().Be(1);
+    }
+
+    /// <summary>Projects that were merged by an older version have only the snapshot, and nobody can tell what it had when</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("{}")]
+    [InlineData("{\"Commits\":{\"Client")]
+    public async Task WithoutARecordEditsSinceTheLastMergeArePending(string? record)
+    {
+        await Merge();
+        await Edit(Alice, DateTimeOffset.UtcNow.AddDays(-2));
+        await Merge("one");
+        if (record is null) File.Delete(RecordFile);
+        else await File.WriteAllTextAsync(RecordFile, record);
+        (await Pending()).Should().Be(0);
+
+        await Edit(Bob);
+        await SyncHarmony();
+        await Edit(Bob);
+
+        (await Pending()).Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ANewSnapshotAtAnOldCommitMakesWhatCameAfterPending(bool preserveFieldWorksCommits)
+    {
+        await Merge();
+        var start = DateTimeOffset.UtcNow;
+        await Edit(Alice, start.AddSeconds(-20));
+        await Edit(Bob, start.AddSeconds(-10));
+        await Merge("from FieldWorks");
+        (await Pending()).Should().Be(0);
+        var commit = (await LocalCommitIds()).Single(c => c.Value.Client == Alice).Key;
+
+        await using (var scope = _crdtServices.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(new CrdtProject("crdt", CrdtFile));
+            var dbContexts = scope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>();
+            (await SentToFieldWorks.AtCommit(dbContexts, Guid.NewGuid(), preserveFieldWorksCommits)).Should().BeNull();
+            await (await SentToFieldWorks.AtCommit(dbContexts, commit, preserveFieldWorksCommits))!.Write(_h.FwDataProject);
+        }
+
+        // everything after Alice's edit: Bob's, and FieldWorks' unless it's kept. The seeded commits of a new project are newer too.
+        var after = (await LocalCommitIds()).Values.Where(c => c.Date > start.AddSeconds(-20)).Count();
+        (await Pending()).Should().Be(preserveFieldWorksCommits ? 1 : after);
+    }
+
+    [Fact]
+    public async Task TheRecordGoesWithTheProject()
+    {
+        await Merge();
+
+        File.Exists(RecordFile).Should().BeTrue();
+        Path.GetDirectoryName(RecordFile).Should().Be(_h.ProjectFolder);
+    }
+
+    /// <summary>The merge itself is fine, and the status then shows too much rather than too little</summary>
+    [Fact]
+    public async Task AMergeSucceedsWithoutARecord()
+    {
+        await Merge();
+        await Edit(Alice);
+        Directory.CreateDirectory(RecordFile + ".tmp");
+
+        (await Merge()).Should().Be(SyncJobStatusEnum.Success);
+
         (await Pending()).Should().Be(1);
     }
 }

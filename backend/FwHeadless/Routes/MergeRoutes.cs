@@ -129,6 +129,7 @@ public static class MergeRoutes
         IProjectLookupService projectLookupService,
         ProjectSnapshotService projectSnapshotService,
         SnapshotAtCommitService snapshotAtCommitService,
+        IServiceProvider services,
         IOptions<FwHeadlessConfig> config,
         // required: the snapshot is the merge base, so it must come from a fixed commit, not the live CRDT copy,
         // which harmony syncs and lexicon API writes change at any time
@@ -153,6 +154,10 @@ public static class MergeRoutes
         }
 
         var fwDataProject = config.Value.GetFwDataProject(projectId);
+        // Before the snapshot, so that the sync status shows too much rather than too little if this stops in between
+        var crdtDbContextFactory = services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>();
+        if (await SentToFieldWorks.AtCommit(crdtDbContextFactory, commitId, preserveAllFieldWorksCommits) is { } sentToFieldWorks)
+            await sentToFieldWorks.Write(fwDataProject);
         if (!await projectSnapshotService.RegenerateProjectSnapshotAtCommit(snapshotAtCommitService, fwDataProject, commitId, preserveAllFieldWorksCommits))
         {
             return TypedResults.NotFound($"Commit {commitId} not found");
@@ -177,8 +182,10 @@ public static class MergeRoutes
         if (jobStatus == SyncJobStatus.Running) return TypedResults.Ok(ProjectSyncStatus.Syncing);
         if (syncHostedService.IsJobQueuedOrRunning(projectId)) return TypedResults.Ok(ProjectSyncStatus.QueuedToSync);
         var project = await projectContextFromId.FindCrdtProject(projectId);
+        var sentToFieldWorks = project is null ? null : await SentToFieldWorks.Read(FwHeadlessConfig.GetFwDataProject(project));
+        var lastMerge = project is null ? null : ProjectSnapshotService.LastSuccessfulSync(FwHeadlessConfig.GetFwDataProject(project));
         // Before the server's, so that commits that arrive in between count as pending
-        var localCrdtCommits = project is null ? null : await LocalCommits.Read(project, harmonyConfig);
+        var localCrdtCommits = project is null ? null : await LocalCommits.Read(project, harmonyConfig, countAfter: lastMerge);
         if (localCrdtCommits is null)
         {
             // 404 only means "project doesn't exist"; if we don't know the status, then it hasn't synced before and is therefore ready to sync
@@ -203,8 +210,13 @@ public static class MergeRoutes
         var fwDataProject = config.Value.GetFwDataProject(lexboxProject.Code, projectId);
         var pendingHgCommits = srService.PendingCommitCountIncoming(fwDataProject, lexboxProject.Code); // NOT awaited here so that this long-running task can run in parallel with others
 
-        var crdtCommitsOnServer = await lexBoxDb.Set<ServerCommit>().CountAsync(c => c.ProjectId == projectId);
-        var pendingCrdtCommits = crdtCommitsOnServer - localCrdtCommits.Count;
+        var crdtCommitsOnServer = await lexBoxDb.CrdtCommits(projectId).GroupBy(c => c.ClientId)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count);
+        var pendingCrdtCommits = crdtCommitsOnServer.Values.Sum() - localCrdtCommits.CountByClient.Values.Sum();
+        if (sentToFieldWorks is not null)
+            pendingCrdtCommits = sentToFieldWorks.CountPending(crdtCommitsOnServer, localCrdtCommits.CountByClient);
+        else if (lastMerge is not null) // by a version that didn't record it. This misses only commits that arrived here with an older date.
+            pendingCrdtCommits = Math.Max(0, pendingCrdtCommits) + localCrdtCommits.CountAfter;
 
         var lastHgCommitDate = lexboxProject.LastCommit;
 

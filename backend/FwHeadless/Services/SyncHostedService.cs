@@ -11,6 +11,7 @@ using LcmCrdt.RemoteSync;
 using LcmCrdt.Utils;
 using LexCore.Sync;
 using LexCore.Utils;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
@@ -328,6 +329,8 @@ public class SyncWorker(
         }
 
         var projectSnapshot = await projectSnapshotService.GetProjectSnapshot(fwdataApi.Project);
+        var crdtDbContextFactory = services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>();
+        var commitsBefore = await SentToFieldWorks.CommitIds(crdtDbContextFactory);
         var result = projectSnapshot is null
             ? await syncService.Import(miniLcmApi, fwdataApi)
             : await syncService.Sync(miniLcmApi, fwdataApi, projectSnapshot);
@@ -380,6 +383,7 @@ public class SyncWorker(
         */
         logger.LogInformation("Regenerating project snapshot");
         await projectSnapshotService.RegenerateProjectSnapshot(miniLcmApi, fwdataApi.Project, keepBackup: false);
+        await RecordSentToFieldWorks(fwDataProject, crdtDbContextFactory, commitsBefore);
 
         /*
         Push new changes to Harmony (changes that came from FW)
@@ -391,6 +395,19 @@ public class SyncWorker(
 
         activity?.SetStatus(ActivityStatusCode.Ok, "Sync finished");
         return new SyncJobResult(result);
+    }
+
+    private async Task RecordSentToFieldWorks(FwDataProject fwDataProject, IDbContextFactory<LcmCrdtDbContext> crdtDbContextFactory, HashSet<Guid> commitsBefore)
+    {
+        try
+        {
+            await (await SentToFieldWorks.AfterMerge(crdtDbContextFactory, commitsBefore)).Write(fwDataProject);
+        }
+        catch (Exception e)
+        {
+            // Only the sync status needs it. With the old record that shows too much, which the next merge corrects.
+            logger.LogWarning(e, "Failed to record what FieldWorks has now");
+        }
     }
 
     protected virtual async Task<FwDataMiniLcmApi> SetupFwData(FwDataProject fwDataProject, string projectCode)
