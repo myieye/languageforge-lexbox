@@ -26,7 +26,7 @@ public class RandomLab(World w, int seed)
             {
                 TableMedia.NoUpload = _random.Next(2) == 0; TableMedia.Unresolved = _random.Next(2) == 0;
                 foreach (var device in World.Devices) await w.Lite(device, async (api, s) => { for (var i = _random.Next(1, 6); i > 0; i--) await LiteOp(device, api, s); return 0; });
-                if (_random.Next(3) > 0) w.Fw(FwOp);
+                if (_random.Next(3) > 0) { var known = _added.ToHashSet(); w.Fw(FwOp); if (_added.Except(known).FirstOrDefault(t => !File.ReadAllText(w.FwFile).Contains(t)) is { } notWritten) Fail("not written by FieldWorks: " + notWritten); }
                 if (_random.Next(3) == 0) await w.Exchange(Pick(World.Devices));
                 _log.Add("sync"); await w.Exchange(); await w.SyncServer(); await w.SyncServer(); var again = await w.SyncServer(); await w.Exchange();
                 if (again is not { Crdt: 0, FwData: 0 }) Fail($"not done: {again}");
@@ -34,9 +34,9 @@ public class RandomLab(World w, int seed)
             }
             TableMedia.NoUpload = TableMedia.Unresolved = false;
             await w.SyncServer(); await w.SyncServer(); await w.Exchange(); await Check();
-            Console.WriteLine($"seed {seed} ok, {_added.Count} things");
+            Console.WriteLine($"seed {seed} ok, {_added.Count} things" + (Environment.GetEnvironmentVariable("LAB_LOG") is null ? "" : "\n  " + string.Join("\n  ", _log)));
         }
-        catch (Exception e) { Console.WriteLine($"<<<<< seed {seed}: {e.ToString()[..Math.Min(900, e.ToString().Length)]}\n  " + string.Join("\n  ", _log)); }
+        catch (Exception e) { w.Commits($"{seed}-{DateTime.Now:HHmmss}"); Console.WriteLine($"<<<<< seed {seed}: {e.ToString()[..Math.Min(9000, e.ToString().Length)]}\n  " + string.Join("\n  ", _log)); }
     }
 
     private static void Fail(string what) => throw new InvalidOperationException(what);
@@ -45,7 +45,7 @@ public class RandomLab(World w, int seed)
     {
         var lite = await w.Crdt("srv");
         foreach (var d in World.Devices) if (await w.Crdt(d) != lite) Fail(d + " differs from the server");
-        var gone = _added.Where(t => !lite.Contains(t)).ToArray(); if (gone.Length > 0) Fail("gone from Lite: " + string.Join(", ", gone));
+        var gone = _added.Where(t => !lite.Contains(t)).ToArray(); if (gone.Length > 0) Fail($"gone from Lite: {string.Join(", ", gone)}; in the file: {string.Join(", ", gone.Where(File.ReadAllText(w.FwFile).Contains))}{string.Concat(gone.Select(w.Commits))}");
         var fw = File.ReadAllText(w.FwFile);
         gone = [.. _added.Where(t => !t.StartsWith("comment") && !fw.Contains(t))]; if (gone.Length > 0) Fail("gone from .fwdata: " + string.Join(", ", gone));
         var senses = (await w.FwEntries()).SelectMany(e => e.Senses).SelectMany(s => s.Pictures.Select(p => p.Id)).ToArray();

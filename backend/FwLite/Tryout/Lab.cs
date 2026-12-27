@@ -38,6 +38,8 @@ public class World(string root, string name, Func<string, ServiceProvider> servi
             var t = new World(root, "_template", services);
             await t.CreateTemplate(seed);
         }
+        // Or a pooled connection reads the deleted database of the world before this one
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
         foreach (var file in Directory.EnumerateFiles(Template, "*", SearchOption.AllDirectories))
         {
@@ -107,10 +109,16 @@ public class World(string root, string name, Func<string, ServiceProvider> servi
     public void Fw(Action<LcmCache> act)
     {
         Use();
-        using var sp = services(Path.Combine(root, "none"));
-        using var cache = sp.GetRequiredService<IProjectLoader>().LoadCache(Project);
-        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => act(cache));
-        cache.ActionHandlerAccessor.Commit();
+        var before = File.ReadAllText(FwFile);
+        object? ui;
+        using (var sp = services(Path.Combine(root, "none")))
+        {
+            using var cache = sp.GetRequiredService<IProjectLoader>().LoadCache(Project);
+            ui = cache.ServiceLocator.GetInstance(typeof(SIL.LCModel.ILcmUI));
+            NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => act(cache));
+            cache.ActionHandlerAccessor.Commit();
+        }
+        if (File.ReadAllText(FwFile) == before && ui?.GetType().GetProperty("SaveError")?.GetValue(ui) is { } error) Console.WriteLine("  <<<<< not saved: " + error);
     }
 
     /// <summary>In the FieldWorks project itself, as FW Lite opens it on the desktop</summary>
@@ -172,6 +180,18 @@ public class World(string root, string name, Func<string, ServiceProvider> servi
             Threads = (await api.Threads()).OrderBy(t => t.Id),
             Reversal = (await api.GetReversalEntries().ToArrayAsync()).OrderBy(t => t.Id),
         }, Json));
+
+    /// <summary>Keeps the files to look into</summary>
+    public string Commits(string text)
+    {
+        foreach (var file in Directory.EnumerateFiles(_dir, "*", SearchOption.AllDirectories))
+        {
+            var to = Path.Combine(root, "failed-" + text, Path.GetRelativePath(_dir, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(file, to, true);
+        }
+        return "";
+    }
 
     public async Task<Entry[]> FwEntries()
     {

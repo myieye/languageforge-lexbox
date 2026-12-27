@@ -15,6 +15,13 @@ public static class WorldCli
             case "check": await w.Remember(); await w.Check(); break;
             case "show": await w.Show(a[0], a[1..]); break;
             case "json": Console.WriteLine(await w.Crdt(a[0])); break;
+            case "fwloop":
+                for (var i = 0; i < 60; i++)
+                {
+                    var t = "loop" + i; w.Fw(c => Fw(c, ["note", "maji", t]));
+                    if (!File.ReadAllText(w.FwFile).Contains(t)) Console.WriteLine($"{i}: not in the file");
+                }
+                break;
             case "fw": w.Fw(c => Fw(c, a)); break;
             default: throw new ArgumentException(step);
         }

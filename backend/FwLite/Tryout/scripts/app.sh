@@ -1,8 +1,6 @@
 #!/bin/bash
-# start vite and the web host on own ports with own data
-. /tmp/claude-0/-home-user/d8b712f2-56db-58d8-9eaa-ba47d4e268d4/scratchpad/env.sh
-T=$S/tryout
-export FwLite__DevAssetsPort=5391 Analytics__Enabled=false ASPNETCORE_ENVIRONMENT=Development FwLiteWeb__OpenBrowser=false \
- FwLiteWeb__LogFileName=$T/fw-lite-web.log LcmCrdt__ProjectPath=$T/crdt FwDataBridge__ProjectsFolder=$T/fw Auth__CacheFileName=$T/auth/msal.json
-if [ "$1" = vite ]; then cd $W/frontend/viewer; exec node_modules/.bin/vite; fi
-cd $W/backend/FwLite/FwLiteWeb; exec dotnet run --no-build --no-launch-profile -- --urls http://localhost:5390
+# app.sh <device A|B> <port>
+D=/tmp/claude-0/t3; W=$D/worlds/ui
+export PATH=/root/.dotnet:$PATH DOTNET_ROOT=/root/.dotnet TZ=Europe/Vienna ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:$2 FwLite__DevAssetsPort=5491 FwLiteWeb__OpenBrowser=false Analytics__Enabled=false LcmCrdt__ProjectPath=$W/$1 FwDataBridge__ProjectsFolder=${FW:-$W/fwcopy$1} FwLiteWeb__LogFileName=$D/log$1.txt Auth__CacheFileName=$D/auth/$1.json FwLite__OfferMergingInCrdtProjects=true
+mkdir -p $W/fwcopy$1
+cd /home/user/wt/lab3/backend/FwLite/FwLiteWeb; exec dotnet bin/Debug/net11.0/linux-x64/FwLiteWeb.dll

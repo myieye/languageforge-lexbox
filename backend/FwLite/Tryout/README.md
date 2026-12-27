@@ -7,3 +7,10 @@ Uses the combined app the way a person would, and runs the real FieldWorks sync 
 - `frontend/viewer/tryout/`: Playwright scripts for the scenarios, run with node.
 
 Only generated projects and sena-3. Switch analytics off before starting the app.
+
+## Merging words, with the screens
+
+- `Tryout.dll world ui create|sync|check|show|fw ...` (`WorldCli.cs`): one step at a time, beside two running apps with the folders `worlds/ui/A` and `worlds/ui/B`. Each needs `FwLite__OfferMergingInCrdtProjects=true`.
+- `POST /api/test/lab/lab-exchange?db=<srv/lab.sqlite>` syncs an app with the stand-in for the server and tells its screens, as a real sync does.
+- `frontend/viewer/tryout/t1.mjs` to `t9.mjs`, with `lib3.mjs`. `TRYOUT_ROOT` needs `media/` (photo.png, photo2.png, tone.wav) and `templates/` (liblcm's NewLangProj.fwdata and lists).
+- `lab chosen`: every choice of custom texts, with a sync after each merge. `lab random <seed> <count>`.
