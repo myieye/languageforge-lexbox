@@ -1,0 +1,300 @@
+using System.Collections.Concurrent;
+using System.Xml.Linq;
+using FwDataMiniLcmBridge.Api;
+using FwHeadless.Services;
+using FwLiteProjectSync.Tests;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using LexCore.Sync;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
+using MiniLcm.Media;
+using MiniLcm.Models;
+using MiniLcm.Validators;
+using SIL.LCModel.Core.Cellar;
+using Testing.FwHeadless.Services;
+using Xunit.Abstractions;
+
+namespace SyncChecks.Simulator;
+
+/// <summary>
+/// The histories of <see cref="RandomMergeSyncTests"/>, but FwHeadless' own SyncWorker syncs them. It is interrupted at any point,
+/// and its next syncs have to recover: they finish a merge that was saved to FieldWorks, and forget any other.
+/// Only Send/Receive, the connection to Lexbox and media are fake, see <see cref="SyncSimulation"/>.
+/// To run other seeds, set MERGE_RECOVERY_SEEDS, for example to 100-199.
+/// </summary>
+public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplate template, ITestOutputHelper output)
+    : RandomMergeSyncTestsBase(fixture, output), IClassFixture<SyncSimulationTemplate>
+{
+    private SyncSimulation _simulation = null!;
+    private AsyncServiceScope _lexbox;
+    private CrdtMiniLcmApi? _crdt;
+    private FwDataMiniLcmApi? _fwData;
+    /// <summary>Until the sync in progress is killed. Null if it isn't.</summary>
+    private int? _writesLeft;
+    /// <summary>What FieldWorks users can't edit now without a conflict that the real Send/Receive has to solve</summary>
+    private HashSet<Guid> _changedByUnsentMerge = [];
+    /// <summary>
+    /// Words that FieldWorks has merged or deleted, or whose meanings it has, while Lite can't know it. What Lite adds to them then goes with them,
+    /// as if another Lite device had merged them. That has nothing to do with interrupted syncs.
+    /// </summary>
+    private HashSet<Guid> _goneWithoutLiteKnowing = [];
+
+    [Fact]
+    public Task NothingIsLost() => RunSeeds(withDeletes: false);
+
+    [Fact]
+    public Task WithDeletes_BothSidesAreTheSame() => RunSeeds(withDeletes: true);
+
+    /// <summary>Several at once, each in projects of its own</summary>
+    private async Task RunSeeds(bool withDeletes)
+    {
+        var range = (Environment.GetEnvironmentVariable("MERGE_RECOVERY_SEEDS") ?? "1-6").Split('-').Select(int.Parse).ToArray();
+        var failures = new ConcurrentBag<string>();
+        await Parallel.ForEachAsync(Enumerable.Range(range[0], range[^1] - range[0] + 1), new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, async (seed, _) =>
+        {
+            var history = new RandomMergeRecoveryTests(Fixture, template, output);
+            try
+            {
+                await history.RunHistory(seed, withKills: true, withDeletes);
+                output.WriteLine($"Seed {seed} passed:\n{history.History}\n");
+            }
+            catch (Exception e)
+            {
+                failures.Add($"Seed {seed}:\n{history.History}\n{e}\n");
+            }
+            await history.DisposeAsync();
+        });
+        output.WriteLine(string.Join('\n', failures));
+        failures.Should().BeEmpty();
+    }
+
+    // A history starts its own simulation
+    public override Task InitializeAsync() => Task.CompletedTask;
+
+    public override async Task DisposeAsync()
+    {
+        if (_simulation is null) return;
+        await CloseLexbox();
+        _fwData = null;
+        await _simulation.DisposeAsync();
+        _simulation = null!;
+    }
+
+    protected override FwDataMiniLcmApi FwData => _fwData ??= OpenFieldWorks();
+    protected override CrdtMiniLcmApi Crdt => _crdt ?? throw new InvalidOperationException("Lexbox isn't open");
+    protected override IServiceProvider CrdtServices => _lexbox.ServiceProvider;
+
+    private FwDataMiniLcmApi OpenFieldWorks()
+    {
+        var api = _simulation.OpenInFieldWorks();
+        api.ReadCustomFieldValues = true;
+        return api;
+    }
+
+    private async Task OpenLexbox()
+    {
+        (_lexbox, _crdt) = await _simulation.OpenInLexbox();
+        // Comments need an author
+        await CrdtServices.GetRequiredService<CurrentProjectService>().UpdateLastUser("Test", "test");
+    }
+
+    private async Task CloseLexbox()
+    {
+        if (_crdt is null) return;
+        _crdt = null;
+        await _lexbox.DisposeAsync();
+    }
+
+    protected override async Task StartHistory()
+    {
+        _simulation = await template.StartSimulation(services => services.AddScoped<MiniLcmApiValidationWrapperFactory>(sp =>
+            new KillingFactory(sp.GetRequiredService<MiniLcmValidators>(), () => _writesLeft-- <= 0 ? throw _simulation.Kill() : false)));
+        _writesLeft = null;
+        _changedByUnsentMerge = [];
+        _goneWithoutLiteKnowing = [];
+        await OpenLexbox();
+        foreach (var word in new[] { _simulation.LiteWord, _simulation.FieldWorksWord }) await FwData.DeleteEntry(word.EntryId);
+    }
+
+    protected override async Task Import() => await Sync();
+
+    protected override MediaUri NewMediaUri()
+    {
+        var id = NewId();
+        _simulation.MediaFiles[id] = $"LinkedFiles/Pictures/{id}.png";
+        return new(id, _simulation.Config.MediaFileAuthority);
+    }
+
+    private async Task FieldWorksSends()
+    {
+        if (_fwData is null) return;
+        await _simulation.SendFromFieldWorks(_fwData);
+        _fwData = null;
+    }
+
+    /// <summary>Returns null if the sync was killed</summary>
+    private async Task<SyncJobResult?> TrySync(bool onlyHarmony = false)
+    {
+        await FieldWorksSends();
+        try
+        {
+            return await _simulation.SyncUnlessKilled(onlyHarmony);
+        }
+        finally
+        {
+            _writesLeft = null;
+            await CloseLexbox();
+            await OpenLexbox();
+        }
+    }
+
+    protected override async Task<SyncResult> Sync()
+    {
+        _simulation.LexboxIsDown = false;
+        _simulation.Hub.NextFault = null;
+        _simulation.NextCrash = null;
+        _simulation.Hub.BeforeNextSend = null;
+        _simulation.DuringNextMerge = null;
+        var result = await TrySync();
+        result!.Status.Should().Be(SyncJobStatusEnum.Success, result.Error);
+        _changedByUnsentMerge = [];
+        _goneWithoutLiteKnowing = [];
+        return result.SyncResult!;
+    }
+
+    protected override async Task NextSyncShouldDoNothing()
+    {
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+        PendingMergeService.Exists(_simulation.FwDataProject).Should().BeFalse();
+    }
+
+    protected override async Task KilledSync(bool withDeletes)
+    {
+        for (var i = Random.Next(1, 4); i > 0; i--)
+        {
+            await InterruptedSync(withDeletes);
+            for (var edits = Random.Next(3); edits > 0; edits--)
+            {
+                if (Random.Next(2) == 0) await LiteDoesSomething(withDeletes);
+                else await FieldWorksDoesSomething(withDeletes);
+            }
+            switch (Random.Next(8))
+            {
+                case 0:
+                    Log("FwHeadless starts");
+                    if (!PendingMergeService.Exists(_simulation.FwDataProject)) await _simulation.StartFwHeadless();
+                    break;
+                case 1:
+                    Log($"Harmony sync: {(await TrySync(onlyHarmony: true))?.Status}");
+                    break;
+                case 2 when Directory.Exists(_simulation.FwDataProject.ProjectFolder):
+                    Log("FwHeadless loses its repository");
+                    // The merge is gone from FwData then, or everybody has it
+                    await FieldWorksSends();
+                    _simulation.DeleteRepo();
+                    _changedByUnsentMerge = [];
+                    break;
+            }
+        }
+    }
+
+    private async Task InterruptedSync(bool withDeletes)
+    {
+        string interruption;
+        var losesLexbox = false;
+        switch (Random.Next(4))
+        {
+            case 0:
+                _writesLeft = Random.Next(1, 30);
+                interruption = $"killed after {_writesLeft} writes";
+                break;
+            case 1:
+                _simulation.NextCrash = Pick(Enum.GetValues<Testing.FwHeadless.Services.CrashPoint>());
+                interruption = $"killed {_simulation.NextCrash}";
+                break;
+            case 2:
+                _simulation.Hub.NextFault = Pick(Enum.GetValues<SendReceiveFault>());
+                interruption = $"Send/Receive: {_simulation.Hub.NextFault}";
+                break;
+            default:
+                _simulation.LoseLexboxAfterUpload = Random.Next(2) == 0;
+                losesLexbox = !_simulation.LoseLexboxAfterUpload;
+                interruption = $"Lexbox is down {(losesLexbox ? "before" : "after")} the upload";
+                break;
+        }
+        Log($"sync, {interruption}");
+        var liteEdits = Random.Next(3) == 0;
+        _simulation.DuringNextMerge = async () =>
+        {
+            _simulation.LexboxIsDown = losesLexbox;
+            await NoteWhatIsGone();
+            if (!liteEdits) return;
+            Log("  during the merge:");
+            await LiteDoesSomething(withDeletes);
+        };
+        if (Random.Next(3) == 0)
+        {
+            _simulation.Hub.BeforeNextSend = () => Task.Run(async () =>
+            {
+                Log("  during the Send/Receive:");
+                NoteUnsentMerge();
+                await FieldWorksDoesSomething(withDeletes);
+                await FieldWorksSends();
+            }).GetAwaiter().GetResult();
+        }
+        SyncJobResult? result;
+        try
+        {
+            result = await TrySync();
+        }
+        finally
+        {
+            _simulation.LexboxIsDown = _simulation.LoseLexboxAfterUpload = false;
+        }
+        Log($"  {result?.Status.ToString() ?? "killed"}{(PendingMergeService.Exists(_simulation.FwDataProject) ? ", a merge is pending" : "")}");
+        NoteUnsentMerge();
+        if (!PendingMergeService.Exists(_simulation.FwDataProject)) _goneWithoutLiteKnowing = [];
+    }
+
+    protected override bool MayEdit(IMiniLcmApi api, Entry entry) => api == _fwData
+        ? !_changedByUnsentMerge.Contains(entry.Id)
+        : !_goneWithoutLiteKnowing.Contains(entry.Id) && !entry.Senses.Any(s => _goneWithoutLiteKnowing.Contains(s.Id));
+
+    private async Task NoteWhatIsGone()
+    {
+        var before = await _simulation.Snapshot();
+        var ids = Objects(await File.ReadAllTextAsync(_simulation.FwDataProject.FilePath)).Keys.ToHashSet();
+        _goneWithoutLiteKnowing = [.. before.Entries.SelectMany(e => e.Senses.Select(s => s.Id).Append(e.Id)).Where(id => !ids.Contains(id))];
+    }
+
+    /// <summary>
+    /// Every word that a merge has changed which only FwHeadless' own FwData has, and every word that is linked to one.
+    /// Whether such edits survive depends on how Chorus merges, which <see cref="FakeHgHub"/> doesn't do like the real one.
+    /// </summary>
+    private void NoteUnsentMerge()
+    {
+        _changedByUnsentMerge = [];
+        var file = _simulation.FwDataProject.FilePath;
+        if (!File.Exists(file)) file = Path.ChangeExtension(file, "tmp");
+        if (!File.Exists(file)) return;
+        var (ours, theirs) = (Objects(File.ReadAllText(file)), Objects(_simulation.Hub.ServerFwData));
+        var links = new[] { ours, theirs }.SelectMany(objects => objects)
+            .Where(o => (string)o.Value.Attribute("class")! is "LexEntry" or "LexSense" or "LexEntryRef" or "LexExampleSentence" or "CmPicture" or "MoStemAllomorph" or "MoStemMsa")
+            .SelectMany(o => o.Value.Descendants("objsur").Select(link => (From: o.Key, To: (Guid)link.Attribute("guid")!)))
+            .Where(link => ClassOf(link.To) is "LexEntry" or "LexSense" or "LexEntryRef" or "LexExampleSentence" or "CmPicture" or "MoStemAllomorph" or "MoStemMsa")
+            .SelectMany(link => new[] { link, (From: link.To, To: link.From) })
+            .ToLookup(link => link.From, link => link.To);
+        var toVisit = new Stack<Guid>(ours.Keys.Union(theirs.Keys).Where(id =>
+            ours.GetValueOrDefault(id)?.ToString(SaveOptions.DisableFormatting) != theirs.GetValueOrDefault(id)?.ToString(SaveOptions.DisableFormatting)));
+        while (toVisit.TryPop(out var id))
+        {
+            if (!_changedByUnsentMerge.Add(id)) continue;
+            foreach (var linked in links[id]) toVisit.Push(linked);
+        }
+
+        string? ClassOf(Guid id) => (string?)(ours.GetValueOrDefault(id) ?? theirs.GetValueOrDefault(id))?.Attribute("class");
+    }
+
+    private static Dictionary<Guid, XElement> Objects(string fwdata) => XDocument.Parse(fwdata).Root!.Elements("rt").ToDictionary(rt => (Guid)rt.Attribute("guid")!);
+}

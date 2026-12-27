@@ -2,6 +2,8 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- As in SyncChecks. RandomMergeRecoveryTests takes twice as long without it. -->
+    <ServerGarbageCollector>true</ServerGarbageCollector>
     <Mercurial4ChorusDestDir>$(MSBuildProjectDirectory)</Mercurial4ChorusDestDir>
   </PropertyGroup>
   <ItemGroup>
@@ -11,6 +13,7 @@
     </PackageReference>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Moq" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">
       <PrivateAssets>all</PrivateAssets>
@@ -30,6 +33,12 @@
     <ProjectReference Include="..\SyncChecks.csproj" />
     <!-- The server under test. Its output holds chorusmerge too, which has to be beside Chorus. -->
     <ProjectReference Include="..\..\..\FwHeadless\FwHeadless.csproj" Aliases="global,FwHeadlessProject" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- For RandomMergeRecoveryTests: the real SyncWorker without Mercurial, which is much faster than HeadlessServer -->
+    <Compile Include="..\..\..\Testing\FwHeadless\Services\SyncSimulation.cs" LinkBase="Recovery" />
+    <Compile Include="..\..\..\Testing\FwHeadless\Services\FakeHgHub.cs" LinkBase="Recovery" />
+    <Compile Include="..\..\..\Testing\FwHeadless\Services\SyncWorkerTestHarness.cs" LinkBase="Recovery" />
   </ItemGroup>
   <ItemGroup>
     <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />

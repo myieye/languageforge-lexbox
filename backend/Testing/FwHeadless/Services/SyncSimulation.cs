@@ -87,7 +87,7 @@ public sealed class SyncSimulationTemplate : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    internal async Task<SyncSimulation> StartSimulation()
+    internal async Task<SyncSimulation> StartSimulation(Action<IServiceCollection>? configureServices = null)
     {
         var folder = Directory.CreateTempSubdirectory("sync-simulation-");
         var synced = Path.Combine(Folder.FullName, "synced");
@@ -95,7 +95,7 @@ public sealed class SyncSimulationTemplate : IAsyncLifetime
             Directory.CreateDirectory(Path.Combine(folder.FullName, Path.GetRelativePath(synced, directory)));
         foreach (var file in Directory.GetFiles(synced, "*", SearchOption.AllDirectories))
             File.Copy(file, Path.Combine(folder.FullName, Path.GetRelativePath(synced, file)));
-        var simulation = new SyncSimulation(this, folder);
+        var simulation = new SyncSimulation(this, folder) { ConfigureServices = configureServices };
         // the copied folder belongs to a repository that this simulation's hub doesn't know yet
         simulation.Hub.CheckOut(simulation.FwDataProject);
         return simulation;
@@ -138,6 +138,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     private readonly CrdtProject _lexboxProject = new("lexbox", Path.Combine(folder.FullName, "lexbox.sqlite"));
     private ServiceProvider? _lexboxServices;
+    private ServiceProvider? _fieldWorksServices;
 
     public FakeHgHub Hub { get; } = new(template.InitialFwData);
     public Guid ProjectId => template.ProjectId;
@@ -153,6 +154,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         ProjectStorageRoot = folder.FullName,
         MediaFileAuthority = "media.test"
     };
+
+    /// <summary>Replaces services of FwHeadless</summary>
+    public Action<IServiceCollection>? ConfigureServices { get; init; }
 
     /// <summary>Where the next sync that gets there is killed</summary>
     public CrashPoint? NextCrash { get; set; }
@@ -203,8 +207,14 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         if (_killed) throw new SimulatedCrashException();
         if (NextCrash != point) return;
         NextCrash = null;
+        throw Kill();
+    }
+
+    /// <summary>For kills at other places than a <see cref="CrashPoint"/>: throw this there</summary>
+    public SimulatedCrashException Kill()
+    {
         _killed = true;
-        throw new SimulatedCrashException();
+        return new SimulatedCrashException();
     }
 
     private ServiceProvider LexboxServices => _lexboxServices ??= BuildServices();
@@ -212,6 +222,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     public async ValueTask DisposeAsync()
     {
         if (_lexboxServices is not null) await _lexboxServices.DisposeAsync();
+        if (_fieldWorksServices is not null) await _fieldWorksServices.DisposeAsync();
         // Pooled connections keep the files open. Release just those, because ClearAllPools breaks tests that run in parallel.
         foreach (var file in folder.EnumerateFiles("*.sqlite", SearchOption.AllDirectories))
         {
@@ -266,7 +277,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         {
             return await Sync(onlyHarmony);
         }
-        catch (SimulatedCrashException)
+        catch (Exception e) when (e is SimulatedCrashException || _killed)
         {
             return null;
         }
@@ -386,6 +397,40 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         customText.Value = gloss;
         return document.Declaration + Environment.NewLine + document;
     });
+
+    private FwDataProject FieldWorksProject => new("fw", Path.Combine(folder.FullName, "fieldworks"));
+
+    /// <summary>What a FieldWorks user has after a Send/Receive. To edit it as liblcm does, and then <see cref="SendFromFieldWorks"/>.</summary>
+    public FwDataMiniLcmApi OpenInFieldWorks()
+    {
+        if (_fieldWorksServices is null)
+        {
+            var services = new ServiceCollection().AddTestFwDataBridge(mockProjectLoader: false);
+            services.AddSingleton<IMediaAdapter>(new FilesTable(this));
+            _fieldWorksServices = services.BuildServiceProvider();
+        }
+        Directory.CreateDirectory(FieldWorksProject.ProjectFolder);
+        File.WriteAllText(FieldWorksProject.FilePath, Hub.ServerFwData);
+        return _fieldWorksServices.GetRequiredService<FwDataFactory>().GetFwDataMiniLcmApi(FieldWorksProject, false);
+    }
+
+    /// <summary>Closes the project too. Nobody else may have sent anything since <see cref="OpenInFieldWorks"/>.</summary>
+    public async Task SendFromFieldWorks(FwDataMiniLcmApi api)
+    {
+        api.Save();
+        await CloseInFieldWorks();
+        var fwdata = await File.ReadAllTextAsync(FieldWorksProject.FilePath);
+        Hub.EditInFieldWorks(_ => fwdata);
+    }
+
+    public Task CloseInFieldWorks() => _fieldWorksServices!.GetRequiredService<FwDataFactory>().CloseProjectAsync(FieldWorksProject);
+
+    /// <summary>What <see cref="InLexbox"/> has, open for longer</summary>
+    public async Task<(AsyncServiceScope Scope, CrdtMiniLcmApi Api)> OpenInLexbox()
+    {
+        var scope = LexboxServices.CreateAsyncScope();
+        return (scope, (CrdtMiniLcmApi)await scope.ServiceProvider.OpenCrdtProject(_lexboxProject));
+    }
 
     private HarmonySyncScheduler FakeScheduler()
     {
@@ -517,6 +562,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         SyncWorkerTestHarness.AddFakeMedia(services, Config, ProjectId, Hub, _ => MediaSyncs++);
         services.AddScoped<CrdtSyncService>(sp => new FakeLexboxSync(this, sp.GetRequiredService<DataModel>(),
             isUpload: sp.GetRequiredService<CurrentProjectService>().Project.DbPath != ServerProject.DbPath));
+        ConfigureServices?.Invoke(services);
         return services.BuildServiceProvider(validateScopes: true);
     }
 

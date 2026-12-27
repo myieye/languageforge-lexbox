@@ -21,7 +21,7 @@ public class MiniLcmApiValidationWrapperFactory(MiniLcmValidators validators) : 
     /// so it must accept morph type changes that users can't make here,
     /// and write what only FieldWorks may change.
     /// </summary>
-    public IMiniLcmApi CreateForSync(IMiniLcmApi api)
+    public virtual IMiniLcmApi CreateForSync(IMiniLcmApi api)
     {
         return new MiniLcmApiValidationWrapper(api, validators, isSync: true);
     }

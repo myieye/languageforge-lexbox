@@ -75,7 +75,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
 
     public SyncWorkerTestHarness()
     {
-        var projectStorageRoot = Path.Combine(Path.GetTempPath(), nameof(SyncWorkerTests), Guid.NewGuid().ToString());
+        var projectStorageRoot = Path.Combine(Path.GetTempPath(), nameof(SyncWorkerTestHarness), Guid.NewGuid().ToString());
         Directory.CreateDirectory(projectStorageRoot);
 
         Config = new FwHeadlessConfig

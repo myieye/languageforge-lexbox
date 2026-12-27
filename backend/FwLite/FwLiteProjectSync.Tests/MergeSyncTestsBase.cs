@@ -19,8 +19,10 @@ namespace FwLiteProjectSync.Tests;
 public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<SyncFixture>, IAsyncLifetime
 {
     protected SyncFixture Fixture { get; } = fixture;
-    protected FwDataMiniLcmApi FwData => Fixture.FwDataApi;
-    protected CrdtMiniLcmApi Crdt => Fixture.CrdtApi;
+    protected virtual FwDataMiniLcmApi FwData => Fixture.FwDataApi;
+    protected virtual CrdtMiniLcmApi Crdt => Fixture.CrdtApi;
+    /// <summary>Of the project that <see cref="Crdt"/> is in</summary>
+    protected virtual IServiceProvider CrdtServices => Fixture.Services;
     protected Dictionary<Guid, string> Names { get; } = [];
 
     public virtual async Task InitializeAsync()
@@ -30,7 +32,7 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
         await Fixture.Services.GetRequiredService<CurrentProjectService>().UpdateLastUser("Test", "test");
     }
 
-    public async Task DisposeAsync()
+    public virtual async Task DisposeAsync()
     {
         foreach (var entry in await FwData.GetAllEntries().ToArrayAsync()) await FwData.DeleteEntry(entry.Id);
         foreach (var entry in await Crdt.GetAllEntries().ToArrayAsync()) await Crdt.DeleteEntry(entry.Id);
@@ -67,8 +69,10 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
     protected async Task AddPicture(IMiniLcmApi api, string sense, string picture)
     {
         var entryId = await EntryOf(api, sense);
-        await api.CreatePicture(entryId, Id(sense), new() { Id = New(picture), MediaUri = new MediaUri(Guid.NewGuid(), "localhost"), Caption = { { "en", new RichString(picture, "en") } } });
+        await api.CreatePicture(entryId, Id(sense), new() { Id = New(picture), MediaUri = NewMediaUri(), Caption = { { "en", new RichString(picture, "en") } } });
     }
+
+    protected virtual MediaUri NewMediaUri() => new(Guid.NewGuid(), "localhost");
 
     protected Task Comment(string subject, string name) => Crdt.CreateCommentThread(
         new() { Id = New(name), SubjectId = Id(subject), SubjectType = char.IsUpper(subject[0]) ? SubjectType.Entry : SubjectType.Sense },
@@ -143,13 +147,13 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
         await Fixture.Services.GetRequiredService<ProjectSnapshotService>().GetProjectSnapshot(FwData.Project)
         ?? throw new InvalidOperationException("no snapshot");
 
-    protected async Task Import()
+    protected virtual async Task Import()
     {
         await Fixture.SyncService.Import(Crdt, FwData);
         await Fixture.RegenerateAndGetSnapshot();
     }
 
-    protected async Task<SyncResult> Sync()
+    protected virtual async Task<SyncResult> Sync()
     {
         var result = await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
         await Fixture.RegenerateAndGetSnapshot();
@@ -168,6 +172,12 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
         var shown = await Show(FwData);
         (await Show(Crdt)).Should().Be(shown, "FieldWorks has this");
         SyncTests.AssertSnapshotsAreEquivalent(await FwData.TakeProjectSnapshot(), await Crdt.TakeProjectSnapshot());
+        await NextSyncShouldDoNothing();
+        return shown;
+    }
+
+    protected virtual async Task NextSyncShouldDoNothing()
+    {
         var dryRun = await Fixture.SyncService.SyncDryRun(Crdt, FwData, await SavedSnapshot());
         using (new AssertionScope())
         {
@@ -175,7 +185,6 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
             dryRun.FwDataDryRunRecords.Should().BeEmpty("the next sync has nothing to do");
         }
         (await Sync()).Should().Be(new SyncResult(0, 0));
-        return shown;
     }
 
     /// <summary>For example <c>A(a1:e+p a2) B() B>A B~a1</c>: B is a complex form of A and a variant of a1</summary>
@@ -193,7 +202,7 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
         string ShowSense(Sense s) => Name(s.Id) + string.Concat(s.ExampleSentences.Select(e => ":" + Name(e.Id))) + string.Concat(s.Pictures.Select(p => "+" + Name(p.Id)));
     }
 
-    protected async Task<T?> Latest<T>(string name) where T : class => await Fixture.Services.GetRequiredService<DataModel>().GetLatest<T>(Id(name));
+    protected async Task<T?> Latest<T>(string name) where T : class => await CrdtServices.GetRequiredService<DataModel>().GetLatest<T>(Id(name));
 
     protected async Task<string?> SubjectOf(string thread) => await Latest<CommentThread>(thread) is { DeletedAt: null } t ? Names[t.SubjectId] : null;
 
