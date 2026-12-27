@@ -101,10 +101,13 @@
 
   eventBus.onEntryUpdated((id) => {
     if (id !== entryId) return;
-    void miniLcmApi.getEntry(id).then(refreshed => {
+    void miniLcmApi.getEntry(id).then(async refreshed => {
       if (id !== entryId) return; // entryId may have changed mid-fetch
-      if (refreshed) setEntry(refreshed);
-      else void onGone(id);
+      if (!refreshed) return onGone(id);
+      // Someone else undid the merge
+      const typed = undoingMerge ? undefined : takeUnsavedEdit();
+      if (typed) refreshed = await saveHandler.handleSave(() => miniLcmApi.updateEntry(typed.before, typed.after));
+      if (id === entryId) setEntry(refreshed);
     });
   });
 
@@ -126,12 +129,26 @@
     }
   }
 
+  /** What was typed when the entry was merged already */
+  function takeUnsavedEdit(): {before: IEntry, after: IEntry} | undefined {
+    if (!unsavedEdit || !entry || !latestPersistedSnapshot) return undefined;
+    unsavedEdit = false;
+    return {before: latestPersistedSnapshot as IEntry, after: $state.snapshot(entry)};
+  }
+
+  let undoingMerge = false;
   async function undoMerge() {
     const id = entryId;
-    const typed = unsavedEdit && entry && latestPersistedSnapshot
-      ? {before: latestPersistedSnapshot as IEntry, after: $state.snapshot(entry)}
-      : undefined;
-    await mergeUndo.undo(id);
+    const typed = takeUnsavedEdit();
+    undoingMerge = true;
+    try {
+      await mergeUndo.undo(id);
+    } catch (e) {
+      unsavedEdit = !!typed;
+      throw e;
+    } finally {
+      undoingMerge = false;
+    }
     if (typed) await saveHandler.handleSave(() => miniLcmApi.updateEntry(typed.before, typed.after));
     const restored = await miniLcmApi.getEntry(id);
     if (id === entryId) setEntry(restored);

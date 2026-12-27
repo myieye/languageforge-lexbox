@@ -291,6 +291,27 @@ test.describe('when something changes meanwhile', () => {
     await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
   });
 
+  test('text typed in a word that was merged away is saved when somebody else undoes the merge', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"] [contenteditable="true"]').first();
+    await note.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+
+    await page.evaluate((goes) => window.__PLAYWRIGHT_UTILS__.demoApi.undoMergeEntries(goes), GOES);
+    await expect(alert).toBeHidden();
+    await expect(page.getByText('Ask again. Soon.').first()).toBeVisible();
+    await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
+  });
+
   test('an old link to a merged word leads to the other one', async ({page}) => {
     await start(page);
     await page.evaluate(async ([stays, goes]) => {
