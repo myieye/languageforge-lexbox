@@ -1,0 +1,5 @@
+import json
+r=json.load(open('out-crdt1/reports/mutation-report.json')); d=json.load(open('resD.json'))
+pri='AddSemanticDomainChange ReplaceSemanticDomainChange AddPublicationChange ReplacePublicationChange AddComplexFormTypeChange SetPartOfSpeechChange CreateSenseChange UpdateTranslationChange RemoveTranslationChange AddTranslationChange SetMainPublicationChange CreatePublicationChange UpdateSensePictureChange ReorderSensePictureChange RemoveSensePictureChange CreateSensePictureChange MoveSenseToEntryChange MoveExampleSentenceToSenseChange CreateWritingSystemChange CreateMorphTypeChange CreateExampleSentenceChange CreateEntryChange SetFirstTranslationIdChange JsonPatchExampleSentenceChange RemovePublicationChange RemoveComplexFormTypeChange RemoveSemanticDomainChange SetOrderChange'.split()
+out=[m['id'] for p in pri for f,x in r['files'].items() if f.endswith('/'+p+'.cs') for m in x['mutants'] if m['status'] in('Survived','NoCoverage') and not m['mutatorName'].startswith('String') and m['id'] not in d]
+open('idsD2.txt','w').write('\n'.join(out)); print(len(out),len(d))

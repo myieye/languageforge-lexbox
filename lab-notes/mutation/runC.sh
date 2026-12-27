@@ -1,0 +1,2 @@
+cd /tmp/claude-0/-home-user/57d8fce8-206e-555a-9d32-b1e97576f2f5/scratchpad/mut
+SLOTS=2 nice python3 run.py dll/MiniLcm.dll idsC.txt resC.json 'FullyQualifiedName~.VariantSyncTests&FullyQualifiedName!~Random|FullyQualifiedName~AddedWritingSystemSyncTests|FullyQualifiedName~EntryMoveSyncTests|FullyQualifiedName~MoveSubsense||FullyQualifiedName~SyncTests.ALink|FullyQualifiedName~SyncTests.ALoop|FullyQualifiedName~CustomFieldSync|FullyQualifiedName~SyncTests.CanSyncMany|FullyQualifiedName~EmptyNameSync' 400 >> runC.log 2>&1

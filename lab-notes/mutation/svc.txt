@@ -1,0 +1,283 @@
+## CrdtFwdataProjectSyncService.cs {'Survived': 134, 'CompileError': 18}
+12 S 29 Boolean mutati | true => false
+13 S 35 Block removal  | { => {}
+15 S 41 Boolean mutati | true => false
+16 S 45 Block removal  | { => {}
+20 S 53 String mutatio | "CrdtApi must be of type CrdtMiniLcmApi to sync." => ""
+23 S 55 String mutatio | "FwdataApi must be of type FwDataMiniLcmApi to sync." => ""
+24 S 56 Equality mutat | crdt.ProjectData.FwProjectId != fwdata.ProjectId => crdt.ProjectData.FwProjectId == fwdata.ProjectId
+26 S 58 Statement muta | activity?.SetStatus(ActivityStatusCode.Error, $"Project id mismatch, CRDT Id: {crdt.ProjectData.FwProjectId},  => ;
+27 S 58 String mutatio | $"Project id mismatch, CRDT Id: {crdt.ProjectData.FwProjectId}, FWData Id: {fwdata.ProjectId}" => $""
+29 S 59 String mutatio | $"Project id mismatch, CRDT Id: {crdt.ProjectData.FwProjectId}, FWData Id: {fwdata.ProjectId}" => $""
+30 S 66 LogicalNotExpr | !dryRun => dryRun
+31 S 66 Statement muta | fwdata.StopAutoSave(); => ;
+32 S 67 Boolean mutati | true => false
+33 S 72 Equality mutat | hasSyncedSuccessfully != (projectSnapshot is not null) => hasSyncedSuccessfully == (projectSnapshot is not null)
+34 S 72 Equality mutat | projectSnapshot is not null => projectSnapshot is null
+36 S 74 Statement muta | activity?.SetStatus(ActivityStatusCode.Error, "Project sync state does not match presence of snapshot."); => ;
+37 S 74 String mutatio | "Project sync state does not match presence of snapshot." => ""
+39 S 75 String mutatio | "Project sync state does not match presence of snapshot." => ""
+40 S 78 Statement muta | await VerifyWritingSystemCodes(crdtApi, fwdata, projectSnapshot); => ;
+41 S 80 Conditional (t | dryRun ? await crdtProjectsService.OpenTempProjectCopy(crdt.Project) : null => (true?await crdtProjectsService.OpenTempProjectCopy(crdt.Project) :null)
+42 S 80 Conditional (f | dryRun ? await crdtProjectsService.OpenTempProjectCopy(crdt.Project) : null => (false?await crdtProjectsService.OpenTempProjectCopy(crdt.Project) :null)
+43 S 81 Negate express | dryRun => !(dryRun)
+45 S 85 String mutatio | "crdtCopy must be defined in a dryRun" => ""
+46 S 94 Negate express | dryRun => !(dryRun)
+47 S 95 Block removal  | { => {}
+48 S 101 Equality mutat | projectSnapshot is not null => projectSnapshot is null
+50 S 107 Statement muta | await CrdtRepairs.SyncMissingTranslationIds(projectSnapshot.Entries, fwdata, crdt); => ;
+51 S 112 Equality mutat | projectSnapshot.MorphTypes is null or [] => projectSnapshot.MorphTypes is not null or []
+53 S 113 Block removal  | { => {}
+54 S 119 Conditional (t | projectSnapshot is null => (true?await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount) :await SyncInternal(crdt
+55 S 119 Conditional (f | projectSnapshot is null => (false?await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount) :await SyncInternal(crd
+56 S 119 Equality mutat | projectSnapshot is null => projectSnapshot is not null
+57 S 122 Arithmetic mut | syncResult.CrdtChanges + repairedLinks => syncResult.CrdtChanges - repairedLinks
+58 S 124 LogicalNotExpr | !dryRun => dryRun
+60 S 126 Equality mutat | beforeSave is not null => beforeSave is null
+61 S 126 Statement muta | await beforeSave(); => ;
+62 S 127 Statement muta | fwdata.Save(); => ;
+63 S 131 Statement muta | LogRecordedRun(crdtApi, "crdt"); => ;
+64 S 131 String mutatio | "crdt" => ""
+65 S 132 Statement muta | LogRecordedRun(fwdataApi, "fwdata"); => ;
+66 S 132 String mutatio | "fwdata" => ""
+68 S 145 Conditional (t | projectSnapshot is null ? [] : Codes(projectSnapshot.WritingSystems).ToHashSet() => (true?[] :Codes(projectSnapshot.WritingSystems).ToHashSet())
+69 S 145 Conditional (f | projectSnapshot is null ? [] : Codes(projectSnapshot.WritingSystems).ToHashSet() => (false?[] :Codes(projectSnapshot.WritingSystems).ToHashSet())
+70 S 145 Equality mutat | projectSnapshot is null => projectSnapshot is not null
+72 S 148 Negate express | fwCodes.Contains(code) => !(fwCodes.Contains(code))
+73 S 148 Statement muta | continue; => ;
+74 S 149 Linq method mu | allFwCodes.FirstOrDefault => allFwCodes.First
+75 S 149 Logical mutati | c != code && c.Equals(code, StringComparison.OrdinalIgnoreCase) => c != code || c.Equals(code, StringComparison.OrdinalIgnoreCase)
+76 S 149 Equality mutat | c != code => c == code
+77 S 150 Logical mutati | otherCapitals is null && fwdataApi.HasSettingsForWritingSystem(code) => otherCapitals is null || fwdataApi.HasSettingsForWritingSystem(code)
+78 S 150 Negate express | otherCapitals is null && fwdataApi.HasSettingsForWritingSystem(code) => !(otherCapitals is null && fwdataApi.HasSettingsForWritingSystem(code))
+79 S 150 Equality mutat | otherCapitals is null => otherCapitals is not null
+80 S 150 Statement muta | continue; => ;
+81 S 152 Null coalescin | otherCapitals ?? IetfLanguageTag.Canonicalize(code) => IetfLanguageTag.Canonicalize(code)
+82 S 154 Logical mutati | syncedCodes.Contains(code) && !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase) => syncedCodes.Contains(code) || !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase)
+83 S 154 Negate express | syncedCodes.Contains(code) && !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase) => !(syncedCodes.Contains(code) && !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase))
+84 S 154 LogicalNotExpr | !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase) => fwCode.Equals(code, StringComparison.OrdinalIgnoreCase)
+85 S 154 Statement muta | continue; => ;
+86 S 155 Equality mutat | fwCode != code => fwCode == code
+87 S 155 Statement muta | throw new WritingSystemCodeException(code, fwCode); => ;
+89 S 165 Linq method mu | Codes(synced).Except => Codes(synced).Concat
+90 S 165 Equality mutat | IetfLanguageTag.Canonicalize(code) != code => IetfLanguageTag.Canonicalize(code) == code
+91 S 166 Object initial | new WritingSystems => new WritingSystems {}
+92 S 168 LogicalNotExpr | !removed.Contains(ws.WsId.Code) => removed.Contains(ws.WsId.Code)
+93 S 169 LogicalNotExpr | !removed.Contains(ws.WsId.Code) => removed.Contains(ws.WsId.Code)
+94 S 173 Linq method mu | all.Vernacular.Concat => all.Vernacular.Except
+96 S 177 Statement muta | await miniLcmImport.ImportProject(crdtApi, fwdataApi, entryCount); => ;
+98 S 200 AddAssignmentE | crdtChanges += await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtA => crdtChanges -= await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataW
+99 S 201 AddAssignmentE | crdtChanges += await KeepFwDataDefaults(currentFwDataWritingSystems, crdtApi) => crdtChanges -= await KeepFwDataDefaults(currentFwDataWritingSystems, crdtApi)
+100 S 206 AddAssignmentE | crdtChanges += await PublicationSync.Sync(projectSnapshot.Publications, currentFwDataPublications, crdtApi) => crdtChanges -= await PublicationSync.Sync(projectSnapshot.Publications, currentFwDataPubli
+101 S 207 AddAssignmentE | fwdataChanges += await PublicationSync.Sync(currentFwDataPublications, await crdtApi.GetPublications().ToArray => fwdataChanges -= await PublicationSync.Sync(currentFwDataPublications, await crdtApi.GetPu
+102 S 210 AddAssignmentE | crdtChanges += await PartOfSpeechSync.Sync(projectSnapshot.PartsOfSpeech, currentFwDataPartsOfSpeech, crdtApi) => crdtChanges -= await PartOfSpeechSync.Sync(projectSnapshot.PartsOfSpeech, currentFwDataPar
+103 S 211 AddAssignmentE | fwdataChanges += await PartOfSpeechSync.Sync(currentFwDataPartsOfSpeech, await crdtApi.GetPartsOfSpeech().ToAr => fwdataChanges -= await PartOfSpeechSync.Sync(currentFwDataPartsOfSpeech, await crdtApi.Get
+104 S 214 AddAssignmentE | crdtChanges += await SemanticDomainSync.Sync(projectSnapshot.SemanticDomains, currentFwDataSemanticDomains, cr => crdtChanges -= await SemanticDomainSync.Sync(projectSnapshot.SemanticDomains, currentFwDat
+105 S 215 AddAssignmentE | fwdataChanges += await SemanticDomainSync.Sync(currentFwDataSemanticDomains, await crdtApi.GetSemanticDomains( => fwdataChanges -= await SemanticDomainSync.Sync(currentFwDataSemanticDomains, await crdtApi
+106 S 218 AddAssignmentE | crdtChanges += await ComplexFormTypeSync.Sync(projectSnapshot.ComplexFormTypes, currentFwDataComplexFormTypes, => crdtChanges -= await ComplexFormTypeSync.Sync(projectSnapshot.ComplexFormTypes, currentFwD
+107 S 219 AddAssignmentE | fwdataChanges += await ComplexFormTypeSync.Sync(currentFwDataComplexFormTypes, await crdtApi.GetComplexFormTyp => fwdataChanges -= await ComplexFormTypeSync.Sync(currentFwDataComplexFormTypes, await crdtA
+108 S 222 AddAssignmentE | crdtChanges += await VariantTypeSync.Sync( => crdtChanges -= await VariantTypeSync.Sync(             WithTypesAddedOnBothSides(projectSn
+109 S 226 AddAssignmentE | fwdataChanges += await VariantTypeSync.Sync(currentFwDataVariantTypes, currentCrdtVariantTypes, fwdataApi) => fwdataChanges -= await VariantTypeSync.Sync(currentFwDataVariantTypes, currentCrdtVariantT
+110 S 229 AddAssignmentE | crdtChanges += await MorphTypeSync.Sync(projectSnapshot.MorphTypes, currentFwDataMorphTypes, crdtApi) => crdtChanges -= await MorphTypeSync.Sync(projectSnapshot.MorphTypes, currentFwDataMorphType
+111 S 230 AddAssignmentE | fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync( => fwdataChanges -= await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphT
+112 S 238 Statement muta | UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNever => ;
+113 S 240 AddAssignmentE | crdtChanges += await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries) => crdtChanges -= await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries)
+114 S 242 AddAssignmentE | crdtChanges += repeatedMerges => crdtChanges -= repeatedMerges
+115 S 247 Linq method mu | currentFwDataVariantTypes.Concat => currentFwDataVariantTypes.Except
+116 S 248 AddAssignmentE | crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes), merg => crdtChanges -= await EntrySync.SyncFull(WithoutOtherVariantTypes(mergedSyncedEntries, know
+117 S 251 Statement muta | await RemoveDeletedReferences(crdtEntries, crdtApi); => ;
+118 S 253 Statement muta | customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries); => ;
+119 S 255 AddAssignmentE | crdtChanges += merged.CrdtChanges => crdtChanges -= merged.CrdtChanges
+120 S 256 AddAssignmentE | fwdataChanges += merged.FwDataChanges => fwdataChanges -= merged.FwDataChanges
+121 S 258 Statement muta | UnresolvedMedia.UseFwDataValues(crdtEntries, merged.FwData, fwdata); => ;
+122 S 261 AddAssignmentE | fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes), => fwdataChanges -= await EntrySync.SyncFull(WithoutOtherVariantTypes(merged.FwData, crdtVari
+123 S 268 Statement muta | reversalEntry.SenseIds.RemoveAll(id => !crdtSenseIds.Contains(id)); => ;
+124 S 268 LogicalNotExpr | !crdtSenseIds.Contains(id) => crdtSenseIds.Contains(id)
+125 S 269 AddAssignmentE | crdtChanges += await ReversalEntrySync.Sync(fwDataReversalEntries.Entries, fwDataReversalEntries.UnreadIds.ToH => crdtChanges -= await ReversalEntrySync.Sync(fwDataReversalEntries.Entries, fwDataReversalE
+128 S 284 Statement muta | entry.ComplexFormTypes.RemoveAll(t => !complexFormTypeIds.Contains(t.Id)); => ;
+129 S 284 LogicalNotExpr | !complexFormTypeIds.Contains(t.Id) => complexFormTypeIds.Contains(t.Id)
+130 S 285 Statement muta | entry.PublishIn.RemoveAll(p => !publicationIds.Contains(p.Id)); => ;
+131 S 285 LogicalNotExpr | !publicationIds.Contains(p.Id) => publicationIds.Contains(p.Id)
+133 S 297 Equality mutat | e.VariantOf.Count > 0 => e.VariantOf.Count < 0
+134 S 297 Equality mutat | e.VariantOf.Count > 0 => e.VariantOf.Count >= 0
+135 S 298 Equality mutat | fwDataEntries.Count == 0 => fwDataEntries.Count != 0
+137 S 302 LogicalNotExpr | !fwDataEntries.TryGetValue(entry.Id, out var fwDataEntry) => fwDataEntries.TryGetValue(entry.Id, out var fwDataEntry)
+139 S 306 LogicalNotExpr | !crdtLinks.TryGetValue(fwDataLink.Ends(), out var crdtLink) => crdtLinks.TryGetValue(fwDataLink.Ends(), out var crdtLink)
+140 S 306 Statement muta | continue; => ;
+141 S 307 Logical mutati | links.TryGetValue(fwDataLink.Ends(), out var synced) && synced.MaybeId == crdtLink.MaybeId => links.TryGetValue(fwDataLink.Ends(), out var synced) || synced.MaybeId == crdtLink.MaybeId
+142 S 307 Negate express | links.TryGetValue(fwDataLink.Ends(), out var synced) && synced.MaybeId == crdtLink.MaybeId => !(links.TryGetValue(fwDataLink.Ends(), out var synced) && synced.MaybeId == crdtLink.Maybe
+143 S 307 Equality mutat | synced.MaybeId == crdtLink.MaybeId => synced.MaybeId != crdtLink.MaybeId
+144 S 307 Statement muta | continue; => ;
+145 S 315 Block removal  | { => {}
+147 S 324 Conditional (t | e.VariantOf.Concat(e.Variants).All(v => v.Types.All(t => types.Contains(t.Id))) => (true?e :e with { VariantOf = [.. e.VariantOf.Select(Filtered)], Variants = [.. e.Variants
+148 S 324 Conditional (f | e.VariantOf.Concat(e.Variants).All(v => v.Types.All(t => types.Contains(t.Id))) => (false?e :e with { VariantOf = [.. e.VariantOf.Select(Filtered)], Variants = [.. e.Variant
+149 S 324 Linq method mu | e.VariantOf.Concat(e.Variants).All => e.VariantOf.Concat(e.Variants).Any
+150 S 324 Linq method mu | e.VariantOf.Concat => e.VariantOf.Except
+151 S 324 Linq method mu | v.Types.All => v.Types.Any
+153 S 338 Arithmetic mut | await Keep(fwData.Vernacular, crdt.Vernacular) + await Keep(fwData.Analysis, crdt.Analysis) => await Keep(fwData.Vernacular, crdt.Vernacular) - await Keep(fwData.Analysis, crdt.Analysis
+155 S 342 Linq method mu | all.FirstOrDefault => all.First
+156 S 342 Linq method mu | shown.Any => shown.All
+157 S 342 Equality mutat | other.WsId == ws.WsId => other.WsId != ws.WsId
+158 S 343 Logical mutati | first is null || first == all[0] => first is null && first == all[0]
+159 S 343 Negate express | first is null || first == all[0] => !(first is null || first == all[0])
+160 S 343 Equality mutat | first is null => first is not null
+161 S 343 Equality mutat | first == all[0] => first != all[0]
+162 S 344 Statement muta | await crdtApi.MoveWritingSystem(first.WsId, first.Type, new BetweenPosition<WritingSystemId?>(null, all[0].WsI => ;
+166 S 354 Statement muta | logger.LogInformation($"Dry run {type} record: {dryRunRecord.Method} {dryRunRecord.Description}"); => ;
+167 S 354 String mutatio | $"Dry run {type} record: {dryRunRecord.Method} {dryRunRecord.Description}" => $""
+168 S 357 Statement muta | logger.LogInformation($"Dry run {type} changes: {recorder.RunRecords.Count}"); => ;
+169 S 357 String mutatio | $"Dry run {type} changes: {recorder.RunRecords.Count}" => $""
+171 S 366 Conditional (t | entry.Senses.Any(HasDeletedPartOfSpeech) => (true?entry with { Senses = [.. entry.Senses.Select(ClearIfDeleted)] } :entry)
+172 S 366 Conditional (f | entry.Senses.Any(HasDeletedPartOfSpeech) => (false?entry with { Senses = [.. entry.Senses.Select(ClearIfDeleted)] } :entry)
+173 S 366 Linq method mu | entry.Senses.Any => entry.Senses.All
+176 S 370 LogicalNotExpr | !partOfSpeechIds.Contains(id) => partOfSpeechIds.Contains(id)
+178 S 374 LogicalNotExpr | !HasDeletedPartOfSpeech(sense) => HasDeletedPartOfSpeech(sense)
+179 S 383 Block removal  | { => {}
+## CrdtRepairs.cs {'CompileError': 30, 'Survived': 26}
+211 S 67 Logical mutati | t.Id == Guid.Empty => t.Id == Guid.Empty             && (t.Id == snapshotExample.DefaultFirstTranslationId && fw
+212 S 67 Equality mutat | t.Id == Guid.Empty => t.Id != Guid.Empty
+213 S 68 Logical mutati | t.Id == snapshotExample.DefaultFirstTranslationId && fwDataExample.Translations.All(f => f.Id != t.Id) => t.Id == snapshotExample.DefaultFirstTranslationId || fwDataExample.Translations.All(f => f
+214 S 68 Equality mutat | t.Id == snapshotExample.DefaultFirstTranslationId => t.Id != snapshotExample.DefaultFirstTranslationId
+215 S 68 Linq method mu | fwDataExample.Translations.All => fwDataExample.Translations.Any
+216 S 68 Equality mutat | f.Id != t.Id => f.Id == t.Id
+217 S 73 Linq method mu | snapshotExample.Translations.All => snapshotExample.Translations.Any
+218 S 73 Equality mutat | s.Id != f.Id => s.Id == f.Id
+219 S 77 Statement muta | Match(pair => pair.Snapshot); => ;
+220 S 79 Statement muta | Match(pair => pair.Crdt); => ;
+221 S 85 Equality mutat | candidates.Count == 0 => candidates.Count != 0
+223 S 88 Logical mutati | crdtTranslation is null || ExampleSentenceSync.HaveSameText(snapshotTranslation, crdtTranslation) => crdtTranslation is null && ExampleSentenceSync.HaveSameText(snapshotTranslation, crdtTrans
+224 S 88 Negate express | crdtTranslation is null || ExampleSentenceSync.HaveSameText(snapshotTranslation, crdtTranslation) => !(crdtTranslation is null || ExampleSentenceSync.HaveSameText(snapshotTranslation, crdtTra
+225 S 88 Equality mutat | crdtTranslation is null => crdtTranslation is not null
+226 S 88 Statement muta | continue; => ;
+227 S 89 Statement muta | snapshotExample.Translations.Remove(snapshotTranslation); => ;
+228 S 90 Statement muta | matches.Add((snapshotTranslation, crdtTranslation, Guid.NewGuid())); => ;
+231 S 99 Conditional (t | translation is null ? null : candidates.Find(f => ExampleSentenceSync.HaveSameText(translation, f)) => (true?null :candidates.Find(f => ExampleSentenceSync.HaveSameText(translation, f)))
+232 S 99 Conditional (f | translation is null ? null : candidates.Find(f => ExampleSentenceSync.HaveSameText(translation, f)) => (false?null :candidates.Find(f => ExampleSentenceSync.HaveSameText(translation, f)))
+233 S 99 Equality mutat | translation is null => translation is not null
+234 S 100 Equality mutat | fwData is null => fwData is not null
+235 S 100 Statement muta | continue; => ;
+236 S 101 Statement muta | matches.Add((pair.Snapshot, pair.Crdt, fwData.Id)); => ;
+237 S 102 Statement muta | candidates.Remove(fwData); => ;
+238 S 103 Statement muta | unmatched.Remove(pair); => ;
+241 S 113 Statement muta | examples.TryAdd(example.Id, example); => ;
+## MiniLcmImport.cs {'CompileError': 6, 'Survived': 15}
+985 S 26 String mutatio | "Project is not a fwdata project" => ""
+987 S 30 Boolean mutati | false => true
+988 S 31 Boolean mutati | true => false
+990 S 38 Statement muta | await ImportProject(crdtApi, fwDataApi, fwDataApi.EntryCount); => ;
+991 S 41 Statement muta | logger.LogInformation("Import of {ProjectName} complete, took {TimeSpend}", => ;
+992 S 41 String mutatio | "Import of {ProjectName} complete, took {TimeSpend}" => ""
+994 S 48 Statement muta | logger.LogError("Import of {ProjectName} failed, deleting project", fwDataProject.Name); => ;
+995 S 48 String mutatio | "Import of {ProjectName} failed, deleting project" => ""
+998 S 56 Statement muta | logger.LogInformation("Importing {Count} entries", entryCount); => ;
+999 S 56 String mutatio | "Importing {Count} entries" => ""
+1000 S 60 Statement muta | await projectImporter.ImportProject(resumableImportTo, await importFrom.TakeProjectSnapshot()); => ;
+1001 S 62 Statement muta | activity?.SetTag("app.import.entries", entryCount); => ;
+1002 S 62 String mutatio | "app.import.entries" => ""
+1003 S 63 Statement muta | logger.LogInformation("Imported {Count} entries", entryCount); => ;
+1004 S 63 String mutatio | "Imported {Count} entries" => ""
+## ProjectSnapshotService.cs {'Survived': 26}
+1093 S 17 LogicalNotExpr | !File.Exists(snapshotPath) => File.Exists(snapshotPath)
+1095 S 27 Statement muta | await SaveProjectSnapshot(project, await TakeProjectSnapshot(crdtApi), keepBackup); => ;
+1097 S 37 Statement muta | await UnresolvedMedia.UseFwDataValues(snapshot.Entries, fwDataApi); => ;
+1098 S 38 Statement muta | await WriteProjectSnapshot(path, snapshot); => ;
+1100 S 46 Statement muta | File.Move(newSnapshotPath, SnapshotPath(project), overwrite: true); => ;
+1101 S 46 Boolean mutati | true => false
+1103 S 51 Equality mutat | crdtApi is not CrdtMiniLcmApi => crdtApi is CrdtMiniLcmApi
+1104 S 52 Statement muta | throw new InvalidOperationException("CrdtApi must be of type CrdtMiniLcmApi to regenerate project snapshot."); => ;
+1105 S 52 String mutatio | "CrdtApi must be of type CrdtMiniLcmApi to regenerate project snapshot." => ""
+1107 S 60 Equality mutat | snapshot is null => snapshot is not null
+1108 S 60 Boolean mutati | false => true
+1109 S 61 Statement muta | await SaveProjectSnapshot(project, snapshot, keepBackup: true); => ;
+1110 S 61 Boolean mutati | true => false
+1111 S 62 Boolean mutati | true => false
+1113 S 71 Logical mutati | keepBackup && File.Exists(snapshotPath) => keepBackup || File.Exists(snapshotPath)
+1114 S 71 Negate express | keepBackup && File.Exists(snapshotPath) => !(keepBackup && File.Exists(snapshotPath))
+1116 S 73 String mutatio | "yyyyMMdd_HHmmss" => ""
+1117 S 76 String mutatio | $"{Path.GetFileNameWithoutExtension(snapshotPath)}_backup_{timestamp}.json" => $""
+1118 S 77 Statement muta | File.Copy(snapshotPath, backupPath); => ;
+1119 S 80 Statement muta | await WriteProjectSnapshot(snapshotPath, projectSnapshot); => ;
+1121 S 91 Statement muta | await JsonSerializer.SerializeAsync(file, projectSnapshot); => ;
+1123 S 97 String mutatio | $"{project.Name}_snapshot.json" => $""
+1125 S 104 LogicalNotExpr | !File.Exists(snapshotPath) => File.Exists(snapshotPath)
+1126 S 104 Boolean mutati | false => true
+1127 S 105 Equality mutat | new FileInfo(snapshotPath).Length > 0 => new FileInfo(snapshotPath).Length < 0
+1128 S 105 Equality mutat | new FileInfo(snapshotPath).Length > 0 => new FileInfo(snapshotPath).Length >= 0
+## UnresolvedMedia.cs {'Survived': 76, 'CompileError': 22}
+1507 S 28 Equality mutat | neverUploaded.Count > 0 => neverUploaded.Count < 0
+1508 S 28 Equality mutat | neverUploaded.Count > 0 => neverUploaded.Count >= 0
+1509 S 28 Negate express | neverUploaded.Count > 0 => !(neverUploaded.Count > 0)
+1510 S 28 Statement muta | UseFwDataValues(snapshotEntries, fwDataEntries, fwDataApi, neverUploaded); => ;
+1513 S 38 LogicalNotExpr | !fwDataObjects.TryGetValue(part.Id, out var fwData) => fwDataObjects.TryGetValue(part.Id, out var fwData)
+1514 S 38 Statement muta | continue; => ;
+1515 S 39 Statement muta | UseFwDataValues(texts, fwDataTexts, fwDataApi, onlyMissing); => ;
+1516 S 40 Statement muta | UseFwDataValues(texts, fwDataTexts, fwDataApi, onlyMissing); => ;
+1523 S 43 CoalesceAssign | singleTextFields ??= fwDataApi.GetCustomFieldDefinitions().ToBlockingEnumerable().Where(f => f.Type == CustomF => singleTextFields = fwDataApi.GetCustomFieldDefinitions().ToBlockingEnumerable().Where(f =>
+1524 S 43 Equality mutat | f.Type == CustomFieldType.SingleText => f.Type != CustomFieldType.SingleText
+1532 S 46 LogicalNotExpr | !fwDataApi.CanResolve(picture.MediaUri) => fwDataApi.CanResolve(picture.MediaUri)
+1533 S 47 Logical mutati | onlyMissing is null || fwData.Picture.MediaUri == MediaUri.NotFound && onlyMissing.Contains(picture.MediaUri.F => onlyMissing is null && fwData.Picture.MediaUri == MediaUri.NotFound && onlyMissing.Contain
+1534 S 47 Equality mutat | onlyMissing is null => onlyMissing is not null
+1535 S 47 Logical mutati | fwData.Picture.MediaUri == MediaUri.NotFound && onlyMissing.Contains(picture.MediaUri.FileId) => fwData.Picture.MediaUri == MediaUri.NotFound || onlyMissing.Contains(picture.MediaUri.File
+1536 S 47 Equality mutat | fwData.Picture.MediaUri == MediaUri.NotFound => fwData.Picture.MediaUri != MediaUri.NotFound
+1538 S 55 Linq method mu | WithParts(e).Any => WithParts(e).All
+1541 S 59 Statement muta | fwDataEntries.Add(fwDataEntry); => ;
+1542 S 61 Statement muta | UseFwDataValues(entries, fwDataEntries, fwDataApi); => ;
+1545 S 65 Logical mutati | part.Texts.SelectMany(t => t.Values).Any(t => IsUnresolved(t.Key, t.Value, fwDataApi)) => part.Texts.SelectMany(t => t.Values).Any(t => IsUnresolved(t.Key, t.Value, fwDataApi))    
+1546 S 65 Linq method mu | part.Texts.SelectMany(t => t.Values).Any => part.Texts.SelectMany(t => t.Values).All
+1547 S 66 Linq method mu | part.RichTexts.SelectMany(t => t).Any => part.RichTexts.SelectMany(t => t).All
+1553 S 71 Linq method mu | customFields.Texts.Values.SelectMany(t => t).Any => customFields.Texts.Values.SelectMany(t => t).All
+1556 S 77 Null coalescin | fwDataCustomFields.Texts.GetValueOrDefault(fieldId) ?? [] => []
+1557 S 77 Null coalescin | fwDataCustomFields.Texts.GetValueOrDefault(fieldId) ?? [] => fwDataCustomFields.Texts.GetValueOrDefault(fieldId)
+1558 S 79 Logical mutati | singleTextFields.Contains(fieldId) && fwDataTexts.Count > 0 => singleTextFields.Contains(fieldId) || fwDataTexts.Count > 0
+1559 S 79 Equality mutat | fwDataTexts.Count > 0 => fwDataTexts.Count < 0
+1560 S 79 Equality mutat | fwDataTexts.Count > 0 => fwDataTexts.Count >= 0
+1561 S 80 Logical mutati | isTaken && onlyMissing is not null => isTaken || onlyMissing is not null
+1562 S 80 Negate express | isTaken && onlyMissing is not null => !(isTaken && onlyMissing is not null)
+1563 S 80 Equality mutat | onlyMissing is not null => onlyMissing is null
+1564 S 80 Statement muta | continue; => ;
+1565 S 81 Statement muta | UseFwDataValues(texts, fwDataTexts, fwDataApi, onlyMissing); => ;
+1566 S 82 Equality mutat | texts.Count > 0 => texts.Count < 0
+1567 S 82 Equality mutat | texts.Count > 0 => texts.Count >= 0
+1568 S 82 Negate express | texts.Count > 0 => !(texts.Count > 0)
+1569 S 82 Statement muta | continue; => ;
+1570 S 84 Negate express | isTaken => !(isTaken)
+1571 S 85 Statement muta | customFields.Texts.Remove(fieldId); => ;
+1574 S 94 Logical mutati | text == fwDataText || !IsUnresolved(ws, text, fwDataApi) => text == fwDataText && !IsUnresolved(ws, text, fwDataApi)
+1575 S 94 Negate express | text == fwDataText || !IsUnresolved(ws, text, fwDataApi) => !(text == fwDataText || !IsUnresolved(ws, text, fwDataApi))
+1576 S 94 Equality mutat | text == fwDataText => text != fwDataText
+1577 S 94 LogicalNotExpr | !IsUnresolved(ws, text, fwDataApi) => IsUnresolved(ws, text, fwDataApi)
+1578 S 94 Statement muta | continue; => ;
+1579 S 95 Logical mutati | onlyMissing is not null && (hasFwDataText || !onlyMissing.Contains(new MediaUri(text).FileId)) => onlyMissing is not null || (hasFwDataText || !onlyMissing.Contains(new MediaUri(text).File
+1580 S 95 Negate express | onlyMissing is not null && (hasFwDataText || !onlyMissing.Contains(new MediaUri(text).FileId)) => !(onlyMissing is not null && (hasFwDataText || !onlyMissing.Contains(new MediaUri(text).Fi
+1581 S 95 Equality mutat | onlyMissing is not null => onlyMissing is null
+1582 S 95 Logical mutati | hasFwDataText || !onlyMissing.Contains(new MediaUri(text).FileId) => hasFwDataText && !onlyMissing.Contains(new MediaUri(text).FileId)
+1583 S 95 LogicalNotExpr | !onlyMissing.Contains(new MediaUri(text).FileId) => onlyMissing.Contains(new MediaUri(text).FileId)
+1584 S 95 Statement muta | continue; => ;
+1585 S 96 Negate express | hasFwDataText => !(hasFwDataText)
+1586 S 97 Statement muta | texts.Remove(ws); => ;
+1589 S 106 Logical mutati | text.Equals(fwDataText) || !IsUnresolved(ws, text, fwDataApi) => text.Equals(fwDataText) && !IsUnresolved(ws, text, fwDataApi)
+1590 S 106 Negate express | text.Equals(fwDataText) || !IsUnresolved(ws, text, fwDataApi) => !(text.Equals(fwDataText) || !IsUnresolved(ws, text, fwDataApi))
+1591 S 106 LogicalNotExpr | !IsUnresolved(ws, text, fwDataApi) => IsUnresolved(ws, text, fwDataApi)
+1592 S 106 Statement muta | continue; => ;
+1593 S 107 Logical mutati | onlyMissing is not null && (hasFwDataText || !onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId)) => onlyMissing is not null || (hasFwDataText || !onlyMissing.Contains(new MediaUri(text.GetPl
+1594 S 107 Negate express | onlyMissing is not null && (hasFwDataText || !onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId)) => !(onlyMissing is not null && (hasFwDataText || !onlyMissing.Contains(new MediaUri(text.Get
+1595 S 107 Equality mutat | onlyMissing is not null => onlyMissing is null
+1596 S 107 Logical mutati | hasFwDataText || !onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId) => hasFwDataText && !onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId)
+1597 S 107 LogicalNotExpr | !onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId) => onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId)
+1598 S 107 Statement muta | continue; => ;
+1599 S 108 Negate express | hasFwDataText => !(hasFwDataText)
+1600 S 109 Statement muta | texts.Remove(ws); => ;
+1601 S 114 Logical mutati | ws.IsAudio && !string.IsNullOrEmpty(text) && !fwDataApi.CanResolve(new MediaUri(text)) => ws.IsAudio && !string.IsNullOrEmpty(text) || !fwDataApi.CanResolve(new MediaUri(text))
+1602 S 114 Logical mutati | ws.IsAudio && !string.IsNullOrEmpty(text) => ws.IsAudio || !string.IsNullOrEmpty(text)
+1603 S 114 LogicalNotExpr | !string.IsNullOrEmpty(text) => string.IsNullOrEmpty(text)
+1604 S 114 String mutatio | string.IsNullOrEmpty(text) => (text!=null)
+1605 S 114 String mutatio | string.IsNullOrEmpty(text) => (text!="")
+1606 S 114 LogicalNotExpr | !fwDataApi.CanResolve(new MediaUri(text)) => fwDataApi.CanResolve(new MediaUri(text))
+1607 S 118 Logical mutati | text.Spans.Count == 1 && IsUnresolved(ws, text.GetPlainText(), fwDataApi) => text.Spans.Count == 1 || IsUnresolved(ws, text.GetPlainText(), fwDataApi)
+1608 S 118 Equality mutat | text.Spans.Count == 1 => text.Spans.Count != 1
+1610 S 124 Statement muta | yield return new(entry.Id, [entry.LexemeForm, entry.CitationForm], [entry.LiteralMeaning, entry.Note], CustomF => ;
+1612 S 127 Statement muta | yield return new(sense.Id, [sense.Gloss], [sense.Definition], CustomFields: sense.CustomFields); => ;
+1613 S 128 Statement muta | yield return new(picture.Id, [], [picture.Caption], picture); => ;
+1615 S 131 Statement muta | yield return new(example.Id, [], [example.Sentence], CustomFields: example.CustomFields); => ;
+1616 S 132 Statement muta | yield return new(translation.Id, [], [translation.Text]); => ;
+Counter({'CompileError': 419, 'Survived': 277})

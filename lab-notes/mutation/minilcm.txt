@@ -1,0 +1,323 @@
+## BoolDiff.cs {'Survived': 1, 'NoCoverage': 3}
+2122 S 9 Equality mutat | before != after => before == after
+2123 N 9 Statement muta | yield return new Operation<T>("replace", $"/{path}", null, after); => ;
+2124 N 9 String mutatio | "replace" => ""
+2125 N 9 String mutatio | $"/{path}" => $""
+## ComplexFormTypeSync.cs {'Killed': 8, 'Survived': 3}
+2131 S 24 Conditional (f | updateObjectInput is null ? 0 : 1 => (false?0 :1)
+2134 S 30 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<ComplexFormType>(nameof(ComplexFormType.N => ;
+2135 S 33 Equality mutat | patchDocument.Operations.Count == 0 => patchDocument.Operations.Count != 0
+## CustomFieldDefinitionSync.cs {'NoCoverage': 5}
+2141 N 9 Block removal  | { => {}
+2143 N 17 Statement muta | await api.CreateCustomFieldDefinition(definition); => ;
+2145 N 23 Statement muta | await api.DeleteCustomFieldDefinition(definition.Id); => ;
+2147 N 29 Equality mutat | before == after => before != after
+2148 N 30 Statement muta | await api.UpdateCustomFieldDefinition(after); => ;
+## CustomFieldValuesSync.cs {'Survived': 1, 'NoCoverage': 1}
+2150 S 11 Equality mutat | texts.Length == 0 => texts.Length != 0
+2151 N 12 Statement muta | await api.SetCustomFieldTexts<T>(entryId, objectId, texts); => ;
+## DiffCollection.cs {'Killed': 40, 'CompileError': 6, 'NoCoverage': 10, 'Survived': 2}
+2158 N 39 String mutatio | $"{nameof(AddAndGet)} should never be called" => $""
+2161 N 44 String mutatio | $"{nameof(Remove)} should never be called" => $""
+2170 S 83 CoalesceAssign | toRemove ??= [] => toRemove = []
+2188 N 153 String mutatio | $"Unsupported position diff kind {diff.Kind}" => $""
+2197 S 174 PostDecrementE | j-- => j++
+2220 N 240 String mutatio | "Only array diff results are supported" => ""
+2227 N 266 Conditional (t | Previous is null ? null : await map(Previous) => (true?null :await map(Previous))
+2228 N 266 Conditional (f | Previous is null ? null : await map(Previous) => (false?null :await map(Previous))
+2229 N 266 Equality mutat | Previous is null => Previous is not null
+2230 N 267 Conditional (t | Next is null ? null : await map(Next) => (true?null :await map(Next))
+2231 N 267 Conditional (f | Next is null ? null : await map(Next) => (false?null :await map(Next))
+2232 N 267 Equality mutat | Next is null => Next is not null
+## EntrySync.cs {'Survived': 50, 'Killed': 66, 'CompileError': 11, 'NoCoverage': 25}
+2234 S 15 Linq method mu | afterEntries.Any => afterEntries.All
+2241 S 54 Conditional (t | entry.VariantOf.Any(IsToOwnSense) ? entry with { VariantOf = [.. entry.VariantOf.Where(v => !IsToOwnSense(v))] => (true?entry with { VariantOf = [.. entry.VariantOf.Where(v => !IsToOwnSense(v))] } :entry)
+2242 S 54 Conditional (f | entry.VariantOf.Any(IsToOwnSense) ? entry with { VariantOf = [.. entry.VariantOf.Where(v => !IsToOwnSense(v))] => (false?entry with { VariantOf = [.. entry.VariantOf.Where(v => !IsToOwnSense(v))] } :entry
+2243 S 54 Linq method mu | entry.VariantOf.Any => entry.VariantOf.All
+2244 N 54 LogicalNotExpr | !IsToOwnSense(v) => IsToOwnSense(v)
+2247 S 56 Equality mutat | senseOwners.GetValueOrDefault(senseId) == v.VariantEntryId => senseOwners.GetValueOrDefault(senseId) != v.VariantEntryId
+2248 S 59 Conditional (t | entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId)) || entry.ComplexForms.Any(c => entryIds.Contains( => (true?entry with                 {                     Variants = [.. entry.Variants.Where
+2249 S 59 Conditional (f | entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId)) || entry.ComplexForms.Any(c => entryIds.Contains( => (false?entry with                 {                     Variants = [.. entry.Variants.Wher
+2250 S 59 Logical mutati | entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId)) || entry.ComplexForms.Any(c => entryIds.Contains( => entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId)) && entry.ComplexForms.Any(c =
+2251 S 59 Linq method mu | entry.Variants.Any => entry.Variants.All
+2252 S 59 Linq method mu | entry.ComplexForms.Any => entry.ComplexForms.All
+2253 N 62 LogicalNotExpr | !entryIds.Contains(v.VariantEntryId) => entryIds.Contains(v.VariantEntryId)
+2254 N 63 LogicalNotExpr | !entryIds.Contains(c.ComplexFormEntryId) => entryIds.Contains(c.ComplexFormEntryId)
+2256 S 70 Negate express | entry.Components.Concat(entry.ComplexForms).All(c => !Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexF => !(entry.Components.Concat(entry.ComplexForms).All(c => !Moved(c.ComponentSenseId, c.Compon
+2257 S 70 Linq method mu | entry.Components.Concat(entry.ComplexForms).All => entry.Components.Concat(entry.ComplexForms).Any
+2258 S 70 Linq method mu | entry.Components.Concat => entry.Components.Except
+2259 S 70 LogicalNotExpr | !Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId) => Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId)
+2261 N 82 Logical mutati | ReferenceEquals(l.Link, l.Moved) || !alreadyThere.Contains(ComponentKey(l.Moved)) => ReferenceEquals(l.Link, l.Moved) && !alreadyThere.Contains(ComponentKey(l.Moved))
+2262 N 82 LogicalNotExpr | !alreadyThere.Contains(ComponentKey(l.Moved)) => alreadyThere.Contains(ComponentKey(l.Moved))
+2266 S 89 Equality mutat | senseId is not null => senseId is null
+2267 N 89 Equality mutat | owner != entryId => owner == entryId
+2268 N 89 Equality mutat | owner != linkedEntryId => owner == linkedEntryId
+2270 N 93 LogicalNotExpr | !Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId) => Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId)
+2272 S 103 Linq method mu | e.Components.Concat => e.Components.Except
+2273 S 104 Linq method mu | e.VariantOf.Concat => e.VariantOf.Except
+2274 S 106 Equality mutat | i < remaining.Length => i > remaining.Length
+2278 S 109 Logical mutati | before.Components.Concat(before.ComplexForms).All(c => afterLinks.Contains(ComponentKey(c))) => before.Components.Concat(before.ComplexForms).All(c => afterLinks.Contains(ComponentKey(c)
+2279 S 109 Negate express | before.Components.Concat(before.ComplexForms).All(c => afterLinks.Contains(ComponentKey(c))) => !(before.Components.Concat(before.ComplexForms).All(c => afterLinks.Contains(ComponentKey(
+2280 S 109 Linq method mu | before.Components.Concat(before.ComplexForms).All => before.Components.Concat(before.ComplexForms).Any
+2281 S 109 Linq method mu | before.Components.Concat => before.Components.Except
+2282 S 110 Linq method mu | before.VariantOf.Concat(before.Variants).All => before.VariantOf.Concat(before.Variants).Any
+2283 S 110 Linq method mu | before.VariantOf.Concat => before.VariantOf.Except
+2284 S 110 Statement muta | continue; => ;
+2290 S 146 Conditional (t | c.ComplexFormEntryId == default ? Component(c, x => x.ComplexFormEntryId = entry.Id) : c => (true?Component(c, x => x.ComplexFormEntryId = entry.Id) :c)
+2291 S 146 Conditional (f | c.ComplexFormEntryId == default ? Component(c, x => x.ComplexFormEntryId = entry.Id) : c => (false?Component(c, x => x.ComplexFormEntryId = entry.Id) :c)
+2292 S 146 Equality mutat | c.ComplexFormEntryId == default => c.ComplexFormEntryId != default
+2293 S 147 Conditional (t | c.ComponentEntryId == default ? Component(c, x => x.ComponentEntryId = entry.Id) : c => (true?Component(c, x => x.ComponentEntryId = entry.Id) :c)
+2294 S 147 Conditional (f | c.ComponentEntryId == default ? Component(c, x => x.ComponentEntryId = entry.Id) : c => (false?Component(c, x => x.ComponentEntryId = entry.Id) :c)
+2295 S 147 Equality mutat | c.ComponentEntryId == default => c.ComponentEntryId != default
+2296 S 148 Conditional (t | v.VariantEntryId == default ? v with { VariantEntryId = entry.Id } : v => (true?v with { VariantEntryId = entry.Id } :v)
+2297 S 148 Conditional (f | v.VariantEntryId == default ? v with { VariantEntryId = entry.Id } : v => (false?v with { VariantEntryId = entry.Id } :v)
+2298 S 148 Equality mutat | v.VariantEntryId == default => v.VariantEntryId != default
+2299 S 149 Conditional (t | v.MainEntryId == default ? v with { MainEntryId = entry.Id } : v => (true?v with { MainEntryId = entry.Id } :v)
+2300 S 149 Conditional (f | v.MainEntryId == default ? v with { MainEntryId = entry.Id } : v => (false?v with { MainEntryId = entry.Id } :v)
+2301 S 149 Equality mutat | v.MainEntryId == default => v.MainEntryId != default
+2303 N 155 Statement muta | setId(copy); => ;
+2310 S 169 AddAssignmentE | changes += await CustomFieldValuesSync.Sync(afterEntry.Id, afterEntry.Id, beforeEntry, afterEntry, api) => changes -= await CustomFieldValuesSync.Sync(afterEntry.Id, afterEntry.Id, beforeEntry, aft
+2316 N 174 Statement muta | throw new SyncObjectException($"Failed to sync entry {afterEntry.Id}", e); => ;
+2317 N 174 String mutatio | $"Failed to sync entry {afterEntry.Id}" => $""
+2322 S 185 AddAssignmentE | changes += await DiffCollection.Diff(beforeEntry.VariantOf, afterEntry.VariantOf, new VariantsDiffApi(api)) => changes -= await DiffCollection.Diff(beforeEntry.VariantOf, afterEntry.VariantOf, new Vari
+2325 N 191 Statement muta | throw new SyncObjectException($"Failed to sync complex forms, components and variants of entry {afterEntry.Id} => ;
+2326 N 191 String mutatio | $"Failed to sync complex forms, components and variants of entry {afterEntry.Id}" => $""
+2337 S 251 Equality mutat | beforeEntry.MorphType != afterEntry.MorphType => beforeEntry.MorphType == afterEntry.MorphType
+2338 N 252 Statement muta | patchDocument.Operations.Add(new Operation<Entry>("replace", $"/{nameof(Entry.MorphType)}", null, afterEntry.M => ;
+2339 N 252 String mutatio | "replace" => ""
+2340 N 252 String mutatio | $"/{nameof(Entry.MorphType)}" => $""
+2343 S 254 String mutatio | "replace" => ""
+2344 S 254 String mutatio | $"/{nameof(Entry.HomographNumber)}" => $""
+2347 S 265 Conditional (t | context.HasMovedInDescendants(afterEntry) ? context.WithoutMovedInDescendants(afterEntry) : afterEntry => (true?context.WithoutMovedInDescendants(afterEntry) :afterEntry)
+2348 S 265 Conditional (f | context.HasMovedInDescendants(afterEntry) ? context.WithoutMovedInDescendants(afterEntry) : afterEntry => (false?context.WithoutMovedInDescendants(afterEntry) :afterEntry)
+2349 S 268 Equality mutat | payload != afterEntry => payload == afterEntry
+2354 N 288 Block removal  | { => {}
+2371 S 354 Logical mutati | beforeComponent.ComplexFormEntryId == afterComponent.ComplexFormEntryId && => beforeComponent.ComplexFormEntryId == afterComponent.ComplexFormEntryId &&                
+2373 S 354 Logical mutati | beforeComponent.ComplexFormEntryId == afterComponent.ComplexFormEntryId && => beforeComponent.ComplexFormEntryId == afterComponent.ComplexFormEntryId ||                
+2378 N 360 Statement muta | throw new InvalidOperationException($"changing complex form components is not supported, they should just be d => ;
+2379 N 360 String mutatio | $"changing complex form components is not supported, they should just be deleted and recreated" => $""
+2388 S 391 Logical mutati | beforeComponent.ComplexFormEntryId == afterComponent.ComplexFormEntryId && => beforeComponent.ComplexFormEntryId == afterComponent.ComplexFormEntryId &&                
+2390 S 391 Logical mutati | beforeComponent.ComplexFormEntryId == afterComponent.ComplexFormEntryId && => beforeComponent.ComplexFormEntryId == afterComponent.ComplexFormEntryId ||                
+2395 N 397 Statement muta | throw new InvalidOperationException($"changing complex form components is not supported, they should just be d => ;
+2396 N 397 String mutatio | $"changing complex form components is not supported, they should just be deleted and recreated" => $""
+2400 N 413 Statement muta | await api.DeleteVariant(before); => ;
+2407 S 437 Negate express | context.HasMovedInDescendants(sense) => !(context.HasMovedInDescendants(sense))
+2409 N 440 Statement muta | await api.SubmitCreateSense(entryId, payload, position); => ;
+2410 N 441 Arithmetic mut | 1 + await SenseSync.Sync(entryId, payload, sense, api, context) => 1 - await SenseSync.Sync(entryId, payload, sense, api, context)
+2416 N 457 Block removal  | { => {}
+## ExampleSentenceSync.cs {'Killed': 21, 'Survived': 12, 'NoCoverage': 6, 'CompileError': 2}
+2424 S 30 Statement muta | GiveNewTranslationsIds(beforeExampleSentence.Translations, afterExampleSentence.Translations); => ;
+2425 S 35 Arithmetic mut | (updateObjectInput is not null ? 1 : 0) + translationChanges + customFieldChanges => (updateObjectInput is not null ? 1 : 0) + translationChanges - customFieldChanges
+2431 S 44 Equality mutat | t.Id == Guid.Empty => t.Id != Guid.Empty
+2432 S 45 Equality mutat | t.Id == Guid.Empty => t.Id != Guid.Empty
+2433 S 46 Conditional (t | stored.Length != 1 ? null => (true?null :submitted.Length == 1 ? submitted[0]             : submitted.FirstOrDefault(t 
+2434 S 46 Conditional (f | stored.Length != 1 ? null => (false?null :submitted.Length == 1 ? submitted[0]             : submitted.FirstOrDefault(t
+2435 S 46 Equality mutat | stored.Length != 1 => stored.Length == 1
+2436 N 47 Conditional (t | submitted.Length == 1 ? submitted[0] => (true?submitted[0] :submitted.FirstOrDefault(t => HaveSameText(stored[0], t)))
+2437 N 47 Conditional (f | submitted.Length == 1 ? submitted[0] => (false?submitted[0] :submitted.FirstOrDefault(t => HaveSameText(stored[0], t)))
+2438 N 47 Equality mutat | submitted.Length == 1 => submitted.Length != 1
+2439 N 48 Linq method mu | submitted.FirstOrDefault => submitted.First
+2441 N 51 Equality mutat | translation != known => translation == known
+2442 N 55 Equality mutat | DiffToUpdate(a, b) is null => DiffToUpdate(a, b) is not null
+2445 S 65 Negate express | MultiStringDiff.HasChanged(beforeExampleSentence.Reference, afterExampleSentence.Reference, out var newReferen => !(MultiStringDiff.HasChanged(beforeExampleSentence.Reference, afterExampleSentence.Referen
+2448 S 70 Equality mutat | patchDocument.Operations.Count == 0 => patchDocument.Operations.Count != 0
+2451 S 81 Equality mutat | patchDocument.Operations.Count == 0 => patchDocument.Operations.Count != 0
+2457 S 102 Equality mutat | update is null => update is not null
+2465 S 127 Arithmetic mut | 1 + await Sync(entryId, senseId, before, example, api) => 1 - await Sync(entryId, senseId, before, example, api)
+## IntegerDiff.cs {'Killed': 2, 'NoCoverage': 11}
+2476 N 12 Equality mutat | after is null => after is not null
+2477 N 12 Statement muta | yield return new Operation<T>("remove", $"/{path}", null); => ;
+2478 N 12 String mutatio | "remove" => ""
+2479 N 12 String mutatio | $"/{path}" => $""
+2480 N 13 Equality mutat | before is null => before is not null
+2481 N 13 Statement muta | yield return new Operation<T>("add", $"/{path}", null, after); => ;
+2482 N 13 String mutatio | "add" => ""
+2483 N 13 String mutatio | $"/{path}" => $""
+2484 N 14 Statement muta | yield return new Operation<T>("replace", $"/{path}", null, after); => ;
+2485 N 14 String mutatio | "replace" => ""
+2486 N 14 String mutatio | $"/{path}" => $""
+## MorphTypeSync.cs {'Killed': 13, 'Survived': 6, 'CompileError': 2}
+2499 S 35 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<MorphType>(nameof(MorphType.Name), => ;
+2500 S 38 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<MorphType>(nameof(MorphType.Abbreviation) => ;
+2501 S 41 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<MorphType>(nameof(MorphType.Description), => ;
+2502 S 44 Statement muta | patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<MorphType>(nameof(MorphType.Prefix), => ;
+2503 S 47 Statement muta | patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<MorphType>(nameof(MorphType.Postfix), => ;
+2504 S 50 Statement muta | patchDocument.Operations.AddRange(IntegerDiff.GetIntegerDiff<MorphType>(nameof(MorphType.SecondaryOrder), => ;
+## MultiStringDiff.cs {'Killed': 13, 'Survived': 6, 'NoCoverage': 13}
+2517 S 19 Statement muta | yield return new Operation<T>("replace", $"/{path}/{key}", null, afterValue); => ;
+2518 S 19 String mutatio | "replace" => ""
+2519 S 19 String mutatio | $"/{path}/{key}" => $""
+2521 N 23 Statement muta | yield return new Operation<T>("remove", $"/{path}/{key}", null); => ;
+2522 N 23 String mutatio | "remove" => ""
+2523 N 23 String mutatio | $"/{path}/{key}" => $""
+2526 N 31 Statement muta | yield return new Operation<T>("add", $"/{path}/{key}", null, after.Values[key]); => ;
+2527 N 31 String mutatio | "add" => ""
+2528 N 31 String mutatio | $"/{path}/{key}" => $""
+2535 S 46 String mutatio | "replace" => ""
+2536 S 46 String mutatio | $"/{path}/{key}" => $""
+2538 N 50 Statement muta | yield return new Operation<T>("remove", $"/{path}/{key}", null); => ;
+2539 N 50 String mutatio | "remove" => ""
+2540 N 50 String mutatio | $"/{path}/{key}" => $""
+2543 N 58 Statement muta | yield return new Operation<T>("add", $"/{path}/{key}", null, after[key]); => ;
+2544 N 58 String mutatio | "add" => ""
+2545 N 58 String mutatio | $"/{path}/{key}" => $""
+2549 S 69 Logical mutati | before is null || after is null => before is null && after is null
+2553 N 69 Boolean mutati | true => false
+## PartOfSpeechSync.cs {'Killed': 8, 'Survived': 3}
+2560 S 24 Conditional (f | updateObjectInput is null ? 0 : 1 => (false?0 :1)
+2563 S 30 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<PartOfSpeech>(nameof(PartOfSpeech.Name), => ;
+2564 S 37 Equality mutat | patchDocument.Operations.Count == 0 => patchDocument.Operations.Count != 0
+## PictureSync.cs {'Killed': 14, 'Survived': 3, 'CompileError': 2}
+2579 S 41 Statement muta | patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<Picture>( => ;
+2580 S 46 Equality mutat | patchDocument.Operations.Count == 0 => patchDocument.Operations.Count != 0
+2586 S 64 Arithmetic mut | 1 + await Sync(entryId, senseId, before, afterPicture, api) => 1 - await Sync(entryId, senseId, before, afterPicture, api)
+## PublicationSync.cs {'Killed': 5, 'Survived': 4, 'NoCoverage': 1}
+2596 S 24 Equality mutat | updateObjectInput is null => updateObjectInput is not null
+2599 S 33 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<Publication>( => ;
+2600 S 38 Equality mutat | beforePublication.IsMain != afterPublication.IsMain => beforePublication.IsMain == afterPublication.IsMain
+2601 N 39 Statement muta | patchDocument.Replace(p => p.IsMain, afterPublication.IsMain); => ;
+2602 S 41 Equality mutat | patchDocument.Operations.Count == 0 => patchDocument.Operations.Count != 0
+## ReversalEntrySync.cs {'CompileError': 13, 'NoCoverage': 52}
+2609 N 16 Statement muta | PickOrders(before, after); => ;
+2610 N 18 LogicalNotExpr | !before.ContainsKey(e.Id) => before.ContainsKey(e.Id)
+2611 N 19 Equality mutat | created.Length > 0 => created.Length < 0
+2612 N 19 Equality mutat | created.Length > 0 => created.Length >= 0
+2613 N 19 Negate express | created.Length > 0 => !(created.Length > 0)
+2615 N 21 Statement muta | await api.CreateReversalEntries(created); => ;
+2619 N 29 LogicalNotExpr | !unreadIds.Contains(parentId) => unreadIds.Contains(parentId)
+2621 N 36 Equality mutat | updates.Length > 0 => updates.Length < 0
+2622 N 36 Equality mutat | updates.Length > 0 => updates.Length >= 0
+2623 N 36 Negate express | updates.Length > 0 => !(updates.Length > 0)
+2624 N 36 Statement muta | await api.UpdateReversalEntries(updates); => ;
+2625 N 39 Linq method mu | before.Keys.Except(unreadIds).Except => before.Keys.Except(unreadIds).Concat
+2626 N 39 Linq method mu | before.Keys.Except => before.Keys.Concat
+2627 N 40 Equality mutat | deleted.Length > 0 => deleted.Length < 0
+2628 N 40 Equality mutat | deleted.Length > 0 => deleted.Length >= 0
+2629 N 40 Negate express | deleted.Length > 0 => !(deleted.Length > 0)
+2630 N 40 Statement muta | await api.DeleteReversalEntries(deleted); => ;
+2631 N 42 Arithmetic mut | created.Length + updates.Length + deleted.Length => created.Length + updates.Length - deleted.Length
+2632 N 42 Arithmetic mut | created.Length + updates.Length => created.Length - updates.Length
+2634 N 47 Logical mutati | before.WritingSystem != after.WritingSystem => before.WritingSystem != after.WritingSystem             || before.ParentId != after.Parent
+2635 N 47 Logical mutati | before.WritingSystem != after.WritingSystem => before.WritingSystem != after.WritingSystem             || before.ParentId != after.Parent
+2636 N 47 Logical mutati | before.WritingSystem != after.WritingSystem => before.WritingSystem != after.WritingSystem             || before.ParentId != after.Parent
+2637 N 47 Logical mutati | before.WritingSystem != after.WritingSystem => before.WritingSystem != after.WritingSystem             || before.ParentId != after.Parent
+2638 N 47 Logical mutati | before.WritingSystem != after.WritingSystem => before.WritingSystem != after.WritingSystem             && before.ParentId != after.Parent
+2639 N 47 Equality mutat | before.WritingSystem != after.WritingSystem => before.WritingSystem == after.WritingSystem
+2640 N 48 Equality mutat | before.ParentId != after.ParentId => before.ParentId == after.ParentId
+2641 N 49 Equality mutat | before.Order != after.Order => before.Order == after.Order
+2642 N 50 Equality mutat | before.PartOfSpeechId != after.PartOfSpeechId => before.PartOfSpeechId == after.PartOfSpeechId
+2643 N 52 LogicalNotExpr | !before.SenseIds.SequenceEqual(after.SenseIds) => before.SenseIds.SequenceEqual(after.SenseIds)
+2645 N 61 Equality mutat | e.ParentId is null => e.ParentId is not null
+2647 N 63 Null coalescin | before.GetValueOrDefault(topLevel.Id)?.Order ?? 0 => 0
+2648 N 66 Equality mutat | e.ParentId is not null => e.ParentId is null
+2654 N 68 Equality mutat | b.ParentId == e.ParentId => b.ParentId != e.ParentId
+2659 N 72 Equality mutat | order > last => order < last
+2661 N 73 Block removal  | { => {}
+2663 N 78 Null coalescin | known.Skip(i + 1).FirstOrDefault(o => o > last) ?? last + 2 => last + 2
+2664 N 78 Linq method mu | known.Skip(i + 1).FirstOrDefault => known.Skip(i + 1).First
+2665 N 78 Linq method mu | known.Skip => known.Take
+2666 N 78 Arithmetic mut | i + 1 => i - 1
+2667 N 78 Equality mutat | o > last => o < last
+2668 N 78 Equality mutat | o > last => o >= last
+2669 N 78 Arithmetic mut | last + 2 => last - 2
+2670 N 79 Arithmetic mut | (last + next) / 2 => (last + next) * 2
+2671 N 79 Arithmetic mut | last + next => last - next
+2672 N 81 Conditional (t | middle > last && middle < next ? middle : last + 1 => (true?middle :last + 1)
+2673 N 81 Conditional (f | middle > last && middle < next ? middle : last + 1 => (false?middle :last + 1)
+2674 N 81 Logical mutati | middle > last && middle < next => middle > last || middle < next
+2675 N 81 Equality mutat | middle > last => middle < last
+2676 N 81 Equality mutat | middle > last => middle >= last
+2677 N 81 Equality mutat | middle < next => middle > next
+2678 N 81 Equality mutat | middle < next => middle <= next
+2679 N 81 Arithmetic mut | last + 1 => last - 1
+## SemanticDomainSync.cs {'Killed': 8, 'Survived': 9}
+2685 S 24 Conditional (f | updateObjectInput is null ? 0 : 1 => (false?0 :1)
+2688 S 29 Statement muta | afterSemanticDomain.ApplyResolvedCode(); => ;
+2689 S 31 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<SemanticDomain>(nameof(SemanticDomain.Nam => ;
+2690 S 34 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<SemanticDomain>(nameof(SemanticDomain.Abb => ;
+2691 S 37 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<SemanticDomain>(nameof(SemanticDomain.Des => ;
+2692 S 40 Statement muta | patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<SemanticDomain>(nameof(SemanticDomain.Code), => ;
+2693 S 43 Statement muta | patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<SemanticDomain>(nameof(SemanticDomain.OcmCode => ;
+2694 S 46 Statement muta | patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<SemanticDomain>(nameof(SemanticDomain.LouwNid => ;
+2695 S 49 Equality mutat | patchDocument.Operations.Count == 0 => patchDocument.Operations.Count != 0
+## SenseSync.cs {'Survived': 4, 'Killed': 14}
+2702 S 16 Equality mutat | updateObjectInput is not null => updateObjectInput is null
+2707 S 21 Equality mutat | beforeSense.PartOfSpeechId != afterSense.PartOfSpeechId => beforeSense.PartOfSpeechId == afterSense.PartOfSpeechId
+2715 S 42 AddAssignmentE | changes += await CustomFieldValuesSync.Sync(entryId, beforeSense.Id, beforeSense, afterSense, api) => changes -= await CustomFieldValuesSync.Sync(entryId, beforeSense.Id, beforeSense, afterSen
+2719 S 55 Equality mutat | patchDocument.Operations.Count == 0 => patchDocument.Operations.Count != 0
+## SimpleStringDiff.cs {'Killed': 9, 'Survived': 4}
+2732 S 13 Equality mutat | before is null => before is not null
+2736 S 14 Statement muta | yield return new Operation<T>("replace", $"/{path}", null, after); => ;
+2737 S 14 String mutatio | "replace" => ""
+2738 S 14 String mutatio | $"/{path}" => $""
+## SyncContext.cs {'Killed': 33, 'NoCoverage': 4, 'Survived': 2}
+2745 N 35 Statement muta | throw new ArgumentException("Entry ids must match", nameof(afterEntry)); => ;
+2746 N 35 String mutatio | "Entry ids must match" => ""
+2749 N 41 Statement muta | throw new ArgumentException("Sense ids must match", nameof(afterSense)); => ;
+2750 N 41 String mutatio | "Sense ids must match" => ""
+2762 S 69 Conditional (t | HasMovedInDescendants(s) ? WithoutMovedInDescendants(s) : s => (true?WithoutMovedInDescendants(s) :s)
+2783 S 127 Linq method mu | g.First => g.FirstOrDefault
+## VariantSync.cs {'CompileError': 2, 'NoCoverage': 5, 'Survived': 8}
+2792 N 14 Statement muta | await api.SubmitUpdateVariant(after, update); => ;
+2793 N 15 Statement muta | changes++; => ;
+2794 N 15 PostIncrementE | changes++ => changes--
+2795 S 17 Arithmetic mut | changes + await DiffCollection.Diff(before.Types, after.Types, new VariantTypesDiffApi(api, after)) => changes - await DiffCollection.Diff(before.Types, after.Types, new VariantTypesDiffApi(api
+2796 S 26 Linq method mu | source.Types.Any => source.Types.All
+2797 S 26 Equality mutat | s.Id == t.Id => s.Id != t.Id
+2799 S 33 Statement muta | patchDocument.Operations.AddRange(BoolDiff.GetBoolDiff<Variant>(nameof(Variant.HideMinorEntry), before.HideMin => ;
+2800 S 34 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<Variant>(nameof(Variant.Comment), before. => ;
+2801 S 35 Conditional (t | patchDocument.Operations.Count == 0 ? null : new UpdateObjectInput<Variant>(patchDocument) => (true?null :new UpdateObjectInput<Variant>(patchDocument))
+2802 S 35 Conditional (f | patchDocument.Operations.Count == 0 ? null : new UpdateObjectInput<Variant>(patchDocument) => (false?null :new UpdateObjectInput<Variant>(patchDocument))
+2803 S 35 Equality mutat | patchDocument.Operations.Count == 0 => patchDocument.Operations.Count != 0
+2805 N 44 Statement muta | await api.AddVariantType(variant, type.Id); => ;
+2807 N 50 Statement muta | await api.RemoveVariantType(variant, type.Id); => ;
+## VariantTypeSync.cs {'NoCoverage': 11}
+2808 N 11 Block removal  | { => {}
+2810 N 23 Equality mutat | updateObjectInput is not null => updateObjectInput is null
+2811 N 23 Statement muta | await api.SubmitUpdateVariantType(after.Id, updateObjectInput); => ;
+2812 N 24 Conditional (t | updateObjectInput is null ? 0 : 1 => (true?0 :1)
+2813 N 24 Conditional (f | updateObjectInput is null ? 0 : 1 => (false?0 :1)
+2814 N 24 Equality mutat | updateObjectInput is null => updateObjectInput is not null
+2816 N 30 Statement muta | patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<VariantType>(nameof(VariantType.Name), => ;
+2817 N 33 Equality mutat | patchDocument.Operations.Count == 0 => patchDocument.Operations.Count != 0
+2819 N 41 Statement muta | await api.CreateVariantType(afterVariantType); => ;
+2821 N 47 Statement muta | await api.DeleteVariantType(beforeVariantType.Id); => ;
+2822 N 52 Block removal  | { => {}
+## WritingSystemSync.cs {'NoCoverage': 16, 'Killed': 21, 'Survived': 20, 'CompileError': 6}
+2824 N 12 Arithmetic mut | await Sync(beforeWritingSystems.Vernacular, afterWritingSystems.Vernacular, api) + => await Sync(beforeWritingSystems.Vernacular, afterWritingSystems.Vernacular, api) -        
+2827 S 26 Equality mutat | updateObjectInput is not null => updateObjectInput is null
+2831 S 27 Equality mutat | updateObjectInput is null => updateObjectInput is not null
+2835 N 36 Statement muta | throw new InvalidOperationException($"Tried to change immutable WsId from {beforeWritingSystem.WsId} to {after => ;
+2836 N 36 String mutatio | $"Tried to change immutable WsId from {beforeWritingSystem.WsId} to {afterWritingSystem.WsId}" => $""
+2837 S 39 Negate express | afterWritingSystem.HasName() => !(afterWritingSystem.HasName())
+2839 S 41 Statement muta | patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Name), => ;
+2840 S 45 Statement muta | patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Abbreviat => ;
+2841 S 48 Statement muta | patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Font), => ;
+2848 S 71 Linq method mu | beforeWritingSystems.OrderBy => beforeWritingSystems.OrderByDescending
+2849 S 72 Linq method mu | afterWritingSystems.OrderBy => afterWritingSystems.OrderByDescending
+2852 S 86 Conditional (t | value.Type == WritingSystemType.Analysis ? all.Analysis : all.Vernacular => (true?all.Analysis :all.Vernacular)
+2853 S 86 Conditional (f | value.Type == WritingSystemType.Analysis ? all.Analysis : all.Vernacular => (false?all.Analysis :all.Vernacular)
+2854 S 86 Equality mutat | value.Type == WritingSystemType.Analysis => value.Type != WritingSystemType.Analysis
+2856 S 88 Equality mutat | index >= 0 => index > 0
+2860 N 91 Logical mutati | between.Previous is null || IndexOf(existing, between.Previous) < index => between.Previous is null && IndexOf(existing, between.Previous) < index
+2861 N 91 Equality mutat | between.Previous is null => between.Previous is not null
+2862 N 91 Equality mutat | IndexOf(existing, between.Previous) < index => IndexOf(existing, between.Previous) > index
+2863 N 91 Equality mutat | IndexOf(existing, between.Previous) < index => IndexOf(existing, between.Previous) <= index
+2865 N 92 Equality mutat | between.Next is null => between.Next is not null
+2868 N 92 Logical mutati | next < 0 || next > index => next < 0 && next > index
+2869 N 92 Equality mutat | next < 0 => next > 0
+2870 N 92 Equality mutat | next < 0 => next <= 0
+2871 N 92 Equality mutat | next > index => next < index
+2872 N 92 Equality mutat | next > index => next >= index
+2873 N 93 Conditional (t | isBetween ? changes : changes + await Move(value, between) => (true?changes :changes + await Move(value, between))
+2874 N 93 Conditional (f | isBetween ? changes : changes + await Move(value, between) => (false?changes :changes + await Move(value, between))
+2875 N 93 Arithmetic mut | changes + await Move(value, between) => changes - await Move(value, between)
+2876 S 96 Conditional (t | between.Previous is null ? new WritingSystemId?() : between.Previous.WsId => (true?new WritingSystemId?() :between.Previous.WsId)
+2877 S 96 Conditional (f | between.Previous is null ? new WritingSystemId?() : between.Previous.WsId => (false?new WritingSystemId?() :between.Previous.WsId)
+2878 S 96 Equality mutat | between.Previous is null => between.Previous is not null
+2879 S 97 Conditional (t | between.Next is null ? new WritingSystemId?() : between.Next.WsId => (true?new WritingSystemId?() :between.Next.WsId )
+2886 S 116 Conditional (t | between.Previous is null ? new WritingSystemId?() : between.Previous.WsId => (true?new WritingSystemId?() :between.Previous.WsId)
+2887 S 116 Conditional (f | between.Previous is null ? new WritingSystemId?() : between.Previous.WsId => (false?new WritingSystemId?() :between.Previous.WsId)
+2888 S 116 Equality mutat | between.Previous is null => between.Previous is not null
+2889 S 117 Conditional (t | between.Next is null ? new WritingSystemId?() : between.Next.WsId => (true?new WritingSystemId?() :between.Next.WsId )
+Counter({'Killed': 275, 'NoCoverage': 163, 'Survived': 138, 'CompileError': 121})

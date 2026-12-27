@@ -1,0 +1,2 @@
+cd /tmp/claude-0/-home-user/57d8fce8-206e-555a-9d32-b1e97576f2f5/scratchpad/mut
+COPIES=lc TESTDLL=LcmCrdt.Tests.dll SLOTS=2 nice python3 run.py dll/LcmCrdt.dll idsD2.txt resD.json 'FullyQualifiedName~LcmCrdt.Tests.Changes&FullyQualifiedName!~Random&FullyQualifiedName!~ALinkIsKept&FullyQualifiedName!~EveryDeviceEndsUp&FullyQualifiedName!~Reversal&FullyQualifiedName!~CustomField&FullyQualifiedName!~Variant' 400 >> runD.log 2>&1

@@ -1,0 +1,1 @@
+[('ex count', 'MiniLcm/SyncHelpers/ExampleSentenceSync.cs', 'return 1 + await Sync', 'return 1 - await Sync'), ('pic count', 'MiniLcm/SyncHelpers/PictureSync.cs', 'return 1 + await Sync', 'return 1 - await Sync'), ('sense count', 'MiniLcm/SyncHelpers/EntrySync.cs', 'return 1 + await SenseSync.Sync(entryId, payload', 'return 1 - await SenseSync.Sync(entryId, payload')]
