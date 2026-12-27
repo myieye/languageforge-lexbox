@@ -205,6 +205,26 @@ test('in the picker for a component, selects the entry and follows an undo', asy
   await expect(page.locator('header h2')).toContainText('zungulira');
 });
 
+test('in the picker for a component, the entry cannot be linked to itself', async ({page}) => {
+  await start(page);
+  await page.locator('button:has(.i-mdi-layers)').first().click();
+  await page.getByRole('radio', {name: /FieldWorks Classic/}).click();
+  await page.keyboard.press('Escape');
+  await openWord(page, WORD, 'kalumba');
+  await page.getByRole('button', {name: 'Component', exact: true}).click();
+  const picker = page.getByRole('dialog', {name: 'Add component'});
+  await picker.getByRole('button', {name: 'Create entry'}).click();
+  const dialog = page.getByRole('dialog', {name: 'New Entry'});
+  await field(dialog, 'lexemeForm').fill('kalumba');
+  await field(dialog, 'gloss').fill('student');
+  await dialog.getByRole('button', {name: /already exist/}).first().click();
+  await dialog.getByRole('button', {name: 'Add as new sense of kalumba'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(picker.getByText('Current Entry')).toBeVisible();
+  await expect(picker.getByRole('button', {name: /^Entry or sense:/})).toBeHidden();
+  await expect(picker.getByRole('button', {name: /^Select/})).toBeDisabled();
+});
+
 test('is not offered to somebody who may no longer edit', async ({page}) => {
   await start(page);
   await typeWord(page, 'kalumba', 'student');

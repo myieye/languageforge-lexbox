@@ -33,28 +33,33 @@ export class AddedMeanings {
     if (!await api.getEntry(target.id)) return this.#gone(target.id);
 
     const sense = senseForEntry(typed, target.id);
-    let entryId = target.id;
-    await this.saveHandler.handleSave(async () => {
+    const entry = await this.saveHandler.handleSave(async () => {
       try {
         await api.createSense(target.id, sense);
       } catch (e) {
         // Merged away just now: the meaning went along to the other word, although creating it failed
-        const merged = await findMergedInto(api, target.id);
-        if (!merged?.entry?.senses.some(({id}) => id === sense.id)) throw e;
-        entryId = merged.entry.id;
+        const entry = await this.#entryWith(sense.id, target.id);
+        if (!entry) throw e;
+        return entry;
       }
+      return this.#entryWith(sense.id, target.id);
     });
-    const entry = await api.getEntry(entryId);
-    const added = entry?.senses.find(({id}) => id === sense.id);
-    if (!entry || !added) return this.#gone(target.id);
-    return {entry, sense: copy(added)};
+    if (!entry) return this.#gone(target.id);
+    return {entry, sense: copy(entry.senses.find(({id}) => id === sense.id)!)};
+  }
+
+  /** The entry that has the meaning, also when it was merged into another one */
+  async #entryWith(senseId: string, entryId: string): Promise<IEntry | undefined> {
+    const api = this.getApi();
+    const entry = await api.getEntry(entryId) ?? (await findMergedInto(api, entryId))?.entry;
+    return entry?.senses.some(({id}) => id === senseId) ? entry : undefined;
   }
 
   async #gone(entryId: string): Promise<AddMeaningResult> {
     return {gone: true, mergedInto: (await findMergedInto(this.getApi(), entryId))?.entry};
   }
 
-  /** @param confirmEdited asked before a meaning is removed that somebody has changed since */
+  /** @param confirmEdited asked before a meaning is removed that somebody has changed or linked since */
   offerUndo(message: string, entryId: string, added: ISense, confirmEdited: () => Promise<boolean>): void {
     this.#dismissOffer?.();
     let undoing = false;
@@ -71,16 +76,17 @@ export class AddedMeanings {
   }
 
   async #undo(entryId: string, added: ISense, confirmEdited: () => Promise<boolean>): Promise<boolean> {
-    const api = this.getApi();
-    const entry = await api.getEntry(entryId) ?? (await findMergedInto(api, entryId))?.entry;
-    const current = entry?.senses.find(({id}) => id === added.id);
-    if (!current) {
+    const entry = await this.#entryWith(added.id, entryId);
+    if (!entry) {
       AppNotification.display(gt`There was nothing to undo, because it is no longer there.`);
       return true;
     }
+    const current = entry.senses.find(({id}) => id === added.id);
+    // Deleting it would delete these links too
+    const isLinked = entry.complexForms.some(link => link.componentSenseId === added.id) || entry.variants.some(link => link.mainSenseId === added.id);
     const isEdited = JSON.stringify({...current, entryId}) !== JSON.stringify({...added, entryId});
-    if (isEdited && !await confirmEdited()) return false;
-    await this.saveHandler.handleSave(() => api.deleteSense(entry!.id, added.id));
+    if ((isEdited || isLinked) && !await confirmEdited()) return false;
+    await this.saveHandler.handleSave(() => this.getApi().deleteSense(entry.id, added.id));
     return true;
   }
 }

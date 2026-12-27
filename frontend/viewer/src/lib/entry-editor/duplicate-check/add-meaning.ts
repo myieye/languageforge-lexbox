@@ -2,6 +2,7 @@ import type {IEntry, IRichString, ISense} from '$lib/dotnet-types';
 import {isAudioWs} from '$lib/utils/media-filename';
 import {defaultEntry, randomId} from '$lib/utils';
 import type {WritingSystemService} from '$project/data';
+import {AFFIXES} from '$project/data/morph-type-groups';
 import {asString} from '$project/data/writing-system-service.svelte';
 import type {ReadonlyDeep} from 'type-fest';
 import {normalizeForExactCompare} from './duplicate-check';
@@ -33,7 +34,9 @@ export function leftOut(
       if (!known.some(other => normalizeForExactCompare(other) === text)) result.push({field, wsId, text: asString(value)!.trim()});
     }
   }
-  if (typed.morphType !== existing.morphType && typed.morphType !== defaultEntry().morphType) result.push({field: 'morphType'});
+  // Every new word is a stem at first, so that alone says little
+  const isTelling = typed.morphType !== defaultEntry().morphType || AFFIXES.includes(existing.morphType);
+  if (typed.morphType !== existing.morphType && isTelling) result.push({field: 'morphType'});
   // Every new word gets the main publication by itself
   const publicationIds = typed.publishIn.map(({id}) => id)
     .filter(id => id !== mainPublicationId && !existing.publishIn.some(other => other.id === id));

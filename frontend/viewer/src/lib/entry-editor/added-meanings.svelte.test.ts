@@ -88,6 +88,16 @@ describe('adding', () => {
     expect(ids('b').filter(id => id === result.sense.id)).toHaveLength(1);
   });
 
+  it('finds the meaning in the other word when the merge comes right after', async () => {
+    const {added, merge, api, ids} = setup();
+    const createSense = api.createSense.getMockImplementation()!;
+    api.createSense.mockImplementationOnce(async (id, sense) => { await createSense(id, sense); merge('a', 'b'); return sense; });
+    const result = await added.add({id: 'a'}, typed());
+    if ('gone' in result) throw new Error('not added');
+    expect(result.entry.id).toBe('b');
+    expect(ids('b')).toContain(result.sense.id);
+  });
+
   it('passes on any other error', async () => {
     const {added, api} = setup();
     api.createSense.mockRejectedValueOnce(new Error('disk full'));
@@ -121,6 +131,19 @@ describe('undo', () => {
     pressUndo();
     await vi.waitFor(() => expect(dismiss).toHaveBeenCalled());
     expect(all.ids('a')).not.toContain(id);
+  });
+
+  it.each([
+    ['complexForms', (id: string) => ({componentSenseId: id})],
+    ['variants', (id: string) => ({mainSenseId: id})],
+  ] as const)('asks first when something in %s links to it', async (field, link) => {
+    const all = setup();
+    const confirm = vi.fn(() => Promise.resolve(false));
+    const id = await addAndOffer(all, confirm);
+    all.words.get('a')![field] = [link(id)] as never;
+    pressUndo();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(all.api.deleteSense).not.toHaveBeenCalled();
   });
 
   it('finds it after the word was merged', async () => {

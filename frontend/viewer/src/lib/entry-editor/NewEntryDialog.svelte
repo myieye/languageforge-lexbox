@@ -193,7 +193,7 @@
       ? pt($t`Added "${meaning}" as a new sense of ${word}`, $t`Added "${meaning}" as a new meaning of ${word}`, view)
       : pt($t`Added a new sense to ${word}`, $t`Added a new meaning to ${word}`, view);
     addedMeanings.offerUndo(message, target.id, added, () => dialogsService.promptDelete(
-      pt($t`Sense`, $t`Meaning`, view), meaning, {details: $t`It was changed since you added it.`}));
+      pt($t`Sense`, $t`Meaning`, view), meaning, {details: $t`It was changed or linked to since you added it.`}));
   }
 
   let errors: string[] = $state([]);

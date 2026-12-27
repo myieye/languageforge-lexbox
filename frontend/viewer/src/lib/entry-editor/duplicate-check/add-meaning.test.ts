@@ -22,7 +22,7 @@ describe('leftOut', () => {
 
   it('knows a form that the existing word shows in another field', () => {
     expect(lost({lexemeForm: {seh: 'nyumba'}}, {lexemeForm: {seh: 'umba'}, citationForm: {seh: 'nyumba'}})).toEqual([]);
-    expect(lost({citationForm: {seh: '-ed'}}, {lexemeForm: {seh: 'ed'}, morphType: MorphTypeKind.Suffix})).toEqual([]);
+    expect(lost({citationForm: {seh: '-ed'}, morphType: MorphTypeKind.Suffix}, {lexemeForm: {seh: 'ed'}, morphType: MorphTypeKind.Suffix})).toEqual([]);
   });
 
   it('lists a word that is only similar, and every other writing system', () => {
@@ -47,6 +47,8 @@ describe('leftOut', () => {
   it('lists a morph type and a publication that were chosen, not what every new word gets', () => {
     expect(lost({morphType: MorphTypeKind.Suffix}, {})).toEqual([{field: 'morphType'}]);
     expect(lost({}, {morphType: MorphTypeKind.Root})).toEqual([]);
+    // a word that is added to an affix
+    expect(lost({}, {morphType: MorphTypeKind.Suffix})).toEqual([{field: 'morphType'}]);
     expect(lost({publishIn: [publication('main'), publication('school'), publication('web')]}, {publishIn: [publication('web')]}, 'main'))
       .toEqual([{field: 'publishIn', publicationIds: ['school']}]);
   });

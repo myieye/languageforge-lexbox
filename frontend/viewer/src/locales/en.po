@@ -2711,8 +2711,8 @@ msgstr "It may have been deleted from this device."
 
 #. Shown when asking whether to delete it. It = a meaning that the user just added and now wants to undo
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "It was changed since you added it."
-msgstr "It was changed since you added it."
+msgid "It was changed or linked to since you added it."
+msgstr "It was changed or linked to since you added it."
 
 #: src/project/sync/WifiSyncSection.svelte
 #: src/project/sync/WifiSyncSection.svelte

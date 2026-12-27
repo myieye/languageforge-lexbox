@@ -155,7 +155,8 @@
       wsId: writingSystemService.viewVernacularNoAudio(viewService.currentView)[0]?.wsId,
     });
     addedMeanings.toShow = undefined; // it stays closed
-    selectedEntry = entry;
+    const disabled = entry && disableEntry?.(entry);
+    selectedEntry = disabled && disabled.disableSenses ? undefined : entry;
     selectedSense = undefined;
     if (entry) {
       addedEntries = [entry];
