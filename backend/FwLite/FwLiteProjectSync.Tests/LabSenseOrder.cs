@@ -26,7 +26,7 @@ public class LabSenseOrder(ITestOutputHelper output) : IAsyncLifetime
     async Task<string> CrdtFlat(Guid e) => string.Join(",", (await Crdt.GetEntry(e))!.Senses.Select(s => s.Gloss["en"]));
     static string Flat(string tree) => string.Join(",", Regex.Matches(tree, @"\w+").Select(m => m.Value));
 
-    async Task<Guid> Create(string tree, Dictionary<string, Guid> ids)
+    async Task<Guid> Create(string tree, Dictionary<string, Guid> ids, bool sortedIds = false)
     {
         var entry = await Fw.CreateEntry(new Entry { LexemeForm = { { "en", $"entry {Guid.NewGuid()}" } } });
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("a", "b", Fw.Cache.ServiceLocator.ActionHandler, () =>
@@ -38,7 +38,7 @@ public class LabSenseOrder(ITestOutputHelper output) : IAsyncLifetime
                 else if (token == ")") owners.Pop();
                 else
                 {
-                    var s = Fw.Cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create(ids[token] = Guid.NewGuid());
+                    var s = Fw.Cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create(ids[token] = sortedIds ? new Guid(token[^1] + Guid.NewGuid().ToString()[1..]) : Guid.NewGuid());
                     owners.Peek().Add(s);
                     s.Gloss.set_String(Fw.Cache.DefaultAnalWs, token);
                 }
@@ -90,7 +90,7 @@ public class LabSenseOrder(ITestOutputHelper output) : IAsyncLifetime
     public async Task SharedPosition()
     {
         var all = new List<(Guid E, Dictionary<string, Guid> Ids)>();
-        for (var i = 0; i < 20; i++) { var ids = new Dictionary<string, Guid>(); all.Add((await Create("s2(s1(s0)),s3", ids), ids)); }
+        for (var i = 0; i < 20; i++) { var ids = new Dictionary<string, Guid>(); all.Add((await Create("s2(s1(s0)),s3", ids, sortedIds: Env("SORTED", 0) == 1), ids)); }
         await _fixture.SyncService.Import(Crdt, Fw);
         var snap = await _fixture.RegenerateAndGetSnapshot();
         foreach (var (e, ids) in all)
