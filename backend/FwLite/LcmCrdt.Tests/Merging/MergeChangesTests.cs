@@ -1,5 +1,6 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
+using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Merging;
 using MiniLcm.Media;
@@ -406,6 +407,52 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ben.Commit(devices.Now(), Picture("late", "a1"));
         (await Result()).Should().Be("B#t(a1[domain]+late b1[domain]#ta:ea:eb+pa+pb) C() D(d1) C>B D~b1");
         _words = await devices.Ben.Words();
+    }
+
+    /// <summary>B was deleted, so a1 comes back with its own picture. b1 has that too, in case somebody restores B, before or after the undo or without knowing of it</summary>
+    [Theory]
+    [InlineData("after", "A(a1+pa) B(b1:ea:eb+pb) C() D()")]
+    [InlineData("before", "A(a1:ea+pa) B(b1:eb+pb) C() D()")]
+    [InlineData("offline, earlier", "A(a1+pa) B(b1:ea:eb+pb) C() D()")]
+    [InlineData("offline, later", "A(a1+pa) B(b1:ea:eb+pb) C() D()")]
+    // a1 is back already, without the picture that is only in b1 then
+    [InlineData("after, with a late picture", "A(a1+late) B(b1:ea:eb+pa+pb) C() D()")]
+    [InlineData("not, but the picture was removed", "A(a1) C() D()")]
+    [InlineData("not, but the picture was moved", "A(a1) C(c1+pa) D()")]
+    public async Task Undo_AfterTheOtherWordWasDeleted_LeavesNoPictureInBoth(string restored, string expected)
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        if (restored.StartsWith("not")) await devices.Ann.Commit(devices.Now(), new RemoveSensePictureChange(Id("pa"), Id("b1")));
+        if (restored.EndsWith(" moved")) await devices.Ann.Commit(devices.Now(), Sense("c1", "C"), Picture("pa", "c1"));
+        if (restored.EndsWith("late picture")) await devices.Ann.Commit(devices.Now(), Picture("late", "a1"));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.SyncAll();
+        var (first, second) = (devices.Now(), devices.Now());
+
+        if (restored == "before") await RestoreB(devices.Ann, first);
+        if (restored == "offline, earlier") await RestoreB(devices.Ben, first);
+        await devices.Ann.Commit(second, await MergeWriter.Undo(devices.Ann, Id("A")));
+        if (restored.StartsWith("after")) await RestoreB(devices.Ann, devices.Now());
+        if (restored == "offline, later") await RestoreB(devices.Ben, devices.Now());
+
+        (await Result()).Replace("#ta", "").Replace("#t", "").Split(" C>")[0].Split(" D~")[0].Should().Be(expected);
+
+        Task RestoreB(MergeDevices.Device device, DateTimeOffset time) => device.Commit(time,
+            new JsonPatchChange<Entry>(Id("B"), new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)),
+            new JsonPatchChange<Sense>(Id("b1"), new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)),
+            new JsonPatchExampleSentenceChange(Id("ea"), new JsonPatchDocument<ExampleSentence>().Replace(e => e.DeletedAt, null)),
+            new JsonPatchExampleSentenceChange(Id("eb"), new JsonPatchDocument<ExampleSentence>().Replace(e => e.DeletedAt, null)));
+    }
+
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_KeepsALaterCaption()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(devices.Now(), new UpdateSensePictureChange(Id("pa"), Id("b1"),
+            new JsonPatchDocument<Picture>().Add(p => p.Caption["en"], new RichString("later", "en"))));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await devices.Ann.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.Pictures.Should().ContainSingle().Which.Caption["en"].GetPlainText().Should().Be("later");
     }
 
     [Fact]
