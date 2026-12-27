@@ -8,6 +8,7 @@ const DOMAINS = [
   ['4.2.3.3', 'Sing', 'de6b15d3-6409-4998-b03d-903133f4ad70'],
   ['4.7.3', 'Break the law', '1dc717b9-c5e8-4482-b076-22102da9d553'],
   ['9.9', 'Chairs or irons', '00000000-0000-4000-8000-000000000999'],
+  ['9.91', 'Church of iron', '00000000-0000-4000-8000-000000000991'],
 ];
 const FILLER = Array.from({length: 40}, (_, i) => [`9.${i}`, `Thing ${i}`, `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`]);
 
@@ -55,7 +56,8 @@ test.describe('Semantic domain search', () => {
   });
 
   for (const picker of ['editor', 'filter'] as const) {
-    test(`Enter in the ${picker} picks the best match when the example words arrive late`, async ({page}) => {
+    // Opens the picker with the example words held back
+    async function openBeforeExampleWords(page: Page): Promise<() => void> {
       let release = () => {};
       const released = new Promise<void>((resolve) => (release = resolve));
       await page.route(/example-words\.en/, async (route) => {
@@ -68,6 +70,11 @@ test.describe('Semantic domain search', () => {
         ? page.locator('[data-field-id="semanticDomains"]').getByRole('combobox')
         : page.getByRole('combobox').filter({hasText: 'Any semantic domain'});
       await field.click();
+      return release;
+    }
+
+    test(`Enter in the ${picker} picks the best match when the example words arrive late`, async ({page}) => {
+      const release = await openBeforeExampleWords(page);
       await filter(page, 'choir');
       const highlighted = page.locator('[role="option"][aria-selected="true"]');
       await expect(highlighted).toHaveAccessibleName('9.9 Chairs or irons');
@@ -76,6 +83,22 @@ test.describe('Semantic domain search', () => {
       await page.keyboard.press('Enter');
       await page.keyboard.press('Escape');
       await expect(page.getByRole('combobox').filter({hasText: '4.2.3.3 Sing'})).toBeVisible();
+    });
+
+    test(`Enter in the ${picker} picks what the arrow keys highlighted before the example words arrived`, async ({page}) => {
+      const release = await openBeforeExampleWords(page);
+      await filter(page, 'choir');
+      const options = page.getByRole('option');
+      await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('ArrowDown');
+      const highlighted = page.locator('[role="option"][aria-selected="true"]');
+      await expect(highlighted).toHaveAccessibleName('9.91 Church of iron');
+      release();
+      await expect(options.first()).toHaveAccessibleName(/^4\.2\.3\.3 Sing, choir/);
+      await expect(highlighted).toHaveAccessibleName('9.91 Church of iron');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('combobox').filter({hasText: '9.91 Church of iron'})).toBeVisible();
     });
   }
 });

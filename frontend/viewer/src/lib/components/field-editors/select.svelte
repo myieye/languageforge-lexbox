@@ -16,6 +16,7 @@
   import ReadonlyField from './readonly-field.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
+  import {useKeepHighlight, watchLateResults} from '../ui/select/keep-highlight.svelte';
   import {
     LONG_LIST,
     OPEN_CHEVRON,
@@ -91,6 +92,11 @@
   });
 
   let highlighted = $state('');
+  const keepHighlight = useKeepHighlight(
+    () => listRef,
+    () => highlighted,
+    (value) => (highlighted = value),
+  );
 
   watch(
     () => open,
@@ -163,6 +169,15 @@
     () => filterValue,
     () => {
       extraPages = 0;
+    },
+  );
+  watchLateResults(
+    () => ({filter: filterValue, options: filteredOptions}),
+    () => highlighted,
+    itemValue,
+    (index) => {
+      extraPages = Math.max(extraPages, Math.floor(index / PAGE_SIZE));
+      keepHighlight(undefined, false);
     },
   );
   const valueIndex = $derived.by(() => {
