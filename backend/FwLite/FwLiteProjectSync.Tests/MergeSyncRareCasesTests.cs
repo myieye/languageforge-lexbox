@@ -94,4 +94,24 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
         (await SyncTwice()).Should().Be("C(c1:ec:eb:ea:late b2 a2)");
         (await SubjectOf("ta1")).Should().Be("c1");
     }
+
+    /// <summary>Only what is new counts, or such a meaning could never be deleted again</summary>
+    [Fact]
+    public async Task AMeaningWithAnOlderMerge_CanBeDeleted()
+    {
+        await MergeInLite("A", "B", ("a1", "b1"));
+        await SyncTwice();
+        await FwData.DeleteSense(Id("B"), Id("b1"));
+
+        (await SyncTwice()).Should().Be("B(b2 a2) C(c1:ec)");
+    }
+
+    [Fact]
+    public async Task FieldWorksDeletedTheRemainingMeaning_ItKeepsItsPlace()
+    {
+        await MergeInLite("A", "B", ("a1", "b2"));
+        await FwData.DeleteSense(Id("B"), Id("b2"));
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2:ea a2) C(c1:ec)");
+    }
 }
