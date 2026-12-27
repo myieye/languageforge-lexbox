@@ -4002,6 +4002,11 @@ msgstr ""
 msgid "Merged {0} into {1}"
 msgstr ""
 
+#. Both # are words of the dictionary: the first one is now part of the second
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Merged # into #"
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
 msgstr ""

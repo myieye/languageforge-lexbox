@@ -74,6 +74,7 @@ internal static class ActivityChangeInfoResolver
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
                     break;
+                case TakeMergedChange<Entry> t: entryIds.Add(t.FromId); break;
             }
         }
 
@@ -249,6 +250,8 @@ internal static class ActivityChangeInfoResolver
         {
             // Component links resolve the component being linked (the change's subject is the complex form).
             AddEntryComponentChange a => EntryTarget(a.ComponentEntryId),
+            // The subject is the entry that stays
+            TakeMergedChange<Entry> t => EntryTarget(t.FromId),
             // A deleted component link (e.g. "Removed component"): name the component from the recovered link.
             _ when change.Change.EntityType == typeof(ComplexFormComponent)
                    && components.TryGetValue(change.EntityId, out var link) => EntryTarget(link.ComponentEntryId),

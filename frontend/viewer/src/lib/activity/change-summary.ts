@@ -39,6 +39,8 @@ export type BulkNoun =
 export type ChangeFact =
   | {kind: 'create'; entity: SummaryEntity; label?: string; audioOnly?: boolean}
   | {kind: 'delete'; entity: SummaryEntity}
+  // Subject is the entry that stays, target the one that was merged into it
+  | {kind: 'mergeEntries'}
   // A change, or a whole commit, that brought a deleted entry back
   | {kind: 'restoreEntry'}
   // A patch whose fields aren't in any view
@@ -272,10 +274,10 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   MoveSenseToEntryChange: () => [{kind: 'moveSense'}],
   // part of moving the sense
   MoveComponentWithSenseChange: () => [],
-  // The parts of a merge and its undo are called by their names, until there is a screen for merging
+  // Every merge of two entries has one of these. The other parts of a merge and its undo aren't listed
+  'TakeMerged:Entry': () => [{kind: 'mergeEntries'}],
   'Merge:Entry': () => [],
   'Merge:Sense': () => [],
-  'TakeMerged:Entry': () => [],
   'TakeMerged:Sense': () => [],
   'Repoint:Sense': () => [],
   'Repoint:ExampleSentence': () => [],
@@ -447,7 +449,7 @@ export interface EntryGroup {
   /** The header's entry. Undefined when the facts have no owning entry or it has no headword. */
   entry?: IActivityEntryName;
   /**
-   * The owning entry's own create/delete fact, promoted out of `facts`: it's the group's main event, and its
+   * The owning entry's own create/delete/merge fact, promoted out of `facts`: it's the group's main event, and its
    * sentence already names the entry, so rendering it as the header line avoids repeating the headword.
    */
   lead?: ChangeFactWithInfo;
@@ -455,13 +457,13 @@ export interface EntryGroup {
 }
 
 function isOwningEntryLifecycle(entry: ChangeFactWithInfo): boolean {
-  return (entry.fact.kind === 'create' || entry.fact.kind === 'delete') && entry.fact.entity === 'entry';
+  return entry.fact.kind === 'mergeEntries' || ((entry.fact.kind === 'create' || entry.fact.kind === 'delete') && entry.fact.entity === 'entry');
 }
 
 /**
  * Group a commit's facts by the entry tree they touch (`info.entry`), across the whole commit — a fact
  * rejoins its entry's group even when another entry's change interleaves. Group order is first occurrence;
- * fact order within a group is unchanged. The owning entry's own create/delete becomes the group's `lead`.
+ * fact order within a group is unchanged. The owning entry's own create/delete/merge becomes the group's `lead`.
  * Facts with no owning entry (vocab objects, media, generic) never group — their sentences are self-naming
  * — so each stands alone in its own headerless group.
  */
@@ -513,6 +515,7 @@ export function factCategory(fact: ChangeFact): FactCategory {
     case 'moveExample':
     case 'setDefaultTranslation':
     case 'setMainPublication':
+    case 'mergeEntries':
       return 'changed';
     case 'reorder':
       return 'reordered';
