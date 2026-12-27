@@ -12,6 +12,7 @@ declare global {
       /** Toggle demo write feature and refetch project features. */
       setWrite: (write: boolean) => Promise<void>;
       setHasHardwareKeyboard: (value: boolean) => void;
+      setMerging: (offer: boolean, undo?: boolean) => Promise<void>;
       /** Create a custom view and refresh the app's list of views. */
       addCustomView: (customView: ICustomView) => Promise<ICustomView>;
       /** Change a custom view, as another device syncing an edit of it would. */

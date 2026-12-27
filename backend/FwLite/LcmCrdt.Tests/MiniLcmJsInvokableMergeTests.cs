@@ -1,0 +1,91 @@
+using FwLiteShared;
+using FwLiteShared.Events;
+using FwLiteShared.Services;
+using FwLiteShared.Sync;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Moq;
+using MiniLcm.Tests;
+
+namespace LcmCrdt.Tests;
+
+public class MiniLcmJsInvokableMergeTests : IAsyncLifetime
+{
+    private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create();
+    private readonly GlobalEventBus _globalBus = new(NullLogger<GlobalEventBus>.Instance);
+
+    public async Task InitializeAsync()
+    {
+        await _fixture.InitializeAsync();
+        await _fixture.GetService<CurrentProjectService>().UpdateUserRole(UserProjectRole.Editor);
+    }
+
+    public async Task DisposeAsync()
+    {
+        _globalBus.Dispose();
+        await _fixture.DisposeAsync();
+    }
+
+    private MiniLcmJsInvokable Create(bool offerMerging = true, IMiniLcmApi? api = null, IProjectIdentifier? project = null) => new(
+        api ?? _fixture.Api,
+        Mock.Of<IBackgroundSyncService>(),
+        project ?? _fixture.GetService<CurrentProjectService>().Project,
+        NullLogger<MiniLcmJsInvokable>.Instance,
+        new MiniLcmApiNotifyWrapperFactory(new ProjectEventBus(_globalBus, NullLogger<ProjectEventBus>.Instance)),
+        TestMiniLcmWrappers.CreateUserFacingWrappers(),
+        Options.Create(new FwLiteConfig { OfferMergingInCrdtProjects = offerMerging }));
+
+    private record FwDataProject(string Name, ProjectDataFormat DataFormat) : IProjectIdentifier;
+
+    [Theory]
+    [InlineData(true, UserProjectRole.Editor, true)]
+    [InlineData(true, UserProjectRole.Observer, false)]
+    [InlineData(false, UserProjectRole.Editor, false)]
+    public async Task CrdtProjects_OfferMergingOnlyWhenSwitchedOnAndWritable(bool switchedOn, UserProjectRole role, bool offered)
+    {
+        await _fixture.GetService<CurrentProjectService>().UpdateUserRole(role);
+
+        var features = Create(switchedOn).SupportedFeatures();
+
+        features.MergeEntries.Should().Be(offered);
+        features.UndoMergeEntries.Should().Be(offered);
+    }
+
+    [Fact]
+    public void FieldWorksProjects_OfferMergingWithoutUndo()
+    {
+        var features = Create(offerMerging: false, Mock.Of<IMiniLcmApi>(), new FwDataProject("sena-3", ProjectDataFormat.FwData)).SupportedFeatures();
+
+        features.MergeEntries.Should().BeTrue();
+        features.UndoMergeEntries.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task MergesWithoutTheSwitch_KnowsWhereTheEntryWent_AndUndoes()
+    {
+        var js = Create(offerMerging: false);
+        var source = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" }, Senses = [new Sense { Gloss = { ["en"] = "fruit" } }] });
+        var target = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" }, Senses = [new Sense { Gloss = { ["en"] = "Fruit" } }] });
+        (await js.GetMergedInto(source.Id)).Should().BeNull();
+
+        var merged = await js.MergeEntries(source, target, target, new() { [source.Senses[0].Id] = target.Senses[0].Id });
+
+        merged.Senses.Should().ContainSingle();
+        (await js.GetEntry(source.Id)).Should().BeNull();
+        (await js.GetMergedInto(source.Id)).Should().Be(target.Id);
+
+        await js.UndoMergeEntries(source.Id);
+
+        (await js.GetMergedInto(source.Id)).Should().BeNull();
+        (await js.GetEntry(source.Id))!.Senses.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ADeletedEntry_WasNotMergedIntoAnything()
+    {
+        var entry = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _fixture.Api.DeleteEntry(entry.Id);
+
+        (await Create().GetMergedInto(entry.Id)).Should().BeNull();
+    }
+}
