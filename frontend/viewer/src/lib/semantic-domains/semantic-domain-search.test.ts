@@ -101,6 +101,8 @@ describe('SemanticDomainSearch', () => {
     ['planting', 'plant'],
     ['dancing', 'dance'],
     ['swimming', 'swim'],
+    ['tying', 'tie'],
+    ['dyeing', 'dye'],
     ['carried', 'carry'],
     ['stopped', 'stop'],
   ])('"%s" also finds "%s", in names and example words', (typed, base) => {
