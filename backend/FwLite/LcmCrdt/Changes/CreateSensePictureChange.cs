@@ -32,7 +32,13 @@ public class CreateSensePictureChange: EditChange<Sense>, ISelfNamedType<CreateS
 
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
-        if (entity is { DeletedAt: not null, MergedIntoId: not null } && !await BringBack(entity, context)) return;
+        if (entity is { DeletedAt: not null, MergedIntoId: not null }
+            && await context.GetCurrent<Sense>(await context.FollowMerges(entity.Id)) is { DeletedAt: null } mergedInto)
+        {
+            // A picture is part of its sense, and a change can't edit the sense this one was merged into. So that the picture isn't lost,
+            // the merged sense comes back with that picture, next to the other one.
+            if (mergedInto.Pictures.Any(pic => pic.Id == PictureId) || !await context.BringBack(entity, mergedInto.EntryId)) return;
+        }
         // Skip creating if this is a duplicate change
         if (entity.Pictures.Any(pic => pic.Id == PictureId)) return;
         Order = OrderPicker.PickOrder(entity.Pictures, Between);
@@ -45,16 +51,5 @@ public class CreateSensePictureChange: EditChange<Sense>, ISelfNamedType<CreateS
         };
         entity.Pictures.Add(pic);
         entity.Pictures.Sort(Picture.ComparePictures);
-    }
-
-    /// <summary>
-    /// A picture is part of its sense, and a change can't edit the sense this one was merged into. So that the picture isn't lost,
-    /// the merged sense comes back with that picture, next to the other one.
-    /// </summary>
-    private async ValueTask<bool> BringBack(Sense sense, IChangeContext context)
-    {
-        var mergedInto = await context.GetCurrent<Sense>(await context.FollowMerges(sense.Id));
-        if (mergedInto is not { DeletedAt: null } || mergedInto.Pictures.Any(pic => pic.Id == PictureId)) return false;
-        return await context.BringBack(sense, mergedInto.EntryId);
     }
 }

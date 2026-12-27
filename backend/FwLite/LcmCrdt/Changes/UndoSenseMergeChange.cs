@@ -19,7 +19,11 @@ public class UndoSenseMergeChange(Guid entityId, Guid entryId, Guid fromId, Guid
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
         if (entity.DeletedAt is not null && !await context.BringBack(entity, EntryId)) return;
-        if (await context.GetSnapshot(FromId) is { EntityIsDeleted: false, Entity.DbObject: Sense from })
-            entity.TakePictures(from.Pictures.Where(p => PictureIds.Contains(p.Id)));
+        // A deleted one still has them, unless it was merged on and they went along
+        if (await context.GetSnapshot(FromId) is not { Entity.DbObject: Sense from } || from is { DeletedAt: not null, MergedIntoId: not null }) return;
+        var pictures = from.Pictures.Where(p => PictureIds.Contains(p.Id)).ToArray();
+        // The other one has the later version
+        entity.Pictures.RemoveAll(own => pictures.Any(p => p.Id == own.Id));
+        entity.TakePictures(pictures);
     }
 }
