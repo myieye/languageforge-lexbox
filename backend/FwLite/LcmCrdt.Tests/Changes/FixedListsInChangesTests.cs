@@ -11,8 +11,8 @@ public class FixedListsInChangesTests
 {
     /// <summary>
     /// If a list got a new value, add a model version that names every change type below that has the list. Without the version,
-    /// every app that isn't updated stops syncing; a type that isn't named is never applied there. FwHeadless stops
-    /// syncing such a project until it knows the value, so deploy it before the apps. Then accept the new snapshot.
+    /// every app that isn't updated stops syncing; a type that isn't named is never applied there. FwHeadless doesn't
+    /// merge such a project until it knows the value, so deploy it before the apps. Then accept the new snapshot.
     /// Removing or renaming a value isn't possible: it's in the changes that people have.
     /// </summary>
     [Fact]

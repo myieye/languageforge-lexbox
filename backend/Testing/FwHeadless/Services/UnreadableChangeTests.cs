@@ -1,46 +1,95 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using FwDataMiniLcmBridge;
-using FwDataMiniLcmBridge.Tests.Fixtures;
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.LcmUtils;
 using FwHeadless;
+using FwHeadless.Media;
+using FwHeadless.Routes;
 using FwHeadless.Services;
 using FwLiteProjectSync;
 using LcmCrdt;
 using LcmCrdt.Changes;
-using LcmCrdt.RemoteSync;
+using LcmCrdt.MediaServer;
+using LexCore.Sync;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MiniLcm;
 using MiniLcm.Models;
+using Moq;
 using SIL.Harmony;
+using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
+using SIL.Harmony.Core;
+using SIL.Harmony.Entities;
 
 namespace Testing.FwHeadless.Services;
 
 /// <summary>
-/// A newer app adds an entry of a kind that this server doesn't know, and moves a sense to it. If the server skipped the
-/// entry like an app does, it would delete the sense in FieldWorks.
+/// A newer app adds an entry in a way that this server can't read, and moves a sense to it. The server leaves the entry out
+/// of its model, so the sense is gone there. A merge would then delete it in FieldWorks.
+/// The real sync, with FieldWorks files on disk. Only Mercurial, Lexbox and its media files are replaced.
 /// </summary>
 public class UnreadableChangeTests : IAsyncLifetime
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"{nameof(UnreadableChangeTests)}-{Guid.NewGuid():N}");
-    private readonly LexboxStub _lexbox = new();
-    private ServiceProvider _root = null!;
-    private AsyncServiceScope _scope;
-    private FwDataMiniLcmBridge.Api.FwDataMiniLcmApi _fwData = null!;
-    private CrdtMiniLcmApi _crdt = null!;
-    private Entry _entry = null!;
+    private const string UnknownType = nameof(CreateFutureEntryChange);
+    private const string UnknownContent = nameof(CreateEntryChange);
 
-    private T Get<T>() where T : notnull => _scope.ServiceProvider.GetRequiredService<T>();
+    private string _folder = Path.Combine(Path.GetTempPath(), $"{nameof(UnreadableChangeTests)}-{Guid.NewGuid():N}");
+    private readonly LexboxStub _lexbox = new();
+    private readonly Guid _projectId = Guid.NewGuid();
+    private readonly Mock<ISendReceiveService> _sendReceive = new();
+    private readonly Guid _movedTo = Guid.NewGuid();
+    private Entry _entry = null!;
+    private Guid Moved => _entry.Senses[1].Id;
+
+    private static int CurrentVersion
+    {
+        get
+        {
+            var config = new HarmonyConfig();
+            LcmCrdtKernel.ConfigureCrdt(config);
+            return config.CurrentModelVersion;
+        }
+    }
 
     public async Task InitializeAsync()
     {
-        var projectId = Guid.NewGuid();
+        _sendReceive.Setup(s => s.SendReceive(It.IsAny<FwDataProject>(), It.IsAny<string?>(), It.IsAny<string?>()))
+            .ReturnsAsync(new SendReceiveHelpers.LfMergeBridgeResult("success"));
+        await using (var server = Server())
+        {
+            var project = FwProject(server);
+            Directory.CreateDirectory(project.ProjectFolder);
+            server.GetRequiredService<IProjectLoader>().NewProject(project, "en", "en").Dispose();
+        }
+        await InFieldWorks(async fwData => _entry = await fwData.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "word" },
+            Senses = [new Sense { Gloss = { ["en"] = "stays" } }, new Sense { Gloss = { ["en"] = "moves" } }]
+        }));
+        (await Sync()).Status.Should().Be(SyncJobStatusEnum.Success, "the first sync imports the project");
+        (await Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        _sendReceive.Invocations.Clear();
+    }
+
+    public Task DisposeAsync()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+        return Task.CompletedTask;
+    }
+
+    private ServiceProvider Server(Action<IServiceCollection>? version = null)
+    {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new ConfigurationManager());
         services.AddFwHeadless();
-        services.AddTestFwDataBridge();
         services.Configure<FwHeadlessConfig>(config =>
         {
             config.LexboxUrl = "http://localhost/";
@@ -49,90 +98,271 @@ public class UnreadableChangeTests : IAsyncLifetime
             config.ProjectStorageRoot = _folder;
             config.MediaFileAuthority = "localhost";
         });
-        services.Configure<LcmCrdtConfig>(config => config.ProjectPath = _folder);
-        services.AddSingleton<IHttpClientFactory>(_lexbox);
-        _root = services.BuildServiceProvider();
-        _scope = _root.CreateAsyncScope();
-
-        var fwDataProject = Get<IOptions<FwHeadlessConfig>>().Value.GetFwDataProject("test", projectId);
-        Directory.CreateDirectory(fwDataProject.ProjectFolder);
-        Get<MockFwProjectLoader>().NewProject(fwDataProject, "en", "en");
-        _fwData = Get<FwDataFactory>().GetFwDataMiniLcmApi(fwDataProject, false);
-        _entry = await _fwData.CreateEntry(new Entry
+        services.Configure<LcmCrdtConfig>(config =>
         {
-            LexemeForm = { ["en"] = "word" },
-            Senses = [new Sense { Gloss = { ["en"] = "stays" } }, new Sense { Gloss = { ["en"] = "moves" } }]
+            config.ProjectPath = _folder;
+            config.EnableProjectDataFileCache = false;
+            config.ThrowOnModelVersionReconcileFailure = true;
         });
-        var crdtProject = await Get<CrdtProjectsService>().CreateProject(new("Test", "test", projectId, FwProjectId: _fwData.ProjectId));
-        _crdt = (CrdtMiniLcmApi)await _scope.ServiceProvider.OpenCrdtProject(crdtProject);
-        await Get<CrdtFwdataProjectSyncService>().Import(_crdt, _fwData);
-        await Get<ProjectSnapshotService>().RegenerateProjectSnapshot(_crdt, fwDataProject, false);
+        services.AddSingleton<IHttpClientFactory>(_lexbox);
+        services.AddSingleton(_sendReceive.Object);
+        var lookup = new Mock<IProjectLookupService>();
+        lookup.Setup(l => l.GetProjectCode(_projectId)).ReturnsAsync("test");
+        lookup.Setup(l => l.IsCrdtProject(_projectId)).ReturnsAsync(false);
+        services.AddSingleton(lookup.Object);
+        var media = new Mock<MediaFileService>(null!, Options.Create(new FwHeadlessConfig
+            { LexboxUrl = "", LexboxUsername = "", LexboxPassword = "", ProjectStorageRoot = "", MediaFileAuthority = "" }), _sendReceive.Object);
+        media.Setup(m => m.SyncMediaFiles(It.IsAny<SIL.LCModel.LcmCache>())).ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
+        media.Setup(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>())).Returns(Task.CompletedTask);
+        services.AddSingleton(media.Object);
+        version?.Invoke(services);
+        return services.BuildServiceProvider();
     }
 
-    public async Task DisposeAsync()
+    /// <summary>
+    /// Another version starts as a new process. This one remembers which databases it brought up to date, so it gets them at another place.
+    /// </summary>
+    private void Deploy()
     {
-        await _scope.DisposeAsync();
-        await _root.DisposeAsync();
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+        var folder = _folder + "+";
+        Directory.Move(_folder, folder);
+        _folder = folder;
     }
 
-    /// <summary>the order of steps in SyncWorker</summary>
-    private async Task SyncAsTheWorkerDoes()
+    /// <summary>the server's next version, which knows both kinds of changes</summary>
+    private static void NextVersion(IServiceCollection services)
     {
-        await Get<CrdtSyncService>().SyncHarmonyProject();
-        var snapshot = await Get<ProjectSnapshotService>().GetProjectSnapshot(_fwData.Project);
-        await Get<CrdtFwdataProjectSyncService>().Sync(_crdt, _fwData, snapshot!);
+        services.Configure<HarmonyConfig>(config =>
+        {
+            config.ModelVersionBuilder.Add(config.CurrentModelVersion + 1, "Future", v => v.Change<CreateFutureEntryChange>().Change<CreateEntryChange>());
+            config.ConfigureJsonOptions(options => options.Converters.Add(new FutureKindConverter()));
+        });
+        // the model holds how changes are read, and EF shares it in the whole process
+        services.ConfigureDbContext<LcmCrdtDbContext>(options => options.ReplaceService<IModelCacheKeyFactory, NextVersionModelKey>());
+    }
+
+    private sealed class NextVersionModelKey : IModelCacheKeyFactory
+    {
+        public object Create(DbContext context, bool designTime) => (typeof(NextVersionModelKey), context.GetType(), designTime);
+    }
+
+    private class CreateFutureEntryChange(Guid entityId) : CreateChange<Entry>(entityId), ISelfNamedType<CreateFutureEntryChange>
+    {
+        public required MultiString LexemeForm { get; init; }
+        public override ValueTask<Entry> NewEntity(Commit commit, IChangeContext context) => new(new Entry { Id = EntityId, LexemeForm = LexemeForm });
+    }
+
+    private sealed class FutureKindConverter : JsonConverter<MorphTypeKind>
+    {
+        public override MorphTypeKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var name = reader.GetString()!;
+            return name == "FutureKind" ? MorphTypeKind.Phrase : Enum.Parse<MorphTypeKind>(name);
+        }
+
+        public override void Write(Utf8JsonWriter writer, MorphTypeKind value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value == MorphTypeKind.Phrase ? "FutureKind" : value.ToString());
+    }
+
+    private FwDataProject FwProject(IServiceProvider server) =>
+        server.GetRequiredService<IOptions<FwHeadlessConfig>>().Value.GetFwDataProject("test", _projectId);
+
+    private async Task<SyncJobResult> Sync(Action<IServiceCollection>? version = null, bool onlyHarmony = false)
+    {
+        await using var server = Server(version);
+        await using var scope = server.CreateAsyncScope();
+        return await ActivatorUtilities.CreateInstance<SyncWorker>(scope.ServiceProvider, _projectId).ExecuteSync(CancellationToken.None, onlyHarmony);
+    }
+
+    private async Task InFieldWorks(Func<FwDataMiniLcmApi, Task> action)
+    {
+        await using var server = Server();
+        await using var scope = server.CreateAsyncScope();
+        var project = FwProject(server);
+        var factory = scope.ServiceProvider.GetRequiredService<FwDataFactory>();
+        await using var close = factory.DeferCloseAsync(project);
+        var fwData = factory.GetFwDataMiniLcmApi(project, true);
+        await action(fwData);
+        fwData.Save();
+    }
+
+    private async Task<Entry?> InFieldWorks(Guid entryId)
+    {
+        Entry? entry = null;
+        await InFieldWorks(async fwData => entry = await fwData.GetEntry(entryId));
+        return entry;
+    }
+
+    private void NewerAppMovesASense(string unreadable) => _lexbox.Receive(CurrentVersion + 1,
+        (_movedTo, $$"""{"$type":"{{unreadable}}","lexemeForm":{"en":"new kind"},"morphType":"FutureKind","entityId":"{{_movedTo}}"}"""),
+        (Moved, $$"""{"$type":"MoveSenseToEntryChange","entryId":"{{_movedTo}}","order":1,"entityId":"{{Moved}}"}"""));
+
+    private async Task ShouldHaveStopped(SyncJobResult result)
+    {
+        (await InFieldWorks(_entry.Id))!.Senses.Should().HaveCount(2, "FieldWorks has to keep the sense");
+        result.Status.Should().Be(SyncJobStatusEnum.UnableToSync, result.Error);
+        result.Error.Should().Contain("Lexbox needs an update").And.Contain("Nothing is lost");
+        _sendReceive.Verify(s => s.SendReceive(It.IsAny<FwDataProject>(), It.IsAny<string?>(), It.IsAny<string?>()), Times.Never);
+    }
+
+    private async Task ShouldBeComplete()
+    {
+        (await InFieldWorks(_entry.Id))!.Senses.Select(s => s.Id).Should().Equal(_entry.Senses[0].Id);
+        var movedTo = await InFieldWorks(_movedTo);
+        movedTo!.LexemeForm["en"].Should().Be("new kind");
+        movedTo.Senses.Select(s => s.Id).Should().Equal(Moved);
+    }
+
+    private string SnapshotFile => Directory.GetFiles(_folder, "*_snapshot.json", SearchOption.AllDirectories).Single();
+
+    [Theory]
+    [InlineData(UnknownType)]
+    [InlineData(UnknownContent)]
+    public async Task FieldWorksWaitsForTheServersUpdateAndThenGetsEverything(string unreadable)
+    {
+        NewerAppMovesASense(unreadable);
+        var snapshot = await File.ReadAllTextAsync(SnapshotFile);
+
+        await ShouldHaveStopped(await Sync());
+        // now it's in the server's own copy, and there is nothing new
+        await ShouldHaveStopped(await Sync());
+        (await File.ReadAllTextAsync(SnapshotFile)).Should().Be(snapshot);
+        var commits = _lexbox.Count;
+
+        // both sides go on working
+        await InFieldWorks(fwData => fwData.UpdateSense(_entry.Id, Moved, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "from FieldWorks")));
+        var onLexbox = Guid.NewGuid();
+        _lexbox.Receive(CurrentVersion, (onLexbox, $$"""{"$type":"CreateEntryChange","lexemeForm":{"en":"from an app"},"entityId":"{{onLexbox}}"}"""));
+        await ShouldHaveStopped(await Sync());
+        _lexbox.Count.Should().Be(commits + 1, "nothing of FieldWorks was sent");
+
+        Deploy();
+        var updated = await Sync(NextVersion);
+
+        updated.Status.Should().Be(SyncJobStatusEnum.Success, updated.Error);
+        await ShouldBeComplete();
+        (await InFieldWorks(_movedTo))!.Senses.Single().Gloss["en"].Should().Be("from FieldWorks");
+        (await InFieldWorks(onLexbox)).Should().NotBeNull();
+        _lexbox.Changes("DeleteChange", "delete:").Should().BeEmpty("nobody deleted anything");
+        var again = await Sync(NextVersion);
+        again.SyncResult.Should().Be(new SyncResult(0, 0), "everything is in step");
+    }
+
+    /// <summary>
+    /// The new version merged everything already. The older one has it in its database, but can't read it.
+    /// </summary>
+    [Theory]
+    [InlineData(UnknownType)]
+    [InlineData(UnknownContent)]
+    public async Task AServerThatIsRolledBackStopsToo(string unreadable)
+    {
+        NewerAppMovesASense(unreadable);
+        Deploy();
+        (await Sync(NextVersion)).Status.Should().Be(SyncJobStatusEnum.Success);
+        Deploy();
+
+        var result = await Sync();
+
+        result.Status.Should().Be(SyncJobStatusEnum.UnableToSync, result.Error);
+        await ShouldBeComplete();
+
+        Deploy();
+        (await Sync(NextVersion)).SyncResult.Should().Be(new SyncResult(0, 0));
+        await ShouldBeComplete();
+    }
+
+    /// <summary>the change comes in with the last step of a merge, or with the Harmony sync between two merges</summary>
+    [Fact]
+    public async Task AChangeThatAnEarlierRunStoredStopsTheSync()
+    {
+        NewerAppMovesASense(UnknownType);
+        (await Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+        _lexbox.Clear();
+
+        await ShouldHaveStopped(await Sync());
     }
 
     [Fact]
-    public async Task ItStopsTheSyncInsteadOfUndoingTheChangeInFieldWorks()
+    public async Task TheSnapshotIsNotRebuiltFromAnIncompleteModel()
     {
-        var newEntry = Guid.NewGuid();
-        var version = Get<IOptions<HarmonyConfig>>().Value.CurrentModelVersion + 1;
-        _lexbox.Changes =
-        [
-            (newEntry, version, $$"""{"$type":"CreateEntryChange","lexemeForm":{"en":"new kind"},"morphType":"ReduplicatedStem","entityId":"{{newEntry}}"}"""),
-            (_entry.Senses[1].Id, version, $$"""{"$type":"MoveSenseToEntryChange","entryId":"{{newEntry}}","order":1,"entityId":"{{_entry.Senses[1].Id}}"}""")
-        ];
-        await using var dbContext = await Get<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
-        var commits = await dbContext.Set<Commit>().CountAsync();
+        NewerAppMovesASense(UnknownType);
+        await Sync(onlyHarmony: true);
+        var snapshot = await File.ReadAllTextAsync(SnapshotFile);
+        await using var server = Server();
+        await using var scope = server.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var config = services.GetRequiredService<IOptions<FwHeadlessConfig>>();
+        await services.OpenCrdtProject(new CrdtProject("crdt", config.Value.GetCrdtFile("test", _projectId)));
 
-        var error = await Record.ExceptionAsync(SyncAsTheWorkerDoes);
+        var result = await MergeRoutes.RegenerateProjectSnapshot(_projectId, services.GetRequiredService<CurrentProjectService>(),
+            services.GetRequiredService<IProjectLookupService>(), services.GetRequiredService<ProjectSnapshotService>(),
+            services.GetRequiredService<SnapshotAtCommitService>(), config, services, _lexbox.Last);
 
-        (await _fwData.GetEntry(_entry.Id))!.Senses.Should().HaveCount(2, "FieldWorks has to keep the sense");
-        error.Should().BeOfType<CrdtSyncException>().Which.Message.Should().Contain("out of date");
-        (await dbContext.Set<Commit>().CountAsync()).Should().Be(commits);
-        _lexbox.Uploads.Should().Be(0);
+        result.Result.Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(409);
+        (await File.ReadAllTextAsync(SnapshotFile)).Should().Be(snapshot);
     }
 
+    /// <summary>otherwise every edit in an updated app would stop FieldWorks until the server is updated</summary>
+    [Fact]
+    public async Task ChangesOfANewerAppThatTheServerCanReadGoToFieldWorks()
+    {
+        var added = Guid.NewGuid();
+        _lexbox.Receive(CurrentVersion + 1, (added, $$"""{"$type":"CreateEntryChange","lexemeForm":{"en":"readable"},"entityId":"{{added}}"}"""));
+
+        (await Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await InFieldWorks(added)).Should().NotBeNull();
+    }
+
+    /// <summary>keeps commits like Lexbox does, and leaves it to the client to ignore those that it has</summary>
     private sealed class LexboxStub : HttpMessageHandler, IHttpClientFactory
     {
-        public (Guid EntityId, int Version, string Change)[] Changes { get; set; } = [];
-        public int Uploads { get; private set; }
+        private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+        private readonly Dictionary<Guid, ServerCommit> _commits = [];
+        private DateTimeOffset _last = DateTimeOffset.UtcNow;
 
-        public HttpClient CreateClient(string name) => new(this, false) { BaseAddress = new Uri("http://localhost/") };
+        public int Count => _commits.Count;
+        public Guid Last => _commits.Values.MaxBy(c => c.CompareKey)!.Id;
+        public void Clear() => _commits.Clear();
+        public IEnumerable<string> Changes(params string[] types) => _commits.Values.SelectMany(c => c.ChangeEntities)
+            .Select(c => c.Change.Type).Where(t => types.Any(t.StartsWith));
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public void Receive(int version, params (Guid EntityId, string Change)[] changes)
         {
-            var path = request.RequestUri!.AbsolutePath;
-            if (path.EndsWith("/add")) Uploads++;
-            var body = path.EndsWith("/changes") ? $$$"""{"missingFromClient":[{{{CommitJson()}}}],"serverSyncState":{"clientHeads":{} } }""" : """{"clientHeads":{}}""";
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            var id = Guid.NewGuid();
+            _last = DateTimeOffset.UtcNow > _last ? DateTimeOffset.UtcNow : _last.AddMilliseconds(1);
+            _commits.Add(id, new ServerCommit(id)
             {
-                RequestMessage = request,
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
+                ClientId = Guid.NewGuid(),
+                HybridDateTime = new HybridDateTime(_last, 0),
+                ChangeEntities = [.. changes.Select((c, i) => new ChangeEntity<ServerJsonChange>
+                {
+                    Index = i,
+                    CommitId = id,
+                    EntityId = c.EntityId,
+                    AuthoredModelVersion = version,
+                    Change = JsonDocument.Parse(c.Change).RootElement
+                })]
             });
         }
 
-        private string CommitJson()
+        public HttpClient CreateClient(string name) => new(this, false) { BaseAddress = new Uri("http://localhost/") };
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var id = Guid.NewGuid();
-            var changes = Changes.Select((c, i) =>
-                $$"""{"index":{{i}},"commitId":"{{id}}","entityId":"{{c.EntityId}}","authoredModelVersion":{{c.Version}},"change":{{c.Change}} }""");
-            return $$"""
-                {"id":"{{id}}","clientId":"{{Guid.NewGuid()}}","hybridDateTime":{"dateTime":"{{DateTimeOffset.UtcNow.AddMinutes(1):O}}","counter":0},
-                 "metadata":{},"changeEntities":[{{string.Join(",", changes)}}]}
-                """;
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/add"))
+            {
+                foreach (var commit in JsonSerializer.Deserialize<ServerCommit[]>(await request.Content!.ReadAsStringAsync(cancellationToken), Json)!)
+                    _commits.TryAdd(commit.Id, commit);
+            }
+            var state = new SyncState(new Dictionary<Guid, long>());
+            object body = path.EndsWith("/changes") ? new { missingFromClient = _commits.Values, serverSyncState = state } : state;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                RequestMessage = request,
+                Content = new StringContent(JsonSerializer.Serialize(body, Json), Encoding.UTF8, "application/json")
+            };
         }
     }
 }

@@ -9,7 +9,6 @@ using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using MiniLcm.Project;
 using MiniLcmWeb;
-using SIL.Harmony.Config;
 
 namespace FwHeadless;
 
@@ -41,9 +40,6 @@ public static class FwHeadlessKernel
             .AddLcmCrdtClientCore()
             .AddFwDataBridge(ServiceLifetime.Scoped)
             .AddFwLiteProjectSync();
-        // The apps skip a change of a newer app that they can't read. Here, what it did would look undone and be undone in FieldWorks,
-        // e.g. a sense disappears that was moved to an unreadable entry. So the project's sync stops until this service is updated.
-        services.Configure<HarmonyConfig>(config => config.UnknownChangeHandling = UnknownChangeHandling.FallbackForUnknownType);
         // The LCM project templates (NewLangProj.fwdata etc.) ship in our output (see FwHeadless.csproj).
         // FwDataBridgeConfig's default TemplatesFolder points at the FieldWorks user-data dir, which
         // doesn't exist in the container; point it at the shipped templates unless overridden in config.
