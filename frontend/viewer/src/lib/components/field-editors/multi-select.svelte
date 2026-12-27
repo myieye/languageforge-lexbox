@@ -23,11 +23,11 @@
   import MatchReason from '../ui/select/match-reason.svelte';
   import OptionPath from '../ui/select/option-path.svelte';
   import TreeExpander from '../ui/select/tree-expander.svelte';
-  import {useKeepHighlight} from '../ui/select/keep-highlight.svelte';
   import {ancestorsOf, groupByParent, visibleRows, type OptionTree, type TreeRow} from '../ui/select/option-tree';
   import ReadonlyField from './readonly-field.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
+  import {useKeepHighlight, watchLateResults} from '../ui/select/keep-highlight.svelte';
   import {
     DONE_LABEL,
     LONG_LIST,
@@ -343,6 +343,15 @@
     () => filterValue,
     () => {
       renderLimit = PAGE_SIZE;
+    },
+  );
+  watchLateResults(
+    () => ({filter: filterValue, options: filteredOptions}),
+    () => highlighted,
+    itemValue,
+    (index) => {
+      renderLimit = Math.max(renderLimit, index + 1);
+      keepHighlight(undefined, false);
     },
   );
   const renderedOptions = $derived(orderedOptions.slice(0, renderLimit));
