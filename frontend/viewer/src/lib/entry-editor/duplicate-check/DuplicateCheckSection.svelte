@@ -13,9 +13,12 @@
     sense?: ISense;
     /** Called right before navigating to an existing entry, so the host dialog can close itself. */
     onNavigateToEntry?: (entry: IEntry) => void;
+    /** Adds what was typed as a meaning of an existing word. Not offered when missing. */
+    onAddMeaning?: (target: IEntry) => Promise<void>;
+    busy?: boolean;
   }
 
-  let {entry, sense, onNavigateToEntry}: Props = $props();
+  let {entry, sense, onNavigateToEntry, onAddMeaning, busy}: Props = $props();
 
   let duplicateWidgetEl = $state<HTMLElement>();
   let duplicateCheck = $state<DuplicateCheck>();
@@ -44,7 +47,7 @@
 
 <div class="mt-3 scroll-mt-2" bind:this={duplicateWidgetEl}>
   <DuplicateCheck {entry} {sense} bind:this={duplicateCheck} bind:summary={duplicateSummary}
-    {onNavigateToEntry} />
+    {onNavigateToEntry} {onAddMeaning} {busy} />
 </div>
 {#if duplicateSummary && !duplicateWidgetVisible && !pillDismissed}
   <div class="sticky bottom-0 z-20 h-0 pointer-events-none" transition:fly={{y: 50}}>

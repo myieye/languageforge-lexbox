@@ -60,6 +60,11 @@ field. To add a word, use **New Word** (on a phone the button just says **New**)
 Type an affix the way FieldWorks Classic does, such as `-ed` for a suffix or `re-` for a
 prefix: FieldWorks Lite sets its morph type and saves the word without the markers.
 
+If the word may already be in the dictionary, the window says so. Open that message to see the
+words. To give one of them another meaning instead of adding the word twice, type the gloss or
+definition and choose **Add as new meaning**. Only the meaning is added: if something else you typed
+is left out, it is listed above the button. **Undo** in the message afterwards takes the meaning away again.
+
 <Screenshot name="project-word-open" alt="A project open in Browse: the word list in the middle and the selected word's fields on the right" />
 
 If you are a **Viewer** or **Commenter** on the project, it opens read-only: there is a lock

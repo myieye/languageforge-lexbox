@@ -32,10 +32,13 @@
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
   import {linkLabel, senseLabelInEntry} from './sense-ref';
+  import {useProjectEventBus} from '$lib/services/event-bus';
+  import {useAddedMeanings} from './added-meanings.svelte';
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
   const dialogsService = useDialogsService();
+  const addedMeanings = useAddedMeanings();
 
   interface Props {
     open?: boolean;
@@ -84,6 +87,11 @@
     });
   }, {initialValue: [], debounce: DEFAULT_DEBOUNCE_TIME});
   const displayedEntries = $derived(searchResource.current?.slice(0, displayCount) ?? []);
+  // An added entry can be among the results: a meaning was added to it instead
+  const listedEntries = $derived([
+    ...displayedEntries.map(entry => addedEntries.find(added => added.id === entry.id) ?? entry),
+    ...addedEntries.filter(added => !displayedEntries.some(entry => entry.id === added.id)),
+  ]);
   $effect(() => {
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     searchResource.current;
@@ -120,6 +128,17 @@
     addedEntries = [];
   }
 
+  // e.g. the meaning that was just added is undone
+  useProjectEventBus().onEntryUpdated(id => {
+    if (id !== selectedEntry?.id) return;
+    void api.getEntry(id).then(updated => {
+      if (!updated || id !== selectedEntry?.id) return;
+      addedEntries = [updated];
+      selectedEntry = updated;
+      selectedSense = updated.senses.find(sense => sense.id === selectedSense?.id);
+    });
+  });
+
   // async function onClickAddSense(entry: IEntry): Promise<void> {
   //   const newSense = defaultSense(entry.id);
   //   const savedSense = await saveHandler.handleSave(() => lexboxApi.createSense(entry.id, newSense));
@@ -135,6 +154,7 @@
       text: search,
       wsId: writingSystemService.viewVernacularNoAudio(viewService.currentView)[0]?.wsId,
     });
+    addedMeanings.toShow = undefined; // it stays closed
     selectedEntry = entry;
     selectedSense = undefined;
     if (entry) {
@@ -172,9 +192,9 @@
     </Dialog.Header>
 
     <div class="space-y-2">
-      {#each [...displayedEntries, ...addedEntries] as entry (entry.id)}
+      {#each listedEntries as entry (entry.id)}
         {@const disabledEntry = disableEntry?.(entry)}
-        <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry === entry} onclick={() => select(entry)}>
+        <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry?.id === entry.id} onclick={() => select(entry)}>
           {#snippet badge()}
             {#if disabledEntry}
               <Badge variant="outline" class="border-destructive text-destructive">

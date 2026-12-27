@@ -1,0 +1,150 @@
+import type {IEntry, ISense} from '$lib/dotnet-types';
+import {SaveHandler} from '$lib/services/save-event-service.svelte';
+import {defaultEntry, defaultSense} from '$lib/utils';
+import {flushSync} from 'svelte';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {AddedMeanings} from './added-meanings.svelte';
+import {copy} from './copy';
+
+const dismiss = vi.fn();
+const display = vi.fn();
+let pressUndo: () => void;
+vi.mock('$lib/notifications/notifications', () => ({
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of the class
+  AppNotification: {
+    display: () => void display(),
+    displayAction: (_message: string, action: {callback: () => void}) => {
+      pressUndo = action.callback;
+      return dismiss;
+    },
+  },
+}));
+
+function setup() {
+  const words = new Map<string, IEntry>(['a', 'b'].map(id => [id, {...defaultEntry(), id, senses: [{...defaultSense(id), id: `${id}1`}]}]));
+  const mergedInto = new Map<string, string>();
+  const api = {
+    getEntry: vi.fn((id: string) => Promise.resolve(copy(words.get(id) ?? null) as IEntry)),
+    getMergedInto: (id: string) => Promise.resolve(mergedInto.get(id)),
+    createSense: vi.fn((entryId: string, sense: ISense) => {
+      const into = mergedInto.get(entryId);
+      // Like the backend: it goes along to the other word, and then isn't found in this one
+      words.get(into ?? entryId)?.senses.push(copy({...sense, entryId: into ?? entryId}));
+      return words.has(entryId) ? Promise.resolve(sense) : Promise.reject(new Error('not found'));
+    }),
+    deleteSense: vi.fn((entryId: string, id: string) => {
+      const word = words.get(entryId)!;
+      word.senses = word.senses.filter(sense => sense.id !== id);
+      return Promise.resolve();
+    }),
+  };
+  function merge(from: string, into: string) {
+    words.get(into)!.senses.push(...words.get(from)!.senses.map(sense => ({...sense, entryId: into})));
+    words.delete(from);
+    mergedInto.set(from, into);
+  }
+  let added!: AddedMeanings;
+  const closeProject = $effect.root(() => { added = new AddedMeanings(() => api, new SaveHandler()); });
+  flushSync();
+  return {words, api, merge, added, closeProject, ids: (id: string) => words.get(id)!.senses.map(sense => sense.id)};
+}
+
+const typed = (): ISense => ({...defaultSense('new'), gloss: {en: 'house'}});
+
+async function addAndOffer(all: ReturnType<typeof setup>, confirmEdited = () => Promise.resolve(false)) {
+  const result = await all.added.add({id: 'a'}, typed());
+  if ('gone' in result) throw new Error('not added');
+  all.added.offerUndo('Added', 'a', result.sense, confirmEdited);
+  return result.sense.id;
+}
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('adding', () => {
+  it('puts the meaning at the end', async () => {
+    const {added, ids} = setup();
+    const result = await added.add({id: 'a'}, typed());
+    if ('gone' in result) throw new Error('not added');
+    expect(ids('a')).toEqual(['a1', result.sense.id]);
+    expect(result.entry.senses.at(-1)?.gloss.en).toBe('house');
+  });
+
+  it('writes nothing when the word is gone, and says where it went', async () => {
+    const {added, words, merge, api} = setup();
+    merge('a', 'b');
+    expect(await added.add({id: 'a'}, typed())).toMatchObject({gone: true, mergedInto: {id: 'b'}});
+    words.delete('b');
+    expect(await added.add({id: 'b'}, typed())).toEqual({gone: true, mergedInto: undefined});
+    expect(api.createSense).not.toHaveBeenCalled();
+  });
+
+  it('finds the meaning in the other word when the merge comes in between', async () => {
+    const {added, merge, api, ids} = setup();
+    const word = await api.getEntry('a');
+    api.getEntry.mockImplementationOnce(() => { merge('a', 'b'); return Promise.resolve(word); });
+    const result = await added.add({id: 'a'}, typed());
+    if ('gone' in result) throw new Error('not added');
+    expect(result.entry.id).toBe('b');
+    expect(ids('b').filter(id => id === result.sense.id)).toHaveLength(1);
+  });
+
+  it('passes on any other error', async () => {
+    const {added, api} = setup();
+    api.createSense.mockRejectedValueOnce(new Error('disk full'));
+    await expect(added.add({id: 'a'}, typed())).rejects.toThrow('disk full');
+  });
+});
+
+describe('undo', () => {
+  it('removes only the added meaning, once', async () => {
+    const all = setup();
+    await addAndOffer(all);
+    all.words.get('a')!.senses.push({...defaultSense('a'), id: 'later'});
+    pressUndo();
+    pressUndo();
+    await vi.waitFor(() => expect(dismiss).toHaveBeenCalled());
+    expect(all.ids('a')).toEqual(['a1', 'later']);
+    expect(all.api.deleteSense).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks first when it was edited since', async () => {
+    const all = setup();
+    const confirm = vi.fn(() => Promise.resolve(false));
+    const id = await addAndOffer(all, confirm);
+    all.words.get('a')!.senses.at(-1)!.gloss.en = 'home';
+    pressUndo();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    await new Promise(resolve => setTimeout(resolve));
+    expect(all.ids('a')).toContain(id);
+    expect(dismiss).not.toHaveBeenCalled();
+    confirm.mockResolvedValue(true);
+    pressUndo();
+    await vi.waitFor(() => expect(dismiss).toHaveBeenCalled());
+    expect(all.ids('a')).not.toContain(id);
+  });
+
+  it('finds it after the word was merged', async () => {
+    const all = setup();
+    const id = await addAndOffer(all);
+    all.merge('a', 'b');
+    pressUndo();
+    await vi.waitFor(() => expect(dismiss).toHaveBeenCalled());
+    expect(all.api.deleteSense).toHaveBeenCalledExactlyOnceWith('b', id);
+  });
+
+  it('says so when it is gone already', async () => {
+    const all = setup();
+    const id = await addAndOffer(all);
+    await all.api.deleteSense('a', id);
+    pressUndo();
+    await vi.waitFor(() => expect(display).toHaveBeenCalled());
+    expect(all.api.deleteSense).toHaveBeenCalledTimes(1);
+  });
+
+  it('is no longer offered when the project is closed', async () => {
+    const all = setup();
+    await addAndOffer(all);
+    all.closeProject();
+    expect(dismiss).toHaveBeenCalled();
+  });
+});
