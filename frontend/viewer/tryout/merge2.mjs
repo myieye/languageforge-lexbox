@@ -1,0 +1,14 @@
+// After merge1: Restore from the open word, then the same on a phone, comments typed while the word is merged, activity
+import {start, shot, pick, field, type, api, rows, steps, J} from './libm.mjs';
+const u='/project/lab/browse'; const ids = {};
+const post = p => api('Harmony','lab',p,{method:'POST'});
+const load = async () => { for (const e of await api('Harmony','lab','entries')) ids[e.lexemeForm.seh]=e.id; };
+const sh = async w => { const e = await api('Harmony','lab','entry/'+ids[w]); return e.senses ? e.senses.map(s=>[s.gloss.en, s.exampleSentences.length+' ex', s.pictures.length+' pics']) : e; };
+const [,, merged='60aecb08-eb11-4ec4-9a27-a1c1f6b272af'] = process.argv;
+const {browser, open} = await start(); let a = await open(`${u}?entryId=${merged}&entryOpen=true`); await a.waitForTimeout(6000); a.setDefaultTimeout(8000); const step = steps(a);
+const b = await open(u); await b.waitForTimeout(3000); b.setDefaultTimeout(8000); await load(); await pick(b,'mbuzi'); await a.bringToFront();
+await step('2 a link to the merged word, then Restore', async()=>{ await shot(a,'m2a'); J(' text', (await a.locator('body').innerText()).slice(-500)); await a.getByRole('button',{name:/restore/i}).first().click(); await a.waitForTimeout(2500); await load(); await shot(a,'m2b'); J(' nyumba', await sh('nyumba')); J(' mbuzi', await sh('mbuzi')); J(' B captions', (await field(b,'pictures').allInnerTexts()).join('|')); J(' B examples', await b.locator('[data-field-id="sentence"]').count()); await shot(b,'m2c'); });
+await step('3 comment written while the word is merged', async()=>{ await a.goto('http://localhost:5490'+u); await a.waitForTimeout(3500); await pick(a,'nyumba'); await shot(a,'m3a'); const c=a.getByRole('button',{name:/comment/i}); J(' comment buttons', await c.count()); await c.first().click(); await a.waitForTimeout(800); await shot(a,'m3b');
+  const ed=a.locator('textarea, [contenteditable="true"][aria-label*="omment"], [placeholder*="omment"]').last(); await ed.click(); await a.keyboard.type('a comment that is not sent yet'); const r=await post(`lab/merge?source=${ids.nyumba}&target=${ids.mbuzi}&combine=true`); J(' merged', !!r.senses); await a.waitForTimeout(1500); await shot(a,'m3c'); J(' text', (await a.locator('body').innerText()).slice(-400)); const send=a.getByRole('button',{name:/^(send|submit|comment|add comment|post)/i}); J(' send', await send.count()); if (await send.count()) { await send.last().click({timeout:3000}).catch(e=>J(' click', e.message.slice(0,200))); await a.waitForTimeout(1200); } await shot(a,'m3d'); });
+await step('4 activity', async()=>{ await a.goto('http://localhost:5490/project/lab/activity'); await a.waitForTimeout(3500); await shot(a,'m4'); J(' text', (await a.locator('body').innerText()).slice(200,1400)); });
+J('errs a',a.errs.map(e=>e.slice(0,200))); J('errs b',b.errs); await browser.close();

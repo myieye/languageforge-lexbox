@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import {start, shot, pick, field, type, api, T} from './lib.mjs';
+const [,, kind='Harmony', code='farm'] = process.argv; const path = (kind==='Harmony'?'/project/':'/fwdata/')+code+'/browse';
+const {browser, open} = await start();
+const p = await open(path); await p.waitForTimeout(5000);
+const step = async (n, f) => { try { await f(); console.log('ok', n); } catch (e) { console.log('FAIL', n, e.message.split('\n').slice(0,3).join(' | ')); await shot(p,'fail-'+n); await p.keyboard.press('Escape'); } };
+await step('gloss', async()=>{ await pick(p,'mbuzi'); await type(p,'gloss','goat EDITED "quoted" <b>&amp;'); await p.keyboard.press('Tab'); await p.waitForTimeout(600); });
+await step('def+note', async()=>{ await type(p,'definition','def typed in FW Lite ŋ é'); await type(p,'note','note typed'); await p.keyboard.press('Tab'); await p.waitForTimeout(600); });
+await step('example', async()=>{ await type(p,'sentence','mfano watsopano'); await type(p,'translations','new translation'); await p.keyboard.press('Tab'); await p.waitForTimeout(600); });
+await step('caption', async()=>{ await pick(p,'nyumba'); const f=field(p,'pictures'); await f.scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await shot(p,'pics');
+  await f.getByRole('button',{name:'Picture actions'}).first().click(); await p.getByRole('menuitem',{name:'Edit'}).click(); const d=p.getByRole('dialog'); await d.waitFor(); await p.waitForTimeout(400); await shot(p,'picdlg');
+  const ed=d.locator('[contenteditable="true"]').first(); await ed.click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('caption typed in lite'); await d.getByRole('button',{name:'Submit'}).click(); await d.waitFor({state:'hidden'}); await p.waitForTimeout(600); });
+await step('addpic', async()=>{ const f=field(p,'pictures'); await f.locator('input[type=file]').first().setInputFiles({name:'third é.png',mimeType:'image/png',buffer:fs.readFileSync(T+'/media/third é.png')}); const d=p.getByRole('dialog'); await d.waitFor(); const ed=d.locator('[contenteditable="true"]').first(); await ed.click(); await p.keyboard.type('third picture'); await d.getByRole('button',{name:'Submit'}).click(); await d.waitFor({state:'hidden'}); await p.waitForTimeout(800); });
+await step('audio', async()=>{ await pick(p,'moto'); await field(p,'lexemeForm').getByRole('button',{name:/add audio/i}).click(); await p.waitForTimeout(700); await shot(p,'audiodlg'); const d=p.getByRole('dialog'); await d.locator('input[type=file]').first().setInputFiles(T+'/media/tone.wav'); await p.waitForTimeout(1500); await shot(p,'audiodlg2'); await d.getByRole('button',{name:/save|submit/i}).first().click(); await d.waitFor({state:'hidden'}); await p.waitForTimeout(800); });
+console.log(p.errs);
+await browser.close();

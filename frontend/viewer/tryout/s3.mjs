@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import {start, shot, pick, field, type, rows, T} from './lib.mjs';
+const [,, code='r2', kind='project'] = process.argv;
+const {browser, open} = await start();
+const p = await open(`/${kind}/${code}/browse`); await p.waitForTimeout(4000);
+p.setDefaultTimeout(8000);
+const step = async (n, f) => { try { await f(); await p.waitForTimeout(700); console.log('ok', n); } catch (e) { console.log('FAIL', n, e.message.split('\n').slice(0,4).join(' | ')); await shot(p,'fail-'+n); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); } };
+const file = n => ({name:n, mimeType:'image/png', buffer:fs.readFileSync(T+'/media/'+n)});
+const dlg = () => p.getByRole('dialog').last();
+await step('replacepic', async()=>{ await pick(p,'nyumba'); const f=field(p,'pictures'); await f.getByRole('button',{name:'Picture actions'}).first().click(); await p.getByRole('menuitem',{name:'Edit'}).click(); await dlg().locator('input[type=file]').setInputFiles(file('second.png')); await p.waitForTimeout(1500); await dlg().getByRole('button',{name:'Submit'}).click(); await p.getByRole('dialog').waitFor({state:'hidden'}); });
+await step('delpic', async()=>{ await pick(p,'mbuzi'); const f=field(p,'pictures'); await f.getByRole('button',{name:'Picture actions'}).first().click(); await p.getByRole('menuitem',{name:'Delete'}).click(); await p.waitForTimeout(500); await shot(p,'delpic'); await p.getByRole('button',{name:/delete/i}).last().click(); });
+await step('delaudio', async()=>{ await pick(p,'nyumba'); await field(p,'citationForm').getByRole('button').last().click(); await p.waitForTimeout(500); await shot(p,'audiomenu'); await p.getByRole('menuitem',{name:/delete|remove/i}).click(); await p.waitForTimeout(500); await shot(p,'audiodel'); if (await p.getByRole('alertdialog').count()) await p.getByRole('alertdialog').getByRole('button',{name:/delete|remove/i}).click(); });
+await step('delword', async()=>{ await pick(p,'njira'); await rows(p).first().click({button:'right'}); await p.waitForTimeout(400); await p.getByRole('menuitem',{name:/delete/i}).click(); await p.waitForTimeout(400); await p.getByRole('button',{name:/delete/i}).last().click(); });
+await step('addmeaning', async()=>{ await pick(p,'maji'); await p.getByRole('button',{name:/add meaning/i}).click(); await dlg().locator('[data-field-id="gloss"] input').first().fill('second meaning'); await dlg().getByRole('button',{name:/add meaning/i}).click(); });
+await step('newword', async()=>{ await p.getByRole('button',{name:'New Word'}).click(); await dlg().locator('[data-field-id="lexemeForm"] input').first().fill('galu'); await dlg().locator('[data-field-id="gloss"] input').first().fill('dog'); await shot(p,'neww'); await dlg().getByRole('button',{name:/create|add word/i}).last().click(); await p.getByRole('dialog').waitFor({state:'hidden'}); });
+await step('movemeaning', async()=>{ await pick(p,'dzuwa'); await shot(p,'move'); });
+console.log(p.errs); await browser.close();
