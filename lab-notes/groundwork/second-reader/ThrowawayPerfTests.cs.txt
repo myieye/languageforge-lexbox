@@ -1,0 +1,52 @@
+using System.Diagnostics;
+using System.Text.Json;
+using LcmCrdt.Changes;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+using SystemTextJsonPatch;
+using Xunit.Abstractions;
+
+namespace LcmCrdt.Tests;
+
+public class ThrowawayPerfTests(ITestOutputHelper output)
+{
+    [Theory, InlineData("none"), InlineData("last"), InlineData("all")]
+    public async Task Perf(string newer)
+    {
+        await using var f = MiniLcmApiFixture.Create(true, null, null, true);
+        await f.InitializeAsync();
+        var options = f.HarmonyConfig.JsonSerializerOptions;
+        var time = DateTimeOffset.UtcNow; var v = f.HarmonyConfig.CurrentModelVersion;
+        var commits = new List<Commit>(); var ids = new List<Guid>();
+        for (var c = 0; c < 2000; c++)
+        {
+            var commit = JsonSerializer.Deserialize<Commit>(JsonSerializer.Serialize(new { Id = Guid.NewGuid(), HybridDateTime = new HybridDateTime(time.AddSeconds(c), 0), ClientId = Guid.NewGuid(), Metadata = new CommitMetadata(), ChangeEntities = Array.Empty<int>() }), options)!;
+            for (var i = 0; i < 100; i++)
+            {
+                IChange change;
+                if (c < 400 || c == 1999) { var e = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = $"word {c} {i}" } }; ids.Add(e.Id); change = new CreateEntryChange(e); }
+                else change = new JsonPatchChange<Entry>(ids[(c * 131 + i * 7919) % ids.Count], new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], $"edit {c} {i}"));
+                commit.ChangeEntities.Add(new ChangeEntity<IChange> { Change = change, CommitId = commit.Id, EntityId = change.EntityId, Index = i, AuthoredModelVersion = newer == "all" || newer == "last" && c == 1999 ? v + 1 : v });
+            }
+            commits.Add(commit);
+        }
+        var sw = Stopwatch.StartNew();
+        await using (var db = await f.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync())
+        {
+            db.AddRange(commits); await db.SaveChangesAsync();
+            if (newer != "all") await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlAsync(db.Database, $"UPDATE Commits SET IsSnapshotCheckpoint = 1 WHERE Id = {commits[1998].Id}");
+        }
+        commits.Clear();
+        output.WriteLine($"{newer}: import {sw.Elapsed}");
+        GC.Collect(); var before = Process.GetCurrentProcess().WorkingSet64;
+        for (var n = 0; n < 2; n++)
+        {
+            sw.Restart(); long peak = 0; using var stop = new CancellationTokenSource();
+            var watch = Task.Run(async () => { while (!stop.IsCancellationRequested) { peak = Math.Max(peak, GC.GetTotalMemory(false)); await Task.Delay(20); } });
+            var found = await f.DataModel.FindSkippedChange();
+            await stop.CancelAsync(); await watch;
+            output.WriteLine($"{newer}: check {sw.ElapsedMilliseconds} ms, found {found}, heap peak {peak >> 20} MB");
+        }
+    }
+}

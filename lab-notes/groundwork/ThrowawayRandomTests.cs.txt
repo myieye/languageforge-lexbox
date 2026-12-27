@@ -1,0 +1,225 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using LcmCrdt.Changes;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
+using Xunit.Abstractions;
+
+namespace LcmCrdt.Tests;
+
+public class ThrowawayRandomTests(ITestOutputHelper output)
+{
+    private sealed class OldKey : IModelCacheKeyFactory
+    { public object Create(DbContext c, bool d) => (typeof(OldKey), c.GetType(), d); }
+    private sealed class NewKey : IModelCacheKeyFactory
+    { public object Create(DbContext c, bool d) => (typeof(NewKey), c.GetType(), d); }
+
+    private static readonly ConditionalWeakTable<object, object> Marks = new();
+    private static readonly string Out = Environment.GetEnvironmentVariable("OUT") ?? "/tmp/x";
+    // BIAS=1: half of the edits move senses and examples and delete their old parents, where #123's fault is
+    private static readonly bool Bias = Environment.GetEnvironmentVariable("BIAS") == "1";
+    private static Random MarkRandom = new(5);
+    private static int _percent = 25;
+    private static bool Mark(object c)
+    {
+        lock (Marks)
+        {
+            if (Marks.TryGetValue(c, out var m)) return (bool)m;
+            var v = c is not CreateMorphTypeChange and not CreateWritingSystemChange && MarkRandom.Next(100) < _percent;
+            Marks.Add(c, v);
+            return v;
+        }
+    }
+
+    private static void Setup(IServiceCollection services, bool isNew)
+    {
+        services.Configure<HarmonyConfig>(config =>
+        {
+            if (isNew) config.ModelVersionBuilder.Add(config.CurrentModelVersion + 1, "Future", _ => { });
+            config.ConfigureJsonOptions(options => options.TypeInfoResolver = options.TypeInfoResolver!.WithAddedModifier(info =>
+            {
+                if (info.Kind != JsonTypeInfoKind.Object || !typeof(IChange).IsAssignableFrom(info.Type) || info.Type == typeof(OpaqueChange) || info.Type.IsAbstract) return;
+                var p = info.CreateJsonPropertyInfo(typeof(bool?), "Future");
+                if (isNew)
+                {
+                    p.Get = c => Mark(c) ? true : null;
+                    p.ShouldSerialize = (_, v) => v is not null;
+                    p.Set = (c, v) => { lock (Marks) { Marks.AddOrUpdate(c, v is true); } };
+                    info.OnDeserialized = c => { lock (Marks) { if (!Marks.TryGetValue(c, out _)) Marks.Add(c, false); } };
+                }
+                else p.Set = (_, _) => throw new InvalidOperationException("from the future");
+                info.Properties.Add(p);
+            }));
+        });
+        if (isNew) services.ConfigureDbContext<LcmCrdtDbContext>(o => o.ReplaceService<IModelCacheKeyFactory, NewKey>());
+        else services.ConfigureDbContext<LcmCrdtDbContext>(o => o.ReplaceService<IModelCacheKeyFactory, OldKey>());
+    }
+
+    private static async Task Transfer(MiniLcmApiFixture from, MiniLcmApiFixture to)
+    {
+        var changes = (await from.DataModel.GetChanges(await to.DataModel.GetSyncState())).MissingFromClient;
+        var json = JsonSerializer.Serialize(changes, from.HarmonyConfig.JsonSerializerOptions);
+        await ((ISyncable)to.DataModel).AddRangeFromSync(JsonSerializer.Deserialize<Commit[]>(json, to.HarmonyConfig.JsonSerializerOptions)!);
+    }
+
+    private static async Task<string> Entries(IMiniLcmApi api) => JsonSerializer.Serialize(await api.GetAllEntries().OrderBy(e => e.Id).ToArrayAsync());
+    private static async Task<string> State(IServiceProvider app)
+    {
+        var options = app.GetRequiredService<IOptions<HarmonyConfig>>().Value.JsonSerializerOptions;
+        var snapshots = await app.GetRequiredService<DataModel>().GetLatestSnapshots().OrderBy(s => s.EntityId)
+            .Select(s => JsonSerializer.Serialize(s.Entity.DbObject, s.Entity.DbObject.GetType(), options)).ToArrayAsync();
+        return await Entries(app.GetRequiredService<IMiniLcmApi>()) + "\n" + string.Join('\n', snapshots);
+    }
+
+    private static T? Pick<T>(Random r, IReadOnlyList<T> l) => l.Count == 0 ? default : l[r.Next(l.Count)];
+
+    private static async Task Op(CrdtMiniLcmApi api, Random r, int n, bool senseLinks)
+    {
+        var entries = await api.GetAllEntries().OrderBy(e => e.Id).ToArrayAsync();
+        var e = Pick(r, entries); var e2 = Pick(r, entries); var s = e is null ? null : Pick(r, e.Senses); var s2 = e2 is null ? null : Pick(r, e2.Senses);
+        var ex = s is null ? null : Pick(r, s.ExampleSentences);
+        Sense NewSense() => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "g" + n }, ExampleSentences = r.Next(2) == 0 ? [] : [new ExampleSentence { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString("x" + n, "en") } }] };
+        switch (e is null ? 0 : Bias && r.Next(2) == 0 ? Pick(r, [8, 8, 6, 9, 7, 2, 22, 22]) : r.Next(22))
+        {
+            case 0 or 1: await api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "w" + r.Next(6) }, Senses = [NewSense(), NewSense()] }); break;
+            // what merging two entries does
+            case 22 when e!.Id != e2!.Id: foreach (var moved in e.Senses) await api.MoveSense(e2.Id, moved.Id, new BetweenPosition(null, null), MoveKind.Reparent); await api.DeleteEntry(e.Id); break;
+            case 2 or 3: await api.CreateSense(e!.Id, NewSense()); break;
+            case 4 when e!.Id != e2!.Id: await api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(e, e2)); break;
+            case 5 when senseLinks && e!.Id != e2!.Id && s2 is not null: await api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(e, e2, s2.Id)); break;
+            case 6 when entries.Length > 3: await api.DeleteEntry(e!.Id); break;
+            case 7 when s is not null: await api.DeleteSense(e!.Id, s.Id); break;
+            case 8 when s is not null: await api.MoveSense(e2!.Id, s.Id, new BetweenPosition(s2?.Id == s.Id ? null : s2?.Id, null), e!.Id == e2.Id ? MoveKind.Reorder : MoveKind.Reparent); break;
+            case 9 when ex is not null && s2 is not null: await api.MoveExampleSentence(e2!.Id, s2.Id, ex.Id, new BetweenPosition(null, null), s!.Id == s2.Id ? MoveKind.Reorder : MoveKind.Reparent); break;
+            case 10: { var a = e! with { }; var after = e!.Copy(); after.LexemeForm["en"] = "w" + r.Next(6); await api.UpdateEntry(e, after); break; }
+            case 11: await api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "p" + n } }); break;
+            case 12 when s is not null: { var pos = await api.GetPartsOfSpeech().ToArrayAsync(); if (pos.Length > 0) await api.SetSensePartOfSpeech(s.Id, Pick(r, pos)!.Id); break; }
+            case 13: { var pos = await api.GetPartsOfSpeech().ToArrayAsync(); if (pos.Length > 0) await api.DeletePartOfSpeech(Pick(r, pos)!.Id); break; }
+            case 14: { var p = await api.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "pub" + n } }); await api.AddPublication(e!.Id, p.Id); break; }
+            case 15: { var p = await api.GetPublications().ToArrayAsync(); if (p.Length > 1) await api.DeletePublication(p[^1].Id); break; }
+            case 16 when e!.Components.Count > 0: await api.DeleteComplexFormComponent(Pick(r, e.Components)!); break;
+            case 17: { var t = await api.CreateCommentThread(new CommentThread { SubjectId = e!.Id, SubjectType = SubjectType.Entry }, new UserComment { Text = "c" + n }); await api.AddUserComment(t.Id, new UserComment { Text = "d" + n }); break; }
+            case 18: { var d = await api.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = "9." + n, Name = { ["en"] = "d" } }); if (s is not null) await api.AddSemanticDomainToSense(s.Id, d); break; }
+            case 19: { var t = await api.CreateComplexFormType(new ComplexFormType { Id = Guid.NewGuid(), Name = new() { ["en"] = "t" + n } }); await api.AddComplexFormType(e!.Id, t.Id); break; }
+            case 20 when ex is not null: await api.DeleteExampleSentence(e!.Id, s!.Id, ex.Id); break;
+            case 21 when ex is not null: await api.AddTranslation(e!.Id, s!.Id, ex.Id, new Translation { Id = Guid.NewGuid(), Text = { ["en"] = new RichString("t", "en") } }); break;
+        }
+    }
+
+    private sealed class NoForeignKeys : Microsoft.EntityFrameworkCore.Diagnostics.DbConnectionInterceptor
+    {
+        public override void ConnectionOpened(System.Data.Common.DbConnection connection, Microsoft.EntityFrameworkCore.Diagnostics.ConnectionEndEventData eventData) => Off(connection);
+        public override Task ConnectionOpenedAsync(System.Data.Common.DbConnection connection, Microsoft.EntityFrameworkCore.Diagnostics.ConnectionEndEventData eventData, CancellationToken token = default) { Off(connection); return Task.CompletedTask; }
+        private static void Off(System.Data.Common.DbConnection connection) { using var cmd = connection.CreateCommand(); cmd.CommandText = "PRAGMA foreign_keys = OFF"; cmd.ExecuteNonQuery(); }
+    }
+
+    /// <summary>What the foreign key failure was about: the same download without foreign keys, and which rows then point nowhere</summary>
+    private static async Task<string> Why(MiniLcmApiFixture a, MiniLcmApiFixture b)
+    {
+        await using var device = MiniLcmApiFixture.Create(false, b.GetService<CurrentProjectService>().ProjectData.Id, services =>
+        {
+            Setup(services, false);
+            services.ConfigureDbContext<LcmCrdtDbContext>(o => o.AddInterceptors(new NoForeignKeys()));
+        });
+        await device.InitializeAsync();
+        await device.DbContext.Database.OpenConnectionAsync();
+        var c = (SqliteConnection)device.DbContext.Database.GetDbConnection();
+        async Task<List<string[]>> Read(string sql)
+        {
+            await using var cmd = c.CreateCommand(); cmd.CommandText = sql; await using var reader = await cmd.ExecuteReaderAsync();
+            var rows = new List<string[]>();
+            while (await reader.ReadAsync()) rows.Add([.. Enumerable.Range(0, reader.FieldCount).Select(i => reader.GetValue(i)?.ToString() ?? "")]);
+            return rows;
+        }
+        await Transfer(b, device);
+        await Transfer(a, device);
+        var why = new List<string>();
+        foreach (var violation in await Read("PRAGMA foreign_key_check"))
+        {
+            var column = (await Read($"SELECT \"from\" FROM pragma_foreign_key_list('{violation[0]}') WHERE id = {violation[3]}"))[0][0];
+            var parent = (await Read($"SELECT \"{column}\" FROM \"{violation[0]}\" WHERE rowid = {violation[1]}"))[0][0];
+            var snapshots = await Read($"SELECT EntityIsDeleted FROM Snapshots WHERE EntityId = '{parent}'");
+            why.Add($"{violation[0]}.{column}: the parent has {(snapshots.Count == 0 ? "no snapshot" : snapshots.All(s => s[0] == "0") ? "a live snapshot" : "a deleted snapshot")}");
+        }
+        return string.Join("; ", why);
+    }
+
+    [Fact]
+    public async Task Random()
+    {
+        int E(string n, int d) => int.TryParse(Environment.GetEnvironmentVariable(n), out var v) ? v : d;
+        int first = E("FIRST", 1), rounds = E("ROUNDS", 20); var senseLinks = E("LINKS", 1) == 1; _percent = E("PERCENT", 25);
+        var bad = 0; var skippedRounds = 0;
+        for (var seed = first; seed < first + rounds; seed++)
+        {
+            var r = new Random(seed); MarkRandom = new Random(seed); var project = Guid.NewGuid(); var step = "start";
+            var a = MiniLcmApiFixture.Create(true, project, s => Setup(s, true));
+            var b = MiniLcmApiFixture.Create(false, project, s => Setup(s, false));
+            var opErrors = new List<string>();
+            try
+            {
+                step = "init a"; await a.InitializeAsync(); step = "init b"; await b.InitializeAsync();
+                foreach (var f in new[] { a, b }) await f.GetService<CurrentProjectService>().UpdateLastUser("u", "u");
+                await Transfer(a, b); await Transfer(b, a);
+                for (var n = 0; n < 60; n++)
+                {
+                    var app = r.Next(3) == 0 ? b : a;
+                    step = $"op {n} on {(app == a ? "new" : "old")}";
+                    try { await Op(app.Api, r, n, senseLinks); }
+                    catch (Exception x) when (x is not SqliteException and not DbUpdateException) { opErrors.Add(step + ": " + x.GetType().Name + " " + x.Message.Split('\n')[0]); }
+                    if (r.Next(4) == 0) { step = $"new to old after {n}"; await Transfer(a, b); }
+                    if (r.Next(4) == 0) { step = $"old to new after {n}"; await Transfer(b, a); }
+                }
+                step = "last sync"; await Transfer(b, a); await Transfer(a, b);
+                step = "old equals its rebuild";
+                var before = await State(b.GetService<IServiceProvider>());
+                if (await b.DataModel.FindSkippedChange() is not null) skippedRounds++;
+                await b.DataModel.RegenerateSnapshots();
+                var after = await State(b.GetService<IServiceProvider>());
+                if (after != before) { File.WriteAllText(Out + $"/u.txt", before); File.WriteAllText(Out + "/w.txt", after); File.WriteAllText(Out + "/w2.txt", after); File.WriteAllText(Out + "/u2.txt", before); File.WriteAllLines(Out + "/ca.txt", (await b.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.HybridDateTime.Counter).Select(c => JsonSerializer.Serialize(c, b.HarmonyConfig.JsonSerializerOptions))); throw new Exception("old differs from its rebuild"); }
+                step = "update";
+                var folder = Path.GetFullPath("tr-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
+                var path = Path.Combine(folder, "u.sqlite");
+                await b.DbContext.Database.OpenConnectionAsync();
+                await using (var copy = new SqliteConnection($"Data Source={path}")) { await copy.OpenAsync(); ((SqliteConnection)b.DbContext.Database.GetDbConnection()).BackupDatabase(copy); }
+                var services = new ServiceCollection().AddTestLcmCrdtClient();
+                services.Configure<LcmCrdtConfig>(c => { c.ProjectPath = folder; c.ThrowOnModelVersionReconcileFailure = true; });
+                Setup(services, true);
+                await using (var updated = services.BuildServiceProvider())
+                {
+                    await updated.OpenCrdtProject(new CrdtProject("updated", path));
+                    if (await updated.GetRequiredService<DataModel>().FindSkippedChange() is not null) throw new Exception("still skipped");
+                    var u = await State(updated); var w = await State(a.GetService<IServiceProvider>());
+                    if (u != w)
+                    {
+                        await a.DataModel.RegenerateSnapshots(); var w2 = await State(a.GetService<IServiceProvider>());
+                        await updated.GetRequiredService<DataModel>().RegenerateSnapshots(); var u2 = await State(updated);
+                        File.WriteAllText(Out + "/u.txt", u); File.WriteAllText(Out + "/w.txt", w); File.WriteAllText(Out + "/w2.txt", w2); File.WriteAllText(Out + "/u2.txt", u2);
+                        File.WriteAllLines(Out + "/ca.txt", (await a.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.HybridDateTime.Counter).Select(c => JsonSerializer.Serialize(c, a.HarmonyConfig.JsonSerializerOptions)));
+                        throw new Exception($"updated differs; new==its rebuild {w == w2}, updated==its rebuild {u == u2}, rebuilds equal {u2 == w2}");
+                    }
+                }
+                SqliteConnection.ClearAllPools(); Directory.Delete(folder, true);
+            }
+            catch (Exception x)
+            {
+                bad++;
+                if (x is SqliteException { SqliteErrorCode: 19 }) try { output.WriteLine($"  seed {seed} WHY " + await Why(a, b)); } catch (Exception y) { output.WriteLine($"  seed {seed} WHY failed: {y.Message}"); }
+ File.AppendAllText(Out + "/fails.txt", $"{seed} {step} {x.Message}\n"); output.WriteLine($"SEED {seed} at {step}: {x}\n{string.Join('\n', (x.StackTrace ?? "").Split('\n').Take(6))}"); }
+            await a.DisposeAsync(); await b.DisposeAsync();
+            File.AppendAllText(Out + $"/progress-{first}.txt", $"{seed} {bad}\n");
+            foreach (var o in opErrors) output.WriteLine($"  seed {seed} {o}");
+        }
+        output.WriteLine($"RESULT bad {bad} of {rounds}, with something skipped {skippedRounds}");
+        Assert.Equal(0, bad);
+    }
+}

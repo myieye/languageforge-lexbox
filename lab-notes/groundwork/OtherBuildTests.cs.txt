@@ -1,0 +1,170 @@
+#pragma warning disable
+using System.Text.Json;
+using LcmCrdt.Changes;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
+using Xunit.Abstractions;
+
+namespace LcmCrdt.Tests;
+
+/// <summary>
+/// A database made by one build, opened by others: see builds.sh. env: DBDIR, MODE=make|open, NAME (of the output), SEED, OPS, EDIT=1
+/// </summary>
+public class OtherBuildTests(ITestOutputHelper output)
+{
+    private static readonly bool Bias = true;
+    private static readonly string Folder = Environment.GetEnvironmentVariable("DBDIR") ?? "";
+    private static readonly int Seed = int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "1");
+    private static readonly int Ops = int.Parse(Environment.GetEnvironmentVariable("OPS") ?? "300");
+
+    private static async Task Transfer(MiniLcmApiFixture from, MiniLcmApiFixture to)
+    {
+        var changes = (await from.DataModel.GetChanges(await to.DataModel.GetSyncState())).MissingFromClient;
+        var json = JsonSerializer.Serialize(changes, from.HarmonyConfig.JsonSerializerOptions);
+        await ((ISyncable)to.DataModel).AddRangeFromSync(JsonSerializer.Deserialize<Commit[]>(json, to.HarmonyConfig.JsonSerializerOptions)!);
+    }
+
+    private static async Task<string> Entries(IMiniLcmApi api) => JsonSerializer.Serialize(await api.GetAllEntries().OrderBy(e => e.Id).ToArrayAsync());
+    private static async Task<string> State(IServiceProvider app)
+    {
+        var options = app.GetRequiredService<IOptions<HarmonyConfig>>().Value.JsonSerializerOptions;
+        var snapshots = await app.GetRequiredService<DataModel>().GetLatestSnapshots().OrderBy(s => s.EntityId)
+            .Select(s => JsonSerializer.Serialize(s.Entity.DbObject, s.Entity.DbObject.GetType(), options)).ToArrayAsync();
+        return await Entries(app.GetRequiredService<IMiniLcmApi>()) + "\n" + string.Join('\n', snapshots);
+    }
+
+    private static T? Pick<T>(Random r, IReadOnlyList<T> l) => l.Count == 0 ? default : l[r.Next(l.Count)];
+
+    private static async Task Op(CrdtMiniLcmApi api, Random r, int n, bool senseLinks)
+    {
+        var entries = await api.GetAllEntries().OrderBy(e => e.Id).ToArrayAsync();
+        var e = Pick(r, entries); var e2 = Pick(r, entries); var s = e is null ? null : Pick(r, e.Senses); var s2 = e2 is null ? null : Pick(r, e2.Senses);
+        var ex = s is null ? null : Pick(r, s.ExampleSentences);
+        Sense NewSense() => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "g" + n }, ExampleSentences = r.Next(2) == 0 ? [] : [new ExampleSentence { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString("x" + n, "en") } }] };
+        switch (e is null ? 0 : Bias && r.Next(2) == 0 ? Pick(r, [8, 8, 6, 9, 7, 2, 22, 22]) : r.Next(22))
+        {
+            case 0 or 1: await api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "w" + r.Next(6) }, Senses = [NewSense(), NewSense()] }); break;
+            // what merging two entries does
+            case 22 when e!.Id != e2!.Id: foreach (var moved in e.Senses) await api.MoveSense(e2.Id, moved.Id, new BetweenPosition(null, null), MoveKind.Reparent); await api.DeleteEntry(e.Id); break;
+            case 2 or 3: await api.CreateSense(e!.Id, NewSense()); break;
+            case 4 when e!.Id != e2!.Id: await api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(e, e2)); break;
+            case 5 when senseLinks && e!.Id != e2!.Id && s2 is not null: await api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(e, e2, s2.Id)); break;
+            case 6 when entries.Length > 3: await api.DeleteEntry(e!.Id); break;
+            case 7 when s is not null: await api.DeleteSense(e!.Id, s.Id); break;
+            case 8 when s is not null: await api.MoveSense(e2!.Id, s.Id, new BetweenPosition(s2?.Id == s.Id ? null : s2?.Id, null), e!.Id == e2.Id ? MoveKind.Reorder : MoveKind.Reparent); break;
+            case 9 when ex is not null && s2 is not null: await api.MoveExampleSentence(e2!.Id, s2.Id, ex.Id, new BetweenPosition(null, null), s!.Id == s2.Id ? MoveKind.Reorder : MoveKind.Reparent); break;
+            case 10: { var a = e! with { }; var after = e!.Copy(); after.LexemeForm["en"] = "w" + r.Next(6); await api.UpdateEntry(e, after); break; }
+            case 11: await api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "p" + n } }); break;
+            case 12 when s is not null: { var pos = await api.GetPartsOfSpeech().ToArrayAsync(); if (pos.Length > 0) await api.SetSensePartOfSpeech(s.Id, Pick(r, pos)!.Id); break; }
+            case 13: { var pos = await api.GetPartsOfSpeech().ToArrayAsync(); if (pos.Length > 0) await api.DeletePartOfSpeech(Pick(r, pos)!.Id); break; }
+            case 14: { var p = await api.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "pub" + n } }); await api.AddPublication(e!.Id, p.Id); break; }
+            case 15: { var p = await api.GetPublications().ToArrayAsync(); if (p.Length > 1) await api.DeletePublication(p[^1].Id); break; }
+            case 16 when e!.Components.Count > 0: await api.DeleteComplexFormComponent(Pick(r, e.Components)!); break;
+            case 17: { var t = await api.CreateCommentThread(new CommentThread { SubjectId = e!.Id, SubjectType = SubjectType.Entry }, new UserComment { Text = "c" + n }); await api.AddUserComment(t.Id, new UserComment { Text = "d" + n }); break; }
+            case 18: { var d = await api.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = "9." + n, Name = { ["en"] = "d" } }); if (s is not null) await api.AddSemanticDomainToSense(s.Id, d); break; }
+            case 19: { var t = await api.CreateComplexFormType(new ComplexFormType { Id = Guid.NewGuid(), Name = new() { ["en"] = "t" + n } }); await api.AddComplexFormType(e!.Id, t.Id); break; }
+            case 20 when ex is not null: await api.DeleteExampleSentence(e!.Id, s!.Id, ex.Id); break;
+            case 21 when ex is not null: await api.AddTranslation(e!.Id, s!.Id, ex.Id, new Translation { Id = Guid.NewGuid(), Text = { ["en"] = new RichString("t", "en") } }); break;
+        }
+    }
+
+
+    private static async Task Edit(CrdtMiniLcmApi api, Random r, int from, int count)
+    {
+        for (var n = from; n < from + count; n++)
+        {
+            try { await Op(api, r, n, true); }
+            catch (Exception x) when (x is not SqliteException and not DbUpdateException) { }
+        }
+    }
+
+    // what the tables hold, without which snapshot a row came from
+    private static async Task<string> Tables(string path)
+    {
+        await using var c = new SqliteConnection($"Data Source={path};Pooling=False");
+        await c.OpenAsync();
+        async Task<List<string[]>> Read(string sql)
+        {
+            await using var cmd = c.CreateCommand(); cmd.CommandText = sql;
+            await using var reader = await cmd.ExecuteReaderAsync();
+            var rows = new List<string[]>();
+            while (await reader.ReadAsync()) rows.Add([.. Enumerable.Range(0, reader.FieldCount).Select(i => reader.IsDBNull(i) ? "null" : reader.GetValue(i) is byte[] b ? Convert.ToHexString(b) : reader.GetValue(i).ToString()!)]);
+            return rows;
+        }
+        var text = new List<string>();
+        foreach (var table in new[] { "Entry", "Sense", "ExampleSentence", "ComplexFormComponents", "PartOfSpeech", "Publication", "SemanticDomain", "ComplexFormType", "WritingSystem", "CommentThread", "UserComment", "MorphType", "Commits", "ChangeEntities", "ProjectData" })
+        {
+            var columns = (await Read($"SELECT name FROM pragma_table_info('{table}') WHERE name <> 'SnapshotId' ORDER BY name")).Select(r => $"\"{r[0]}\"").ToArray();
+            columns.Should().NotBeEmpty(table);
+            foreach (var row in (await Read($"SELECT {string.Join(',', columns)} FROM \"{table}\"")).Select(r => string.Join('|', r)).Order(StringComparer.Ordinal)) text.Add($"{table}: {row}");
+        }
+        (await Read("PRAGMA integrity_check")).Single()[0].Should().Be("ok");
+        (await Read("PRAGMA foreign_key_check")).Should().BeEmpty();
+        text.Insert(0, "// keys with a delete action: " + (await Read("SELECT count(*) FROM sqlite_master t JOIN pragma_foreign_key_list(t.name) fk WHERE fk.on_delete = 'CASCADE'"))[0][0]);
+        return string.Join('\n', text);
+    }
+
+    [Fact]
+    public async Task Run()
+    {
+        if (Folder == "") return;
+        var name = Environment.GetEnvironmentVariable("NAME")!;
+        var file = Path.Combine(Folder, "shared.sqlite");
+        var r = new Random(Seed);
+        if (Environment.GetEnvironmentVariable("MODE") == "make")
+        {
+            var project = Guid.NewGuid();
+            await using var a = MiniLcmApiFixture.Create(true, project); await using var b = MiniLcmApiFixture.Create(false, project);
+            await a.InitializeAsync(); await b.InitializeAsync();
+            foreach (var f in new[] { a, b }) await f.GetService<CurrentProjectService>().UpdateLastUser("u", "u");
+            for (var n = 0; n < Ops; n += 6)
+            {
+                await Transfer(a, b); await Transfer(b, a);
+                await Edit(a.Api, r, n, 3); await Edit(b.Api, r, n + 3, 3);
+            }
+            await Transfer(b, a);
+            var before = await State(a.GetService<IServiceProvider>());
+            await a.DataModel.RegenerateSnapshots();
+            var after = await State(a.GetService<IServiceProvider>());
+            output.WriteLine($"DAMAGED before its rebuild: {before != after}");
+            File.WriteAllText(Path.Combine(Folder, $"{name}.state"), after);
+            // the file as it is without that rebuild
+            await using var c = MiniLcmApiFixture.Create(false, project); await c.InitializeAsync();
+            await c.GetService<CurrentProjectService>().UpdateLastUser("u", "u");
+            await Transfer(a, c);
+            var damaged = await State(c.GetService<IServiceProvider>());
+            output.WriteLine($"DAMAGED on a new device: {damaged != after}");
+            await using (var copy = new SqliteConnection($"Data Source={file};Pooling=False")) { await copy.OpenAsync(); ((SqliteConnection)a.DbContext.Database.GetDbConnection()).Open(); ((SqliteConnection)a.DbContext.Database.GetDbConnection()).BackupDatabase(copy); }
+            File.WriteAllText(Path.Combine(Folder, $"{name}.tables"), await Tables(file));
+            return;
+        }
+        var services = new ServiceCollection().AddTestLcmCrdtClient();
+        services.Configure<LcmCrdtConfig>(c => { c.ProjectPath = Folder; c.ThrowOnModelVersionReconcileFailure = true; });
+        await using (var app = services.BuildServiceProvider())
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var api = (CrdtMiniLcmApi)await app.OpenCrdtProject(new CrdtProject("shared", file));
+            output.WriteLine($"OPENED in {watch.ElapsedMilliseconds} ms");
+            File.WriteAllText(Path.Combine(Folder, $"{name}.state"), await State(app));
+            File.WriteAllText(Path.Combine(Folder, $"{name}.tables"), await Tables(file));
+            if (Environment.GetEnvironmentVariable("EDIT") == "1")
+            {
+                await Edit(api, r, 100000 + Seed, 60);
+                var before = await State(app);
+                await app.GetRequiredService<DataModel>().RegenerateSnapshots();
+                var after = await State(app);
+                output.WriteLine($"DAMAGED after edits: {before != after}");
+                File.WriteAllText(Path.Combine(Folder, $"{name}-edited.state"), after);
+                File.WriteAllText(Path.Combine(Folder, $"{name}-edited.tables"), await Tables(file));
+            }
+        }
+        SqliteConnection.ClearAllPools();
+    }
+}

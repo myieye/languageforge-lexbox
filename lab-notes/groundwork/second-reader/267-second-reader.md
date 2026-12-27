@@ -1,0 +1,14 @@
+# Second reader notes, #267 / Harmony 16
+- FAULT A (severe, after any update): row of an entity that a skipped change's effect cascaded to isn't projected again after the update (example sentences of a sense moved to an unreadable word). Known cause, fixed in Harmony PR 4, which 267 doesn't contain.
+- FAULT B: a component link to a sense whose creation is unreadable -> FOREIGN KEY constraint failed, older app can't sync (as on develop). CreateEntryChanges writes links before their senses in one commit, so "missing sense = deleted link" would break old histories.
+- Surviving plants: last instead of first skipped in RegenerateAll; skipped used only if nothing listed; stored version newer than app; newest instead of oldest candidate.
+- FAULT A fixed: Harmony 18fe90b (merge of #4 + tests), lexbox copy next. FieldWorks tests: 5 of 10 failed without, 10 pass with. Random histories with real change types (LcmCrdt): before 4 of 300 differed after the update, after the fix 0 of ~448.
+- FAULT B: 12 of 230 random histories.
+- open: seed 2106 "old differs from its rebuild" 1 of 460 - look.
+- Final: lexbox 8adbb9d83, Harmony 18fe90b, both pushed; descriptions updated. CI: Fork API, Fork Harmony green; Fork FwLite .NET and viewer unit tests green, UI job was still running.
+- Seed 50162 traced: "move sense out, delete old entry" in one batch, ON DELETE CASCADE takes the example rows (= #123, also on develop). Seed 2106 same symptom, not traced.
+- FAULT B not fixed: design choice with a migration (drop FK on ComplexFormComponents.ComponentSenseId, #123's technique).
+- Devin on Harmony 16: swapped unique tag links can fail when restored; from PR 4, PR 8 fixes swaps, not reachable in FW Lite.
+- Check cost, 200k changes: 0.2 s; 6.4-7.2 s and up to 970 MB heap when all are from a newer version.
+- Not done: real service with Mercurial, real builds, phones; not combined with #180/#123.
+- Throwaway tests: ThrowawayRandomTests.cs.txt (env FIRST, ROUNDS, PERCENT, LINKS), ThrowawayRefTests.cs.txt, ThrowawayPerfTests.cs.txt, plant.py, plant2.py in /tmp/x.

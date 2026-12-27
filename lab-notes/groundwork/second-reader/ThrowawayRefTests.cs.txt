@@ -1,0 +1,56 @@
+using System.Text.Json;
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Comments;
+using LcmCrdt.Changes.Entries;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+
+namespace LcmCrdt.Tests;
+
+public class ThrowawayRefTests : IAsyncLifetime
+{
+    private readonly MiniLcmApiFixture _f = MiniLcmApiFixture.Create();
+    public Task InitializeAsync() => _f.InitializeAsync();
+    public Task DisposeAsync() => _f.DisposeAsync();
+
+    public static TheoryData<string> Cases => ["component-sense", "component-entry", "sense", "example", "comment", "movesense", "moveexample", "pos", "domain", "editsense", "publication", "cft", "createsensepos"];
+
+    [Theory, MemberData(nameof(Cases))]
+    public async Task Refs(string which)
+    {
+        var a = await _f.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "a" }, Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "s" }, ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid() }] }] });
+        var b = await _f.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "b" } });
+        var x = Guid.NewGuid();
+        IChange c = which switch
+        {
+            "component-sense" => new AddEntryComponentChange(Guid.NewGuid(), 1, a.Id, b.Id, x),
+            "component-entry" => new AddEntryComponentChange(Guid.NewGuid(), 1, a.Id, x, null),
+            "sense" => new CreateSenseChange(new Sense { Id = Guid.NewGuid() }, x),
+            "example" => new CreateExampleSentenceChange(new ExampleSentence { Id = Guid.NewGuid() }, x),
+            "comment" => new CreateUserCommentChange(new UserComment { Id = Guid.NewGuid(), CommentThreadId = x, Text = "t" }),
+            "movesense" => new MoveSenseToEntryChange(a.Senses[0].Id, x, 1),
+            "moveexample" => new MoveExampleSentenceToSenseChange(a.Senses[0].ExampleSentences[0].Id, x, 1),
+            "pos" => new SetPartOfSpeechChange(a.Senses[0].Id, x),
+            "domain" => new AddSemanticDomainChange(new SemanticDomain { Id = x, Code = "9", Name = { ["en"] = "d" } }, a.Senses[0].Id),
+            "publication" => new AddPublicationChange(a.Id, new Publication { Id = x }),
+            "cft" => new AddComplexFormTypeChange(a.Id, new ComplexFormType { Id = x, Name = new() { ["en"] = "d" } }),
+            "createsensepos" => new CreateSenseChange(new Sense { Id = Guid.NewGuid(), PartOfSpeechId = x }, a.Id),
+            _ => new DeleteChange<Sense>(x)
+        };
+        var options = _f.HarmonyConfig.JsonSerializerOptions;
+        var opaque = JsonSerializer.Deserialize<IChange>($$"""{"$type":"FutureCreate","EntityId":"{{x}}"}""", options)!;
+        var time = DateTimeOffset.UtcNow;
+        Commit Make(IChange change, int n)
+        {
+            var id = Guid.NewGuid();
+            var commit = JsonSerializer.Deserialize<Commit>(JsonSerializer.Serialize(new { Id = id, HybridDateTime = new HybridDateTime(time.AddSeconds(n), 0), ClientId = Guid.NewGuid(), Metadata = new CommitMetadata(), ChangeEntities = Array.Empty<int>() }), options)!;
+            commit.ChangeEntities.Add(new ChangeEntity<IChange> { Change = change, CommitId = commit.Id, EntityId = change.EntityId, Index = 0, AuthoredModelVersion = _f.HarmonyConfig.CurrentModelVersion + 1 });
+            return commit;
+        }
+        await ((ISyncable)_f.DataModel).AddRangeFromSync([Make(opaque, 1), Make(c, 2)]);
+        await _f.Api.GetAllEntries().ToArrayAsync();
+        (await _f.DataModel.FindSkippedChange())!.ChangeType.Should().Be("FutureCreate");
+        await _f.DataModel.RegenerateSnapshots();
+    }
+}

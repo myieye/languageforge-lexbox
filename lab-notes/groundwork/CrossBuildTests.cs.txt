@@ -1,0 +1,415 @@
+#pragma warning disable
+using System.Diagnostics;
+using System.Net;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using FluentValidation;
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.LcmUtils;
+using FwHeadless;
+using FwHeadless.Media;
+using FwHeadless.Services;
+using LcmCrdt;
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.MediaServer;
+using LexCore.Sync;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MiniLcm;
+using MiniLcm.Models;
+using Moq;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
+using SIL.Harmony.Entities;
+using Xunit.Abstractions;
+
+namespace Testing.FwHeadless.Services;
+
+/// <summary>
+/// One process of FwHeadless on a project folder that another build may have used before. cross.py calls it with the builds in turn.
+/// The real SyncWorker and FieldWorks files. Lexbox and Send/Receive are fakes that keep their state in the folder.
+/// env: DIR, PHASES (space separated), SEED, KILL (where:nth)
+/// </summary>
+public class CrossBuildTests(ITestOutputHelper output)
+{
+    private static readonly string Dir = Environment.GetEnvironmentVariable("DIR") ?? "";
+    private static readonly string[] Kill = (Environment.GetEnvironmentVariable("KILL") ?? ":0").Split(':');
+    private static int _hits;
+    private static void KillPoint(string where)
+    {
+        if (Kill[0] != where || ++_hits != int.Parse(Kill[1])) return;
+        File.AppendAllText(Path.Join(Dir, "log.txt"), $"  KILLED at {where} {_hits}\n");
+        Process.GetCurrentProcess().Kill();
+        Thread.Sleep(-1);
+    }
+
+    private class Word { public Guid Entry { get; set; } public string Gloss { get; set; } = ""; public string? Definition { get; set; } public Guid? Example { get; set; } }
+    private class Ledger
+    {
+        public Guid ProjectId { get; set; } = Guid.NewGuid();
+        public Dictionary<Guid, int> Entries { get; set; } = []; // -> 1 if it needs the next version
+        public Dictionary<Guid, Word> Senses { get; set; } = [];
+        public HashSet<Guid> OnlyFieldWorks { get; set; } = [];
+        public HashSet<Guid> Deleted { get; set; } = [];
+        public int N { get; set; }
+    }
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web) { WriteIndented = false };
+    private Ledger _l = null!;
+    private Random _r = null!;
+    private Lexbox _lexbox = null!;
+    private void Log(string s) { output.WriteLine(s); File.AppendAllText(Path.Join(Dir, "log.txt"), s + "\n"); }
+    private void SaveLedger() => File.WriteAllText(Path.Join(Dir, "ledger.json"), JsonSerializer.Serialize(_l));
+
+    private bool _next, _arrive, _failSend, _failLexbox;
+    private int Current { get { var c = new HarmonyConfig(); LcmCrdtKernel.ConfigureCrdt(c); return c.CurrentModelVersion; } }
+
+    public class SendReceiveFake : DispatchProxy
+    {
+        public Func<bool> Fail = () => false;
+        private static string Messages => Path.Join(Dir, "hg-messages.txt");
+        protected override object? Invoke(MethodInfo? m, object?[]? args)
+        {
+            switch (m!.Name)
+            {
+                case "SendReceive":
+                    KillPoint("send-before");
+                    if (Fail()) return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("Sync failure: offline") { });
+                    File.AppendAllText(Messages, (args![2] ?? "sync") + "\n");
+                    if (Kill[0] == "send-after") Thread.Sleep(3000); // develop starts to send before the file is written
+                    KillPoint("send-after");
+                    return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("success"));
+                case "ContainsCommit" or "EverHadCommit":
+                    return Task.FromResult(File.Exists(Messages) && File.ReadAllLines(Messages).Contains((string)args![1]!));
+                default:
+                    if (m.ReturnType == typeof(Task<int>)) return Task.FromResult(0);
+                    if (m.ReturnType == typeof(Task)) return Task.CompletedTask;
+                    throw new NotSupportedException(m.Name);
+            }
+        }
+    }
+
+    private ServiceProvider Server()
+    {
+        var folder = Path.Join(Dir, "projects");
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationManager());
+        services.AddFwHeadless();
+        services.Configure<FwHeadlessConfig>(c => { c.LexboxUrl = "http://localhost/"; c.LexboxUsername = "admin"; c.LexboxPassword = "pass"; c.ProjectStorageRoot = folder; c.MediaFileAuthority = "localhost"; });
+        services.Configure<LcmCrdtConfig>(c => { c.ProjectPath = folder; c.EnableProjectDataFileCache = false; c.ThrowOnModelVersionReconcileFailure = true; });
+        services.AddSingleton<IHttpClientFactory>(_lexbox);
+        var sr = DispatchProxy.Create<ISendReceiveService, SendReceiveFake>();
+        ((SendReceiveFake)(object)sr).Fail = () => _failSend && _merging;
+        services.AddSingleton(sr);
+        var lookup = new Mock<IProjectLookupService>();
+        lookup.Setup(l => l.GetProjectCode(_l.ProjectId)).ReturnsAsync("test");
+        lookup.Setup(l => l.IsCrdtProject(_l.ProjectId)).ReturnsAsync(false);
+        services.AddSingleton(lookup.Object);
+        var media = new Mock<MediaFileService>(null!, Options.Create(new FwHeadlessConfig { LexboxUrl = "", LexboxUsername = "", LexboxPassword = "", ProjectStorageRoot = "", MediaFileAuthority = "" }), sr);
+        media.Setup(m => m.SyncMediaFiles(It.IsAny<SIL.LCModel.LcmCache>())).ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
+        media.Setup(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>())).Returns(Task.CompletedTask);
+        services.AddSingleton(media.Object);
+        // hit by every entry that the merge adds or changes on either side
+        services.AddScoped<IValidator<Entry>>(_ => Hook<Entry>());
+        services.AddScoped<IValidator<Sense>>(_ => Hook<Sense>());
+        if (_next)
+        {
+            services.Configure<HarmonyConfig>(config =>
+            {
+                config.ModelVersionBuilder.Add(config.CurrentModelVersion + 1, "Future", v => v.Change<CrossFutureEntryChange>().Change<CreateEntryChange>());
+                config.ConfigureJsonOptions(options => options.Converters.Add(new KindConverter()));
+            });
+            services.ConfigureDbContext<LcmCrdtDbContext>(o => o.ReplaceService<IModelCacheKeyFactory, NextKey>());
+        }
+        return services.BuildServiceProvider();
+    }
+    private IServiceProvider? _syncing;
+    private bool _merging, _arrived;
+    private InlineValidator<T> Hook<T>()
+    {
+        var v = new InlineValidator<T>();
+        v.RuleFor(e => e).CustomAsync(async (_, _, _) =>
+        {
+            _merging = true;
+            KillPoint("merge");
+            if (!_arrive || _arrived) return;
+            _arrived = true;
+            App(false); App(false);
+            if (_syncing is not null) await _syncing.GetRequiredService<CrdtSyncService>().SyncHarmonyProject();
+        });
+        return v;
+    }
+    private sealed class NextKey : IModelCacheKeyFactory { public object Create(DbContext c, bool d) => (typeof(NextKey), c.GetType(), d); }
+    public class CrossFutureEntryChange(Guid entityId) : CreateChange<Entry>(entityId), ISelfNamedType<CrossFutureEntryChange>
+    {
+        public required MultiString LexemeForm { get; init; }
+        public override ValueTask<Entry> NewEntity(Commit commit, IChangeContext context) => new(new Entry { Id = EntityId, LexemeForm = LexemeForm });
+    }
+    private sealed class KindConverter : JsonConverter<MorphTypeKind>
+    {
+        public override MorphTypeKind Read(ref Utf8JsonReader reader, Type t, JsonSerializerOptions o) => reader.GetString()! is var n && n == "FutureKind" ? MorphTypeKind.Phrase : Enum.Parse<MorphTypeKind>(n);
+        public override void Write(Utf8JsonWriter w, MorphTypeKind v, JsonSerializerOptions o) => w.WriteStringValue(v == MorphTypeKind.Phrase ? "FutureKind" : v.ToString());
+    }
+
+    private FwDataProject FwProject(IServiceProvider s) => s.GetRequiredService<IOptions<FwHeadlessConfig>>().Value.GetFwDataProject("test", _l.ProjectId);
+
+    private async Task InFieldWorks(Func<FwDataMiniLcmApi, Task> action, bool save = true)
+    {
+        await using var server = Server();
+        await using var scope = server.CreateAsyncScope();
+        var project = FwProject(server);
+        var factory = scope.ServiceProvider.GetRequiredService<FwDataFactory>();
+        await using var close = factory.DeferCloseAsync(project);
+        var api = factory.GetFwDataMiniLcmApi(project, save);
+        await action(api);
+        if (save) api.Save();
+    }
+
+    private T Pick<T>(IReadOnlyList<T> l) => l[_r.Next(l.Count)];
+
+    private void App(bool future)
+    {
+        var n = _l.N++;
+        // like an app, it only knows what Lexbox has
+        var entries = _l.Entries.Where(e => (future || e.Value == 0) && !_l.OnlyFieldWorks.Contains(e.Key)).Select(e => e.Key).ToArray();
+        var senses = _l.Senses.Where(s => entries.Contains(s.Value.Entry)).Select(s => s.Key).ToArray();
+        var what = senses.Length == 0 ? 0 : _r.Next(8);
+        var fresh = Environment.GetEnvironmentVariable("FRESH") == "1";
+        if (fresh) what = _r.Next(3);
+        switch (what)
+        {
+            case < 3:
+            {
+                var entry = Guid.NewGuid(); var sense = Guid.NewGuid(); var example = Guid.NewGuid();
+                var unreadable = future && _r.Next(3) > 0;
+                object create = !unreadable ? new CreateEntryChange(new Entry { Id = entry, LexemeForm = { ["en"] = $"app{n}" }, MorphType = MorphTypeKind.Stem })
+                    : _r.Next(2) == 0 ? $$"""{"$type":"CreateEntryChange","lexemeForm":{"en":"app{{n}}"},"morphType":"FutureKind","entityId":"{{entry}}"}"""
+                    : $$"""{"$type":"CrossFutureEntryChange","lexemeForm":{"en":"app{{n}}"},"entityId":"{{entry}}"}""";
+                _lexbox.Receive(Current + (future ? 1 : 0), create,
+                    new CreateSenseChange(new Sense { Id = sense, EntryId = entry, Gloss = { ["en"] = $"g{n}" }, Order = 1 }, entry),
+                    new CreateExampleSentenceChange(new ExampleSentence { Id = example, SenseId = sense, Order = 1, Sentence = { ["en"] = new RichString($"x{n}", "en") } }, sense));
+                _l.Entries[entry] = unreadable ? 1 : 0;
+                _l.Senses[sense] = new Word { Entry = entry, Gloss = $"g{n}", Example = example };
+                Log($"  app{(future ? "+" : "")} adds {entry} {(unreadable ? "unreadable" : "")} with {sense}");
+                break;
+            }
+            case 3 or 4:
+            {
+                var sense = Pick(senses);
+                _l.Senses[sense].Gloss = $"g{n}";
+                _lexbox.Receive(Current + (future ? 1 : 0), $$"""{"$type":"jsonPatch:Sense","patchDocument":[{"op":"add","path":"/gloss/en","value":"g{{n}}"}],"entityId":"{{sense}}"}""");
+                Log($"  app edits {sense} to g{n}");
+                break;
+            }
+            case 5 or 6:
+            {
+                var sense = Pick(senses); var target = Pick(entries);
+                if (_l.Senses[sense].Entry == target) break;
+                _l.Senses[sense].Entry = target;
+                _lexbox.Receive(Current + (future ? 1 : 0), $$"""{"$type":"MoveSenseToEntryChange","entryId":"{{target}}","order":{{_r.Next(2, 9)}},"entityId":"{{sense}}"}""");
+                Log($"  app moves {sense} to {target}");
+                break;
+            }
+            case 7:
+            {
+                var from = Pick(entries); var to = Pick(entries);
+                if (from == to) break;
+                var moved = _l.Senses.Where(s => s.Value.Entry == from).ToArray();
+                // an app that doesn't have a sense yet can't take it along
+                if (moved.Any(s => s.Key == Guid.Empty)) break;
+                object[] changes = [.. moved.Select((s, i) => (object)$$"""{"$type":"MoveSenseToEntryChange","entryId":"{{to}}","order":{{10 + i}},"entityId":"{{s.Key}}"}"""), $$"""{"$type":"delete:Entry","entityId":"{{from}}"}"""];
+                _lexbox.Receive(Current + (future ? 1 : 0), changes);
+                foreach (var s in moved) s.Value.Entry = to;
+                _l.Entries.Remove(from); _l.Deleted.Add(from);
+                Log($"  app merges {from} into {to}");
+                break;
+            }
+        }
+        SaveLedger();
+    }
+
+    private async Task FieldWorks(bool newest = false) => await InFieldWorks(async fw =>
+    {
+        var n = _l.N++;
+        var all = await fw.GetAllEntries().ToArrayAsync();
+        var senses = all.SelectMany(e => e.Senses.Select(s => (Entry: e, Sense: s))).Where(s => _l.Senses.ContainsKey(s.Sense.Id)).ToArray();
+        if (!newest && (_r.Next(3) == 0 || senses.Length == 0))
+        {
+            var added = await fw.CreateEntry(new Entry { LexemeForm = { ["en"] = $"fw{n}" }, Senses = [new Sense { Gloss = { ["en"] = "fwg" }, ExampleSentences = [new ExampleSentence { Sentence = { ["en"] = new RichString("fx", "en") } }] }] });
+            _l.Entries[added.Id] = 0; _l.OnlyFieldWorks.Add(added.Id);
+            _l.Senses[added.Senses[0].Id] = new Word { Entry = added.Id, Gloss = "fwg", Example = added.Senses[0].ExampleSentences[0].Id };
+            Log($"  FieldWorks adds {added.Id}");
+        }
+        else
+        {
+            var (entry, sense) = newest ? senses.Single(s => s.Sense.Id == _l.Senses.Keys.Last()) : Pick(senses);
+            _l.Senses[sense.Id].Definition = $"d{n}";
+            await fw.UpdateSense(entry.Id, sense.Id, new UpdateObjectInput<Sense>().Set(s => s.Definition["en"], new RichString($"d{n}", "en")));
+            Log($"  FieldWorks edits {sense.Id} to d{n}");
+        }
+        SaveLedger();
+    });
+
+    private async Task<SyncJobResult> Sync(bool onlyHarmony = false)
+    {
+        _merging = false; _arrived = false;
+        await using var server = Server();
+        await using var scope = server.CreateAsyncScope();
+        _syncing = scope.ServiceProvider;
+        SyncJobResult result;
+        try { result = await ActivatorUtilities.CreateInstance<SyncWorker>(scope.ServiceProvider, _l.ProjectId).ExecuteSync(CancellationToken.None, onlyHarmony); }
+        catch (Exception e) { result = new SyncJobResult(SyncJobStatusEnum.UnknownError, e.GetType().Name + " " + e.Message); if (!_failLexbox) output.WriteLine(e.ToString()); }
+        Log($"  {result.Status} {result.SyncResult} {result.Error?.Split('\n')[0]}");
+        if (result.Status == SyncJobStatusEnum.Success && !onlyHarmony) { _l.OnlyFieldWorks.Clear(); SaveLedger(); }
+        return result;
+    }
+
+    private async Task<Entry[]> CrdtEntries()
+    {
+        await using var server = Server();
+        await using var scope = server.CreateAsyncScope();
+        var config = server.GetRequiredService<IOptions<FwHeadlessConfig>>().Value;
+        var api = await scope.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", config.GetCrdtFile("test", _l.ProjectId)));
+        await using var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var commits = await db.Set<Commit>().Select(c => c.Id).ToArrayAsync();
+        commits.Except(_lexbox.Ids).Should().BeEmpty("everything has to be on Lexbox");
+        _lexbox.Ids.Except(commits).Should().BeEmpty("the server has to have everything");
+        return await api.GetAllEntries().ToArrayAsync();
+    }
+
+    private void Compare(Entry[] all, string where)
+    {
+        all.Select(e => e.Id).Should().BeEquivalentTo(_l.Entries.Keys, where);
+        var senses = all.SelectMany(e => e.Senses.Select(s => (Entry: e.Id, Sense: s))).ToDictionary(s => s.Sense.Id);
+        var found = senses.ToDictionary(s => s.Key, s => $"{s.Value.Entry} {s.Value.Sense.Gloss["en"]} {(s.Value.Sense.Definition.TryGetValue("en", out var d) ? d.GetPlainText() : null)} {string.Join(',', s.Value.Sense.ExampleSentences.Select(x => x.Id))}");
+        var wanted = _l.Senses.ToDictionary(s => s.Key, s => $"{s.Value.Entry} {s.Value.Gloss} {s.Value.Definition} {s.Value.Example}");
+        found.Should().BeEquivalentTo(wanted, where);
+    }
+
+    [Fact]
+    public async Task Run()
+    {
+        if (Dir == "") return;
+        var seed = int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "1");
+        _r = new Random(seed);
+        _lexbox = new Lexbox(Path.Join(Dir, "lexbox.json"));
+        var ledger = Path.Join(Dir, "ledger.json");
+        _l = File.Exists(ledger) ? JsonSerializer.Deserialize<Ledger>(File.ReadAllText(ledger))! : new Ledger();
+        foreach (var phase in Environment.GetEnvironmentVariable("PHASES")!.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            Log(phase);
+            _next = phase.Contains('+'); _arrive = false; _failSend = false; _failLexbox = false; _lexbox.Down = 0;
+            switch (phase.TrimEnd('+'))
+            {
+                case "init":
+                {
+                    await using (var server = Server())
+                    {
+                        var project = FwProject(server);
+                        Directory.CreateDirectory(project.ProjectFolder);
+                        server.GetRequiredService<IProjectLoader>().NewProject(project, "en", "en").Dispose();
+                    }
+                    SaveLedger();
+                    await FieldWorks(); await FieldWorks();
+                    (await Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+                    (await Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+                    break;
+                }
+                case "app": App(false); break;
+                case "future": App(true); break;
+                case "fw": await FieldWorks(); break;
+                case "fwnewest": await FieldWorks(true); break;
+                case "harmony": await Sync(true); break;
+                case "sync": await Sync(); break;
+                case "syncok": (await Sync()).Status.Should().Be(SyncJobStatusEnum.Success); break;
+                case "syncstop": (await Sync()).Status.Should().Be(SyncJobStatusEnum.UnableToSync); break;
+                case "arrive": _arrive = true; await Sync(); break;
+                case "failsend": _failSend = true; await Sync(); break;
+                case "faillexbox": _failLexbox = true; _lexbox.Down = _r.Next(4, 9); await Sync(); break;
+                case "still": (await Sync()).SyncResult.Should().Be(new SyncResult(0, 0), "everything is in step"); break;
+                case "check":
+                {
+                    await InFieldWorks(async fw => Compare(await fw.GetAllEntries().ToArrayAsync(), "FieldWorks"), false);
+                    Compare(await CrdtEntries(), "FW Lite");
+                    break;
+                }
+                default: throw new NotSupportedException(phase);
+            }
+        }
+        Log("  phases done");
+    }
+
+    /// <summary>decides like the real one which commits somebody lacks</summary>
+    private sealed class Lexbox : HttpMessageHandler, IHttpClientFactory
+    {
+        private readonly string _file;
+        private readonly Dictionary<Guid, ServerCommit> _commits = [];
+        public int Down;
+        private int _requests;
+        public Lexbox(string file)
+        {
+            _file = file;
+            if (File.Exists(file)) foreach (var c in JsonSerializer.Deserialize<ServerCommit[]>(File.ReadAllText(file), Web)!) _commits.Add(c.Id, c);
+        }
+        public Guid[] Ids => [.. _commits.Keys];
+        private void Save() { File.WriteAllText(_file + ".new", JsonSerializer.Serialize(_commits.Values, Web)); File.Move(_file + ".new", _file, true); }
+
+        public void Receive(int version, params object[] changes)
+        {
+            var config = new HarmonyConfig(); LcmCrdtKernel.ConfigureCrdt(config);
+            var id = Guid.NewGuid();
+            var now = DateTimeOffset.UtcNow;
+            var last = _commits.Count == 0 ? now : _commits.Values.Max(c => c.HybridDateTime.DateTime);
+            _commits.Add(id, new ServerCommit(id)
+            {
+                ClientId = Guid.NewGuid(),
+                HybridDateTime = new HybridDateTime(now > last ? now : last.AddMilliseconds(1), 0),
+                ChangeEntities = [.. changes.Select((c, i) =>
+                {
+                    var json = c as string ?? JsonSerializer.Serialize((IChange)c, config.JsonSerializerOptions);
+                    var element = JsonDocument.Parse(json).RootElement;
+                    var entity = element.EnumerateObject().First(p => p.Name.Equals("EntityId", StringComparison.OrdinalIgnoreCase)).Value.GetGuid();
+                    return new ChangeEntity<ServerJsonChange> { Index = i, CommitId = id, EntityId = entity, AuthoredModelVersion = version, Change = element };
+                })]
+            });
+            Save();
+        }
+
+        public HttpClient CreateClient(string name) => new(this, false) { BaseAddress = new Uri("http://localhost/") };
+        private static SyncState State(IEnumerable<ServerCommit> commits) => new(commits.GroupBy(c => c.ClientId).ToDictionary(g => g.Key, g => g.Max(c => c.HybridDateTime.DateTime).ToUnixTimeMilliseconds()));
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            KillPoint("http-before");
+            if (Down > 0 && ++_requests >= Down) throw new HttpRequestException("Lexbox is down");
+            var path = request.RequestUri!.AbsolutePath;
+            object body = State(_commits.Values);
+            if (path.EndsWith("/add"))
+            {
+                foreach (var commit in JsonSerializer.Deserialize<ServerCommit[]>(await request.Content!.ReadAsStringAsync(token), Web)!)
+                    _commits.TryAdd(commit.Id, commit);
+                Save();
+            }
+            else if (path.EndsWith("/changes"))
+            {
+                var remote = JsonSerializer.Deserialize<SyncState>(await request.Content!.ReadAsStringAsync(token), Web)!;
+                body = new
+                {
+                    missingFromClient = _commits.Values.Where(c => !remote.ClientHeads.TryGetValue(c.ClientId, out var head) || c.HybridDateTime.DateTime.ToUnixTimeMilliseconds() > head)
+                        .OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.HybridDateTime.Counter).ThenBy(c => c.Id).ToArray(),
+                    serverSyncState = State(_commits.Values)
+                };
+            }
+            KillPoint("http-after");
+            return new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = new StringContent(JsonSerializer.Serialize(body, Web), Encoding.UTF8, "application/json") };
+        }
+    }
+}
