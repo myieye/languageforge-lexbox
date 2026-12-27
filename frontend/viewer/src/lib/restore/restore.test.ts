@@ -1,6 +1,7 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {flushSync, mount, unmount} from 'svelte';
 import {LeftOutPartKind, type IEntry, type IRestoredEntry} from '$lib/dotnet-types';
+import type {ProjectEventBus} from '$lib/services/event-bus';
 
 vi.stubGlobal('matchMedia', (query: string) => ({
   matches: false, media: query, onchange: null,
@@ -76,6 +77,155 @@ describe('restoring a deleted entry', () => {
     expect(describedby).toBeTruthy();
     expect(document.getElementById(describedby!)?.textContent).toContain("can't come back");
     expect(document.body.textContent).not.toContain('may be gone');
+  });
+
+  it('adds a FieldWorks entry again from what was known before the deletion, once, and tries again after a failure', async () => {
+    const {toast} = await import('svelte-sonner');
+    const api = {
+      getEntry: vi.fn((_: string) => Promise.resolve<IEntry>(undefined!)),
+      createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
+    };
+    const known = {id: 'entry-id', components: [] as unknown[], complexForms: [] as unknown[]} as IEntry;
+    api.getEntry.mockResolvedValueOnce(known);
+    app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+    const show = await (app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}}).notice.prepare('entry-id', 'apple');
+    show();
+    const [shown] = toast.getActiveToasts();
+    expect(shown.title).toContain('apple');
+    expect(shown.description).toContain("can't come back");
+
+    const rejected = vi.fn((reason: unknown) => String(reason));
+    process.once('unhandledRejection', rejected);
+    api.createEntry.mockRejectedValueOnce(new Error('locked'));
+    const press = () => (shown.action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
+    press();
+    press();
+    await vi.waitFor(() => expect(rejected).toHaveBeenCalled());
+    expect(toast.getActiveToasts().some(t => t.id === shown.id)).toBe(true);
+    press();
+    await vi.waitFor(() => expect(toast.getActiveToasts().some(t => t.id === shown.id)).toBe(false));
+    expect(api.createEntry.mock.calls.map(([entry]) => entry)).toEqual([known, known]);
+  });
+
+  it('keeps one notice for an entry that was deleted again, and leaves an entry alone that is already back', async () => {
+    const {toast} = await import('svelte-sonner');
+    const live = {id: 'entry-id'} as IEntry;
+    const api = {getEntry: vi.fn(() => Promise.resolve(live)), createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry))};
+    app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+    const {notice} = app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}};
+    const deletedNotices = () => toast.getActiveToasts().filter(({title}) => typeof title === 'string' && title.includes('was deleted'));
+    // In between, somebody else restored it
+    for (let i = 0; i < 2; i++) (await notice.prepare('entry-id', 'pear'))();
+    expect(deletedNotices()).toHaveLength(1);
+
+    (deletedNotices()[0].action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
+    await vi.waitFor(() => expect(deletedNotices()).toHaveLength(0));
+    expect(api.createEntry).not.toHaveBeenCalled();
+  });
+
+  describe('the notice about a deleted entry', () => {
+    type Deletion = Promise<() => void>;
+
+    async function open() {
+      const {toast} = await import('svelte-sonner');
+      toast.dismiss();
+      const live = new Set<string>();
+      const api = {
+        getEntry: vi.fn((id: string) => Promise.resolve((live.has(id) ? {id} : undefined) as IEntry)),
+        createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
+      };
+      app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+      const {notice, eventBus} = app as unknown as {
+        notice: {prepare: (id: string, headword: string) => Deletion};
+        eventBus: ProjectEventBus;
+      };
+      const notices = () => toast.getActiveToasts().map(({title}) => title as string).filter(title => title.includes('was deleted'));
+      return {api, notice, eventBus, notices, live};
+    }
+
+    it('is replaced when another entry is deleted', async () => {
+      const {notice, notices} = await open();
+      (await notice.prepare('one', 'plum'))();
+      (await notice.prepare('two', 'fig'))();
+      expect(notices()).toEqual([expect.stringContaining('fig')]);
+    });
+
+    it.each(['restored', 'deleted and restored'])('goes when a sync brings its entry back, %s', async (how) => {
+      const {api, notice, eventBus, notices, live} = await open();
+      (await notice.prepare('one', 'plum'))();
+      api.getEntry.mockClear();
+      // The deletion itself leaves the entry deleted
+      eventBus.notifyEntryDeleted('one');
+      await vi.waitFor(() => expect(api.getEntry).toHaveBeenCalledExactlyOnceWith('one'));
+      await new Promise(resolve => setTimeout(resolve));
+      expect(notices()).toHaveLength(1);
+
+      live.add('one');
+      if (how === 'restored') eventBus.notifyEntryUpdated({id: 'one'} as IEntry);
+      else eventBus.notifyEntryDeleted('one');
+      await vi.waitFor(() => expect(notices()).toHaveLength(0));
+    });
+
+    it('stays when its entry was deleted again while looking whether it is back', async () => {
+      const {api, notice, eventBus, notices} = await open();
+      (await notice.prepare('one', 'plum'))();
+      const showAgain = await notice.prepare('one', 'plum');
+      let answer!: (entry: IEntry) => void;
+      api.getEntry.mockClear().mockReturnValueOnce(new Promise(resolve => answer = resolve));
+      eventBus.notifyEntryUpdated({id: 'one'} as IEntry);
+      await vi.waitFor(() => expect(api.getEntry).toHaveBeenCalledOnce());
+      showAgain();
+      answer({id: 'one'} as IEntry);
+      await new Promise(resolve => setTimeout(resolve));
+      expect(notices()).toHaveLength(1);
+    });
+
+    it('goes with its project, and never appears for one that was closed during the deletion', async () => {
+      const {notice, notices} = await open();
+      (await notice.prepare('one', 'plum'))();
+      const showLate = await notice.prepare('two', 'fig');
+      await unmount(app!);
+      app = undefined;
+      expect(notices()).toHaveLength(0);
+      showLate();
+      expect(notices()).toHaveLength(0);
+
+      // Also when another project is open by then
+      const next = await open();
+      showLate();
+      expect(next.notices()).toHaveLength(0);
+    });
+  });
+
+  it('brings a FieldWorks entry back without its links to what is gone, and says so', async () => {
+    const {toast} = await import('svelte-sonner');
+    const link = {id: 'link', complexFormEntryId: 'entry-id', componentEntryId: 'other'};
+    const components = [
+      {...link, componentHeadword: 'kept'},
+      {...link, componentSenseId: 'kept-sense', componentHeadword: 'kept sense'},
+      {...link, componentSenseId: 'gone-sense', componentHeadword: 'gone sense'},
+      {...link, componentEntryId: 'gone', componentHeadword: 'gone word'},
+    ];
+    const complexForms = [
+      {...link, componentEntryId: 'entry-id', complexFormEntryId: 'gone', complexFormHeadword: 'gone compound'},
+      {...link, componentEntryId: 'entry-id', complexFormEntryId: 'other', complexFormHeadword: 'kept compound'},
+    ];
+    const known = {id: 'entry-id', components, complexForms} as unknown as IEntry;
+    const other = {id: 'other', senses: [{id: 'kept-sense'}]} as unknown as IEntry;
+    const api = {
+      getEntry: vi.fn((id: string) => Promise.resolve<IEntry>(id === 'other' ? other : undefined!)),
+      createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
+    };
+    api.getEntry.mockResolvedValueOnce(known);
+    app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+    (await (app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}}).notice.prepare('entry-id', 'plum'))();
+    const shown = toast.getActiveToasts().find(({title}) => typeof title === 'string' && title.includes('plum'))!;
+    (shown.action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
+
+    await vi.waitFor(() => expect(api.createEntry).toHaveBeenCalledExactlyOnceWith(
+      {...known, components: components.slice(0, 2), complexForms: [complexForms[1]]}, expect.anything()));
+    await vi.waitFor(() => expect(toast.getActiveToasts().map(t => t.description))
+      .toContainEqual(expect.stringMatching(/^Component: gone sense\nComponent: gone word\n.+: gone compound$/)));
   });
 
   it('says the entry was deleted without offering Restore to people who cannot edit', async () => {

@@ -19,6 +19,7 @@
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {useAudioSetupService, usePartsOfSpeech} from '$project/data';
   import {useProjectContext} from '$project/project-context.svelte';
+  import {watchOpenNotice} from '$lib/restore/open-notice';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
   import WritingSystemFonts from '$lib/writing-system/WritingSystemFonts.svelte';
@@ -53,6 +54,7 @@
   onMount(() => {
     onloaded(true);
   });
+  watchOpenNotice();
   const {sidebarOpen} = useAppStorage();
   const {base} = useRouter();
   const location = useLocation();
