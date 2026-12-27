@@ -751,6 +751,22 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+pb) C() D() C>A D>a1 D~a1");
     }
 
+    /// <summary>a1 only moved with the merge. A later one combined it, and took its comment along</summary>
+    [Fact]
+    public async Task Undo_TakesBackTheCommentOfAMeaning_ThatWasCombinedLater()
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("c1", "C"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("B", "C", ("a1", "c1")));
+        (await Result()).Should().Be("C#t(b1:eb+pb c1#ta:ea+pa) D() D~c1");
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) C(b1:eb+pb c1) D() C>A D~a1");
+    }
+
     /// <summary>Ann undoes the merge before she gets the picture that brings a1 back</summary>
     [Fact]
     public async Task Undo_BeforeAPictureArrives_ThatBringsAMeaningBack()
