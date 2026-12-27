@@ -1,0 +1,271 @@
+#pragma warning disable
+using System.Diagnostics;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.LcmUtils;
+using FwHeadless;
+using FwHeadless.Media;
+using FwHeadless.Services;
+using LcmCrdt;
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.MediaServer;
+using LexCore.Sync;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MiniLcm;
+using MiniLcm.Models;
+using Moq;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
+using Xunit.Abstractions;
+
+namespace Testing.FwHeadless.Services;
+
+/// <summary>
+/// Time, memory and disk of a large project: see large.sh. Each call is a process of its own, so that its peak memory can be read.
+/// env: DIR, PHASES, PORT (of lexbox.py), WORDS, EDITS, PROJECTS (ids, for "both" the first merges while the second syncs Harmony, DELAY seconds later)
+/// </summary>
+public class LargeProjectTests(ITestOutputHelper output)
+{
+    private static string Env(string n, string d) => Environment.GetEnvironmentVariable(n) is { Length: > 0 } v ? v : d;
+    private static readonly string Dir = Env("DIR", "");
+    private static readonly int Words = int.Parse(Env("WORDS", "25000")), Edits = int.Parse(Env("EDITS", "40000"));
+    private static readonly Guid[] Projects = [.. Env("PROJECTS", "00000000-0000-0000-0000-0000000000a1").Split(' ').Select(Guid.Parse)];
+    private static readonly Uri Lexbox = new($"http://127.0.0.1:{Env("PORT", "5099")}/");
+    private Random _r = new(1);
+
+    private class Http : IHttpClientFactory { public HttpClient CreateClient(string name) => new() { BaseAddress = Lexbox, Timeout = TimeSpan.FromMinutes(10) }; }
+
+    private ServiceProvider Server()
+    {
+        var folder = Path.Join(Dir, "projects");
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationManager());
+        services.AddFwHeadless();
+        services.Configure<FwHeadlessConfig>(c => { c.LexboxUrl = Lexbox.ToString(); c.LexboxUsername = "admin"; c.LexboxPassword = "pass"; c.ProjectStorageRoot = folder; c.MediaFileAuthority = "localhost"; });
+        services.Configure<LcmCrdtConfig>(c => { c.ProjectPath = folder; c.EnableProjectDataFileCache = false; c.ThrowOnModelVersionReconcileFailure = true; });
+        services.AddSingleton<IHttpClientFactory>(new Http());
+        var sr = System.Reflection.DispatchProxy.Create<ISendReceiveService, SendReceiveFake>();
+        services.AddSingleton(sr);
+        var lookup = new Mock<IProjectLookupService>();
+        lookup.Setup(l => l.GetProjectCode(It.IsAny<Guid>())).ReturnsAsync((Guid id) => "test");
+        lookup.Setup(l => l.IsCrdtProject(It.IsAny<Guid>())).ReturnsAsync(false);
+        services.AddSingleton(lookup.Object);
+        var media = new Mock<MediaFileService>(null!, Options.Create(new FwHeadlessConfig { LexboxUrl = "", LexboxUsername = "", LexboxPassword = "", ProjectStorageRoot = "", MediaFileAuthority = "" }), sr);
+        media.Setup(m => m.SyncMediaFiles(It.IsAny<SIL.LCModel.LcmCache>())).ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
+        media.Setup(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>())).Returns(Task.CompletedTask);
+        services.AddSingleton(media.Object);
+        return services.BuildServiceProvider();
+    }
+
+    public class SendReceiveFake : System.Reflection.DispatchProxy
+    {
+        protected override object? Invoke(System.Reflection.MethodInfo? m, object?[]? args) =>
+            m!.ReturnType == typeof(Task<int>) ? Task.FromResult(0)
+            : m.ReturnType == typeof(Task<bool>) ? Task.FromResult(true)
+            : m.ReturnType == typeof(Task) ? Task.CompletedTask
+            : Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("success"));
+    }
+
+    private static FwDataProject FwProject(IServiceProvider s, Guid id) => s.GetRequiredService<IOptions<FwHeadlessConfig>>().Value.GetFwDataProject("test", id);
+    private static string Crdt(IServiceProvider s, Guid id) => s.GetRequiredService<IOptions<FwHeadlessConfig>>().Value.GetCrdtFile("test", id);
+
+    private static readonly string[] Syllables = ["ba", "ke", "mi", "to", "nu", "la", "si", "wo", "ha", "ndi", "mbo", "ngu", "sha", "re", "pi"];
+    private string Word() => string.Concat(Enumerable.Range(0, _r.Next(2, 5)).Select(_ => Syllables[_r.Next(Syllables.Length)]));
+    private string Text(int min, int max) => string.Join(' ', Enumerable.Range(0, _r.Next(min, max)).Select(_ => Word()));
+    private static RichString Rich(string s) => new(s, "en");
+    private Sense NewSense(PartOfSpeech[] pos) => new()
+    {
+        Id = Guid.NewGuid(), Gloss = { ["en"] = Text(1, 3) }, Definition = { ["en"] = Rich(Text(5, 15)) },
+        PartOfSpeechId = pos.Length == 0 ? null : pos[_r.Next(pos.Length)].Id,
+        ExampleSentences = [.. Enumerable.Range(0, _r.Next(0, 3)).Select(_ => new ExampleSentence
+        {
+            Id = Guid.NewGuid(), Sentence = { ["en"] = Rich(Text(5, 14)) }, Translations = [new Translation { Id = Guid.NewGuid(), Text = { ["en"] = Rich(Text(5, 14)) } }]
+        })]
+    };
+
+    private async Task InFieldWorks(Guid id, Func<FwDataMiniLcmApi, Task> action)
+    {
+        await using var server = Server();
+        await using var scope = server.CreateAsyncScope();
+        var project = FwProject(server, id);
+        var factory = scope.ServiceProvider.GetRequiredService<FwDataFactory>();
+        await using var close = factory.DeferCloseAsync(project);
+        var api = factory.GetFwDataMiniLcmApi(project, true);
+        await action(api);
+        api.Save();
+    }
+
+    private async Task<SyncJobResult> Sync(Guid id, bool onlyHarmony = false)
+    {
+        await using var server = Server();
+        await using var scope = server.CreateAsyncScope();
+        var result = await ActivatorUtilities.CreateInstance<SyncWorker>(scope.ServiceProvider, id).ExecuteSync(CancellationToken.None, onlyHarmony);
+        result.Status.Should().Be(onlyHarmony ? SyncJobStatusEnum.SuccessHarmonyOnly : SyncJobStatusEnum.Success, result.Error);
+        return result;
+    }
+
+    /// <summary>what HarmonySyncScheduler does, without FieldWorks data</summary>
+    private async Task Harmony(Guid id)
+    {
+        await using var server = Server();
+        await using var scope = server.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(new CrdtProject("crdt", Crdt(server, id)));
+        await scope.ServiceProvider.GetRequiredService<CrdtSyncService>().SyncHarmonyProject();
+    }
+
+    private async Task Make(Guid id)
+    {
+        await using (var server = Server())
+        {
+            var project = FwProject(server, id);
+            Directory.CreateDirectory(project.ProjectFolder);
+            server.GetRequiredService<IProjectLoader>().NewProject(project, "en", "en").Dispose();
+        }
+        await InFieldWorks(id, async fw =>
+        {
+            var pos = await fw.GetPartsOfSpeech().ToArrayAsync();
+            for (var i = pos.Length; i < 8; i++) await fw.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "pos" + i } });
+            pos = await fw.GetPartsOfSpeech().ToArrayAsync();
+            var earlier = new List<Entry>();
+            using var uow = new SIL.LCModel.Infrastructure.NonUndoableUnitOfWorkHelper(fw.Cache.ActionHandlerAccessor);
+            for (var i = 0; i < Words; i++)
+            {
+                var entry = new Entry
+                {
+                    Id = Guid.NewGuid(), LexemeForm = { ["en"] = Word() + i }, Note = { ["en"] = Rich(_r.Next(4) == 0 ? Text(3, 12) : "") },
+                    Senses = [.. Enumerable.Range(0, _r.Next(10) switch { < 7 => 1, < 9 => 2, _ => 3 }).Select(_ => NewSense(pos))]
+                };
+                if (i > 10 && _r.Next(10) == 0)
+                {
+                    var c = earlier[_r.Next(earlier.Count)];
+                    entry.Components = [ComplexFormComponent.FromEntries(entry, c, _r.Next(2) == 0 ? c.Senses[0].Id : null)];
+                }
+                await fw.CreateEntry(entry);
+                earlier.Add(entry);
+            }
+            uow.RollBack = false;
+        });
+    }
+
+    /// <summary>a long history: commits of one change each, by eight people</summary>
+    private async Task History(Guid id, int count, int seed)
+    {
+        _r = new Random(seed);
+        var config = new HarmonyConfig(); LcmCrdtKernel.ConfigureCrdt(config);
+        await using var server = Server();
+        await using var scope = server.CreateAsyncScope();
+        var api = await scope.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", Crdt(server, id)));
+        var entries = await api.GetAllEntries().ToListAsync();
+        await using var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var last = await db.Set<Commit>().MaxAsync(c => c.HybridDateTime.DateTime);
+        var time = DateTimeOffset.UtcNow > last ? DateTimeOffset.UtcNow : last;
+        Guid[] people = [.. Enumerable.Range(0, 8).Select(_ => Guid.NewGuid())];
+        var pos = await api.GetPartsOfSpeech().ToArrayAsync();
+        using var http = new Http().CreateClient("");
+        var batch = new List<string>();
+        for (var i = 0; i < count; i++)
+        {
+            var e = entries[_r.Next(entries.Count)]; var s = e.Senses.Count == 0 ? null : e.Senses[_r.Next(e.Senses.Count)]; var x = s?.ExampleSentences.FirstOrDefault();
+            string Patch(string type, Guid entity, string path, string value) => $$"""{"$type":"jsonPatch:{{type}}","patchDocument":[{"op":"replace","path":"{{path}}","value":{{value}} }],"entityId":"{{entity}}"}""";
+            string RichJson() => JsonSerializer.Serialize(Rich(Text(5, 15)), config.JsonSerializerOptions);
+            object[] changes = _r.Next(20) switch
+            {
+                < 7 when s is not null => [Patch("Sense", s.Id, "/Gloss/en", $"\"{Text(1, 3)}\"")],
+                < 12 when s is not null => [Patch("Sense", s.Id, "/Definition/en", RichJson())],
+                < 14 when s is not null => [new SetPartOfSpeechChange(s.Id, pos[_r.Next(pos.Length)].Id)],
+                < 17 when s is not null => [new CreateExampleSentenceChange(new ExampleSentence { Id = Guid.NewGuid(), SenseId = s.Id, Order = 9, Sentence = { ["en"] = Rich(Text(5, 14)) } }, s.Id)],
+                17 when s is not null => New(),
+                _ => [Patch("Entry", e.Id, "/Note/en", RichJson())],
+            };
+            object[] New()
+            {
+                var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = Word() + "n" + i } }; var sense = NewSense(pos); sense.EntryId = entry.Id; sense.Order = 1;
+                return [new CreateEntryChange(entry), new CreateSenseChange(sense, entry.Id), .. sense.ExampleSentences.Select((x, n) => new CreateExampleSentenceChange(new ExampleSentence { Id = x.Id, SenseId = sense.Id, Order = n + 1, Sentence = x.Sentence, Translations = x.Translations }, sense.Id))];
+            }
+            time = time.AddMilliseconds(1);
+            var commit = Guid.NewGuid();
+            var json = string.Join(',', changes.Select((c, n) =>
+            {
+                var change = c as string ?? JsonSerializer.Serialize((IChange)c, config.JsonSerializerOptions);
+                var entity = JsonDocument.Parse(change).RootElement.EnumerateObject().First(p => p.Name.Equals("EntityId", StringComparison.OrdinalIgnoreCase)).Value.GetGuid();
+                return $$"""{"index":{{n}},"commitId":"{{commit}}","entityId":"{{entity}}","authoredModelVersion":{{config.CurrentModelVersion}},"change":{{change}} }""";
+            }));
+            batch.Add($$"""{"id":"{{commit}}","clientId":"{{people[_r.Next(8)]}}","hybridDateTime":{"dateTime":"{{time:O}}","counter":0},"metadata":{"authorName":"person","extraMetadata":{} },"changeEntities":[{{json}}]}""");
+            if (batch.Count < 2000 && i < count - 1) continue;
+            (await http.PostAsync($"api/crdt/{id}/add", new StringContent("[" + string.Join(',', batch) + "]", Encoding.UTF8, "application/json"))).EnsureSuccessStatusCode();
+            batch.Clear();
+        }
+    }
+
+    private async Task Counts(Guid id)
+    {
+        await using var server = Server();
+        await using var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Crdt(server, id)};Mode=ReadOnly;Pooling=False");
+        await db.OpenAsync();
+        var result = "";
+        foreach (var t in new[] { "Entry", "Sense", "ExampleSentence", "ComplexFormComponents", "Commits", "ChangeEntities", "Snapshots" })
+        {
+            await using var c = db.CreateCommand(); c.CommandText = $"SELECT count(*) FROM \"{t}\""; result += $" {t} {await c.ExecuteScalarAsync()}";
+        }
+        Log($"   {result}, fwdata {new FileInfo(FwProject(server, id).FilePath).Length >> 20} MB");
+    }
+
+    private void Log(string s) { output.WriteLine(s); File.AppendAllText(Path.Join(Dir, "log.txt"), s + "\n"); }
+    private static long Status(string key) => long.Parse(File.ReadLines("/proc/self/status").First(l => l.StartsWith(key + ":")).Split(' ', StringSplitOptions.RemoveEmptyEntries)[^2]) / 1024;
+
+    [Fact]
+    public async Task Run()
+    {
+        if (Dir == "") return;
+        foreach (var phase in Env("PHASES", "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var (first, folder) = (Projects[0], Path.Join(Dir, "projects"));
+            Directory.CreateDirectory(folder);
+            long Used() => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Sum(f => { try { return new FileInfo(f).Length; } catch { return 0; } }) >> 20;
+            long Free() => new DriveInfo(folder).AvailableFreeSpace >> 20;
+            // a clean start for the peak
+            GC.Collect(); File.WriteAllText("/proc/self/clear_refs", "5");
+            var (rss, usedBefore, freeBefore, used, taken) = (Status("VmRSS"), Used(), Free(), 0L, 0L);
+            using var stop = new CancellationTokenSource();
+            var sampler = Task.Run(async () => { while (!stop.IsCancellationRequested) { used = Math.Max(used, Used()); taken = Math.Max(taken, freeBefore - Free()); await Task.Delay(50); } });
+            var watch = Stopwatch.StartNew();
+            object? result = null;
+            switch (phase.Split(':')[0])
+            {
+                case "make": await Make(first); break;
+                case "history": await History(first, Edits, 2); break;
+                case "edits": await History(first, 200, int.Parse(phase.Split(':')[1])); break;
+                case "fwedits":
+                    await InFieldWorks(first, async fw =>
+                    {
+                        var all = await fw.GetAllEntries().Where(e => e.Senses.Count > 0).Take(50).ToArrayAsync();
+                        foreach (var e in all) await fw.UpdateSense(e.Id, e.Senses[0].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "fw" + phase));
+                    });
+                    break;
+                case "sync": result = (await Sync(first)).SyncResult; break;
+                case "harmony": await Harmony(first); break;
+                case "both": { var other = Task.Run(async () => { await Task.Delay(int.Parse(Env("DELAY", "0")) * 1000); await Harmony(Projects[1]); }); result = (await Sync(first)).SyncResult; Log($"    first done after {watch.Elapsed.TotalSeconds:0.0} s"); await other; break; }
+                case "open": // an app
+                {
+                    await using var server = Server();
+                    await using var scope = server.CreateAsyncScope();
+                    await scope.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", Crdt(server, first)));
+                    break;
+                }
+                case "counts": await Counts(first); continue;
+                default: throw new NotSupportedException(phase);
+            }
+            watch.Stop(); stop.Cancel(); await sampler;
+            Log($"{Env("BUILD", "?")} {phase}: {watch.Elapsed.TotalSeconds:0.0} s, memory {rss} -> at most {Status("VmHWM")} MB, folder {usedBefore} -> at most {used} -> {Used()} MB, disk taken at most {taken} MB, gc {GC.GetTotalPauseDuration().TotalSeconds:0.0} s server={System.Runtime.GCSettings.IsServerGC} {result}");
+        }
+    }
+}
