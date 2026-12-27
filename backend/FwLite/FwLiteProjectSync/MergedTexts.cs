@@ -39,6 +39,77 @@ internal static class MergedTexts
             | CarryOverCustomFields(edit.Before, edit.Now, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields, edit.IsMergedToo, edit.HasJoinedText);
     }
 
+    /// <summary>
+    /// The one that stays had no text, so the merge gave it the one of <paramref name="source"/>, and on the other side somebody wrote its first one.
+    /// Nobody chose between the two, so both stay
+    /// </summary>
+    /// <param name="source">what was merged, at the last sync</param>
+    /// <param name="isJoinedThere">whether the other side merged the two the same way, so that its text can be a joined one</param>
+    public static bool KeepFirstTexts(Entry source, Target<Entry> into, IReadOnlySet<Guid> singleTextFields, bool isJoinedThere)
+    {
+        return KeepFirstTexts(source.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note, isJoinedThere)
+            | KeepFirstTexts(source.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning, isJoinedThere)
+            | KeepFirstCustomTexts(source, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields, isJoinedThere);
+    }
+
+    /// <inheritdoc cref="KeepFirstTexts(Entry, Target{Entry}, IReadOnlySet{Guid}, bool)"/>
+    public static bool KeepFirstTexts(Sense source, Target<Sense> into, IReadOnlySet<Guid> singleTextFields, bool isJoinedThere)
+    {
+        var isChanged = KeepFirstTexts(source.Definition, into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition, isJoinedThere)
+            | KeepFirstCustomTexts(source, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields, isJoinedThere);
+        foreach (var (ws, text) in into.Edited.Gloss.Values)
+        {
+            if (ws.IsAudio || !IsFirstText(text, Text(source.Gloss), Text(into.Before.Gloss), Text(into.Merged.Gloss), Text(into.FwData.Gloss))) continue;
+            into.FwData.Gloss[ws] = HasPartsOf(text, Text(into.FwData.Gloss)!, isJoinedThere) ? text : text + Separator + Text(into.FwData.Gloss);
+            isChanged = true;
+
+            string? Text(MultiString texts) => texts.Values.TryGetValue(ws, out var value) ? value : null;
+        }
+        return isChanged;
+    }
+
+    private static bool KeepFirstTexts(RichMultiString source, RichMultiString before, RichMultiString merged, RichMultiString fwData, RichMultiString edited, bool isJoinedThere)
+    {
+        var isChanged = false;
+        foreach (var (ws, text) in edited)
+        {
+            if (!fwData.TryGetValue(ws, out var current) || EntryMerge.IsRecording(text) || EntryMerge.IsRecording(current)
+                || !IsFirstText(text.GetPlainText(), Text(source), Text(before), Text(merged), current.GetPlainText())) continue;
+            fwData[ws] = HasPartsOf(text.GetPlainText(), current.GetPlainText(), isJoinedThere) ? text : Joined(text, current, new(text.GetPlainText().Length, text.GetPlainText().Length));
+            isChanged = true;
+
+            string? Text(RichMultiString texts) => texts.TryGetValue(ws, out var value) ? value.GetPlainText() : null;
+        }
+        return isChanged;
+    }
+
+    private static bool KeepFirstCustomTexts(IHasCustomFields source, IHasCustomFields before, IHasCustomFields merged, IHasCustomFields fwData, IHasCustomFields edited, IReadOnlySet<Guid> singleTextFields, bool isJoinedThere)
+    {
+        // Null is "not known"
+        if (source.CustomFields is not { } sourceValues || before.CustomFields is not { } beforeValues || merged.CustomFields is not { } mergedValues
+            || fwData.CustomFields is not { } fwDataValues || edited.CustomFields is not { } editedValues) return false;
+        var isChanged = false;
+        foreach (var fieldId in editedValues.Texts.Keys)
+        {
+            var isSingle = singleTextFields.Contains(fieldId);
+            var texts = Of(fwDataValues);
+            if (!KeepFirstTexts(Of(sourceValues), Of(beforeValues), Of(mergedValues), texts, Of(editedValues), isJoinedThere)) continue;
+            Store(fwDataValues, fieldId, texts, isSingle);
+            isChanged = true;
+
+            RichMultiString Of(CustomFieldValues values) => TextsOf(values, fieldId, isSingle);
+        }
+        return isChanged;
+    }
+
+    private static bool IsFirstText(string text, string? source, string? before, string? merged, string? current) =>
+        !string.IsNullOrEmpty(text) && string.IsNullOrEmpty(before) && !string.IsNullOrEmpty(current) && !IsJoinedPart(current, text)
+        && !string.IsNullOrEmpty(source) && !string.IsNullOrEmpty(merged) && IndexOfPart(merged, source) >= 0;
+
+    /// <summary>Also after a sync that was killed</summary>
+    private static bool HasPartsOf(string text, string current, bool isJoinedThere) =>
+        Parts(current).All(part => IsJoinedPart(text, part) || (isJoinedThere && EntryMerge.HasWords(text, part)));
+
     private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, MultiString edited, bool isMergedToo, bool hasJoinedText, bool onlyRecordings = false)
     {
         var isOwn = ReferenceEquals(editBefore, before);

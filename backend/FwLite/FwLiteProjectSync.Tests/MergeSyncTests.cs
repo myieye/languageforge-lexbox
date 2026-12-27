@@ -1388,6 +1388,25 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(Crdt, "B")).Note["en"].GetPlainText().Should().Be(b.Note["en"].GetPlainText());
     }
 
+    /// <summary>The word that stays had no texts, so FieldWorks gave it those of the other one. Nobody took out what somebody wrote there in Lite</summary>
+    [Fact]
+    public async Task FirstTextsOfTheRemainingWord_WrittenDuringAMergeInFieldWorks_AreKept()
+    {
+        await Edit(FwData, "A", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("note of A"), NoteText("a1 def")));
+        await Sync();
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await Edit(Crdt, "B", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("note of B"), NoteText("b1 def")));
+
+        await SyncTwice();
+
+        foreach (IMiniLcmApi api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var b = await Entry(api, "B");
+            b.Note["en"].GetPlainText().Should().Be("note of B; note of A");
+            b.Senses[0].Definition["en"].GetPlainText().Should().Be("b1 def; a1 def");
+        }
+    }
+
     private static RichString NoteText(string text) => new(text, "en");
     private static async Task<string> NoteOf(MergeSyncTests test, string entry) => (await test.Entry(test.Crdt, entry)).Note["en"].GetPlainText();
 

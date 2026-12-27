@@ -148,6 +148,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     {
         var (entriesBefore, entriesMerged, entriesEdited) = (lastSync.ToDictionary(e => e.Id), merged.ToDictionary(e => e.Id), edited.ToDictionary(e => e.Id));
         var (sensesBefore, sensesMerged, sensesEdited) = (Senses(lastSync), Senses(merged), Senses(edited));
+        // For the merges of Lite, carrying over the text of the merged one does the same
+        var isMergedInFwData = ReferenceEquals(merged, fwData);
         return [.. fwData.Select(entry =>
         {
             var copy = entry with { LexemeForm = entry.LexemeForm.Copy(), CitationForm = entry.CitationForm.Copy(), Note = entry.Note.Copy(), LiteralMeaning = entry.LiteralMeaning.Copy(), CustomFields = entry.CustomFields?.Copy(), Senses = [.. entry.Senses.Select(s => s.Copy())] };
@@ -162,6 +164,13 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                     isChanged |= MergedTexts.CarryOver(new(before, now, isMergedToo, HasMerged(editedMerges.Entries, id, From(merges.Entries, entry.Id))), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy, entriesEdited.GetValueOrDefault(entry.Id, intoBefore)), singleTextFields);
                 }
             }
+            // A text of one that was merged on there went along with it
+            if (isMergedInFwData && entriesEdited.TryGetValue(entry.Id, out var editedEntry) && entriesMerged.TryGetValue(entry.Id, out var mergedEntry) && !editedMerges.Entries.ContainsKey(entry.Id))
+            {
+                var target = new MergedTexts.Target<Entry>(entriesBefore.GetValueOrDefault(entry.Id) ?? new() { CustomFields = new() }, mergedEntry, copy, editedEntry);
+                foreach (var source in From(merges.Entries, entry.Id).Where(id => id != entry.Id && entriesBefore.ContainsKey(id)))
+                    isChanged |= MergedTexts.KeepFirstTexts(entriesBefore[source], target, singleTextFields, HasMerged(editedMerges.Entries, entry.Id, [source]));
+            }
             foreach (var sense in copy.Senses)
             {
                 var isSenseMergedToo = merges.Senses.Any(m => m.Value == sense.Id && (editedMerges.Senses.ContainsKey(m.Key) || editedMerges.Senses.ContainsKey(sense.Id)));
@@ -174,6 +183,10 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                         isChanged |= MergedTexts.CarryOver(new(before, now, isSenseMergedToo, HasMerged(editedMerges.Senses, id, From(merges.Senses, sense.Id))), new MergedTexts.Target<Sense>(intoBefore, intoMerged, sense, sensesEdited.GetValueOrDefault(sense.Id, intoBefore)), singleTextFields);
                     }
                 }
+                if (!isMergedInFwData || !sensesEdited.TryGetValue(sense.Id, out var editedSense) || !sensesMerged.TryGetValue(sense.Id, out var mergedSense) || editedMerges.Senses.ContainsKey(sense.Id)) continue;
+                var target = new MergedTexts.Target<Sense>(sensesBefore.GetValueOrDefault(sense.Id) ?? new() { CustomFields = new() }, mergedSense, sense, editedSense);
+                foreach (var source in From(merges.Senses, sense.Id).Where(id => id != sense.Id && sensesBefore.ContainsKey(id)))
+                    isChanged |= MergedTexts.KeepFirstTexts(sensesBefore[source], target, singleTextFields, HasMerged(editedMerges.Senses, sense.Id, [source]));
             }
             return isChanged ? copy : entry;
         })];
