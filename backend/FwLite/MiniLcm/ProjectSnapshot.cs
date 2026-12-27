@@ -31,7 +31,11 @@ public record LexemeFormRecord(Dictionary<Guid, Guid> Current, Dictionary<Guid, 
 
 /// <param name="Periods">In order. The last one has the current lexeme form.</param>
 /// <param name="Texts">What FW Lite last wanted each form to be that isn't the lexeme form now, by form id</param>
-public record SwappedLexemeForm(LexemeFormPeriod[] Periods, Dictionary<Guid, MultiString> Texts);
+/// <param name="Restored">
+/// Commits that only gave FW Lite the text again that the lexeme form had. They aren't changes in FieldWorks,
+/// so a change from before them that arrives later still counts.
+/// </param>
+public record SwappedLexemeForm(LexemeFormPeriod[] Periods, Dictionary<Guid, MultiString> Texts, Guid[] Restored);
 
 /// <param name="FirstCommit">The one that gave this form to FW Lite as the lexeme form. Null for the first period.</param>
 public record LexemeFormPeriod(Guid FormId, Guid? FirstCommit);

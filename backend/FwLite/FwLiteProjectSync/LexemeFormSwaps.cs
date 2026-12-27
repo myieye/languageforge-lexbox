@@ -52,7 +52,7 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
             if (!snapshotEntries.TryGetValue(entryId, out var before) || await crdt.GetEntry(entryId) is not { } lite) continue;
 
             var (was, now) = (record.Current[entryId], current[entryId]);
-            var swapped = record.Swapped.GetValueOrDefault(entryId) ?? new([new(was, null)], []);
+            var swapped = record.Swapped.GetValueOrDefault(entryId) ?? new([new(was, null)], [], []);
             if (was != now && IsSameFormWithNewId(was, now, before))
             {
                 swapped = swapped with { Periods = [.. swapped.Periods.Select(p => p.FormId == was ? p with { FormId = now } : p)] };
@@ -60,7 +60,7 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
             }
             if (was == now && swapped.Periods.Length == 1) continue;
 
-            if (await LexemeFormHistory.Read(crdt, entryId, swapped.Periods, changes[entryId]) is not { } history)
+            if (await LexemeFormHistory.Read(crdt, entryId, swapped, changes[entryId]) is not { } history)
             {
                 logger.LogWarning("The history of entry {EntryId} lacks a commit that its lexeme form record names, its earlier forms are forgotten", entryId);
                 continue;
@@ -77,17 +77,21 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
 
             if (was != now)
             {
-                texts.Remove(now);
                 var fwEntry = (await fwdata.GetEntry(entryId))!;
                 // Also if nothing changes, so that devices can note that they have seen the swap
                 await SetLexemeForm(lite, fwEntry.LexemeForm, fwEntry.MorphType);
-                swapped = swapped with { Periods = [.. swapped.Periods, new(now, await crdt.GetNewestCommitId())] };
+                var commit = (await crdt.GetNewestCommitId())!.Value;
+                swapped = swapped with { Periods = [.. swapped.Periods, new(now, commit)] };
+                // Swapped back
+                if (texts.Remove(now, out var last) && LexemeFormHistory.AreEqual(last, fwEntry.LexemeForm) && history.MorphType(now) == fwEntry.MorphType)
+                    swapped = swapped with { Restored = [.. swapped.Restored, commit] };
                 result = result with { CrdtChanges = result.CrdtChanges + 1 };
                 snapshotEntries[entryId] = before with { LexemeForm = fwEntry.LexemeForm.Copy(), MorphType = fwEntry.MorphType };
             }
             else if (history.WithoutChangesOfOtherForms(lite) is var (lexemeForm, morphType))
             {
                 await SetLexemeForm(lite, lexemeForm, morphType);
+                swapped = swapped with { Restored = [.. swapped.Restored, (await crdt.GetNewestCommitId())!.Value] };
                 result = result with { CrdtChanges = result.CrdtChanges + 1 };
             }
             _swapped[entryId] = swapped with { Texts = texts };
@@ -97,9 +101,12 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
 
     /// <summary>
     /// When a stem becomes an affix or the other way round, FieldWorks replaces the object, because the two are different kinds.
+    /// It can be swapped after that, and then it's the allomorph that has the text.
     /// </summary>
     private bool IsSameFormWithNewId(Guid was, Guid now, Entry before) =>
-        fwdata.GetFormText(was) is null && fwdata.IsAffixForm(now) != FwDataMiniLcmApi.IsAffix(before.MorphType);
+        fwdata.GetFormText(was) is null && fwdata.IsAffixForm(now) != FwDataMiniLcmApi.IsAffix(before.MorphType)
+        && (LexemeFormHistory.AreEqual(fwdata.GetFormText(now)!, before.LexemeForm)
+            || !fwdata.GetAllomorphTexts(before.Id).Any(a => LexemeFormHistory.AreEqual(a, before.LexemeForm)));
 
     /// <returns>What Lite wanted the form to be, and the number of changes</returns>
     private (MultiString Texts, int Changes) Deliver(Guid entryId, Guid formId, MultiString before, MultiString after)

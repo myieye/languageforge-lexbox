@@ -41,9 +41,10 @@ internal class LexemeFormHistory
     }
 
     /// <returns>Null if a commit that a period starts with is missing</returns>
-    public static async Task<LexemeFormHistory?> Read(CrdtMiniLcmApi crdt, Guid entryId, LexemeFormPeriod[] periods, IEnumerable<(Commit Commit, IChange Change)> changes)
+    public static async Task<LexemeFormHistory?> Read(CrdtMiniLcmApi crdt, Guid entryId, SwappedLexemeForm swapped, IEnumerable<(Commit Commit, IChange Change)> changes)
     {
-        var all = changes.Select(c => (c.Commit, c.Change, Note: LexemeFormEdit.ReadFrom(c.Commit.Metadata, entryId))).ToArray();
+        var periods = swapped.Periods;
+        var all = changes.Where(c => !swapped.Restored.Contains(c.Commit.Id)).Select(c => (c.Commit, c.Change, Note: LexemeFormEdit.ReadFrom(c.Commit.Metadata, entryId))).ToArray();
         var commits = await crdt.GetCommits(periods.Select(p => p.FirstCommit).Concat(all.Select(c => c.Note?.Seen)).OfType<Guid>());
         if (periods.Any(p => p.FirstCommit is { } id && !commits.ContainsKey(id))) return null;
 
@@ -77,6 +78,7 @@ internal class LexemeFormHistory
     }
 
     public MultiString LexemeForm(Guid formId) => _forms[formId].Texts;
+    public MorphTypeKind MorphType(Guid formId) => _forms[formId].MorphType;
 
     /// <returns>Null if that is what Lite has</returns>
     public (MultiString, MorphTypeKind)? WithoutChangesOfOtherForms(Entry lite)
@@ -154,5 +156,5 @@ internal class LexemeFormHistory
     };
 
     // An empty text and none are the same
-    private static bool AreEqual(MultiString a, MultiString b) => a.Values.Keys.Union(b.Values.Keys).All(ws => a[ws] == b[ws]);
+    public static bool AreEqual(MultiString a, MultiString b) => a.Values.Keys.Union(b.Values.Keys).All(ws => a[ws] == b[ws]);
 }

@@ -1522,6 +1522,10 @@ public class FwDataMiniLcmApi(
         .Where(e => e.LexemeFormOA is not null)
         .ToDictionary(e => e.Guid, e => e.LexemeFormOA.Guid);
 
+    /// <summary>The texts of all allomorphs of an entry, without its lexeme form</summary>
+    public MultiString[] GetAllomorphTexts(Guid entryId) =>
+        [.. EntriesRepository.GetObject(entryId).AlternateFormsOS.Select(f => FromLcmMultiString(f.Form))];
+
     /// <summary>The texts of a lexeme form or allomorph, null if it doesn't exist</summary>
     public MultiString? GetFormText(Guid formId) =>
         FormRepository.TryGetObject(formId, out var form) ? FromLcmMultiString(form.Form) : null;

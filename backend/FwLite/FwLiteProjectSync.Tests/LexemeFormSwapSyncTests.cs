@@ -119,6 +119,37 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sang).Should().Be("sang-corrected");
     }
 
+    /// <summary>The correction of the old form arrives first. Then the sync gives Lite the new lexeme form again, later than the other correction was typed.</summary>
+    [Fact]
+    public async Task ACorrectionOfTheNewLexemeForm_CountsWhenItArrivesAfterOneOfTheOldForm()
+    {
+        var offline = await _project.AddDevice();
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await _device.Type(_entryId, "sang-corrected");
+        await offline.Type(_entryId, "sing-corrected");
+        await Sync(offline);
+        await Sync(_device);
+
+        _project.Text(_sing).Should().Be("sing-corrected");
+        _project.Text(_sang).Should().Be("sang-corrected");
+    }
+
+    [Fact]
+    public async Task ACorrectionThatArrivesAfterTheFormWasSwappedBack_StillCounts()
+    {
+        var offline = await _project.AddDevice();
+        await offline.Type(_entryId, "sing-corrected");
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        _project.Swap(_entryId, _sing);
+        await Sync();
+        await Sync(offline);
+
+        _project.Text(_sing).Should().Be("sing-corrected");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
     [Fact]
     public async Task SwappedTwiceBetweenTwoSyncs_ACorrectionReachesTheFormThatWasShown()
     {
@@ -457,13 +488,63 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
     [Fact]
     public async Task AnOldAppsEditFromBeforeTheSwap_ReachesTheOldForm()
     {
-        await _device.TypeInAnOldApp(_entryId, "sing-corrected");
+        await _device.TypeWithNote(_entryId, "sing-corrected", note: null);
         _project.Swap(_entryId, _sang);
         await _project.SyncWithFieldWorks();
         await Sync();
 
         _project.Text(_sing).Should().Be("sing-corrected");
         _project.Text(_sang).Should().Be("sang");
+    }
+
+    /// <summary>A known limit, as before: an app without the note doesn't say which form was on the screen, and by its time it's the new one</summary>
+    [Fact]
+    public async Task AnOldAppsEditFromAfterTheSwap_CountsForTheNewLexemeForm()
+    {
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await _device.TypeWithNote(_entryId, "sang-corrected", note: null);
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sang).Should().Be("sang-corrected");
+    }
+
+    [Theory]
+    [InlineData("""{"Seen":"SEEN","Shown":{"ENTRY":{"LexemeForm":{"en":"sing"},"MorphType":"Stem"}}}""", true)]
+    // from a newer app
+    [InlineData("""{"Seen":null,"Shown":{"ENTRY":{"LexemeForm":{"en":"sing"},"MorphType":"NewType","New":1}},"New":1}""", true)]
+    // nothing to go by, so it counts as an edit of the lexeme form
+    [InlineData("""{"Seen":"SEEN","Shown":{}}""", false)]
+    [InlineData("{", false)]
+    public async Task UnusualNotes_AreUsedAsFarAsPossible(string note, bool showsTheOldForm)
+    {
+        var unknownCommit = Guid.NewGuid().ToString();
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await _device.TypeWithNote(_entryId, "corrected", note.Replace("SEEN", unknownCommit).Replace("ENTRY", _entryId.ToString()));
+        await Sync();
+
+        _project.Text(_sing).Should().Be(showsTheOldForm ? "corrected" : "sing");
+        _project.Text(_sang).Should().Be(showsTheOldForm ? "sang" : "corrected");
+    }
+
+    [Fact]
+    public async Task ASnapshotWithoutTheRecord_StartsWithTheLexemeFormsAsTheyAre()
+    {
+        await _project.SaveSnapshot(null);
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sang).Should().Be("sang");
+
+        _project.Swap(_entryId, _sing);
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sang-corrected");
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sang).Should().Be("sang-corrected");
     }
 
     [Fact]
@@ -473,8 +554,10 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         await _project.SyncWithFieldWorks();
         await _device.Type(_entryId, "sing-corrected");
         await _device.Sync();
-        await _project.SyncDryRun();
+        var result = await _project.SyncDryRun();
 
+        result.FwDataDryRunRecords.Should().ContainSingle();
+        result.CrdtDryRunRecords.Should().ContainSingle();
         _project.Text(_sing).Should().Be("sing");
         _project.Text(_sang).Should().Be("sang");
         (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be("sing-corrected");

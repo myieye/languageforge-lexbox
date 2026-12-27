@@ -323,6 +323,14 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     }
 
     public Task InLite(Func<IMiniLcmApi, Task> action) => InLexbox((api, _) => action(api));
+
+    public async Task<T> InLite<T>(Func<IMiniLcmApi, Task<T>> read)
+    {
+        T result = default!;
+        await InLexbox(async (api, _) => result = await read(api));
+        return result;
+    }
+
     public string PendingMergeFolder => Path.GetDirectoryName(PendingMergeService.ForkPath(FwDataProject))!;
     public string SnapshotPath => Path.Join(FwDataProject.ProjectsPath, $"{FwDataProject.Name}_snapshot.json");
 

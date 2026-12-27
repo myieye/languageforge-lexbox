@@ -2,6 +2,7 @@ using System.Text.Json;
 using FwDataMiniLcmBridge.Api;
 using LcmCrdt;
 using LcmCrdt.Changes;
+using LcmCrdt.Harmony;
 using LcmCrdt.Utils;
 using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
@@ -107,9 +108,10 @@ public class SwapSyncFixture : IAsyncLifetime
         public async Task Edit(Guid entryId, Action<Entry> edit) => await Save(await Open(entryId), edit);
         public Task Type(Guid entryId, string text, string ws = "en") => Edit(entryId, e => e.LexemeForm[ws] = text);
 
-        /// <summary>As an app from before the notes on lexeme form edits</summary>
-        public Task TypeInAnOldApp(Guid entryId, string text) =>
-            Model.AddChange(api.ProjectData.ClientId, new JsonPatchChange<Entry>(entryId, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], text)));
+        /// <param name="note">Null as in an app from before the notes on lexeme form edits</param>
+        public Task TypeWithNote(Guid entryId, string text, string? note) =>
+            Model.AddChange(api.ProjectData.ClientId, new JsonPatchChange<Entry>(entryId, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], text)),
+                new CommitMetadata { [LexemeFormEdit.MetadataKey] = note });
 
         /// <summary>As if the clock had been an hour ahead for a moment. Everyone who has this commit gives later ones a later time.</summary>
         public Task AddCommitInTheFuture()
