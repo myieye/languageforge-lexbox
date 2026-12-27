@@ -226,6 +226,37 @@ test('a second try after an error does not add the meaning twice', async ({page}
   expect((await glosses(page)).slice(4)).toEqual(['scholar']);
 });
 
+test('says where the first try added the meaning when another word is picked for the second', async ({page}) => {
+  await start(page);
+  await page.evaluate(entry => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(entry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false}),
+    word('0b6e4c5a-0000-4000-8000-000000000013', 'kalumbo', ['calabash']));
+  const dialog = await typeWord(page, 'kalumb', 'student');
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const {createSense, getEntry} = api;
+    api.createSense = async (...args) => {
+      api.createSense = createSense;
+      const sense = await createSense.apply(api, args);
+      api.getEntry = () => { api.getEntry = getEntry; return Promise.reject(new Error('no answer')); };
+      return sense;
+    };
+  });
+  const pick = async (form: string) => {
+    const button = dialog.getByRole('button', {name: `Add as new meaning of ${form}`});
+    if (!await button.isVisible()) await dialog.locator('li > button').filter({hasText: form}).click();
+    await button.click();
+  };
+  await pick('kalumba');
+  await expect(page.getByText('no answer').first()).toBeVisible();
+  await pick('kalumbo');
+  await expect(dialog.getByRole('alert')).toContainText('Nothing was added to kalumbo, because the first try did add the meaning to kalumba.');
+  await undoButton(page).click();
+  await expect.poll(() => glosses(page)).toHaveLength(4);
+  await pick('kalumbo');
+  await expect(dialog).toBeHidden();
+  expect(await glosses(page, '0b6e4c5a-0000-4000-8000-000000000013')).toEqual(['calabash', 'student']);
+});
+
 test('on a phone, opens the word again that was open before', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await start(page);

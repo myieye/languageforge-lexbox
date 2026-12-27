@@ -32,10 +32,15 @@ function setup() {
       words.get(into ?? entryId)?.senses.push(copy({...sense, entryId: into ?? entryId}));
       return words.has(entryId) ? Promise.resolve(sense) : Promise.reject(new Error('not found'));
     }),
-    updateSense: vi.fn((entryId: string, _before: ISense, after: ISense) => {
-      const word = words.get(entryId)!;
-      word.senses = word.senses.map(sense => sense.id === after.id ? copy(after) : sense);
-      return Promise.resolve(after);
+    // Like the backend: writes only what differs between the two
+    updateSense: vi.fn((entryId: string, before: ISense, after: ISense) => {
+      const sense = words.get(entryId)!.senses.find(({id}) => id === after.id)!;
+      for (const field of ['gloss', 'definition'] as const) {
+        for (const ws of Object.keys({...before[field], ...after[field]})) {
+          if (JSON.stringify(before[field][ws]) !== JSON.stringify(after[field][ws])) sense[field][ws] = copy(after[field][ws]);
+        }
+      }
+      return Promise.resolve(sense);
     }),
     deleteSense: vi.fn((entryId: string, id: string) => {
       const word = words.get(entryId)!;
@@ -58,7 +63,7 @@ const typed = (): ISense => ({...defaultSense('new'), gloss: {en: 'house'}});
 
 async function addAndOffer(all: ReturnType<typeof setup>, confirmEdited = () => Promise.resolve(false)) {
   const result = await all.added.add({id: 'a'}, typed());
-  if ('gone' in result) throw new Error('not added');
+  if ('gone' in result || 'elsewhere' in result) throw new Error('not added');
   all.added.offerUndo('Added', 'a', result.sense, confirmEdited);
   return result.sense.id;
 }
@@ -69,7 +74,7 @@ describe('adding', () => {
   it('puts the meaning at the end', async () => {
     const {added, ids} = setup();
     const result = await added.add({id: 'a'}, typed());
-    if ('gone' in result) throw new Error('not added');
+    if ('gone' in result || 'elsewhere' in result) throw new Error('not added');
     expect(ids('a')).toEqual(['a1', result.sense.id]);
     expect(result.entry.senses.at(-1)?.gloss.en).toBe('house');
   });
@@ -88,7 +93,7 @@ describe('adding', () => {
     const word = await api.getEntry('a');
     api.getEntry.mockImplementationOnce(() => { merge('a', 'b'); return Promise.resolve(word); });
     const result = await added.add({id: 'a'}, typed());
-    if ('gone' in result) throw new Error('not added');
+    if ('gone' in result || 'elsewhere' in result) throw new Error('not added');
     expect(result.entry.id).toBe('b');
     expect(ids('b').filter(id => id === result.sense.id)).toHaveLength(1);
   });
@@ -98,7 +103,7 @@ describe('adding', () => {
     const createSense = api.createSense.getMockImplementation()!;
     api.createSense.mockImplementationOnce(async (id, sense) => { await createSense(id, sense); merge('a', 'b'); return sense; });
     const result = await added.add({id: 'a'}, typed());
-    if ('gone' in result) throw new Error('not added');
+    if ('gone' in result || 'elsewhere' in result) throw new Error('not added');
     expect(result.entry.id).toBe('b');
     expect(ids('b')).toContain(result.sense.id);
   });
@@ -124,18 +129,68 @@ describe('adding', () => {
       const meaning = typed();
       const sent = await failAfterSaving(all, meaning);
       const result = await all.added.add({id: 'a'}, {...meaning, definition: {en: {spans: [{text: 'to live in', ws: 'en'}]}}}, {sent});
-      if ('gone' in result) throw new Error('not added');
+      if ('gone' in result || 'elsewhere' in result) throw new Error('not added');
       expect(all.ids('a')).toEqual(['a1', sent.sense.id]);
       expect(result.sense).toMatchObject({gloss: {en: 'house'}, definition: {en: {spans: [{text: 'to live in'}]}}});
     });
 
-    it('writes nothing more when nothing was typed since, also when the user picks another word now', async () => {
+    it('writes nothing more when nothing was typed since', async () => {
       const all = setup();
       const meaning = typed();
       const sent = await failAfterSaving(all, meaning);
-      expect(await all.added.add({id: 'b'}, meaning, {sent})).toMatchObject({entry: {id: 'a'}, sense: {id: sent.sense.id}});
+      expect(await all.added.add({id: 'a'}, meaning, {sent})).toMatchObject({entry: {id: 'a'}, sense: {id: sent.sense.id}});
+      expect(all.api.updateSense).not.toHaveBeenCalled();
+    });
+
+    it('leaves what somebody else changed in it meanwhile, and asks before an undo', async () => {
+      const all = setup();
+      const meaning = {...typed(), gloss: {en: 'house', fr: ''}};
+      const sent = await failAfterSaving(all, meaning);
+      all.words.get('a')!.senses.at(-1)!.definition = {en: {spans: [{text: 'theirs', ws: 'en'}]}};
+      const result = await all.added.add({id: 'a'}, {...meaning, gloss: {en: 'house', fr: 'maison'}}, {sent});
+      if ('gone' in result || 'elsewhere' in result) throw new Error('not added');
+      expect(all.words.get('a')!.senses.at(-1)).toMatchObject({gloss: {en: 'house', fr: 'maison'}, definition: {en: {spans: [{text: 'theirs'}]}}});
+
+      const confirm = vi.fn(() => Promise.resolve(false));
+      all.added.offerUndo('Added', 'a', result.sense, confirm);
+      pressUndo();
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+      expect(all.api.deleteSense).not.toHaveBeenCalled();
+    });
+
+    it('can be undone without a question when nobody changed it, also with an accent stored in another way', async () => {
+      const all = setup();
+      const meaning = {...typed(), gloss: {en: 'caf\u00e9'}};
+      const sent = await failAfterSaving(all, meaning);
+      const stored = all.words.get('a')!.senses.at(-1)!;
+      stored.gloss.en = stored.gloss.en.normalize('NFD');
+      const result = await all.added.add({id: 'a'}, {...meaning, definition: {en: {spans: [{text: 'a place', ws: 'en'}]}}}, {sent});
+      if ('gone' in result || 'elsewhere' in result) throw new Error('not added');
+      const confirm = vi.fn(() => Promise.resolve(false));
+      all.added.offerUndo('Added', 'a', result.sense, confirm);
+      pressUndo();
+      await vi.waitFor(() => expect(dismiss).toHaveBeenCalled());
+      expect(confirm).not.toHaveBeenCalled();
+      expect(all.ids('a')).toEqual(['a1']);
+    });
+
+    it('says where it is and changes nothing when the user picks another word now', async () => {
+      const all = setup();
+      const meaning = typed();
+      const sent = await failAfterSaving(all, meaning);
+      expect(await all.added.add({id: 'b'}, {...meaning, gloss: {en: 'home'}}, {sent})).toMatchObject({elsewhere: true, entry: {id: 'a'}, sense: {id: sent.sense.id}});
       expect(all.ids('b')).toEqual(['b1']);
       expect(all.api.updateSense).not.toHaveBeenCalled();
+    });
+
+    it('counts the word that the first one was merged into as the same', async () => {
+      const all = setup();
+      const meaning = typed();
+      const sent = await failAfterSaving(all, meaning);
+      all.merge('a', 'b');
+      const result = await all.added.add({id: 'b'}, {...meaning, gloss: {en: 'home'}}, {sent});
+      expect(result).toMatchObject({entry: {id: 'b'}, sense: {id: sent.sense.id, gloss: {en: 'home'}}});
+      expect(result).not.toHaveProperty('elsewhere');
     });
 
     it('adds it when it did not arrive', async () => {

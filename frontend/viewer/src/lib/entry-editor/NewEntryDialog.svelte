@@ -223,20 +223,29 @@
       }
       const typed = $state.snapshot(sense);
       const typedForm = writingSystemService.first(entry.lexemeForm) || writingSystemService.first(entry.citationForm);
-      storeDraft(drafts.get(id)?.sent); // until it's there
-      creatingId = id;
-      const result = await unlessConnectionLost(() => addedMeanings.add(target, typed, {sent: drafts.get(id)?.sentMeaning, onSending: sentMeaning => {
+      const noteSentMeaning = (sentMeaning?: SentMeaning) => {
         const draft = drafts.get(id);
         if (draft) drafts.set(id, {...draft, sentMeaning});
-      }}));
+      };
+      storeDraft(drafts.get(id)?.sent); // until it's there
+      creatingId = id;
+      const result = await unlessConnectionLost(() => addedMeanings.add(target, typed, {sent: drafts.get(id)?.sentMeaning, onSending: noteSentMeaning}));
       if ('gone' in result) {
         if (requester === request) errors = [goneMessage(result.mergedInto)];
         else AppNotification.display(goneMessage(result.mergedInto), {type: 'warning', // closed meanwhile, and what was typed with it
           description: [typedForm, writingSystemService.firstGloss(typed) || writingSystemService.firstDef(typed)].filter(Boolean).join(': ')});
         return;
       }
-      drafts.delete(id);
       offerToUndoMeaning(result.entry, result.sense);
+      if ('elsewhere' in result) {
+        noteSentMeaning(undefined);
+        if (requester !== request) return;
+        errors = [pt(
+          $t`Nothing was added to ${labels.word(target)}, because the first try did add the sense to ${labels.word(result.entry)}.`,
+          $t`Nothing was added to ${labels.word(target)}, because the first try did add the meaning to ${labels.word(result.entry)}.`, viewService.currentView)];
+        return;
+      }
+      drafts.delete(id);
       if (requester !== request) return; // closed meanwhile
       addedMeanings.toShow = {entryId: result.entry.id, senseId: result.sense.id};
       request.resolve(result.entry);

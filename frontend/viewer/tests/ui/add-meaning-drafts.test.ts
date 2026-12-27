@@ -130,6 +130,33 @@ for (const reopen of [false, true]) {
   });
 }
 
+test('stays with its draft when the first try had added the meaning to another word', async ({page}) => {
+  await page.evaluate(async id => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const entry = (await api.getEntry(id))!;
+    await api.createEntry({...entry, id: crypto.randomUUID(), lexemeForm: {seh: 'kalumbas'}, senses: []}, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+  }, WORD);
+  await loseNextAnswer(page, 'createSense');
+  await typeWord(page, 'student');
+  await addButton(page).first().click();
+  await expect.poll(() => glosses(page)).toEqual(['child', 'student']);
+  await connection(page, 'lost');
+  await expect(dialog(page).getByRole('alert')).toBeVisible();
+  await connection(page, 'restored');
+  await dialog(page).locator('li > button').filter({hasText: 'kalumbas'}).click();
+  await dialog(page).getByRole('button', {name: 'Add as new meaning of kalumbas'}).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('the first try did add the meaning to kalumba.');
+  await page.keyboard.press('Escape');
+  await openDialog(page);
+  await expect(field(dialog(page), 'gloss')).toHaveValue('student');
+  await showDuplicates(page);
+  await dialog(page).locator('li > button').filter({hasText: 'kalumbas'}).click();
+  await dialog(page).getByRole('button', {name: 'Add as new meaning of kalumbas'}).click();
+  await expect(dialog(page)).toBeHidden();
+  expect(await glosses(page)).toEqual(['child', 'student']);
+  await expect(page.locator('header h2')).toContainText('kalumbas');
+});
+
 test('adds no meaning when the word itself was added after all', async ({page}) => {
   await loseNextAnswer(page, 'createEntry');
   await typeWord(page, 'student');

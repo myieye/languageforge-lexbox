@@ -4629,6 +4629,14 @@ msgstr "Note"
 msgid "Nothing to copy"
 msgstr "Nothing to copy"
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Nothing was added to {0}, because the first try did add the meaning to {1}."
+msgstr "Nothing was added to {0}, because the first try did add the meaning to {1}."
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Nothing was added to {0}, because the first try did add the sense to {1}."
+msgstr "Nothing was added to {0}, because the first try did add the sense to {1}."
+
 #. Somebody else deleted the entry that the user wanted to add a sense to
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Nothing was added, because that entry was just deleted."
