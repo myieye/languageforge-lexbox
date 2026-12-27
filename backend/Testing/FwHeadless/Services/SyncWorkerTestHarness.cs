@@ -54,6 +54,10 @@ internal sealed class SyncWorkerTestHarness : IDisposable
     public string ProjectFolder => Config.GetProjectFolder(ProjectCode, ProjectId);
     public FwDataProject FwDataProject => Config.GetFwDataProject(ProjectCode, ProjectId);
 
+    /// <summary>Writes what the merge takes from FieldWorks</summary>
+    public Func<IMiniLcmApi, Task>? OnMerge { get; set; }
+    public Func<Task>? OnHarmonySync { get; set; }
+
     private bool _didCrdtSyncOrImport;
     private bool _createFwDataFileAfterClone = true;
 
@@ -301,7 +305,11 @@ internal sealed class SyncWorkerTestHarness : IDisposable
                 _didCrdtSyncOrImport = true;
                 Steps.Add(Sync);
             })
-            .ReturnsAsync(syncResult);
+            .Returns(async (IMiniLcmApi crdtApi, FwDataMiniLcmApi _, ProjectSnapshot _, bool _) =>
+            {
+                if (OnMerge is not null) await OnMerge(crdtApi);
+                return syncResult;
+            });
 
         syncService
             .Setup(s => s.Import(It.IsAny<IMiniLcmApi>(), It.IsAny<FwDataMiniLcmApi>(), false))
@@ -325,7 +333,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Returns(Task.CompletedTask);
         services.AddSingleton(snapshotService.Object);
 
-        services.AddSingleton<CrdtSyncService>(_ => new SpyCrdtSyncService(Steps));
+        services.AddSingleton<CrdtSyncService>(_ => new SpyCrdtSyncService(Steps, () => OnHarmonySync?.Invoke() ?? Task.CompletedTask));
 
         services.AddSingleton<LogSanitizerService>();
         services.AddSingleton<SafeLoggingProgress>();
@@ -343,13 +351,13 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         sp.GetRequiredService<MockFwProjectLoader>().NewProject(FwDataProject, analysisWs: "en", vernacularWs: "fr");
     }
 
-    private sealed class SpyCrdtSyncService(List<SyncStep> steps)
+    private sealed class SpyCrdtSyncService(List<SyncStep> steps, Func<Task> onSync)
         : CrdtSyncService(null!, new Mock<IHttpClientFactory>().Object, null!, null!, NullLogger<CrdtSyncService>.Instance)
     {
         public override Task SyncHarmonyProject()
         {
             steps.Add(HarmonySync);
-            return Task.CompletedTask;
+            return onSync();
         }
     }
 }

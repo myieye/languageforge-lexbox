@@ -160,7 +160,7 @@ public static class MergeRoutes
         return TypedResults.Ok();
     }
 
-    static async Task<Results<Ok<ProjectSyncStatus>, NotFound>> GetMergeStatus(
+    internal static async Task<Results<Ok<ProjectSyncStatus>, NotFound>> GetMergeStatus(
         ProjectContextFromIdService projectContextFromId,
         IProjectLookupService projectLookupService,
         ISendReceiveService srService,

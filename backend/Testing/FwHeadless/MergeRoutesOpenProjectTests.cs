@@ -62,13 +62,8 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
             c.ProjectStorageRoot = _folder;
             c.MediaFileAuthority = "localhost";
         });
-        services.AddDbContext<LexBoxDbContext>(o => o.UseSqlite($"Data Source={Path.Join(_folder, "lexbox.sqlite")};Pooling=False"));
-        // without what only Postgres can do
-        services.AddSingleton(new ConfigureDbModel(b =>
-        {
-            b.Entity<User>().Ignore(u => u.FeatureFlags);
-            foreach (var property in b.Model.GetEntityTypes().SelectMany(t => t.GetProperties())) property.SetCollation(null);
-        }));
+        services.AddDbContext<LexBoxDbContext>(o => o.UseSqlite(SqliteLexBoxDb.ConnectionString(Path.Join(_folder, "lexbox.sqlite"))));
+        services.AddSingleton(SqliteLexBoxDb.Model);
         var lookup = new Mock<IProjectLookupService>();
         lookup.Setup(l => l.GetProjectCode(_projectId)).ReturnsAsync(ProjectCode);
         lookup.Setup(l => l.ProjectExists(_projectId)).ReturnsAsync(true);
@@ -114,6 +109,8 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
             await scope.ServiceProvider.GetRequiredService<CrdtProjectsService>().CreateProject(new("crdt", "crdt", Id: _projectId, DbPath: newFile,
                 AfterCreate: async (provider, _) =>
                 {
+                    // FwHeadless' appsettings refuse a commit without one. Lexbox's appsettings can also end up in the test folder, those don't.
+                    using var author = provider.GetRequiredService<CommitMetadataInterceptor>().Intercept(m => m.AuthorName = "test");
                     var api = provider.GetRequiredService<MiniLcm.IMiniLcmApi>();
                     await api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "one" } });
                     await api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "two" } });
