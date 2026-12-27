@@ -25,7 +25,7 @@ public static class OrderPicker
         // previous.Order + 1 actually puts it after previous (i.e. there isn't an item at previous.Order + <1)
         // but even if that were the case, there's about a 50/50 chance that that's what actually should happen.
         // So, overthinking it is probably not valuable.
-        return (previous, next) switch
+        var order = (previous, next) switch
         {
             // another user deleted items in the meantime?
             (null, null) => items.Select(s => s.Order).DefaultIfEmpty().Max() + 1,
@@ -35,9 +35,24 @@ public static class OrderPicker
             // so we revert to only using previous
             _ => previous.Order < next.Order ? (previous.Order + next.Order) / 2 : previous.Order + 1,
         };
+        if (!items.Any(item => item.Order == order)) return order;
+
+        // nothing could be placed between two siblings with the same order, so go halfway to the nearest one instead
+        if (previous is not null)
+        {
+            var above = items.Select(item => item.Order).Where(o => o > previous.Order).DefaultIfEmpty(order).Min();
+            return (previous.Order + above) / 2;
+        }
+        if (next is not null)
+        {
+            var below = items.Select(item => item.Order).Where(o => o < next.Order).DefaultIfEmpty(order).Max();
+            return (below + next.Order) / 2;
+        }
+        return order;
     }
 
-    // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered
+    // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered.
+    // CreateSensePictureChange uses it while changes are replayed, so every version has to pick the same order here, even one that is taken.
     public static double PickOrder<T>(List<T> items, BetweenPosition? between = null)
         where T : class, IOrderable
     {
