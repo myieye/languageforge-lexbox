@@ -742,6 +742,38 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await devices.Ann.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.Pictures.Should().ContainSingle().Which.Caption["en"].GetPlainText().Should().Be("later");
     }
 
+    /// <summary>D was a variant of a1, which became part of D's own meaning</summary>
+    [Fact]
+    public async Task AMeaningThatWasCombinedIntoOneOfItsVariant_LosesTheLink()
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("d1", "D"));
+        _words = await devices.Ann.Words();
+
+        await devices.Ann.Commit(devices.Now(), EntryMerge.CombineSenses(_words, Id("a1"), Id("d1")));
+
+        (await Result()).Should().Be("A#t() B(b1:eb+pb) C() D(d1#ta:ea+pa) C>A");
+        (await devices.Ann.Latest(Id("D~a1")))!.DeletedAt.Should().NotBeNull();
+    }
+
+    /// <summary>D is a variant of both a1 and a2, for different reasons. Of the two links only one is left</summary>
+    [Fact]
+    public async Task TwoMeaningsThatAreCombinedIntoAThirdOne_KeepTheTypesAndCommentsOfBothLinks()
+    {
+        var (dialectal, spelling) = (Guid.NewGuid(), Guid.NewGuid());
+        await devices.Ann.Commit(devices.Now(), Sense("a2", "A"), new AddVariantChange(Id("C~a1"), Id("C"), null, Id("a1"), [new() { Id = dialectal }], comment: Comment("one")),
+            new AddVariantChange(Id("C~a2"), Id("C"), null, Id("a2"), [new() { Id = spelling }], comment: Comment("two")));
+        _words = await devices.Ann.Words();
+
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1"), ("a2", "b1")));
+
+        (await Result()).Should().EndWith(" C~b1 D~b1");
+        var link = (await devices.Ann.Words()).Variants.Single(v => v.VariantEntryId == Id("C"));
+        link.Types.Select(t => t.Id).Should().BeEquivalentTo([dialectal, spelling]);
+        link.Comment["en"].GetPlainText().Split("; ").Should().BeEquivalentTo("one", "two");
+
+        static RichMultiString Comment(string text) => new() { { "en", new RichString(text, "en") } };
+    }
+
     [Fact]
     public async Task Undo_TakesALinkAlong_ThatWasAddedToAMovedMeaning()
     {
