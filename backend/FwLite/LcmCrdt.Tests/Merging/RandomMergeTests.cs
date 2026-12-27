@@ -240,20 +240,16 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
 
             async Task<bool> IsThere(Guid id) => await device.Latest(id) switch
             {
-                // The loop may be gone by now, but that doesn't add the link. A link that was there at first in the final order still counts.
-                { } link when _refusedLinks.TryGetValue(id, out var refusedAt) && link.DeletedAt == refusedAt => true,
                 Entry entry => words.Entries.Any(e => e.Id == entry.Id) || entry.MergedIntoId is not null,
                 Sense sense => IsLive(await Follow(sense.Id)),
                 ExampleSentence example => words.Examples.Any(e => e.Id == example.Id),
                 CommentThread thread => IsLive(thread.SubjectId),
                 ComplexFormComponent c => words.Components.Any(o => o.Id == c.Id)
-                    || await LinkedAnEntryToItself(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId, c.DeletedAt)
-                    || await RepeatedOneThatIsThere(c, o => (o.ComplexFormEntryId, o.ComponentEntryId, o.ComponentSenseId))
+                    || await HadToGo(c, o => (o.ComplexFormEntryId, o.ComponentEntryId, o.ComponentSenseId))
                     || await IsSaidByAnother(c.ToLink(), c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId,
                         words.Components.Select(o => (o.ComplexFormEntryId, o.ComponentEntryId, o.ComponentSenseId))),
                 Variant v => words.Variants.Any(o => o.Id == v.Id)
-                    || await LinkedAnEntryToItself(v.VariantEntryId, v.MainEntryId, v.MainSenseId, v.DeletedAt)
-                    || await RepeatedOneThatIsThere(v, o => o.Ends())
+                    || await HadToGo(v, o => o.Key())
                     || await IsSaidByAnother(v.ToLink(), v.VariantEntryId, v.MainEntryId, v.MainSenseId, words.Variants.Select(o => o.Key())),
                 _ => false
             };
@@ -266,24 +262,36 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                 return id;
             }
 
-            // Even if somebody moved the sense elsewhere later
-            async Task<bool> LinkedAnEntryToItself(Guid from, Guid to, Guid? toSense, DateTimeOffset? deletedAt)
+            // When it went, it linked a word to itself or repeated another link, whatever happened to the words later
+            async Task<bool> HadToGo<T>(T link, Func<T, (Guid From, Guid To, Guid? ToSense)> ends) where T : class, IObjectWithId
             {
-                if (toSense is null || deletedAt is null) return from == to;
-                return (await device.Fixture.DataModel.GetAtTime<Sense>(deletedAt.Value, toSense.Value)).EntryId == from;
-            }
-
-            // The other one can have gone to another word later
-            async Task<bool> RepeatedOneThatIsThere<T>(T link, Func<T, object> ends) where T : class, IObjectWithId
-            {
-                if (link.DeletedAt is not { } time) return false;
-                var commit = await device.Fixture.DbContext.Set<Commit>().AsNoTracking().SingleAsync(c => c.HybridDateTime.DateTime == time);
+                if (await WhenItWent(link) is not { } commit) return false;
+                // The loop may be gone by now, but that doesn't add the link. A link that was there at first in the final order still counts.
+                if (_refusedLinks.TryGetValue(link.Id, out var refusedAt) && commit.DateTime == refusedAt) return true;
                 await using var then = await device.Fixture.DataModel.OpenAtCommit(commit);
+                var (from, to, toSense) = ends(link);
+                if (from == (toSense is null ? to : (await then.Get<Sense>(toSense.Value))?.EntryId)) return true;
                 foreach (var id in Names.Keys.Where(id => id != link.Id))
                 {
-                    if ((await then.GetSnapshot(id))?.Entity.DbObject is T { DeletedAt: null } other && ends(other).Equals(ends(link)) && await IsThere(id)) return true;
+                    if ((await then.GetSnapshot(id))?.Entity.DbObject is T { DeletedAt: null } other && ends(other) is var otherEnds
+                        && (otherEnds.From, otherEnds.ToSense ?? otherEnds.To) == (from, toSense ?? to) && await IsThere(id)) return true;
                 }
                 return false;
+            }
+
+            // Its DeletedAt can be later: Harmony sets it again when a word that it links is deleted
+            async Task<Commit?> WhenItWent(IObjectWithId link)
+            {
+                if (link.DeletedAt is not { } deletedAt) return null;
+                Commit? went = null;
+                var commits = await device.Fixture.DbContext.Set<Commit>().AsNoTracking().Where(c => c.HybridDateTime.DateTime <= deletedAt).ToArrayAsync();
+                foreach (var commit in commits.OrderByDescending(c => c.CompareKey))
+                {
+                    await using var then = await device.Fixture.DataModel.OpenAtCommit(commit);
+                    if (await then.GetSnapshot(link.Id) is not { EntityIsDeleted: true }) break;
+                    went = commit;
+                }
+                return went;
             }
 
             // A link may only go when it linked a word to itself, repeats another link, or closes a loop
