@@ -11,7 +11,7 @@ namespace FwLiteShared.LocalSync;
 /// <param name="Sync">Null when the folder wasn't a sync folder at all.</param>
 /// <param name="MediaSent">Media files copied to the folder.</param>
 /// <param name="MediaReceived">Media files copied from the folder.</param>
-/// <param name="MediaFailed">Media files that couldn't be copied either way; they're retried on the next sync.</param>
+/// <param name="MediaFailed">Media files that couldn't be copied either way, or are damaged; they're retried on the next sync.</param>
 /// <param name="LocalWritingSystemIds">This copy's writing systems, to report a refused sync.</param>
 public record FolderSyncResult(SyncFolderState FolderState, LocalSyncResult? Sync, int MediaSent = 0, int MediaReceived = 0, int MediaFailed = 0,
     IReadOnlyCollection<string>? LocalWritingSystemIds = null)

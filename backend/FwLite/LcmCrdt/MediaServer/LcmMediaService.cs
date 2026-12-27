@@ -262,7 +262,8 @@ public class LcmMediaService(
             LocalMediaFiles.DeleteIfExists(tempPath);
         }
 
-        if (metadata.SizeInBytes is null) metadata = metadata with { SizeInBytes = new FileInfo(localPath).Length };
+        // measured, never taken from the caller: other devices refuse a file of another length
+        metadata = metadata with { SizeInBytes = new FileInfo(localPath).Length };
 
         try
         {
@@ -301,11 +302,32 @@ public class LcmMediaService(
     }
 
     /// <summary>
+    /// Whether a file of this length can be the resource's file, or must be damaged. Until the file is on Lexbox, every
+    /// copy has the length recorded when it was added. After that, FieldWorks may have replaced it without the recorded
+    /// length changing, so any length is possible. An empty file is always damaged, unless it was added empty.
+    /// </summary>
+    public static bool CanHaveLength(HarmonyResource<LcmFileMetadata> resource, long length)
+    {
+        var recorded = resource.Metadata?.SizeInBytes;
+        if (length == recorded) return true;
+        // files added before lengths were recorded have none
+        return length > 0 && (resource.Remote || recorded is null);
+    }
+
+    /// <exception cref="InvalidDataException">the file is damaged, see <see cref="CanHaveLength"/></exception>
+    public static void EnsureCanHaveLength(HarmonyResource<LcmFileMetadata> resource, long length)
+    {
+        if (!CanHaveLength(resource, length))
+            throw new InvalidDataException($"The file of resource {resource.Id} is damaged: it has {length} bytes instead of {resource.Metadata?.SizeInBytes}");
+    }
+
+    /// <summary>
     /// Stores a file another device sent for a resource this project already knows, and records the local copy.
     /// This makes no commit and leaves the resource's upload state alone: a picture still waiting to upload to
     /// Lexbox stays pending, so it uploads from whichever device reaches Lexbox first.
     /// </summary>
     /// <returns>false if the resource is unknown or already cached here</returns>
+    /// <exception cref="InvalidDataException">the received file is damaged; nothing is stored, so it can be sent again</exception>
     public async Task<bool> AddLocalCopy(Guid resourceId, Stream content, string fileName)
     {
         var resource = await resourceService.GetResource(resourceId);
@@ -321,6 +343,13 @@ public class LcmMediaService(
             await using (var localFile = File.Create(tempPath))
             {
                 await content.CopyToAsync(localFile);
+            }
+            var length = new FileInfo(tempPath).Length;
+            EnsureCanHaveLength(resource, length);
+            if (resource.Metadata?.SizeInBytes is { } recordedLength && recordedLength != length)
+            {
+                logger.LogInformation("Resource {ResourceId} has {Length} bytes instead of {RecordedLength}, probably replaced in FieldWorks",
+                    resourceId, length, recordedLength);
             }
             localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name));
             var recorded = await resourceService.AddLocalCopy(resourceId, localPath);
