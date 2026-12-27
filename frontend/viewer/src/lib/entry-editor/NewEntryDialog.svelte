@@ -223,7 +223,7 @@
       }
       const typed = $state.snapshot(sense);
       const typedForm = writingSystemService.first(entry.lexemeForm) || writingSystemService.first(entry.citationForm);
-      const noteSentMeaning = (sentMeaning?: SentMeaning) => {
+      const noteSentMeaning = (sentMeaning: SentMeaning) => {
         const draft = drafts.get(id);
         if (draft) drafts.set(id, {...draft, sentMeaning});
       };
@@ -238,7 +238,6 @@
       }
       offerToUndoMeaning(result.entry, result.sense);
       if ('elsewhere' in result) {
-        noteSentMeaning(undefined);
         if (requester !== request) return;
         errors = [pt(
           $t`Nothing was added to ${labels.word(target)}, because the first try did add the sense to ${labels.word(result.entry)}.`,

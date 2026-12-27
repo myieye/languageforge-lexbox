@@ -183,6 +183,42 @@ describe('adding', () => {
       expect(all.api.updateSense).not.toHaveBeenCalled();
     });
 
+    it('and then adds it to the other word, but not twice to the first one', async () => {
+      const all = setup();
+      const meaning = typed();
+      let sent: SentMeaning | undefined = await failAfterSaving(all, meaning);
+      const onSending = (value: SentMeaning) => sent = value;
+      await all.added.add({id: 'b'}, meaning, {sent, onSending});
+      expect(await all.added.add({id: 'a'}, {...meaning, gloss: {en: 'home'}}, {sent, onSending})).toMatchObject({entry: {id: 'a'}, sense: {gloss: {en: 'home'}}});
+      expect(all.ids('a')).toHaveLength(2);
+      await all.added.add({id: 'b'}, meaning, {sent, onSending});
+      expect(all.ids('b')).toHaveLength(2);
+    });
+
+    it('goes back to the first text when a change of it got no answer either', async () => {
+      const all = setup();
+      const meaning = typed();
+      let sent: SentMeaning | undefined = await failAfterSaving(all, meaning);
+      const onSending = (value: SentMeaning) => sent = value;
+      const word = await all.api.getEntry('a');
+      all.api.getEntry.mockResolvedValueOnce(word).mockRejectedValueOnce(new Error('no answer'));
+      await expect(all.added.add({id: 'a'}, {...meaning, gloss: {en: 'home'}}, {sent, onSending})).rejects.toThrow('no answer');
+      expect(all.words.get('a')!.senses.at(-1)!.gloss.en).toBe('home');
+      await all.added.add({id: 'a'}, meaning, {sent, onSending});
+      expect(all.words.get('a')!.senses.at(-1)!.gloss.en).toBe('house');
+    });
+
+    it('writes a change whose first try did not arrive', async () => {
+      const all = setup();
+      const meaning = typed();
+      let sent: SentMeaning | undefined = await failAfterSaving(all, meaning);
+      const onSending = (value: SentMeaning) => sent = value;
+      all.api.updateSense.mockRejectedValueOnce(new Error('no answer'));
+      await expect(all.added.add({id: 'a'}, {...meaning, gloss: {en: 'home'}}, {sent, onSending})).rejects.toThrow('no answer');
+      await all.added.add({id: 'a'}, {...meaning, gloss: {en: 'home'}}, {sent, onSending});
+      expect(all.words.get('a')!.senses.at(-1)!.gloss.en).toBe('home');
+    });
+
     it('counts the word that the first one was merged into as the same', async () => {
       const all = setup();
       const meaning = typed();
