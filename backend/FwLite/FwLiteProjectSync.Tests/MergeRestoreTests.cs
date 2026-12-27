@@ -40,10 +40,7 @@ public class MergeRestoreTests(SyncFixture fixture) : MergeSyncTestsBase(fixture
         if (syncEachTime) await SyncTwice();
         await Restore(mergedFirst ? "B" : "A");
 
-        (await SyncTwice()).Should().Be(mergedFirst
-            // Known limit: the undo doesn't reach what was deleted with B
-            ? "A(a1+pa) B(b1:eb:ea+pb a2) C(c1) D(d1)"
-            : "A(a1:ea+pa a2) B(b1:eb+pb) C(c1) D(d1)");
+        (await SyncTwice()).Should().Be("A(a1:ea+pa a2) B(b1:eb+pb) C(c1) D(d1)");
     }
 
     /// <summary>C and A were linked. C is deleted, then A is merged into B</summary>
