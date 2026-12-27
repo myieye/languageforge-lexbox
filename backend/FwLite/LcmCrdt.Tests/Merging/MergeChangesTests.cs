@@ -385,7 +385,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     [InlineData("move b1", "A#t(a1[domain]#ta:ea+late+pa) B() C(b1:eb+pb) D(d1) C>A D~a1")]
     [InlineData("delete a1", "A#t(a1[domain]#ta:ea+late+pa) B(b1:eb+pb) C() D(d1) C>A D~a1")]
     [InlineData("combine b1 into a1", "A#t(a1[domain]#ta:ea:eb+late+pa+pb) B() C() D(d1) C>A D~a1")]
-    [InlineData("combine a1 again", "A#t(a1[domain]#ta:ea+late+pa) B(b1[domain]:eb+pb) C() D(d1) C>A D~a1")]
+    [InlineData("combine a1 again", "A#t(a1[domain]#ta:ea+late+pa) B(b1:eb+pb) C() D(d1) C>A D~a1")]
     [InlineData("merge B into C", "A#t(a1[domain]#ta:ea+late+pa) C(b1:eb+pb) D(d1) C>A D~a1")]
     [InlineData("merge B into D", "A#t(a1[domain]#ta:ea+late+pa) C() D(d1[domain]:eb+pb) C>A D~a1")]
     public async Task Undo_WhenAPictureBroughtAMeaningBack(string since, string expected)
@@ -429,14 +429,14 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
 
     /// <summary>B was deleted, so a1 comes back with its own picture. b1 has that too, in case somebody restores B, before or after the undo or without knowing of it</summary>
     [Theory]
-    [InlineData("after", "A(a1+pa) B(b1:ea:eb+pb) C() D()")]
+    [InlineData("after", "A(a1:ea+pa) B(b1:eb+pb) C() D()")]
     [InlineData("before", "A(a1:ea+pa) B(b1:eb+pb) C() D()")]
-    [InlineData("offline, earlier", "A(a1+pa) B(b1:ea:eb+pb) C() D()")]
-    [InlineData("offline, later", "A(a1+pa) B(b1:ea:eb+pb) C() D()")]
+    [InlineData("offline, earlier", "A(a1:ea+pa) B(b1:eb+pb) C() D()")]
+    [InlineData("offline, later", "A(a1:ea+pa) B(b1:eb+pb) C() D()")]
     // a1 is back already, and takes its own picture from b1
-    [InlineData("after, with a late picture", "A(a1+late+pa) B(b1:ea:eb+pb) C() D()")]
-    [InlineData("not, but the picture was removed", "A(a1) C() D()")]
-    [InlineData("not, but the picture was moved", "A(a1) C(c1+pa) D()")]
+    [InlineData("after, with a late picture", "A(a1:ea+late+pa) B(b1:eb+pb) C() D()")]
+    [InlineData("not, but the picture was removed", "A(a1:ea) C() D()")]
+    [InlineData("not, but the picture was moved", "A(a1:ea) C(c1+pa) D()")]
     public async Task Undo_AfterTheOtherWordWasDeleted_LeavesNoPictureInBoth(string restored, string expected)
     {
         await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
@@ -480,13 +480,13 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(times[3], new DeleteChange<Entry>(Id("B")));
         if (annKnows) await devices.SyncAll();
         await devices.Ann.Commit(times[5], await MergeWriter.Undo(devices.Ann, Id("A")));
-        (await Result()).Should().Be("A(a1+late+pa) C() D()");
+        (await Result()).Should().Be("A(a1:ea+late+pa) C() D() C>A D~a1");
     }
 
     /// <summary>
     /// The merge also combined b2 with b1. Ann undoes it before she knows that Ben deleted B, so b2 can't come back.
     /// Then its picture and domain stay in b1, which somebody moved elsewhere before, or restores with B.
-    /// Known limit: the undo doesn't reach what else was deleted with B, such as a1.
+    /// Known limit: the undo doesn't reach what else was deleted with B, such as a1, because Ann didn't know that it was.
     /// </summary>
     [Theory]
     [InlineData(true, "A() C(b1[domain]:eb+pb+pb2) D()")]
@@ -510,6 +510,71 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
                 new JsonPatchChange<Sense>(Id("b1"), new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)));
         }
         (await Result()).Should().Be(expected);
+    }
+
+    /// <summary>
+    /// What was deleted together with B comes back with A, but not what somebody deleted on its own.
+    /// Known limit: comments stay with the deleted word or meaning, because <see cref="RepointChange{T}"/> moves nothing away from those.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "nothing", "A(a1#ta:ea+pa) C() D() C>A D~a1")]
+    [InlineData(true, "nothing", "A(a1:ea+pa) C() D() C>A D~a1")]
+    [InlineData(false, "the example", "A(a1#ta+pa) C() D() C>A D~a1")]
+    [InlineData(true, "the links", "A(a1:ea+pa) C() D()")]
+    [InlineData(false, "the meaning", "A() C() D() C>A")]
+    public async Task Undo_AfterTheOtherWordWasDeleted_BringsBackWhatWentWithIt(bool combined, string deletedBefore, string expected)
+    {
+        await devices.Ann.Commit(devices.Now(), combined ? Merge("A", "B", ("a1", "b1")) : Merge("A", "B"));
+        IChange[] deletes = deletedBefore switch
+        {
+            "the example" => [new DeleteChange<ExampleSentence>(Id("ea"))],
+            "the links" => [new DeleteChange<ComplexFormComponent>(Id("C>A")), new DeleteChange<Variant>(Id("D~a1"))],
+            "the meaning" => [new DeleteChange<Sense>(Id("a1"))],
+            _ => []
+        };
+        if (deletes.Length > 0) await devices.Ann.Commit(devices.Now(), deletes);
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be(expected);
+    }
+
+    /// <summary>The merge also joined the glosses of b2 and b1. b2 can't come back without B, so its gloss stays in b1, which was moved away</summary>
+    [Fact]
+    public async Task Undo_LeavesAJoinedText_WhenTheMergedMeaningCantComeBack()
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("b2", "B"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), [.. Merge("A", "B", ("b2", "b1")),
+            new JsonPatchChange<Sense>(Id("b1"), new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], "b1; b2"))]);
+        await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("b1"), Id("C"), 1));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().NotContain("b2");
+        (await devices.Ann.Latest(Id("b1"))).Should().BeOfType<Sense>().Which.Gloss["en"].Should().Be("b1; b2");
+    }
+
+    /// <summary>Ben gives B the publication and type that A has, before he knows of the merge. Ann knows of that when she undoes it</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undo_LeavesThePublicationAndTypeThatSomebodyGaveTheOtherWordMeanwhile(bool isChain)
+    {
+        var publication = new Publication { Id = Id("publication"), Name = { { "en", "publication" } } };
+        var type = new ComplexFormType { Id = Id("type"), Name = new() { { "en", "type" } } };
+        await devices.Ann.Commit(devices.Now(), new CreatePublicationChange(publication.Id, publication.Name), new CreateComplexFormType(type.Id, type.Name),
+            new AddPublicationChange(Id("A"), publication), new AddComplexFormTypeChange(Id("A"), type));
+        await devices.SyncAll();
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ben.Commit(devices.Now(), new AddPublicationChange(Id("B"), publication), new AddComplexFormTypeChange(Id("B"), type));
+        await devices.SyncAll();
+        if (isChain)
+        {
+            _words = await devices.Ann.Words();
+            await devices.Ann.Commit(devices.Now(), Merge("B", "C"));
+        }
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().StartWith("A[publication type]#t(a1#ta:ea+pa) " + (isChain ? "C[publication type](" : "B[publication type](") + "b1:eb+pb)");
     }
 
     [Fact]
@@ -615,6 +680,53 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(devices.Now(), new UndoSenseMergeChange(Id("a1"), Id("A"), Id("b1"), [Id("pa")]),
             new GiveBackMergedChange(Id("b1"), Id("a1"), [Id("pa"), Id("pb")], [Id("domain")]));
         (await Result()).Should().Be("A#t(a1+pa) B(b1[domain]#ta:ea:eb+pb) C() D() C>A D~b1");
+    }
+
+    /// <summary>Ben gives b1 the domain that a1 has, while Ann merges the two and undoes it</summary>
+    [Theory]
+    [InlineData("before the merge", false)]
+    [InlineData("before the merge", true)]
+    [InlineData("before the undo", false)]
+    [InlineData("before the undo", true)]
+    public async Task UndoOfAMeaning_LeavesTheDomainThatSomebodyGaveTheOtherMeanwhile(string time, bool replacesAnother)
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        var old = new SemanticDomain { Id = Id("old"), Code = "2", Name = { { "en", "old" } } };
+        await devices.Ann.Commit(devices.Now(), new CreateSemanticDomainChange(domain), new CreateSemanticDomainChange(old),
+            new AddSemanticDomainChange(domain, Id("a1")), new AddSemanticDomainChange(old, Id("b1")));
+        await devices.SyncAll();
+        var (first, merge, second) = (devices.Now(), devices.Now(), devices.Now());
+        await devices.Ben.Commit(time == "before the merge" ? first : second, replacesAnother
+            ? new ReplaceSemanticDomainChange(old.Id, domain, Id("b1"))
+            : new AddSemanticDomainChange(domain, Id("b1")));
+        await devices.Ann.Commit(merge, CombineTheMeanings());
+        await devices.Ann.Commit(devices.Now(), UndoOfTheMeaning());
+        (await Result()).Should().Be($"A#t(a1[domain]+pa) B(b1[{(replacesAnother ? "domain" : "domain old")}]#ta:ea:eb+pb) C() D() C>A D~b1");
+    }
+
+    /// <summary>A word lists a publication or complex form type also after that was deleted</summary>
+    [Fact]
+    public async Task ADeletedPublicationOrType_DoesntGoAlong()
+    {
+        var publication = new Publication { Id = Id("publication"), Name = { { "en", "publication" } } };
+        var type = new ComplexFormType { Id = Id("type"), Name = new() { { "en", "type" } } };
+        await devices.Ann.Commit(devices.Now(), new CreatePublicationChange(publication.Id, publication.Name), new CreateComplexFormType(type.Id, type.Name),
+            new AddPublicationChange(Id("A"), publication), new AddComplexFormTypeChange(Id("A"), type));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Publication>(publication.Id), new DeleteChange<ComplexFormType>(type.Id));
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        (await Result()).Should().Be("B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1");
+    }
+
+    /// <summary>A picture that came to a1 late has brought it back, so the undo adds the others to it</summary>
+    [Fact]
+    public async Task UndoOfAMeaning_PutsALatePictureAfterItsOwn()
+    {
+        await devices.Ann.Commit(devices.Now(), CombineTheMeanings());
+        await devices.Ben.Commit(devices.Now(), Picture("late", "a1"));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), UndoOfTheMeaning());
+        await devices.SyncAll();
+        (await devices.Ben.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.Pictures.OrderBy(p => p.Order).Select(p => _names[p.Id]).Should().Equal("pa", "late");
     }
 
     /// <summary>Ann deletes b1 and undoes, before she knows that Ben added a picture to a1</summary>
