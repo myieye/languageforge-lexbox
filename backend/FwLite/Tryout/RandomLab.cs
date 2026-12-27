@@ -16,27 +16,28 @@ public class RandomLab(World w, int seed)
     private string New(string kind) { var t = $"{kind}{seed}x{++_n}z"; _added.Add(t); return t; }
     private T Pick<T>(IReadOnlyList<T> items) => items[_random.Next(items.Count)];
 
-    public async Task Run(Action seedProject)
+    public async Task<bool> Run(Action seedProject)
     {
         await w.Create(seedProject);
         await w.Remember();
         try
         {
-            for (var round = 0; round < 4; round++)
+            for (var round = 0; round < int.Parse(Environment.GetEnvironmentVariable("LAB_ROUNDS") ?? "4"); round++)
             {
                 TableMedia.NoUpload = _random.Next(2) == 0; TableMedia.Unresolved = _random.Next(2) == 0;
                 foreach (var device in World.Devices) await w.Lite(device, async (api, s) => { for (var i = _random.Next(1, 6); i > 0; i--) await LiteOp(device, api, s); return 0; });
                 if (_random.Next(3) > 0) { var known = _added.ToHashSet(); w.Fw(FwOp); if (_added.Except(known).FirstOrDefault(t => !File.ReadAllText(w.FwFile).Contains(t)) is { } notWritten) Fail("not written by FieldWorks: " + notWritten); }
                 if (_random.Next(3) == 0) await w.Exchange(Pick(World.Devices));
-                _log.Add("sync"); await w.Exchange(); await w.SyncServer(); await w.SyncServer(); var again = await w.SyncServer(); await w.Exchange();
+                _log.Add("sync"); await w.Exchange(); _log.Add($"sync 1 {await w.SyncServer()}"); _log.Add($"sync 2 {await w.SyncServer()}"); var again = await w.SyncServer(); _log.Add($"sync 3 {again}"); await w.Exchange();
                 if (again is not { Crdt: 0, FwData: 0 }) Fail($"not done: {again}");
                 await Check();
             }
             TableMedia.NoUpload = TableMedia.Unresolved = false;
             await w.SyncServer(); await w.SyncServer(); await w.Exchange(); await Check();
             Console.WriteLine($"seed {seed} ok, {_added.Count} things" + (Environment.GetEnvironmentVariable("LAB_LOG") is null ? "" : "\n  " + string.Join("\n  ", _log)));
+            return true;
         }
-        catch (Exception e) { w.Commits($"{seed}-{DateTime.Now:HHmmss}"); Console.WriteLine($"<<<<< seed {seed}: {e.ToString()[..Math.Min(9000, e.ToString().Length)]}\n  " + string.Join("\n  ", _log)); }
+        catch (Exception e) { w.Commits($"{seed}-{DateTime.Now:HHmmss}"); Console.WriteLine($"<<<<< seed {seed}: {e.ToString()[..Math.Min(9000, e.ToString().Length)]}\n  " + string.Join("\n  ", _log)); return false; }
     }
 
     private static void Fail(string what) => throw new InvalidOperationException(what);

@@ -22,6 +22,7 @@ using SIL.LCModel.Infrastructure;
 
 public class World(string root, string name, Func<string, ServiceProvider> services)
 {
+    private FileStream? _lock;
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private readonly string _dir = Path.Combine(root, "worlds", name);
     private const string Code = "lab";
@@ -38,6 +39,8 @@ public class World(string root, string name, Func<string, ServiceProvider> servi
             var t = new World(root, "_template", services);
             await t.CreateTemplate(seed);
         }
+        // A second process in this folder leaves its snapshot here, and the sync then deletes what this world never had
+        if (name != "_template") _lock ??= new FileStream(_dir + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         // Or a pooled connection reads the deleted database of the world before this one
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
@@ -49,6 +52,8 @@ public class World(string root, string name, Func<string, ServiceProvider> servi
         }
         Use();
     }
+
+    public void Delete() { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(_dir, true); }
 
     private void Use() => Environment.SetEnvironmentVariable("TRYOUT_FW", FwDir);
 

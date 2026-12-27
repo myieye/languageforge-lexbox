@@ -318,6 +318,17 @@ public static class Scenarios
 
     public static async Task Run(string[] names, string root, Func<string, ServiceProvider> services, Action seed)
     {
+        if (names is ["again", var same, var times])
+        {
+            for (var i = 0; i < int.Parse(times); i++)
+            {
+                TableMedia.NoUpload = TableMedia.Unresolved = false;
+                var world = new World(root, "again" + i, services);
+                if (await new RandomLab(world, int.Parse(same)).Run(seed)) world.Delete();
+                else Console.WriteLine($"FAILED again{i}");
+            }
+            return;
+        }
         if (names is ["random", var first, var count])
         {
             for (var seed_ = int.Parse(first); seed_ < int.Parse(first) + int.Parse(count); seed_++)

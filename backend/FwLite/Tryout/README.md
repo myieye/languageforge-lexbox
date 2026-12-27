@@ -14,3 +14,4 @@ Only generated projects and sena-3. Switch analytics off before starting the app
 - `POST /api/test/lab/lab-exchange?db=<srv/lab.sqlite>` syncs an app with the stand-in for the server and tells its screens, as a real sync does.
 - `frontend/viewer/tryout/t1.mjs` to `t9.mjs`, with `lib3.mjs`. `TRYOUT_ROOT` needs `media/` (photo.png, photo2.png, tone.wav) and `templates/` (liblcm's NewLangProj.fwdata and lists).
 - `lab chosen`: every choice of custom texts, with a sync after each merge. `lab random <seed> <count>`.
+- **One process for each folder.** Stopping a loop script leaves its last .NET run going. In the same folder, it writes its snapshot into the next run's world, and that sync then deletes what its CRDT never had: `DeleteChange<ExampleSentence> does not support NewEntity`. `World.Create` now locks the folder.
