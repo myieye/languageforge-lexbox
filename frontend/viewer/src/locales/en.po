@@ -3028,6 +3028,14 @@ msgstr "Get project from folder..."
 msgid "Get support"
 msgstr "Get support"
 
+#: src/lib/activity/change-labels.ts
+msgid "Give pictures and domains back to merged meaning"
+msgstr "Give pictures and domains back to merged meaning"
+
+#: src/lib/activity/change-labels.ts
+msgid "Give pictures and domains back to merged sense"
+msgstr "Give pictures and domains back to merged sense"
+
 #. Filter/field option for word glosses
 #. Brief translation/equivalent (one word or short phrase)
 #. Different from "Definition" (longer explanation)

@@ -3033,6 +3033,14 @@ msgstr ""
 msgid "Get support"
 msgstr "Dapatkan sokongan"
 
+#: src/lib/activity/change-labels.ts
+msgid "Give pictures and domains back to merged meaning"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Give pictures and domains back to merged sense"
+msgstr ""
+
 #. Filter/field option for word glosses
 #. Brief translation/equivalent (one word or short phrase)
 #. Different from "Definition" (longer explanation)

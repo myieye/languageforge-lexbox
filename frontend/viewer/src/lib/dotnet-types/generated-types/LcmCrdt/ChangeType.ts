@@ -33,6 +33,7 @@ export type ChangeType =
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
+  | 'GiveBackMergedChange'
   | 'Merge:Entry'
   | 'Merge:Sense'
   | 'MoveComponentWithSenseChange'
@@ -136,6 +137,7 @@ export const knownChangeTypes = [
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
+  'GiveBackMergedChange',
   'Merge:Entry',
   'Merge:Sense',
   'MoveComponentWithSenseChange',

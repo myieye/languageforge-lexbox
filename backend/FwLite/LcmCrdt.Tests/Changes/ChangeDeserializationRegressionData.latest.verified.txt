@@ -2774,5 +2774,16 @@
       "2e3ef729-77ba-efbc-2708-9f0ec6904910"
     ],
     "EntityId": "78ff0605-44f5-4eeb-95b9-bc2034702ef3"
+  },
+  {
+    "$type": "GiveBackMergedChange",
+    "ToId": "5a78ed20-b298-63d8-1846-62e51a3a25b2",
+    "PictureIds": [
+      "ac6c1df2-8b7b-5ff0-8ab2-ce976adc6b8c"
+    ],
+    "SemanticDomainIds": [
+      "9b2b300b-f2df-0723-b774-f8ada3f4b1e4"
+    ],
+    "EntityId": "1a62caa1-ee82-70e1-5986-a973f904d514"
   }
 ]

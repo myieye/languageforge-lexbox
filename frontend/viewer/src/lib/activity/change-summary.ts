@@ -283,6 +283,7 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   'Repoint:Variant': () => [],
   'Repoint:CommentThread': () => [],
   UndoSenseMergeChange: () => [],
+  GiveBackMergedChange: () => [],
   MoveExampleSentenceToSenseChange: () => [{kind: 'moveExample'}],
 
   AddEntryComponentChange: () => [{kind: 'componentLink', action: 'add'}],

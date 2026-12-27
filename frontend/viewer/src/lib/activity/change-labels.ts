@@ -52,6 +52,7 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   'TakeMerged:Sense': vt(msg`Take pictures and domains of merged sense`, msg`Take pictures and domains of merged meaning`),
   'Repoint:Sense': vt(msg`Move sense in a merge`, msg`Move meaning in a merge`),
   UndoSenseMergeChange: vt(msg`Bring back merged sense`, msg`Bring back merged meaning`),
+  GiveBackMergedChange: vt(msg`Give pictures and domains back to merged sense`, msg`Give pictures and domains back to merged meaning`),
   'SetCustomFieldText:Sense': vt(msg`Edit custom field of sense`, msg`Edit custom field of meaning`),
 
   CreateExampleSentenceChange: msg`Add example`,

@@ -261,7 +261,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             new RepointChange<ExampleSentence>(example, merged, kept));
         foreach (var id in new[] { merged, undone })
             await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Sense>(id, kept), new TakeMergedChange<Sense>(kept, id)]);
-        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new UndoSenseMergeChange(undone, main.Id, kept, [undonePicture]), new RemoveSensePictureChange(undonePicture, kept)]);
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new UndoSenseMergeChange(undone, main.Id, kept, [undonePicture]), new GiveBackMergedChange(kept, undone, [undonePicture], [])]);
         var (lateSense, lateVariant) = (Guid.NewGuid(), Guid.NewGuid());
         await Apply(
             new CreateSenseChange(new Sense { Id = lateSense }, source.Id),
@@ -284,7 +284,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
                 commit.ChangeEntities.Remove(change);
             }
         }
-        unknown.Should().HaveCount(10);
+        unknown.Should().HaveCount(11);
         await ((ISyncable)device.DataModel).AddRangeFromSync(commits);
         (await device.Api.GetEntry(source.Id))!.Senses.Should().HaveCount(2);
         device.DbContext.ChangeTracker.Clear();
