@@ -1,3 +1,4 @@
+using FluentAssertions.Execution;
 using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
 using MiniLcm;
@@ -124,5 +125,70 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
 
         (await SyncTwice()).Should().Be("B(b1:eb:ea b2) C(c1:ec)");
         (await SubjectOf("tA")).Should().Be("B");
+    }
+
+    /// <summary>FieldWorks still had the merged word and meaning, so that is where somebody added and removed these. A meaning's domains go to the one it was combined with</summary>
+    [Fact]
+    public async Task ListItemsThatFieldWorksChangedMeanwhile_AreKept()
+    {
+        (Guid Publication, Guid Type, SemanticDomain Domain) added = await CreateListItems("added"), removed = await CreateListItems("removed");
+        await FwData.AddPublication(Id("A"), removed.Publication);
+        await FwData.AddComplexFormType(Id("A"), removed.Type);
+        await FwData.AddSemanticDomainToSense(Id("a1"), removed.Domain);
+        await SyncTwice();
+        await MergeInLite("A", "B", ("a1", "b1"));
+        await FwData.RemovePublication(Id("A"), removed.Publication);
+        await FwData.RemoveComplexFormType(Id("A"), removed.Type);
+        await FwData.RemoveSemanticDomainFromSense(Id("a1"), removed.Domain.Id);
+        await FwData.AddPublication(Id("A"), added.Publication);
+        await FwData.AddComplexFormType(Id("A"), added.Type);
+        await FwData.AddSemanticDomainToSense(Id("a1"), added.Domain);
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea b2 a2) C(c1:ec)");
+
+        using var _ = new AssertionScope();
+        foreach (IMiniLcmApi api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var b = await Entry(api, "B");
+            b.PublishIn.Select(p => p.Id).Should().Contain(added.Publication).And.NotContain(removed.Publication);
+            b.ComplexFormTypes.Select(t => t.Id).Should().Equal(added.Type);
+            b.Senses[0].SemanticDomains.Select(d => d.Id).Should().Equal(added.Domain.Id);
+        }
+
+        async Task<(Guid, Guid, SemanticDomain)> CreateListItems(string name) => (
+            (await FwData.CreatePublication(new() { Id = Guid.NewGuid(), Name = { { "en", name } } })).Id,
+            (await FwData.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", name } } })).Id,
+            await FwData.CreateSemanticDomain(new() { Id = Guid.NewGuid(), Name = { { "en", name } }, Code = name }));
+    }
+
+    /// <summary>Links of the merged word, in each direction</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LinksThatFieldWorksChangedMeanwhile_AreKept(bool isRemoved)
+    {
+        await CreateEntry(FwData, "D", Sense("d1"));
+        await CreateEntry(FwData, "E", Sense("e1"));
+        await CreateEntry(FwData, "F", Sense("f1"));
+        if (isRemoved) await ChangeLinks();
+        await Sync();
+        await MergeInLite("A", "B");
+        if (!isRemoved) await ChangeLinks();
+        else
+        {
+            var a = await Entry(FwData, "A");
+            foreach (var link in a.Components.Concat(a.ComplexForms)) await FwData.DeleteComplexFormComponent(link);
+            foreach (var link in a.VariantOf.Concat(a.Variants)) await FwData.DeleteVariant(link);
+        }
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2 a1:ea a2) C(c1:ec) D(d1) E(e1) F(f1)" + (isRemoved ? "" : " B>C D>B B~E F~B"));
+
+        async Task ChangeLinks()
+        {
+            await Component(FwData, "A", "C");
+            await Component(FwData, "D", "A");
+            await VariantLink(FwData, "A", "E");
+            await VariantLink(FwData, "F", "A");
+        }
     }
 }
