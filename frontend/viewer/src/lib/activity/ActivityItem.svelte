@@ -117,6 +117,7 @@
             </span>
           {/if}
         </span>
+        <UndoMergeButton changes={activity.changes.map(({entity}) => entity)} />
       </div>
     </div>
 
@@ -146,10 +147,9 @@
                 {@const noLaterChanges = since?.status === 'unchanged'}
                 {@const sinceOpen = !!since && !noLaterChanges}
                 <div class="change">
-                  <div class="px-4 pt-2 flex flex-wrap gap-2 font-semibold items-center">
+                  <div class="px-4 pt-2 flex font-semibold items-center">
                     <span class="grow">{context.changeName}</span>
 
-                    <UndoMergeButton {change} alone={activity.changes.length === 1} />
                     {#if showHistoryButton}
                       <!-- change.entityId, not context.snapshot.id: some snapshots (e.g. writing systems) don't expose their id to JS -->
                       <Button icon="i-mdi-history" onclick={() => openHistory = {entityId: change.entityId, changeIndex: change.index}}>

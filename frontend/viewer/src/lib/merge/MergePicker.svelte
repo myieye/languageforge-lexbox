@@ -58,7 +58,9 @@
   const groups = $derived.by(() => {
     if (search.trim()) return [{label: '', entries: found.current.filter(({id}) => id !== entry.id)}];
     return (['same-word', 'spelling', 'similar-word', 'same-meaning'] as const)
-      .map(kind => ({label: groupLabels[kind], entries: suggestions.current.filter(candidate => candidate.kind === kind).map(candidate => candidate.entry).slice(0, 8)}))
+      .map(kind => ({label: groupLabels[kind], entries: suggestions.current.filter(candidate => candidate.kind === kind).map(candidate => candidate.entry).slice(0, 8)
+        // Those that can't be merged stay visible, so that nobody searches for them, but last
+        .sort((a, b) => Number(!!refusal(a)) - Number(!!refusal(b)))}))
       .filter(({entries}) => entries.length);
   });
   const loading = $derived(search.trim() ? found.loading : suggestions.loading);

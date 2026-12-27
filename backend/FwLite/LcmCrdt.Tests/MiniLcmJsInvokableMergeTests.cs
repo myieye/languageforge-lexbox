@@ -73,6 +73,8 @@ public class MiniLcmJsInvokableMergeTests : IAsyncLifetime
         merged.Senses.Should().ContainSingle();
         (await js.GetEntry(source.Id)).Should().BeNull();
         (await js.GetMergedInto(source.Id)).Should().Be(target.Id);
+        // Where the user looks for the undo
+        (await _fixture.GetService<HistoryService>().GetHistory(target.Id).ToArrayAsync()).Select(h => h.ChangeName).Should().Contain("Merge entry");
 
         await js.UndoMergeEntries(source.Id);
 

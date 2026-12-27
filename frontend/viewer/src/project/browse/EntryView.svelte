@@ -71,7 +71,7 @@
     () => dedupedEntryId,
     async (id) => {
       await editor?.commit();
-      const entry = await miniLcmApi.getEntry(id) as IEntry | undefined;
+      const entry = await miniLcmApi.getEntry(id);
       if (!entry) void findMergedInto(miniLcmApi, id).then(merged => {
         if (id === entryId && !entryResource.current) mergedInto = merged;
       });
@@ -129,7 +129,7 @@
   async function undoMerge() {
     const id = entryId;
     const typed = unsavedEdit && entry && latestPersistedSnapshot
-      ? {before: latestPersistedSnapshot as IEntry, after: $state.snapshot(entry) as IEntry}
+      ? {before: latestPersistedSnapshot as IEntry, after: $state.snapshot(entry)}
       : undefined;
     await mergeUndo.undo(id);
     if (typed) await saveHandler.handleSave(() => miniLcmApi.updateEntry(typed.before, typed.after));

@@ -10,6 +10,7 @@ export function useSaveHandler(): SaveHandler {
 
 export class SaveHandler {
   currentEvent: SaveEvent = $state({ status: 'saved-to-disk'});
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
   #running = new Set<Promise<unknown>>();
 
   /** When every save that was started is done, whether it worked or not */

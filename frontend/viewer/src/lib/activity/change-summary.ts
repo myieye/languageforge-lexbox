@@ -180,6 +180,9 @@ const PAST_TENSE_VERB: Record<string, string> = {
 /** Turns a change `$type` into a readable past-tense phrase (e.g. `create:remote-resource` → "Created remote resource"). */
 function humanizeType(type: string): string {
   const words = type
+    // A merge has a change on each of the two, and one for everything that goes along
+    .replace(/^TakeMerged:/, 'Merge:')
+    .replace(/^Repoint:/, 'Move:')
     .replace(/Change$/, '')
     .replace(/:/g, ' ')
     .replace(/[-_]/g, ' ')

@@ -177,6 +177,11 @@ describe('nothing is lost without a word about it', () => {
         if (/^\d$/.test(text)) continue;
         expect(after, JSON.stringify({text, a, b, groups, choices})).toContain(text);
       }
+      // No part is there twice, unless one of the words already had it twice
+      const repeated = (all: string[]) => all.filter((part, i) => part && all.indexOf(part) !== i);
+      for (const {gloss, definition} of plan.result.senses) {
+        for (const text of [gloss.en, asString(definition.en)]) expect(repeated((text ?? '').toLowerCase().split('; '))).toEqual([]);
+      }
       if (plan.dropped.length) withDropped++;
     }
     expect(withDropped).toBeGreaterThan(200);

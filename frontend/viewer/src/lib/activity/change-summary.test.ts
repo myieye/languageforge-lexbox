@@ -276,7 +276,7 @@ describe('describeChange', () => {
     'delete:Variant',
     'AddVariantTypeChange',
     'RemoveVariantTypeChange',
-    // Nothing merges words yet
+    // A merge is named after what it does to each word, without the other one
     'Merge:Entry',
     'Merge:Sense',
     'Repoint:CommentThread',

@@ -12,8 +12,10 @@ export function useMergeUndo(): MergeUndo {
 }
 
 export class MergeUndo {
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
   #running = new Map<string, Promise<void>>();
-  #offers = new Set<() => void>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
+  #offers = new Map<string, () => void>();
 
   constructor(private projectContext: ProjectContext, private saveHandler: ReturnType<typeof useSaveHandler>) {
     // An offer stays for days, and undoing needs its project
@@ -25,22 +27,26 @@ export class MergeUndo {
     let undo = this.#running.get(mergedId);
     if (!undo) {
       undo = this.saveHandler.handleSave(() => this.projectContext.api.undoMergeEntries(mergedId))
-        .then(() => {}).finally(() => this.#running.delete(mergedId));
+        .then(() => this.#dismiss(mergedId)).finally(() => this.#running.delete(mergedId));
       this.#running.set(mergedId, undo);
     }
     return undo;
   }
 
   offer(message: string, mergedId: string, onundone: () => void): void {
-    const dismiss = AppNotification.displayAction(message, {
+    this.#dismiss(mergedId);
+    this.#offers.set(mergedId, AppNotification.displayAction(message, {
       label: gt`Undo`,
       callback: () => {
-        this.#offers.delete(dismiss);
         void this.undo(mergedId).then(onundone);
         return {dismiss: true};
       },
-    }, {type: 'success', description: gt`You can also undo it later in the history of the word that stayed.`});
-    this.#offers.add(dismiss);
+    }, {type: 'success', description: gt`You can also undo it later in the history of the word that stayed.`}));
+  }
+
+  #dismiss(mergedId: string): void {
+    this.#offers.get(mergedId)?.();
+    this.#offers.delete(mergedId);
   }
 }
 

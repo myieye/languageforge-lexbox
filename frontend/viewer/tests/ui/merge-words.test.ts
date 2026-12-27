@@ -42,7 +42,9 @@ async function openEntry(page: Page, id: string) {
   await expect(page.getByRole('heading', {name: 'kalumba'})).toBeVisible();
 }
 
-const getEntry = (page: Page, id: string) => page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), id) as Promise<IEntry | undefined>;
+function getEntry(page: Page, id: string): Promise<IEntry | undefined> {
+  return page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), id);
+}
 const candidates = (page: Page) => page.getByTestId('merge-candidate');
 const summary = (page: Page) => page.getByTestId('merge-summary');
 const mergeButton = (page: Page) => page.getByRole('button', {name: 'Merge words'});
@@ -268,7 +270,7 @@ test.describe('on a phone', () => {
   test('merges with long texts without sideways scrolling', async ({page}) => {
     const [stays, goes] = words();
     const long = 'averyveryverylongunbreakablewordthatgoesonandonandonandonandon';
-    await start(page, [stays, {...goes, lexemeForm: {seh: `kalumba${long}`}, note: rich('en', `${long} ${long}`)} as IEntry]);
+    await start(page, [stays, {...goes, lexemeForm: {seh: `kalumba${long}`}, note: rich('en', `${long} ${long}`)}]);
     await openEntry(page, STAYS);
     await openPicker(page);
     await candidates(page).or(page.getByRole('dialog').getByRole('textbox')).first().waitFor();
@@ -276,8 +278,8 @@ test.describe('on a phone', () => {
     await candidates(page).filter({hasText: 'young one'}).click();
     await expect(page.getByRole('heading', {name: 'Merge words'})).toBeVisible();
     await expect(page.getByTestId('merge-choice').first()).toBeVisible();
-    const overflow = await page.evaluate(() => [...document.querySelectorAll('*')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 1).length);
-    expect(overflow).toBe(0);
+    const overflow = await page.evaluate(() => [...document.querySelectorAll('*')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 1).map(el => el.outerHTML.slice(0, 200)));
+    expect(overflow).toEqual([]);
     await expect(mergeButton(page)).toBeInViewport();
     await mergeButton(page).click();
     await expect.poll(async () => (await getEntry(page, STAYS))?.senses.length).toBe(3);

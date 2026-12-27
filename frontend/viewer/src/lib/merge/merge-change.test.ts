@@ -8,12 +8,10 @@ describe('mergedEntryOf', () => {
   it('finds both words from either change of a merge', () => {
     const words = {mergedId: 'source', intoId: 'target'};
     /* eslint-disable @typescript-eslint/naming-convention -- as the backend sends it */
-    expect(mergedEntryOf(change('source', {'$type': 'Merge:Entry', IntoId: 'target'}), true)).toEqual(words);
-    expect(mergedEntryOf(change('target', {'$type': 'TakeMerged:Entry', FromId: 'source'}), true)).toEqual(words);
-    expect(mergedEntryOf(change('target', {'$type': 'TakeMerged:Sense', FromId: 'source'}), true)).toBeUndefined();
-    expect(mergedEntryOf(change('target', {'$type': 'Repoint:Sense', FromId: 'source', IntoId: 'target'}), true)).toBeUndefined();
-    expect(mergedEntryOf(change('source', {'$type': 'Merge:Entry', IntoId: 'target'}), false)).toEqual(words);
-    expect(mergedEntryOf(change('target', {'$type': 'TakeMerged:Entry', FromId: 'source'}), false)).toBeUndefined();
+    expect(mergedEntryOf(change('source', {'$type': 'Merge:Entry', IntoId: 'target'}))).toEqual(words);
+    expect(mergedEntryOf(change('target', {'$type': 'TakeMerged:Entry', FromId: 'source'}))).toEqual(words);
+    expect(mergedEntryOf(change('target', {'$type': 'TakeMerged:Sense', FromId: 'source'}))).toBeUndefined();
+    expect(mergedEntryOf(change('target', {'$type': 'Repoint:Sense', FromId: 'source', IntoId: 'target'}))).toBeUndefined();
     /* eslint-enable @typescript-eslint/naming-convention */
   });
 });

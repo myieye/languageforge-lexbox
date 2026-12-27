@@ -10,17 +10,13 @@
   import {mergedEntryOf} from './merge-change';
   import {useMergeUndo} from './merge-undo.svelte';
 
-  /** For a change in the history or activity. Shows nothing unless it is a merge of two words that still holds. */
-  const {change, alone}: {
-    change: IChangeEntity;
-    /** Whether the other changes of the merge aren't shown. Otherwise only one of its two gets the button */
-    alone: boolean;
-  } = $props();
+  /** For changes in the history or activity. Shows nothing unless they merge two words that are still merged. */
+  const {changes}: {changes: IChangeEntity[]} = $props();
 
   const features = useFeatures();
   const api = useMiniLcmApi();
   const mergeUndo = useMergeUndo();
-  const merge = $derived(features.undoMergeEntries ? mergedEntryOf(change, alone) : undefined);
+  const merge = $derived(features.undoMergeEntries ? changes.map(mergedEntryOf).find(merge => !!merge) : undefined);
 
   const canUndo = resource(() => merge, async (merge) => {
     if (!merge) return false;
@@ -45,5 +41,7 @@
 </script>
 
 {#if canUndo.current}
-  <Button variant="secondary" size="sm" icon="i-mdi-undo" loading={undoing} onclick={undo}>{$t`Undo merge`}</Button>
+  <div class="basis-full">
+    <Button variant="secondary" size="sm" icon="i-mdi-undo" loading={undoing} onclick={undo}>{$t`Undo merge`}</Button>
+  </div>
 {/if}

@@ -70,7 +70,7 @@
 
   /** @returns the two words, or nothing when one is gone. The page then says so. */
   async function read(ids: string[]): Promise<[IEntry, IEntry] | undefined> {
-    const [first, second] = await Promise.all(ids.map(id => api.getEntry(id) as Promise<IEntry | undefined>));
+    const [first, second] = await Promise.all(ids.map(id => api.getEntry(id)));
     if (first && second && first.id !== second.id) return [first, second];
     const merged = await findMergedInto(api, first ? ids[1] : ids[0]);
     if (ids[0] === entryId && ids[1] === otherId) missing = {into: merged?.entry};

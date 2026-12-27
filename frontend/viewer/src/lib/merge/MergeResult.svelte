@@ -84,7 +84,7 @@
   }
   function swap() {
     merge.swap();
-    announce($t`${labels.word(merge.source)} will be merged into ${labels.word(merge.target)}`);
+    announce($t`${labels.word(merge.source)} will be merged into ${labels.word(merge.target)}.`);
   }
 
   const alsoKept = $derived([
@@ -139,7 +139,7 @@
             {#if group.length > 1}
               <Badge variant="secondary">{$plural(group.length, {one: '# combined', other: '# combined'})}</Badge>
             {:else}
-              <Badge variant="outline">{$t`from ${origin(sense.id)}`}</Badge>
+              <Badge variant="outline" class="max-w-1/2 shrink text-start whitespace-normal wrap-anywhere">{$t`from ${origin(sense.id)}`}</Badge>
             {/if}
           </div>
           <MeaningSummary {sense} />

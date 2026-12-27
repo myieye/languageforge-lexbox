@@ -29,7 +29,7 @@ export function mergeDemoEntries(entries: IEntry[], sourceId: string, targetId: 
   const linked = entries.filter(e => e.id !== sourceId && e.id !== targetId && linkedIds(e).some(id => id === sourceId));
   return {
     intoId: targetId,
-    before: copy([source, target, ...linked]) as IEntry[],
+    before: copy([source, target, ...linked]),
     after: [merged, ...linked.map(entry => repoint(entry, sourceId, targetId, combinedSenses))],
   };
 }

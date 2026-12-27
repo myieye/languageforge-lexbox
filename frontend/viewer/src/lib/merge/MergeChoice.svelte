@@ -34,7 +34,7 @@
     {#if conflict.wsId}<span class="font-normal text-muted-foreground">{labels.writingSystem(conflict.wsId)}</span>{/if}
   </p>
   <RadioGroup.Root aria-labelledby="{id}-label" class="@container"
-    bind:value={() => conflict.keep, (keep) => onchoose(conflict.key, keep as Keep)}>
+    bind:value={() => conflict.keep, (keep) => onchoose(conflict.key, keep)}>
     <div class="grid gap-2 @lg:grid-cols-2">
       {#each options as {keep, text, from} (keep)}
         <div
@@ -49,7 +49,7 @@
             <span class="min-w-0 grow">
               <span class={cn('block wrap-anywhere', isLost(keep) && 'line-through decoration-destructive')} lang={conflict.wsId} data-ws={conflict.wsId}>{text}</span>
               <span class="block text-xs text-muted-foreground wrap-anywhere">
-                {from}{#if isLost(keep)}<span class="font-medium text-foreground"> · {$t`Won't be kept`}</span>{/if}
+                {from}{#if isLost(keep)}&nbsp;· <span class="font-medium text-foreground">{$t`Won't be kept`}</span>{/if}
               </span>
             </span>
           </label>

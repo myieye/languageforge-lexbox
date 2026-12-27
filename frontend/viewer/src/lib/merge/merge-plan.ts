@@ -1,4 +1,4 @@
-import {MorphTypeKind, type IComplexFormComponent, type IEntry, type IMultiString, type IRichMultiString, type IRichString, type ISense, type IVariant} from '$lib/dotnet-types';
+import {MorphTypeKind, type IComplexFormComponent, type IEntry, type IMultiString, type IRichString, type ISense, type IVariant} from '$lib/dotnet-types';
 import type {ReadonlyDeep} from 'type-fest';
 import {asString} from '$project/data/writing-system-service.svelte';
 import {AFFIXES} from '$project/data/morph-type-groups';
@@ -156,7 +156,7 @@ class Merger {
       const source = exact(asString(value));
       const target = exact(asString(into[wsId]));
       if (!source) continue;
-      if (source === target && (hasFormatting(into[wsId]) || !hasFormatting(value as T))) continue;
+      if (source === target && (hasFormatting(into[wsId]) || !hasFormatting(value))) continue;
       if (!target || source === target) {
         into[wsId] = copy(value) as T;
         continue;
@@ -271,7 +271,7 @@ export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEn
   result.senses = [...all.values()]
     .filter(sense => (top.get(sense.id) ?? sense.id) === sense.id)
     .map(sense => {
-      const into = {...copy(sense), entryId: target.id} as ISense;
+      const into = {...copy(sense), entryId: target.id};
       const group = combined.find(([first]) => first === sense.id) ?? [sense.id];
       for (const id of group.slice(1)) merger.sense(into, all.get(id)!);
       remaining.set(sense.id, group);
@@ -336,9 +336,14 @@ function mergeLinks(result: IEntry, source: ReadonlyDeep<IEntry>, added: MergeCo
   return between;
 }
 
+function hasText(value: string | ReadonlyDeep<IRichString>): boolean {
+  return !!exact(asString(value));
+}
+
 function filledFields(entry: ReadonlyDeep<IEntry>): number {
-  const texts = [entry.lexemeForm, entry.citationForm, entry.note, entry.literalMeaning] as (IMultiString | IRichMultiString)[];
-  return texts.flatMap(text => Object.values(text ?? {})).filter(value => exact(asString(value))).length
+  const names = [entry.lexemeForm, entry.citationForm].flatMap(text => Object.values<string>(text));
+  const richTexts = [entry.note, entry.literalMeaning].flatMap(text => Object.values<ReadonlyDeep<IRichString>>(text));
+  return names.filter(hasText).length + richTexts.filter(hasText).length
     + entry.components.length + entry.complexForms.length + entry.variants.length + entry.publishIn.length;
 }
 
