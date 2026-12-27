@@ -254,6 +254,7 @@ public class LargeProjectTests(ITestOutputHelper output)
                 case "sync": result = (await Sync(first)).SyncResult; break;
                 case "harmony": await Harmony(first); break;
                 case "both": { var other = Task.Run(async () => { await Task.Delay(int.Parse(Env("DELAY", "0")) * 1000); await Harmony(Projects[1]); }); result = (await Sync(first)).SyncResult; Log($"    first done after {watch.Elapsed.TotalSeconds:0.0} s"); await other; break; }
+                case "all": { var others = Projects.Skip(Env("MERGE","") == "1" ? 1 : 0).Select(id => Task.Run(async () => { try { var w = Stopwatch.StartNew(); if (Env("MERGE","") == "1") await Task.Delay(int.Parse(Env("DELAY", "0")) * 1000); await Harmony(id); Log($"    {id} harmony ok {w.Elapsed.TotalSeconds:0.0} s"); } catch (Exception e) { Log($"    {id} harmony failed: {e.GetType().Name} {e.Message}"); } })).ToArray(); if (Env("MERGE","") == "1") try { result = (await Sync(first)).SyncResult; Log($"    merge done {watch.Elapsed.TotalSeconds:0.0} s"); } catch (Exception e) { Log($"    merge failed: {e.GetType().Name} {e.Message[..Math.Min(200, e.Message.Length)]}"); } await Task.WhenAll(others); break; }
                 case "open": // an app
                 {
                     await using var server = Server();

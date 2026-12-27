@@ -2,7 +2,8 @@
 
 Rehearsal, never merged. Branch `claude/lab-groundwork-together` = #267 at 8adbb9d83 (contains #257, #244, #130 and Harmony PRs 4, 13, 14, 15, 16)
 + #180 at 18c84a530 (with #159 and #161) + #123 at ed1f779e9
-+ #269 at 4f40cb189 (links to senses that an app can't read; since December 27, after the results below unless they say so). Develop is a4187395b.
++ #269 at fd68cbde0 (links to senses that an app can't read; since December 27, after the results below unless they say so). Develop is a4187395b.
++ #271 at a3c564fcb (the sync status doesn't wait for a rebuild; since December 27, after the results below unless they say so).
 
 **Result: the set works as one piece. No fault was found that comes from the combination, and no product code had to change.**
 
@@ -11,6 +12,7 @@ Rehearsal, never merged. Branch `claude/lab-groundwork-together` = #267 at 8adbb
 | --- | --- |
 | #180: `SyncHostedService.cs`, `MergeRoutes.cs`, `CrdtFwdataProjectSyncService.cs` | As in #267's description and `resolution-with-180.patch`: finish a merge that FieldWorks already has, then look for skipped changes, then media, then the merge. `ThrowIfNeeded` comes before `beforeSave()`, so a refused merge is never recorded. The route checks after its reservation |
 | #180: `UnreadableChangeTests.cs` (no textual conflict) | The patch has an older copy of this file. Take #267's file, and only change the route's parameters and the end of `AChangeThatArrivesDuringTheMergeStopsIt`. Otherwise two of #267's newest assertions get lost |
+| #271: a comment in `MergeRoutes.SyncHarmonyProject` | #180's reservation, #271's comment |
 | #123: `SyncTests.cs` | Both sides added tests at the same place, both stay |
 
 `claude/everything` has #180, #123 and #257 but not #267, so it has no solution for the guard to compare with. Its other parts of these files agree.
@@ -75,15 +77,17 @@ Harmony's source is identical to Harmony PR 16's branch. #123 asks for Harmony P
 | The same with only 1,600 MB allowed | 108 s | 1,529 MB | 796 MB |
 
 - **The memory is enough.** Most of it is FieldWorks' data and the project snapshot, and develop needs the same. .NET takes what it may have, so with less it's only slower. Two merges never run at the same time, because they wait in one queue.
+- **Many rebuilds at once, no limit needed** (`multi.sh`, #257 alone, the same project several times, 2,400 MB). Six rebuilds: 95 s and 1,118 MB (three: 56 s and 784 MB). A merge and three rebuilds from the start: 95 s and 1,820 MB; with the three starting in the middle of the merge: 102 s and 2,121 MB. Nothing was killed or failed. One after another, six would take four minutes.
 - **The data is right:** after the first opening every projected table and all changes are the same as before, no broken key. The first sync brings over the same number of changes as develop's.
 - **What people see:** the app says once "Still opening the project... can take a few minutes" for about 50 seconds. The first sync with FieldWorks takes about 40 seconds longer.
-- **Timeouts, by reading:** the app waits 15 minutes for a sync. But the Sync dialog first asks for the state, and FwHeadless rebuilds the project before it answers, unless the daily sync already did. The Sync button waits as long, 45 seconds here. The app gives up after 100 seconds, so a project twice this size, or a slow server, can show an error once; the rebuild goes on, and asking again works. A comment in the app speaks of a limit of 30 seconds on the way; I didn't find where that is. If it's there, this project shows the error too.
-- **Design choices, not changed:** Harmony syncs of different projects have no common limit, so many large projects that are edited right after the rollout are rebuilt side by side, about 420 MB each. The daily ones are spread over 24 hours. To avoid both this and the wait in the dialog, FwHeadless could rebuild its projects one after another when it starts.
+- **The wait in the Sync dialog is gone with #271.** Before, FwHeadless rebuilt a project before it answered any request about it, even the dialog's question for the state and the trigger. Now the state is read without opening the project, and a sync opens it when it's its turn in the queue. The app asks for the result for up to 15 minutes.
+- **Timeouts on the way:** the app gives up on one request after 100 seconds, Lexbox after 5 minutes. The ingress has no setting in the repository, and ingress-nginx's default is 60 seconds. The app's comment about 30 seconds is from the pull request that made the dialog (May 2025); nothing in the code or the deployment files sets such a limit for these requests.
+- **When projects are opened on FwHeadless:** a merge (one at a time), a Harmony sync 5 seconds after somebody's edits reach Lexbox and once a day (spread over 24 hours), and the lexicon API. So nobody has to rebuild all projects when it starts.
 - Disk: the first sync needs about twice the database's size for a moment. Production's volume has 50 GB.
 
 ## Not tested
 - The deployed service in Kubernetes with the real Lexbox and Postgres; real apps on phones, Mac or Windows
-- A large project on a phone, on a slow server, with more than two at once, or with the real Send/Receive
+- A large project on a phone, on a slow server, or with the real Send/Receive
 - #258 is only in the simulator branch, not in this set. A kill in the middle of a Send/Receive without it can undo what FieldWorks users sent, as on develop
 - `cross.py` fakes Send/Receive and Lexbox; only the simulator has the real LfMergeBridge
 - Pictures and other files
@@ -91,5 +95,6 @@ Harmony's source is identical to Harmony PR 16's branch. #123 asks for Harmony P
 ## Files
 - `*.cs.txt`: copy `ThrowawayRandomTests` and `OtherBuildTests` to `LcmCrdt.Tests`, the other two to `Testing/FwHeadless/Services`, in both worktrees where two builds take part. The variables are described at the top of each.
 - `LargeProjectTests.cs.txt` (copy to `Testing/FwHeadless/Services` in both worktrees), `large.sh`, `large-measure.sh`, `lexbox.py`: the large project
+- `multi.sh`: several large projects at once, each needing a rebuild
 - `random-ci.yaml.txt`: how branch `claude/lab-groundwork-random` ran them (`-180` against #180 alone); replaces `fork-api.yaml` there
 - `second-reader/`: the notes and throwaway tests of #267's second reader, unchanged. Their random test is the origin of the one here.
