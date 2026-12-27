@@ -70,6 +70,15 @@ test('adds what was typed as the last meaning, and shows it', async ({page}) => 
   expect(await glosses(page)).toEqual(['child', 'beginner', 'pupil', 'apprentice', 'student']);
 });
 
+test('two clicks before the button is disabled add one meaning', async ({page}) => {
+  await start(page);
+  await typeWord(page, 'kalumba', 'student');
+  await addButton(page).evaluate((button: HTMLElement) => { button.click(); button.click(); });
+  await expectAtNewMeaning(page, 'student');
+  await expect(undoButton(page)).toHaveCount(1);
+  expect(await glosses(page)).toHaveLength(5);
+});
+
 test('undoes only what was added', async ({page}) => {
   await start(page);
   const before = await getEntry(page);
