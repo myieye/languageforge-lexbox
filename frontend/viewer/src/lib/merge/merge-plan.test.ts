@@ -66,6 +66,14 @@ describe('planMerge', () => {
     expect(kept.dropped).toHaveLength(1);
   });
 
+  it('knows writing systems that the view hides or the project no longer has', () => {
+    const plan = planMerge(entry('a', {note: {xx: rich('one')}}), entry('b', {citationForm: {'qaa-x-old': 'x'}, note: {xx: rich('two'), yy: rich('three')}}));
+    expect(plan.result.citationForm).toEqual({'qaa-x-old': 'x'});
+    expect(asString(plan.result.note.xx)).toBe('one; two');
+    expect(asString(plan.result.note.yy)).toBe('three');
+    expect(plan.conflicts.map(c => c.wsId)).toEqual(['xx']);
+  });
+
   it('can not join recordings', () => {
     const plan = planMerge(entry('a', {citationForm: {'seh-Zxxx-x-audio': 'a.wav'}}), entry('b', {citationForm: {'seh-Zxxx-x-audio': 'b.wav'}}));
     expect(plan.conflicts).toMatchObject([{both: undefined, keep: 'target'}]);
