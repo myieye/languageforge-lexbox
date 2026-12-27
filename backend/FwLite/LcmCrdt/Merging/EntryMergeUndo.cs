@@ -121,7 +121,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     private async Task PutBack(Sense old)
     {
         if (await dataModel.GetLatest<Sense>(old.Id) is not { } now) return;
-        var into = await Now<Sense>(await Follow(old.Id));
+        var into = await dataModel.GetLatest<Sense>(await Follow(old.Id));
         if (now.DeletedAt is null)
         {
             if (await IsWhereItWent(now.EntryId, old.EntryId))
@@ -141,16 +141,29 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
 
         var merge = await MergedByTheCommit(old.Id);
         if (into?.Id == old.Id || (now.DeletedAt is null && merge is null)) return;
-        // One that came back meanwhile has only the pictures that were added since
-        var had = merge is null || now.MergedInCommitId == merge.MergedInCommitId ? now.Pictures : now.Pictures.Concat(merge.Pictures);
+        // One that came back meanwhile has only the pictures that were added since. It can take the others from a sense that exists, but not from a deleted one
+        var hadMore = merge is not null && now.MergedInCommitId != merge.MergedInCommitId && into is { DeletedAt: null };
+        var had = hadMore ? now.Pictures.Concat(merge!.Pictures) : now.Pictures;
         Guid[] pictures = into is null ? [] : [.. had.Select(p => p.Id).Intersect(into.Pictures.Select(p => p.Id))];
         if (now.DeletedAt is not null || pictures.Length > 0)
             _changes.Add(new UndoSenseMergeChange(old.Id, old.EntryId, into?.Id ?? now.MergedIntoId ?? merge!.MergedIntoId!.Value, pictures));
         if (now.DeletedAt is not null && now.Order != old.Order) _changes.Add(new Changes.SetOrderChange<Sense>(old.Id, old.Order));
         if (into is null) return;
+        // Also when that one is deleted: somebody may restore it, and FieldWorks refuses a picture that is there twice
+        _changes.AddRange(pictures.Select(id => new RemoveSensePictureChange(id, into.Id)));
+        if (into.DeletedAt is not null)
+        {
+            // Then this one comes back with its pictures as they were, but they may have been edited, removed or moved over there
+            foreach (var id in pictures)
+            {
+                if (PictureSync.DiffToUpdate(now.Pictures.First(p => p.Id == id), into.Pictures.First(p => p.Id == id)) is { } update)
+                    _changes.Add(new UpdateSensePictureChange(id, old.Id, update.Patch));
+            }
+            if (now.MergedIntoId is not null) _changes.AddRange(now.Pictures.Select(p => p.Id).Except(pictures).Select(id => new RemoveSensePictureChange(id, old.Id)));
+            return;
+        }
         // Somebody's picture that comes later can still bring it back over there first
         if (now.DeletedAt is not null && into.EntryId != old.EntryId) _changes.Add(new RepointChange<Sense>(old.Id, into.EntryId, old.EntryId, old.Order));
-        _changes.AddRange(pictures.Select(id => new RemoveSensePictureChange(id, into.Id)));
         _changes.AddRange((await OnlyFrom(now.MergedIntoId is null ? merge! : now, into, s => s.SemanticDomains)).Select(id => new RemoveSemanticDomainChange(id, into.Id)));
         _otherEntryIds.Add(into.EntryId);
     }
