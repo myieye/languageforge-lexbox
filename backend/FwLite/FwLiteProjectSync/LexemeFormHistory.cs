@@ -28,7 +28,7 @@ internal class LexemeFormHistory
         public MorphTypeKind MorphType { get; set; } = MorphTypeKind.Stem;
         /// <summary>All that anyone can have seen</summary>
         public List<MultiString> Shown { get; } = [];
-        public bool HasShown(WritingSystemId ws, string text) => Shown.Any(s => s[ws] == text);
+        public bool HasShown(WritingSystemId ws, string text) => Shown.Any(s => AreEqual(s[ws], text));
     }
 
     private readonly LexemeFormPeriod[] _periods;
@@ -165,5 +165,8 @@ internal class LexemeFormHistory
     };
 
     // An empty text and none are the same
-    public static bool AreEqual(MultiString a, MultiString b) => a.Values.Keys.Union(b.Values.Keys).All(ws => a[ws] == b[ws]);
+    public static bool AreEqual(MultiString a, MultiString b) => a.Values.Keys.Union(b.Values.Keys).All(ws => AreEqual(a[ws], b[ws]));
+
+    // FieldWorks stores accents decomposed, but FW Lite has some that are composed
+    public static bool AreEqual(string a, string b) => a == b || a.Normalize() == b.Normalize();
 }

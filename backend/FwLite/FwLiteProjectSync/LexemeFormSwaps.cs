@@ -112,7 +112,7 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
         if (fwdata.IsAffixForm(now) == FwDataMiniLcmApi.IsAffix(before.MorphType)) return false;
         return HasATextOfBefore(fwdata.GetFormText(now)!) || !fwdata.GetAllomorphTexts(before.Id).Any(HasATextOfBefore);
 
-        bool HasATextOfBefore(MultiString form) => before.LexemeForm.Values.Any(t => t.Value != "" && form[t.Key] == t.Value);
+        bool HasATextOfBefore(MultiString form) => before.LexemeForm.Values.Any(t => t.Value != "" && LexemeFormHistory.AreEqual(form[t.Key], t.Value));
     }
 
     /// <returns>What Lite wanted the form to be, and the number of changes</returns>
@@ -123,9 +123,9 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
         foreach (var (ws, text) in after.Values)
         {
             // Nobody can see an empty text, or that it was meant for this form, so it isn't cleared
-            if (text == before[ws] || text == "") continue;
+            if (LexemeFormHistory.AreEqual(text, before[ws]) || text == "") continue;
             texts[ws] = text;
-            if (fwTexts is null || fwTexts[ws] != before[ws])
+            if (fwTexts is null || !LexemeFormHistory.AreEqual(fwTexts[ws], before[ws]))
             {
                 logger.LogInformation("Correction of a former lexeme form of entry {EntryId} stays in the history, because FieldWorks has changed or deleted form {FormId}", entryId, formId);
                 continue;

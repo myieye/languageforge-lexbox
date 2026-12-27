@@ -439,6 +439,24 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sing).Should().Be("sing");
     }
 
+    /// <summary>FieldWorks stores accents decomposed. FW Lite should too, but has some words from before it did.</summary>
+    [Fact]
+    public async Task CorrectionsWithComposedAccents_AllReachTheOldForm()
+    {
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing\u00e9");
+        await _device.Type(_entryId, "sing\u00e9s");
+        await _device.Sync();
+        await _project.SyncWithFieldWorks();
+        _project.Text(_sing).Normalize().Should().Be("sing\u00e9s");
+        await _device.Type(_entryId, "sing\u00e9es");
+        await Sync();
+
+        _project.Text(_sing).Normalize().Should().Be("sing\u00e9es");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
     [Fact]
     public async Task TheLaterOfTwoCorrectionsOfTheOldForm_Wins()
     {
