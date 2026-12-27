@@ -90,7 +90,7 @@
       ComplexFormHeadword (string)
       ComponentEntryId (Guid) Required FK Index
       ComponentHeadword (string)
-      ComponentSenseId (Guid?) FK Index
+      ComponentSenseId (Guid?) Index
         Annotations: 
           Relational:ColumnName: ComponentSenseId
       DeletedAt (DateTimeOffset?)
@@ -101,11 +101,9 @@
     Foreign keys: 
       ComplexFormComponent {'ComplexFormEntryId'} -> Entry {'Id'} Required ToDependent: Components
       ComplexFormComponent {'ComponentEntryId'} -> Entry {'Id'} Required ToDependent: ComplexForms
-      ComplexFormComponent {'ComponentSenseId'} -> Sense {'Id'}
       ComplexFormComponent {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
     Indexes: 
       ComponentEntryId
-      ComponentSenseId
       SnapshotId Unique
       ComplexFormEntryId, ComponentEntryId Unique
         Annotations: 
