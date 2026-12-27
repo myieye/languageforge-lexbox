@@ -3,7 +3,7 @@ import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {defaultEntry, defaultSense} from '$lib/utils';
 import {flushSync} from 'svelte';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {AddedMeanings} from './added-meanings.svelte';
+import {AddedMeanings, type SentMeaning} from './added-meanings.svelte';
 import {copy} from './copy';
 
 const dismiss = vi.fn();
@@ -31,6 +31,11 @@ function setup() {
       // Like the backend: it goes along to the other word, and then isn't found in this one
       words.get(into ?? entryId)?.senses.push(copy({...sense, entryId: into ?? entryId}));
       return words.has(entryId) ? Promise.resolve(sense) : Promise.reject(new Error('not found'));
+    }),
+    updateSense: vi.fn((entryId: string, _before: ISense, after: ISense) => {
+      const word = words.get(entryId)!;
+      word.senses = word.senses.map(sense => sense.id === after.id ? copy(after) : sense);
+      return Promise.resolve(after);
     }),
     deleteSense: vi.fn((entryId: string, id: string) => {
       const word = words.get(entryId)!;
@@ -102,6 +107,44 @@ describe('adding', () => {
     const {added, api} = setup();
     api.createSense.mockRejectedValueOnce(new Error('disk full'));
     await expect(added.add({id: 'a'}, typed())).rejects.toThrow('disk full');
+  });
+
+  describe('again, after a try that got no answer', () => {
+    async function failAfterSaving(all: ReturnType<typeof setup>, meaning: ISense, isSaved = true): Promise<SentMeaning> {
+      const word = await all.api.getEntry('a');
+      if (!isSaved) all.api.createSense.mockRejectedValueOnce(new Error('no answer'));
+      all.api.getEntry.mockResolvedValueOnce(word).mockRejectedValueOnce(new Error('no answer'));
+      let sent: SentMeaning | undefined;
+      await expect(all.added.add({id: 'a'}, meaning, {onSending: value => sent = value})).rejects.toThrow('no answer');
+      return sent!;
+    }
+
+    it('takes the meaning that is there, with what was typed since', async () => {
+      const all = setup();
+      const meaning = typed();
+      const sent = await failAfterSaving(all, meaning);
+      const result = await all.added.add({id: 'a'}, {...meaning, definition: {en: {spans: [{text: 'to live in', ws: 'en'}]}}}, {sent});
+      if ('gone' in result) throw new Error('not added');
+      expect(all.ids('a')).toEqual(['a1', sent.sense.id]);
+      expect(result.sense).toMatchObject({gloss: {en: 'house'}, definition: {en: {spans: [{text: 'to live in'}]}}});
+    });
+
+    it('writes nothing more when nothing was typed since, also when the user picks another word now', async () => {
+      const all = setup();
+      const meaning = typed();
+      const sent = await failAfterSaving(all, meaning);
+      expect(await all.added.add({id: 'b'}, meaning, {sent})).toMatchObject({entry: {id: 'a'}, sense: {id: sent.sense.id}});
+      expect(all.ids('b')).toEqual(['b1']);
+      expect(all.api.updateSense).not.toHaveBeenCalled();
+    });
+
+    it('adds it when it did not arrive', async () => {
+      const all = setup();
+      const meaning = typed();
+      const sent = await failAfterSaving(all, meaning, false);
+      await all.added.add({id: 'a'}, meaning, {sent});
+      expect(all.ids('a')).toHaveLength(2);
+    });
   });
 });
 

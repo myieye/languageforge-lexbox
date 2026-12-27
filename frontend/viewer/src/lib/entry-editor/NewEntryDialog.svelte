@@ -33,7 +33,8 @@
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import type {LexemeFormProblem} from '$project/data/morph-type-markers';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
-  import {useAddedMeanings} from './added-meanings.svelte';
+  import {useAddedMeanings, type SentMeaning} from './added-meanings.svelte';
+  import {AppNotification} from '$lib/notifications/notifications';
   import {useMergeLabels} from '$lib/merge/merge-labels';
   import {useFeatures} from '$lib/services/feature-service';
 
@@ -148,6 +149,9 @@
     }
   }
 
+  /** For a second try, if there was no answer to the first one */
+  let sentMeaning: SentMeaning | undefined;
+
   /** Instead of creating a second word */
   async function addMeaningTo(target: IEntry): Promise<void> {
     const request = requester;
@@ -162,9 +166,15 @@
         dialogContent?.querySelector<HTMLElement>('[data-field-id="gloss"] input')?.focus();
         return;
       }
-      const result = await addedMeanings.add(target, $state.snapshot(sense));
+      const typed = $state.snapshot(sense);
+      const typedForm = writingSystemService.first(entry.lexemeForm) || writingSystemService.first(entry.citationForm);
+      const result = await addedMeanings.add(target, typed, {sent: sentMeaning, onSending: sent => {
+        if (requester === request) sentMeaning = sent;
+      }});
       if ('gone' in result) {
         if (requester === request) errors = [goneMessage(result.mergedInto)];
+        else AppNotification.display(goneMessage(result.mergedInto), {type: 'warning', // closed meanwhile, and what was typed with it
+          description: [typedForm, writingSystemService.firstGloss(typed) || writingSystemService.firstDef(typed)].filter(Boolean).join(': ')});
         return;
       }
       offerToUndoMeaning(result.entry, result.sense);
@@ -237,6 +247,7 @@
 
       entryTemplate = newEntry;
       senseTemplate = newSense;
+      sentMeaning = undefined;
 
       const tmpEntry = defaultEntry();
       publishInIsFromTemplate = undefined;

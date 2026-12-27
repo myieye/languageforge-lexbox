@@ -176,6 +176,47 @@ test('closing the dialog while it saves keeps the meaning, and a new dialog open
   await expect(field(newWordDialog(page), 'lexemeForm')).toHaveValue('another');
 });
 
+test('says so when the word was gone after the dialog closed', async ({page}) => {
+  await start(page);
+  await typeWord(page, 'kalumba', 'student');
+  await page.evaluate(id => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const getEntry = api.getEntry.bind(api);
+    api.getEntry = async (...args) => {
+      if (args[0] !== id) return getEntry(...args);
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      return undefined;
+    };
+  }, WORD);
+  await addButton(page).click();
+  await page.keyboard.press('Escape');
+  await expect(newWordDialog(page)).toBeHidden();
+  await expect(page.getByText('Nothing was added, because that word was just deleted.')).toBeVisible();
+  await expect(page.getByText('kalumba: student'), 'what was typed').toBeVisible();
+});
+
+test('a second try after an error does not add the meaning twice', async ({page}) => {
+  await start(page);
+  const dialog = await typeWord(page, 'kalumba', 'student');
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const {createSense, getEntry} = api;
+    api.createSense = async (...args) => {
+      api.createSense = createSense;
+      const sense = await createSense.apply(api, args);
+      api.getEntry = () => { api.getEntry = getEntry; return Promise.reject(new Error('no answer')); };
+      return sense;
+    };
+  });
+  await addButton(page).click();
+  await expect(page.getByText('no answer').first()).toBeVisible();
+  await expect(addButton(page)).toBeEnabled();
+  await field(dialog, 'gloss').fill('scholar');
+  await addButton(page).click();
+  await expectAtNewMeaning(page, 'scholar');
+  expect((await glosses(page)).slice(4)).toEqual(['scholar']);
+});
+
 test('on a phone, opens the word again that was open before', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await start(page);
