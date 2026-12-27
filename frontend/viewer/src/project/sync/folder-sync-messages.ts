@@ -27,7 +27,7 @@ export function folderSyncMessage(summary: IFolderSyncSummary, projectCode: stri
         message: gt`Synced with the folder. You can remove the drive.`,
         type: 'success',
         description: summary.mediaFailed
-          ? gt`Some pictures or audio files couldn't be copied, or are damaged in this folder. FieldWorks Lite tries again each time you sync. If it keeps happening, sync the folder with the device they come from first.`
+          ? gt`Some pictures or audio files are damaged or couldn't be copied. FieldWorks Lite tries again each time you sync. If it keeps happening, sync the folder with the device they come from first.`
           : undefined,
       };
     case FolderSyncStatus.NotASyncFolder:
