@@ -5,8 +5,8 @@ using SIL.Harmony.Entities;
 namespace LcmCrdt.Changes;
 
 /// <summary>
-/// Brings back a merged sense, with the pictures its author knows to be in the other one. <see cref="RemoveSensePictureChange"/>s
-/// then remove them there. A plain restore would also bring back pictures that the author doesn't know, which are in the other one too.
+/// Brings back a merged sense, with the pictures its author knows to be in the other one. <see cref="GiveBackMergedChange"/>
+/// then removes them there. A plain restore would also bring back pictures that the author doesn't know, which are in the other one too.
 /// </summary>
 /// <param name="entryId">where the sense was before</param>
 /// <param name="fromId">the sense that has the pictures now</param>

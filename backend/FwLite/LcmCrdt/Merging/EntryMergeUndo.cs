@@ -149,7 +149,8 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         if (now.DeletedAt is not null && now.Order != old.Order) _changes.Add(new Changes.SetOrderChange<Sense>(old.Id, old.Order));
         if (into is null) return;
         // Also when that one is deleted: somebody may restore it, and FieldWorks refuses a picture that is there twice
-        _changes.AddRange(pictures.Select(id => new RemoveSensePictureChange(id, into.Id)));
+        var domains = into.DeletedAt is null ? await OnlyFrom(now.MergedIntoId is null ? merge! : now, into, s => s.SemanticDomains) : [];
+        if (pictures.Length > 0 || domains.Length > 0) _changes.Add(new GiveBackMergedChange(into.Id, old.Id, pictures, domains));
         if (into.DeletedAt is not null)
         {
             // Then this one comes back with its pictures as they were, but some may have been removed or moved over there
@@ -161,7 +162,6 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         }
         // Somebody's picture that comes later can still bring it back over there first
         if (now.DeletedAt is not null && into.EntryId != old.EntryId) _changes.Add(new RepointChange<Sense>(old.Id, into.EntryId, old.EntryId, old.Order));
-        _changes.AddRange((await OnlyFrom(now.MergedIntoId is null ? merge! : now, into, s => s.SemanticDomains)).Select(id => new RemoveSemanticDomainChange(id, into.Id)));
         _otherEntryIds.Add(into.EntryId);
     }
 

@@ -287,6 +287,7 @@ describe('describeChange', () => {
     'TakeMerged:Entry',
     'TakeMerged:Sense',
     'UndoSenseMergeChange',
+    'GiveBackMergedChange',
   ]);
 
   it('handles every backend change type (generated list) or allows it as intentionally generic', () => {
