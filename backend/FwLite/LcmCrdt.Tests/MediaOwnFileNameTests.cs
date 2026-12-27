@@ -94,6 +94,18 @@ public class MediaOwnFileNameTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task APictureThatAnotherDeviceDeleted_GetsANewIdWhenAddedAgain()
+    {
+        var deleted = await Save("photo");
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new DeleteRemoteResourceChange<LcmFileMetadata>(deleted.Id));
+
+        var added = await Save("photo");
+
+        added.Id.Should().NotBe(deleted.Id);
+        (await Read(added.Id)).Should().Be("photo");
+    }
+
+    [Fact]
     public async Task ANewPicture_IsNotUploadedAsTheOneWhoseFileIsMissing()
     {
         var lost = await SaveAndLoseTheFile();

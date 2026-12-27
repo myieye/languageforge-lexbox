@@ -257,8 +257,10 @@ public class LcmMediaService(
             var copies = LocalMediaFiles.ExistingCopies(tempPath, targetPath, ownedPaths).ToArray();
             if (copies.Length > 0)
             {
-                // no row means the file was left behind (failed save, or a stale LocalPath, see #2693): don't reuse it
-                var existing = (await resourceService.AllResources()).FirstOrDefault(r => copies.Contains(r.LocalPath));
+                // no row means the file was left behind (failed save, or a stale LocalPath, see #2693): don't reuse it.
+                // Only a local copy means another device deleted it: other devices could never get the file under that id.
+                var existing = (await resourceService.AllResources())
+                    .FirstOrDefault(r => (r.Remote || r.Metadata is not null) && copies.Contains(r.LocalPath));
                 if (existing is not null) return (existing, newResource: false);
             }
             localPath = LocalMediaFiles.MoveToFreePath(tempPath, targetPath, ownedPaths);
