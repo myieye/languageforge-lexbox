@@ -20,6 +20,9 @@ public class CrdtEntryApi(
     // Flush threshold (in accumulated IChange records) for BulkCreateEntries; internal so tests can force multi-batch behavior.
     internal int BulkCreateBatchSize { get; set; } = 1000;
 
+    // The entry that someone is editing, as they saw it. Not set for the sync with FieldWorks, which only calls SubmitUpdateEntry
+    private readonly AsyncLocal<Entry?> _shown = new();
+
     public async Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
@@ -271,12 +274,24 @@ public class CrdtEntryApi(
 
     public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {
-        await harmonyChangeWriter.AddChanges(update.Patch.ToChanges(id));
+        var changes = update.Patch.ToChanges(id);
+        if (_shown.Value is { } shown && LexemeFormEdit.IsIn(update.Patch))
+        {
+            await using var repo = await repoFactory.CreateRepoAsync();
+            var edit = new LexemeFormEdit(await repo.GetNewestFieldWorksCommitId(),
+                new() { [id] = new(shown.LexemeForm, shown.MorphType) });
+            await harmonyChangeWriter.AddCommit(changes, edit.AddTo);
+        }
+        else
+        {
+            await harmonyChangeWriter.AddChanges(changes);
+        }
     }
 
     public async Task<Entry> UpdateEntry(Guid id,
         UpdateObjectInput<Entry> update)
     {
+        _shown.Value = await GetEntry(id);
         await SubmitUpdateEntry(id, update);
         await using var repo = await repoFactory.CreateRepoAsync();
         return await repo.GetEntry(id) ?? throw NotFoundException.ForType<Entry>(id);
@@ -284,6 +299,7 @@ public class CrdtEntryApi(
 
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api)
     {
+        _shown.Value = before;
         await EntrySync.SyncFull(before, after, api);
         var updatedEntry = await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
         return updatedEntry;
