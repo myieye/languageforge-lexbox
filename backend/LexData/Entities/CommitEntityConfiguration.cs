@@ -23,6 +23,10 @@ public class CommitEntityConfiguration : IEntityTypeConfiguration<ServerCommit>
         builder.HasOne<Project>().WithMany(p => p.HarmonyCommits)
             .HasPrincipalKey(project => project.Id)
             .HasForeignKey(c => c.ProjectId);
+        //covers the sync state query, and returns one client's commits in Harmony's DefaultOrder.
+        //Starts with ProjectId, so it also serves the foreign key
+        builder.HasIndex(c => new { c.ProjectId, c.ClientId, c.HybridDateTime.DateTime, c.HybridDateTime.Counter, c.Id })
+            .HasDatabaseName("IX_CrdtCommits_Sync");
         builder.Property(c => c.Metadata).HasConversion(
             m => JsonSerializer.Serialize(m, (JsonSerializerOptions?)null),
             json => JsonSerializer.Deserialize<CommitMetadata>(json, (JsonSerializerOptions?)null) ?? new()

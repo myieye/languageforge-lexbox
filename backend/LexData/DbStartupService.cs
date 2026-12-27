@@ -1,3 +1,4 @@
+using System.Data;
 using System.Diagnostics;
 using System.Net.Sockets;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,8 @@ namespace LexData;
 
 public class DbStartupService : IHostedService
 {
+    //any number will do, as long as nothing else in this database takes an advisory lock with it
+    private const long MigrationLockId = 7239051846;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<DbStartupService> _logger;
     public static bool MigrateExecuted { get; private set; } = false;
@@ -34,7 +37,8 @@ public class DbStartupService : IHostedService
             .CreateLinkedTokenSource(cancellationToken, new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token)
             .Token;
         int counter = 1;
-        while (!await TryMigrate(dbContext, timeoutToken))
+        //only finding the database is limited to 30 seconds: a large index can take longer, and cancelling it would start it over
+        while (!await TryMigrateAndSeed(serviceScope.ServiceProvider, dbContext, cancellationToken))
         {
             timeoutToken.ThrowIfCancellationRequested();
             _logger.LogInformation("Waiting for database connection... {Counter}", counter);
@@ -42,29 +46,18 @@ public class DbStartupService : IHostedService
             await Task.Delay(TimeSpan.FromSeconds(counter), cancellationToken);
         }
 
-        var environment = serviceScope.ServiceProvider.GetRequiredService<IHostEnvironment>();
-        var seedingData = serviceScope.ServiceProvider.GetRequiredService<SeedingData>();
-        if (environment.IsDevelopment() || environment.IsStaging())
-        {
-            await seedingData.SeedIfNoUsers(cancellationToken);
-        }
-        else
-        {
-            await seedingData.SeedOAuth(cancellationToken);
-        }
-
         MigrateExecuted = true;
         var elapsedTime = Stopwatch.GetElapsedTime(startTime);
-        _logger.LogInformation($"Migrations applied successfully ({elapsedTime:s\\.fff} sec)");
+        _logger.LogInformation($"Migrations applied successfully ({elapsedTime.TotalSeconds:F3} sec)");
     }
 
-    private async Task<bool> TryMigrate(DbContext dbContext, CancellationToken cancellationToken)
+    private async Task<bool> TryMigrateAndSeed(IServiceProvider services, DbContext dbContext, CancellationToken cancellationToken)
     {
         try
         {
 
             // there's a method to check if we can connect, but that won't work when the database is not created yet.
-            await dbContext.Database.MigrateAsync(cancellationToken);
+            await MigrateAndSeedOneAtATime(services, dbContext.Database, cancellationToken);
             return true;
         }
         //copied from NpgsqlDatabaseCreator.Exists
@@ -85,6 +78,65 @@ public class DbStartupService : IHostedService
         catch (SocketException ex) when (ex.SocketErrorCode == SocketError.TryAgain)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// EF's own migration lock ends with its transaction, so it doesn't cover migrations that can't run in one, like
+    /// CREATE INDEX CONCURRENTLY. Several pods can start together, so they take turns with a lock that lasts as long as the connection.
+    /// </summary>
+    private async Task MigrateAndSeedOneAtATime(IServiceProvider services, DatabaseFacade database, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await database.OpenConnectionAsync(cancellationToken);
+        }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.InvalidCatalogName)
+        {
+            //creates the database, so there's nothing to lock yet
+            await database.MigrateAsync(cancellationToken);
+            await Seed(services, cancellationToken);
+            return;
+        }
+
+        var commandTimeout = database.GetCommandTimeout();
+        try
+        {
+            //asks again and again, because an index build would wait for a pod that waits inside a query: a deadlock
+            if (!await TryLock())
+            {
+                _logger.LogInformation("Waiting for another instance to finish migrating...");
+                do await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+                while (!await TryLock());
+            }
+            database.SetCommandTimeout(0);
+            await database.MigrateAsync(cancellationToken);
+            await Seed(services, cancellationToken);
+        }
+        finally
+        {
+            database.SetCommandTimeout(commandTimeout);
+            //a pooled connection would keep the lock. If the connection is broken, the lock is already gone
+            if (database.GetDbConnection().State == ConnectionState.Open)
+                await database.ExecuteSqlAsync($"SELECT pg_advisory_unlock_all()", CancellationToken.None);
+            await database.CloseConnectionAsync();
+        }
+
+        async Task<bool> TryLock() =>
+            await database.SqlQuery<bool>($"""SELECT pg_try_advisory_lock({MigrationLockId}) AS "Value" """).SingleAsync(cancellationToken);
+    }
+
+    private static async Task Seed(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var environment = services.GetRequiredService<IHostEnvironment>();
+        var seedingData = services.GetRequiredService<SeedingData>();
+        if (environment.IsDevelopment() || environment.IsStaging())
+        {
+            await seedingData.SeedIfNoUsers(cancellationToken);
+        }
+        else
+        {
+            await seedingData.SeedOAuth(cancellationToken);
         }
     }
 
