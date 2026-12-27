@@ -177,7 +177,7 @@
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
     if (id !== entryId || thisLoad !== lastLoad) return;
-    if (!refreshed && entry?.id === id) onGone(); // merged elsewhere, which can arrive as an edit
+    if (!refreshed && entry?.id === id) deleted = true; // merged elsewhere, which can arrive as an edit
     if (!refreshed || autosave.hasUnsaved(id)) return;
     // A field that was removed never says that its composition ended
     refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
@@ -192,14 +192,8 @@
   }
 
   eventBus.onEntryDeleted(id => {
-    if (id === entryId) onGone();
+    if (id === entryId) deleted = true;
   });
-
-  function onGone() {
-    deleted = true;
-    // What was typed is mentioned, and saved if it comes back
-    void editor?.commit();
-  }
 
   let deleted = $state(false);
   const historyService = useHistoryService();
@@ -213,6 +207,8 @@
   const merged = useMergedInto(() => deletedId);
   watch(() => merged.state, (state) => {
     if (state === 'deleted') sendUnsent();
+    // The page mentions what was typed. In a deleted one, that comes when the user leaves the field.
+    else if (state === 'merged') void editor?.commit();
   });
   // A sync may have sent the deletion. Not refetch(): its loading state would take the Restore button off the screen.
   eventBus.onSync(() => {
