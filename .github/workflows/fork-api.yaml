@@ -20,11 +20,13 @@ jobs:
           - { kind: fieldworks, first: 5000 }
           - { kind: crdt-merges, first: 1000 }
           - { kind: cross-rollback-any, first: 1000 }
+          - { kind: builds, first: 10 }
+          - { kind: builds, first: 20 }
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with: { path: new }
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-        if: startsWith(matrix.kind, 'cross')
+        if: startsWith(matrix.kind, 'cross') || matrix.kind == 'builds'
         with: { path: old, ref: develop }
       - uses: actions/setup-dotnet@9a946fdbd5fb07b82b2f5a4466058b876ab72bb2 # v5.3.0
         with: { global-json-file: new/global.json }
@@ -35,13 +37,18 @@ jobs:
           cp $n/ThrowawayRandomTests.cs.txt new/backend/FwLite/LcmCrdt.Tests/ThrowawayRandomTests.cs
           cp $n/RandomFieldWorksTests.cs.txt new/backend/Testing/FwHeadless/Services/RandomFieldWorksTests.cs
           cp $n/CrossBuildTests.cs.txt new/backend/Testing/FwHeadless/Services/CrossBuildTests.cs
+          cp $n/OtherBuildTests.cs.txt new/backend/FwLite/LcmCrdt.Tests/OtherBuildTests.cs
           case ${{ matrix.kind }} in
-            crdt*) dotnet build new/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj -v q ;;
+            crdt*|builds) dotnet build new/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj -v q ;;
             *) dotnet build new/backend/Testing/Testing.csproj -v q ;;
           esac
           if [ -d old ]; then
             cp $n/CrossBuildTests.cs.txt old/backend/Testing/FwHeadless/Services/CrossBuildTests.cs
-            dotnet build old/backend/Testing/Testing.csproj -v q
+            cp $n/OtherBuildTests.cs.txt old/backend/FwLite/LcmCrdt.Tests/OtherBuildTests.cs
+            case ${{ matrix.kind }} in
+              builds) dotnet build old/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj -v q ;;
+              *) dotnet build old/backend/Testing/Testing.csproj -v q ;;
+            esac
           fi
       - name: Run
         env: { FIRST: "${{ matrix.first }}", TZ: Europe/Vienna }
@@ -53,6 +60,7 @@ jobs:
             crdt) export ROUNDS=250 PERCENT=20 LINKS=0; t=new/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj; f=ThrowawayRandomTests ;;
             crdt-links) export ROUNDS=150 PERCENT=20 LINKS=1; t=new/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj; f=ThrowawayRandomTests ;;
             crdt-merges) export ROUNDS=300 PERCENT=20 LINKS=0 BIAS=1; t=new/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj; f=ThrowawayRandomTests ;;
+            builds) for s in $(seq $FIRST $((FIRST + 9))); do echo "== $s"; bash new/lab-notes/groundwork/builds.sh $s 240; done | tee out/result.txt; ! grep -qE 'DIFFERENT|exit [1-9]|after edits: True' out/result.txt; exit $? ;;
             cross-*) k=${{ matrix.kind }}; timeout 4200 python3 new/lab-notes/groundwork/cross.py $FIRST 25 ${k#cross-} | tee out/result.txt; ! grep -q BAD out/result.txt; exit $? ;;
           esac
           timeout 4200 dotnet test --no-build $t --filter "FullyQualifiedName~$f" --logger "console;verbosity=detailed" > out/log.txt 2>&1; code=$?
