@@ -522,6 +522,8 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     [InlineData(false, "the example", "A(a1#ta+pa) C() D() C>A D~a1")]
     [InlineData(true, "the links", "A(a1:ea+pa) C() D()")]
     [InlineData(false, "the meaning", "A() C() D() C>A")]
+    [InlineData(false, "nothing, but they were moved", "A() D()")]
+    [InlineData(true, "nothing, and B was edited later", "A(a1:ea+pa) C() D() C>A D~a1")]
     public async Task Undo_AfterTheOtherWordWasDeleted_BringsBackWhatWentWithIt(bool combined, string deletedBefore, string expected)
     {
         await devices.Ann.Commit(devices.Now(), combined ? Merge("A", "B", ("a1", "b1")) : Merge("A", "B"));
@@ -533,9 +535,24 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             _ => []
         };
         if (deletes.Length > 0) await devices.Ann.Commit(devices.Now(), deletes);
+        if (deletedBefore == "nothing, but they were moved") await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("a1"), Id("C"), 1));
         await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        if (deletedBefore == "nothing, but they were moved") await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("C")));
+        if (deletedBefore == "nothing, and B was edited later")
+            await devices.Ann.Commit(devices.Now(), new JsonPatchChange<Entry>(Id("B"), new JsonPatchDocument<Entry>().Replace(e => e.HomographNumber, 2)));
         await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         (await Result()).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_RevertsWhatWasChosenForAMeaning()
+    {
+        await devices.Ann.Commit(devices.Now(), [.. Merge("A", "B"),
+            new JsonPatchChange<Sense>(Id("a1"), new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], "chosen"))]);
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A(a1#ta:ea+pa) C() D() C>A D~a1");
+        (await devices.Ann.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.Gloss["en"].Should().Be("a1");
     }
 
     /// <summary>The merge also joined the glosses of b2 and b1. b2 can't come back without B, so its gloss stays in b1, which was moved away</summary>

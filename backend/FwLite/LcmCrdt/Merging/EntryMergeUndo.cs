@@ -21,7 +21,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     private readonly HashSet<Guid> _restoredIds = [merged.Id];
     /// <summary>The senses that another one was combined into which can't come back. Its texts must stay there</summary>
     private readonly HashSet<Guid> _keepsTexts = [];
-    /// <summary>The model before each of these was deleted. Null if it wasn't</summary>
+    /// <summary>The model before each of these was deleted</summary>
     private readonly Dictionary<Guid, ModelAtCommit?> _beforeDelete = [];
 
     public async Task<(IChange[] Changes, IReadOnlySet<Guid> OtherEntryIds)> Plan()
@@ -128,9 +128,18 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     {
         if (await dataModel.GetLatest<Sense>(old.Id) is not { } now) return;
         var into = await dataModel.GetLatest<Sense>(await Follow(old.Id));
-        if (now.DeletedAt is null)
+        var merge = await MergedByTheCommit(old.Id);
+        // It was only moved, and deleted there with the other entry
+        var isDeletedWithEntry = now is { DeletedAt: not null, MergedIntoId: null } && merge is null && _restoredIds.Contains(old.Id);
+        if (now.DeletedAt is null || isDeletedWithEntry)
         {
-            if (await IsWhereItWent(now.EntryId, old.EntryId))
+            if (isDeletedWithEntry)
+            {
+                // The move deletes it again if its own entry can't come back
+                _changes.Add(new JsonPatchChange<Sense>(old.Id, new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)));
+                _changes.Add(new MoveSenseToEntryChange(old.Id, old.EntryId, old.Order));
+            }
+            else if (await IsWhereItWent(now.EntryId, old.EntryId))
             {
                 _changes.Add(new RepointChange<Sense>(old.Id, now.EntryId, old.EntryId, old.Order));
                 _otherEntryIds.Add(now.EntryId);
@@ -148,14 +157,6 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         }
         else if (!_restoredIds.Contains(old.Id)) return;
 
-        var merge = await MergedByTheCommit(old.Id);
-        if (now is { DeletedAt: not null, MergedIntoId: null } && merge is null)
-        {
-            // It was only moved, and deleted there with the other entry. The move here deletes it again if its own entry can't come back
-            _changes.Add(new JsonPatchChange<Sense>(old.Id, new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)));
-            _changes.Add(new MoveSenseToEntryChange(old.Id, old.EntryId, old.Order));
-            return;
-        }
         if (into?.Id == old.Id || (now.DeletedAt is null && merge is null)) return;
         // One that came back meanwhile has only the pictures that were added since
         var had = merge is null || now.MergedInCommitId == merge.MergedInCommitId ? now.Pictures : now.Pictures.Concat(merge.Pictures);
@@ -247,7 +248,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
 
     /// <summary>
     /// Whether it was in, or linked, something that comes back, and went only because the remaining one was deleted.
-    /// The time doesn't tell: what somebody had deleted before gets the same one then.
+    /// The time alone doesn't tell: what somebody had deleted before gets the same one then.
     /// </summary>
     private async Task<bool> WasDeletedWith(IObjectWithId now, params Guid[] oldEnds)
     {
@@ -255,6 +256,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         foreach (var end in oldEnds.Where(_restoredIds.Contains))
         {
             var wentTo = await Follow(end);
+            if ((await dataModel.GetLatest<IObjectWithId>(wentTo))?.DeletedAt != now.DeletedAt) continue;
             if (!_beforeDelete.TryGetValue(wentTo, out var beforeDelete))
                 _beforeDelete[wentTo] = beforeDelete = await OpenBeforeDelete(wentTo);
             if (beforeDelete is not null && await beforeDelete.GetSnapshot(now.Id) is { EntityIsDeleted: false }) return true;
