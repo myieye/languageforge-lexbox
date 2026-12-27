@@ -262,6 +262,27 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         _project.Text(_sang).Should().Be("sang");
     }
 
+    [Fact]
+    public async Task ALateCorrectionBesideATextOfTheNewForm_CanBeCorrectedAgain()
+    {
+        _project.SetText(_sang, "chante", "fr");
+        var offline = await _project.AddDevice();
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await offline.Type(_entryId, "sing-corrected");
+        await offline.Sync();
+        await _device.Sync();
+        (await _device.Open(_entryId)).LexemeForm.Values.Should().BeEquivalentTo(
+            new Dictionary<WritingSystemId, string> { ["en"] = "sing-corrected", ["fr"] = "chante" }, "until the next merge, both are shown");
+        await _device.Type(_entryId, "sing-corrected-again");
+        await _device.Type(_entryId, "chanter", "fr");
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing-corrected-again");
+        _project.Text(_sang).Should().Be("sang");
+        _project.Text(_sang, "fr").Should().Be("chanter");
+    }
+
     /// <summary>FieldWorks doesn't get morph types from FW Lite yet, so only the lexeme form has to stay right</summary>
     [Fact]
     public async Task AMorphTypeChangedBeforeTheSwapWasSeen_ChangesNoForm()
