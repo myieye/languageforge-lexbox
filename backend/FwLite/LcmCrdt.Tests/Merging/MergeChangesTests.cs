@@ -572,9 +572,10 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
 
     /// <summary>Ben gives B the publication and type that A has, before he knows of the merge. Ann knows of that when she undoes it</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Undo_LeavesThePublicationAndTypeThatSomebodyGaveTheOtherWordMeanwhile(bool isChain)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Undo_LeavesThePublicationAndTypeThatSomebodyGaveTheOtherWordMeanwhile(bool isChain, bool replacesAnother)
     {
         var publication = new Publication { Id = Id("publication"), Name = { { "en", "publication" } } };
         var type = new ComplexFormType { Id = Id("type"), Name = new() { { "en", "type" } } };
@@ -583,7 +584,9 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.SyncAll();
         _words = await devices.Ann.Words();
         await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
-        await devices.Ben.Commit(devices.Now(), new AddPublicationChange(Id("B"), publication), new AddComplexFormTypeChange(Id("B"), type));
+        await devices.Ben.Commit(devices.Now(),
+            replacesAnother ? new ReplacePublicationChange(Id("B"), publication, Guid.NewGuid()) : new AddPublicationChange(Id("B"), publication),
+            new AddComplexFormTypeChange(Id("B"), type));
         await devices.SyncAll();
         if (isChain)
         {
