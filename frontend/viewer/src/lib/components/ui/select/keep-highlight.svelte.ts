@@ -14,6 +14,8 @@ export function useKeepHighlight(
   let undo: {highlighted: string; scrollTop: number; reset: boolean} | undefined;
   watch(getHighlighted, (highlighted) => {
     if (!undo || undo.reset || highlighted === undo.highlighted) return;
+    // Anything but the first item is a key press
+    if (highlighted !== root()?.querySelector('[data-command-item]')?.getAttribute('data-value')) return;
     undo.reset = true;
     if (undo.highlighted) setHighlighted(undo.highlighted);
   });
@@ -23,7 +25,9 @@ export function useKeepHighlight(
     change?.();
     requestAnimationFrame(() => {
       const list = root();
-      if (keepScroll && saved.reset && list) list.scrollTop = saved.scrollTop;
+      // A key press since then has scrolled to its own option
+      const moved = saved.highlighted && getHighlighted() !== saved.highlighted;
+      if (keepScroll && saved.reset && !moved && list) list.scrollTop = saved.scrollTop;
       if (undo === saved) undo = undefined;
     });
   };
