@@ -21,8 +21,6 @@ public record Entry : IObjectWithId<Entry>, IMergeable
     public Guid? MergedIntoId { get; set; }
     [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? MergedInCommitId { get; set; }
-    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public HashSet<Guid>? IdsFromMerges { get; set; }
 
     public virtual MultiString LexemeForm { get; set; } = new();
 
@@ -106,7 +104,6 @@ public record Entry : IObjectWithId<Entry>, IMergeable
             DeletedAt = DeletedAt,
             MergedIntoId = MergedIntoId,
             MergedInCommitId = MergedInCommitId,
-            IdsFromMerges = IdsFromMerges is null ? null : [.. IdsFromMerges],
             LexemeForm = LexemeForm.Copy(),
             CitationForm = CitationForm.Copy(),
             LiteralMeaning = LiteralMeaning.Copy(),
