@@ -92,6 +92,31 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task KeepsTheIndexWhenOnlyTheHistoryRecordIsMissing()
+    {
+        await SeedCommits(10);
+        await StartPod(_services);
+        var firstOid = await IndexOid();
+        await Execute("""DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" LIKE '%AddCrdtCommitsSyncIndex'""");
+
+        await StartPod(CreatePod());
+
+        await AssertMigrated();
+        (await IndexOid()).Should().Be(firstOid, "a sync has no other index at this point");
+    }
+
+    [Fact]
+    public async Task CreatesAMissingDatabase()
+    {
+        NpgsqlConnection.ClearAllPools();
+        await _dbContext.Database.EnsureDeletedAsync();
+
+        await StartPod(CreatePod());
+
+        await AssertMigrated();
+    }
+
+    [Fact]
     public async Task UploadsContinueDuringTheBuild()
     {
         await SeedCommits(10);
@@ -132,10 +157,14 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         await SeedCommits(10);
         await using var blocker = await OldTransaction();
         await using var orphan = await Connect();
-        await using var build = new NpgsqlCommand($"""CREATE INDEX CONCURRENTLY "{SyncIndex}" ON "CrdtCommits" ("ProjectId")""", orphan);
+        await using var build = new NpgsqlCommand($"""
+            CREATE INDEX CONCURRENTLY "{SyncIndex}"
+                ON "CrdtCommits" ("ProjectId", "ClientId", "HybridDateTime_DateTime", "HybridDateTime_Counter", "Id")
+            """, orphan);
         var orphanedBuild = build.ExecuteNonQueryAsync();
         await WaitForHalfBuiltIndex();
         var pod = StartPod(CreatePod());
+        var orphanedOid = await IndexOid();
         await WaitUntil("""SELECT EXISTS (SELECT FROM pg_locks WHERE relation = '"CrdtCommits"'::regclass AND NOT granted)""");
 
         await blocker.DisposeAsync();
@@ -143,6 +172,7 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         await orphanedBuild.WaitAsync(Timeout);
         await pod.WaitAsync(Timeout);
         await AssertMigrated();
+        (await IndexOid()).Should().Be(orphanedOid, "it doesn't have to be built twice");
     }
 
     [Fact]

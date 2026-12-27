@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -37,8 +38,7 @@ public class DbStartupService : IHostedService
             .CreateLinkedTokenSource(cancellationToken, new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token)
             .Token;
         int counter = 1;
-        //only finding the database is limited to 30 seconds: a large index can take longer, and cancelling it would start it over
-        while (!await TryMigrateAndSeed(serviceScope.ServiceProvider, dbContext, cancellationToken))
+        while (!await TryConnect(dbContext.Database, timeoutToken))
         {
             timeoutToken.ThrowIfCancellationRequested();
             _logger.LogInformation("Waiting for database connection... {Counter}", counter);
@@ -46,25 +46,31 @@ public class DbStartupService : IHostedService
             await Task.Delay(TimeSpan.FromSeconds(counter), cancellationToken);
         }
 
+        //without the 30 second limit: a large index can take longer, and cancelling it would start it over
+        await MigrateAndSeedOneAtATime(serviceScope.ServiceProvider, dbContext.Database, cancellationToken);
+
         MigrateExecuted = true;
         var elapsedTime = Stopwatch.GetElapsedTime(startTime);
         _logger.LogInformation($"Migrations applied successfully ({elapsedTime.TotalSeconds:F3} sec)");
     }
 
-    private async Task<bool> TryMigrateAndSeed(IServiceProvider services, DbContext dbContext, CancellationToken cancellationToken)
+    /// <summary>Opens the connection, and creates the database if it doesn't exist yet</summary>
+    private static async Task<bool> TryConnect(DatabaseFacade database, CancellationToken cancellationToken)
     {
         try
         {
-
-            // there's a method to check if we can connect, but that won't work when the database is not created yet.
-            await MigrateAndSeedOneAtATime(services, dbContext.Database, cancellationToken);
+            try
+            {
+                await database.OpenConnectionAsync(cancellationToken);
+            }
+            catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.InvalidCatalogName)
+            {
+                await database.GetService<IRelationalDatabaseCreator>().CreateAsync(cancellationToken);
+                await database.OpenConnectionAsync(cancellationToken);
+            }
             return true;
         }
         //copied from NpgsqlDatabaseCreator.Exists
-        catch (PostgresException e) when (e is { SqlState: "3D000" })
-        {
-            return false;
-        }
         catch (NpgsqlException e) when (e.InnerException is IOException
         {
             InnerException: SocketException
@@ -83,22 +89,11 @@ public class DbStartupService : IHostedService
 
     /// <summary>
     /// EF's own migration lock ends with its transaction, so it doesn't cover migrations that can't run in one, like
-    /// CREATE INDEX CONCURRENTLY. Several pods can start together, so they take turns with a lock that lasts as long as the connection.
+    /// CREATE INDEX CONCURRENTLY. Several pods can start together, so they take turns with a lock
+    /// that lasts as long as the connection, which has to be open already.
     /// </summary>
     private async Task MigrateAndSeedOneAtATime(IServiceProvider services, DatabaseFacade database, CancellationToken cancellationToken)
     {
-        try
-        {
-            await database.OpenConnectionAsync(cancellationToken);
-        }
-        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.InvalidCatalogName)
-        {
-            //creates the database, so there's nothing to lock yet
-            await database.MigrateAsync(cancellationToken);
-            await Seed(services, cancellationToken);
-            return;
-        }
-
         var commandTimeout = database.GetCommandTimeout();
         try
         {
