@@ -767,6 +767,41 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("A#t(a1#ta:ea+pa) C(b1:eb+pb c1) D() C>A D~a1");
     }
 
+    /// <summary>D is a variant of A and of C. When B went into C, with A in it by then, both links said the same</summary>
+    [Fact]
+    public async Task Undo_BringsBackALink_ThatALaterMergeDropped()
+    {
+        await devices.Ann.Commit(devices.Now(), new AddVariantChange(Id("D~A"), Id("D"), Id("A")), new AddVariantChange(Id("D~C"), Id("D"), Id("C")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("B", "C"));
+        (await Result()).Should().Be("C#t(a1#ta:ea+pa b1:eb+pb) D() D~C D~a1");
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) C(b1:eb+pb) D() C>A D~A D~C D~a1");
+    }
+
+    /// <summary>C was in B once and had the same publication, but that merge was undone and C deleted</summary>
+    [Fact]
+    public async Task Undo_TakesThePublicationAway_ThatAWordHadWhoseMergeWasUndone()
+    {
+        var publication = new Publication { Id = Id("publication"), Name = { { "en", "publication" } } };
+        await devices.Ann.Commit(devices.Now(), new CreatePublicationChange(publication.Id, publication.Name),
+            new AddPublicationChange(Id("A"), publication), new AddPublicationChange(Id("C"), publication));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("C", "B"));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("C")));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("C")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be("A[publication]#t(a1#ta:ea+pa) B(b1:eb+pb) D() D~a1");
+    }
+
     /// <summary>Ann undoes the merge before she gets the picture that brings a1 back</summary>
     [Fact]
     public async Task Undo_BeforeAPictureArrives_ThatBringsAMeaningBack()
