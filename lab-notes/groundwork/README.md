@@ -3,7 +3,7 @@
 Rehearsal, never merged. Branch `claude/lab-groundwork-together` = #267 at 8adbb9d83 (contains #257, #244, #130 and Harmony PRs 4, 13, 14, 15, 16)
 + #180 at 18c84a530 (with #159 and #161) + #123 at ed1f779e9
 + #269 at fd68cbde0 (links to senses that an app can't read; since December 27, after the results below unless they say so). Develop is a4187395b.
-+ #271 at a3c564fcb (the sync status doesn't wait for a rebuild; since December 27, after the results below unless they say so).
++ #271 at 6e4c8b4da (the sync status doesn't wait for a rebuild; since December 27, after the results below unless they say so).
 
 **Result: the set works as one piece. No fault was found that comes from the combination, and no product code had to change.**
 
@@ -13,6 +13,7 @@ Rehearsal, never merged. Branch `claude/lab-groundwork-together` = #267 at 8adbb
 | #180: `SyncHostedService.cs`, `MergeRoutes.cs`, `CrdtFwdataProjectSyncService.cs` | As in #267's description and `resolution-with-180.patch`: finish a merge that FieldWorks already has, then look for skipped changes, then media, then the merge. `ThrowIfNeeded` comes before `beforeSave()`, so a refused merge is never recorded. The route checks after its reservation |
 | #180: `UnreadableChangeTests.cs` (no textual conflict) | The patch has an older copy of this file. Take #267's file, and only change the route's parameters and the end of `AChangeThatArrivesDuringTheMergeStopsIt`. Otherwise two of #267's newest assertions get lost |
 | #271: a comment in `MergeRoutes.SyncHarmonyProject` | #180's reservation, #271's comment |
+| #271 with #267, no conflict but no build: `MergeRoutes` needs `using SIL.Harmony` again | Added |
 | #123: `SyncTests.cs` | Both sides added tests at the same place, both stay |
 
 `claude/everything` has #180, #123 and #257 but not #267, so it has no solution for the guard to compare with. Its other parts of these files agree.
