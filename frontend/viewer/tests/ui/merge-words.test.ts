@@ -39,8 +39,11 @@ async function openEntry(page: Page, id: string) {
     history.pushState({}, '', `/testing/project-view/browse?entryId=${id}&entryOpen=true`);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }, id);
-  await expect(page.getByRole('heading', {name: 'kalumba'})).toBeVisible();
+  await expect(openWord(page)).toContainText('kalumba');
 }
+
+/** The open word's own heading: the list has headings too */
+const openWord = (page: Page) => page.locator('header h2');
 
 function getEntry(page: Page, id: string): Promise<IEntry | undefined> {
   return page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), id);
@@ -90,7 +93,7 @@ test('merges a duplicate, combines the same meaning, and undoes it', async ({pag
 
   await page.getByRole('button', {name: 'Undo'}).click();
   await expect.poll(async () => [await getEntry(page, STAYS), await getEntry(page, GOES)]).toEqual(before);
-  await expect(page.getByRole('heading', {name: 'kalumba₂'}).or(page.getByRole('heading', {name: 'kalumba'})).first()).toBeVisible();
+  await expect(openWord(page)).toHaveAttribute('title', 'kalumba₂');
 });
 
 test('lists what is lost, and swaps the two', async ({page}) => {
@@ -131,8 +134,11 @@ test('works with the keyboard only', async ({page}) => {
   await page.keyboard.press('Enter');
   const item = page.getByRole('menuitem', {name: 'Merge with...'});
   await expect(item).toBeVisible();
-  for (let i = 0; i < 6 && !await item.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('ArrowDown');
-  await expect(item).toBeFocused();
+  // The menu moves the focus a moment after the key
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown');
+    await expect(item).toBeFocused({timeout: 300});
+  }).toPass({timeout: 10_000});
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog').getByRole('textbox')).toBeFocused();
   await expect(candidates(page).filter({hasText: 'beginner'})).toBeVisible();
@@ -236,7 +242,7 @@ test.describe('when something changes meanwhile', () => {
       window.dispatchEvent(new PopStateEvent('popstate'));
     }, [STAYS, GOES]);
     await page.getByTestId('merged-entry-alert').getByRole('button', {name: 'Go to kalumba₁'}).click();
-    await expect(page.getByRole('heading', {name: 'kalumba'})).toBeVisible();
+    await expect(openWord(page)).toHaveAttribute('title', 'kalumba₁');
     await expect(page.getByTestId('merged-entry-alert')).toBeHidden();
   });
 });
