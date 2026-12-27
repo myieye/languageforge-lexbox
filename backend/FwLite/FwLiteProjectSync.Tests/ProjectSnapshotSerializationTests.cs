@@ -80,7 +80,7 @@ public class ProjectSnapshotSerializationTests
         var path = ProjectSnapshotService.SnapshotPath(project);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var (entry, form, oldForm, commit) = (new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "sang" } }, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        var record = new LexemeFormRecord(new() { [entry.Id] = form },
+        var record = new LexemeFormRecord(new() { [entry.Id] = form }, [oldForm],
             new() { [entry.Id] = new([new(oldForm, null), new(form, commit)], new() { [oldForm] = new() { ["en"] = "sing" } }, [commit]) });
         await ProjectSnapshotService.SaveProjectSnapshot(project, ProjectSnapshot.Empty with { Entries = [entry], LexemeForms = record });
         (await snapshotService.GetProjectSnapshot(project))!.LexemeForms.Should().BeEquivalentTo(record);

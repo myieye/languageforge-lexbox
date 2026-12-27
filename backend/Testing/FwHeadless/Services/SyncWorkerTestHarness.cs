@@ -300,7 +300,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Returns(async (IMiniLcmApi _, FwDataMiniLcmApi fwdataApi, ProjectSnapshot _, bool _, Func<LexemeFormRecord, Task>? beforeSave) =>
             {
                 RecordMerge(Sync, fwdataApi);
-                if (beforeSave is not null) await beforeSave(new([], []));
+                if (beforeSave is not null) await beforeSave(new([], [], []));
                 if (syncResult.FwdataChanges > 0) File.SetLastWriteTimeUtc(fwdataApi.Project.FilePath, DateTime.UtcNow.AddSeconds(1));
                 return syncResult;
             });

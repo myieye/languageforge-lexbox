@@ -53,7 +53,7 @@ public class SwapSyncFixture : IAsyncLifetime
     public async Task FirstSync()
     {
         await _fixture.SyncService.Import(Server, FieldWorks);
-        await SaveSnapshot(new(FieldWorks.GetLexemeFormIds(), []));
+        await SaveSnapshot(new(FieldWorks.GetLexemeFormIds(), FieldWorks.GetAllomorphIds(), []));
     }
 
     public async Task<SyncResult> SyncWithFieldWorks()
@@ -108,6 +108,9 @@ public class SwapSyncFixture : IAsyncLifetime
         public async Task Edit(Guid entryId, Action<Entry> edit) => await Save(await Open(entryId), edit);
         public Task Type(Guid entryId, string text, string ws = "en") => Edit(entryId, e => e.LexemeForm[ws] = text);
 
+        public Task Undelete(Guid entryId) =>
+            Model.AddChange(api.ProjectData.ClientId, new JsonPatchChange<Entry>(entryId, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)));
+
         /// <param name="note">Null as in an app from before the notes on lexeme form edits</param>
         public Task TypeWithNote(Guid entryId, string text, string? note) =>
             Model.AddChange(api.ProjectData.ClientId, new JsonPatchChange<Entry>(entryId, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], text)),
@@ -140,22 +143,26 @@ public class SwapSyncFixture : IAsyncLifetime
         return LexEntry(entryId).LexemeFormOA;
     }
 
-    public IMoForm AddAllomorph(Guid entryId, string text, string? french = null)
+    public IMoForm AddAllomorph(Guid entryId, string text, string? french = null, bool? isAffix = null)
     {
         IMoForm form = null!;
         InFieldWorks(() =>
         {
             var entry = LexEntry(entryId);
-            form = entry.LexemeFormOA is IMoAffixAllomorph
+            var likeLexemeForm = isAffix is null || isAffix == entry.LexemeFormOA is IMoAffixAllomorph;
+            form = isAffix ?? entry.LexemeFormOA is IMoAffixAllomorph
                 ? Cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create()
                 : Cache.ServiceLocator.GetInstance<IMoStemAllomorphFactory>().Create();
             entry.AlternateFormsOS.Add(form);
-            form.MorphTypeRA = entry.LexemeFormOA.MorphTypeRA;
+            form.MorphTypeRA = likeLexemeForm ? entry.LexemeFormOA.MorphTypeRA : MorphType(isAffix is true);
             SetText(form, text);
             if (french is not null) SetText(form, french, "fr");
         });
         return form;
     }
+
+    private IMoMorphType MorphType(bool isAffix) => Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>()
+        .GetObject(isAffix ? MoMorphTypeTags.kguidMorphSuffix : MoMorphTypeTags.kguidMorphStem);
 
     public void SetText(IMoForm form, string text, string ws = "en") =>
         InFieldWorks(() => form.Form.set_String(Cache.ServiceLocator.WritingSystemManager.Get(ws).Handle, text));
@@ -183,8 +190,7 @@ public class SwapSyncFixture : IAsyncLifetime
                 ? Cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create()
                 : Cache.ServiceLocator.GetInstance<IMoStemAllomorphFactory>().Create();
             entry.ReplaceMoForm(entry.LexemeFormOA, form);
-            form.MorphTypeRA = Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>()
-                .GetObject(toAffix ? MoMorphTypeTags.kguidMorphSuffix : MoMorphTypeTags.kguidMorphStem);
+            form.MorphTypeRA = MorphType(toAffix);
         });
         return form;
     }

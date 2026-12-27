@@ -29,7 +29,8 @@ public record LexemeFormEdit(Guid? Seen, Dictionary<Guid, LexemeFormEdit.Form> S
             var note = JsonSerializer.Deserialize<Note>(json);
             return note?.Shown?.GetValueOrDefault(entryId)?.LexemeForm is { } shown ? (note.Seen, shown) : null;
         }
-        catch (JsonException)
+        // An invalid writing system is an ArgumentException. A note that can't be read must not stop the sync.
+        catch (Exception e) when (e is JsonException or ArgumentException)
         {
             return null;
         }

@@ -387,7 +387,7 @@ public class SyncWorker(
     {
         var result = await syncService.Import(crdtApi, fwdataApi);
         logger.LogInformation("Import result, CrdtChanges: {CrdtChanges}", result.CrdtChanges);
-        var lexemeForms = new LexemeFormRecord(fwdataApi.GetLexemeFormIds(), []);
+        var lexemeForms = new LexemeFormRecord(fwdataApi.GetLexemeFormIds(), fwdataApi.GetAllomorphIds(), []);
         await fwDataFactory.CloseSavedProjectAsync(fwdataApi.Project);
         // Before the Harmony sync, which could pull changes that aren't in FwData
         await projectSnapshotService.RegenerateProjectSnapshot(crdtApi, fwdataApi.Project, keepBackup: false, lexemeForms);

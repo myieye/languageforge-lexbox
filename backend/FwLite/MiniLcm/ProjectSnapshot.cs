@@ -26,8 +26,9 @@ public record ProjectSnapshot(
 /// and entries in FW Lite don't have the id of their form.
 /// </summary>
 /// <param name="Current">The id of the lexeme form by entry id</param>
+/// <param name="Allomorphs">The ids of all other forms. One of them that is the lexeme form later was swapped in, and isn't the old one with a new id.</param>
 /// <param name="Swapped">Only entries whose lexeme form became another form since this is recorded</param>
-public record LexemeFormRecord(Dictionary<Guid, Guid> Current, Dictionary<Guid, SwappedLexemeForm> Swapped);
+public record LexemeFormRecord(Dictionary<Guid, Guid> Current, Guid[] Allomorphs, Dictionary<Guid, SwappedLexemeForm> Swapped);
 
 /// <param name="Periods">In order. The last one has the current lexeme form.</param>
 /// <param name="Texts">What FW Lite last wanted each form to be that isn't the lexeme form now, by form id</param>

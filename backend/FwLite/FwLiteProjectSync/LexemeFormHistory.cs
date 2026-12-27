@@ -20,6 +20,7 @@ internal class LexemeFormHistory
 {
     private const string LexemeFormPath = $"/{nameof(Entry.LexemeForm)}/";
     private const string MorphTypePath = $"/{nameof(Entry.MorphType)}";
+    private const string DeletedAtPath = $"/{nameof(Entry.DeletedAt)}";
 
     private sealed class Form
     {
@@ -27,8 +28,10 @@ internal class LexemeFormHistory
         public MorphTypeKind MorphType { get; set; } = MorphTypeKind.Stem;
         /// <summary>All that anyone can have seen</summary>
         public List<MultiString> Shown { get; } = [];
+        public bool HasShown(WritingSystemId ws, string text) => Shown.Any(s => s[ws] == text);
     }
 
+    private readonly LexemeFormPeriod[] _periods;
     private readonly Dictionary<Guid, Form> _forms;
     private readonly Guid _current;
     /// <summary>The paths whose value in Lite can be another one than the last that was meant for the current lexeme form</summary>
@@ -36,6 +39,7 @@ internal class LexemeFormHistory
 
     private LexemeFormHistory(LexemeFormPeriod[] periods)
     {
+        _periods = periods;
         _forms = periods.Select(p => p.FormId).Distinct().ToDictionary(id => id, _ => new Form());
         _current = periods[^1].FormId;
     }
@@ -52,11 +56,10 @@ internal class LexemeFormHistory
         var isDeleted = true;
         foreach (var (commit, change, note) in all)
         {
-            var byTime = PeriodAt(commit);
-            // The last merge that the author had seen. Ours never lacks it, but if it does, the time has to do.
-            var bySeen = note is null ? byTime
-                : note.Value.Seen is not { } seen ? periods[0]
-                : commits.TryGetValue(seen, out var seenCommit) ? PeriodAt(seenCommit) : byTime;
+            // The last merge that the author had seen. Ours never lacks it, but if it does, only the text can tell.
+            var period = note is null ? PeriodAt(commit)
+                : note.Value.Seen is not { } seen ? 0
+                : commits.TryGetValue(seen, out var seenCommit) ? PeriodAt(seenCommit) : periods.Length - 1;
             switch (change)
             {
                 case DeleteChange<Entry>:
@@ -65,19 +68,22 @@ internal class LexemeFormHistory
                 // Also restores a deleted word, with the form that the device had
                 case CreateEntryChange create when isDeleted:
                     isDeleted = false;
-                    history.Create(create, bySeen.FormId);
+                    history.Create(create, period);
+                    break;
+                case JsonPatchChange<Entry> patch when patch.PatchDocument.Operations.Any(o => o.Path == DeletedAtPath):
+                    isDeleted = false;
                     break;
                 case JsonPatchChange<Entry> patch when swapped.Restored.Contains(commit.Id):
                     history._overwritten.UnionWith(OperationsOf(patch.PatchDocument).Select(o => o.Path!));
                     break;
                 case JsonPatchChange<Entry> patch:
-                    history.Apply(patch.PatchDocument, bySeen.FormId, note?.LexemeForm);
+                    history.Apply(patch.PatchDocument, period, note?.LexemeForm);
                     break;
             }
         }
         return history;
 
-        LexemeFormPeriod PeriodAt(Commit commit) => periods.Last(p => p.FirstCommit is not { } id || commit >= commits[id]);
+        int PeriodAt(Commit commit) => Array.FindLastIndex(periods, p => p.FirstCommit is not { } id || commit >= commits[id]);
     }
 
     public MultiString LexemeForm(Guid formId) => _forms[formId].Texts;
@@ -98,10 +104,10 @@ internal class LexemeFormHistory
         return morphType == lite.MorphType && AreEqual(lexemeForm, lite.LexemeForm) ? null : (lexemeForm, morphType);
     }
 
-    private void Create(CreateEntryChange create, Guid formId)
+    private void Create(CreateEntryChange create, int period)
     {
         var texts = create.LexemeForm ?? new();
-        formId = FindForm(formId, texts, null);
+        var formId = FindForm(period, texts, form => texts.Values.Any(t => t.Value != "" && form.HasShown(t.Key, t.Value)));
         _overwritten.Clear();
         if (formId != _current)
         {
@@ -114,13 +120,13 @@ internal class LexemeFormHistory
         form.Shown.Add(form.Texts.Copy());
     }
 
-    private void Apply(JsonPatchDocument<Entry> patch, Guid formId, MultiString? shown)
+    private void Apply(JsonPatchDocument<Entry> patch, int period, MultiString? shown)
     {
         // Before any of the texts change
         var targets = OperationsOf(patch).Select(o =>
         {
             var ws = o.Path == MorphTypePath ? null : o.Path![LexemeFormPath.Length..];
-            return (Operation: o, Ws: ws, FormId: shown is null ? formId : FindForm(formId, shown, ws));
+            return (Operation: o, Ws: ws, FormId: shown is null ? _periods[period].FormId : FindForm(period, shown, form => ws is not null && form.HasShown(ws, shown[ws])));
         }).ToArray();
         foreach (var (operation, ws, target) in targets)
         {
@@ -137,22 +143,18 @@ internal class LexemeFormHistory
     private static IEnumerable<Operation<Entry>> OperationsOf(JsonPatchDocument<Entry> patch) =>
         patch.Operations.Where(o => o.Path == MorphTypePath || o.Path?.StartsWith(LexemeFormPath, StringComparison.Ordinal) is true);
 
-    /// <param name="formId">The lexeme form according to the last merge that the author had seen</param>
-    /// <param name="ws">What was changed, if that is one text</param>
-    private Guid FindForm(Guid formId, MultiString shown, string? ws)
+    /// <param name="period">The one of the last merge that the author had seen</param>
+    /// <param name="isSimilar">For when no form had all these texts. Lite can show some of two forms, until the next merge sorts out a late change of the old one.</param>
+    private Guid FindForm(int period, MultiString shown, Func<Form, bool> isSimilar)
     {
-        // An editor that was open when the swap arrived still shows the old form
-        return Find(s => AreEqual(s, shown))
-            // Lite can show texts of both forms, until the next merge sorts out a late change of the old one
-            ?? (ws is null ? null : Find(s => s[ws] == shown[ws]))
-            ?? formId;
+        // An editor that was open when the swap arrived still shows an earlier form. The author can't have seen a later one.
+        var formIds = _periods.Take(period + 1).Reverse().Select(p => p.FormId).ToArray();
+        return Find(HasShownAll) ?? Find(isSimilar) ?? formIds[0];
 
-        Guid? Find(Func<MultiString, bool> matches)
-        {
-            if (_forms[formId].Shown.Any(matches)) return formId;
-            var others = _forms.Where(f => f.Value.Shown.Any(matches)).Select(f => f.Key).ToArray();
-            return others is [var only] ? only : null;
-        }
+        Guid? Find(Func<Form, bool> matches) => formIds.Where(id => matches(_forms[id])).Select(id => (Guid?)id).FirstOrDefault();
+
+        // Not necessarily at once: a device can lack a change that is in between
+        bool HasShownAll(Form form) => form.Shown.SelectMany(s => s.Values.Keys).Union(shown.Values.Keys).All(ws => form.HasShown(ws, shown[ws]));
     }
 
     private static string TextOf(object? value) => value switch
