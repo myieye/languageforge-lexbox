@@ -175,7 +175,9 @@
             >{#if glossAndDef.definition};{/if}
           {/if}
           {#if glossAndDef.definition}
-            <span class={glossAndDef.color} lang={glossAndDef.wsId} data-ws={glossAndDef.wsId}>{glossAndDef.definition}</span>
+            <span class={glossAndDef.color} lang={glossAndDef.wsId} data-ws={glossAndDef.wsId}
+              >{glossAndDef.definition}</span
+            >
           {/if}
           <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it is deliberately an empty string with no whitespace -->
           {''}
@@ -188,7 +190,9 @@
               {@const first = j === 0}
               {@const last = j === example.sentences.length - 1}
               {#if j > 0};{/if}
-              {#if first}[{/if}<span class={sentence.color} lang={sentence.wsId} data-ws={sentence.wsId}>{sentence.text}</span>{#if last}]{/if}
+              {#if first}[{/if}<span class={sentence.color} lang={sentence.wsId} data-ws={sentence.wsId}
+                >{sentence.text}</span
+              >{#if last}]{/if}
             {/each}
           </span>
         {/each}
