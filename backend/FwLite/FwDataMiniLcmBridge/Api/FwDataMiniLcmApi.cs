@@ -1525,10 +1525,6 @@ public class FwDataMiniLcmApi(
     /// <summary>The ids of all allomorphs of all entries, without the lexeme forms</summary>
     public Guid[] GetAllomorphIds() => [.. EntriesRepository.AllInstances().SelectMany(e => e.AlternateFormsOS).Select(f => f.Guid)];
 
-    /// <summary>The texts of all allomorphs of an entry, without its lexeme form</summary>
-    public MultiString[] GetAllomorphTexts(Guid entryId) =>
-        [.. EntriesRepository.GetObject(entryId).AlternateFormsOS.Select(f => FromLcmMultiString(f.Form))];
-
     /// <summary>The texts of a lexeme form or allomorph, null if it doesn't exist</summary>
     public MultiString? GetFormText(Guid formId) =>
         FormRepository.TryGetObject(formId, out var form) ? FromLcmMultiString(form.Form) : null;
@@ -1538,12 +1534,6 @@ public class FwDataMiniLcmApi(
             "Revert form",
             Cache.ServiceLocator.ActionHandler,
             () => FormRepository.GetObject(formId).Form.SetString(this, ws, text));
-
-    /// <summary>FieldWorks keeps affixes and all other forms as different kinds of objects</summary>
-    public bool IsAffixForm(Guid formId) => FormRepository.GetObject(formId) is IMoAffixForm;
-
-    /// <inheritdoc cref="IsAffixForm"/>
-    public static bool IsAffix(MorphTypeKind morphType) => LcmHelpers.IsAffixMorphType(morphType);
 
     public Task DeleteEntry(Guid id)
     {
