@@ -84,6 +84,20 @@ public class MiniLcmJsInvokableMergeTests : IAsyncLifetime
         (await js.GetEntry(source.Id))!.Senses.Should().ContainSingle();
     }
 
+    /// <summary>The page shows them, so what isn't in the result was left out on purpose</summary>
+    [Fact]
+    public async Task CustomTexts_AreTakenAsChosen()
+    {
+        var api = new Mock<IMiniLcmApi>();
+        var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "apple" } };
+        api.Setup(a => a.GetEntry(It.IsAny<Guid>())).ReturnsAsync((Guid id) => entry with { Id = id });
+        api.Setup(a => a.MergeEntries(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IReadOnlyDictionary<Guid, Guid>>(), It.IsAny<bool>())).ReturnsAsync(entry);
+
+        await Create(api: api.Object).MergeEntries(entry with { Id = Guid.NewGuid() }, entry, entry, []);
+
+        api.Verify(a => a.MergeEntries(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IReadOnlyDictionary<Guid, Guid>>(), true));
+    }
+
     /// <summary>So that the history offers to undo only the last one</summary>
     [Fact]
     public async Task KnowsWhichOfTwoMergesIsTheLastOne()
