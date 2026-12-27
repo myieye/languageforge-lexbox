@@ -242,6 +242,8 @@ public class UnreadableChangeTests : IAsyncLifetime
         var onLexbox = Guid.NewGuid();
         _lexbox.Receive(CurrentVersion, (onLexbox, $$"""{"$type":"CreateEntryChange","lexemeForm":{"en":"from an app"},"entityId":"{{onLexbox}}"}"""));
         await ShouldHaveStopped(await Sync());
+        // this one would send what the last one wrote to the server's own copy
+        await ShouldHaveStopped(await Sync());
         _lexbox.Count.Should().Be(commits + 1, "nothing of FieldWorks was sent");
 
         Deploy();
