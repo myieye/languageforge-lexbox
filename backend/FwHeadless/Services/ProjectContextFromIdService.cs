@@ -1,7 +1,12 @@
 using LcmCrdt;
 using LcmCrdt.Project;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
+using SIL.Harmony;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
 
 namespace FwHeadless.Services;
 
@@ -39,6 +44,34 @@ public class ProjectContextFromIdService(IOptions<FwHeadlessConfig> config, IPro
         var projectCode = await projectLookupService.GetProjectCode(projectId);
         if (projectCode is null || !config.Value.IsHeadlessHarmonyProjectReady(projectCode, projectId)) return null;
         return new CrdtProject("crdt", config.Value.GetCrdtFile(projectCode, projectId), projectDataCache);
+    }
+}
+
+public record LocalCommits(int Count, DateTimeOffset? LastDate)
+{
+    /// <summary>
+    /// Reads them without opening the project, so without waiting for its rebuild or starting one. They are the same before and after it.
+    /// </summary>
+    /// <returns>null if there is no database any more</returns>
+    public static async Task<LocalCommits?> Read(CrdtProject project, IOptions<HarmonyConfig> harmonyConfig)
+    {
+        // Never creates the file: a sync would take an empty one for the project and fail. Never from the pool: that can still
+        // have a connection to the deleted database of a project that was synced again since.
+        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = project.DbPath, Mode = SqliteOpenMode.ReadWrite, Pooling = false
+        }.ConnectionString);
+        try
+        {
+            await connection.OpenAsync();
+        }
+        catch (SqliteException) when (!File.Exists(project.DbPath))
+        {
+            return null;
+        }
+        await using var dbContext = new LcmCrdtDbContext(new DbContextOptionsBuilder<LcmCrdtDbContext>().UseSqlite(connection).Options, harmonyConfig);
+        var commits = dbContext.Set<Commit>();
+        return new(await commits.CountAsync(), await commits.MaxAsync(c => (DateTimeOffset?)c.HybridDateTime.DateTime));
     }
 }
 

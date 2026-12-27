@@ -15,13 +15,17 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using MiniLcm.Models;
 using Moq;
+using SIL.Harmony.Config;
 
 namespace Testing.FwHeadless;
 
@@ -41,6 +45,7 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
     private int _commits;
     private DateTimeOffset _lastCommit;
     private SqliteConnection? _blocker;
+    private Action _whileCountingHgCommits = () => { };
 
     public async Task InitializeAsync()
     {
@@ -69,7 +74,7 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
         lookup.Setup(l => l.ProjectExists(_projectId)).ReturnsAsync(true);
         services.AddSingleton(lookup.Object);
         var sendReceive = new Mock<ISendReceiveService>();
-        sendReceive.Setup(s => s.PendingCommitCountIncoming(It.IsAny<FwDataProject>(), ProjectCode)).ReturnsAsync(3);
+        sendReceive.Setup(s => s.PendingCommitCountIncoming(It.IsAny<FwDataProject>(), ProjectCode)).Callback(() => _whileCountingHgCommits()).ReturnsAsync(3);
         services.AddSingleton(sendReceive.Object);
         services.AddSingleton(new Mock<IProjectMetadataService>().Object);
         var lexbox = new Mock<CrdtHttpSyncService>(NullLogger<CrdtHttpSyncService>.Instance, new Mock<IRefitHttpServiceFactory>().Object, new MemoryCache(new MemoryCacheOptions()));
@@ -149,6 +154,22 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
         Directory.Delete(_folder, true);
     }
 
+    private string StatusUrl => $"/api/merge/status?projectId={_projectId}";
+
+    private void DeleteDatabase()
+    {
+        foreach (var file in new[] { "", "-wal", "-shm" }) File.Delete(_crdtFile + file);
+    }
+
+    private static async Task Execute(string file, string sql)
+    {
+        await using var connection = new SqliteConnection($"Data Source={file};Pooling=False");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
     private async Task<bool> WasRebuilt()
     {
         await using var connection = new SqliteConnection($"Data Source={_crdtFile};Mode=ReadOnly;Pooling=False");
@@ -165,11 +186,79 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
     {
         if (rebuilding) await BlockTheRebuild();
 
-        var status = await _client.GetFromJsonAsync<ProjectSyncStatus>($"/api/merge/status?projectId={_projectId}");
+        var status = await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
 
         _commits.Should().BePositive();
         status.Should().Be(ProjectSyncStatus.ReadyToSync(-_commits, 3, _lastCommit, _lastHgCommit));
         (await WasRebuilt()).Should().BeFalse();
+    }
+
+    /// <summary>Otherwise the next sync takes the empty file for the project, and fails every time</summary>
+    [Fact]
+    public async Task TheStatusDoesNotBringBackADatabaseThatIsDeletedMeanwhile()
+    {
+        _whileCountingHgCommits = DeleteDatabase;
+
+        await _client.GetAsync(StatusUrl);
+
+        File.Exists(_crdtFile).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ReadingTheCommitsOfADeletedDatabaseDoesNotCreateIt()
+    {
+        DeleteDatabase();
+
+        (await LocalCommits.Read(new CrdtProject("crdt", _crdtFile), _app.Services.GetRequiredService<IOptions<HarmonyConfig>>())).Should().BeNull();
+
+        File.Exists(_crdtFile).Should().BeFalse();
+    }
+
+    /// <summary>A connection to a deleted SQLite file goes on working</summary>
+    [Fact]
+    public async Task TheStatusCountsTheCommitsOfANewDatabaseAfterTheProjectWasDeleted()
+    {
+        await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
+        var copy = _crdtFile + ".copy";
+        File.Copy(_crdtFile, copy);
+        await Execute(copy, "DELETE FROM Commits WHERE Id = (SELECT Id FROM Commits ORDER BY DateTime LIMIT 1); PRAGMA wal_checkpoint(TRUNCATE);");
+        DeleteDatabase();
+        File.Move(copy, _crdtFile);
+
+        var status = await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
+
+        status!.PendingCrdtChanges.Should().Be(-(_commits - 1));
+    }
+
+    /// <summary>So that a first sync that was stopped very early can be started again</summary>
+    [Fact]
+    public async Task TheStatusOfAProjectWithoutCommitsIsReadyToSync()
+    {
+        await Execute(_crdtFile, "DELETE FROM Commits");
+
+        var status = await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
+
+        status.Should().Be(ProjectSyncStatus.ReadyToSync(0, 3, null, _lastHgCommit));
+    }
+
+    [Fact]
+    public async Task TheStatusCountsTheCommitsOfADatabaseBeforeAllLaterMigrations()
+    {
+        DeleteDatabase();
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContextForNewDb(new CrdtProject("crdt", _crdtFile));
+            await using var dbContext = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+            await dbContext.GetService<IMigrator>().MigrateAsync(dbContext.Database.GetMigrations().First());
+        }
+        await Execute(_crdtFile, """
+            INSERT INTO Commits (Id, Hash, ParentHash, Counter, DateTime, Metadata, ClientId)
+            VALUES ('A0000000-0000-0000-0000-000000000000', '', '', 0, '2026-02-03 04:05:06', '{}', 'B0000000-0000-0000-0000-000000000000')
+            """);
+
+        var status = await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
+
+        status.Should().Be(ProjectSyncStatus.ReadyToSync(-1, 3, new DateTimeOffset(2026, 2, 3, 4, 5, 6, TimeSpan.Zero), _lastHgCommit));
     }
 
     [Fact]
@@ -179,7 +268,7 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
 
         (await _client.PostAsync($"/api/merge/execute?projectId={_projectId}", null)).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        (await _client.GetFromJsonAsync<ProjectSyncStatus>($"/api/merge/status?projectId={_projectId}")).Should().Be(ProjectSyncStatus.QueuedToSync);
+        (await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl)).Should().Be(ProjectSyncStatus.QueuedToSync);
     }
 
     [Fact]

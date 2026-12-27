@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using SIL.Harmony;
+using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 
 namespace FwHeadless.Routes;
@@ -268,13 +269,12 @@ public static class MergeRoutes
     }
 
     static async Task<Results<Ok<ProjectSyncStatus>, NotFound>> GetMergeStatus(
-        CurrentProjectService projectContext,
         ProjectContextFromIdService projectContextFromId,
         IProjectLookupService projectLookupService,
         ISendReceiveService srService,
         IOptions<FwHeadlessConfig> config,
         ISyncJobStatusService syncJobStatusService,
-        IServiceProvider services,
+        IOptions<HarmonyConfig> harmonyConfig,
         LexBoxDbContext lexBoxDb,
         SyncHostedService syncHostedService,
         Guid projectId)
@@ -285,7 +285,9 @@ public static class MergeRoutes
         if (jobStatus == SyncJobStatus.Running) return TypedResults.Ok(ProjectSyncStatus.Syncing);
         if (syncHostedService.IsJobQueuedOrRunning(projectId)) return TypedResults.Ok(ProjectSyncStatus.QueuedToSync);
         var project = await projectContextFromId.FindCrdtProject(projectId);
-        if (project is null)
+        // Before the server's, so that commits that arrive in between count as pending
+        var localCrdtCommits = project is null ? null : await LocalCommits.Read(project, harmonyConfig);
+        if (localCrdtCommits is null)
         {
             // 404 only means "project doesn't exist"; if we don't know the status, then it hasn't synced before and is therefore ready to sync
             if (await projectLookupService.ProjectExists(projectId))
@@ -310,16 +312,11 @@ public static class MergeRoutes
         var pendingHgCommits = srService.PendingCommitCountIncoming(fwDataProject, lexboxProject.Code); // NOT awaited here so that this long-running task can run in parallel with others
 
         var crdtCommitsOnServer = await lexBoxDb.Set<ServerCommit>().CountAsync(c => c.ProjectId == projectId);
-        // Without opening the project, so that nobody waits for a rebuild just to see what's new. The commits are the same before and after it.
-        projectContext.SetupProjectContextForNewDb(project);
-        await using var lcmCrdtDbContext = await services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
-        var localCrdtCommits = await lcmCrdtDbContext.Set<Commit>().CountAsync();
-        var pendingCrdtCommits = crdtCommitsOnServer - localCrdtCommits;
+        var pendingCrdtCommits = crdtCommitsOnServer - localCrdtCommits.Count;
 
-        var lastCrdtCommitDate = await lcmCrdtDbContext.Set<Commit>().MaxAsync(commit => commit.HybridDateTime.DateTime);
         var lastHgCommitDate = lexboxProject.LastCommit;
 
-        return TypedResults.Ok(ProjectSyncStatus.ReadyToSync(pendingCrdtCommits, await pendingHgCommits, lastCrdtCommitDate, lastHgCommitDate));
+        return TypedResults.Ok(ProjectSyncStatus.ReadyToSync(pendingCrdtCommits, await pendingHgCommits, localCrdtCommits.LastDate, lastHgCommitDate));
     }
 
     static async Task<SyncJobResult> AwaitSyncFinished(
