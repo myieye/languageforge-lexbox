@@ -242,7 +242,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
         });
         inMemoryLexboxApi.#sync = true;
         await projectContext.refetchFeatures();
-        inMemoryLexboxApi.#projectEventBus.notifySync(state.status);
+        if (state.status) inMemoryLexboxApi.#projectEventBus.notifySync(state.status);
       },
     };
 

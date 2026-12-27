@@ -224,6 +224,7 @@ msgstr "{0} Serveur"
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr ""
 
+#: src/project/ProjectSidebar.svelte
 #: src/project/sync/UnsentChanges.svelte
 msgid "{num, plural, one {# change on this device hasn't been sent yet.} other {# changes on this device haven't been sent yet.}}"
 msgstr ""
@@ -1048,11 +1049,7 @@ msgstr "Auteur :"
 msgid "Auto"
 msgstr "Auto"
 
-#. Status indicator
 #: src/project/sync/FwLiteSyncView.svelte
-msgid "Auto syncing"
-msgstr "Synchronisation automatique"
-
 #: src/project/sync/SyncMethodList.svelte
 msgid "Auto syncing. Last sync: #"
 msgstr ""
@@ -2584,11 +2581,6 @@ msgstr "Égale à"
 msgid "Error checking for updates: {0}"
 msgstr "Erreur lors de la recherche de mises à jour : {0}"
 
-#. Error notification
-#: src/project/ProjectSidebar.svelte
-msgid "Error getting sync status"
-msgstr "Erreur dans l'obtention de l'état de la synchronisation"
-
 #: src/project/tasks/TaskView.svelte
 msgid "Every entry already has this field filled in."
 msgstr "Ce champ est déjà renseigné pour chaque entrée."
@@ -2955,6 +2947,11 @@ msgstr "Rechercher un mot..."
 #: src/project/tasks/ReviewList.svelte
 msgid "Finish"
 msgstr "Terminer"
+
+#. Under the button "Sync now" in the sync dialog, after the sync that it started. {0} = a time of day
+#: src/project/sync/FwLiteSyncView.svelte
+msgid "Finished at {0}."
+msgstr ""
 
 #: src/project/sync/FolderPicker.svelte
 msgid "Folder path"
@@ -6019,6 +6016,7 @@ msgstr "Synchroniser les modifications"
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
 msgstr "Synchronisation terminée. {0} a été appliqué à FieldWorks Classic. {1} ont été appliqués à FieldWorks Lite."
 
+#: src/project/ProjectSidebar.svelte
 #: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Sync failed"
@@ -6033,9 +6031,16 @@ msgstr "Synchroniser FieldWorks Lite et FieldWorks Classique"
 msgid "Sync FieldWorks Lite and FieldWorks Classic in Lexbox"
 msgstr ""
 
+#. Button that starts a sync with Lexbox, a nearby device or a folder
 #: src/home/OpenFromFolderItem.svelte
+#: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Sync now"
+msgstr ""
+
+#. Tooltip and screen reader text of the dot beside "Sync Changes" in the sidebar, before the first sync has a result
+#: src/project/ProjectSidebar.svelte
+msgid "Sync status unknown"
 msgstr ""
 
 #: src/project/sync/FolderSyncSection.svelte
@@ -6558,6 +6563,11 @@ msgstr "Traduction"
 msgid "Translation {0}"
 msgstr "Traduction {0}"
 
+#. Under the button "Try again" in the sync dialog, after a sync that it started failed. {0} = a time of day
+#: src/project/sync/FwLiteSyncView.svelte
+msgid "Tried at {0}. It did not work."
+msgstr ""
+
 #. Menu item for help/debug
 #: src/home/HomeView.svelte
 #: src/home/HomeView.svelte
@@ -6714,7 +6724,6 @@ msgstr "Inconnu"
 
 #. Generic error notification
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/project/ProjectSidebar.svelte
 msgid "Unknown error"
 msgstr "Erreur inconnue"
 
