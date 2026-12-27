@@ -139,4 +139,30 @@ public class LinkToUnreadableSenseTests : IAsyncLifetime
         await createEntry.Should().ThrowAsync<NotFoundException>();
         (await _fixture.DbContext.ComplexFormComponents.AnyAsync()).Should().BeFalse();
     }
+
+    /// <summary>
+    /// A sync with FieldWorks does this when FW Lite has deleted the word meanwhile, and FieldWorks has a new sense in it with a link.
+    /// Refusing the link would stop every sync.
+    /// </summary>
+    [Fact]
+    public async Task ANewSenseInADeletedEntryCanStillBeLinked()
+    {
+        await _fixture.Api.DeleteEntry(_component.Id);
+        await _fixture.Api.SubmitCreateSense(_component.Id, new Sense { Id = _senseId, Gloss = { ["en"] = "gloss" } });
+
+        await _fixture.Api.SubmitCreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexForm, _component, _senseId));
+
+        (await _fixture.Api.GetEntry(_complexForm.Id))!.Components.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnEntryCanBeCreatedWithALinkToItsOwnNewSense()
+    {
+        var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "new" }, Senses = [new Sense { Id = _senseId, Gloss = { ["en"] = "gloss" } }] };
+        entry.ComplexForms.Add(ComplexFormComponent.FromEntries(_complexForm, entry, _senseId));
+
+        await _fixture.Api.CreateEntry(entry);
+
+        (await _fixture.Api.GetEntry(_complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentSenseId.Should().Be(_senseId);
+    }
 }
