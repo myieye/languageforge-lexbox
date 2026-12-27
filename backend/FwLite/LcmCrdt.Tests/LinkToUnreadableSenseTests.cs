@@ -89,6 +89,32 @@ public class LinkToUnreadableSenseTests : IAsyncLifetime
         (await _fixture.Api.GetEntry(_complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentSenseId.Should().Be(_senseId);
     }
 
+    /// <summary>A variant link still has a foreign key for its sense, but it is stored as deleted until the sense is there</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AVariantLinkSyncsToo_AndIsThereAfterTheUpdate(bool oneSync)
+    {
+        var createsVariant = SyncedCommit.Create(_createsLink.HybridDateTime.DateTime,
+            new AddVariantChange(Guid.NewGuid(), _complexForm.Id, null, _senseId));
+        if (oneSync)
+        {
+            await Sync(_createsSense, createsVariant);
+        }
+        else
+        {
+            await Sync(_createsSense);
+            await Sync(createsVariant);
+        }
+
+        (await _fixture.Api.GetEntry(_complexForm.Id))!.VariantOf.Should().BeEmpty();
+
+        await Update();
+
+        (await _fixture.Api.GetEntry(_complexForm.Id))!.VariantOf.Should().ContainSingle().Which.MainSenseId.Should().Be(_senseId);
+        (await _fixture.Api.GetEntry(_component.Id))!.Variants.Should().ContainSingle();
+    }
+
     [Fact]
     public async Task ASenseThatIsDeletedUnreadTakesTheLinkAlongAfterTheUpdate()
     {
