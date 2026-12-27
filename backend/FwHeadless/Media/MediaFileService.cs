@@ -231,6 +231,7 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         if (dirName is not null) Directory.CreateDirectory(dirName);
         var tempFile = Path.Join(dirName, Path.GetRandomFileName());
         long fileLength;
+        string uploadedHash;
         try
         {
             await using (var writeStream = File.Open(tempFile, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite))
@@ -245,6 +246,7 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
                 throw new FileTooLarge();
             }
 
+            uploadedHash = await Sha256OfFile(tempFile);
             File.Move(tempFile, filePath, overwrite: true);
         }
         finally
@@ -256,9 +258,13 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         //commit the file to hg, otherwise a rollback caused by a merge conflict during S&R will delete the file
         await sendReceiveService.CommitFile(filePath, $"Uploaded file {Path.GetFileName(filePath)}");
 
+        //a Send/Receive of the same project resets uncommitted files when it updates, and then there was nothing to commit
+        if (!File.Exists(filePath) || await Sha256OfFile(filePath) != uploadedHash)
+            throw new IOException($"The uploaded file {mediaFile.Id} was replaced before it could be committed");
+
         mediaFile.InitializeMetadataIfNeeded(filePath);
         mediaFile.Metadata.SizeInBytes = fileLength;
-        mediaFile.Metadata.Sha256Hash = await Sha256OfFile(filePath);
+        mediaFile.Metadata.Sha256Hash = uploadedHash;
 
         //the binary is now on disk (and committed to hg): advance the revision. A pending row (0) becomes 1 on
         //its first upload and a normal, backed file; a replacement of an existing file bumps it again (2, 3, …).

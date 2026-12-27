@@ -1,0 +1,16 @@
+An empty reference made every second sync rewrite the example.
+Test: DisplayName~ExampleTests.ExampleWithAnEmptyReference_CreatedInFwLite
+Finding: SidesDiffer: Entries.Senses.ExampleSentences.Reference
+diff --git a/backend/FwLite/MiniLcm/Models/RichString.cs b/backend/FwLite/MiniLcm/Models/RichString.cs
+index b7c7d187..6e01cba2 100644
+--- a/backend/FwLite/MiniLcm/Models/RichString.cs
++++ b/backend/FwLite/MiniLcm/Models/RichString.cs
+@@ -76,7 +76,7 @@ public class RichString(ICollection<RichSpan> spans) : IEquatable<RichString>
+             var model = JsonSerializer.Deserialize<RichStringPrimitive>(ref reader, options);
+ 
+             /// Same null mapping logic as <see cref="FwDataMiniLcmApi.ToRichString"/>
+-            if (model?.Spans is null or { Count: 0 }) return null;
++            if (model?.Spans is null) return null;
+             return new RichString([..model.Spans]);
+         }
+ 

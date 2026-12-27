@@ -1,0 +1,15 @@
+"Publish In" was lost on the way into FwLite, and sync then took that for an edit and cleared it in FLEx.
+Test: DisplayName~NoEditTests.Sena3
+Finding: Damaged: FwLite Entry.PublishIn
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs
+index f80853c0..95e66baf 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs
+@@ -69,6 +69,7 @@ public class CrdtEntryApi(
+         int entryCount = 0;
+         await foreach (var entry in entries)
+         {
++            entry.PublishIn = [];
+             entryCount++;
+             changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds));
+             createdEntryIds.Add(entry.Id);

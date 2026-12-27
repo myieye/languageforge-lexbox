@@ -1,0 +1,15 @@
+Deleting a part of speech in FwLite also deleted the ones nested in it.
+Test: DisplayName~PartOfSpeechTests.PartOfSpeechWithNestedOnes_DeletedInFwLite
+Finding: Damaged: PartOfSpeech.(deleted)
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+index cb10d6f0..2d4e4aec 100644
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -363,7 +363,6 @@ public class FwDataMiniLcmApi(
+             Cache.ServiceLocator.ActionHandler,
+             () =>
+             {
+-                PromoteSubPossibilities(lcmPartOfSpeech);
+                 lcmPartOfSpeech.Delete();
+             });
+         return Task.CompletedTask;

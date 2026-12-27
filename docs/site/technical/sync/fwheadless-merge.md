@@ -159,6 +159,12 @@ ends with `UnableToSync` and says that Lexbox needs an update. FieldWorks' side 
 update brings everything over. Only an update that knows the change ends this; an admin can't unblock it. FwHeadless's log
 names the change, its commit and its model version.
 
+**A stopped Send/Receive.** LfMergeBridge first merges or updates the files in hg, and then rebuilds the project's
+`.fwdata` file from them. If FwHeadless is stopped in between, the next sync rebuilds that file before it does anything
+else. Otherwise the next Send/Receive would write the old file over what FieldWorks users have sent. The same goes for a
+Send/Receive that failed on the way. If FieldWorks users have upgraded the project to a newer data model since, such a
+project can't sync until FwHeadless supports that model.
+
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data. When FieldWorks users have upgraded
 the project to a newer data model than FwHeadless has, every Send/Receive fails until FwHeadless is updated too, or

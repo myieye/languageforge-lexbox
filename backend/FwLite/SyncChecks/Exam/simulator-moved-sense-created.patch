@@ -1,0 +1,17 @@
+Sync took a sense that was moved to another entry for a new one, and created it again there.
+Test: DisplayName~ASenseIsMoved_WhileItsOldEntryIsDeleted&DisplayName~"a", "b", "c"
+Finding: LostEdit: LexSense.(owner)
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs b/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
+index f42ae5ad0..ab853d8b4 100644
+--- a/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
++++ b/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
+@@ -43,7 +43,7 @@ public class SyncContext
+     }
+ 
+     /// <summary>Used to differentiate an add/create from what is actually a reparent</summary>
+-    public Sense? ExistedBefore(Sense sense) => _before.Senses.GetValueOrDefault(sense.Id);
++    public Sense? ExistedBefore(Sense sense) => null;
+     public ExampleSentence? ExistedBefore(ExampleSentence example) => _before.Examples.GetValueOrDefault(example.Id);
+     public Picture? ExistedBefore(Picture picture) => _before.Pictures.GetValueOrDefault(picture.Id);
+ 

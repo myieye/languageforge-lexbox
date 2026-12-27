@@ -1,0 +1,58 @@
+using SyncChecks.Checks;
+using SyncChecks.RawFwData;
+
+namespace SyncChecks.Simulator;
+
+/// <summary>Finds damage to anything in the files that nobody edited. The oracle only sees the values that <see cref="FinalState"/> reads.</summary>
+public static class UntouchedData
+{
+    // Chorus also changes it in entries that it merges and nobody edited
+    private const string DateModified = "DateModified";
+    private const string GrammaticalInfo = "MorphoSyntaxAnalyses";
+
+    // What FLEx Bridge splits the .fwdata file into for Mercurial. The .fwdata file made from them is compared, and conflict notes have tests of their own.
+    private static readonly string[] SplitFwData = ["Anthropology/", "General/", "Linguistics/", "Other/", "Scripture/", "FLExProject."];
+
+    public static IReadOnlyList<Finding> FindDamage(RawProject before, RawProject result, EditLog log)
+    {
+        var edited = log.Edits.OfType<ValueEdit>().Select(edit => edit.Field).ToHashSet();
+        var deleted = log.Edits.OfType<Deletion>().SelectMany(deletion => deletion.Contents.Append(deletion.Object)).ToHashSet();
+        // A deleted object that is back has to be complete, so it is only skipped while it is gone
+        var skipped = before.Objects.Values.Where(obj => deleted.Contains(NameOf(obj)) && !result.Objects.ContainsKey(obj.Id))
+            .SelectMany(before.WithOwned).Select(obj => obj.Id).ToHashSet();
+        var withNewGrammaticalInfo = before.Objects.Values
+            .Where(obj => obj.Class == "LexSense" && edited.Contains(new(NameOf(obj), FinalState.PartOfSpeech))).Select(obj => obj.OwnerId!).ToHashSet();
+        // The oracle judges what was added. The entry's own list of senses then differs too.
+        var created = log.Edits.OfType<Creation>().Select(creation => creation.Object).ToHashSet();
+        var added = result.Objects.Values.Where(obj => created.Contains(NameOf(obj))).ToArray();
+        var withAddedSense = added.Select(obj => obj.OwnerId!).ToHashSet();
+        skipped.UnionWith(added.SelectMany(result.WithOwned).Select(obj => obj.Id));
+        // The same goes for a sense that was moved, but not for what is in it
+        var moved = edited.Where(field => field.Name == Field.Owner).Select(field => field.Object).Except(created).ToHashSet();
+        withAddedSense.UnionWith(new[] { before, result }.SelectMany(project => project.Objects.Values).Where(obj => moved.Contains(NameOf(obj))).Select(obj => obj.OwnerId!));
+        skipped.ExceptWith(result.Objects.Values.Where(obj => moved.Contains(NameOf(obj))).Select(obj => obj.Id));
+        withNewGrammaticalInfo.UnionWith(withAddedSense);
+        return RawComparison.FindDamage(WithoutEdits(before), WithoutEdits(result));
+
+        RawProject WithoutEdits(RawProject project) => new(project.Objects.Values
+            .Where(obj => !skipped.Contains(obj.Id) && !(obj.Class == RawProject.OtherFileClass && SplitFwData.Any(obj.Id.StartsWith)) && !(obj.Class.EndsWith("Msa") && withNewGrammaticalInfo.Contains(obj.OwnerId!)))
+            .ToDictionary(obj => obj.Id, obj => obj with
+            {
+                OwnerId = moved.Contains(NameOf(obj)) ? null : obj.OwnerId,
+                Parts = obj.Parts.Where(part => !IsEdited(obj, part.Key)).ToDictionary(),
+                OwnedObjects = obj.OwnedObjects.Where(owned => !(owned.Key == "Senses" && withAddedSense.Contains(obj.Id)) && !(owned.Key == GrammaticalInfo && withNewGrammaticalInfo.Contains(obj.Id))).ToDictionary(),
+            }));
+
+        bool IsEdited(RawObject obj, PropertyPart part) => part.Property switch
+        {
+            DateModified => true,
+            GrammaticalInfo => withNewGrammaticalInfo.Contains(obj.Id),
+            "Senses" when withAddedSense.Contains(obj.Id) => true,
+            "MorphoSyntaxAnalysis" when moved.Contains(NameOf(obj)) => true,
+            "MorphoSyntaxAnalysis" or "(part of speech)" => edited.Contains(new(NameOf(obj), FinalState.PartOfSpeech)),
+            _ => edited.Contains(new(NameOf(obj), part.Property, part.WritingSystem)),
+        };
+    }
+
+    private static string NameOf(RawObject obj) => Guid.TryParse(obj.Id, out var id) ? SimulatedProject.NameOf(obj.Class, id) : obj.Id;
+}

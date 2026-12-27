@@ -1,0 +1,16 @@
+Not a past bug: if texts were equal whatever their formatting, making a word bold would never be saved or synced.
+Test: DisplayName~FullEntryInFwLiteTests.EveryText_Formatted
+Finding: EditNotSaved: Entries.Note
+diff --git a/backend/FwLite/MiniLcm/Models/RichString.cs b/backend/FwLite/MiniLcm/Models/RichString.cs
+index b7c7d1876..13480682b 100644
+--- a/backend/FwLite/MiniLcm/Models/RichString.cs
++++ b/backend/FwLite/MiniLcm/Models/RichString.cs
+@@ -95,7 +95,7 @@ public class RichString(ICollection<RichSpan> spans) : IEquatable<RichString>
+     {
+         if (other is null) return false;
+         if (ReferenceEquals(this, other)) return true;
+-        return Spans.SequenceEqual(other.Spans);
++        return GetPlainText() == other.GetPlainText();
+     }
+ 
+     public override bool Equals(object? obj)

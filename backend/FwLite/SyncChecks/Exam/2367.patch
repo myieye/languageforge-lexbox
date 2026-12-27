@@ -1,0 +1,15 @@
+Sync crashed when an entry that was edited in FLEx had been deleted in FwLite.
+Test: DisplayName~EntryTests.Entry_DeletedInFwLiteWhileEditedInFlex
+Finding: Crash: Sync: NotFoundException in CrdtEntryApi.SubmitUpdateEntry
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs
+index f80853c0..5381a82c 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs
+@@ -271,6 +271,7 @@ public class CrdtEntryApi(
+ 
+     public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update)
+     {
++        if (await GetEntry(id) is null) throw NotFoundException.ForType<Entry>(id);
+         await harmonyChangeWriter.AddChanges(update.Patch.ToChanges(id));
+     }
+ 

@@ -1,0 +1,27 @@
+FwHeadless saved the synced state before Send/Receive. When Chorus then put the FLEx project back, the next merge undid the FwLite edits everywhere.
+Test: FullyQualifiedName~ChorusTakesTheServersFlexProjectBack
+Finding: LostEdit: LexSense.Gloss
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/FwHeadless/Services/SyncHostedService.cs b/backend/FwHeadless/Services/SyncHostedService.cs
+--- a/backend/FwHeadless/Services/SyncHostedService.cs
++++ b/backend/FwHeadless/Services/SyncHostedService.cs
+@@ -337,6 +337,9 @@ public class SyncWorker(
+             result.CrdtChanges,
+             result.FwdataChanges);
+ 
++        logger.LogInformation("Regenerating project snapshot");
++        await projectSnapshotService.RegenerateProjectSnapshot(miniLcmApi, fwdataApi.Project, keepBackup: false);
++
+         if (result.FwdataChanges == 0)
+         {
+             logger.LogInformation("No Send/Receive needed after CRDT sync as no FW changes were made by the sync");
+@@ -378,9 +381,6 @@ public class SyncWorker(
+         If none of the changes needed to be applied to fw (i.e. also no fw changes), those same changes were maybe/presumably already made in fw as well.
+         If the same change was made in both fwdata and crdt, no changes would be detected, but we still need that change to get into the snapshot
+         */
+-        logger.LogInformation("Regenerating project snapshot");
+-        await projectSnapshotService.RegenerateProjectSnapshot(miniLcmApi, fwdataApi.Project, keepBackup: false);
+-
+         /*
+         Push new changes to Harmony (changes that came from FW)
+         Important: we only sync the Harmony project AFTER regenerating the snapshot.
