@@ -36,6 +36,8 @@ const strip = (page: Page) => newWordDialog(page).getByRole('button', {name: /al
 async function typeWord(page: Page, form: string, gloss?: string): Promise<Locator> {
   await page.getByRole('button', {name: /^new( word)?$/i}).first().click();
   const dialog = newWordDialog(page);
+  // The dialog takes the focus a moment after it opens, and what is typed until then would go there
+  await expect(field(dialog, 'lexemeForm')).toBeFocused();
   await field(dialog, 'lexemeForm').fill(form);
   if (gloss) await field(dialog, 'gloss').fill(gloss);
   await strip(page).click();
@@ -224,6 +226,26 @@ test('a second try after an error does not add the meaning twice', async ({page}
   await addButton(page).click();
   await expectAtNewMeaning(page, 'scholar');
   expect((await glosses(page)).slice(4)).toEqual(['scholar']);
+});
+
+test('the word that the user opened in the list stays open when another one changes', async ({page}) => {
+  await start(page);
+  await page.evaluate(entry => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(entry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false}),
+    word('0b6e4c5a-0000-4000-8000-000000000014', 'kalumbo', ['calabash']));
+  const dialog = await typeWord(page, 'kalumb', 'student');
+  const rows = dialog.locator('li > button');
+  const first = rows.first(), second = rows.nth(1);
+  await expect(first).toHaveAttribute('aria-expanded', 'true');
+  await second.click();
+  await expect(second).toHaveAttribute('aria-expanded', 'true');
+  const id = (await first.innerText()).includes('kalumba') ? WORD : '0b6e4c5a-0000-4000-8000-000000000014';
+  await page.evaluate(async id => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const sense = (await api.getEntry(id))!.senses[0];
+    await api.updateSense(id, sense, {...sense, gloss: {en: 'changed elsewhere'}});
+  }, id);
+  await expect(first).toContainText('changed elsewhere');
+  await expect(second).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('says where the first try added the meaning when another word is picked for the second', async ({page}) => {

@@ -28,7 +28,8 @@ test.beforeEach(async ({page}) => {
 
 async function openDialog(page: Page) {
   await page.getByRole('button', {name: /^new( word)?$/i}).first().click();
-  await expect(dialog(page)).toBeVisible();
+  // The dialog takes the focus a moment after it opens, and what is typed until then would go there
+  await expect(field(dialog(page), 'lexemeForm')).toBeFocused();
 }
 
 async function showDuplicates(page: Page) {
