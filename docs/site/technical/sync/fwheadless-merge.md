@@ -97,5 +97,8 @@ immediately, before *and* after the merge. A blocked project is refused at the t
 checked again when its queued job starts. Only an admin can unblock it (or block a project by hand); there's no
 button for it.
 
+**Changes from a newer app.** If FwHeadless knows a kind of change but can't read what is in it, the job fails before the
+merge. An app can skip such a change until it's updated, but here the merge would undo in FieldWorks what the change did.
+
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data.

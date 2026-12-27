@@ -285,6 +285,8 @@ To debug a sync bug: reproduce it in `FwLiteProjectSync.Tests/`, then run a dry-
 
 3. Add test in `LcmCrdt.Tests/Changes/UseChangesTests.cs`
 
+**A new value in a fixed list** (an enum that a change can hold), or any other content that released apps can't read, also needs a new model version. It must list every change type that can hold the value, patches included: without the version, older apps stop syncing; an unlisted type is never applied on them after their update. `FixedListsInChangesTests` fails when an enum changes. FwHeadless stops syncing a project with a change it can't read (skipping it could delete data in FieldWorks), so deploy it before the apps.
+
 ### ⚠️ JSON Serialization Rules
 
 Constructor parameter names **must match** property names (camelCase → PascalCase):
