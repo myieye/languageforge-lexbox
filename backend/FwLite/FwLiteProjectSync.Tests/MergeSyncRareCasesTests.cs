@@ -31,6 +31,27 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
         (await SyncTwice()).Should().Be("B(b1:eb) C(c1:ec) N(n1:en a1:ea a2 b2)");
     }
 
+    [Theory, InlineData("b1"), InlineData("n1")]
+    public async Task CombinedWithAMeaning_InAWordThatLiteDeleted(string into)
+    {
+        await AddSense(FwData, "B", Sense("n1", "en"));
+        MergeInFieldWorks("A", "B", ("a1", into));
+        await Crdt.DeleteEntry(Id("B"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea a2) C(c1:ec)");
+    }
+
+    /// <summary>Without the merge of the words</summary>
+    [Theory, InlineData("b1"), InlineData("n1")]
+    public async Task OnlyTheMeaningWasCombined_InAWordThatLiteDeleted(string into)
+    {
+        await AddSense(FwData, "B", Sense("n1", "en"));
+        FwData.Do(() => LexSense(into).MergeObject(LexSense("a1"), true));
+        await Crdt.DeleteEntry(Id("B"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea a2) C(c1:ec)");
+    }
+
     /// <summary>The combined meaning was only in Lite, so the last snapshot doesn't know it</summary>
     [Fact]
     public async Task FieldWorksDeletedAMeaning_IntoWhichANewOneWasCombined()
