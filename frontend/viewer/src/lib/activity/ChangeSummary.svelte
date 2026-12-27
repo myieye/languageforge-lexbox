@@ -215,7 +215,7 @@
   {:else if fact.entity === 'example' && (entry || sense?.label || sense?.number)}{$t`Deleted ${entityNoun('example')} from`}{@render qualifiedToken(sense)}
   {:else}{$t`Deleted ${entityNoun(fact.entity)}`}{/if}
 {:else if fact.kind === 'mergeEntries'}
-  <T msg="Merged # into #" cmt="Both # are words of the dictionary: the first one is now part of the second">{#if target}{@render nameToken(target.text, target.homographNumber)}{:else}{@render noHeadword()}{/if}{#snippet second()}{#if entry}{@render entryToken(entry)}{:else}{@render noHeadword()}{/if}{/snippet}</T>
+  <T msg="Merged # into #" cmt="Both # are words of the dictionary: the first one is now part of the second">{#if target}<span class="font-semibold text-foreground">{target.text}<HomographNumber homographNumber={target.homographNumber} /></span>{:else}{@render noHeadword()}{/if}{#snippet second()}{#if entry}{@render entryToken(entry)}{:else}{@render noHeadword()}{/if}{/snippet}</T>
 {:else if fact.kind === 'reorder'}
   {#if target}{$t`Reordered ${collectionItemNoun(fact.collection)}`}{@render nameToken(target.text, target.homographNumber, true)}{:else}{$t`Reordered ${collectionNoun(fact.collection)}`}{/if}
 {:else if fact.kind === 'moveSense'}
