@@ -105,8 +105,8 @@
 
   /** Typed when the entry was gone. In a merged one it waits for "Undo merge"; for a deleted one, autosave says that it isn't saved. */
   let unsent = $state.raw<Edit<ReadonlyDeep<IEntry>>[]>([]);
-  function sendUnsent() {
-    if (merged.state === 'merged') return;
+  function sendUnsent(isBack = false) {
+    if (merged.state === 'merged' && !isBack) return;
     const edits = unsent;
     unsent = [];
     edits.forEach(({before, after}) => autosave.save(before, after));
@@ -178,6 +178,7 @@
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
     if (id !== entryId || thisLoad !== lastLoad) return;
     if (!refreshed && entry?.id === id) deleted = true; // merged elsewhere, which can arrive as an edit
+    if (refreshed && !undoingMerge) sendUnsent(true); // someone else undid the merge
     if (!refreshed || autosave.hasUnsaved(id)) return;
     // A field that was removed never says that its composition ended
     refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
@@ -235,7 +236,18 @@
     if (id === entryId) setEntry(restored);
   }
 
+  // Saves what was typed itself
+  let undoingMerge = false;
   async function undoMerge() {
+    undoingMerge = true;
+    try {
+      await undoMergeAndSave();
+    } finally {
+      undoingMerge = false;
+    }
+  }
+
+  async function undoMergeAndSave() {
     const id = entryId;
     const before = shownSnapshot as IEntry | undefined;
     const onScreen = entry && $state.snapshot(entry);

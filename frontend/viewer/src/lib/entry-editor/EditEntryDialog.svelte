@@ -67,6 +67,8 @@
   // Another window or a sync can take the word away while this is open. Then nothing is saved to it any more.
   let gone = $state(false);
   let mergedInto = $state.raw<{entry?: IEntry}>();
+  /** Something was typed that can't be saved any more */
+  let unsaved = $state(false);
   watch([() => entryId, () => open], () => {
     gone = false;
     mergedInto = undefined;
@@ -84,6 +86,9 @@
     if (id !== entryId) return;
     gone = !exists;
     mergedInto = merged;
+    if (!gone) return;
+    editor?.commitFields();
+    unsaved = currentMode === 'edit' && !!entry && !!saved && !same(saved, $state.snapshot(entry));
   }
 
   let editor = $state<EntryEditor>();
@@ -131,7 +136,7 @@
       Loading...
     {:else if entry}
       {#if mergedInto}
-        <MergedEntryAlert into={mergedInto.entry} onundo={undoMerge} />
+        <MergedEntryAlert into={mergedInto.entry} {unsaved} onundo={undoMerge} />
       {:else if gone}
         <Alert.Root variant="destructive">
           <Icon icon="i-mdi-alert-circle" />
