@@ -77,6 +77,10 @@ describe('planMerge', () => {
   it('can not join recordings', () => {
     const plan = planMerge(entry('a', {citationForm: {'seh-Zxxx-x-audio': 'a.wav'}}), entry('b', {citationForm: {'seh-Zxxx-x-audio': 'b.wav'}}));
     expect(plan.conflicts).toMatchObject([{both: undefined, keep: 'target'}]);
+    const recording = (id: string) => entry(id, {note: {'en-Zxxx-x-audio': rich(`${id}.wav`)}, senses: [sense(`${id}1`, '', {gloss: {'en-Zxxx-x-audio': `${id}.wav`}})]});
+    const {conflicts, dropped} = planMerge(recording('a'), recording('b'), {groups: [['a1', 'b1']], choices: {'entry|note|en-Zxxx-x-audio': 'both'}});
+    expect(conflicts).toMatchObject([{field: 'note', both: undefined, keep: 'target'}, {field: 'gloss', both: undefined, keep: 'target'}]);
+    expect(dropped.map(({source}) => source)).toEqual(['b.wav', 'b.wav']);
   });
 
   it('asks which morph type to keep, and prefers a known one', () => {

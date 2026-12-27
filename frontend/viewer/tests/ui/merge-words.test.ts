@@ -108,7 +108,8 @@ test('lists what is lost, and swaps the two', async ({page}) => {
   await page.getByRole('button', {name: "2 things won't be kept"}).click();
   const lost = page.getByTestId('merge-lost');
   await expect(page.getByRole('heading', {name: "Won't be kept"})).toBeFocused();
-  await expect(lost).toContainText('karumba');
+  // Not the value that stays
+  await expect(lost.locator('.line-through')).toHaveText(['karumba']);
   await expect(lost).toContainText('The link between');
   await lost.getByRole('button', {name: 'Change Word'}).click();
   await expect(page.getByRole('radio', {checked: true}).first()).toBeFocused();
@@ -164,7 +165,65 @@ async function tabTo(page: Page, target: ReturnType<Page['getByRole']>) {
   await expect(target).toBeFocused();
 }
 
+/** Without the picker, which wouldn't offer some of them */
+async function goToMerge(page: Page, id: string, otherId: string) {
+  await page.evaluate(([id, otherId]) => {
+    history.pushState({}, '', `/testing/project-view/merge?entryId=${id}&otherId=${otherId}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, [id, otherId]);
+}
+
+test('refuses a stem and an affix, and words that are linked through others', async ({page}) => {
+  const [stays, goes, affix] = words();
+  // GOES is a part of 'between1', that one of 'between2', and that one of STAYS
+  const ids = [GOES, '0b6e4c5a-0000-4000-8000-000000000004', '0b6e4c5a-0000-4000-8000-000000000005', STAYS];
+  const links = ids.slice(1).map((id, i) => ({id: `link${i}`, complexFormEntryId: id, componentEntryId: ids[i]}));
+  const linked = (entry: IEntry): IEntry => ({...entry, components: links.filter(l => l.complexFormEntryId === entry.id), complexForms: links.filter(l => l.componentEntryId === entry.id)});
+  await start(page, [stays, goes, word(ids[1], 'between1', []), word(ids[2], 'between2', [])].map(linked).concat(affix));
+
+  await goToMerge(page, STAYS, AFFIX);
+  await expect(page.getByTestId('merge-problem')).toContainText('One is a stem and the other an affix');
+  // Until the links are checked, the button is disabled anyway
+  await page.waitForTimeout(2000);
+  await expect(mergeButton(page)).toBeDisabled();
+  await goToMerge(page, STAYS, GOES);
+  await expect(page.getByTestId('merge-problem')).toContainText('linked to the other through another word');
+  await expect(mergeButton(page)).toBeDisabled();
+});
+
 test.describe('when something changes meanwhile', () => {
+  test('text typed right before is part of the merge, also when saving it is slow', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const update = api.updateEntry.bind(api);
+      api.updateEntry = async (...args) => {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        return update(...args);
+      };
+    });
+    await page.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await openPicker(page);
+    await candidates(page).filter({hasText: 'beginner'}).click();
+    await expect(page.getByTestId('merge-preview')).toContainText('Check the tone.; Ask again. Soon.');
+    await expect(page.getByTestId('merge-changed')).toBeHidden();
+  });
+
+  test('says so when the word is still there, because somebody added something', async ({page}) => {
+    await start(page);
+    await openMerge(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      api.mergeEntries = (_source, target) => Promise.resolve(target);
+    });
+    await mergeButton(page).click();
+    await expect(page.getByText('kalumba₂ is still there, because something was added to it.')).toBeVisible();
+    await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeHidden();
+  });
+
   test('a word that was edited after the page opened is shown again before anything is saved', async ({page}) => {
     await start(page);
     await openMerge(page);
@@ -266,7 +325,14 @@ test('is not offered when it is switched off or the project is read-only', async
     await expect(page.getByRole('menuitem').first()).toBeVisible();
     await expect(page.getByRole('menuitem', {name: 'Merge with...'})).toBeHidden();
     await page.keyboard.press('Escape');
-    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setMerging(true));
+    await goToMerge(page, GOES, STAYS);
+    await expect(page.getByText('Unknown route')).toBeVisible();
+    await expect(mergeButton(page)).toBeHidden();
+    await openEntry(page, GOES);
+    await page.evaluate(async () => {
+      await window.__PLAYWRIGHT_UTILS__.setWrite(true);
+      await window.__PLAYWRIGHT_UTILS__.setMerging(true);
+    });
   }
 });
 
