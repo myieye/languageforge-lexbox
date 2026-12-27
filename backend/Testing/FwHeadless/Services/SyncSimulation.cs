@@ -221,6 +221,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     public async ValueTask DisposeAsync()
     {
+        Hub.Forget();
         if (_lexboxServices is not null) await _lexboxServices.DisposeAsync();
         if (_fieldWorksServices is not null) await _fieldWorksServices.DisposeAsync();
         // Pooled connections keep the files open. Release just those, because ClearAllPools breaks tests that run in parallel.

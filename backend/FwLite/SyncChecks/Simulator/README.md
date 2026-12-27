@@ -128,6 +128,16 @@ SYNC_CHECKS_MERGE_SEEDS=1-10 dotnet test backend/FwLite/SyncChecks/Simulator/Syn
 
 It prints what they did, but doesn't shorten it. It leaves out what is known to go wrong: deleting whole entries in FW Lite during a merge, parts of speech, and FLEx users moving senses to other entries. Two items with the same position (`EqualOrder`) aren't reported.
 
+## Random merges and the recovery
+
+`RandomMergeRecoveryTests` runs the random merges, undos and edits of `RandomMergeSyncTests` through the real `SyncWorker` and `PendingMergeService`. It stops many of the syncs: after any number of writes, at any step between recording the merge and replacing the snapshot, in any step of a Send/Receive, or because Lexbox is gone. Both sides may edit while that sync runs, and before the next one. Between syncs, FwHeadless may start, sync only with Lexbox, or lose its repository. In the end nothing may be lost, both sides must be the same, and the next sync must have nothing to do.
+
+```sh
+MERGE_RECOVERY_SEEDS=100-139 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~RandomMergeRecovery"
+```
+
+Send/Receive is `FakeHgHub` here, because the real one would take minutes for each seed. It doesn't merge like Chorus. So while FwHeadless has a merge that FieldWorks users can't get yet, they edit only words which that merge doesn't touch. `KilledMergeScenarios` covers the real Send/Receive.
+
 ## Not covered yet
 
 - Requests of FwHeadless that never reach Lexbox, and answers to it that get lost

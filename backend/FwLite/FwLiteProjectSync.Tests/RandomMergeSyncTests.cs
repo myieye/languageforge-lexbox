@@ -27,6 +27,11 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
     [InlineData(3)]
     public Task NothingIsLost(int seed) => Run(seed, withKills: false, withDeletes: false);
 
+    // Here a killed sync leaves FieldWorks saved and the old snapshot, and the next sync just runs. No product does that: FwHeadless finishes
+    // or forgets a stopped sync first, and RandomMergeRecoveryTests runs the same kind of histories that way.
+    // Known failures, with MERGE_SYNC_HISTORIES=20: seed 4 history 13, seed 5 history 7, and seed 314 history 6.
+    // The next sync takes what the killed one saved to FieldWorks for edits made there. If Lite has undone a merge since, the word is deleted
+    // again, with what the merge had left out or combined. A picture added to a word that the killed sync created is lost.
     [Theory]
     [InlineData(4)]
     [InlineData(5)]

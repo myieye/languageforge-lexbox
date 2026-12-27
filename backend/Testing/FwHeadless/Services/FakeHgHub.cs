@@ -71,6 +71,15 @@ internal sealed class FakeHgHub : ISendReceiveService
 
     public string ServerFwData => _serverHead.FwData;
 
+    /// <summary>Each revision is 10 MB, and mocks keep this object alive</summary>
+    public void Forget()
+    {
+        _server.Clear();
+        _local.Clear();
+        _workingCopy = null;
+        _serverHead = NewRevision("", "forgotten");
+    }
+
     /// <summary>A FieldWorks user changes the project and does a Send/Receive</summary>
     public void EditInFieldWorks(Func<string, string> edit)
     {
