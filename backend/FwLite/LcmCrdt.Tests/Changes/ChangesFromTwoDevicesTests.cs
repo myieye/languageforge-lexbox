@@ -1,4 +1,5 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.ExampleSentences;
 using MiniLcm.Media;
@@ -290,4 +291,56 @@ public class ChangesFromTwoDevicesTests(MiniLcmApiFixture fixture) : IClassFixtu
 
     private async Task<string[]> GetCaptions(Entry entry) =>
         [.. (await GetSense(entry)).Pictures.Select(p => p.Caption["en"].GetPlainText())];
+
+    [Fact]
+    public async Task ACommentOnAThreadThatWasDeletedMeanwhile_IsDeletedToo()
+    {
+        var thread = new CommentThread { Id = Guid.NewGuid(), SubjectId = Guid.NewGuid(), SubjectType = SubjectType.Entry };
+        var comment = new UserComment { Id = Guid.NewGuid(), CommentThreadId = thread.Id, Text = "too late" };
+        await Receive(new CreateCommentThreadChange(thread), new DeleteChange<CommentThread>(thread.Id));
+
+        await Receive(new CreateUserCommentChange(comment));
+
+        (await fixture.DataModel.GetLatest<UserComment>(comment.Id))!.DeletedAt.Should().NotBeNull();
+    }
+
+    /// <summary>For example one that a newer version made, with a change that this one can't read</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALinkWithAnEntryThatIsntKnown_IsDeleted(bool isTheOtherOne)
+    {
+        var (entry, unknown) = (await CreateWord(), Guid.NewGuid());
+        var (from, to) = isTheOtherOne ? (entry.Id, unknown) : (unknown, entry.Id);
+        var (component, variant) = (Guid.NewGuid(), Guid.NewGuid());
+
+        await Receive(new AddEntryComponentChange(component, 1, from, to), new AddVariantChange(variant, from, to));
+
+        (await fixture.DataModel.GetLatest<ComplexFormComponent>(component))!.DeletedAt.Should().NotBeNull();
+        (await fixture.DataModel.GetLatest<Variant>(variant))!.DeletedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task PicturesWithoutAnId_GetOneEach()
+    {
+        var entry = await CreateWord();
+
+        await Receive(Picture("one"), Picture("two"));
+
+        (await GetSense(entry)).Pictures.Select(p => p.Caption["en"].GetPlainText()).Should().Equal("one", "two");
+
+        CreateSensePictureChange Picture(string caption) => new(new Picture { MediaUri = MediaUri.NotFound, Caption = { ["en"] = new RichString(caption, "en") } }, entry.Senses[0].Id);
+    }
+
+    [Fact]
+    public async Task APictureWhoseOrderWasPatched_IsMoved()
+    {
+        var entry = await CreateWord();
+        var (senseId, first, second) = (entry.Senses[0].Id, Guid.NewGuid(), Guid.NewGuid());
+        await Receive(new CreateSensePictureChange(new Picture { Id = first, MediaUri = MediaUri.NotFound }, senseId), new CreateSensePictureChange(new Picture { Id = second, MediaUri = MediaUri.NotFound }, senseId));
+
+        await Receive(new UpdateSensePictureChange(first, senseId, new JsonPatchDocument<Picture>().Replace(p => p.Order, 100)));
+
+        (await GetSense(entry)).Pictures.Select(p => p.Id).Should().Equal(second, first);
+    }
 }

@@ -40,6 +40,17 @@ public class JsonPatchChangeTests
     }
 
     [Theory]
+    [InlineData("add", "/Senses/0")]
+    [InlineData("replace", "/Senses/0/Gloss/en")]
+    public void NewChange_ThrowsForAnyOperationWithIndexInPath(string operation, string path)
+    {
+        var patch = new JsonPatchDocument<Entry>();
+        patch.Operations.Add(new Operation<Entry>(operation, path, null, "value"));
+        var act = () => new JsonPatchChange<Entry>(Guid.NewGuid(), patch);
+        act.Should().Throw<NotSupportedException>();
+    }
+
+    [Theory]
     [InlineData("es-419")]
     [InlineData("qaa-x-minority2")]
     public async Task CanRemoveMultiStringValue_WhenWritingSystemEndsInDigit(string ws)
