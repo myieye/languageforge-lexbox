@@ -1,0 +1,468 @@
+using FwLiteProjectSync.Tests.Fixtures;
+using MiniLcm.Models;
+using SIL.LCModel;
+
+namespace FwLiteProjectSync.Tests;
+
+/// <summary>
+/// "Swap Lexeme Form with Allomorph" in FieldWorks puts another form, with its own id, in the lexeme form's place.
+/// In every test "sing" is the lexeme form and "sang" the allomorph at first.
+/// </summary>
+public class LexemeFormSwapSyncTests : IAsyncLifetime
+{
+    private readonly SwapSyncFixture _project = new();
+    private readonly Guid _entryId = Guid.NewGuid();
+    private IMoForm _sing = null!;
+    private IMoForm _sang = null!;
+    private SwapSyncFixture.Device _device = null!;
+
+    public async Task InitializeAsync()
+    {
+        await _project.InitializeAsync();
+        _sing = await _project.CreateWord(_entryId, "sing");
+        _sang = _project.AddAllomorph(_entryId, "sang");
+        await _project.FirstSync();
+        await _project.SyncWithFieldWorks();
+        _device = await _project.AddDevice();
+    }
+
+    public Task DisposeAsync() => _project.DisposeAsync();
+
+    /// <summary>Uploads, merges and downloads, and checks that another sync finds nothing to do</summary>
+    private async Task Sync(params SwapSyncFixture.Device[] devices)
+    {
+        if (devices is []) devices = [_device];
+        foreach (var device in devices) await device.Sync();
+        await _project.SyncWithFieldWorks();
+        foreach (var device in devices) await device.Sync();
+        var lexemeForm = _project.LexEntry(_entryId).LexemeFormOA;
+        foreach (var ws in (string[])["en", "fr"])
+        {
+            (await devices[0].Open(_entryId)).LexemeForm[ws].Should().Be(_project.Text(lexemeForm, ws), "Lite shows the lexeme form of FieldWorks");
+        }
+
+        var texts = Texts();
+        (await _project.SyncWithFieldWorks()).Should().Be(new LexCore.Sync.SyncResult(0, 0));
+        Texts().Should().Equal(texts);
+    }
+
+    private string[] Texts() => [.. _project.LexEntry(_entryId).AllAllomorphs.SelectMany(f => new[] { _project.Text(f), _project.Text(f, "fr") })];
+
+    [Fact]
+    public async Task WithoutASwap_AnOfflineEditReachesTheLexemeForm()
+    {
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing-corrected");
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing-corrected");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    [Fact]
+    public async Task ASwap_SyncsWithoutChangingEitherForm()
+    {
+        _project.Swap(_entryId, _sang);
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    public enum Typed { BeforeTheSync, BeforeTheSyncButArrivesLater, AfterTheSync }
+
+    [Theory]
+    [InlineData(Typed.BeforeTheSync, false)]
+    [InlineData(Typed.BeforeTheSyncButArrivesLater, false)]
+    [InlineData(Typed.AfterTheSync, false)]
+    [InlineData(Typed.BeforeTheSync, true)]
+    [InlineData(Typed.BeforeTheSyncButArrivesLater, true)]
+    [InlineData(Typed.AfterTheSync, true)]
+    public async Task ACorrectionOfTheOldLexemeForm_ReachesThatForm(Typed typed, bool theAllomorphIsNew)
+    {
+        if (theAllomorphIsNew) _sang = _project.AddAllomorph(_entryId, "sung");
+        var other = _project.Text(_sang);
+        if (typed != Typed.AfterTheSync) await _device.Type(_entryId, "sing-corrected");
+        if (typed == Typed.BeforeTheSync) await _device.Sync();
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        if (typed == Typed.AfterTheSync) await _device.Type(_entryId, "sing-corrected");
+        await Sync();
+
+        _project.Text(_sang).Should().Be(other, "nobody edited this form");
+        _project.Text(_sing).Should().Be("sing-corrected");
+    }
+
+    [Fact]
+    public async Task ACorrectionOfTheNewLexemeForm_ReachesThatForm()
+    {
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await _device.Type(_entryId, "sang-corrected");
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sang).Should().Be("sang-corrected");
+    }
+
+    [Fact]
+    public async Task CorrectionsOfBothForms_ReachBoth()
+    {
+        var offline = await _project.AddDevice();
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await _device.Type(_entryId, "sang-corrected");
+        await offline.Type(_entryId, "sing-corrected");
+        await Sync(_device, offline);
+
+        _project.Text(_sing).Should().Be("sing-corrected");
+        _project.Text(_sang).Should().Be("sang-corrected");
+    }
+
+    [Fact]
+    public async Task SwappedTwiceBetweenTwoSyncs_ACorrectionReachesTheFormThatWasShown()
+    {
+        var sung = _project.AddAllomorph(_entryId, "sung");
+        _project.Swap(_entryId, _sang);
+        _project.Swap(_entryId, sung);
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing-corrected");
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing-corrected");
+        _project.Text(_sang).Should().Be("sang");
+        _project.Text(sung).Should().Be("sung");
+    }
+
+    [Fact]
+    public async Task SwappedBack_EachCorrectionReachesTheFormThatWasShown()
+    {
+        var offline = await _project.AddDevice();
+        var alsoOffline = await _project.AddDevice();
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await _device.Type(_entryId, "sang-corrected");
+        await alsoOffline.Type(_entryId, "sing-corrected");
+        await alsoOffline.Sync();
+        _project.Swap(_entryId, _sing);
+        await _project.SyncWithFieldWorks();
+        await Sync();
+        _project.Text(_sing).Should().Be("sing-corrected");
+        _project.Text(_sang).Should().Be("sang-corrected");
+
+        await offline.Type(_entryId, "sing-corrected-again");
+        await Sync(offline, _device);
+
+        _project.Text(_sing).Should().Be("sing-corrected-again");
+        _project.Text(_sang).Should().Be("sang-corrected");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALanguageThatIsEmptyInBothForms_IsFilledInTheOneThatWasShown(bool seenTheSwap)
+    {
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        if (seenTheSwap) await _device.Sync();
+        await _device.Type(_entryId, "chanter", "fr");
+        await Sync();
+
+        _project.Text(_sing, "fr").Should().Be(seenTheSwap ? "" : "chanter");
+        _project.Text(_sang, "fr").Should().Be(seenTheSwap ? "chanter" : "");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALanguageThatOnlyOneFormHas_StaysThere(bool theOldFormHasIt)
+    {
+        _project.SetText(theOldFormHasIt ? _sing : _sang, "chante", "fr");
+        await Sync();
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "chanter", "fr");
+        await Sync();
+
+        _project.Text(_sing, "fr").Should().Be("chanter");
+        _project.Text(_sang, "fr").Should().Be(theOldFormHasIt ? "" : "chante");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FormsWithTheSameTexts_AreToldApart(bool seenTheSwap)
+    {
+        _project.SetText(_sang, "sing");
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        if (seenTheSwap) await _device.Sync();
+        await _device.Type(_entryId, "corrected");
+        await Sync();
+
+        _project.Text(_sing).Should().Be(seenTheSwap ? "sing" : "corrected");
+        _project.Text(_sang).Should().Be(seenTheSwap ? "corrected" : "sing");
+    }
+
+    [Fact]
+    public async Task AnEditorThatWasOpenWhenTheSwapArrived_CorrectsTheFormItShows()
+    {
+        var shown = await _device.Open(_entryId);
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await _device.Save(shown, e => e.LexemeForm["en"] = "sing-corrected");
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing-corrected");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    /// <summary>FieldWorks doesn't get morph types from FW Lite yet, so only the lexeme form has to stay right</summary>
+    [Fact]
+    public async Task AMorphTypeChangedBeforeTheSwapWasSeen_ChangesNoForm()
+    {
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        await _device.Edit(_entryId, e =>
+        {
+            e.MorphType = MorphTypeKind.BoundStem;
+            e.LexemeForm["en"] = "sing-corrected";
+        });
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing-corrected");
+        _project.Text(_sang).Should().Be("sang");
+        (await _project.InLite(_entryId))!.MorphType.Should().Be(MorphTypeKind.Stem);
+    }
+
+    /// <summary>
+    /// A known limit: the correction is only in the history, as it was before. The form is now an allomorph of the other word,
+    /// or gone if both words had the same.
+    /// </summary>
+    [Theory]
+    [InlineData("other")]
+    [InlineData("sing")]
+    public async Task AWordMergedIntoAnother_KeepsFieldWorksTexts(string otherWord)
+    {
+        var otherId = Guid.NewGuid();
+        var otherForm = await _project.CreateWord(otherId, otherWord);
+        await Sync();
+        _project.InFieldWorks(() => _project.LexEntry(otherId).MergeObject(_project.LexEntry(_entryId), true));
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing-corrected");
+        await _device.Sync();
+        await _project.SyncWithFieldWorks();
+
+        _project.LexEntry(otherId).LexemeFormOA.Should().Be(otherForm);
+        _project.LexEntry(otherId).AllAllomorphs.Select(f => _project.Text(f)).Distinct()
+            .Should().BeEquivalentTo(((string[])[otherWord, "sing", "sang"]).Distinct());
+        (await _project.SyncWithFieldWorks()).Should().Be(new LexCore.Sync.SyncResult(0, 0));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AStemThatBecomesAnAffix_StaysTheSameForm(bool textChanged)
+    {
+        var form = _project.Convert(_entryId);
+        if (textChanged) _project.SetText(form, "ing");
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing-corrected");
+        await Sync();
+
+        _project.Text(form).Should().Be("sing-corrected");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    [Fact]
+    public async Task AfterASwap_AStemThatBecomesAnAffix_StaysTheSameForm()
+    {
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await _device.Type(_entryId, "sang-corrected");
+        var form = _project.Convert(_entryId);
+        await _project.SyncWithFieldWorks();
+        await Sync();
+
+        _project.Text(form).Should().Be("sang-corrected");
+        _project.Text(_sing).Should().Be("sing");
+    }
+
+    [Fact]
+    public async Task OnceAWordWasSwapped_TheLaterOfTwoOfflineEditsWins()
+    {
+        var other = await _project.AddDevice();
+        _project.Swap(_entryId, _sang);
+        await Sync(_device, other);
+        await _device.Type(_entryId, "earlier");
+        await other.Type(_entryId, "later");
+        await Sync(other);
+        await Sync(_device);
+
+        _project.Text(_sang).Should().Be("later");
+        _project.Text(_sing).Should().Be("sing");
+    }
+
+    [Fact]
+    public async Task TheLaterOfTwoCorrectionsOfTheOldForm_Wins()
+    {
+        var other = await _project.AddDevice();
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "earlier");
+        await other.Type(_entryId, "later");
+        await Sync(other);
+        await Sync(_device);
+
+        _project.Text(_sing).Should().Be("later");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    [Fact]
+    public async Task OnceAWordWasSwapped_AClearedLanguageStaysCleared()
+    {
+        _project.SetText(_sang, "chante", "fr");
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        await _device.Edit(_entryId, e => e.LexemeForm.Values.Remove("fr"));
+        await Sync();
+
+        _project.Text(_sang, "fr").Should().BeEmpty();
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    [Fact]
+    public async Task ClearingTheOldForm_ChangesNoForm()
+    {
+        _project.SetText(_sing, "chanter", "fr");
+        _project.SetText(_sang, "chante", "fr");
+        await Sync();
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        await _device.Edit(_entryId, e => e.LexemeForm.Values.Remove("fr"));
+        await Sync();
+
+        _project.Text(_sing, "fr").Should().Be("chanter");
+        _project.Text(_sang, "fr").Should().Be("chante");
+    }
+
+    [Fact]
+    public async Task ASwappedWordThatIsDeletedAndRestored_CanBeEditedAgain()
+    {
+        _project.Swap(_entryId, _sang);
+        await Sync();
+        var word = await _device.Open(_entryId);
+        await _device.Api.DeleteEntry(_entryId);
+        await _device.Sync();
+        await _project.SyncWithFieldWorks();
+        await _device.Api.CreateEntry(word);
+        await Sync();
+        await _device.Type(_entryId, "first");
+        await Sync();
+        await _device.Type(_entryId, "second");
+        await Sync();
+
+        _project.Text(_project.LexEntry(_entryId).LexemeFormOA).Should().Be("second");
+    }
+
+    /// <summary>Restoring writes the whole word again, with the form that the device had</summary>
+    [Fact]
+    public async Task AWordDeletedAndRestoredBeforeTheSwapWasSeen_KeepsBothForms()
+    {
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        var word = await _device.Open(_entryId);
+        await _device.Api.DeleteEntry(_entryId);
+        await _device.Api.CreateEntry(word);
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    [Fact]
+    public async Task ADeviceWhoseClockIsAhead_CorrectsTheFormItShows()
+    {
+        var other = await _project.AddDevice();
+        await _device.AddCommitInTheFuture();
+        await Sync(_device);
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        await other.Type(_entryId, "sing-corrected");
+        await _device.Type(_entryId, "sing-corrected-too");
+        await Sync(other);
+        await Sync(_device);
+        await _device.Type(_entryId, "sang-corrected");
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing-corrected-too");
+        _project.Text(_sang).Should().Be("sang-corrected");
+    }
+
+    [Fact]
+    public async Task FieldWorksChangedTheOldFormToo_ItsTextStays()
+    {
+        _project.Swap(_entryId, _sang);
+        _project.SetText(_sing, "singe");
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing-corrected");
+        await Sync();
+
+        _project.Text(_sing).Should().Be("singe");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    [Fact]
+    public async Task FieldWorksUndidACorrection_ItIsNotMadeAgain()
+    {
+        await _device.Type(_entryId, "sing-corrected");
+        await Sync();
+        _project.SetText(_sing, "sing");
+        _project.Swap(_entryId, _sang);
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheOldFormWasDeleted_TheNewOneStays(bool beforeTheSync)
+    {
+        _project.Swap(_entryId, _sang);
+        if (!beforeTheSync) await _project.SyncWithFieldWorks();
+        _project.InFieldWorks(() => _project.LexEntry(_entryId).AlternateFormsOS.Remove(_sing));
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing-corrected");
+        await Sync();
+
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    [Fact]
+    public async Task AnOldAppsEditFromBeforeTheSwap_ReachesTheOldForm()
+    {
+        await _device.TypeInAnOldApp(_entryId, "sing-corrected");
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        await Sync();
+
+        _project.Text(_sing).Should().Be("sing-corrected");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    [Fact]
+    public async Task ADryRunWritesNothing()
+    {
+        _project.Swap(_entryId, _sang);
+        await _project.SyncWithFieldWorks();
+        await _device.Type(_entryId, "sing-corrected");
+        await _device.Sync();
+        await _project.SyncDryRun();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sang).Should().Be("sang");
+        (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be("sing-corrected");
+    }
+}
