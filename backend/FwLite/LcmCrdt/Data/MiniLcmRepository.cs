@@ -378,10 +378,6 @@ public class MiniLcmRepository(
     }
 
     /// <summary>What the commit itself changes, without what follows from that</summary>
-    public async Task<Guid[]> GetChangedIds(Guid commitId) =>
-        await EntityFrameworkQueryableExtensions.ToArrayAsync(
-            dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());
-
     public async Task<Guid?> GetSenseEntryId(Guid senseId)
     {
         return await AsyncExtensions.SingleOrDefaultAsync(Senses.Where(s => s.Id == senseId).Select(s => (Guid?)s.EntryId));

@@ -55,9 +55,6 @@ public static class LcmCrdtKernel
     /// </summary>
     public const int LinksModelVersion = 4;
 
-    /// <summary>Apps before this version don't know that anything was merged</summary>
-    public const int MergeModelVersion = LinksModelVersion;
-
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();

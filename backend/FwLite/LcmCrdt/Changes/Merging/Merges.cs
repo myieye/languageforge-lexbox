@@ -9,6 +9,14 @@ namespace LcmCrdt.Changes.Merging;
 internal static class Merges
 {
     /// <summary>
+    /// An app that can't read one of the edits can't read the merge or undo they belong to either.
+    /// So it leaves all of it until it is updated, instead of applying half
+    /// </summary>
+    public static IChange[]? Readable(IChange[]? edits) =>
+        edits?.OfType<OpaqueChange>().FirstOrDefault() is { } unknown ? throw new NotSupportedException($"{unknown.TypeName} is from a newer app")
+            : edits is { Length: > 0 } ? edits : null;
+
+    /// <summary>
     /// The object itself, or where it was merged. Always ends: a merge points from an object it deletes to one that exists,
     /// and an object that comes back points nowhere.
     /// </summary>

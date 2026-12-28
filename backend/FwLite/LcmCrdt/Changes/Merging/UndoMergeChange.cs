@@ -17,13 +17,17 @@ namespace LcmCrdt.Changes.Merging;
 /// never happened, and the other one, which the author never saw, stays.
 /// </remarks>
 /// <param name="intoId">what it was merged into when the author undid that. Null undoes any merge: only for emitted ones</param>
-public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null) : EditChange<T>(entityId), IPolyType
+/// <param name="edits">what takes the texts back that were chosen for the merge. Not applied when somebody else undid the merge before: that may have been edited since</param>
+public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null, IChange[]? edits = null) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
 {
     public static string TypeName => "UndoMerge:" + typeof(T).Name;
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? IntoId { get; } = intoId;
+    /// <inheritdoc cref="Merges.Readable"/>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IChange[]? Edits { get; } = Merges.Readable(edits);
 
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
     {
@@ -45,5 +49,6 @@ public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null) : EditChange
         {
             if (await context.GetSnapshot(moved.Id) is { } snapshot) context.Emit(ReturnFromMergeChange.For((IObjectWithId)snapshot.Entity.DbObject, moved, wentTo, EntityId));
         }
+        foreach (var edit in Edits ?? []) context.Emit(edit);
     }
 }

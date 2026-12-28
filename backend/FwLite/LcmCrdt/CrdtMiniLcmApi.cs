@@ -454,7 +454,7 @@ public class CrdtMiniLcmApi(
 
     public async Task DeleteEntry(Guid id)
     {
-        await entryApi.DeleteEntry(id);
+        await mergeApi.Delete<Entry>(id);
     }
 
     public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
@@ -519,7 +519,7 @@ public class CrdtMiniLcmApi(
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
     {
-        await senseApi.DeleteSense(entryId, senseId);
+        await mergeApi.Delete<Sense>(senseId);
     }
     #endregion
 

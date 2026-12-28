@@ -9,15 +9,16 @@ namespace LcmCrdt.Tests.Merging;
 /// <summary>What an app writes, in one commit, when someone merges two words or undoes that</summary>
 internal static class MergeWriter
 {
-    public static IChange[] Merge(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine = null)
+    /// <param name="chosen">the texts for the result</param>
+    public static IChange[] Merge(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine = null, params IChange[] chosen)
     {
         var senses = words.Senses.OrderBy(s => s.EntryId == source).ThenBy(s => s.Order).ThenBy(s => s.Id).Select(s => s.Id).ToArray();
         Guid[] included = [.. new[] { source }.Concat(combine?.Keys ?? []).SelectMany(words.MergedHere)];
-        return [EntryMerge.MergeEntries(source, target, combine?.OrderBy(c => Array.IndexOf(senses, c.Key)), included)];
+        return [EntryMerge.MergeEntries(source, target, combine?.OrderBy(c => Array.IndexOf(senses, c.Key)), included, chosen)];
     }
 
     /// <summary>The same merge with the change types there were before</summary>
-    public static IChange[] MergeWithOldTypes(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine = null)
+    public static IChange[] MergeWithOldTypes(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine = null, params IChange[] chosen)
     {
         List<IChange> changes = [];
         foreach (var sense in words.Senses.Where(s => s.EntryId == source))
@@ -31,7 +32,7 @@ internal static class MergeWriter
                 new DeleteChange<Sense>(sense.Id)
             ]);
         }
-        return [.. changes, .. ReplaceLinks(source, target), new DeleteChange<Entry>(source)];
+        return [.. changes, .. ReplaceLinks(source, target), new DeleteChange<Entry>(source), .. chosen];
 
         IEnumerable<IChange> ReplaceLinks(Guid from, Guid into)
         {
@@ -48,6 +49,8 @@ internal static class MergeWriter
             }
         }
     }
+
+    public static Task<IChange[]> Delete<T>(MergeDevices.Device device, Guid id) where T : class, IMergeable => EntryMerge.Delete<T>(device.Fixture.DataModel, id);
 
     public static async Task<IChange[]> Undo(MergeDevices.Device device, Guid merged) =>
         (await device.Fixture.GetService<CrdtMergeApi>().PlanUndo(merged)).Changes;

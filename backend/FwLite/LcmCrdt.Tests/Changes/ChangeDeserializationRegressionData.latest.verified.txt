@@ -2569,6 +2569,24 @@
   {
     "$type": "UndoMerge:Entry",
     "IntoId": "7c2f3d0a-51c4-4e3b-9a5e-2f0d6c1b8e11",
+    "Edits": [
+      {
+        "$type": "jsonPatch:Sense",
+        "PatchDocument": [
+          {
+            "op": "replace",
+            "path": "/Gloss/en",
+            "value": "house; home"
+          }
+        ],
+        "EntityId": "9b3e8c14-7f52-4a06-b1d8-e62c0f9a4d75"
+      },
+      {
+        "$type": "SetPartOfSpeechChange",
+        "PartOfSpeechId": "1f6a4d3c-90be-4c27-a5f1-38d7c2e6b094",
+        "EntityId": "9b3e8c14-7f52-4a06-b1d8-e62c0f9a4d75"
+      }
+    ],
     "EntityId": "0d4d7394-e0d9-b9a0-68bb-c68ff636611c"
   },
   {
@@ -2587,6 +2605,24 @@
     ],
     "Included": [
       "4be0643f-1d98-4f0f-a3ae-62d7e1f0c4b7"
+    ],
+    "Edits": [
+      {
+        "$type": "jsonPatch:Sense",
+        "PatchDocument": [
+          {
+            "op": "replace",
+            "path": "/Gloss/en",
+            "value": "house; home"
+          }
+        ],
+        "EntityId": "3f4d2731-2bbd-9342-4cb7-0edac4c04b88"
+      },
+      {
+        "$type": "SetPartOfSpeechChange",
+        "PartOfSpeechId": "c5d7a9e2-6b1f-4f3e-8d20-7a94be51c633",
+        "EntityId": "3f4d2731-2bbd-9342-4cb7-0edac4c04b88"
+      }
     ],
     "EntityId": "90e9d301-f739-c9bf-d826-2533bee1b9b3"
   }

@@ -25,11 +25,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             if (senses.All(s => s.Id != id)) throw NotFoundException.ForType<Sense>(id);
         }
 
-        await harmonyChangeWriter.AddCommit([
-            EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)),
-                await MergedInto([source.Id, .. combinedSenses?.Keys ?? []])),
-            .. EntryMerge.ChosenValues(source, target, result, combinedSenses)
-        ]);
+        await harmonyChangeWriter.AddChange(EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)),
+            await MergedInto([source.Id, .. combinedSenses?.Keys ?? []]), EntryMerge.ChosenValues(source, target, result, combinedSenses)));
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
 
@@ -98,6 +95,9 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
     /// <summary>Whether an entry or sense was merged into this one, and is still merged</summary>
     public async Task<bool> HasMerged(Guid id) => await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere.Length: > 0 };
+
+    /// <summary>With all that this device knows was merged into it</summary>
+    public async Task Delete<T>(Guid id) where T : class, IMergeable => await harmonyChangeWriter.AddCommit(await EntryMerge.Delete<T>(dataModel, id));
 
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
     {

@@ -1017,11 +1017,11 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     #region On both sides
 
     /// <summary>
-    /// Somebody deletes B in FieldWorks, and a server from before merging writes that to the CRDT. Then a merge of A into B arrives that was
-    /// made earlier, offline. The author of the delete didn't know that B has everything of A by then.
+    /// Somebody deletes B in FieldWorks, and the sync writes that to the CRDT. Then a merge of A into B arrives that was made earlier, offline.
+    /// Whoever deleted B still saw A beside it, so A is there again.
     /// </summary>
     [Fact]
-    public async Task DeletedInFieldWorks_ThroughAnOldServer_AfterAMergeThatArrivesLater()
+    public async Task DeletedInFieldWorks_BeforeAnEarlierMergeArrives()
     {
         await Sync();
         await Task.Delay(100);
@@ -1030,14 +1030,11 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await using var db = await Fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         var delete = (await db.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == Id("B")).ToArrayAsync()).Single(c => c.Change is DeleteChange<Entry>);
         var deleteTime = (await db.Set<Commit>().SingleAsync(c => c.Id == delete.CommitId)).HybridDateTime.DateTime;
-        await db.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == delete.CommitId)
-            .ExecuteUpdateAsync(set => set.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.MergeModelVersion - 1));
         var dataModel = Fixture.Services.GetRequiredService<DataModel>();
         await ((ISyncable)dataModel).AddRangeFromSync([LcmCrdt.Tests.Utils.SyncedCommit.Create(deleteTime.AddMilliseconds(-20), new MergeChange<Entry>(Id("A"), Id("B")))]);
-        await dataModel.RegenerateSnapshots();
-        (await Show(Crdt)).Should().Be("B(b1:eb b2 a1:ea a2) C(c1:ec)");
+        (await Show(Crdt)).Should().Be("A(a1:ea a2) C(c1:ec)");
 
-        (await SyncTwice()).Should().Be("B(b1:eb b2 a1:ea a2) C(c1:ec)");
+        (await SyncTwice()).Should().Be("A(a1:ea a2) C(c1:ec)");
     }
 
     [Theory]

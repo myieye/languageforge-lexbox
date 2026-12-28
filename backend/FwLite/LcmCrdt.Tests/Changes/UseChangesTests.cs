@@ -172,9 +172,9 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         var mergeSense = new MergeChange<Sense>(sourceSense.Id, targetSense.Id);
         yield return new ChangeWithDependencies(mergeSense, [createSourceSense, createTargetSense]);
-        var mergeEntry = new MergeChange<Entry>(source.Id, target.Id);
+        var mergeEntry = new MergeChange<Entry>(source.Id, target.Id, edits: [new JsonPatchChange<Entry>(target.Id, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "merged"))]);
         yield return new ChangeWithDependencies(mergeEntry, [mergeSense]);
-        var undoMergeEntry = new UndoMergeChange<Entry>(source.Id, target.Id);
+        var undoMergeEntry = new UndoMergeChange<Entry>(source.Id, target.Id, [new JsonPatchChange<Entry>(target.Id, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "merge target"))]);
         yield return new ChangeWithDependencies(undoMergeEntry, [mergeEntry]);
         yield return new ChangeWithDependencies(new UndoMergeChange<Sense>(sourceSense.Id, targetSense.Id), [undoMergeEntry]);
     }
