@@ -81,6 +81,9 @@ public static class FwLiteSharedKernel
         // a socket handler of our own also skips Android's handler, which refuses plain http to the host in release builds
         Func<IServiceProvider, HttpMessageHandler> localNetworkHandler = sp => new SocketsHttpHandler
         {
+            // straight to the device nearby: a proxy or a redirect could lead out of the local network
+            UseProxy = false,
+            AllowAutoRedirect = false,
             ConnectCallback = async (context, cancellationToken) =>
             {
                 var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
