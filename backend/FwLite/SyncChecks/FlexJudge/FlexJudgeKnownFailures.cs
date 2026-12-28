@@ -7,7 +7,6 @@ public static class FlexJudgeKnownFailures
 {
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
-        .. Bug(KnownFailure.NoIssueFound,
         .. Bug("#3224", "FLEx also stores the two parts of a circumfix as allomorphs, and marks the whole as abstract.", "SameEditTests.Circumfix_Created",
         [
             new(DiffersFromFlex, "MoForm(not the lexeme form).(missing)", 2),
