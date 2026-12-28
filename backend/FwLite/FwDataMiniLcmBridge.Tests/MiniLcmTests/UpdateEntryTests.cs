@@ -287,4 +287,60 @@ public class UpdateEntryTests(ProjectLoaderFixture fixture) : UpdateEntryTestsBa
         allomorph.MorphTypeRA.Guid.Should().Be(MoMorphTypeTags.kguidMorphSuffix);
         lexEntry.EntryRefsOS.Should().BeEmpty("the empty complex form link that FLEx adds to a phrase holds no information");
     }
+
+    [Theory]
+    [InlineData(MorphTypeKind.Stem)]
+    [InlineData(MorphTypeKind.Enclitic)]
+    public async Task UpdateEntry_GivesAnEntryWithoutAMorphTypeOne(MorphTypeKind to)
+    {
+        var before = await CreateEntryWithMorphType(null);
+        var after = before.Copy();
+        after.MorphType = to;
+
+        var updated = await Api.UpdateEntry(before, after);
+
+        updated.MorphType.Should().Be(to);
+    }
+
+    [Theory]
+    [InlineData(MorphTypeKind.Suffix)]
+    [InlineData(MorphTypeKind.Circumfix)]
+    public async Task UpdateEntry_RejectsTurningAnEntryWithoutAMorphTypeIntoAnAffix(MorphTypeKind to)
+    {
+        var before = await CreateEntryWithMorphType(null);
+        var after = before.Copy();
+        after.MorphType = to;
+
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, after)).Should().ThrowAsync<FluentValidation.ValidationException>();
+    }
+
+    [Fact]
+    public async Task UpdateEntry_KeepsAMorphTypeThatTheProjectAdded()
+    {
+        var fwApi = (FwDataMiniLcmApi)BaseApi;
+        IMoMorphType ownType = null!;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add morph type", "Remove morph type", fwApi.Cache.ServiceLocator.ActionHandler, () =>
+        {
+            ownType = fwApi.Cache.ServiceLocator.GetInstance<IMoMorphTypeFactory>().Create();
+            fwApi.Cache.LangProject.LexDbOA.MorphTypesOA.PossibilitiesOS.Add(ownType);
+        });
+        var before = await CreateEntryWithMorphType(ownType);
+        var after = before.Copy();
+        after.MorphType = MorphTypeKind.Stem;
+
+        await Api.UpdateEntry(before, after);
+
+        fwApi.EntriesRepository.GetObject(before.Id).LexemeFormOA.MorphTypeRA.Should().Be(ownType);
+    }
+
+    private async Task<Entry> CreateEntryWithMorphType(IMoMorphType? morphType)
+    {
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "word" } } });
+        var fwApi = (FwDataMiniLcmApi)BaseApi;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Set morph type", "Restore morph type", fwApi.Cache.ServiceLocator.ActionHandler,
+            () => fwApi.EntriesRepository.GetObject(entry.Id).LexemeFormOA.MorphTypeRA = morphType);
+        entry = (await Api.GetEntry(entry.Id))!;
+        entry.MorphType.Should().Be(MorphTypeKind.Unknown);
+        return entry;
+    }
 }
