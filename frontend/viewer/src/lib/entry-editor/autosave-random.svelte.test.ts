@@ -2,7 +2,7 @@ import {flushSync, tick} from 'svelte';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {Autosave} from './autosave.svelte';
-import {mergeEdit, type Edit} from './merge-edit';
+import {mergeEdit, mergeEdits, type Edit} from './merge-edit';
 
 // onSettled needs a component otherwise
 vi.mock('svelte', async (original) => ({...(await original<object>()), onDestroy: () => {}}));
@@ -192,7 +192,7 @@ class Screen {
     const [shown, edited, refused] = [this.shown, this.entry, this.refused];
     this.setEntry(refreshed);
     if (!edited) return;
-    const known = refused.reduce((result, {before, after}) => mergeEdit(before, after, result).merged, shown);
+    const {merged: known} = mergeEdits(refused, shown);
     const {conflicts} = mergeEdit<Entry>(known, edited, this.shown);
     const texts = conflicts.flatMap((c) => (c.deleted ? c.texts : []));
     if (texts.length) this.report(texts);

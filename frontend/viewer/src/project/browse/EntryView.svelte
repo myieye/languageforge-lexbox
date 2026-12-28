@@ -15,7 +15,7 @@
   import type {IEntry} from '$lib/dotnet-types';
   import {useEntryAutosave, useNotifyNotSaved} from '$lib/entry-editor/entry-autosave.svelte';
   import {copy} from '$lib/entry-editor/entry-persistence.svelte';
-  import {mergeEdit, type Edit} from '$lib/entry-editor/merge-edit';
+  import {mergeEdit, mergeEdits, type Edit} from '$lib/entry-editor/merge-edit';
   import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {onConnectionRestored} from '$lib/services/backend-connection';
@@ -80,10 +80,10 @@
   autosave.onSettled((id) => {
     if (id === entryId) void refresh();
   });
-  /** What the backend refused, and the user was told about, but the screen still shows. */
-  let refused: Edit<ReadonlyDeep<IEntry>>[] = [];
+  /** What the backend refused, and the user was told about, but an entry on screen still has. */
+  const refused = new WeakMap<IEntry, Edit<ReadonlyDeep<IEntry>>[]>();
   autosave.onRefused((edit) => {
-    if (edit.after.id === entryId) refused.push(edit);
+    if (entry?.id === edit.after.id) refused.set(entry, [...refused.get(entry) ?? [], edit]);
   });
 
   function save(edited: IEntry) {
@@ -132,7 +132,6 @@
     // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before EntryPersistence gets it.
     // (dirty fields immediately push their current dirty value into the entry object, which can corrupt the update diff.)
     shownSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
-    refused = [];
     deleted = !!entry?.deletedAt;
     return entry;
   }
@@ -172,12 +171,12 @@
     // A field that was removed never says that its composition ended
     refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
     if (refreshAfterComposition) return;
-    const [shown, edited, refusedEdits] = [shownSnapshot, entry, refused];
+    const [shown, edited] = [shownSnapshot, entry];
     keepFocus(() => setEntry(refreshed));
     if (shown?.id !== id || edited?.id !== id) return; // was still switching to another entry
     // Only now, because a removed first translation joins its example on blur
     // With what was refused, so that text typed in e.g. a sense that couldn't be added counts as typed in a removed one
-    const known = refusedEdits.reduce((result, {before, after}) => mergeEdit(before, after, result).merged, shown);
+    const {merged: known} = mergeEdits(refused.get(edited) ?? [], shown);
     const {conflicts} = mergeEdit<ReadonlyDeep<IEntry> | undefined>(known, edited, shownSnapshot);
     const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
     if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
