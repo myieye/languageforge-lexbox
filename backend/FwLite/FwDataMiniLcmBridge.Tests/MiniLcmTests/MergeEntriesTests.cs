@@ -47,6 +47,25 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         FwDataApi.GetMergedInto(Source.Id).Should().BeNull("nothing of it is left anywhere, so it can be added again");
     }
 
+    /// <summary>
+    /// Known failure, to be fixed where merging is built: MergeObject compares the grammatical info of both entries,
+    /// and liblcm can't compare a derivation step, which LIFT imports can create, with what comes after it
+    /// </summary>
+    [Fact]
+    public async Task MergingIntoAnEntryWithADerivationStep_StillFails()
+    {
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", Cache.ActionHandlerAccessor, () =>
+        {
+            var sense = Lex(Target.Senses[0]);
+            var step = Create<IMoDerivStepMsaFactory>().Create();
+            sense.Entry.MorphoSyntaxAnalysesOC.Add(step);
+            sense.MorphoSyntaxAnalysisRA = step;
+        });
+
+        var merge = () => Merge();
+        await merge.Should().ThrowAsync<NotImplementedException>().WithMessage("*EqualsMsa*");
+    }
+
     /// <summary>From a window that doesn't know about the merge, e.g. because the project was closed since</summary>
     [Theory]
     [InlineData(0)]
