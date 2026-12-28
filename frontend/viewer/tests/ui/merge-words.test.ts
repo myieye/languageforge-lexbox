@@ -325,6 +325,40 @@ test.describe('when something changes meanwhile', () => {
     expect((await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
   });
 
+  test('after "Undo merge" nothing can be typed until then either after leaving the word and coming back', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"]').first();
+    await note.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+      // The word is back, and says so, long before the answer comes
+      const undoMergeEntries = api.undoMergeEntries.bind(api);
+      api.undoMergeEntries = async (id) => {
+        const undone = await undoMergeEntries(id);
+        await new Promise<void>((resolve) => window.addEventListener('test-answer', () => resolve()));
+        return undone;
+      };
+    }, [STAYS, GOES]);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+
+    await alert.getByRole('button', {name: 'Undo merge'}).click();
+    await expect.poll(async () => !!await getEntry(page, GOES)).toBe(true);
+    await openEntry(page, STAYS);
+    await expect(note).toContainText('Check the tone.');
+    await openEntry(page, GOES);
+    await expect(note).toContainText('Ask again.');
+    await expect(note.locator('[contenteditable="true"]')).toHaveCount(0);
+
+    await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+    await expect(note.locator('[contenteditable="true"]').first()).toHaveText('Ask again. Soon.');
+  });
+
   test('text typed in a word that was merged away is saved when somebody else undoes the merge', async ({page}) => {
     await start(page);
     await openEntry(page, GOES);
