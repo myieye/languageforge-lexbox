@@ -67,7 +67,7 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IMergeable
             Order = Order,
             DeletedAt = DeletedAt,
             Merged = Merged,
-            FromMerged = FromMerged is null ? null : new(FromMerged),
+            FromMerged = FromMerged?.ToDictionary(item => item.Key, Guid[] (item) => [.. item.Value]),
             MergedHere = MergedHere,
             Definition = Definition.Copy(),
             Gloss = Gloss.Copy(),

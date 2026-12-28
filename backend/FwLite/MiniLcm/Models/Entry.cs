@@ -104,7 +104,7 @@ public record Entry : IObjectWithId<Entry>, IMergeable
             Id = Id,
             DeletedAt = DeletedAt,
             Merged = Merged,
-            FromMerged = FromMerged is null ? null : new(FromMerged),
+            FromMerged = FromMerged?.ToDictionary(item => item.Key, Guid[] (item) => [.. item.Value]),
             MergedHere = MergedHere,
             LexemeForm = LexemeForm.Copy(),
             CitationForm = CitationForm.Copy(),

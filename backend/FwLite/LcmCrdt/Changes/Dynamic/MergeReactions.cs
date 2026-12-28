@@ -1,9 +1,9 @@
-using LcmCrdt.Changes.Dynamic;
+using LcmCrdt.Changes.Merging;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 
-namespace LcmCrdt.Changes.Merging;
+namespace LcmCrdt.Changes.Dynamic;
 
 /// <summary>
 /// What is stored inside a merged entry or sense goes to the one it was merged into, when it is merged and whenever it changes later:

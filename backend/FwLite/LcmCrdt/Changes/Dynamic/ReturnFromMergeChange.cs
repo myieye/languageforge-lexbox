@@ -1,10 +1,11 @@
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
 
-namespace LcmCrdt.Changes.Merging;
+namespace LcmCrdt.Changes.Dynamic;
 
 /// <summary>
 /// Points something at the entry or sense it was moved away from by a merge, if it is still where that went. Also brings it back if it was

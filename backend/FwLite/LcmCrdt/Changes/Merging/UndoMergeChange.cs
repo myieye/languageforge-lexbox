@@ -1,3 +1,4 @@
+using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;

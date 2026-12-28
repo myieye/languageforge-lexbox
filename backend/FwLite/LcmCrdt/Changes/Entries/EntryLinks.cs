@@ -1,3 +1,4 @@
+using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.Merging;
 using MiniLcm.Validators;
 using SIL.Harmony.Changes;

@@ -3,7 +3,7 @@ using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
 
-namespace LcmCrdt.Changes.Merging;
+namespace LcmCrdt.Changes.Dynamic;
 
 /// <summary>
 /// Gives a variant link the types and comment of one that a merge dropped, because it would have repeated this one.

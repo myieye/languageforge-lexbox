@@ -1,10 +1,10 @@
-using LcmCrdt.Changes.Dynamic;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
 
-namespace LcmCrdt.Changes.Merging;
+namespace LcmCrdt.Changes.Dynamic;
 
 /// <summary>
 /// Repeats a difference in what is stored inside a merged entry or sense in the one it was merged into: publications and complex form types,

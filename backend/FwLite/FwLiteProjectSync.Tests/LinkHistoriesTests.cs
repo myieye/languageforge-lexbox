@@ -2,6 +2,7 @@ using System.Reflection;
 using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
+using LcmCrdt.MiniLcmImp;
 using LexCore.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -135,6 +136,7 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
             await device.DataModel.SyncWith(dataModel);
             log.Add("device");
             var after = await CrdtLinks(fixture.Services);
+            (here, there) = (await WhereMerged(here), await WhereMerged(there));
             after.Should().BeSubsetOf(here.Union(there), Because());
             var alive = await Alive();
             here.Intersect(there).Where(l => alive.Contains(l.From) && alive.Contains(l.To)).Should().BeSubsetOf(after, Because());
@@ -145,6 +147,8 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
             var (fwData, lite) = (FwDataLinks(), await CrdtLinks(fixture.Services));
             await Sync();
             log.Add("SYNC");
+            // A merge that the sync recognized, or that a device already knew: what one side linked to the merged one is linked to the other
+            (fwData, lite, before, hiddenBefore) = (await WhereMerged(fwData), await WhereMerged(lite), await WhereMerged(before), await WhereMerged(hiddenBefore));
             var alive = await Alive();
             var expected = fwData.Union(lite).Where(l => (fwData.Contains(l) && lite.Contains(l)) || !before.Contains(l))
                 .Where(l => alive.Contains(l.From) && alive.Contains(l.To)).ToHashSet();
@@ -189,6 +193,13 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
         }
 
         Task<Dictionary<Guid, Guid>> Owners() => Crdt.GetAllEntries().SelectMany(e => e.Senses).ToDictionaryAsync(s => s.Id, s => s.EntryId).AsTask();
+
+        async Task<HashSet<LexiconLink>> WhereMerged(IEnumerable<LexiconLink> links)
+        {
+            var all = links.ToArray();
+            var into = await fixture.Services.GetRequiredService<CrdtMergeApi>().GetMergedInto(all.SelectMany(l => new[] { l.From, l.To }).Distinct());
+            return [.. all.Select(l => l with { From = into.GetValueOrDefault(l.From, l.From), To = into.GetValueOrDefault(l.To, l.To) }).Where(l => l.From != l.To)];
+        }
 
         async Task<HashSet<Guid>> Alive() => [.. await Crdt.GetAllEntries().SelectMany(e => e.Senses.Select(s => s.Id).Prepend(e.Id)).ToArrayAsync()];
 

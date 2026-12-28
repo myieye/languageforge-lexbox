@@ -379,6 +379,23 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+pb) C() D() C>A B~D D~A D~a1");
     }
 
+    /// <summary>As when a meaning moves into the word that links it: the link stays, and the apps don't show it as long as both are in one word</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALinkToAMeaningThatComesIntoTheLinkingWord_Stays(bool combined)
+    {
+        IChange[] links = [new AddEntryComponentChange(Id("B>a1"), 1, Id("B"), Id("A"), Id("a1")), new AddVariantChange(Id("B~a1"), Id("B"), Id("A"), Id("a1"))];
+        await OneAfterTheOther(links, () => combined ? Merge("A", "B", ("a1", "b1")) : Merge("A", "B"));
+        (await Result()).Should().Be(combined
+            ? "B#t(b1#ta:ea:eb+pa+pb) C() D() B>b1 C>B B~b1 D~b1"
+            : "B#t(a1#ta:ea+pa b1:eb+pb) C() D() B>a1 C>B B~a1 D~a1");
+        (await devices.Ann.Fixture.Api.GetEntry(Id("B"))).Should().Match<Entry>(e => e.Components.Count == 0 && e.VariantOf.Count == 0);
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+pb) C() D() B>a1 C>A B~a1 D~a1");
+    }
+
     [Fact]
     public async Task ALinkThatWasMoved_HasTheHeadwordsOfItsNewEnds()
     {

@@ -1,10 +1,11 @@
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
 
-namespace LcmCrdt.Changes.Merging;
+namespace LcmCrdt.Changes.Dynamic;
 
 /// <summary>Points something at where the entry or sense it points at was merged. A dynamic change: <see cref="MergeChange{T}"/> emits it, it is never authored or stored.</summary>
 /// <param name="order">the place among what is there already. Null leaves it as it is</param>
