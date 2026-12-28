@@ -1169,6 +1169,21 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+pb) C() D() E() C>A C>B D>A D>B D~a1 E~A E~B");
     }
 
+    /// <summary>Ben still sees both words. He adds a link that says the same as one of the merged word, and deletes it again. An undo doesn't bring it back</summary>
+    [Fact]
+    public async Task Undo_DoesntBringBackALinkThatSomebodyDeleted()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ben.Commit(devices.Now(), new AddEntryComponentChange(Id("C>B"), 2, Id("C"), Id("B")), Entry("E"), new AddVariantChange(Id("E~A"), Id("E"), Id("A")),
+            new AddVariantChange(Id("E~B"), Id("E"), Id("B")));
+        await devices.Ben.Commit(devices.Now(), new DeleteChange<ComplexFormComponent>(Id("C>B")), new DeleteChange<Variant>(Id("E~B")));
+        (await Result()).Should().Be("B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() C>B D~a1 E~B");
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+pb) C() D() E() C>A D~a1 E~A");
+    }
+
     [Fact]
     public async Task UndoTwice_MergeAgain_AndUndoAgain()
     {
