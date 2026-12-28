@@ -1422,8 +1422,8 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
 
         await SyncTwice();
 
-        (await NoteOf(this, "B")).Should().Be("note of A; new note of X");
-        (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Be("note of A; new note of X");
+        (await NoteOf(this, "B")).Should().Be("note of A; new; note of X");
+        (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Be("note of A; new; note of X");
     }
 
     private static RichString NoteText(string text) => new(text, "en");
