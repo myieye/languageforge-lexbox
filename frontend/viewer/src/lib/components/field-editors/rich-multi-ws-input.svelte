@@ -7,6 +7,7 @@
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
   import AudioInput from '$lib/components/field-editors/audio-input.svelte';
   import {useProjectContext} from '$project/project-context.svelte';
+  import {autocorrectFor} from '$lib/writing-system/autocorrect';
 
   const projectContext = useProjectContext();
   const supportsAudio = $derived(projectContext?.features.audio);
@@ -67,6 +68,7 @@
           aria-labelledby="{labelledBy ?? ''} {labelId}"
           {readonly}
           autofocus={autofocus && i === 0}
+          autocorrect={autocorrectFor(ws)}
           onchange={() => onRichTextChange(ws.wsId)}
           aria-label={ws.abbreviation}
         />

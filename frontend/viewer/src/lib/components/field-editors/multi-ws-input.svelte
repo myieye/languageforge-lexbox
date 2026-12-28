@@ -11,6 +11,7 @@
   import AudioInput from './audio-input.svelte';
   import {useProjectContext} from '$project/project-context.svelte';
   import {cn} from '$lib/utils';
+  import {autocorrectFor} from '$lib/writing-system/autocorrect';
 
   const projectContext = useProjectContext();
   const supportsAudio = $derived(projectContext?.features.audio);
@@ -55,6 +56,7 @@
           aria-invalid={note?.severity === 'error' || undefined}
           {readonly}
           autofocus={autofocus && i === 0}
+          autocorrect={autocorrectFor(ws)}
           onchange={() => onchange?.(ws.wsId, value[ws.wsId], value)}
         />
       {:else}
