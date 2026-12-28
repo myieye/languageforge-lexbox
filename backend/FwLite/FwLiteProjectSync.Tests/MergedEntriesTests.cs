@@ -41,6 +41,31 @@ public class MergedEntriesTests
         merges.Senses.Should().ContainKey(A1.Id);
     }
 
+    /// <summary>
+    /// Somebody moved its meanings to another word and deleted it. "snow" isn't a form of "snow storm". In a second writing system
+    /// FieldWorks joins the two texts with a space when the first one is the same in both.
+    /// </summary>
+    [Theory]
+    [InlineData("snow", null, "snow", null, true)]
+    [InlineData("snow", null, "snow storm", null, false)]
+    [InlineData("snow", "neige", "snow storm", "tempête de neige", false)]
+    [InlineData("snow", "neige", "snow", "blanc neige", true)]
+    [InlineData("snow", "neige", "snow", "blanc", false)]
+    public void AWordIsOnlyMergedIntoOneThatHasItsWholeForm(string form, string? second, string formOfTheOther, string? secondOfTheOther, bool isMerge)
+    {
+        Entry Word(string text, string? other, params Sense[] senses)
+        {
+            var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = text }, Senses = [.. senses] };
+            if (other is not null) entry.LexemeForm["fr"] = other;
+            return entry;
+        }
+        var (gone, stays) = (Word(form, second, A1), Word(formOfTheOther, secondOfTheOther, B1));
+
+        var merges = MergedEntries.Find([gone, stays], [stays with { Senses = [B1, A1] }], _ => [stays.LexemeForm]);
+
+        merges.Entries.Should().HaveCount(isMerge ? 1 : 0);
+    }
+
     /// <summary>Nothing tells it from an example that was moved before its meaning was deleted</summary>
     [Fact]
     public void AMeaningWithoutTexts_DoesntCount()

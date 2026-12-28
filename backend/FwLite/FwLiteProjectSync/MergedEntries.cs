@@ -51,8 +51,7 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
             (sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))
             && MergedTexts.HasAll(into.Gloss, sense.Gloss) && MergedTexts.HasAll(into.Definition, sense.Definition);
         // It becomes an allomorph, or fills up the headword when the two don't differ in the first writing system
-        bool HasFormOf(Entry entry, Guid intoId) =>
-            entry.LexemeForm.Values.Values.Any(text => !string.IsNullOrEmpty(text)) && formsOf(intoId).Any(form => MergedTexts.HasAll(form, entry.LexemeForm));
+        bool HasFormOf(Entry entry, Guid intoId) => formsOf(intoId).Any(form => MergedTexts.IsFormWith(form, entry.LexemeForm));
     }
 
     /// <summary>

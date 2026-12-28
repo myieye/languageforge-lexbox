@@ -215,6 +215,19 @@ internal static class MergedTexts
     public static bool HasAll(RichMultiString texts, RichMultiString others) =>
         others.All(o => o.Value.IsEmpty || (texts.TryGetValue(o.Key, out var text) && Has(text.GetPlainText(), o.Value.GetPlainText())));
 
+    /// <summary>
+    /// Whether a form in FieldWorks is what a merge makes of this headword and perhaps another one. At least one text is the same as a whole:
+    /// "snow" isn't a form of "snow storm". Where the two differed in another writing system, FieldWorks put this one after the other, with a space.
+    /// </summary>
+    public static bool IsFormWith(MultiString form, MultiString headword)
+    {
+        var texts = headword.Values.Where(t => !string.IsNullOrEmpty(t.Value)).ToArray();
+        return texts.Any(t => Text(t.Key) == t.Value)
+            && texts.All(t => Text(t.Key) is { } text && (text == t.Value || text.EndsWith(" " + t.Value, StringComparison.Ordinal)));
+
+        string? Text(WritingSystemId ws) => form.Values.TryGetValue(ws, out var text) ? text : null;
+    }
+
     private static bool Has(string text, string other) => text == other || HasWords(text, other);
 
     /// <summary>However the user joined them. "cat" isn't in "cats"</summary>
