@@ -145,7 +145,7 @@ public static class ReinforcedFwLiteTypingConfig
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(propExportBuilder =>
         {
             propExportBuilder.IgnoreComputedGetters();
-            if (propExportBuilder.Member.Name == nameof(FilterQueryOptions.MatchDiacritics))
+            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(CreateEntryOptions.AllowExistingIds))
                 propExportBuilder.ForceNullable();
         }));
     }

@@ -78,6 +78,20 @@ public abstract class SenseTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CreateSense_RejectsExampleSentenceIdInUse()
+    {
+        var example = await Api.CreateExampleSentence(_entryId, _senseId,
+            new ExampleSentence { Sentence = { { "en", new RichString("existing", "en") } } });
+        var newSenseId = Guid.NewGuid();
+
+        var act = () => Api.CreateSense(_entryId, new Sense { Id = newSenseId, ExampleSentences = [new ExampleSentence { Id = example.Id }] });
+
+        await act.Should().ThrowAsync<DuplicateObjectException>();
+        (await Api.GetSense(_entryId, newSenseId)).Should().BeNull();
+        (await Api.GetExampleSentence(_entryId, _senseId, example.Id)).Should().BeEquivalentTo(example);
+    }
+
+    [Fact]
     public async Task MoveSense_ReordersWithinTheSameEntry()
     {
         var second = await Api.CreateSense(_entryId, new() { Id = Guid.NewGuid(), Gloss = { { "en", "second" } } });
