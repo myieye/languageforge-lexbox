@@ -2,7 +2,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
-  import {SvelteSet} from 'svelte/reactivity';
+  import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -91,13 +91,13 @@
   }
 
   eventBus.onEntryUpdated((id) => {
-    if (id === entryId && !restoring.has(id)) void refresh();
+    if (id === entryId && restoring.get(id) !== 'saving') void refresh();
   });
 
   async function refresh() {
     const id = entryId;
     const refreshed = await miniLcmApi.getEntry(id);
-    if (id === entryId && refreshed && !restoring.has(id)) setEntry(refreshed); // entryId may have changed mid-fetch
+    if (id === entryId && refreshed && restoring.get(id) !== 'saving') setEntry(refreshed); // entryId may have changed mid-fetch
   }
 
   eventBus.onEntryDeleted(id => {
@@ -125,21 +125,22 @@
   });
 
   // The entry is back before all of the text is. Typed in then, that text would be replaced.
-  const restoring = new SvelteSet<string>();
+  const restoring = new SvelteMap<string, 'saving' | 'loading'>();
   async function restore() {
     const id = entryId;
     const before = latestPersistedSnapshot as IEntry | undefined;
     const onScreen = entry && $state.snapshot(entry);
     if (!historyService.loaded && !onScreen) return;
-    restoring.add(id);
+    restoring.set(id, 'saving');
     try {
       await restoreEntry(id, historyService.loaded ? undefined : onScreen);
       // text that was typed when the entry was deleted elsewhere, so it was never saved
       if (historyService.loaded && before && onScreen) await miniLcmApi.updateEntry(before, onScreen);
+      restoring.set(id, 'loading');
+      if (id === entryId) await refresh();
     } finally {
       restoring.delete(id);
     }
-    if (id === entryId) await refresh();
   }
 
   let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();

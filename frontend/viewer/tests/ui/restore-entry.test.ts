@@ -99,6 +99,23 @@ async function openEntry(page: Page, id: string) {
   }, id);
 }
 
+/** The view gets the entry late the next time */
+async function holdNextGetEntry(page: Page, id: string) {
+  await page.evaluate((id) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const getEntry = api.getEntry.bind(api);
+    let isHeld = false;
+    window.addEventListener('test-answer', () => isHeld = true, {once: true});
+    api.getEntry = async (entryId) => {
+      const isNext = isHeld && entryId === id;
+      if (isNext) isHeld = false;
+      const entry = await getEntry(entryId);
+      if (isNext) await new Promise<void>((resolve) => window.addEventListener('test-loaded', () => resolve()));
+      return entry;
+    };
+  }, id);
+}
+
 test('nothing can be typed until the text that was typed before the deletion is back too', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
@@ -141,7 +158,12 @@ test('nothing can be typed until then either after leaving the entry and coming 
   await expect(lexeme).not.toHaveValue('qother');
   await expect(lexeme).toHaveAttribute('readonly');
 
+  // Also while the text is on its way to the screen
+  await holdNextGetEntry(page, entryId);
   await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+  await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('typed-unsaved');
+  await expect(lexeme).toHaveAttribute('readonly');
+  await page.evaluate(() => window.dispatchEvent(new Event('test-loaded')));
   await expect(lexeme).not.toHaveAttribute('readonly');
   await expect(lexeme).toHaveValue('typed-unsaved');
 });
