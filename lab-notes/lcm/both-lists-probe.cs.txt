@@ -1,0 +1,84 @@
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
+using FwLiteProjectSync.Tests.Fixtures;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
+using MiniLcm.Models;
+using SIL.LCModel.DomainServices;
+using Xunit.Abstractions;
+
+namespace FwLiteProjectSync.Tests;
+
+public class BothListsProbe(ITestOutputHelper output) : IAsyncLifetime
+{
+    private const WritingSystemType V = WritingSystemType.Vernacular, A = WritingSystemType.Analysis;
+    private readonly SyncFixture _f = SyncFixture.Create(Guid.NewGuid().ToString("N"));
+    private ProjectSnapshotService Snapshots => _f.Services.GetRequiredService<ProjectSnapshotService>();
+
+    public async Task InitializeAsync()
+    {
+        await _f.InitializeAsync();
+        await _f.FwDataApi.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = V, WsId = "fr", Name = "French", Abbreviation = "fr", Font = "Arial" });
+        await _f.FwDataApi.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = A, WsId = "es", Name = "Spanish", Abbreviation = "es", Font = "Arial" });
+        await _f.SyncService.Import(_f.CrdtApi, _f.FwDataApi);
+        await Snapshots.RegenerateProjectSnapshot(_f.CrdtApi, _f.FwDataApi.Project, keepBackup: false);
+    }
+    public Task DisposeAsync() => _f.DisposeAsync();
+
+    private static string Show(WritingSystem[] all) => string.Join(" ", all.Select(w => $"{w.WsId}={w.Abbreviation}/{w.Name}/{w.Font}"));
+    private async Task Print(string when)
+    {
+        var fw = await _f.FwDataApi.GetWritingSystems(); var lite = await _f.CrdtApi.GetWritingSystems();
+        output.WriteLine($"OUT: {when,-8} FLEx V[{Show(fw.Vernacular)}] A[{Show(fw.Analysis)}] | Lite V[{Show(lite.Vernacular)}] A[{Show(lite.Analysis)}]");
+    }
+    private async Task Edit(IMiniLcmApi api, WritingSystemId id, WritingSystemType type, Action<WritingSystem> edit)
+    {
+        var before = await api.GetWritingSystem(id, type); var after = before!.Copy(); edit(after);
+        await api.UpdateWritingSystem(before, after);
+    }
+
+    [Theory]
+    [InlineData("lite: V abbreviation")] [InlineData("lite: A font")] [InlineData("lite: both, different")]
+    [InlineData("lite: A abbreviation, flex: another")] [InlineData("flex: abbreviation")] [InlineData("flex: empties abbreviation")]
+    [InlineData("lite: adds fr to A")] [InlineData("flex: adds fr to A")] [InlineData("both add fr to A")] [InlineData("lite: adds fr to A, flex edits fr")]
+    [InlineData("flex: empties abbreviation of fr and adds it to A")] [InlineData("lite: moves en in A")] [InlineData("flex: moves en in A")] [InlineData("flex: hides en in A")]
+    [InlineData("flex: deletes es from A and lite edits es")]
+    public async Task Case(string name)
+    {
+        output.WriteLine("OUT: ## " + name);
+        var lite = _f.CrdtApi; var flex = _f.FwDataApi; var lang = flex.Cache.LangProject;
+        await Print("start");
+        WritingSystem Fr(string abbr) => new() { Id = Guid.NewGuid(), Type = A, WsId = "fr", Name = "French", Abbreviation = abbr, Font = "Arial" };
+        void Flex(string ws, Action<SIL.LCModel.Core.WritingSystems.CoreWritingSystemDefinition> e) => flex.Do(() => e(flex.Cache.ServiceLocator.WritingSystemManager.Get(ws)));
+        switch (name)
+        {
+            case "lite: V abbreviation": await Edit(lite, "en", V, w => w.Abbreviation = "Ver"); break;
+            case "lite: A font": await Edit(lite, "en", A, w => w.Font = "Gentium"); break;
+            case "lite: both, different": await Edit(lite, "en", V, w => w.Abbreviation = "Ver"); await Edit(lite, "en", A, w => w.Abbreviation = "Ana"); break;
+            case "lite: A abbreviation, flex: another": await Edit(lite, "en", A, w => w.Abbreviation = "Ana"); Flex("en", w => w.Abbreviation = "Flex"); break;
+            case "flex: abbreviation": Flex("en", w => w.Abbreviation = "Flex"); break;
+            case "flex: empties abbreviation": Flex("en", w => w.Abbreviation = ""); break;
+            case "lite: adds fr to A": await lite.CreateWritingSystem(Fr("FRA")); break;
+            case "flex: adds fr to A": Flex("fr", w => lang.AddToCurrentAnalysisWritingSystems(w)); break;
+            case "both add fr to A": Flex("fr", w => lang.AddToCurrentAnalysisWritingSystems(w)); await lite.CreateWritingSystem(Fr("FRA")); break;
+            case "lite: adds fr to A, flex edits fr": Flex("fr", w => w.Abbreviation = "Flex"); await lite.CreateWritingSystem(Fr("FRA")); break;
+            case "flex: empties abbreviation of fr and adds it to A": Flex("fr", w => { w.Abbreviation = ""; lang.AddToCurrentAnalysisWritingSystems(w); }); break;
+            case "lite: moves en in A": await lite.MoveWritingSystem("en", A, new("es", null)); break;
+            case "flex: moves en in A": await flex.MoveWritingSystem("en", A, new("es", null)); break;
+            case "flex: hides en in A": Flex("en", w => lang.CurrentAnalysisWritingSystems.Remove(w)); break;
+            case "flex: deletes es from A and lite edits es": Flex("es", w => { lang.CurrentAnalysisWritingSystems.Remove(w); lang.AnalysisWritingSystems.Remove(w); }); await Edit(lite, "es", A, w => w.Abbreviation = "Lite"); break;
+            default: throw new ArgumentException(name);
+        }
+        await Print("edited");
+        for (var i = 1; i <= 3; i++)
+        {
+            try
+            {
+                var result = await _f.SyncService.Sync(lite, flex, (await Snapshots.GetProjectSnapshot(flex.Project))!);
+                await Snapshots.RegenerateProjectSnapshot(lite, flex.Project, keepBackup: false);
+                output.WriteLine($"OUT: sync {i}: lite {result.CrdtChanges}, flex {result.FwdataChanges}");
+            }
+            catch (Exception e) { output.WriteLine($"OUT: sync {i} FAILS: {e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}"); }
+            await Print("sync " + i);
+        }
+    }
+}

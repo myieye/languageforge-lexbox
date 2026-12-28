@@ -33,11 +33,11 @@ Size: S = up to half a day with review, M = a day, L = more.
 | B10 Affix to stem merges grammatical info | warns | can't happen | can't happen | **Different on purpose**, blocked by #193 | code: SetMorphType | - | - |
 | B11 Kind of grammatical info, "to" part of speech | dialog | not visible, kept | same | **To do, a feature.** Needs a model decision, not part of this work | code: GetPartOfSpeech takes only "from" | L | new stored field |
 | B13 Headword fallback | best vernacular | falls back, or one language | default vernacular; `Entry.Headword()` takes the alphabetically first | **To do, but check others first:** three upstream issues, and it changes search and sorting | code: Entry.cs 64, EntryQueryHelpers | M | display only, but link headwords are stored in snapshots |
-| B14 Writing system in both lists | one object | one | two, the other follows a sync later | **To do** (upstream 2770) | listed: three skipped tests and KF | M | - |
+| B14 Writing system in both lists | one object | one | two, the other follows a sync later | **#297:** the sync copies what FLEx has after it wrote. No screen can edit one today, so it matters little | ran: 15 cases, three syncs each | done | none, it is what the next sync did |
 | B15 Hidden or deleted writing systems | stay hidden | stay | come back at the next sync | **To do**, upstream PR 3204 has it; #200 only stops the crash | listed: KF, several #3204 rows | wait | text in a deleted one |
 | B16 Order of option lists | sorted | fixed order | fixed order | **Fixed by #235** | code: branch is merged | - | - |
 | B17 Part of speech abbreviation | asks for it | a new one gets its name as abbreviation (#157's code) | no such property | **To do** (upstream 3091) | code: FwApi 407, PartOfSpeech.cs TODO | M | new property: old snapshots, no wave |
-| B18 Create with an id that exists | - | - | - | **To do: bring #96 in.** It is built but not in the combined branch | code: `merge-base` says no | S | #144 and #96 clash in EntryView.svelte, see the tracker |
+| B18 Create with an id that exists | - | - | - | **#296,** which replaces #96. Merging it needs a change in `MergeSync.cs` that git doesn't show | code: `merge-base` says no | S | #144 and #96 clash in EntryView.svelte, see the tracker |
 
 **Open questions in 3246:** 1, 4: blocked (#193). 2: blocked while there are components (#193). 3, changing to Phrase adds an empty complex form reference in FLEx: **not decided anywhere**; I would leave it out, because an empty reference says nothing and FLEx removes such references again (LexEntryChangeHandler.Fixup, unless they have a type). 5: lane 1. 6: #287.
 
