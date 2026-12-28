@@ -1536,6 +1536,7 @@ public partial class FwDataMiniLcmApi(
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         options ??= CreateEntryOptions.WithMainPublication;
+        if (options is { AllowExistingIds: false, LeaveOutExistingParts: false }) ThrowIfInUse(CreatedIds.Of(entry));
         entry.Id = entry.Id == default ? Guid.NewGuid() : entry.Id;
         if (options.AutoAddMainPublication)
         {
@@ -1644,6 +1645,15 @@ public partial class FwDataMiniLcmApi(
         return entry;
 
         bool IsMoved(Guid? senseId) => senseId is not null && entry.Senses.All(s => s.Id != senseId);
+    }
+
+    // LCM accepts a reused entry id without complaint. It keeps no trace of deleted objects, so unlike CRDT this only catches live ones.
+    private void ThrowIfInUse(IEnumerable<Guid> ids)
+    {
+        foreach (var id in ids)
+        {
+            if (Cache.ServiceLocator.ObjectRepository.IsValidObjectId(id)) throw DuplicateObjectException.ForId(id);
+        }
     }
 
     public Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
@@ -2519,6 +2529,7 @@ public partial class FwDataMiniLcmApi(
 
     public Task<Sense> CreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
     {
+        ThrowIfInUse(CreatedIds.Of(sense));
         if (sense.Id == default) sense.Id = Guid.NewGuid();
         if (!EntriesRepository.TryGetObject(entryId, out var lexEntry))
             throw new InvalidOperationException("Entry not found");
@@ -2730,6 +2741,7 @@ public partial class FwDataMiniLcmApi(
 
     public Task<ExampleSentence> CreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence, BetweenPosition? between = null)
     {
+        ThrowIfInUse([exampleSentence.Id]);
         if (exampleSentence.Id == default) exampleSentence.Id = Guid.NewGuid();
         if (!SenseRepository.TryGetObject(senseId, out var lexSense))
             throw new InvalidOperationException("Sense not found");

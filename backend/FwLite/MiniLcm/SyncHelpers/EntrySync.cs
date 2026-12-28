@@ -263,7 +263,7 @@ public static class EntrySync
             // a moved-in descendant still lives under its old parent, so it can't ride along in the create;
             // create the entry without it, then let the entry sync move it in.
             var payload = context.HasMovedInDescendants(afterEntry) ? context.WithoutMovedInDescendants(afterEntry) : afterEntry;
-            var created = await api.CreateEntry(payload, CreateEntryOptions.WithoutComplexFormsAndComponents);
+            var created = await api.CreateEntry(payload, CreateEntryOptions.ForSync);
             var changes = 1;
             if (payload != afterEntry) changes += await SyncWithoutComplexFormsAndComponents(payload, afterEntry, api, context);
             // When an earlier sync stopped half way, the entry exists there and can have new links. They would be taken for removed,

@@ -165,6 +165,7 @@ public class CrdtEntryApi(
     {
         options ??= CreateEntryOptions.WithMainPublication;
         await using var repo = await repoFactory.CreateRepoAsync();
+        if (!options.AllowExistingIds) await repo.ThrowIfInUse(CreatedIds.Of(entry));
 
         var homographPromotionChange = await HomographResolver.AssignNumber(entry, repo);
 

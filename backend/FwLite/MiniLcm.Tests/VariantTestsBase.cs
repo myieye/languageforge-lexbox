@@ -371,7 +371,7 @@ public abstract class VariantTestsBase : MiniLcmTestBase
     {
         var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "new" } } };
         entry.VariantOf = [Variant.FromEntries(entry, _mainEntry)];
-        (await Api.CreateEntry(entry, CreateEntryOptions.WithoutComplexFormsAndComponents)).VariantOf.Should().BeEmpty();
+        (await Api.CreateEntry(entry, CreateEntryOptions.ForSync)).VariantOf.Should().BeEmpty();
     }
 
     [Fact]

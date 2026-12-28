@@ -72,7 +72,9 @@ public partial interface IMiniLcmWriteApi
     #region Entry
     /// <summary>
     /// Creates an entry. With null <paramref name="options"/> the main publication is auto-added
-    /// (<see cref="CreateEntryOptions.WithMainPublication"/>); pass <see cref="CreateEntryOptions.AsIs"/> to keep publications as given (sync/import do this).
+    /// (<see cref="CreateEntryOptions.WithMainPublication"/>); pass <see cref="CreateEntryOptions.AsIs"/> to keep publications as given (import does; sync uses <see cref="CreateEntryOptions.ForSync"/>).
+    /// Throws <see cref="Exceptions.DuplicateObjectException"/> if the entry, a sense or an example sentence has an id that's already in use,
+    /// unless <see cref="CreateEntryOptions.AllowExistingIds"/>.
     /// </summary>
     Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null);
     Task<Entry> UpdateEntry(Guid id, UpdateObjectInput<Entry> update);
@@ -124,7 +126,8 @@ public partial interface IMiniLcmWriteApi
 
     #region Sense
     /// <summary>
-    /// Creates the provided sense and adds it to the specified entry
+    /// Creates the provided sense and adds it to the specified entry.
+    /// Throws <see cref="Exceptions.DuplicateObjectException"/> if the sense or an example sentence has an id that's already in use.
     /// </summary>
     /// <param name="entryId">The ID of the sense's parent entry</param>
     /// <param name="sesnse">The sense to create</param>
@@ -143,7 +146,8 @@ public partial interface IMiniLcmWriteApi
 
     #region ExampleSentence
     /// <summary>
-    /// Creates the provided example sentence and adds it to the specified sense
+    /// Creates the provided example sentence and adds it to the specified sense.
+    /// Throws <see cref="Exceptions.DuplicateObjectException"/> if its id is already in use.
     /// </summary>
     /// <param name="entryId">The ID of the sense's parent entry</param>
     /// <param name="senseId">The ID of example sentence's parent sense</param>

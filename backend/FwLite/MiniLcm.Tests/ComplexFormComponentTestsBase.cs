@@ -120,7 +120,7 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
             Id = entryId,
             LexemeForm = { { "en", "new complex form" } },
             Components = [component]
-        }, CreateEntryOptions.WithoutComplexFormsAndComponents);
+        }, CreateEntryOptions.ForSync);
 
         created.Components.Should().BeEmpty();
     }
@@ -887,7 +887,7 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         var complexForm = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "deferred" } }, MorphType = MorphTypeKind.Root };
         complexForm.Components = [ComplexFormComponent.FromEntries(complexForm, _componentEntry)];
 
-        await Api.CreateEntry(complexForm, CreateEntryOptions.WithoutComplexFormsAndComponents);
+        await Api.CreateEntry(complexForm, CreateEntryOptions.ForSync);
 
         var entry = await Api.GetEntry(complexForm.Id);
         using var _ = new AssertionScope();
