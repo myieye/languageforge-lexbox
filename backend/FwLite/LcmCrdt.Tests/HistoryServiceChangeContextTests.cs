@@ -1,3 +1,4 @@
+using LcmCrdt.Changes.Entries;
 using System.Diagnostics;
 using LcmCrdt.Changes;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +71,24 @@ public class HistoryServiceChangeContextTests(ITestOutputHelper output) : Histor
         context.EntityType.Should().Be(nameof(Sense));
         ((Sense)context.PreviousSnapshot!).Gloss["en"].Should().Be("move fast");
         ((Sense)context.Snapshot!).Gloss["en"].Should().Be("go quickly");
+    }
+
+    [Fact]
+    public async Task HistoryOfALinkWhoseSenseMoved_HasOnlyItsOwnChanges()
+    {
+        var complexFormId = await CreateEntry("blackbird");
+        var mainId = await CreateEntry("bird");
+        var laterId = await CreateEntry("animal");
+        var senseId = await CreateSense(mainId, "wings", 1);
+        var linkId = Guid.NewGuid();
+        var add = await DataModel.AddChange(ClientId, new AddEntryComponentChange(linkId, 1, complexFormId, mainId, senseId), Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, laterId, 1), Meta());
+        var delete = await DataModel.AddChange(ClientId, new DeleteChange<ComplexFormComponent>(linkId), Meta());
+
+        var history = await Service.GetHistory(linkId).ToArrayAsync();
+
+        history.Select(h => h.CommitId).Should().Equal(add.Id, delete.Id);
+        ((ComplexFormComponent)(await Service.LoadChangeContext(delete.Id, 0)).PreviousSnapshot!).ComponentEntryId.Should().Be(laterId);
     }
 
     [Fact]
