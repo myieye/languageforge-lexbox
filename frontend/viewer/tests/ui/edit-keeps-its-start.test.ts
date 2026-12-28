@@ -36,8 +36,9 @@ test.beforeEach(async ({page}) => {
       }],
     });
   }, entryId);
-  await projectPage.entriesList.selectEntryByIndex(1);
-  await projectPage.entryView.waitForEntryLoaded();
+  // Not by its place: with the new name it has another one
+  await projectPage.selectEntryByFilter('citation-seh');
+  await expect(field(page, 'citationForm')).toHaveValue('citation-seh');
 });
 
 /** What the backend is asked to save by the page from now on. */

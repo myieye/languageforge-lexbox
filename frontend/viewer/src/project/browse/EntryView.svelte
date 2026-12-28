@@ -170,7 +170,7 @@
     return entry;
   }
 
-  // For entry updates that arrive OUTSIDE the resource fetcher (event bus, restore), we must
+  // For entry updates that arrive OUTSIDE the resource fetcher (event bus), we must
   // push the new value into the resource ourselves via mutate().
   function setEntry(entry: IEntry | undefined): IEntry | undefined {
     snapshotEntry(entry);
