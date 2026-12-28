@@ -1072,7 +1072,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         ];
         string[] partOfAMerge =
         [
-            "Merge:Entry.IntoId", "Merge:Sense.IntoId",
+            "Merge:Entry.IntoId", "Merge:Sense.IntoId", "UndoMerge:Entry.IntoId", "UndoMerge:Sense.IntoId",
         ];
         string[] namesSomethingElse =
         [
@@ -1099,6 +1099,79 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         if (first.Length > 0) await devices.Ann.Commit(devices.Now(), first);
         _words = await devices.Ann.Words();
         await devices.Ann.Commit(devices.Now(), merge());
+    }
+
+    /// <summary>Ann takes back her own merge. Ben's, which she never saw, comes first when it arrives and stays</summary>
+    [Fact]
+    public async Task Undo_LeavesAnEarlierMergeIntoAnotherWord_ThatArrivesLater()
+    {
+        var bensTime = devices.Now();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        await devices.Ben.Commit(bensTime, Merge("A", "D"));
+        (await Result()).Should().Be("B(b1:eb+pb) C() D#t(a1#ta:ea+pa) C>D D~a1");
+    }
+
+    /// <summary>The same for a meaning that Ann's merge would have combined</summary>
+    [Fact]
+    public async Task Undo_LeavesAnEarlierMergeOfAMeaning_ThatArrivesLater()
+    {
+        await devices.Server.Commit(devices.Now(), Sense("d1", "D"));
+        await devices.SyncAll();
+        _words = await devices.Server.Words();
+        var bensTime = devices.Now();
+        await devices.Ann.Commit(devices.Now(), Merge("B", "A", ("b1", "a1")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("B")));
+        await devices.Ben.Commit(bensTime, new MergeChange<Sense>(Id("b1"), Id("d1")));
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) B() C() D(d1:eb+pb) C>A D~a1");
+    }
+
+    /// <summary>Ben still saw both words. Each link he added says the same as one that is there because of the merge, until that is undone</summary>
+    [Fact]
+    public async Task Undo_BringsBackALinkThatRepeatedOneOfTheOtherWord()
+    {
+        await devices.Ann.Commit(devices.Now(), Component("D", "B"));
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ben.Commit(devices.Now(), Component("D", "A"), new AddEntryComponentChange(Id("C>B"), 2, Id("C"), Id("B")),
+            Entry("E"), new AddVariantChange(Id("E~B"), Id("E"), Id("B")), new AddVariantChange(Id("E~A"), Id("E"), Id("A")));
+        (await Result()).Should().Be("B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() C>B D>B D~a1 E~B");
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+pb) C() D() E() C>A C>B D>A D>B D~a1 E~A E~B");
+    }
+
+    [Fact]
+    public async Task UndoTwice_MergeAgain_AndUndoAgain()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.SyncAll();
+        var (annsUndo, bensUndo) = (await MergeWriter.Undo(devices.Ann, Id("A")), await MergeWriter.Undo(devices.Ben, Id("A")));
+        await devices.Ann.Commit(devices.Now(), annsUndo);
+        await devices.Ben.Commit(devices.Now(), bensUndo);
+        (await Result()).Should().Be(Before);
+
+        await devices.Ben.Commit(devices.Now(), Merge("A", "B"));
+        (await Result()).Should().Be("B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1");
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be(Before);
+
+        await devices.Ann.Commit(devices.Now(), Merge("B", "A", ("b1", "a1")));
+        (await Result()).Should().Be("A#t(a1#ta:ea:eb+pa+pb) C() D() C>A D~a1");
+        await devices.Ben.Commit(devices.Now(), await MergeWriter.Undo(devices.Ben, Id("B")));
+        (await Result()).Should().Be(Before);
+    }
+
+    /// <summary>Ben was offline between the merge and its undo, and wrote to both words as he saw them</summary>
+    [Fact]
+    public async Task Undo_BeforeWhatSomebodyWroteBetweenArrives()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        var bensTime = devices.Now();
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        await devices.Ben.Commit(bensTime, Sense("a2", "A"), Sense("b2", "B"), Example("ea2", "a1"), Example("eb2", "b1"), Component("D", "A"), Component("D", "B"),
+            Thread("ta2", "a1", SubjectType.Sense), Thread("tb", "B", SubjectType.Entry));
+        (await Result()).Should().Be("A#t(a1#ta#ta2:ea:ea2+pa a2) B#tb(b1:eb:eb2+pb b2) C() D() C>A D>A D>B D~a1");
     }
 
     private async Task<string> Result()

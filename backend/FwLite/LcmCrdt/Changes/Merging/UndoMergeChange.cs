@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
@@ -12,15 +13,22 @@ namespace LcmCrdt.Changes.Merging;
 /// </summary>
 /// <remarks>
 /// It says nothing about what to move: that is worked out from what the merge did, which commits from before it can change when they arrive later.
+/// It does say which merge it means, by where that went. When an earlier merge into something else arrives later, the one that was undone
+/// never happened, and the other one, which the author never saw, stays.
 /// </remarks>
-public class UndoMergeChange<T>(Guid entityId) : EditChange<T>(entityId), IPolyType
+/// <param name="intoId">what it was merged into when the author undid that. Null undoes any merge: only for emitted ones</param>
+public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
 {
     public static string TypeName => "UndoMerge:" + typeof(T).Name;
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? IntoId { get; } = intoId;
+
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
     {
         if (entity is not { DeletedAt: not null, Merged: { } merged }) return;
+        if (IntoId is { } intoId && merged.IntoId != intoId) return;
         var wentTo = await context.FollowMerges(EntityId);
         if (entity is Sense sense)
         {

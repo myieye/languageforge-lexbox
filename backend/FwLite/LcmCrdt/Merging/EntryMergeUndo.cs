@@ -18,11 +18,11 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
 
     public async Task<IChange[]> Plan()
     {
-        List<IChange> changes = [new UndoMergeChange<Entry>(merged.Id)];
+        List<IChange> changes = [new UndoMergeChange<Entry>(merged.Id, _merge.IntoId)];
         // Unless somebody else had merged it before
         foreach (var id in await GetCombinedSenses())
         {
-            if (await dataModel.GetLatest<Sense>(id) is { Merged: { } sense } && sense.CommitId == _merge.CommitId) changes.Add(new UndoMergeChange<Sense>(id));
+            if (await dataModel.GetLatest<Sense>(id) is { Merged: { } sense } && sense.CommitId == _merge.CommitId) changes.Add(new UndoMergeChange<Sense>(id, sense.IntoId));
         }
         foreach (var id in await repo.GetChangedIds(_merge.CommitId)) changes.AddRange(await PutBack(id));
         // They may have got the types and comment of one that would have repeated them

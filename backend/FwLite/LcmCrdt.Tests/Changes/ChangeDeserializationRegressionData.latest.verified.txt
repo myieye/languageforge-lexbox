@@ -2568,10 +2568,12 @@
   },
   {
     "$type": "UndoMerge:Entry",
+    "IntoId": "7c2f3d0a-51c4-4e3b-9a5e-2f0d6c1b8e11",
     "EntityId": "0d4d7394-e0d9-b9a0-68bb-c68ff636611c"
   },
   {
     "$type": "UndoMerge:Sense",
+    "IntoId": "b90f7f6e-3a52-4d0c-8a67-0d6a4c5e7f22",
     "EntityId": "10e42e55-bb6b-f908-5dbf-7f14e08064c2"
   },
   {
