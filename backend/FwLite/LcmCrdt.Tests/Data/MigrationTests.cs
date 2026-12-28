@@ -52,6 +52,7 @@ public partial class MigrationTests : IAsyncLifetime
     [InlineData("AddSemanticDomainExtendedFields")]
     [InlineData("HarmonyCheckpointsAndModelVersions")]
     [InlineData("RemoveCommitHashChain")]
+    [InlineData("AddVariants")]
     public async Task AnAppKilledBetweenMigrations_MigratesAndRebuildsOnTheNextStart(string lastMigration)
     {
         await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2, async dbContext =>
