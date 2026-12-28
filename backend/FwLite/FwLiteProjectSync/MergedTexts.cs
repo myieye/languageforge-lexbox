@@ -36,6 +36,67 @@ internal static class MergedTexts
             | CarryOver(edit.Before.Definition, edit.Now.Definition, into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition, edit.IsMergedToo, edit.HasJoinedText);
     }
 
+    /// <summary>
+    /// The one that stays had no text, so the merge gave it those of <paramref name="sources"/>, and on the other side somebody wrote its first one.
+    /// Nobody chose between them, so all stay
+    /// </summary>
+    /// <param name="sources">what was merged, at the last sync</param>
+    /// <param name="mergedThere">those of them that the other side merged the same way, so that its text can hold theirs in any form</param>
+    public static bool KeepFirstTexts(IReadOnlyCollection<Entry> sources, IReadOnlyCollection<Entry> mergedThere, Target<Entry> into)
+    {
+        return KeepFirstTexts(sources.Select(s => s.Note), mergedThere.Select(s => s.Note), into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note)
+            | KeepFirstTexts(sources.Select(s => s.LiteralMeaning), mergedThere.Select(s => s.LiteralMeaning), into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning);
+    }
+
+    /// <inheritdoc cref="KeepFirstTexts(IReadOnlyCollection{Entry}, IReadOnlyCollection{Entry}, Target{Entry})"/>
+    public static bool KeepFirstTexts(IReadOnlyCollection<Sense> sources, IReadOnlyCollection<Sense> mergedThere, Target<Sense> into)
+    {
+        var isChanged = KeepFirstTexts(sources.Select(s => s.Definition), mergedThere.Select(s => s.Definition), into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition);
+        foreach (var (ws, text) in into.Edited.Gloss.Values)
+        {
+            var current = Text(into.FwData.Gloss);
+            if (ws.IsAudio || PartsBeside(text, sources.Select(s => Text(s.Gloss)), mergedThere.Select(s => Text(s.Gloss)), Text(into.Before.Gloss), Text(into.Merged.Gloss), current) is not { } parts) continue;
+            into.FwData.Gloss[ws] = string.Join(Separator, [text, .. parts]);
+            isChanged = true;
+
+            string? Text(MultiString texts) => texts.Values.TryGetValue(ws, out var value) ? value : null;
+        }
+        return isChanged;
+    }
+
+    private static bool KeepFirstTexts(IEnumerable<RichMultiString> sources, IEnumerable<RichMultiString> mergedThere, RichMultiString before, RichMultiString merged, RichMultiString fwData, RichMultiString edited)
+    {
+        var isChanged = false;
+        foreach (var (ws, text) in edited)
+        {
+            if (ws.IsAudio || !fwData.TryGetValue(ws, out var current)
+                || PartsBeside(text.GetPlainText(), sources.Select(Text), mergedThere.Select(Text), Text(before), Text(merged), current.GetPlainText()) is not { } parts) continue;
+            fwData[ws] = parts.Aggregate(text, (joined, part) => Joined(joined, Part(current, part), Place.After(joined)));
+            isChanged = true;
+
+            string? Text(RichMultiString texts) => texts.TryGetValue(ws, out var value) ? value.GetPlainText() : null;
+        }
+        return isChanged;
+    }
+
+    /// <summary>What of the current text goes after the first one: all that isn't in it</summary>
+    /// <returns>null if it isn't a first text beside one that the merge brought, or if it is there already</returns>
+    private static string[]? PartsBeside(string text, IEnumerable<string?> sources, IEnumerable<string?> mergedThere, string? before, string? merged, string? current)
+    {
+        if (string.IsNullOrEmpty(text) || !string.IsNullOrEmpty(before) || string.IsNullOrEmpty(merged) || string.IsNullOrEmpty(current)) return null;
+        string[] brought = [.. sources.OfType<string>().Where(s => s.Length > 0 && IndexOfPart(merged, s) >= 0).OrderByDescending(s => s.Length)];
+        if (brought.Length == 0 || IsJoinedPart(current, text) || (brought.Contains(text) && IndexOfPart(current, text) >= 0)) return null;
+        // FieldWorks can have joined them with only a space
+        var rest = current;
+        foreach (var source in brought.Where(source => IsJoinedPart(text, source)))
+        {
+            if (IndexOfPart(rest, source) is >= 0 and var index) rest = string.Join(Separator, Parts(rest.Remove(index, source.Length)));
+        }
+        string[] missing = [.. Parts(rest).Where(part => !IsJoinedPart(text, part) && !(HasWords(text, part) && mergedThere.Any(source => IsJoinedPart(source, part))))];
+        // As a whole where possible, with its own formatting and line breaks
+        return missing.SequenceEqual(Parts(current)) ? [current] : missing;
+    }
+
     private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, MultiString edited, bool isMergedToo, bool hasJoinedText, bool onlyRecordings = false)
     {
         var isOwn = ReferenceEquals(editBefore, before);
@@ -93,17 +154,23 @@ internal static class MergedTexts
     private static RichString Joined(RichString current, RichString edited, Place place)
     {
         RichSpan[] separator = place.IsAfterTheRest ? [new RichSpan { Text = Separator, Ws = current.Spans[^1].Ws }] : [];
-        return new RichString([.. Part(0, place.Start), .. separator, .. edited.Spans, .. Part(place.End, int.MaxValue)]);
+        return new RichString([.. Spans(current, 0, place.Start), .. separator, .. edited.Spans, .. Spans(current, place.End, int.MaxValue)]);
+    }
 
-        IEnumerable<RichSpan> Part(int start, int end)
+    private static RichString Part(RichString text, string part)
+    {
+        var start = text.GetPlainText().IndexOf(part, StringComparison.Ordinal);
+        return new RichString([.. Spans(text, start, start + part.Length)]);
+    }
+
+    private static IEnumerable<RichSpan> Spans(RichString text, int start, int end)
+    {
+        var spanStart = 0;
+        foreach (var span in text.Spans)
         {
-            var spanStart = 0;
-            foreach (var span in current.Spans)
-            {
-                var (from, to) = (Math.Max(start - spanStart, 0), Math.Min(end - spanStart, span.Text.Length));
-                if (from < to) yield return span with { Text = span.Text[from..to] };
-                spanStart += span.Text.Length;
-            }
+            var (from, to) = (Math.Max(start - spanStart, 0), Math.Min(end - spanStart, span.Text.Length));
+            if (from < to) yield return span with { Text = span.Text[from..to] };
+            spanStart += span.Text.Length;
         }
     }
 
@@ -111,6 +178,7 @@ internal static class MergedTexts
     private readonly record struct Place(int Start, int End)
     {
         public bool IsAfterTheRest => Start == End && Start > 0;
+        public static Place After(RichString text) => new(text.GetPlainText().Length, text.GetPlainText().Length);
     }
 
     /// <summary>

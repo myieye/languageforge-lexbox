@@ -1388,6 +1388,44 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(Crdt, "B")).Note["en"].GetPlainText().Should().Be(b.Note["en"].GetPlainText());
     }
 
+    /// <summary>The word that stays had no texts, so FieldWorks gave it those of the other one. Nobody took out what somebody wrote there in Lite</summary>
+    [Fact]
+    public async Task FirstTextsOfTheRemainingWord_WrittenDuringAMergeInFieldWorks_AreKept()
+    {
+        await Edit(FwData, "A", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("note of A"), NoteText("a1 def")));
+        await Sync();
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await Edit(Crdt, "B", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("note of B"), NoteText("b1 def")));
+
+        await SyncTwice();
+
+        foreach (IMiniLcmApi api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var b = await Entry(api, "B");
+            b.Note["en"].GetPlainText().Should().Be("note of B; note of A");
+            b.Senses[0].Definition["en"].GetPlainText().Should().Be("b1 def; a1 def");
+        }
+    }
+
+    /// <summary>Both merged A into B, and FieldWorks X as well. It joins notes with a space</summary>
+    [Fact]
+    public async Task FirstTextsOfTheRemainingWord_MergedOnBothSides_AreThereOnce()
+    {
+        await Edit(FwData, "A", e => e.Note["en"] = NoteText("note of A"));
+        await CreateEntry(FwData, "X", Sense("x1", "xe1"));
+        await Edit(FwData, "X", e => e.Note["en"] = NoteText("note of X"));
+        await Sync();
+        MergeInFieldWorks("A", "B");
+        MergeInFieldWorks("X", "B");
+        await MergeInLite("A", "B");
+        await Edit(Crdt, "B", e => e.Note["en"] = NoteText("note of A; new"));
+
+        await SyncTwice();
+
+        (await NoteOf(this, "B")).Should().Be("note of A; new; note of X");
+        (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Be("note of A; new; note of X");
+    }
+
     private static RichString NoteText(string text) => new(text, "en");
     private static async Task<string> NoteOf(MergeSyncTests test, string entry) => (await test.Entry(test.Crdt, entry)).Note["en"].GetPlainText();
 

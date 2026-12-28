@@ -80,6 +80,36 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
         (await Entry(Crdt, "C")).Senses.Single(s => s.Id == Id("n1")).Gloss["en"].Should().StartWith("n1");
     }
 
+    /// <summary>What Lite did with these words besides, and everything that the new meaning has itself</summary>
+    [Theory]
+    [InlineData("mergedIntoANewWord", "C(c1:ec) N(m1 b1:eb b2 n1:en:ea+p a2)", "n1; a1")]
+    [InlineData("mergedBoth", "C(c1:ec a2 b1:eb b2 n1:en:ea+p)", "n1; a1")]
+    [InlineData("editedTheMeaning", "C(c1:ec b1:eb b2 n1:en:ea+p a2)", "n1; edited")]
+    [InlineData("addedToTheMeaning", "C(c1:ec b1:eb b2 n1:en:ea:late+p a2)", "n1; a1")]
+    [InlineData("combinedTheMeaningElsewhere", "C(c1:ec:ea a2 b1:eb b2 n1:en+p)", "n1; a1")]
+    public async Task CombinedWithAMeaning_InAWordThatLiteMerged_NothingIsLostOrDoubled(string inLite, string expected, string gloss)
+    {
+        var domain = await FwData.CreateSemanticDomain(new() { Id = Guid.NewGuid(), Name = { { "en", inLite } }, Code = inLite, Abbreviation = { { "en", inLite } } });
+        await AddSense(FwData, "B", Sense("n1", "en"));
+        await AddPicture(FwData, "n1", "p");
+        await FwData.AddSemanticDomainToSense(Id("n1"), domain);
+        MergeInFieldWorks("A", "B", ("a1", "n1"));
+        switch (inLite)
+        {
+            case "mergedIntoANewWord": await CreateEntry(Crdt, "N", Sense("m1")); break;
+            case "mergedBoth": await MergeInLite("A", "C"); break;
+            case "editedTheMeaning": await Edit(Crdt, "A", e => e.Senses[0].Gloss["en"] = "edited"); break;
+            case "addedToTheMeaning": await Crdt.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = New("late"), Sentence = { { "en", new RichString("x", "en") } } }); break;
+            case "combinedTheMeaningElsewhere": await MergeInLite("A", "C", ("a1", "c1")); break;
+        }
+        await MergeInLite("B", inLite == "mergedIntoANewWord" ? "N" : "C");
+
+        (await SyncTwice()).Should().Be(expected);
+        var combined = (await Entry(Crdt, inLite == "mergedIntoANewWord" ? "N" : "C")).Senses.Single(s => s.Id == Id("n1"));
+        combined.Gloss["en"].Should().Be(gloss);
+        combined.SemanticDomains.Should().ContainSingle(d => d.Id == domain.Id);
+    }
+
     /// <summary>The new meaning stays where the sync put it: the merge that is undone didn't know it</summary>
     [Fact]
     public async Task CombinedWithAMeaning_InAWordThatLiteMerged_AndUndoLater()
