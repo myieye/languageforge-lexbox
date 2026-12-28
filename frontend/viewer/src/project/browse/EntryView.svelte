@@ -136,7 +136,7 @@
     return entry;
   }
 
-  // For entry updates that arrive OUTSIDE the resource fetcher (event bus, restore), we must
+  // For entry updates that arrive OUTSIDE the resource fetcher (event bus), we must
   // push the new value into the resource ourselves via mutate().
   function setEntry(entry: IEntry | undefined): IEntry | undefined {
     snapshotEntry(entry);
@@ -193,8 +193,10 @@
 
   async function restore() {
     if (!entry) return;
-    const restoredEntry = await miniLcmApi.createEntry(entry, createEntryOptions.asIs);
-    setEntry(restoredEntry);
+    const {id} = entry;
+    await miniLcmApi.createEntry(entry, createEntryOptions.asIs);
+    // Not the answer: the entry was on screen as soon as it was back, so it can have been edited or left meanwhile
+    if (id === entryId) await refresh();
   }
 
   let entry = $derived(entryResource.current ?? undefined);

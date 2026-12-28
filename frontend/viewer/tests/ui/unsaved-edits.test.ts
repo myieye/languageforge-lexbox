@@ -544,4 +544,50 @@ test.describe('A deletion elsewhere', () => {
     await expect(page.getByRole('button', {name: 'Restore'})).toBeHidden();
     await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('typed');
   });
+
+  /** Restores the entry as the backend does, but its answer waits until the returned function is called. */
+  async function restoreWithLateAnswer(page: Page) {
+    await projectPage.selectEntryByFilter(headword);
+    await projectPage.api.deleteEntry(entryId);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const createEntry = api.createEntry.bind(api);
+      api.createEntry = async (...args) => {
+        const answer = JSON.parse(JSON.stringify(await createEntry(...args))) as IEntry;
+        await new Promise<void>((resolve) => window.addEventListener('test-answer', () => resolve()));
+        return answer;
+      };
+    });
+    await page.getByRole('button', {name: 'Restore'}).click();
+    await expect(page.getByRole('button', {name: 'Restore'})).toBeHidden();
+    return async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+      await page.waitForTimeout(500);
+    };
+  }
+
+  test('a late answer to a restore does not bring back an older text, which would then be typed on', async ({page}) => {
+    const answer = await restoreWithLateAnswer(page);
+    await projectPage.entryView.editGloss('typed', 0, 'Eng');
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('typed');
+    await answer();
+
+    const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
+    await gloss.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' more');
+    await gloss.blur();
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('typed more');
+    await expect(gloss).toHaveValue('typed more');
+  });
+
+  test('a late answer to a restore does not cover another entry that was opened meanwhile', async ({page}) => {
+    await projectPage.api.createEntryWithForms({seh: 'qother'});
+    const answer = await restoreWithLateAnswer(page);
+    await projectPage.selectEntryByFilter('qother');
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await expect(lexeme).toHaveValue('qother');
+    await answer();
+    await expect(lexeme).toHaveValue('qother');
+  });
 });
