@@ -104,7 +104,7 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
         try
         {
             await EntrySync.SyncFull(HomographSync.WithoutNumbers(snapshot.Entries), HomographSync.WithoutNumbers(fwData), crdt);
-            await HomographSync.ToCrdt(snapshot.Entries, fwData, await fixture.CrdtApi.GetAllEntries().ToArrayAsync(), crdt);
+            await HomographSync.ToCrdt(snapshot.Entries, fwData, await fixture.CrdtApi.GetAllEntries().ToArrayAsync(), fixture.FwDataApi.HomographWritingSystem, crdt);
         }
         catch (Exception e) when (e.GetBaseException() is LinkHistoriesTests.StoppingApi.StoppedException) { }
         return writes;

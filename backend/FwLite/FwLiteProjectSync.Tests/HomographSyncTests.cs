@@ -245,6 +245,35 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
         }
     }
 
+    /// <summary>Each group in Lite then has one word of each group in FieldWorks, so numbering it again would take FieldWorks' order apart</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AnOrderChosenInFieldWorks_IsKept_WhenBothSidesHaveOtherHomographs()
+    {
+        await fixture.FwDataApi.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "es", Name = "es", Abbreviation = "es", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+        var homographWs = fixture.FwDataApi.Cache.LangProject.HomographWs;
+        try
+        {
+            SetHomographWs("es");
+            List<Guid> ids = [];
+            foreach (var (en, es) in new[] { ("run", "ir"), ("run", "andar"), ("walk", "ir"), ("walk", "andar") })
+                ids.Add((await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", en }, { "es", es } } })).Id);
+            SetHomographWs("es"); // see above
+            foreach (var order in new int[][] { [1, 1, 2, 2], [2, 2, 1, 1], [1, 2, 2, 1], [2, 1, 1, 2], [1, 1, 2, 2] })
+            {
+                var snapshot = await fixture.RegenerateAndGetSnapshot();
+                SetNumbersInFwData([.. ids.Zip(order)]);
+                await AssertHomographNumbersMatch(await SyncTwice(snapshot), [.. ids]);
+                (await Task.WhenAll(ids.Select(NumberInCrdt))).Should().Equal(order);
+            }
+        }
+        finally
+        {
+            SetHomographWs(homographWs);
+        }
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task AWordRestoredInLite_GetsItsPlaceBack_AlsoWhenFieldWorksChangedTheOthers()

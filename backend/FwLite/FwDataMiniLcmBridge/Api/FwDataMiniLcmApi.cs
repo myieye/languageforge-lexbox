@@ -1966,6 +1966,9 @@ public class FwDataMiniLcmApi(
         if (now.PartOfSpeechId != sense.PartOfSpeechId) SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
     }
 
+    /// <summary>Usually the default vernacular one. FieldWorks asks its user when that changes</summary>
+    public WritingSystemId HomographWritingSystem => Cache.LangProject.HomographWs;
+
     /// <summary>
     /// Sets the homograph numbers these entries have, and lets liblcm correct them only when all are set. One at a time, a new order wouldn't
     /// survive: after the first one, two entries have the same number, and liblcm numbers all of them again.

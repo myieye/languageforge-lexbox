@@ -107,7 +107,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger), dryRun ? null : fwdata);
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger), fwdata, dryRun);
 
         if (!dryRun)
         {
@@ -142,7 +142,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// </list>
     /// </remarks>
     private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, MergeSync mergeSync,
-        FwDataMiniLcmApi? homographNumbers)
+        FwDataMiniLcmApi fwdata, bool dryRun)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
@@ -185,7 +185,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
         crdtChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes)),
             HomographSync.WithoutNumbers(mergedFwDataEntries), crdtApi);
-        var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), crdtApi);
+        var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(),
+            fwdata.HomographWritingSystem, crdtApi);
         crdtChanges += numberChanges;
 
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
@@ -194,9 +195,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
         fwdataChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes)),
             HomographSync.WithoutNumbers(WithoutOtherVariantTypes(merged.Crdt, crdtVariantTypes)), fwdataApi);
-        if (homographNumbers is not null)
+        if (!dryRun)
         {
-            var numbers = await HomographSync.ToFwData(crdtEntries, crdtApi, homographNumbers);
+            var numbers = await HomographSync.ToFwData(crdtEntries, crdtApi, fwdata);
             crdtChanges += numbers.CrdtChanges;
             fwdataChanges += numbers.FwDataChanges;
         }

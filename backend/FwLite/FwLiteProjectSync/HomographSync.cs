@@ -19,10 +19,10 @@ internal static class HomographSync
     /// Where nothing changed in FieldWorks since the last sync, the CRDT keeps its own order.
     /// </summary>
     /// <param name="crdt">with everything else that FieldWorks changed</param>
+    /// <param name="homographWs">the one FieldWorks numbers by, usually the default vernacular one, which is what the CRDT numbers by</param>
     /// <returns>the entries of the CRDT with the new numbers</returns>
-    public static async Task<(Entry[] Crdt, int Changes)> ToCrdt(Entry[] snapshot, Entry[] fwData, Entry[] crdt, IMiniLcmApi crdtApi)
+    public static async Task<(Entry[] Crdt, int Changes)> ToCrdt(Entry[] snapshot, Entry[] fwData, Entry[] crdt, WritingSystemId homographWs, IMiniLcmApi crdtApi)
     {
-        if (await crdtApi.GetWritingSystems() is not { Vernacular: [var defaultWs, ..] }) return (crdt, 0);
         Dictionary<MorphTypeKind, int> morphTypes = [];
         await foreach (var morphType in crdtApi.GetMorphTypes()) morphTypes.TryAdd(morphType.Kind, morphType.SecondaryOrder);
         var synced = snapshot.ToDictionary(e => e.Id);
@@ -34,12 +34,6 @@ internal static class HomographSync
             var places = homographs.OrderBy(e => e.HomographNumber).Select(e => e.Id).ToArray();
             Entry[] ordered = [.. inFwData[homographs.Key].Where(e => places.Contains(e.Id)).OrderBy(e => e.HomographNumber)];
             if (!ordered.Any(HasChanged)) continue;
-            if (ordered.Length == places.Length && ordered.Length == inFwData[homographs.Key].Count())
-            {
-                // As they are, because FieldWorks can group them by something else, see ToFwData
-                foreach (var entry in ordered) numbers[entry.Id] = entry.HomographNumber;
-                continue;
-            }
             var next = new Queue<Guid>(ordered.Select(e => e.Id));
             var known = next.ToHashSet();
             foreach (var (index, id) in places.Index()) numbers[known.Contains(id) ? next.Dequeue() : id] = places.Length == 1 ? 0 : index + 1;
@@ -55,12 +49,12 @@ internal static class HomographSync
         }
         return (crdt, changes);
 
-        HomographGroup? GroupOf(Entry entry) => HomographGroup.Of(entry, defaultWs.WsId, morphTypes);
-        bool HasChanged(Entry entry) => !synced.TryGetValue(entry.Id, out var before) || before.HomographNumber != entry.HomographNumber || GroupOf(before) != GroupOf(entry);
+        HomographGroup? GroupOf(Entry entry) => HomographGroup.Of(entry, homographWs, morphTypes);
+        bool HasChanged(Entry entry) => !synced.TryGetValue(entry.Id, out var before) || before.HomographNumber != entry.HomographNumber;
     }
 
     /// <summary>
-    /// FieldWorks has the last word: it can number by another writing system than the default one, or by an allomorph, which the CRDT doesn't know.
+    /// FieldWorks has the last word: it can number by another writing system than the default one, or by an allomorph, which the reaction in the CRDT doesn't know.
     /// What it doesn't take goes to the CRDT now, not in the next sync.
     /// </summary>
     public static async Task<(int CrdtChanges, int FwDataChanges)> ToFwData(Entry[] crdt, IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdata)
